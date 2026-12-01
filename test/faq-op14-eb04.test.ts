@@ -179,7 +179,7 @@ describe("FAQ OP-14 Red", () => {
         );
       game.submit(law ?? game.action({ type: "resolve-effect" }));
     }
-    game.play({ type: "resolve-effect", summary: "instead" });
+    game.play({ type: "resolve-effect", summary: "to save" });
     settle(game);
     expect(board(game, "p1")).toContain("law");
     expect(currentPower(game.state, "p1", "law")).toBe(5000);
@@ -460,7 +460,7 @@ describe("FAQ OP-14 Green", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "tashigi" });
     expect(game.player).toBe("p1");
-    game.play({ type: "resolve-effect", summary: "instead" });
+    game.play({ type: "resolve-effect", summary: "to save" });
     expect(effectOptions(game)).toContain("tashigi");
     game.play({ type: "resolve-effect", optionId: "tashigi" });
     settle(game);
@@ -533,7 +533,7 @@ describe("FAQ OP-14 Green", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "zoro" });
     expect(game.player).toBe("p1");
-    game.play({ type: "resolve-effect", summary: "instead" });
+    game.play({ type: "resolve-effect", summary: "to save" });
     expect(effectOptions(game)).toContain("zoro");
     game.play({ type: "resolve-effect", optionId: "zoro" });
     settle(game);

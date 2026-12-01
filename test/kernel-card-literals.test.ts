@@ -18,11 +18,11 @@ import { describe, expect, it } from "vitest";
  */
 const BUDGET: Readonly<Record<string, number>> = {
   "on-play-handlers.ts": 41,
-  "actions/resolve-trigger.ts": 21,
-  "legal-actions/trigger.ts": 19,
+  "actions/resolve-trigger.ts": 20,
+  "legal-actions/trigger.ts": 18,
   "board.ts": 17,
   "legal-actions/counter.ts": 18,
-  "pending.ts": 16,
+  "pending.ts": 15,
   "model.ts": 11,
   "actions/activate-counter-event.ts": 9,
   "actions/attack.ts": 9,

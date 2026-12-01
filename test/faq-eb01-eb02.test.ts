@@ -1191,7 +1191,7 @@ describe("FAQ EB-02", () => {
     it("EB02-030#1: a Character played after the Counter is not protected", () => {
       const game = dreamTable("faq-eb02-030-1", "jinbe");
       expect(
-        game.summaries("p1").some((text) => text.includes("instead")),
+        game.summaries("p1").some((text) => text.includes("to save")),
       ).toBe(false);
       settle(game);
       expect(ids(game.state.players.p1.trash)).toContain("jinbe");
@@ -1202,7 +1202,7 @@ describe("FAQ EB-02", () => {
       const game = dreamTable("faq-eb02-030-1-control", "old");
       expect(game.player).toBe("p1");
       expect(
-        game.summaries("p1").some((text) => text.includes("instead")),
+        game.summaries("p1").some((text) => text.includes("to save")),
       ).toBe(true);
     });
   });
