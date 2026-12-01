@@ -6,9 +6,9 @@
     "p2": "(Green) Roronoa Zoro - Starter Deck 32"
   },
   "rules": {
-    "rulesVersion": "st31-st32-st33-st34-st35-st36-1.16",
+    "rulesVersion": "st31-st32-st33-st34-st35-st36-1.17",
     "cardDataHash": "6afbd7910ba397108dcca13747750ebde2a21cc2cbb809287079dabc468c6a56",
-    "programHash": "a3a4f1a56666a5206e555466650ad322e84a47448b5fbd43e7cc1f37a242ac26"
+    "programHash": "99a9f1974a55caf35171bdd19d548a6d1548726bc35110301d08a81ea79b7dc2"
   },
   "actions": [
     "r0:mulligan:keep",
@@ -184,7 +184,7 @@
   ],
   "final": {
     "revision": 170,
-    "stateHash": "8cd7ec9ca4c4f3b0b4f848d3beefc10d35e03768e91c2ab3387513ae593a8c5d",
+    "stateHash": "328df40ad0f8da82982416987e9fef7f978e8d03b36e2ceb265d8285982cca42",
     "winner": "p2",
     "resultReason": "life"
   }
