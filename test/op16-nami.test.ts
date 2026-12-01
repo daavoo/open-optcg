@@ -1390,14 +1390,26 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     });
     state.players.p2.board = [character("perona", "OP14-111")];
 
-    const action = getLegalActions(state, "p1").find(
+    const activate = getLegalActions(state, "p1").find(
       (action) =>
-        action.type === "resolve-trigger" && action.optionId === "perona",
+        action.type === "resolve-trigger" && action.optionId === "activate",
     );
-    expect(action).toBeDefined();
-    const played = applyAction(state, {
-      ...action!,
+    expect(activate).toBeDefined();
+    const activated = applyAction(state, {
+      ...activate!,
       revision: state.revision,
+    });
+    const choose = getLegalActions(
+      activated.state,
+      activated.state.activePlayer,
+    ).find(
+      (action) =>
+        action.type === "resolve-effect" && action.optionId === "perona",
+    );
+    expect(choose).toBeDefined();
+    const played = applyAction(activated.state, {
+      ...choose!,
+      revision: activated.state.revision,
     });
 
     expect(played.state.players.p2.board).toHaveLength(0);

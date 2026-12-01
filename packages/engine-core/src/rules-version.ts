@@ -116,5 +116,13 @@
  * card, ST34-001 needs its {Big Mom Pirates} Leader, and a mandatory
  * [Once Per Turn] reaction that does nothing still spends its use. A
  * recorded action list can meet offers that changed.
+ *
+ * Bumped to 1.17 when OP06-058 Gravity Blade Raging Tiger's [Trigger] became
+ * a mechanic program -- the target is now a `choose` after activating rather
+ * than the activation itself, and the removal is a `move`, so an "instead"
+ * replacement (OP17-095 Zoro) is offered for it the way it is for every other
+ * removal -- and when declining a replacement for one target of a simultaneous
+ * removal stopped offering it again for the next one. A recorded action list
+ * meets a target question it never answered, or an offer it never had.
  */
-export const RULES_VERSION = "st31-st32-st33-st34-st35-st36-1.16";
+export const RULES_VERSION = "st31-st32-st33-st34-st35-st36-1.17";

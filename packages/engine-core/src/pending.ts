@@ -90,7 +90,6 @@ export const BESPOKE_TRIGGERS = [
   "OP11-081",
   "OP02-068",
   "OP11-061",
-  "OP06-058",
   "OP12-098",
 ];
 

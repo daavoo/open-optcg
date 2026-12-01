@@ -2251,6 +2251,7 @@ export function continueExecution(
           ) {
             continue;
           }
+          const excluded = effect.excludeProtectors ?? [];
           const eligible =
             boardOwner && threatened
               ? eligibleReplacements(
@@ -2261,6 +2262,8 @@ export function continueExecution(
                   db,
                   "effect",
                   "off-field",
+                ).filter(
+                  ({ protector }) => !excluded.includes(protector.instanceId),
                 )
               : [];
           if (boardOwner && threatened && eligible.length > 0) {
@@ -2272,17 +2275,51 @@ export function continueExecution(
               effectNow: MechanicEffect,
               restBind: string,
               rest: readonly string[],
+              restExcluded?: readonly string[],
             ): MechanicEffect => {
               if (rest.length === 0) return effectNow;
               execution.bindings[restBind] = [...rest];
               return {
                 kind: "sequence",
-                effects: [effectNow, { ...effect, binding: restBind }],
+                effects: [
+                  effectNow,
+                  {
+                    ...effect,
+                    binding: restBind,
+                    ...(restExcluded === undefined
+                      ? {}
+                      : { excludeProtectors: restExcluded }),
+                  },
+                ],
               };
             };
-            const targetName = db.require(threatened.cardNumber).name;
             const moveBind = `${effect.binding}-move-${instanceId}`;
             execution.bindings[moveBind] = [instanceId];
+            // What declining every offer at this target removes: the threatened
+            // card and every other target those protectors cover. A protector
+            // that only covers a later target was not offered here, so it is
+            // not declined and still gets its own offer.
+            const declinedNames = boardCardNames(
+              state,
+              boardOwner,
+              [
+                ...new Set([
+                  instanceId,
+                  ...eligible.flatMap(({ protector, entry }) =>
+                    replacementCoveredTargets(
+                      state,
+                      execution.context.sourcePlayerId,
+                      boardOwner,
+                      { protector, entry },
+                      remaining,
+                      db,
+                      "off-field",
+                    ),
+                  ),
+                ]),
+              ],
+              db,
+            );
             return {
               pending: {
                 kind: "choice",
@@ -2291,7 +2328,7 @@ export function continueExecution(
                 branches: [
                   {
                     id: `remove:${instanceId}`,
-                    label: `Remove ${targetName} from the field`,
+                    label: `Remove ${declinedNames} from the field`,
                     effect: thenRest(
                       {
                         ...effect,
@@ -2300,6 +2337,12 @@ export function continueExecution(
                       },
                       `${effect.binding}-after-replacement`,
                       remaining,
+                      [
+                        ...excluded,
+                        ...eligible.map(
+                          ({ protector }) => protector.instanceId,
+                        ),
+                      ],
                     ),
                   },
                   ...eligible.map(({ protector, entry }) => {
@@ -2324,7 +2367,7 @@ export function continueExecution(
                     ];
                     return {
                       id: `replace:${protector.instanceId}`,
-                      label: `${entry.label} instead of removing ${boardCardNames(state, boardOwner, [instanceId, ...covered], db)}`,
+                      label: `${entry.label} to save ${boardCardNames(state, boardOwner, [instanceId, ...covered], db)}`,
                       effect: thenRest(
                         replacementCostEffect(
                           { protector, entry },
@@ -3269,6 +3312,7 @@ export function continueExecution(
         );
         const protectorsBefore =
           execution.bindings[koProtectorsKey(instanceId)];
+        const excluded = effect.excludeProtectors ?? [];
         const eligible =
           effect.skipReplacements || !threatened
             ? []
@@ -3280,8 +3324,9 @@ export function continueExecution(
                 db,
               ).filter(
                 ({ protector }) =>
-                  protectorsBefore === undefined ||
-                  protectorsBefore.includes(protector.instanceId),
+                  (protectorsBefore === undefined ||
+                    protectorsBefore.includes(protector.instanceId)) &&
+                  !excluded.includes(protector.instanceId),
               );
         if (eligible.length > 0 && threatened) {
           // The rest of this node's targets ride on each branch, because
@@ -3294,6 +3339,7 @@ export function continueExecution(
             effectNow: MechanicEffect,
             restBind: string,
             rest: readonly string[],
+            restExcluded?: readonly string[],
           ): MechanicEffect => {
             if (rest.length === 0) return effectNow;
             execution.bindings[restBind] = [...rest];
@@ -3301,13 +3347,44 @@ export function continueExecution(
               kind: "sequence",
               effects: [
                 effectNow,
-                { kind: "knock-out", binding: restBind, remainder: true },
+                {
+                  kind: "knock-out",
+                  binding: restBind,
+                  remainder: true,
+                  ...(restExcluded === undefined
+                    ? {}
+                    : { excludeProtectors: restExcluded }),
+                },
               ],
             };
           };
-          const targetName = db.require(threatened.cardNumber).name;
           const koBind = `${effect.binding}-ko-${instanceId}`;
           execution.bindings[koBind] = [instanceId];
+          // What declining every offer at this target K.O.s: the threatened
+          // card and every other target those protectors cover. A protector
+          // that only covers a later target was not offered here, so it is not
+          // declined and still gets its own offer.
+          const declinedNames = boardCardNames(
+            state,
+            ownerId,
+            [
+              ...new Set([
+                instanceId,
+                ...eligible.flatMap(({ protector, entry }) =>
+                  replacementCoveredTargets(
+                    state,
+                    execution.context.sourcePlayerId,
+                    ownerId,
+                    { protector, entry },
+                    remaining,
+                    db,
+                    "ko",
+                  ),
+                ),
+              ]),
+            ],
+            db,
+          );
           // A prevention (OP10-118) leaves its controller no K.O. to pick.
           const prevented = eligible.some(({ entry }) => entry.mandatory);
           return {
@@ -3321,7 +3398,7 @@ export function continueExecution(
                   : [
                       {
                         id: `ko:${instanceId}`,
-                        label: `K.O. ${targetName}`,
+                        label: `K.O. ${declinedNames}`,
                         effect: thenRest(
                           {
                             kind: "knock-out",
@@ -3330,6 +3407,12 @@ export function continueExecution(
                           },
                           `${effect.binding}-after-replacement`,
                           remaining,
+                          [
+                            ...excluded,
+                            ...eligible.map(
+                              ({ protector }) => protector.instanceId,
+                            ),
+                          ],
                         ),
                       },
                     ]),
@@ -3355,7 +3438,7 @@ export function continueExecution(
                   ];
                   return {
                     id: `replace:${protector.instanceId}`,
-                    label: `${entry.label} instead of K.O. ${boardCardNames(state, ownerId, [instanceId, ...covered], db)}`,
+                    label: `${entry.label} to save ${boardCardNames(state, ownerId, [instanceId, ...covered], db)}`,
                     effect: thenRest(
                       replacementCostEffect(
                         { protector, entry },

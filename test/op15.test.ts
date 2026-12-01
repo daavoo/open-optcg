@@ -2428,7 +2428,7 @@ describe("OP15 Lucy feature deck", () => {
     });
     // Rebecca A is first in the K.O. list; Leo answers it by bottoming
     // Rebecca B, the next card in the same list.
-    game.play({ summary: "instead of K.O. Rebecca" });
+    game.play({ summary: "to save Rebecca" });
     game.play({ type: "resolve-effect", optionId: "rebecca-b" });
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 

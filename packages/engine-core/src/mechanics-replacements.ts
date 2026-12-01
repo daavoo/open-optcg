@@ -114,7 +114,7 @@ export function registeredReplacementOptions(
     cause,
   ).map(({ protector, entry }) => ({
     optionId: `mechanic:${optionPrefix}:${protector.instanceId}`,
-    summary: `${entry.label} instead of K.O. ${targetName}`,
+    summary: `${entry.label} to save ${targetName}`,
     ...(entry.mandatory ? { mandatory: true as const } : {}),
   }));
 }

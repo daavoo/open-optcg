@@ -12,8 +12,7 @@
  *
  * Four OP06 identities the community decks ship keep their `[Trigger]`s in the
  * modules named after those decks: OP06-038 (`op14-mihawk.ts`), OP06-104,
- * OP06-109 and OP06-110 (`op06-yamato.ts`), plus OP06-058's, which was
- * migrated with its `[Main]` half.
+ * OP06-109 and OP06-110 (`op06-yamato.ts`).
  */
 import { type SetMechanics } from "./registry.js";
 import { koCostAtMost } from "./op08-shared.js";
@@ -113,6 +112,34 @@ export const op06TriggerMechanics: SetMechanics = {
           min: 0,
           max: 1,
           effect: { kind: "play", binding: "op06-tears-trigger" },
+        },
+      },
+    ],
+    [
+      // OP06-058 Gravity Blade Raging Tiger: the `[Main]`'s ceiling one step
+      // lower, and one Character rather than two, out of either board. A
+      // `move` rather than a direct placement so an "instead" replacement
+      // (OP17-095 Zoro) and a "cannot be removed from the field" clause answer
+      // it the way they answer every other removal; the bespoke branch this
+      // replaces took the card off the board itself.
+      "OP06-058",
+      {
+        effect: {
+          kind: "choose",
+          selector: {
+            player: "either",
+            zone: "board",
+            category: "character",
+            maxCost: 5,
+          },
+          bind: "op06-gravity-trigger",
+          min: 0,
+          max: 1,
+          effect: {
+            kind: "move",
+            binding: "op06-gravity-trigger",
+            to: { player: "owner", zone: "deck", position: "bottom" },
+          },
         },
       },
     ],

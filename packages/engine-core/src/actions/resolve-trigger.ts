@@ -144,9 +144,7 @@ export function applyResolveTrigger({
     } else {
       state.activePlayer = opposingPlayerId;
     }
-  } else if (
-    ["OP02-068", "OP11-061", "OP06-058"].includes(trigger.card.cardNumber)
-  ) {
+  } else if (["OP02-068", "OP11-061"].includes(trigger.card.cardNumber)) {
     const ownerId = (["p1", "p2"] as const).find((playerId) =>
       state.players[playerId].board.some(
         (card) => card.instanceId === offered.optionId,

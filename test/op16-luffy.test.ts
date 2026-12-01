@@ -639,7 +639,6 @@ describe("OP16 Green/Blue Luffy rules", () => {
   it.each([
     ["OP02-068", "hand"],
     ["OP11-061", "deck"],
-    ["OP06-058", "deck"],
   ] as const)(
     "resolves %s's removal Trigger to the owner's %s",
     (cardNumber, zone) => {

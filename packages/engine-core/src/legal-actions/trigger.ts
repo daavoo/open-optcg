@@ -188,11 +188,7 @@ export function triggerActions(state: GameState): LegalAction[] {
                 ? [...state.players.p1.board, ...state.players.p2.board]
                     .filter((card) => effectiveBoardCost(state, card) <= 1)
                     .map((card) => card.instanceId)
-                : trigger.card.cardNumber === "OP06-058"
-                  ? [...state.players.p1.board, ...state.players.p2.board]
-                      .filter((card) => effectiveBoardCost(state, card) <= 5)
-                      .map((card) => card.instanceId)
-                  : [];
+                : [];
   const player = state.players[trigger.playerId];
   const attackerLife = attacker ? state.players[attacker].life.length : 99;
   // The Trigger's controller names the opponent, not the attack does: it can

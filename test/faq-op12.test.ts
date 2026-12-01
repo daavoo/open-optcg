@@ -522,7 +522,10 @@ describe("FAQ OP-12 green", () => {
     while (game.state.pendingEffect) {
       if (guard++ > 10) throw new Error("never settled");
       expect(game.player).toBe("p1");
-      game.play({ type: "resolve-effect", summary: "Rest Koushirou instead" });
+      game.play({
+        type: "resolve-effect",
+        summary: "Rest Koushirou to save Koushirou",
+      });
       saves += 1;
     }
 

@@ -1244,6 +1244,17 @@ export type MechanicEffect =
        */
       skipReplacements?: true;
       /**
+       * Internal: protectors an earlier answer of this removal already
+       * declined.
+       *
+       * A removal that takes several Characters at once is one event, so a
+       * replacement effect's controller decides once whether to apply it.
+       * Declining the card it was offered for carries its protectors here, so
+       * the rest of the node does not offer them again: one payment saves every
+       * Character it covers, and declining is not a partial save either.
+       */
+      excludeProtectors?: readonly string[];
+      /**
        * Internal: the binding that holds the card whose effect this move is,
        * when that is not the program's source.
        *
@@ -1822,6 +1833,11 @@ export type MechanicEffect =
        * same prompt again.
        */
       skipReplacements?: true;
+      /**
+       * Internal: protectors an earlier answer of this removal already
+       * declined. See the `move` node's field of the same name.
+       */
+      excludeProtectors?: readonly string[];
       /**
        * Internal: this node holds the targets left over after a replacement
        * prompt, so a target that is no longer on the field is skipped rather

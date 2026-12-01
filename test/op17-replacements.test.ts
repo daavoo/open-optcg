@@ -457,6 +457,107 @@ describe("OP17-095 Roronoa Zoro", () => {
     expect(zoneIds(game, "p1", "trash")).toHaveLength(3);
   });
 
+  it("one bury protects both Characters Gravity Blade places at the bottom", () => {
+    // The same Q&A Q2 reading on the `move` path a bury takes. Gravity Blade
+    // picks up to 2 Characters from either board, so both targets are p1's and
+    // the one payment saves both; the deck order the owner chose is moot.
+    const game = table("op17-095-gravity")
+      .withHand("p2", [instance("gravity", "OP06-058")])
+      .withTrash("p1", copies(6, "OP17-010", "dead"))
+      .withBoard("p1", [
+        character("zoro", "OP17-095"),
+        character("sanji", "OP17-082"),
+      ])
+      .build();
+
+    game.play({ summary: "Activate Gravity Blade Raging Tiger" });
+    game.play({ type: "resolve-effect", optionId: "zoro" });
+    game.play({ type: "resolve-effect", optionId: "sanji" });
+    if (game.state.activePlayer === "p2") {
+      game.play({ type: "resolve-effect", optionId: "done" });
+    }
+    game.play({ type: "resolve-effect", optionId: "order:0,1" });
+    expect(offers(game)).toEqual(["remove:zoro", "replace:zoro"]);
+    game.play({ type: "resolve-effect", optionId: "replace:zoro" });
+    for (const id of ["dead-1", "dead-2", "dead-3"]) {
+      game.play({ type: "resolve-effect", optionId: id });
+    }
+
+    expect(game.state.pendingEffect).toBeNull();
+    expect(boardIds(game, "p1")).toEqual(["zoro", "sanji"]);
+    expect(zoneIds(game, "p1", "trash")).toHaveLength(3);
+  });
+
+  it("declining the offer for one target is not a second chance at the other", () => {
+    // One removal is one event, so a protector's controller decides once. With
+    // Zoro covering both targets, declining his replacement for Sanji must not
+    // leave a fresh offer for Usopp: the player would pay 3 for a single save
+    // of a removal Q&A Q2 says is all-or-nothing.
+    const game = table("op17-095-decline")
+      .withHand("p2", [instance("gravity", "OP06-058")])
+      .withTrash("p1", copies(6, "OP17-010", "dead"))
+      .withBoard("p1", [
+        character("zoro", "OP17-095"),
+        character("sanji", "OP17-082"),
+        character("usopp", "OP17-080"),
+      ])
+      .build();
+
+    game.play({ summary: "Activate Gravity Blade Raging Tiger" });
+    game.play({ type: "resolve-effect", optionId: "sanji" });
+    game.play({ type: "resolve-effect", optionId: "usopp" });
+    if (game.state.activePlayer === "p2") {
+      game.play({ type: "resolve-effect", optionId: "done" });
+    }
+    game.play({ type: "resolve-effect", optionId: "order:0,1" });
+    expect(offers(game)).toEqual(["remove:sanji", "replace:zoro"]);
+    game.play({ type: "resolve-effect", optionId: "remove:sanji" });
+
+    // Both Characters leave; the offer does not come back for Usopp.
+    expect(offers(game)).toEqual([]);
+    expect(boardIds(game, "p1")).toEqual(["zoro"]);
+    expect(
+      game.state.players.p1.deck
+        .slice(-2)
+        .map((card) => card.instanceId)
+        .sort(),
+    ).toEqual(["sanji", "usopp"]);
+  });
+
+  it("answers OP06-058's [Trigger] taking a Character to the bottom", () => {
+    // A Trigger is an effect, so the same "removed from the field by your
+    // opponent's effect" reading answers it. The Replacement is offered here
+    // rather than skipped because the Trigger's own program is a `move`; the
+    // hand-written branch it replaced took the card off the board itself.
+    covers("OP06-058", "[Trigger]");
+    const game = scenario()
+      .seed("op17-095-gravity-trigger")
+      .atTurn(3, { active: "p1" })
+      .bareTable()
+      .withBoard("p1", [
+        character("zoro", "OP17-095"),
+        character("sanji", "OP17-082"),
+      ])
+      .withTrash("p1", copies(6, "OP17-010", "dead"))
+      .withLife("p2", [instance("tiger", "OP06-058")])
+      .build();
+
+    attackUndefended(game, "p1-leader", "p2-leader");
+    expect(game.state.phase).toBe("trigger");
+
+    game.play({ type: "resolve-trigger", optionId: "activate" });
+    game.play({ type: "resolve-effect", optionId: "sanji" });
+    expect(offers(game)).toEqual(["remove:sanji", "replace:zoro"]);
+    game.play({ type: "resolve-effect", optionId: "replace:zoro" });
+    for (const id of ["dead-1", "dead-2", "dead-3"]) {
+      game.play({ type: "resolve-effect", optionId: id });
+    }
+
+    expect(game.state.pendingEffect).toBeNull();
+    expect(boardIds(game, "p1")).toEqual(["zoro", "sanji"]);
+    expect(zoneIds(game, "p1", "trash")).toHaveLength(3);
+  });
+
   it("is not offered with fewer than 3 cards in the trash", () => {
     const game = table("op17-095-thin")
       .withHand("p2", [instance("haruta", "OP17-009")])
