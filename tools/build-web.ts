@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  writeFile,
+} from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import { build, transform } from "esbuild";
 import {
@@ -31,6 +37,22 @@ const withArt = Boolean(artFlag);
 const artPackPath = artFlag?.includes("=")
   ? artFlag.slice(artFlag.indexOf("=") + 1)
   : undefined;
+/**
+ * `--external-art[=<base-url>]` serves the art files beside the page rather
+ * than base64-inlining them into the HTML, the same split `--external-model`
+ * makes for the scorer pack. Without a value, files are copied into
+ * `<outputDir>/art/` and referenced at `art/<card><ext>`; with a URL prefix
+ * (such as `../art/` for a subpage sharing the parent's folder, or an external
+ * CDN base), the bundle points there and skips copying.
+ */
+const externalArtFlag = process.argv.find(
+  (argument) =>
+    argument === "--external-art" || argument.startsWith("--external-art="),
+);
+const externalArt = Boolean(externalArtFlag);
+const externalArtBase = externalArtFlag?.includes("=")
+  ? `${externalArtFlag.slice(externalArtFlag.indexOf("=") + 1).replace(/\/+$/, "")}/`
+  : null;
 if (process.argv.includes("--no-art")) {
   console.warn(
     "--no-art is now the default; pass --with-art to inline local art.",
@@ -239,14 +261,19 @@ async function collectCardArtFiles(): Promise<Record<string, string>> {
 }
 
 /**
- * Card number -> the `data:` URI the app loads that card's art from, for a
- * `--with-art` personal build. Empty by default: the published artifact holds
- * no card art, and the app reads whatever the player imports at runtime
+ * Card number -> the URL or `data:` URI the app loads that card's art from,
+ * plus the files to copy into `<outputDir>/art/` when `--external-art` serves
+ * them beside the page. Empty by default: a plain build holds no card art, and
+ * the app reads whatever the player imports at runtime
  * (`packages/web/src/assets.ts`) through the same `assetUrl` lookup.
  */
-async function buildLocalCardArt(): Promise<Record<string, string>> {
+async function buildLocalCardArt(): Promise<{
+  art: Record<string, string>;
+  filesToCopy: Array<{ source: string; filename: string }>;
+}> {
   const art: Record<string, string> = {};
-  if (!withArt) return art;
+  const filesToCopy: Array<{ source: string; filename: string }> = [];
+  if (!withArt) return { art, filesToCopy };
   const files = await collectCardArtFiles();
   /* Same reasoning as the text pack below: the flag says the art is wanted, so
      an empty search is an error rather than a quiet art-free build that is
@@ -259,12 +286,21 @@ async function buildLocalCardArt(): Promise<Record<string, string>> {
         "  --with-art=<dir>          reads a folder you already have",
     );
   }
+  const baseUrl = externalArtBase ?? "art/";
   for (const [cardNumber, file] of Object.entries(files)) {
-    const mediaType = IMAGE_MEDIA_TYPES[extname(file).toLowerCase()]!;
-    const data = await readFile(file);
-    art[cardNumber] = `data:${mediaType};base64,${data.toString("base64")}`;
+    const extension = extname(file).toLowerCase();
+    if (externalArt) {
+      const filename = `${cardNumber}${extension}`;
+      art[cardNumber] = `${baseUrl}${filename}`;
+      if (externalArtBase === null)
+        filesToCopy.push({ source: file, filename });
+    } else {
+      const mediaType = IMAGE_MEDIA_TYPES[extension]!;
+      const data = await readFile(file);
+      art[cardNumber] = `data:${mediaType};base64,${data.toString("base64")}`;
+    }
   }
-  return art;
+  return { art, filesToCopy };
 }
 
 /**
@@ -469,7 +505,8 @@ const analyticsWorkerSource = await buildWorker(
   },
 );
 
-const builtInCardArt = await buildLocalCardArt();
+const { art: builtInCardArt, filesToCopy: externalArtFiles } =
+  await buildLocalCardArt();
 const builtInPrintedText = await buildBuiltInPrintedText();
 
 const appBuild = await build({
@@ -630,6 +667,16 @@ if (!html.includes(analyticsWorkerSource.slice(0, 80))) {
 const output = join(outputDir, "open-optcg.html");
 await mkdir(outputDir, { recursive: true });
 await writeFile(output, html);
+if (externalArtFiles.length > 0) {
+  const artDir = join(outputDir, "art");
+  await mkdir(artDir, { recursive: true });
+  await Promise.all(
+    externalArtFiles.map(({ source, filename }) =>
+      copyFile(source, join(artDir, filename)),
+    ),
+  );
+  console.log(`Copied ${externalArtFiles.length} card images to ${artDir}`);
+}
 if (learnedModelFile && learnedModel) {
   await writeFile(join(outputDir, learnedModel.url), learnedModelFile);
   console.log(
@@ -637,5 +684,5 @@ if (learnedModelFile && learnedModel) {
   );
 }
 console.log(
-  `Built ${output} (${Buffer.byteLength(html).toLocaleString()} bytes, ${Object.keys(builtInCardArt).length} card images, ${builtInPrintedText ? `${Object.keys(builtInPrintedText).length} cards of printed text` : "no printed text"})`,
+  `Built ${output} (${Buffer.byteLength(html).toLocaleString()} bytes, ${Object.keys(builtInCardArt).length} card images${externalArt ? " (external)" : ""}, ${builtInPrintedText ? `${Object.keys(builtInPrintedText).length} cards of printed text` : "no printed text"})`,
 );

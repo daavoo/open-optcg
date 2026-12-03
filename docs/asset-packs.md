@@ -151,24 +151,34 @@ none. The weekly `Reference text check` workflow fetches the pages, re-runs the
 audit, fails if the committed rules no longer match, and runs the suite with the
 text on disk.
 
-What may and may not be committed or published:
+What may and may not be committed to the repository or published in npm
+packages:
 
 - **Fine:** card numbers, stats, colours, types, attributes, names, the derived
   `rules` block, the text hash, the mechanics code, the tests, and a short
   quotation of a clause in a code comment explaining an implementation.
-- **Never:** printed text as data, any card image, or any artefact that
-  contains either. The hosted page, its `get-cards.js` and
-  `dist/open-optcg.html` all ship without them. `pnpm web:build --with-art`
-  bakes your own downloaded art into a personal copy and is for that only.
+- **Never committed:** printed text as data, any card image, or any artefact
+  that contains either. The default `pnpm web:build` (`dist/open-optcg.html`)
+  and `get-cards.js` ship without them. The GitHub Pages deploy
+  (`.github/workflows/pages.yml`) fetches the cards in CI and serves the WebP
+  images as static files beside the page (`--with-art --external-art`) with
+  `--with-text` inlined, falling back to the Get cards gate if Bandai cannot be
+  reached.
 
-`--with-text` does the same for a text pack, and the two together make one
-file that needs no pack at the other end:
+`--with-art` and `--with-text` can also build a self-contained personal copy
+that needs no pack at the other end:
 
 ```sh
 pnpm web:build --with-art --with-text
+pnpm web:build --with-art --external-art --with-text
 pnpm web:build --with-text=../somewhere/printed-text.json
 pnpm web:build --with-art=../somewhere/art
 ```
+
+Add `--external-art` to copy the images into `dist/art/` and load them on
+demand rather than base64-inlining them into the HTML, or
+`--external-art=<base-url>` (e.g. `../art`) to reference an existing directory
+or CDN without copying.
 
 Both flags search the same two places, because the two download commands write
 to two different ones and either is a reasonable thing to have on hand.
@@ -190,9 +200,8 @@ Either flag failing to find anything fails the build and names the commands
 that write one, rather than quietly producing an artefact with the thing you
 asked for missing.
 
-The build still fetches nothing. What it writes is a file to carry to your own
-devices: it contains Bandai's text as well as their art, which is exactly what
-must never be published.
+The build itself never fetches from the network; it only reads what is already
+on disk.
 
 Every card record is generated. A card a community deck plays outside the
 imported sets is read from Bandai's page in the audit's community pass. The one

@@ -1,15 +1,14 @@
 name: Deploy hosted app
 
-# The hosted copy of the app, on GitHub Pages. It is the same single HTML file
-# `pnpm web:build` produces, and it carries no card art and no printed card
-# text: the player loads their own asset pack into it (docs/asset-packs.md).
-# Publishing it is fine because nothing of Bandai's is in it, nor in the
-# get-cards.js served beside it.
+# The hosted copy of the app, on GitHub Pages. Card images and printed text are
+# fetched in CI (cached across runs so only new cards are downloaded when a set
+# lands) and served beside the page under `/art/` (`--external-art`) with the
+# printed text inlined (`--with-text`). Nothing of Bandai's is committed to the
+# repository.
 #
-# The one exception is the OP-18 pre-release page at /op18/: it carries
-# OP-18's art and text, fetched from Bandai's card list on each deploy, so a
-# new player can open packs without the Get cards step. Nothing of it is
-# committed.
+# If Bandai cannot be reached and no cached pack is present, the build falls
+# back to the asset-free page that asks for the Get cards bookmark, rather than
+# blocking deploys.
 #
 # Pages has to be switched on once in the repository settings, with "GitHub
 # Actions" as the source; until then this workflow fails at the deploy step.
@@ -55,33 +54,64 @@ jobs:
       - run: pnpm model:fetch
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - run: pnpm web:build --external-model
+      # Cache the fetched WebP art and printed-text.json across deploys so a
+      # push only downloads cards added since the previous run. Keyed on the
+      # generated card files and sealed expansions list; restore-keys lets a
+      # new set start from the previous run's cache instead of re-fetching all
+      # 2,000+ images.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            hosted-assets/art
+            hosted-assets/text
+          key: hosted-assets-${{ hashFiles('packages/cards/src/generated*.ts', 'packages/decks/src/sealed*.ts') }}
+          restore-keys: |
+            hosted-assets-
+      - name: Fetch card art and printed text
+        id: assets
+        run: |
+          if pnpm assets:download --text-only --output=hosted-assets/text \
+            && pnpm art:download --all --output=hosted-assets/art \
+            && pnpm art:download SEALED --output=hosted-assets/art \
+            && pnpm art:download BOOSTERS --output=hosted-assets/art; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ -f hosted-assets/text/printed-text.json ] && [ -d hosted-assets/art/all ]; then
+            echo "Bandai fetch failed; using cached assets"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Bandai fetch failed with no cache; building without card assets"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build main page
+        run: |
+          flags="--external-model"
+          if [ "${{ steps.assets.outputs.ready }}" = "true" ]; then
+            flags="$flags --with-art=hosted-assets/art --external-art --with-text=hosted-assets/text/printed-text.json"
+          fi
+          pnpm web:build $flags
       # The in-browser asset downloader the app's "Get cards" bookmark loads
-      # from this site (tools/get-cards.ts). Code only: it fetches the cards
-      # from Bandai's page in the player's browser.
+      # from this site (tools/get-cards.ts), kept for offline/personal builds
+      # and as the fallback if a deploy ever ships without assets.
       - run: pnpm get-cards:build
       - run: |
           mkdir -p site
           cp dist/open-optcg.html site/index.html
           cp dist/get-cards.js site/get-cards.js
+          if [ -d dist/art ]; then cp -r dist/art site/art; fi
           if [ -f dist/learned-model.json ]; then cp dist/learned-model.json site/; fi
       # The OP-18 pre-release page (packages/web/src/prerelease.ts), at
       # /op18/. It plays the model trained on OP-18 sealed decks when a
-      # `prerelease-op18-model` release carries one, the main model otherwise.
-      # It inlines OP-18's text and art, its pack photo and the sealed Leader;
-      # if Bandai cannot be reached the page ships without them and asks for
-      # Get cards as before, rather than holding up the main page's deploy.
-      - run: |
+      # `prerelease-op18-model` release carries one, the main model otherwise,
+      # and shares the main page's /art/ directory (`--external-art=../art`).
+      - name: Build OP-18 pre-release page
+        run: |
           gh release download prerelease-op18-model -p scorer-model.json -D prerelease-model || true
           flags="--prerelease=OP18 --external-model"
           if [ -f prerelease-model/scorer-model.json ]; then
             flags="$flags --model=prerelease-model/scorer-model.json"
           fi
-          if pnpm assets:download --set=OP18 --text-only --output=prerelease-assets/text \
-            && pnpm art:download OP18 --output=prerelease-assets/art \
-            && pnpm art:download SEALED --output=prerelease-assets/art \
-            && pnpm art:download BOOSTERS --output=prerelease-assets/art; then
-            flags="$flags --with-art=prerelease-assets/art --with-text=prerelease-assets/text/printed-text.json"
+          if [ "${{ steps.assets.outputs.ready }}" = "true" ]; then
+            flags="$flags --with-art=hosted-assets/art --external-art=../art --with-text=hosted-assets/text/printed-text.json"
           fi
           pnpm web:build $flags
           mkdir -p site/op18
