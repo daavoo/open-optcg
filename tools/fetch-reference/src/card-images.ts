@@ -1,7 +1,6 @@
 /**
- * Card art URLs in Bandai's card list HTML. Pure string work, so the Node
- * downloaders and the in-browser one (`tools/get-cards.ts`) read a page the
- * same way.
+ * Card art URLs in Bandai's card list HTML. Pure string work, so every reader
+ * of a page parses it the same way.
  */
 
 export interface ArtUrl {

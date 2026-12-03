@@ -1,9 +1,8 @@
 /**
  * The asset downloader for a checkout: fetches the printed text and the card
- * art the published app deliberately ships without, from Bandai's own card
- * list, into a folder on disk. Players get the same pack from the "Get cards"
- * bookmark (`tools/get-cards.ts`); this is what the local builds, the tests
- * that quote printed text and the System-1 research read.
+ * art from Bandai's own card list into a folder on disk. This is what the
+ * local builds, the tests that quote printed text, the hosted page's CI build
+ * and the System-1 research read.
  *
  *   pnpm assets:download [--output=<dir>]     (default: open-optcg-assets/)
  *                        [--set=<code>] [--text-only]

@@ -7,8 +7,8 @@ name: Deploy hosted app
 # repository.
 #
 # If Bandai cannot be reached and no cached pack is present, the build falls
-# back to the asset-free page that asks for the Get cards bookmark, rather than
-# blocking deploys.
+# back to the asset-free page that asks for a pack, rather than blocking
+# deploys.
 #
 # Pages has to be switched on once in the repository settings, with "GitHub
 # Actions" as the source; until then this workflow fails at the deploy step.
@@ -89,14 +89,9 @@ jobs:
             flags="$flags --with-art=hosted-assets/art --external-art --with-text=hosted-assets/text/printed-text.json"
           fi
           pnpm web:build $flags
-      # The in-browser asset downloader the app's "Get cards" bookmark loads
-      # from this site (tools/get-cards.ts), kept for offline/personal builds
-      # and as the fallback if a deploy ever ships without assets.
-      - run: pnpm get-cards:build
       - run: |
           mkdir -p site
           cp dist/open-optcg.html site/index.html
-          cp dist/get-cards.js site/get-cards.js
           if [ -d dist/art ]; then cp -r dist/art site/art; fi
           if [ -f dist/learned-model.json ]; then cp dist/learned-model.json site/; fi
       # The OP-18 pre-release page (packages/web/src/prerelease.ts), at
@@ -116,7 +111,6 @@ jobs:
           pnpm web:build $flags
           mkdir -p site/op18
           cp dist/prerelease/open-optcg.html site/op18/index.html
-          cp dist/get-cards.js site/op18/get-cards.js
           if [ -f dist/prerelease/learned-model.json ]; then cp dist/prerelease/learned-model.json site/op18/; fi
         env:
           GH_TOKEN: ${{ github.token }}

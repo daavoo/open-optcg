@@ -124,10 +124,10 @@ describe("the pre-release lobby before the cards are in", () => {
       stubContext({
         lockedExpansion: "OP18",
         cardsReady: () => false,
-        renderGetCards: () => '<section id="get-cards-steps"></section>',
+        renderGetCards: () => '<section id="asset-gate-steps"></section>',
       }),
     );
-    expect(html).toContain('id="get-cards-steps"');
+    expect(html).toContain('id="asset-gate-steps"');
     expect(html).toMatch(/data-swiss-bots="3" disabled/);
   });
 

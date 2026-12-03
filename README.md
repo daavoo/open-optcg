@@ -9,13 +9,8 @@ Free, open source, nothing to install.
 **<https://daavoo.github.io/open-optcg/>**
 
 1. Open the link.
-2. Load the card text and art.
-   The app ships without them, because they belong to Bandai, and is not played until they are in.
-   Drag the page's **Get cards** link to your bookmarks bar, open Bandai's card list and click the bookmark: it saves the cards from Bandai's site as a zip, with nothing to install. You can switch tabs while it runs, and if it is closed, running it again carries on where it stopped.
-   Then load the zip on the page. The browser keeps it for your next visit.
-   See [Card text and art](docs/asset-packs.md).
-3. Pick a deck and an opponent.
-4. Have fun.
+2. Pick a deck and an opponent.
+3. Have fun.
 
 > [!TIP]
 > The engine and AI run completely in your browser. You can download the HTML (i.e. `Save page as` in your browser) and play without internet connection. The learned opponent is fetched by the hosted page after it loads and kept in your browser, so a saved copy falls back to the hand-written rules agent; `pnpm web:build` from a checkout makes one file that carries the learned model too.

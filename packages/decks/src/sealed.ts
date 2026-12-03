@@ -44,7 +44,7 @@ export const SEALED_LEADER = "SEALED-LUFFY";
 
 /**
  * Where `SEALED_LEADER`'s art is fetched from, by `pnpm art:download` and by
- * the Get cards bookmark. A single Japanese promo with no Bandai listing at
+ * the hosted page's CI build. A single Japanese promo with no Bandai listing at
  * all, so this is the product photo from one of the two retailer listings
  * `sealed-promo.ts` cites; the image host allows any origin to read it.
  */

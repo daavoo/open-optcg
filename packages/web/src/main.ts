@@ -50,7 +50,6 @@ import * as editorScreen from "./screens/editor.js";
 import type { EditorContext, EditorState } from "./screens/editor.js";
 import * as sealedScreen from "./screens/sealed.js";
 import { prereleaseExpansion } from "./prerelease.js";
-import { listenForGetCards } from "./get-cards-bookmarklet.js";
 import { playHeadlessTables } from "./swiss-tables.js";
 import type { SealedContext, SealedState } from "./screens/sealed.js";
 import * as assetGateScreen from "./screens/asset-gate.js";
@@ -484,7 +483,7 @@ const assetGateDeps: AssetGateContext = {
           ? "Nothing in that pack was recognised. It should hold a printed-text.json and images named by card number."
           : assetsReady()
             ? null
-            : "That pack is missing the card images or the printed text; load the zip the Get cards bookmark saved.";
+            : "That pack is missing the card images or the printed text; load a zip that holds both.";
     } catch {
       assetNotice = "That could not be read as an asset pack.";
     }
@@ -498,23 +497,7 @@ const assetGateDeps: AssetGateContext = {
     rerenderAssets();
   },
   assetNotice: () => assetNotice,
-  missingArt: missingCardArt,
 };
-
-/**
- * A pack the Get cards bookmark sent from the card list this tab opened. It
- * loads as a picked zip would, except that a match on the board keeps its
- * screen: the cards are stored and show up from the next render on.
- */
-async function receiveAssetPack(file: File): Promise<boolean> {
-  if (store.game && !afterAssetGate) {
-    await cacheAssetFiles([file]);
-    applyAssetAnchors();
-    return assetsReady();
-  }
-  await assetGateDeps.loadAssets([file]);
-  return assetsReady();
-}
 
 /**
  * Whether the pre-release lobby may start: a pack is in, and it holds the
@@ -1196,16 +1179,6 @@ if (learnedModelIsFetched()) {
 /* Before the browser's own cache is read, so a pack the player imported still
    overrides a bundled build's text card for card. */
 loadBuiltInPrintedText();
-
-listenForGetCards(receiveAssetPack, window, () => {
-  // As the Configure dialog offers them: only while the pack holds more than
-  // it lacks. A pack missing most cards wants replacing whole.
-  if (!assetsReady()) return null;
-  const missing = missingCardArt();
-  return missing.length > 0 && missing.length < assetSummary().images
-    ? missing
-    : null;
-});
 
 /* The pre-release page opens on its lobby either way, and asks for the cards
    there when the player goes to play. */

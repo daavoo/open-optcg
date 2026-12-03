@@ -302,8 +302,8 @@ export async function cacheAssetFiles(
 /**
  * The text pack to keep: the new one laid over the one already kept. The
  * store holds one text record, and a pack of only the cards a new set added
- * (`missingCardsUrl`) would otherwise replace the text of every card before
- * it on the next visit. Images need no such step: each is its own record.
+ * would otherwise replace the text of every card before it on the next visit.
+ * Images need no such step: each is its own record.
  */
 async function textOverCached(
   database: IDBDatabase,
@@ -421,9 +421,9 @@ export function loadBuiltInPrintedText(): number {
 /**
  * The art a player can meet that has no image yet, sorted: after a new set is
  * added, the pack loaded before it lacks that set. Every registered card but
- * the fixtures -- `wantedCards` in tools/download-assets.ts -- plus what the
- * Get cards bookmark fetches beside them: each sealed set's pack photo and
- * the sealed Leader's art.
+ * the fixtures -- `wantedCards` in tools/download-assets.ts -- plus what a
+ * pack fetches beside them: each sealed set's pack photo and the sealed
+ * Leader's art.
  */
 export function missingCardArt(): string[] {
   return [

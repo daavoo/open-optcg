@@ -154,25 +154,25 @@ checklists.
 
 ## Card art and the hosted app
 
-`pnpm web:build` never fetches art and inlines none. The hosted page
-(`.github/workflows/pages.yml`, deployed from `main`), the `get-cards.js` it
-serves and `dist/open-optcg.html` all ship without card art or printed text; the player
-loads an [asset pack](docs/asset-packs.md). `pnpm art:download --all BOOSTERS`
-fetches art into the gitignored `local-art/`, and `pnpm web:build --with-art`
-inlines it into a personal copy -- taking the union of `local-art/` and the
-`open-optcg-assets/art/` that `pnpm assets:download` writes, so whichever of
-the two commands you ran last is the one that supplies a newly imported deck.
-`--with-text` does the same for a text pack, so a personal copy can be one file
-that needs no pack loaded at the other end.
-Art is re-encoded to WebP on the way in, which halves the size with no visible
-difference; `--raw` keeps the source format. [Art
+`pnpm web:build` never fetches art. The hosted page
+(`.github/workflows/pages.yml`, deployed from `main`) fetches every card's art
+and printed text in CI, caches the download between runs, and builds with
+`--external-art` (WebP images served as static files under `/art/`, loaded per
+card as the app draws it) and `--with-text`. Nothing of Bandai's is committed.
+A plain `pnpm web:build` ships without either and asks for a pack.
+
+`pnpm art:download --all BOOSTERS` fetches art into the gitignored `local-art/`,
+and `pnpm web:build --with-art` inlines it into a personal copy -- taking the
+union of `local-art/` and the `open-optcg-assets/art/` that `pnpm
+assets:download` writes, so whichever of the two commands you ran last is the
+one that supplies a newly imported deck. `--with-text` does the same for a text
+pack, so a personal copy can be one file that needs no pack loaded at the other
+end. Art is re-encoded to WebP on the way in, which halves the size with no
+visible difference; `--raw` keeps the source format. [Art
 anchors](docs/art-anchors.md) lists the non-card surfaces.
 
-Players build their pack with the **Get cards** bookmarklet: `pnpm
-get-cards:build` bundles `tools/get-cards.ts` into `dist/get-cards.js`, which
-the Pages workflow serves beside the app, and the bookmark fetches and runs it
-on Bandai's card list. `pnpm assets:download` writes the same pack from a
-checkout.
+`pnpm assets:download` writes a pack from a checkout; a plain build loads it as
+a zip from the gate or from **Configure matchup**.
 
 ## Releases
 

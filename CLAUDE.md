@@ -75,15 +75,13 @@ test — not the whole engine.
   tests. Web-facing changes also need `pnpm verify:browser`.
 - **No `Math.random`.** Randomness comes from the serialized engine RNG; lint
   enforces it. Same reason: no wall-clock reads inside engine code.
-- **Card art and printed card text are never committed or published.** The
-  hosted page, the releases and `dist/open-optcg.html` ship without them; the
-  player loads an asset pack zip. `local-art/` is gitignored and filled only
-  by `pnpm art:download`; the build never fetches, and
-  `pnpm web:build --with-art` (art) and `--with-text` (a text pack) are for a
-  personal copy only. The one exception is the OP-18 pre-release page at
-  `/op18/`: `pages.yml` fetches OP-18's art and text from Bandai at deploy
-  time and inlines them, so a new player needs no Get cards step. Nothing of
-  it is committed, and no other page or release carries it.
+- **Card art and printed card text are never committed to the repo or npm
+  releases.** The default `pnpm web:build` and published packages ship without
+  them. `local-art/` and `open-optcg-assets/` are gitignored and filled only by
+  `pnpm art:download` / `pnpm assets:download`; `pnpm web:build` never fetches
+  from the network. The GitHub Pages deploy (`.github/workflows/pages.yml`)
+  fetches them in CI and serves art as static files (`--external-art`) beside
+  the page with printed text inlined (`--with-text`).
 - **Don't reach into `GameState` to set up a test.** Use `test/support/`; a
   position the engine could never produce makes a green test worthless.
 

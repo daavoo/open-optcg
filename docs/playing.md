@@ -1,13 +1,13 @@
 # How to play
 
 Open <https://daavoo.github.io/open-optcg/> in any browser, phone included. It
-carries no card images or printed card text, and is not played without them:
-the first screen shows how to fetch them from Bandai's card list with the
-Get cards bookmark, see
-[Card text and art](asset-packs.md).
+is built with the card images and printed text, so there is nothing to load
+first.
 
 From a checkout, `pnpm web:build` produces `dist/open-optcg.html`, the whole
-app in one file. It runs offline from `file://` and can be copied anywhere.
+app in one file. It runs offline from `file://` and can be copied anywhere. A
+build made without `--with-art`/`--with-text` has no cards and asks for a pack;
+see [Card text and art](asset-packs.md).
 
 ## Start a match
 

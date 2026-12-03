@@ -4,8 +4,6 @@ import { join, resolve } from "node:path";
 import { expect, test, type Page } from "./fixtures.js";
 import { pathToFileURL } from "node:url";
 import { strToU8, zipSync } from "fflate";
-import { cardRegistry } from "@one-piece-sim/cards";
-import { SEALED_EXPANSIONS, SEALED_LEADER } from "@one-piece-sim/decks";
 import { openShelfOf } from "./deck-picker.js";
 
 /**
@@ -47,10 +45,10 @@ const PIXEL_PNG = Buffer.from(
 );
 
 /**
- * A pack zip laid out as the Get cards bookmark saves one: the text pack, and
- * `art/` with one image per named card. The words are test data -- the suite
- * must not depend on Bandai's text -- and what is under test is the import
- * path and every surface that reads through it.
+ * A pack zip laid out as the app reads one: the text pack, and `art/` with one
+ * image per named card. The words are test data -- the suite must not depend on
+ * Bandai's text -- and what is under test is the import path and every surface
+ * that reads through it.
  */
 async function writePackZip(
   cards: Record<string, { effect: string; trigger?: string }>,
@@ -1505,48 +1503,6 @@ test("a newer pack loads from the Configure dialog and survives a reload", async
   ).toContainText("printed text for 3 cards");
 });
 
-test("after a new set, the Configure dialog asks for just its cards", async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  const cards = [...cardRegistry.keys()]
-    .filter((card) => !card.startsWith("FIX-") && card !== SEALED_LEADER)
-    .sort((left, right) => left.localeCompare(right));
-  const newSet = cards.slice(-2);
-  // Get cards also fetches each sealed set's pack photo and the sealed
-  // Leader's art, so a pack from before the new set carries those too.
-  const extras = [
-    ...SEALED_EXPANSIONS.map((expansion) => `${expansion.code}-PACK`),
-    SEALED_LEADER,
-  ];
-  await page.goto(appUrl);
-  await page
-    .locator(".dialog-assets [data-asset-zip]")
-    .setInputFiles(
-      await writePackZip({ "OP01-016": { effect: "Text." } }, [
-        ...cards.slice(0, -2),
-        ...extras,
-      ]),
-    );
-  await expect(
-    page.locator(".dialog-assets .home-assets-missing"),
-  ).toContainText("2 cards have no art yet");
-  const opened = await page.evaluate(() => {
-    const urls: string[] = [];
-    window.open = (url) => {
-      urls.push(String(url));
-      return null;
-    };
-    document
-      .querySelector<HTMLElement>(".dialog-assets [data-get-missing]")!
-      .click();
-    return urls;
-  });
-  expect(opened).toEqual([
-    `https://en.onepiece-cardgame.com/cardlist/#open-optcg-missing=${newSet.join(",")}`,
-  ]);
-});
-
 test("the card popup says when the loaded pack has no text for a card", async ({
   page,
 }) => {
@@ -1568,55 +1524,12 @@ test.describe("before any asset pack is loaded", () => {
       page.getByRole("heading", { name: "Load the card art and text" }),
     ).toBeVisible();
     await expect(page.locator("#setup-form")).toHaveCount(0);
-    // One control, the zip the Get cards bookmark saves.
+    // One control, the pack zip.
     await expect(page.locator("[data-asset-zip]")).toHaveCount(1);
     await expect(page.locator("[data-asset-folder]")).toHaveCount(0);
-    await expect(page.locator("[data-get-cards]")).toHaveAttribute(
-      "href",
-      /^javascript:/,
-    );
     // And no way round it: the mode fan is behind the gate as well.
     await page.goto(modesUrl);
     await expect(page.locator("[data-home-mode]")).toHaveCount(0);
-  });
-
-  test("the bookmark can be copied where it cannot be dragged", async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, "clipboard", {
-        value: {
-          writeText: (text: string) => {
-            (window as unknown as { copied: string }).copied = text;
-            return Promise.resolve();
-          },
-        },
-      });
-    });
-    await page.goto(appUrl);
-    await page.getByRole("button", { name: "Copy the bookmark" }).click();
-    await expect(page.locator("[data-copy-status]")).toHaveText("Copied.");
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { copied: string }).copied,
-      ),
-    ).toBe(await page.locator("[data-get-cards]").getAttribute("href"));
-    await expect(page.locator("[data-bookmarklet-code]")).toBeHidden();
-  });
-
-  test("a refused clipboard shows the bookmark's code to copy by hand", async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, "clipboard", {
-        value: { writeText: () => Promise.reject(new Error("denied")) },
-      });
-    });
-    await page.goto(appUrl);
-    await page.getByRole("button", { name: "Copy the bookmark" }).click();
-    const code = page.locator("[data-bookmarklet-code]");
-    await expect(code).toBeVisible();
-    await expect(code).toHaveValue(/^javascript:/);
   });
 
   test("text without art is not enough to play", async ({ page }) => {
@@ -1632,9 +1545,7 @@ test.describe("before any asset pack is loaded", () => {
     await expect(page.locator("#setup-form")).toHaveCount(0);
   });
 
-  test("the zip the bookmark saves opens the lobby, and stays loaded", async ({
-    page,
-  }) => {
+  test("the zip opens the lobby, and stays loaded", async ({ page }) => {
     await page.goto(appUrl);
     await page
       .locator("[data-asset-zip]")

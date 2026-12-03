@@ -323,8 +323,7 @@
   font-size: 0.9rem;
   text-align: center;
 }
-.home-assets-status,
-.home-assets-missing {
+.home-assets-status {
   margin: 0;
   flex-basis: 100%;
 }
@@ -344,15 +343,6 @@
 .home-assets-load svg {
   width: 1rem;
   height: 1rem;
-}
-.home-assets-help {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: rgba(255, 255, 255, 0.78);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .home-assets-notice {
@@ -411,44 +401,6 @@
   justify-content: flex-start;
   text-align: left;
 }
-/* A link that is dragged, not followed: a pill to pick up, inline in the
-   sentence that says where to drop it. */
-.asset-gate-bookmarklet {
-  padding: 0.15rem 0.7rem;
-  vertical-align: baseline;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: grab;
-}
-/* The ways round dragging, under the step: quieter than the step itself. */
-.asset-gate-aside {
-  display: block;
-  margin-top: 0.35rem;
-  font-size: 0.85em;
-  color: rgba(255, 255, 255, 0.7);
-}
-.asset-gate-aside .home-assets-help {
-  font-size: inherit;
-}
-.asset-gate-panel kbd {
-  padding: 0 0.3em;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 0.25em;
-  font: inherit;
-}
-/* Shown only when the clipboard is refused: the code, selected, to copy. */
-.asset-gate-code {
-  box-sizing: border-box;
-  width: 100%;
-  margin-top: 0.4rem;
-  padding: 0.4rem;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 0.4rem;
-  background: rgba(0, 0, 0, 0.35);
-  color: #fff;
-  font: 0.75rem var(--font-mono);
-  resize: none;
-}
 
 /* The same block inside the Configure dialog, on paper.
  *
@@ -472,7 +424,6 @@
   font: 700 0.95rem var(--font-display);
 }
 .dialog-assets .home-assets-status,
-.dialog-assets .home-assets-missing,
 .dialog-assets .home-assets-notice {
   margin: 0;
   color: var(--editor-muted);
@@ -489,8 +440,4 @@
 }
 .dialog-assets .home-assets-load:hover {
   border-color: var(--editor-ink);
-}
-.dialog-assets .home-assets-help {
-  color: var(--editor-muted);
-  font-size: 0.75rem;
 }

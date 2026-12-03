@@ -1,104 +1,62 @@
 # Card text and art
 
-The app ships with everything needed to play a rules-accurate game: card
-numbers, stats, colours, types, and the rules the engine derived from each
-card's printed text. It ships without the two things that belong to Bandai:
-card images and the printed text itself, and it is not played without them:
-until both are loaded, the only screen is the one that asks for them.
+Card images and the printed text itself belong to Bandai, so they are never
+committed to this repository or published in its npm packages. The app is still
+played with both: the hosted page at <https://daavoo.github.io/open-optcg/> is
+built with them, and any other build loads a **pack** -- a zip of card images
+plus one `printed-text.json` -- made from Bandai's public card list.
 
-An **asset pack** fills that gap. It is a zip of card images plus one
-`printed-text.json`, built by you, in your own browser, from Bandai's public
-card list. The project never hosts one.
+## The hosted page
 
-## Fetch it with the Get cards bookmark
+`.github/workflows/pages.yml` fetches every card's art and printed text from
+Bandai's card list on each deploy, caches the download between runs so a new set
+only fetches its own cards, and builds the page with `--external-art` and
+`--with-text`. `--external-art` serves the WebP images as static files under
+`/art/` and inlines only the card-number → URL map, so a visitor downloads the
+cards their screen actually shows and the browser caches each one. The printed
+text pack is inlined. Nothing of Bandai's is committed.
 
-A web page cannot read Bandai's site from its own, but a script running on
-Bandai's card list page can. The **Get cards** link on the app's first screen
-is a bookmarklet: a bookmark that runs a script on the page you click it on.
-Nothing is installed.
+The pre-release page at `/op18/` shares the same `/art/` directory
+(`--external-art=../art`).
 
-1. Drag **Get cards** to your browser's bookmarks bar. If the bar is hidden,
-   Ctrl+Shift+B (⌘+Shift+B on a Mac) shows it in Chrome, Edge and Firefox. If
-   you cannot drag, choose **Copy the bookmark**, add a new bookmark by hand
-   and paste what was copied as its address (URL). No browser lets a page add
-   a bookmark for you, so one of these two is needed once.
-2. Open Bandai's card list **from the app's _Bandai's card list_ button**, and
-   click the bookmark there. A panel opens in the corner of Bandai's page.
-3. Choose **Download the cards**. It fetches the printed text and about 2,000
-   images (roughly 430 MB, a few minutes); the panel counts them and
-   estimates the time left. You can switch to other tabs while it runs.
-   Closing, reloading or browsing away from that tab stops it (the browser
-   asks first), but nothing fetched is lost: run the bookmark again and it
-   carries on from the images already saved.
-4. When it finishes, the cards go straight into the app tab that opened the
-   card list, and the browser keeps them for the next visit. Nothing is
-   uploaded anywhere. The panel also offers to save them as a zip, for another
-   browser or a phone. A newer pack loads from **Configure matchup**, under
-   _Card text and art_.
+If Bandai cannot be reached and no cached pack is available, the workflow
+builds the page without the cards: it then shows the gate below and asks for a
+pack, rather than blocking the deploy.
 
-Opened from the app, the card list keeps a handle on the app's tab
-(`window.opener`); the downloader says hello through it, and once an Open
-OPTCG page answers, it posts the finished pack to that page instead of saving
-it. The app accepts a pack only from Bandai's origin
-(`listenForGetCards` in `packages/web/src/get-cards-bookmarklet.ts`). If you
-open the card list some other way, or close the app tab before the run ends,
-nothing answers: the panel saves `open-optcg-assets.zip` to your downloads, and
-you load it with **Load asset pack (.zip)**.
+## Load a pack
 
-The bookmark only fetches the downloader script from the hosted site and runs
-it, so it stays current without being re-added.
+Once a pack is in, a newer one is loaded from **Configure matchup**, under
+_Card text and art_: **Load asset pack (.zip)**. A pack can be partial: the app
+adds its images to the ones it has, and the text in every zip is complete, so
+the pack loaded before plus a small zip for a new set is the whole set.
 
-Each image is saved in your browser as it arrives (in IndexedDB, under
-Bandai's site, like anything else that page stores), and kept after the zip
-is made. So after a new set comes out, running the bookmark again fetches only
-the new cards and saves a complete zip. **Forget the saved images**, in the
-panel, deletes them; so does clearing that site's data in your browser. A
-private window keeps nothing, so there every run starts from scratch.
+A build made with `pnpm web:build` and no asset flags has no cards at all and
+opens on the gate instead of the lobby: the same zip control, and the steps to
+get one. The hosted page never reaches either.
 
-After a new set, you need only its cards, not the whole zip again:
+### Phone or tablet
 
-- **From the app.** _Configure matchup_, under _Card text and art_, says how
-  many cards have no art yet and offers **Get only those**. It opens Bandai's
-  card list with their numbers on the link (in the `#` fragment, which never
-  reaches Bandai's server). Click the bookmark there: the panel offers just
-  those cards, and saves `open-optcg-assets-update.zip` with their images and
-  the printed text. Load it in the app as usual. The app adds the images to
-  the ones it has, and the text in every zip is complete, so the pack you
-  loaded before plus this zip is the whole set. This works whatever the
-  browser on Bandai's side has saved.
-- **From the bookmark alone.** Once the browser has saved images from an
-  earlier run, the panel also offers **Only the cards this browser has not
-  saved yet**, the same small zip worked out from what that browser saved
-  rather than from what the app has.
-
-**Download the cards** still saves the whole pack, as before.
-
-It runs several downloads at once, more while Bandai's site keeps up and
-fewer, after a pause, the moment it pushes back. Each failed request is
-retried with a growing delay before that card is given up on, and the panel
-names any card it could not get.
-
-If the bookmark ever stops working on Bandai's page (a site can forbid
-loading outside scripts), the same script still runs from the browser's
-developer console: open the console on the card list page and paste the
-contents of <https://daavoo.github.io/open-optcg/get-cards.js>.
-
-### Phone or tablet: load a zip
-
-Bookmarklets are awkward to set up on a phone, so run the bookmark on a
-computer, get the zip onto the device (AirDrop, a cable, a cloud drive), then
-tap **Load asset pack (.zip)** and pick it.
+Run `pnpm assets:download` on a computer (or get a zip from one), move the zip
+to the device (AirDrop, a cable, a cloud drive), then tap **Load asset pack
+(.zip)** and pick it.
 
 On iPhone and iPad, add the page to your home screen. Safari clears the storage
 of a site you have not opened for a week otherwise, and you would have to load
 the zip again.
 
-### From a checkout
+## From a checkout
 
-`pnpm assets:download` writes the same pack into `open-optcg-assets/`
+`pnpm assets:download` writes a pack into `open-optcg-assets/`
 (`--output=<dir>` for another folder), and a rerun fetches only what is
-missing. The local builds, the tests that quote printed text and the System-1
-research read that folder; zip it to load it into the page.
+missing. The local builds, the tests that quote printed text, the hosted page's
+CI build and the System-1 research read that folder; zip it to load it into the
+page, or point a build at it:
+
+```sh
+pnpm web:build --with-art=open-optcg-assets/art --with-text=open-optcg-assets/printed-text.json
+```
+
+`--set=<code>` fetches one set, and `--text-only` skips the images.
 
 ## Making your own pack
 
@@ -159,11 +117,9 @@ packages:
   quotation of a clause in a code comment explaining an implementation.
 - **Never committed:** printed text as data, any card image, or any artefact
   that contains either. The default `pnpm web:build` (`dist/open-optcg.html`)
-  and `get-cards.js` ship without them. The GitHub Pages deploy
-  (`.github/workflows/pages.yml`) fetches the cards in CI and serves the WebP
-  images as static files beside the page (`--with-art --external-art`) with
-  `--with-text` inlined, falling back to the Get cards gate if Bandai cannot be
-  reached.
+  ships without them. The GitHub Pages deploy fetches the cards in CI and
+  serves the WebP images as static files beside the page (`--external-art`)
+  with the text inlined (`--with-text`).
 
 `--with-art` and `--with-text` can also build a self-contained personal copy
 that needs no pack at the other end:

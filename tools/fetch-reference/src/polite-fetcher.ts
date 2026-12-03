@@ -1,7 +1,6 @@
 /**
- * The fetcher both asset downloaders go through: the players' in-browser one
- * (`tools/get-cards.ts`) and a checkout's (`tools/download-assets.ts`).
- * Web APIs only, so it runs in either.
+ * The fetcher a checkout's asset downloader goes through
+ * (`tools/download-assets.ts`). Web APIs only, so it also runs in a browser.
  *
  * Bandai's card list is one Apache host with no CDN in front of it, and each
  * request spends about a second before its first byte, so how many are in
