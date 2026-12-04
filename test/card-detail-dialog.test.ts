@@ -194,7 +194,7 @@ describe("card detail popup", () => {
 
   /**
    * The art column holds the first grid track whether or not there is art to
-   * put in it: `pnpm web:build --no-art` ships none, and dropping the element
+   * put in it: a bare `pnpm web:build` ships none, and dropping the element
    * slid the numbers and the text one column to the left.
    */
   it("keeps the art column when there is no art to fill it", () => {

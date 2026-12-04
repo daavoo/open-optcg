@@ -6,6 +6,11 @@ declare const __BUILT_IN_PRINTED_TEXT__: Readonly<
   Record<string, { effect: string; trigger: string }>
 > | null;
 /**
+ * True for a build made with `--test-hooks`, which the e2e suite uses to set a
+ * card's printed text after the page is up.
+ */
+declare const __TEST_HOOKS__: boolean;
+/**
  * True when the build inlined a System-1 scorer model pack into the worker
  * (`ml/sys1/export_web.py` output at
  * `packages/web/src/scorer-model.json`). Gates the "Learned model" opponent

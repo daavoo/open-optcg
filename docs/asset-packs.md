@@ -1,10 +1,12 @@
 # Card text and art
 
 Card images and the printed text itself belong to Bandai, so they are never
-committed to this repository or published in its npm packages. The app is still
-played with both: the hosted page at <https://daavoo.github.io/open-optcg/> is
-built with them, and any other build loads a **pack** -- a zip of card images
-plus one `printed-text.json` -- made from Bandai's public card list.
+committed to this repository or published in its npm packages. They are a
+**build input**: a build carries them inlined, serves the images beside the page,
+or ships without them.
+
+The hosted page at <https://daavoo.github.io/open-optcg/> is built with both.
+Any other build gets them from the same fetch, on the machine that builds it.
 
 ## The hosted page
 
@@ -20,37 +22,15 @@ The pre-release page at `/op18/` shares the same `/art/` directory
 (`--external-art=../art`).
 
 If Bandai cannot be reached and no cached pack is available, the workflow
-builds the page without the cards: it then shows the gate below and asks for a
-pack, rather than blocking the deploy.
-
-## Load a pack
-
-Once a pack is in, a newer one is loaded from **Configure matchup**, under
-_Card text and art_: **Load asset pack (.zip)**. A pack can be partial: the app
-adds its images to the ones it has, and the text in every zip is complete, so
-the pack loaded before plus a small zip for a new set is the whole set.
-
-A build made with `pnpm web:build` and no asset flags has no cards at all and
-opens on the gate instead of the lobby: the same zip control, and the steps to
-get one. The hosted page never reaches either.
-
-### Phone or tablet
-
-Run `pnpm assets:download` on a computer (or get a zip from one), move the zip
-to the device (AirDrop, a cable, a cloud drive), then tap **Load asset pack
-(.zip)** and pick it.
-
-On iPhone and iPad, add the page to your home screen. Safari clears the storage
-of a site you have not opened for a week otherwise, and you would have to load
-the zip again.
+builds the page without the cards: it draws the card faces and carries no
+printed text, rather than blocking the deploy.
 
 ## From a checkout
 
-`pnpm assets:download` writes a pack into `open-optcg-assets/`
+`pnpm assets:download` writes the pack into `open-optcg-assets/`
 (`--output=<dir>` for another folder), and a rerun fetches only what is
-missing. The local builds, the tests that quote printed text, the hosted page's
-CI build and the System-1 research read that folder; zip it to load it into the
-page, or point a build at it:
+missing. The tests that quote printed text, the hosted page's CI build and the
+System-1 research read that folder. Point a build at it:
 
 ```sh
 pnpm web:build --with-art=open-optcg-assets/art --with-text=open-optcg-assets/printed-text.json
@@ -58,9 +38,13 @@ pnpm web:build --with-art=open-optcg-assets/art --with-text=open-optcg-assets/pr
 
 `--set=<code>` fetches one set, and `--text-only` skips the images.
 
-## Making your own pack
+A build made without `--with-art` and `--with-text` draws the card faces and
+carries no printed text. It is a development artifact, not a page to play.
 
-Any zip laid out like this loads:
+## The pack layout
+
+`--with-art` reads a folder of images and `--with-text` reads a
+`printed-text.json`; the two together are the pack:
 
 ```
 open-optcg-assets/
@@ -72,8 +56,8 @@ open-optcg-assets/
     ...
 ```
 
-Folder nesting inside the zip does not matter; files are matched by name. Card
-images are named by card number. Images named after a surface in
+Files are matched by name; folder nesting does not matter. Card images are
+named by card number. Images named after a surface in
 [art anchors](art-anchors.md), such as `mat-self.jpg` or `card-back.png`,
 replace that surface. Anything else is ignored. Recognised image formats:
 AVIF, GIF, JPEG, PNG, SVG, WebP.
@@ -122,7 +106,7 @@ packages:
   with the text inlined (`--with-text`).
 
 `--with-art` and `--with-text` can also build a self-contained personal copy
-that needs no pack at the other end:
+that needs no files beside it:
 
 ```sh
 pnpm web:build --with-art --with-text
@@ -150,7 +134,8 @@ Bare, `--with-art` takes the **union** of `local-art/`, what
 The union rather than the first hit, because the two folders age separately: a
 deck imported since your last `art:download --all` has its faces in the newer
 one only, and taking just one folder silently draws that deck's Leader as a
-blank. With a path it reads one folder, its images and per-set subfolders, and nothing else.
+blank. With a path it reads one folder, its images and per-set subfolders, and
+nothing else.
 
 Either flag failing to find anything fails the build and names the commands
 that write one, rather than quietly producing an artefact with the thing you

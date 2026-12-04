@@ -22,7 +22,7 @@ import {
   type CatalogFilter,
   type CatalogSortKey,
 } from "../catalog.js";
-import { assetSummary, assetUrl } from "../assets.js";
+import { assetUrl, printedTextCount } from "../assets.js";
 import { escapeHtml } from "../card-text.js";
 import { icon } from "../icons.js";
 import { downloadText, valueOf } from "../dom.js";
@@ -332,18 +332,18 @@ function renderOverviewBlock(
 /**
  * What a text search can and cannot reach in this build.
  *
- * Printed card text is an asset the player loads, so without a pack the words
- * are simply not here -- and a search that quietly returns nothing looks like
- * a card that does not exist rather than a text pack that is not loaded. What
- * still works without one is worth saying too: the clause markers, the
- * keywords and every bracketed token are derived facts committed with the
- * card, so `DON!!`, `On Play` and `Blocker` all find their cards in a build
- * carrying no text at all.
+ * Printed card text is a build input, so a build without it has no words to
+ * search -- and a search that quietly returns nothing looks like a card that
+ * does not exist rather than a build that carries no text. What still works
+ * without one is worth saying too: the clause markers, the keywords and every
+ * bracketed token are derived facts committed with the card, so `DON!!`,
+ * `On Play` and `Blocker` all find their cards in a build carrying no text at
+ * all.
  */
 function renderTextSearchNote(state: EditorState): string {
   if (!state.filter.text.trim()) return "";
-  if (assetSummary().textCards > 0) return "";
-  return `<p class="catalog-note">No card text loaded, so this searches keywords and timings only -- try <b>DON!!</b>, <b>On Play</b> or <b>Blocker</b>. Load an asset pack to search the printed words.</p>`;
+  if (printedTextCount() > 0) return "";
+  return `<p class="catalog-note">No card text in this build, so this searches keywords and timings only -- try <b>DON!!</b>, <b>On Play</b> or <b>Blocker</b>.</p>`;
 }
 
 /**

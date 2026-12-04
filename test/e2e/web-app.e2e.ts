@@ -1,9 +1,6 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { expect, test, type Page } from "./fixtures.js";
 import { pathToFileURL } from "node:url";
-import { strToU8, zipSync } from "fflate";
 import { openShelfOf } from "./deck-picker.js";
 
 /**
@@ -38,49 +35,23 @@ async function openSetup(page: Page): Promise<void> {
   await enterSetup(page);
 }
 
-/** A one-pixel PNG: a card face for a pack made up here. */
-const PIXEL_PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-  "base64",
-);
-
 /**
- * A pack zip laid out as the app reads one: the text pack, and `art/` with one
- * image per named card. The words are test data -- the suite must not depend on
- * Bandai's text -- and what is under test is the import path and every surface
- * that reads through it.
- */
-async function writePackZip(
-  cards: Record<string, { effect: string; trigger?: string }>,
-  art: readonly string[] = [],
-): Promise<string> {
-  const entries: Record<string, Uint8Array> = {
-    "printed-text.json": strToU8(JSON.stringify({ version: 1, cards })),
-  };
-  for (const card of art) entries[`art/${card}.png`] = PIXEL_PNG;
-  const path = join(
-    await mkdtemp(join(tmpdir(), "open-optcg-pack-")),
-    "open-optcg-assets.zip",
-  );
-  await writeFile(path, zipSync(entries));
-  return path;
-}
-
-/**
- * Loads a text pack the way a player with one already in loads a newer one:
- * the zip control in the Configure dialog. It is in the DOM whether or not
- * the dialog is open.
+ * Sets the printed text a card shows, through the e2e build's hook: the page
+ * carries its text at build time, so this is the seam that stands in for a
+ * different pack.
  */
 async function loadTextPack(
   page: Page,
   cards: Record<string, { effect: string; trigger?: string }>,
 ): Promise<void> {
-  const zip = await writePackZip(cards);
   await page.goto(appUrl);
-  await page.locator(".dialog-assets [data-asset-zip]").setInputFiles(zip);
-  await expect(
-    page.locator(".dialog-assets .home-assets-status"),
-  ).toContainText(`printed text for ${Object.keys(cards).length} card`);
+  await page.evaluate((pack) => {
+    (
+      window as unknown as {
+        __openOptcgLoadText: (entries: unknown) => number;
+      }
+    ).__openOptcgLoadText(pack);
+  }, cards);
 }
 
 /**
@@ -1488,77 +1459,16 @@ test("a restriction on the player is announced, and the cards it silences say so
   await expect(page.locator(".mat-leader .on-play-off-badge")).toHaveCount(2);
 });
 
-test("a newer pack loads from the Configure dialog and survives a reload", async ({
-  page,
-}) => {
-  await loadTextPack(page, {
-    "OP01-016": { effect: "[On Play] Folder text naming [Nami]." },
-    "ST31-001": { effect: "[On Play] Second card." },
-  });
-  await page.reload();
-  // The stored text is the new pack laid over the one already in, so the
-  // seeded pack's TEST-001 keeps its text beside the two new cards.
-  await expect(
-    page.locator(".dialog-assets .home-assets-status"),
-  ).toContainText("printed text for 3 cards");
-});
-
-test("the card popup says when the loaded pack has no text for a card", async ({
+test("the card popup says when the build has no text for a card", async ({
   page,
 }) => {
   await enterMainPhase(page);
   await page.locator(".hand-cards .game-card").first().click();
   const modal = page.locator(".card-action-modal");
   await expect(modal.locator(".card-text-missing")).toContainText(
-    "not in the loaded asset pack",
+    "no printed text for this card",
   );
   await expect(modal.locator(".card-keyword-timing")).toHaveCount(0);
-});
-
-test.describe("before any asset pack is loaded", () => {
-  test.use({ assetPack: false });
-
-  test("the asset gate is the whole app", async ({ page }) => {
-    await page.goto(appUrl);
-    await expect(
-      page.getByRole("heading", { name: "Load the card art and text" }),
-    ).toBeVisible();
-    await expect(page.locator("#setup-form")).toHaveCount(0);
-    // One control, the pack zip.
-    await expect(page.locator("[data-asset-zip]")).toHaveCount(1);
-    await expect(page.locator("[data-asset-folder]")).toHaveCount(0);
-    // And no way round it: the mode fan is behind the gate as well.
-    await page.goto(modesUrl);
-    await expect(page.locator("[data-home-mode]")).toHaveCount(0);
-  });
-
-  test("text without art is not enough to play", async ({ page }) => {
-    await page.goto(appUrl);
-    await page
-      .locator("[data-asset-zip]")
-      .setInputFiles(
-        await writePackZip({ "OP01-016": { effect: "[On Play] Text." } }),
-      );
-    await expect(page.locator(".home-assets-notice")).toContainText(
-      "missing the card images",
-    );
-    await expect(page.locator("#setup-form")).toHaveCount(0);
-  });
-
-  test("the zip opens the lobby, and stays loaded", async ({ page }) => {
-    await page.goto(appUrl);
-    await page
-      .locator("[data-asset-zip]")
-      .setInputFiles(
-        await writePackZip({ "OP01-016": { effect: "[On Play] Text." } }, [
-          "OP01-016",
-        ]),
-      );
-    await enterSetup(page);
-    await page.reload();
-    await enterSetup(page);
-    await expect(page.locator(".asset-gate")).toHaveCount(0);
-  });
 });
 
 test("card actions and details share one modal without an extra click", async ({

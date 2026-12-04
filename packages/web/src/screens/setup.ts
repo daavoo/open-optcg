@@ -64,15 +64,14 @@ export interface SetupContext {
 
   /**
    * What the landing page prints around the lobby: the match to pick back up
-   * above the decks, and the asset pack setting for the Configure dialog (see
-   * renderLanding in home.ts). The lobby *is* the
-   * landing page -- 1v1 is the one mode that ships -- so the pieces that used
-   * to have a page of their own are printed here. Optional, because the
-   * lobby is also reached from the deck editor and the analytics page, where
-   * neither belongs.
+   * above the decks (see renderLanding in home.ts). The lobby *is* the landing
+   * page -- 1v1 is the one mode that ships -- so the pieces that used to have
+   * a page of their own are printed here. Optional, because the lobby is also
+   * reached from the deck editor and the analytics page, where it does not
+   * belong.
    */
   landing?: {
-    render(): { above: string; settings: string };
+    render(): { above: string };
     bind(): void;
   };
   /** Opens the matchup analytics page on the two decks this form has picked,
@@ -129,7 +128,6 @@ export function render(ctx: SetupContext): string {
   const pilots = ctx.seatPilots;
   const landing = ctx.landing?.render() ?? {
     above: "",
-    settings: "",
   };
   const simulating = pilots.p1 === "ai" && pilots.p2 === "ai";
   const start = renderStartCell(simulating);
@@ -158,7 +156,7 @@ export function render(ctx: SetupContext): string {
       ${footer.render()}
       ${renderOwnPicker(ctx)}
       ${renderOpponentPicker(ctx)}
-      ${renderMatchupDialog(ctx, landing.settings)}
+      ${renderMatchupDialog(ctx)}
       ${renderTraceChoiceDialog()}
       ${simulating ? renderAgentsChoiceDialog() : ""}
     </main>`;
@@ -300,11 +298,7 @@ function renderOpponentPicker(ctx: SetupContext): string {
  * back to change every match. The fields keep their ids -- the submit handler
  * reads them by id, from wherever they are on the page.
  */
-function renderMatchupDialog(
-  ctx: SetupContext,
-  /** The asset pack, as a setting: what the landing page hands this dialog. */
-  assets: string,
-): string {
+function renderMatchupDialog(ctx: SetupContext): string {
   return `<div class="app-dialog-backdrop" id="matchup-config" hidden>
     <div class="app-dialog" role="dialog" aria-modal="true" aria-label="Configure matchup">
       <div class="app-dialog-head">
@@ -321,7 +315,6 @@ function renderMatchupDialog(
       <label>Seed
         <input id="seed" value="${ctx.randomSeed()}" spellcheck="false" />
       </label>
-      ${assets}
       <div class="app-dialog-actions">
         <button class="primary" type="button" id="matchup-done" data-close-dialog="matchup-config">${icon("check", "Done")}Done</button>
       </div>

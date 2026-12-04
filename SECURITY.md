@@ -5,8 +5,7 @@
 Open OPTCG is a rules engine and a static browser app. The hosted page and the
 standalone build are one HTML file with no backend. There are no accounts, and
 user data never leaves the page. The hosted page serves the card art and
-printed text it fetched from Bandai's public card list at build time; a pack a
-player loads stays in that browser.
+printed text it fetched from Bandai's public card list at build time.
 That shapes what counts as a vulnerability here.
 
 **In scope:**

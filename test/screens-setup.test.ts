@@ -74,24 +74,14 @@ describe("setup screen render", () => {
     expect(html).not.toContain("deck-columns-divider");
   });
 
-  it("prints what the landing page hands it above the decks and in the dialog", () => {
+  it("prints what the landing page hands it above the decks", () => {
     const html = render(
       stubContext({
         landing: {
-          render: () => ({
-            above: '<p class="above-marker"></p>',
-            settings: '<p class="settings-marker"></p>',
-          }),
+          render: () => ({ above: '<p class="above-marker"></p>' }),
           bind: () => {},
         },
       }),
-    );
-    // The pack as a setting goes inside Configure, above its Done row.
-    expect(html.indexOf("settings-marker")).toBeGreaterThan(
-      html.indexOf('id="matchup-config"'),
-    );
-    expect(html.indexOf("settings-marker")).toBeLessThan(
-      html.indexOf('id="matchup-done"'),
     );
     expect(html.indexOf("above-marker")).toBeLessThan(
       html.indexOf('id="setup-form"'),

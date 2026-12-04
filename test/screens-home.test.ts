@@ -7,11 +7,6 @@ import {
 
 function ctx(overrides: Partial<HomeContext> = {}): HomeContext {
   return {
-    assetGate: {
-      assets: () => ({ images: 12, textCards: 40 }),
-      loadAssets: async () => {},
-      assetNotice: () => null,
-    },
     resumable: () => null,
     resume: () => {},
     resumeNotice: () => null,
@@ -148,12 +143,6 @@ describe("home screen render", () => {
     expect(html).toContain("&amp;");
   });
 
-  it("asks for no asset pack: the app is only reached once one is in", () => {
-    const html = render(ctx());
-    expect(html).not.toContain("home-assets");
-    expect(html).not.toContain("data-asset-zip");
-  });
-
   it("offers the remembered match back above the modes, and not otherwise", () => {
     const html = render(
       ctx({
@@ -194,12 +183,6 @@ describe("home screen render", () => {
     );
     expect(html).toContain("home-resume-notice");
     expect(html).not.toContain("data-home-resume");
-  });
-
-  it("hands the asset pack setting to the Configure dialog", () => {
-    const settings = renderLanding(ctx()).settings;
-    expect(settings).toContain("Card text and art");
-    expect(settings).toContain("data-asset-zip");
   });
 
   it("hands the resume offer to the slot above the decks", () => {

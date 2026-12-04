@@ -135,17 +135,6 @@ export interface SealedContext {
    * winning seat (null at the action ceiling); see `swiss-tables.ts`.
    */
   /**
-   * Whether the card art and text are in. The pre-release lobby shows itself
-   * without them, its play buttons disabled and the steps to get them printed
-   * through {@link renderGetCards}; the other sealed screens sit behind the
-   * app's gate.
-   */
-  cardsReady?(): boolean;
-  /** The steps that get what is missing, or nothing; see `renderPanel` in
-      ./asset-gate.ts. */
-  renderGetCards?(): string;
-  bindGetCards?(): void;
-  /**
    * The resume offer (see `renderResumeOffer` in home.ts): a match this page's
    * last load interrupted, as the modal to print and the call that binds it.
    * The pre-release lobby is a page's *only* screen, so the offer has to be
@@ -309,17 +298,15 @@ function formatChoice(format: SealedFormat): string {
 
 /**
  * The pre-release page's lobby: the pack on the table and a button per field
- * size. Without the cards the buttons are disabled and the steps to get them
- * are printed under them: the page is not played with blank cards.
+ * size.
  */
 function renderPrereleaseLobby(
   expansion: SealedExpansion,
   ctx: SealedContext,
 ): string {
-  const ready = ctx.cardsReady?.() ?? true;
   const buttons = SWISS_BOT_OPTIONS.map(
     (bots) =>
-      `<button class="prerelease-rounds" type="button" data-swiss-bots="${bots}"${ready ? "" : " disabled"}><strong>${bots}</strong><span>${bots === 1 ? "bot" : "bots"}</span></button>`,
+      `<button class="prerelease-rounds" type="button" data-swiss-bots="${bots}"><strong>${bots}</strong><span>${bots === 1 ? "bot" : "bots"}</span></button>`,
   ).join("");
   return `<main class="setup-shell sealed-shell prerelease-lobby">
     <header class="setup-topbar">
@@ -334,7 +321,6 @@ function renderPrereleaseLobby(
       <h1>${escapeHtml(expansion.productCode)} pre-release</h1>
       <p>Open ${SEALED_PACK_COUNT} packs and build ${SEALED_DECK_SIZE} cards. Play Swiss format against AI opponents.</p>
       <div class="prerelease-round-buttons" role="group" aria-label="AI opponents">${buttons}</div>
-      ${ctx.renderGetCards?.() ?? ""}
     </section>
     ${ctx.resumeOffer?.render() ?? ""}
     ${footer.render()}
@@ -386,13 +372,11 @@ export function bindLobby(state: SealedState, ctx: SealedContext): void {
     .querySelectorAll<HTMLButtonElement>("[data-swiss-bots]")
     .forEach((button) => {
       button.addEventListener("click", () => {
-        if (!(ctx.cardsReady?.() ?? true)) return;
         state.format = "swiss";
         state.swissBots = Number(button.dataset.swissBots);
         startRun(state, ctx);
       });
     });
-  ctx.bindGetCards?.();
   // Only the pre-release lobby printed the offer; the ordinary one sits behind
   // the 1v1 lobby, which binds its own copy.
   if (ctx.lockedExpansion) ctx.resumeOffer?.bind();

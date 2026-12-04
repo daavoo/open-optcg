@@ -34,16 +34,8 @@ import { replayTurnStarts, replayViewer, takeoverConfig } from "./replay.js";
 import { beginSimulation } from "./simulate.js";
 import { settleTurnOrder } from "./turn-order.js";
 import { boardViewer } from "./viewer.js";
-import {
-  applyAssetAnchors,
-  assetSummary,
-  missingCardArt,
-  assetsReady,
-  cacheAssetFiles,
-  loadBuiltInPrintedText,
-  restoreCachedAssets,
-} from "./assets.js";
-import { onPrintedTextChange } from "@one-piece-sim/cards";
+import { loadBuiltInPrintedText } from "./assets.js";
+import { loadPrintedText, onPrintedTextChange } from "@one-piece-sim/cards";
 import * as analyticsScreen from "./screens/analytics.js";
 import type { AnalyticsContext, AnalyticsState } from "./screens/analytics.js";
 import * as editorScreen from "./screens/editor.js";
@@ -52,8 +44,6 @@ import * as sealedScreen from "./screens/sealed.js";
 import { prereleaseExpansion } from "./prerelease.js";
 import { playHeadlessTables } from "./swiss-tables.js";
 import type { SealedContext, SealedState } from "./screens/sealed.js";
-import * as assetGateScreen from "./screens/asset-gate.js";
-import type { AssetGateContext } from "./screens/asset-gate.js";
 import * as homeScreen from "./screens/home.js";
 import type { HomeContext } from "./screens/home.js";
 import {
@@ -398,7 +388,6 @@ function applyTheme(): void {
     "data-opp-rainbow",
     decks.opponent.leader === SEALED_LEADER,
   );
-  applyAssetAnchors();
 }
 
 function goHome(): void {
@@ -457,95 +446,8 @@ function clearMainSelection(): void {
   battle.clearSelection();
 }
 
-/** What the asset controls say under the status line after a load attempt. */
-let assetNotice: string | null = null;
 /** Why the remembered match could not be resumed, until the next attempt. */
 let resumeNotice: string | null = null;
-/**
- * Where to go once the gate has its pack: the lobby, or the seat a link named.
- * Null once the gate is passed, which is what tells a later load (a newer pack,
- * from the Configure dialog) to re-render the lobby instead.
- */
-let afterAssetGate: (() => void) | null = null;
-
-const assetGateDeps: AssetGateContext = {
-  assets: assetSummary,
-  loadAssets: async (files) => {
-    assetNotice = files.some((file) => /\.zip$/i.test(file.name))
-      ? "Unpacking the zip…"
-      : `Loading ${files.length} file${files.length === 1 ? "" : "s"}…`;
-    rerenderAssets();
-    try {
-      const before = assetSummary();
-      const after = await cacheAssetFiles(files);
-      assetNotice =
-        after.images === before.images && after.textCards === before.textCards
-          ? "Nothing in that pack was recognised. It should hold a printed-text.json and images named by card number."
-          : assetsReady()
-            ? null
-            : "That pack is missing the card images or the printed text; load a zip that holds both.";
-    } catch {
-      assetNotice = "That could not be read as an asset pack.";
-    }
-    applyAssetAnchors();
-    const next = afterAssetGate;
-    if (next && assetsReady()) {
-      afterAssetGate = null;
-      next();
-      return;
-    }
-    rerenderAssets();
-  },
-  assetNotice: () => assetNotice,
-};
-
-/**
- * Whether the pre-release lobby may start: a pack is in, and it holds the
- * set's own cards. A pack loaded before the set came out is ready for the rest
- * of the app, but would deal the whole sealed pool as blank faces, so the
- * lobby asks for the cards it lacks. The pack photo is asked for beside them
- * but not waited on: the lobby draws a pack without it.
- */
-function prereleaseCardsReady(): boolean {
-  const code = prereleaseExpansion();
-  if (!assetsReady()) return false;
-  return (
-    !code ||
-    !missingCardArt().some(
-      (card) => card.startsWith(`${code}-`) && card !== `${code}-PACK`,
-    )
-  );
-}
-
-/**
- * Whether the pre-release lobby still asks for something: the cards, or the
- * art it shows beside them -- its pack photo and the sealed Leader. Art for
- * other sets is the Configure dialog's business, not this page's.
- */
-function prereleaseArtMissing(): boolean {
-  const code = prereleaseExpansion();
-  if (!prereleaseCardsReady()) return true;
-  return missingCardArt().some(
-    (card) => card === `${code}-PACK` || card === SEALED_LEADER,
-  );
-}
-
-/** Shows the gate, or the lobby again when a load came from its dialog. */
-function rerenderAssets(): void {
-  if (afterAssetGate) showAssetGate(afterAssetGate);
-  else showHome();
-}
-
-/**
- * Nothing is played without the card art and text: until both are in, the
- * gate is the whole app, and `next` runs once they are.
- */
-function showAssetGate(next: () => void): void {
-  afterAssetGate = next;
-  app.innerHTML = assetGateScreen.render(assetGateDeps);
-  assetGateScreen.bind(assetGateDeps);
-  hydrateIcons();
-}
 
 /**
  * The ways to play the landing page offers. 1v1 is the staple; sealed is one
@@ -554,7 +456,6 @@ function showAssetGate(next: () => void): void {
  * page (see ./screens/home.ts).
  */
 const homeDeps: HomeContext = {
-  assetGate: assetGateDeps,
   resumable: () => {
     const remembered = resumableMatch(localStorage);
     if (!remembered) return null;
@@ -817,17 +718,9 @@ const sealedDeps: SealedContext = {
   },
   goHome,
   lockedExpansion: prereleaseExpansion(),
-  cardsReady: prereleaseCardsReady,
-  renderGetCards: () =>
-    prereleaseArtMissing() ? assetGateScreen.renderPanel(assetGateDeps) : "",
-  bindGetCards: () => {
-    assetGateScreen.bindControls(assetGateDeps);
-  },
   // The pre-release page lands on this lobby and nowhere else, so the match a
   // reload interrupted is offered back here; the ordinary app's 1v1 landing
-  // page is where the same offer is made (see homeDeps). Only the offer, not
-  // the landing's asset-pack setting: `bindGetCards` already wires the panel
-  // this lobby prints.
+  // page is where the same offer is made (see homeDeps).
   resumeOffer: {
     render: () => homeScreen.renderResumeOffer(homeDeps),
     bind: () => {
@@ -1146,8 +1039,9 @@ document.addEventListener("keydown", (event) => {
   renderGame();
 });
 
-// Text arriving mid-match -- a pack loaded in another tab, or restored late --
-// changes what every open card popup and Counter chip should say.
+// Text arriving after the page is up -- a test's load, or a `--with-text`
+// build registering late -- changes what every open card popup and Counter
+// chip should say.
 onPrintedTextChange(() => {
   if (store.game) renderGame();
 });
@@ -1176,13 +1070,15 @@ if (learnedModelIsFetched()) {
   });
 }
 
-/* Before the browser's own cache is read, so a pack the player imported still
-   overrides a bundled build's text card for card. */
+/* A `--with-text` build's own pack. */
 loadBuiltInPrintedText();
 
-/* The pre-release page opens on its lobby either way, and asks for the cards
-   there when the player goes to play. */
-void restoreCachedAssets().then(() => {
-  if (assetsReady() || prereleaseExpansion()) goHome();
-  else showAssetGate(goHome);
-});
+/* A build for the e2e suite can set a card's printed text after the page is
+   up, where a player's build gets it from the pack baked in at build time. */
+if (typeof __TEST_HOOKS__ !== "undefined" && __TEST_HOOKS__) {
+  (
+    window as unknown as { __openOptcgLoadText?: typeof loadPrintedText }
+  ).__openOptcgLoadText = loadPrintedText;
+}
+
+goHome();

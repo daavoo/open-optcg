@@ -6,8 +6,8 @@ first.
 
 From a checkout, `pnpm web:build` produces `dist/open-optcg.html`, the whole
 app in one file. It runs offline from `file://` and can be copied anywhere. A
-build made without `--with-art`/`--with-text` has no cards and asks for a pack;
-see [Card text and art](asset-packs.md).
+build made without `--with-art`/`--with-text` draws the card faces and carries
+no printed text; see [Card text and art](asset-packs.md).
 
 ## Start a match
 

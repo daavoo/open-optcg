@@ -79,9 +79,11 @@ test — not the whole engine.
   releases.** The default `pnpm web:build` and published packages ship without
   them. `local-art/` and `open-optcg-assets/` are gitignored and filled only by
   `pnpm art:download` / `pnpm assets:download`; `pnpm web:build` never fetches
-  from the network. The GitHub Pages deploy (`.github/workflows/pages.yml`)
-  fetches them in CI and serves art as static files (`--external-art`) beside
-  the page with printed text inlined (`--with-text`).
+  from the network. There is no runtime pack loader: a build either carries the
+  cards (`--with-art` / `--external-art` / `--with-text`) or is a development
+  artifact. The GitHub Pages deploy (`.github/workflows/pages.yml`) fetches them
+  in CI and serves art as static files (`--external-art`) beside the page with
+  printed text inlined (`--with-text`).
 - **Don't reach into `GameState` to set up a test.** Use `test/support/`; a
   position the engine could never produce makes a green test worthless.
 

@@ -117,33 +117,6 @@ describe("the pre-release page's lobby", () => {
   });
 });
 
-describe("the pre-release lobby before the cards are in", () => {
-  it("disables the play buttons and prints the steps to get the cards", () => {
-    const html = renderLobby(
-      emptyState(),
-      stubContext({
-        lockedExpansion: "OP18",
-        cardsReady: () => false,
-        renderGetCards: () => '<section id="asset-gate-steps"></section>',
-      }),
-    );
-    expect(html).toContain('id="asset-gate-steps"');
-    expect(html).toMatch(/data-swiss-bots="3" disabled/);
-  });
-
-  it("enables them once the cards are in", () => {
-    const html = renderLobby(
-      emptyState(),
-      stubContext({
-        lockedExpansion: "OP18",
-        cardsReady: () => true,
-        renderGetCards: () => "",
-      }),
-    );
-    expect(html).not.toContain("disabled");
-  });
-});
-
 describe("the sealed builder's pool", () => {
   it("keeps a card in the pool after a copy goes into the deck", () => {
     const state = runningState("OP18");

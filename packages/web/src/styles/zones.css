@@ -292,18 +292,6 @@ button.cost-area {
   --don-flag: var(--mat-opp-tint);
 }
 
-html[data-custom-mat] .zone-label,
-html[data-custom-mat] .deck-pile small,
-html[data-custom-mat] .trash-zone-button small,
-html[data-custom-mat] .empty-slot:not(.character) {
-  padding: 0.2rem 0.38rem;
-  border-radius: 4px;
-  background: rgba(10, 10, 11, 0.88);
-  color: #fff;
-  font-size: 0.56rem;
-  font-weight: 700;
-}
-
 /* Hand — fanned, the cards overlapping upward toward the leader the way a
    held hand actually reads at a table. No count printed beside it: the cards
    themselves are the count. The shelf under it is bare mat unless

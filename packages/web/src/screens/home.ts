@@ -1,8 +1,6 @@
 import { escapeHtml } from "../card-text.js";
 import { bindAppDialogDismissal } from "../dialogs.js";
 import { icon } from "../icons.js";
-import * as assetGate from "./asset-gate.js";
-import type { AssetGateContext } from "./asset-gate.js";
 import * as footer from "./footer.js";
 
 /**
@@ -37,8 +35,6 @@ export interface HomeMode {
 
 export interface HomeContext {
   modes: readonly HomeMode[];
-  /** The asset pack, as the Configure dialog's setting. */
-  assetGate: AssetGateContext;
   /**
    * The match a reload interrupted, if one is remembered (see
    * ../match-resume.ts): how far in it was and who was playing, as words the
@@ -156,36 +152,21 @@ function renderMode(mode: HomeMode): string {
 }
 
 /**
- * What the landing page shows around the lobby: the match to pick back up, and
- * the asset pack as a setting inside the Configure dialog. There is no "load a
- * pack" row on the lobby: the lobby is only reached once one is in (see
- * ./asset-gate.ts).
+ * What the landing page shows around the lobby: the match to pick back up.
  *
  * The lobby is the landing page now -- 1v1 is the one mode that ships -- so
  * these pieces are printed onto it rather than onto a page of their own. The
  * mode fan below stays as code for the formats that are not shipped yet;
  * `#modes` opens it.
- *
- * Two slots because each belongs to a different part of the page: the offer
- * is a modal over everything, and the setting is a block the lobby hands to
- * its own dialog.
  */
-export function renderLanding(ctx: HomeContext): {
-  above: string;
-  settings: string;
-} {
-  return {
-    above: renderResume(ctx),
-    settings: assetGate.renderSetting(ctx.assetGate),
-  };
+export function renderLanding(ctx: HomeContext): { above: string } {
+  return { above: renderResume(ctx) };
 }
 
 /**
  * The resume offer on its own, for a screen that prints only that piece.
  *
- * The pre-release lobby is one: it already carries the Get-cards panel that
- * binds the asset controls, so taking the whole landing there would put the
- * file inputs under two `change` listeners.
+ * The pre-release lobby is one: it prints the offer but no landing settings.
  */
 export function renderResumeOffer(ctx: HomeContext): string {
   return renderResume(ctx);
@@ -242,9 +223,8 @@ function paintCards(ctx: HomeContext): void {
     });
 }
 
-/** Wire the two landing pieces, wherever a screen printed them. */
+/** Wire the landing pieces, wherever a screen printed them. */
 export function bindLanding(ctx: HomeContext): void {
-  assetGate.bindControls(ctx.assetGate);
   bindResumeOffer(ctx);
 }
 
@@ -252,9 +232,7 @@ export function bindLanding(ctx: HomeContext): void {
  * Wire the resume offer where a screen printed only it.
  *
  * Split from {@link bindLanding} because the two pieces do not always travel
- * together: the pre-release lobby prints the offer but binds its own asset
- * controls (`bindGetCards`), and binding the landing there would wire the same
- * file inputs a second time.
+ * together: the pre-release lobby prints the offer but binds nothing else.
  */
 export function bindResumeOffer(ctx: HomeContext): void {
   document

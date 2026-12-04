@@ -19,8 +19,9 @@ import {
  * project publishes is provably free of Bandai's images and the only way art
  * reaches a machine is a person running `pnpm art:download` or
  * `pnpm assets:download` on their own copy.
- * The default build draws the card faces in CSS and expects the player to load
- * an asset pack into the app.
+ * The default build draws the card faces in CSS and carries no printed text;
+ * it is a development artifact, not a page to play. The hosted page is built
+ * with both (`.github/workflows/pages.yml`).
  *
  * Bare, it reads both folders those two commands write, in the order
  * `CARD_ART_ROOTS` names -- the same "look where a pack is already likely to
@@ -58,6 +59,13 @@ if (process.argv.includes("--no-art")) {
     "--no-art is now the default; pass --with-art to inline local art.",
   );
 }
+
+/**
+ * `--test-hooks` exposes the printed-text setter on `window` for the e2e
+ * suite, which has no pack to load now that the app takes its text at build
+ * time. Never set for a published build.
+ */
+const testHooks = process.argv.includes("--test-hooks");
 
 /**
  * `--with-text` inlines a printed-text pack, the same way `--with-art` inlines
@@ -526,6 +534,7 @@ const appBuild = await build({
     __LEARNED_MODEL__: JSON.stringify(learnedModel),
     __DECK_STANDINGS__: JSON.stringify(deckStandings),
     __PRERELEASE__: JSON.stringify(prerelease),
+    __TEST_HOOKS__: testHooks ? "true" : "false",
   },
   logLevel: "silent",
 });

@@ -459,18 +459,24 @@ describe("catalog filters", () => {
   });
 
   it("says a text search is running without the words, and only then", () => {
-    // A build with no asset pack has no printed text, and a search that
+    // A build with no printed text has no words to search, and a search that
     // silently returns less than it should reads as a missing card.
     const searching = stateFor();
     searching.filter.text = "draw";
-    expect(render(searching, stubContext())).toContain("No card text loaded");
+    expect(render(searching, stubContext())).toContain(
+      "No card text in this build",
+    );
 
     const idle = stateFor();
-    expect(render(idle, stubContext())).not.toContain("No card text loaded");
+    expect(render(idle, stubContext())).not.toContain(
+      "No card text in this build",
+    );
 
     const byName = stateFor();
     byName.filter.identity = "draw";
-    expect(render(byName, stubContext())).not.toContain("No card text loaded");
+    expect(render(byName, stubContext())).not.toContain(
+      "No card text in this build",
+    );
   });
 });
 
