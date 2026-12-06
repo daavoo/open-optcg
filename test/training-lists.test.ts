@@ -33,4 +33,25 @@ describe("training lists", () => {
     expect(ids.length).toBeGreaterThan(0);
     expect(invalid).toEqual([]);
   });
+
+  /**
+   * A list named `"<base> ~ <label>"` is another build of `<base>`, and
+   * `sys1.best_variants` reads it that way to measure it against the shipped
+   * list it would replace. A base that does not resolve, or a build under the
+   * wrong Leader's base, would either be skipped or move another Leader's
+   * shelf on a win.
+   */
+  it("are builds of a shipped list, under its Leader", () => {
+    const problems = ids.flatMap((id) => {
+      const [base, label] = id.split(" ~ ");
+      if (label === undefined) return [];
+      const shipped = trainingManifest(base!);
+      const build = trainingManifest(id);
+      if (!shipped) return [`${id}: no base deck ${base}`];
+      return build && build.leader !== shipped.leader
+        ? [`${id}: leads ${build.leader}, ${base} leads ${shipped.leader}`]
+        : [];
+    });
+    expect(problems).toEqual([]);
+  });
 });

@@ -172,8 +172,9 @@ describe("deck provenance rows", () => {
     // replaces Card Kaizoku's, 17 for 14. v33's best-measured lists add Blue
     // Rebecca 16, and replace five Community lists -- Yellow Kid 16 for 14,
     // Red Law 16 for 20, Red Shanks 15 for 16, Black Luffy 17 for 16 and Green
-    // Luffy 17 for 14.
-    expect(communityDeckCardRows).toHaveLength(1515);
+    // Luffy 17 for 14. The v49 Spandam and Franky lists introduce another
+    // eight identities.
+    expect(communityDeckCardRows).toHaveLength(1523);
     expect(new Set(communityDeckCardRows.map((row) => row.deckId))).toEqual(
       new Set(COMMUNITY_DECK_IDS),
     );
