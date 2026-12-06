@@ -102,6 +102,22 @@ describe("OP14-001 Trafalgar Law (Leader)", () => {
     // 1-cost body is the 8000 one.
     expect(currentPower(game.state, "p1", "small")).toBe(8000);
     expect(currentPower(game.state, "p1", "big")).toBe(0);
+    expect(
+      game.events.filter((event) => event.type === "base-power-set"),
+    ).toEqual([
+      expect.objectContaining({
+        type: "base-power-set",
+        targetInstanceId: "small",
+        basePower: 8000,
+        sourceCardNumber: "OP14-001",
+      }),
+      expect.objectContaining({
+        type: "base-power-set",
+        targetInstanceId: "big",
+        basePower: 0,
+        sourceCardNumber: "OP14-001",
+      }),
+    ]);
   });
 
   it("is not offered with only one eligible Character", () => {
@@ -315,7 +331,7 @@ describe("OP14-009 Trafalgar Law", () => {
     expect(hasKeyword(game.state, "p1", "law", "Rush")).toBe(true);
   });
 
-  it("swaps the Leader's base power with its own for one battle", () => {
+  it("swaps the Leader's base power with its own for the turn", () => {
     const game = table("op14-009-swap")
       .withBoard("p1", [character("law", "OP14-009")])
       .withBoard("p2", [character("killer", "ST32-002")])
@@ -339,9 +355,12 @@ describe("OP14-009 Trafalgar Law", () => {
     expect(currentPower(game.state, "p1", "law")).toBe(5000);
   });
 
-  it("gives the swap back when the battle ends", () => {
-    const game = table("op14-009-battle-scope")
-      .withBoard("p1", [character("law", "OP14-009")])
+  it("keeps both sides of the Roger swap until the turn ends", () => {
+    const game = table("op14-009-turn-scope")
+      .withBoard("p1", [
+        character("law", "OP14-009"),
+        character("roger", "OP09-118"),
+      ])
       .withBoard("p2", [character("killer", "ST32-002")])
       .withHand("p1", copies(2, "ST31-005", "fodder"))
       .withDeckTop("p2", copies(3, "ST32-005", "p2-deck"))
@@ -356,12 +375,28 @@ describe("OP14-009 Trafalgar Law", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "fodder-1" });
     game.play({ type: "resolve-effect", optionId: "fodder-2" });
-    game.play({ type: "resolve-effect", optionId: "law" });
+    game.play({ type: "resolve-effect", optionId: "roger" });
+
+    expect(
+      game.events.filter((event) => event.type === "base-power-set"),
+    ).toEqual([
+      expect.objectContaining({
+        type: "base-power-set",
+        targetInstanceId: "p1-leader",
+        basePower: 13000,
+        sourceCardNumber: "OP14-009",
+      }),
+      expect.objectContaining({
+        type: "base-power-set",
+        targetInstanceId: "roger",
+        basePower: 5000,
+        sourceCardNumber: "OP14-009",
+      }),
+    ]);
     declineDefence(game);
 
-    // "During this battle" -- a turn-scoped swap would still be defending.
-    expect(currentPower(game.state, "p1", "p1-leader")).toBe(5000);
-    expect(currentPower(game.state, "p1", "law")).toBe(10000);
+    expect(currentPower(game.state, "p1", "p1-leader")).toBe(13000);
+    expect(currentPower(game.state, "p1", "roger")).toBe(5000);
   });
 
   it("is not offered with fewer than two cards to trash", () => {

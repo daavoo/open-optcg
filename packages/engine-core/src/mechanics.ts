@@ -1918,8 +1918,31 @@ export function continueExecution(
       const firstBase = baseCardPower(state, first, db);
       const secondBase = baseCardPower(state, second, db);
       if (firstBase === undefined || secondBase === undefined) continue;
-      setBaseCardPower(state, first, secondBase, effect.scope, db);
-      setBaseCardPower(state, second, firstBase, effect.scope, db);
+      for (const [targetInstanceId, basePower] of [
+        [first, secondBase],
+        [second, firstBase],
+      ] as const) {
+        const written = setBaseCardPower(
+          state,
+          targetInstanceId,
+          basePower,
+          effect.scope,
+          db,
+        );
+        if (!written) continue;
+        events.push({
+          type: "base-power-set",
+          playerId: written.owner,
+          targetInstanceId,
+          basePower,
+          ...(written.outrankedBy === undefined
+            ? {}
+            : { outrankedBy: written.outrankedBy }),
+          expiresAtTurn: state.turn,
+          sourceCardNumber: execution.context.source.cardNumber,
+          sourceInstanceId: execution.context.source.instanceId,
+        });
+      }
       continue;
     }
     if (effect.kind === "reveal-deck-top") {

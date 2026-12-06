@@ -320,10 +320,9 @@ export const op14BattleMechanics: SetMechanics = {
     [
       // OP14-009 Trafalgar Law: "[printed text omitted -- pnpm card:text OP14-009]"
       //
-      // The defensive half of the set's swap: a 5000 Leader under attack becomes
-      // a 10000 one for the length of that fight by borrowing this Character's
-      // own body. "During this battle" is why the swap is battle-scoped -- a
-      // turn-scoped one would defend every later attack that turn too.
+      // The swap persists for the rest of the turn: the Leader keeps the
+      // borrowed body for later attacks, and the Character stays attackable at
+      // the Leader's former base power after the first battle has ended.
       //
       // "1 Character" is unqualified, so either side's is a legal partner; in
       // practice it is this Law, and the `choose` offers whatever is there.
@@ -357,7 +356,7 @@ export const op14BattleMechanics: SetMechanics = {
                     kind: "swap-base-power",
                     first: "op14-law009-leader",
                     second: "op14-law009-body",
-                    scope: "battle",
+                    scope: "turn",
                   },
                 },
               },

@@ -595,8 +595,8 @@ export function setBaseCardPower(
   value: number,
   scope: "turn" | "battle",
   db: CardDatabase,
-): void {
-  addBasePowerSetter(
+): ReturnType<typeof addBasePowerSetter> {
+  return addBasePowerSetter(
     state,
     instanceId,
     {
