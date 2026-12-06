@@ -17,6 +17,7 @@
     "play": "tsx packages/cli/src/setup-match.ts",
     "play:sealed": "tsx packages/cli/src/play-sealed.ts",
     "web:build": "tsx tools/build-web.ts",
+    "gallery:build": "tsx tools/build-observation-gallery.ts",
     "model:fetch": "tsx tools/fetch-model.ts",
     "optcgsim:bridge": "tsx tools/optcgsim/server.ts",
     "optcgsim:report": "tsx tools/optcgsim/report.ts",

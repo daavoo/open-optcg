@@ -192,6 +192,12 @@
   width: 100%;
   max-width: 100%;
 }
+/* Keep the action stack in one grid item so the scrolling sidebar lays out its
+   buttons as a single, non-overlapping group. */
+.deck-editor-actions {
+  display: grid;
+  gap: 0.85rem;
+}
 .deck-editor-tools .wide {
   overflow: hidden;
   text-overflow: ellipsis;

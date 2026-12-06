@@ -141,10 +141,12 @@ export function render(state: EditorState, ctx: EditorContext): string {
     <header class="deck-editor-header"><button class="text-button" id="editor-back">${icon("arrow-left", "Back")}Back</button><div><h1>Deck editor</h1></div><div class="deck-editor-verdict"><div class="deck-rule-status ${validation.errors.length ? "invalid" : "valid"}"><strong>${validation.errors.length ? "Deck needs attention" : "Ready to play"}</strong>${validation.errors.length ? `<ul>${validation.errors.map((error) => `<li>${escapeHtml(error)}</li>`).join("")}</ul>` : `<p>50 cards, legal copies, Leader colors match, and every printing is legal in ${validation.format === "standard" ? "Standard" : "Extra Regulation"}.</p>`}</div><div class="deck-count ${validation.cardCount === 50 ? "valid" : ""}"><b>${validation.cardCount}</b><span>/ 50 cards</span></div>${renderFormatSelect(validation.format)}</div></header>
     <aside class="deck-editor-tools">
       <div class="editor-leader-card">${leaderCard || `<div class="deck-select-preview empty"></div>`}<div class="leader-summary"><span>${leader?.colors?.join(" / ") ?? "No color"}</span><strong>${escapeHtml(leader?.name ?? "Choose a Leader")}</strong></div></div>
-      <button class="secondary wide" id="open-leader-picker">${icon("crown", "Choose a Leader")}${leader ? "Change Leader" : "Choose a Leader"}</button>
-      <button class="secondary wide" id="export-list">${icon("download", "Export deck list")}Export</button>
-      ${state.message ? `<p class="editor-message">${escapeHtml(state.message)}</p>` : ""}
-      <button class="primary wide" id="save-custom" ${validation.errors.length ? "disabled" : ""}>${icon("save", "Save this deck")}Save this deck</button>
+      <div class="deck-editor-actions">
+        <button class="secondary wide" id="open-leader-picker">${icon("crown", "Choose a Leader")}${leader ? "Change Leader" : "Choose a Leader"}</button>
+        <button class="secondary wide" id="export-list">${icon("download", "Export deck list")}Export</button>
+        ${state.message ? `<p class="editor-message">${escapeHtml(state.message)}</p>` : ""}
+        <button class="primary wide" id="save-custom" ${validation.errors.length ? "disabled" : ""}>${icon("save", "Save this deck")}Save this deck</button>
+      </div>
       ${renderOverview(state.deck, state.overviewOpen)}
     </aside>
     <section class="card-catalog">
