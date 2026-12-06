@@ -208,6 +208,7 @@ split (engine, encoding, JSON, idle).
 
 ```sh
 cp checkpoints/<run>-scorer-model.json ../packages/web/src/scorer-model.json
+cp checkpoints/<run>-deck-standings.json ../packages/web/src/deck-standings.json
 pnpm web:build            # or --with-art for a personal copy with card images
 ```
 
@@ -229,7 +230,8 @@ release is fetched once and the old copy dropped
 
 ```sh
 mkdir -p /tmp/model && cp checkpoints/<run>-scorer-model.json /tmp/model/scorer-model.json
-gh release create model-<run> /tmp/model/scorer-model.json \
+cp checkpoints/<run>-deck-standings.json /tmp/model/deck-standings.json
+gh release create model-<run> /tmp/model/scorer-model.json /tmp/model/deck-standings.json \
   --title "Learned model: <run>" --notes "..."
 ```
 
@@ -244,10 +246,21 @@ order, and a release without the file leaves that order whole.
 `pnpm model:fetch` downloads it beside the pack, and every build inlines it
 (`--external-model` too: it is a few KB the picker needs at first paint).
 
+`sys1.export_compact` measures it whenever it exports a whole model, and
+writes it beside the pack: `checkpoints/<run>-scorer-model.json` gets
+`checkpoints/<run>-deck-standings.json`. Every training run ends in that export,
+so its pack and its standings come from the same checkpoint, whichever one the
+run picked. The measurement is kept in the checkpoint as `deck-standings.json`,
+and a later export reuses it while the selectable decks and `--standings-games`
+are unchanged; after a deck import it is measured again. `--standings-games 0`
+skips it, and a sealed run (`SYS1_EXTRA_DECKS_ONLY=1`) or a deck adapter never
+measures it. To measure a checkpoint without exporting it, or to replace a
+release's file after a deck import:
+
 ```sh
 .venv/bin/python -m sys1.deck_standings checkpoints/<run>/final --games 10 \
   --model model-<run> --out /tmp/model/deck-standings.json
-gh release upload model-<run> /tmp/model/deck-standings.json
+gh release upload --clobber model-<run> /tmp/model/deck-standings.json
 ```
 
 `--games` is per ordered pairing, so each pair of decks plays twice that, the
@@ -262,10 +275,11 @@ neither deck and is reported in `truncated`.
 
 Both are required before a model ships:
 
-1. **Deck standings.** `sys1.deck_standings` with the shipped checkpoint, as
-   above, and `deck-standings.json` uploaded to the `model-<run>` release next
-   to `scorer-model.json`. Without it the Community shelf keeps its authored
-   order and drifts from the model players are facing.
+1. **Deck standings.** `sys1.export_compact` writes
+   `checkpoints/<run>-deck-standings.json` beside the pack; upload it to the
+   `model-<run>` release as `deck-standings.json`, next to `scorer-model.json`.
+   Without it the Community shelf keeps its authored order and drifts from the
+   model players are facing.
 2. **Best list per Leader.** `sys1.best_variants` with the same checkpoint
    against the meta field (below):
 
@@ -363,6 +377,14 @@ same seeds for every build, so builds compare on identical games:
 - It prints the planned game count first. SIGTERM or Ctrl-C stops it at the
   next step and writes the games finished so far, marked partial; games are
   ordered repetition by repetition, so every build has about as many.
+
+A whole decklist variant -- a tournament build, not a card swap -- enters the
+pool as `<its shipped list> ~ <label>` in `bridge/decks.ts`. The base is what
+`best_variants` measures it against, so base it on the Leader's current shelf
+list; the report marks a build whose base is not a deck the app offers, and
+nothing ships from one. A Leader the app has no list for has no base: its list
+is a plain training-only id (`tcgmm-st10-luffy-nov26`), trained on but never a
+promotion candidate.
 
 It plays about 14 games a second on an M5 Pro with 12 workers
 (`checkpoints/v13-ppo/final`, with another job on the machine). The 84-deck

@@ -28,6 +28,8 @@ import {
   CARD_CONDITIONAL_COLUMN,
   CARD_COUNTER_COLUMN,
   CARD_LIFE_TOP_COLUMN,
+  COMPACT_FEATURES,
+  COMPACT_VERSION,
   CARD_NUMBERS,
   GLOBAL_NUMBERS,
   OPTION_COST_COLUMN,
@@ -40,6 +42,7 @@ import {
   V4_CARD_NUMBERS,
   V4_GLOBAL_NUMBERS,
   V5_CARD_NUMBERS,
+  V6_CARD_NUMBERS,
   ZONES,
   leaderPrior,
 } from "../packages/agents/src/scorer/compact.js";
@@ -509,7 +512,9 @@ describe("compact scorer encoding, version 3", () => {
     ])
       expect(model.score(decision).probs).toHaveLength(decision.options.length);
     expect(() =>
-      loadCompact(pack(7, GLOBAL_NUMBERS, OPTION_NUMBERS, CARD_NUMBERS)),
+      loadCompact(
+        pack(COMPACT_VERSION + 1, GLOBAL_NUMBERS, OPTION_NUMBERS, CARD_NUMBERS),
+      ),
     ).toThrow("COMPACT_ENCODING_MISMATCH");
   });
 });
@@ -597,6 +602,7 @@ describe("compact scorer encoding, version 4", () => {
 const v5Globals = (observation: ReturnType<typeof observe>) =>
   compactDecision(observation, observation.legalActions, ROWS).global.slice(
     V4_GLOBAL_NUMBERS,
+    45,
   );
 
 /** The card row of `instanceId`'s token, after [row, zone]. */
@@ -1242,4 +1248,39 @@ describe("compact scorer deck adapter", () => {
       scoped,
     );
   });
+});
+
+describe("compact scorer encoding, experimental version 7", () => {
+  it.runIf(Object.values(COMPACT_FEATURES).some(Boolean))(
+    "is read by a v6 model exactly as the v6 decision",
+    () => {
+      const game = scenario()
+        .decks(
+          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "(Green) Roronoa Zoro - Starter Deck 32",
+        )
+        .seed("compact-v7-backcompat")
+        .atTurn(5, { active: "p1" })
+        .withLife("p2", [
+          instance("life-top", "ST32-004", { faceUp: true }),
+          instance("life-third", "ST32-003", { faceUp: true }),
+        ])
+        .build();
+      const observation = observe(game.state, "p1");
+      const decision = compactDecision(
+        observation,
+        observation.legalActions,
+        ROWS,
+      );
+      const model = tinyModel(28, 45, OPTION_NUMBERS, V6_CARD_NUMBERS);
+      const v6 = {
+        ...decision,
+        global: decision.global.slice(0, 45),
+        cards: decision.cards
+          .filter((row) => row[1]! < 28)
+          .map((row) => row.slice(0, 2 + V6_CARD_NUMBERS)),
+      };
+      expect(model.score(decision)).toEqual(model.score(v6));
+    },
+  );
 });

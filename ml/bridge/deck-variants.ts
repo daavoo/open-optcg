@@ -3152,6 +3152,28 @@ export const DECK_VARIANTS: readonly DeckVariant[] = [
     },
     source: "supplied by the maintainer, 23 Nov 2026",
   },
+  {
+    base: "(Blue) Buggy - TCG Match Making EB05 2026-11-12 #3",
+    label: "v7 EB02-030 probe",
+    cards: {
+      "EB02-030": 4,
+      "EB05-021": 4,
+      "OP09-048": 4,
+      "OP09-051": 3,
+      "OP09-056": 4,
+      "OP09-057": 4,
+      "OP12-049": 4,
+      "OP16-056": 4,
+      "OP18-047": 4,
+      "OP18-053": 1,
+      "OP18-059": 1,
+      "P-084": 1,
+      "ST25-002": 4,
+      "ST25-003": 4,
+      "ST25-005": 4,
+    },
+    source: "experiment-only EB02-030 substitution; not a tournament list",
+  },
 ];
 
 export const variantId = (variant: DeckVariant): string =>

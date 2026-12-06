@@ -12,6 +12,16 @@ which `bridge/parity-compact.ts` scores again in TypeScript.
 
 The pack records, as `trainedOnPrintedText`, whether any card table it
 descends from was trained with the printed-text pack (`--text pack`).
+
+Every export of a whole model also measures its deck standings
+(`deck_standings.py`) and writes them beside the pack, `<run>-scorer-model.json`
+getting `<run>-deck-standings.json`, so a training run's pack never ships
+without the figures the app orders its Community shelf by. They are about an
+hour of games; the result is kept in the checkpoint as `deck-standings.json`
+and reused by a later export while the selectable decks are the same.
+`--standings-games 0` skips them. A sealed run (`SYS1_EXTRA_DECKS_ONLY=1`) and
+a deck adapter skip them too: neither is the model the Community shelf is
+measured with.
 """
 
 from __future__ import annotations
@@ -19,6 +29,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 from pathlib import Path
 
 import mlx.core as mx
@@ -33,6 +44,9 @@ from .compact import (
     collate,
     merge_lora,
 )
+from .deck_standings import measure
+from .env import VectorEnv
+from .evaluate import selectable_decks
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 EMBEDDINGS = {"card", "zone", "type", "kind"}
@@ -50,26 +64,35 @@ def tensors_of(policy: CompactPolicy) -> dict[str, np.ndarray]:
     }
     out: dict[str, np.ndarray] = {}
     for name, value in params.items():
-        # The aux head (compact_ppo --aux-hidden) is a training loss only; the
-        # browser never runs it.
-        if name.startswith("aux_"):
+        # Training-only heads (`aux_`, `card_facts_head.`) and the text encoder
+        # itself are omitted from the browser pack; the encoder's output over
+        # all cards is baked into `card.weight` below so the browser keeps its
+        # plain table lookup.
+        if name.startswith(("aux_", "card_facts_head.", "text_encoder.")):
             continue
         module, _, leaf = name.rpartition(".")
         if module in linear:
             out[f"{module}.{'w' if leaf == 'weight' else 'b'}"] = value.T if leaf == "weight" else value
         else:
             out[name] = value
+    if policy.model.text_encoder is not None:
+        if policy.card_ids is None:
+            raise RuntimeError("CompactPolicy with text_encoder is missing card_ids for export")
+        baked = policy.model.text_encoder.encode_all(policy.card_ids)
+        out["card.weight"] = np.array(baked.astype(mx.float32))
     return out
 
 
 def trained_on_printed_text(checkpoint: Path, seen: set[str] | None = None) -> bool:
     """Whether any card table this checkpoint descends from read the printed-text pack.
 
-    A card table can come from a text teacher, a compact checkpoint (`compact
-    train --card-init`) or the run's start (`init`); every parent is followed,
-    since a clean one does not clear another."""
+    A card table can come from a text encoder, a text teacher, a compact
+    checkpoint (`compact train --card-init`) or the run's start (`init`);
+    every parent is followed, since a clean one does not clear another."""
     seen = set() if seen is None else seen
     config = json.loads((checkpoint / "config.json").read_text())
+    if config.get("text_encoder"):
+        return True
     for parent in (config.get(k) for k in ("teacher", "card_init", "init")):
         if not parent or parent in seen:
             continue
@@ -115,6 +138,36 @@ def samples(policy: CompactPolicy, corpus: CompactCorpus, count: int) -> list[di
     return out
 
 
+def standings_path(pack: Path) -> Path:
+    """`<run>-scorer-model.json` -> `<run>-deck-standings.json`, the names the
+    release assets differ by."""
+    if "scorer-model" in pack.name:
+        return pack.with_name(pack.name.replace("scorer-model", "deck-standings"))
+    return pack.with_name(f"{pack.stem}-deck-standings.json")
+
+
+def write_standings(checkpoint: Path, pack: Path, games: int) -> None:
+    """The checkpoint's deck standings beside its pack: the copy kept in the
+    checkpoint when it was measured on the decks selectable now with as many
+    games, otherwise a fresh measurement."""
+    kept = checkpoint / "deck-standings.json"
+    result = json.loads(kept.read_text()) if kept.exists() else None
+    if result is not None:
+        env = VectorEnv(1)
+        field = selectable_decks(env)
+        env.close()
+        if result.get("partial") or result.get("games_per_pairing") != games or result.get("field") != field:
+            result = None
+    if result is None:
+        print(f"measuring deck standings for {checkpoint}, {games} games per pairing", flush=True)
+        result = measure(str(checkpoint), games)
+        if not result["partial"]:
+            kept.write_text(json.dumps(result, indent=1))
+    out = standings_path(pack)
+    out.write_text(json.dumps(result, indent=1))
+    print(f"wrote {out}: {len(result['decks'])} decks" + (" (partial: stopped early)" if result["partial"] else ""))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("checkpoint")
@@ -122,6 +175,8 @@ def main() -> None:
     parser.add_argument("--samples", help="a compact corpus directory (sys1.distill --compact) to draw parity samples from")
     parser.add_argument("--parity", help="where to write the parity samples")
     parser.add_argument("--count", type=int, default=64)
+    parser.add_argument("--standings-games", type=int, default=10,
+                        help="deck standings games per ordered pairing, written beside the pack (0: skip)")
     args = parser.parse_args()
 
     checkpoint = Path(args.checkpoint)
@@ -160,6 +215,12 @@ def main() -> None:
         rows = samples(policy, corpus, args.count)
         Path(args.parity).write_text(json.dumps(rows))
         print(f"wrote {len(rows)} parity samples to {args.parity}")
+    if os.environ.get("SYS1_EXTRA_DECKS_ONLY") == "1":
+        print("no deck standings: a sealed run's model is not the one the Community shelf is ordered by")
+    elif config.get("lora"):
+        print("no deck standings: a deck adapter's model is not the one the Community shelf is ordered by")
+    elif args.standings_games > 0:
+        write_standings(checkpoint, Path(args.out), args.standings_games)
 
 
 if __name__ == "__main__":

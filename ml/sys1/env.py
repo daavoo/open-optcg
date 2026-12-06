@@ -30,9 +30,11 @@ FAILED = ROOT / "checkpoints" / "failed-games.jsonl"
 
 
 # Must match bridge/compact.ts; repeated here so the workers' protocol does not
-# import MLX.
-GLOBAL_NUMBERS = 45
-CARD_WIDTH = 30
+# import MLX. The experiment suffix is selected in the parent and inherited by
+# every bridge worker.
+FEATURES = frozenset(filter(None, os.environ.get("SYS1_COMPACT_FEATURES", "").split(",")))
+GLOBAL_NUMBERS = 45 + 2 * sum(name in FEATURES for name in ("next-don", "replacements"))
+CARD_WIDTH = 2 + 28 + sum(name in FEATURES for name in ("rest-lock", "refresh-lock", "life-order"))
 OPTION_WIDTH = 52
 
 

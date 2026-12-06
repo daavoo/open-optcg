@@ -28,7 +28,19 @@ import {
 import { LEADER_PRIORS } from "./leader-priors.js";
 import { historyFacts, turnStart } from "./render.js";
 
-export const COMPACT_VERSION = 6;
+const requestedFeatures = process.env.SYS1_COMPACT_FEATURES ?? "";
+const featureSelected = (name: string): boolean =>
+  requestedFeatures === "all" || requestedFeatures.split(",").includes(name);
+export const COMPACT_FEATURES = {
+  restLock: featureSelected("rest-lock"),
+  refreshLock: featureSelected("refresh-lock"),
+  nextDon: featureSelected("next-don"),
+  lifeOrder: featureSelected("life-order"),
+  replacements: featureSelected("replacements"),
+  boardFields: featureSelected("board-fields"),
+} as const;
+const HAS_V7_FEATURES = Object.values(COMPACT_FEATURES).some(Boolean);
+export const COMPACT_VERSION = HAS_V7_FEATURES ? 7 : 6;
 
 export const ZONES = [
   "my-leader",
@@ -63,7 +75,10 @@ export const ZONES = [
   "my-activated",
   "my-attacker",
   "my-don-returned",
-] as const;
+  ...(COMPACT_FEATURES.lifeOrder
+    ? (["my-life-order", "op-life-order"] as const)
+    : []),
+];
 
 /** The zones a version-1 model was trained on: the first 16. */
 export const V1_ZONES = 16;
@@ -130,16 +145,26 @@ export const V4_CARD_NUMBERS = 14 + KEYWORDS.length;
 export const CARD_CONDITIONAL_COLUMN = V4_CARD_NUMBERS;
 /** Version 5: a hand card's Counter less its printed Counter, in thousands. */
 export const CARD_COUNTER_COLUMN = CARD_CONDITIONAL_COLUMN + KEYWORDS.length;
-/** The card numbers a version-5 model was trained on: the first 27. Version 6
-    appends `CARD_LIFE_TOP_COLUMN`, so dropping it is the version-5 decision. */
 export const V5_CARD_NUMBERS = CARD_COUNTER_COLUMN + 1;
 /** Version 6: 1 on the face-up Life token whose card number is the top card of
     that side's Life: the next one damage takes, so a face-up [Trigger] there
     is known to answer the next hit on that Leader. A face-down top card
     flags nothing -- `observe` gives it no number. */
 export const CARD_LIFE_TOP_COLUMN = V5_CARD_NUMBERS;
-/** Width of a card row after [row, zone]. */
-export const CARD_NUMBERS = CARD_LIFE_TOP_COLUMN + 1;
+export const V6_CARD_NUMBERS = V5_CARD_NUMBERS + 1;
+
+/** Version 7 experiment arms: each env-selected input is appended after the
+    version-6 row, and off by default. Older packs drop these columns. */
+export const CARD_REST_LOCK_COLUMN = V6_CARD_NUMBERS;
+export const CARD_REFRESH_LOCK_COLUMN =
+  CARD_REST_LOCK_COLUMN + (COMPACT_FEATURES.restLock ? 1 : 0);
+export const CARD_LIFE_ORDER_COLUMN =
+  CARD_REFRESH_LOCK_COLUMN + (COMPACT_FEATURES.refreshLock ? 1 : 0);
+export const CARD_NUMBERS =
+  V6_CARD_NUMBERS +
+  Number(COMPACT_FEATURES.restLock) +
+  Number(COMPACT_FEATURES.refreshLock) +
+  Number(COMPACT_FEATURES.lifeOrder);
 /** The card number columns a Stage fills from version 5: rested, dormant. */
 export const STAGE_COLUMNS: readonly number[] = [3, 9];
 /** The option number that is a card row (a searched card's), not a quantity. */
@@ -164,7 +189,11 @@ export const V2_GLOBAL_NUMBERS = 26 + PHASES.length;
 /** The global numbers a version-3 or -4 model was trained on: the first 35.
     Version 5 appends the time limit and per-side state flags. */
 export const V4_GLOBAL_NUMBERS = 30 + PHASES.length;
-export const GLOBAL_NUMBERS = V4_GLOBAL_NUMBERS + 10;
+export const GLOBAL_NUMBERS =
+  V4_GLOBAL_NUMBERS +
+  10 +
+  (COMPACT_FEATURES.nextDon ? 2 : 0) +
+  (COMPACT_FEATURES.replacements ? 2 : 0);
 
 /**
  * What a seat knows that the observation does not carry: its own deck list,
@@ -226,6 +255,9 @@ function modifierTotal(entry: BoardCard | Leader): number {
     0,
   );
 }
+function lockRemaining(until: number | undefined, turn: number): number {
+  return Math.min(4, Math.max(0, (until ?? turn - 1) - turn + 1));
+}
 
 /** [power, don, modifiers, rested, sick, noattack, negated, cost delta, count, dormant, attacker, target, mine, lasting], keywords, conditional keywords, counter delta, Life top. */
 function inPlay(
@@ -235,7 +267,11 @@ function inPlay(
   battle: GameObservation["activeBattle"],
   mine: boolean,
 ): number[] {
-  const board = "summoningSick" in entry ? entry : undefined;
+  const board =
+    "instanceId" in entry &&
+    (COMPACT_FEATURES.boardFields || "summoningSick" in entry)
+      ? entry
+      : undefined;
   const lasting = entry.powerModifiers.some((m) => m.expiresAtTurn > turn);
   return [
     k(entry.currentPower),
@@ -266,6 +302,23 @@ function inPlay(
     ),
     0,
     0,
+    ...(COMPACT_FEATURES.restLock
+      ? [
+          lockRemaining(
+            ("instanceId" in entry ? entry : undefined)?.cannotRestUntilTurn,
+            turn,
+          ),
+        ]
+      : []),
+    ...(COMPACT_FEATURES.refreshLock
+      ? [
+          lockRemaining(
+            ("instanceId" in entry ? entry : undefined)?.cannotRefreshUntilTurn,
+            turn,
+          ),
+        ]
+      : []),
+    ...(COMPACT_FEATURES.lifeOrder ? [0] : []),
   ];
 }
 
@@ -688,6 +741,22 @@ export function compactDecision(
     numbers[11] = entry.atLeader;
     add(undefined, number, zone, numbers);
   }
+  if (COMPACT_FEATURES.lifeOrder) {
+    const orderedLife = (
+      side: Side,
+      zone: "my-life-order" | "op-life-order",
+      mine: boolean,
+    ) => {
+      for (const [index, entry] of side.life.entries()) {
+        if (!entry.faceUp || !entry.cardNumber) continue;
+        const numbers = plain(1, mine);
+        numbers[CARD_LIFE_ORDER_COLUMN] = (index + 1) / side.life.length;
+        add(undefined, entry.cardNumber, zone, numbers);
+      }
+    };
+    orderedLife(self, "my-life-order", true);
+    orderedLife(opponent, "op-life-order", false);
+  }
 
   const global = [
     turn / 10,
@@ -716,6 +785,15 @@ export function compactDecision(
     ...timeLimit(observation),
     ...sideFlags(self),
     ...sideFlags(opponent),
+    ...(COMPACT_FEATURES.nextDon
+      ? [self.donRestedAtNextMain ?? 0, opponent.donRestedAtNextMain ?? 0]
+      : []),
+    ...(COMPACT_FEATURES.replacements
+      ? [
+          self.installedReplacements?.length ?? 0,
+          opponent.installedReplacements?.length ?? 0,
+        ]
+      : []),
   ];
 
   const ptr = (instanceId: string | undefined) =>

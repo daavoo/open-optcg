@@ -88,9 +88,69 @@ def standings(decks: list[str], games: list[dict]) -> tuple[dict[str, dict], int
 
 
 def model_name(checkpoint: str) -> str:
-    """`checkpoints/<run>/final` is named after its run."""
+    """`checkpoints/<run>/final` is named after its run, and a league member
+    `checkpoints/<run>/league/iter-N` after its run and iteration."""
     path = Path(checkpoint)
-    return path.parent.name if path.name == "final" else path.name
+    if path.name == "final":
+        return path.parent.name
+    if path.parent.name == "league":
+        return f"{path.parent.parent.name}/{path.name}"
+    return path.name
+
+
+def measure(checkpoint: str, games: int = 10, model: str | None = None, seed: str = "deck-standings",
+            wanted: frozenset[str] | None = None, workers: int = 12, concurrent: int = 320) -> dict:
+    """Plays the standings games and returns the `deck-standings.json` object.
+    SIGTERM or Ctrl-C ends the games early and returns what finished, marked
+    `partial`."""
+    if games < 1:
+        raise SystemExit("--games must be at least 1")
+    env = VectorEnv(workers)
+    decks = selectable_decks(env)
+    if wanted is not None:
+        if unknown := wanted - set(decks):
+            raise SystemExit(f"not selectable decks: {sorted(unknown)}")
+        decks = [d for d in decks if d in wanted]
+    if len(decks) < 2:
+        raise SystemExit("need at least two decks")
+    specs = plan(decks, games, seed)
+    print(f"{len(specs)} games planned: {len(decks)} decks, {len(decks) * (len(decks) - 1)} ordered pairings, "
+          f"{games} per pairing", flush=True)
+
+    policy = load_policy(Path(checkpoint))
+    stop = {"asked": False}
+
+    def ask_stop(signum, frame) -> None:
+        stop["asked"] = True
+        print("stopping: writing the games finished so far", flush=True)
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        signal.signal(signal.SIGINT, signal.default_int_handler)
+
+    signal.signal(signal.SIGTERM, ask_stop)
+    signal.signal(signal.SIGINT, ask_stop)
+
+    started = time.perf_counter()
+    played = play(env, specs, {"model": policy}, concurrent=concurrent, stop=lambda: stop["asked"])
+    seconds = time.perf_counter() - started
+    env.close()
+
+    rows, truncated = standings(decks, played)
+    result = {
+        "model": model or model_name(checkpoint),
+        "checkpoint": checkpoint,
+        "seed": seed,
+        "games_per_pairing": games,
+        "games_planned": len(specs),
+        "games_played": len(played),
+        "truncated": truncated,
+        "partial": len(played) < len(specs),
+        "seconds": seconds,
+        "field": decks,
+        "decks": dict(sorted(rows.items(), key=lambda item: -item[1]["winRate"])),
+    }
+    print(f"{len(played)} games in {seconds:.0f}s, {truncated} truncated"
+          + (" (partial: stopped early)" if result["partial"] else ""), flush=True)
+    return result
 
 
 def main() -> None:
@@ -105,55 +165,10 @@ def main() -> None:
     parser.add_argument("--concurrent", type=int, default=320)
     parser.add_argument("--out", required=True, help="where to write deck-standings.json")
     args = parser.parse_args()
-    if args.games < 1:
-        raise SystemExit("--games must be at least 1")
 
-    env = VectorEnv(args.workers)
-    decks = selectable_decks(env)
-    if args.decks:
-        wanted = read_deck_list(Path(args.decks))
-        if unknown := wanted - set(decks):
-            raise SystemExit(f"not selectable decks: {sorted(unknown)}")
-        decks = [d for d in decks if d in wanted]
-    if len(decks) < 2:
-        raise SystemExit("need at least two decks")
-    specs = plan(decks, args.games, args.seed)
-    print(f"{len(specs)} games planned: {len(decks)} decks, {len(decks) * (len(decks) - 1)} ordered pairings, "
-          f"{args.games} per pairing", flush=True)
-
-    policy = load_policy(Path(args.checkpoint))
-    stop = {"asked": False}
-
-    def ask_stop(signum, frame) -> None:
-        stop["asked"] = True
-        print("stopping: writing the games finished so far", flush=True)
-        signal.signal(signal.SIGTERM, signal.SIG_DFL)
-        signal.signal(signal.SIGINT, signal.default_int_handler)
-
-    signal.signal(signal.SIGTERM, ask_stop)
-    signal.signal(signal.SIGINT, ask_stop)
-
-    started = time.perf_counter()
-    games = play(env, specs, {"model": policy}, concurrent=args.concurrent, stop=lambda: stop["asked"])
-    seconds = time.perf_counter() - started
-    env.close()
-
-    rows, truncated = standings(decks, games)
-    result = {
-        "model": args.model or model_name(args.checkpoint),
-        "checkpoint": args.checkpoint,
-        "seed": args.seed,
-        "games_per_pairing": args.games,
-        "games_planned": len(specs),
-        "games_played": len(games),
-        "truncated": truncated,
-        "partial": len(games) < len(specs),
-        "seconds": seconds,
-        "decks": dict(sorted(rows.items(), key=lambda item: -item[1]["winRate"])),
-    }
+    result = measure(args.checkpoint, args.games, args.model, args.seed,
+                     read_deck_list(Path(args.decks)) if args.decks else None, args.workers, args.concurrent)
     Path(args.out).write_text(json.dumps(result, indent=1))
-    print(f"{len(games)} games in {seconds:.0f}s, {truncated} truncated"
-          + (" (partial: stopped early)" if result["partial"] else ""), flush=True)
     for deck, row in result["decks"].items():
         print(f'{row["winRate"]:.3f}  {row["games"]:>5}  {deck}')
 

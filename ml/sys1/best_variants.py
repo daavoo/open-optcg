@@ -4,10 +4,13 @@
         --out data/best-variants.json --report data/best-variants.md
 
 A training deck's variants (`bridge/deck-variants.ts`, `bridge/deck-pool-scan.ts`)
-are other builds of the same Leader. Every base deck that has any plays its
-shipped list and each variant against the same opponent field, with the
-checkpoint on both seats of every game, so what differs between builds is
-the 50 cards and nothing else.
+are other builds of the same Leader. So is every training deck whose id is
+`<base> ~ <label>` -- the maintainer's builds, the TCG Match Making rankings --
+and `<base>` is the list it would replace. Base a new build on its Leader's
+current shelf list, so the win is measured against what players face. Every
+base deck that has any plays its shipped list and each variant against the
+same opponent field, with the checkpoint on both seats of every game, so what
+differs between builds is the 50 cards and nothing else.
 
 Each (build, opponent) pairing is `--games` games: `--games / 2` seeds, each
 played with the build on p1 and then on p2. The seeds depend on the opponent
@@ -50,7 +53,14 @@ from pathlib import Path
 import numpy as np
 
 from .env import VectorEnv
-from .evaluate import catalog, deck_variants, paired_difference, play, read_deck_list
+from .evaluate import (
+    catalog,
+    deck_variants,
+    paired_difference,
+    play,
+    read_deck_list,
+    selectable_decks,
+)
 from .policy import load_policy
 
 
@@ -110,7 +120,9 @@ def per_opponent(outcomes: dict[str, int]) -> dict[str, float]:
     return {opponent: float(np.mean(r)) for opponent, r in sorted(by.items())}
 
 
-def summarise(base_decks: list[str], variants: dict[str, list[str]], games: list[dict]) -> tuple[list[dict], int]:
+def summarise(
+    base_decks: list[str], variants: dict[str, list[str]], games: list[dict], shippable_bases: set[str],
+) -> tuple[list[dict], int]:
     by_build, truncated = outcomes_by_build(games)
     decks = []
     for base in base_decks:
@@ -127,12 +139,17 @@ def summarise(base_decks: list[str], variants: dict[str, list[str]], games: list
                 entry.update(diff=diff, diff_se=se, diff_pairs=n)
             builds.append(entry)
         best = max(builds, key=lambda b: (b["diff"], b["shipped"]))
+        # Only a base the app offers has a shelf to move. A variant of a
+        # training-only list still plays the games -- it is how the model
+        # learns the list -- but a win there is not a promotion.
+        shippable = base in shippable_bases
         decks.append({
             "base": base,
             "builds": sorted(builds, key=lambda b: -b["diff"]),
             "best": best["build"],
+            "shippable": shippable,
             # A finite SE needs two pairs; with fewer, nothing is clear.
-            "clear": not best["shipped"] and best["diff"] > 2 * best["diff_se"],
+            "clear": shippable and not best["shipped"] and best["diff"] > 2 * best["diff_se"],
         })
     return decks, truncated
 
@@ -140,6 +157,9 @@ def summarise(base_decks: list[str], variants: dict[str, list[str]], games: list
 def markdown(result: dict) -> str:
     decks = result["decks"]
     clear = [d for d in decks if d["clear"]]
+    # Cleared on a base the app does not offer: a real result, nothing to ship.
+    held = [d for d in decks if not d["shippable"] and d["builds"][0]["diff"] > 2 * d["builds"][0]["diff_se"]
+            and not d["builds"][0]["shipped"]]
     lines = [
         "# Best list per Leader",
         "",
@@ -162,6 +182,9 @@ def markdown(result: dict) -> str:
             )
     else:
         lines.append("No variant beats its shipped list by more than 2 SE.")
+    if held:
+        lines += ["", f"{len(held)} more beat their base by more than 2 SE, but on a list the app does not offer "
+                  f"(`{'`, `'.join(d['base'] for d in held)}`): nothing ships from those."]
     lines += ["", "## Every Leader", "",
               "| Leader (shipped list) | shipped ± 95% | best build | paired diff ± SE | builds |",
               "| --- | ---: | --- | ---: | ---: |"]
@@ -196,6 +219,20 @@ def main() -> None:
     env = VectorEnv(args.workers)
     deck_ids, _ = catalog(env)
     variants = {base: v for base, v in deck_variants(env).items() if v}
+    # Scratch variants: a deck whose id is "<base> ~ <label>" is another build
+    # of <base> (the maintainer's lists, the TCG Match Making rankings), and
+    # the base is its shipped list. They are training-only ids, so the app's
+    # catalog does not carry them; this is how a new list is measured against
+    # the shipped one before it becomes a Community list.
+    orphans = []
+    for deck in deck_ids:
+        if " ~ " in deck:
+            base, _, _ = deck.partition(" ~ ")
+            if base in deck_ids:
+                variants.setdefault(base, []).append(deck)
+            else:
+                orphans.append(deck)
+    shippable_bases = set(selectable_decks(env))
     base_decks = [d for d in deck_ids if d in variants]
     if args.decks:
         wanted = read_deck_list(Path(args.decks))
@@ -208,6 +245,11 @@ def main() -> None:
         if unknown := set(pool) - set(deck_ids):
             raise SystemExit(f"not selectable decks: {sorted(unknown)}")
     field = {base: [d for d in pool if d != base] for base in base_decks}
+    if orphans:
+        # A tree whose deck catalog predates the base measures nothing for
+        # these, silently: say so, because the run reads as complete.
+        print(f"{len(orphans)} variants of a base this tree does not have, not measured: "
+              f"{', '.join(sorted(orphans))}", flush=True)
     specs = plan(base_decks, variants, field, args.games, args.seed)
     builds = sum(1 + len(variants[b]) for b in base_decks)
     print(f"{len(specs)} games planned: {len(base_decks)} base decks, {builds} builds, "
@@ -230,7 +272,7 @@ def main() -> None:
     seconds = time.perf_counter() - started
     env.close()
 
-    decks, truncated = summarise(base_decks, variants, games)
+    decks, truncated = summarise(base_decks, variants, games, shippable_bases)
     result = {
         "checkpoint": args.checkpoint,
         "seed": args.seed,

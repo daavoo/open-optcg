@@ -4,16 +4,14 @@ A rendered state or action writes every card as a `[[CARD-NUMBER]]`
 placeholder. Here each placeholder becomes one CARD_SLOT token whose embedding
 the model replaces with that card's vector, so a board of ten cards costs ten
 tokens rather than ten paragraphs of printed text. The card vectors come from
-encoding each card's own text -- stats from `cards.json`, plus the printed
-words when a local pack is supplied -- with the same backbone.
-
-Printed text is read from the player's pack at run time and never written
-anywhere under the repo.
+encoding each card's own text -- stats from `cards.json` plus printed words
+from `printed-text.json`.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -31,7 +29,11 @@ CLS = 50281
 SEP = 50282
 PAD = 50283
 
-DEFAULT_PACK = Path.home() / "Desktop/open-optcg/open-optcg-assets/printed-text.json"
+DATA = Path(__file__).resolve().parent.parent / "data"
+
+# Canonical printed-text file for ML training. Override with SYS1_TEXT_PACK
+# only when testing an alternate card-text snapshot.
+DEFAULT_PACK = Path(os.environ.get("SYS1_TEXT_PACK") or DATA / "printed-text.json")
 
 
 @lru_cache(maxsize=None)
@@ -67,9 +69,14 @@ def load_card_table(path: Path) -> dict[str, dict]:
 
 
 def load_printed_text(path: Path | None = DEFAULT_PACK) -> dict[str, dict]:
-    """The player's local pack, or nothing: the model runs text-free without it."""
-    if path is None or not path.exists():
+    """Printed effect/trigger text keyed by card number."""
+    if path is None:
         return {}
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Printed text file not found at {path}. "
+            "Provide ml/data/printed-text.json or set SYS1_TEXT_PACK."
+        )
     return json.loads(path.read_text())["cards"]
 
 

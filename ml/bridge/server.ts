@@ -238,6 +238,10 @@ function markStep(game: Game, doing: string): void {
 
 interface Game {
   state: GameState;
+  /** The seat that took turn 1, fixed at creation (the engine rolls it when
+   * `startingPlayer` is "random"); the result carries it so a caller can
+   * split a run by who went first without replaying the engine's RNG. */
+  starting: PlayerId;
   actions: number;
   rules: Partial<Record<PlayerId, Agent>>;
   /** The actions offered to Python, in its index order: legal minus pruned. */
@@ -269,6 +273,10 @@ interface ResetSpec {
   seed: string;
   /** Seats played in this process by their deck's rules agent. */
   rules?: PlayerId | "both" | "none";
+  /** Who takes turn 1: a pinned seat, or "random" (the default) for the
+   * engine's roll. The deal is a function of the seed and the deck slots
+   * alone, so pinning it changes only who moves first. */
+  startingPlayer?: PlayerId | "random";
   record?: boolean;
 }
 
@@ -388,6 +396,7 @@ async function advance(id: number, game: Game) {
     id,
     done: true,
     winner: game.state.winner,
+    starting: game.starting,
     truncated,
     ...(truncated ? { capped: game.state.turnPlayerId } : {}),
     turn: game.state.turn,
@@ -412,15 +421,17 @@ async function reset(spec: ResetSpec) {
       : spec.rules && spec.rules !== "none"
         ? [spec.rules]
         : [];
+  const state = createGame({
+    gameId: `sys1-rl-${spec.id}-${spec.seed}`,
+    p1: resolveTrainingDeck(p1),
+    p2: resolveTrainingDeck(p2),
+    seed: spec.seed,
+    startingPlayer: spec.startingPlayer ?? "random",
+    timeLimit: TRAINING_TIME_LIMIT,
+  });
   const game: Game = {
-    state: createGame({
-      gameId: `sys1-rl-${spec.id}-${spec.seed}`,
-      p1: resolveTrainingDeck(p1),
-      p2: resolveTrainingDeck(p2),
-      seed: spec.seed,
-      startingPlayer: "random",
-      timeLimit: TRAINING_TIME_LIMIT,
-    }),
+    state,
+    starting: state.activePlayer,
     actions: 0,
     rules: Object.fromEntries(
       seats.map((seat) => [
@@ -510,6 +521,7 @@ async function fork(from: number, actions: number[]) {
     if (!chosen) throw new Error(`game ${from}: no pending action ${action}`);
     const copy: Game = {
       state: game.state,
+      starting: game.starting,
       actions: game.actions,
       rules: {
         p1: createTrainingRulesAgent(game.spec.p1),

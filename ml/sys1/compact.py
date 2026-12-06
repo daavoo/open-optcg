@@ -34,11 +34,16 @@ from mlx.utils import tree_flatten, tree_unflatten
 
 from .timers import timed
 
+import os
+
 DATA = Path(__file__).resolve().parent.parent / "data"
 
-# Must match bridge/compact.ts.
-COMPACT_VERSION = 6
-ZONES = 28
+# Must match bridge/compact.ts. Each experiment is an independent, explicitly
+# selected suffix of version 6; no feature is enabled in the app by default.
+FEATURES = frozenset(filter(None, os.environ.get("SYS1_COMPACT_FEATURES", "").split(",")))
+COMPACT_VERSION = 7 if FEATURES else 6
+V6_ZONES = 28
+ZONES = V6_ZONES + (2 if "life-order" in FEATURES else 0)
 # Version 2 appends zones after every version-1 token (bridge/compact.ts), so
 # a model trained on the first 16 reads a version-2 decision with the rest
 # dropped: `CompactPolicy` does that for an older checkpoint.
@@ -76,7 +81,8 @@ V5_CARD_NUMBERS = V4_CARD_NUMBERS + 6 + 1
 # top card of that side's Life (the next one damage takes). It marks a token
 # version 5 already wrote, so dropping it is the version-5 decision, tokens
 # and order included.
-CARD_NUMBERS = V5_CARD_NUMBERS + 1
+V6_CARD_NUMBERS = V5_CARD_NUMBERS + 1
+CARD_NUMBERS = V6_CARD_NUMBERS + sum(name in FEATURES for name in ("rest-lock", "refresh-lock", "life-order"))
 # Version 5 also fills a Stage's rested and dormant flags (card number columns
 # 3 and 9, where `inPlay` puts them), which every earlier version left 0: an
 # older checkpoint has them cleared again (`known_cards`), so it reads a Stage
@@ -97,7 +103,8 @@ OPTION_ROW_COLUMN = 22
 # Version 5 appends the time limit (timed, called, turns left after the call,
 # turns until it is called) and, per side, DON!! held through the next
 # Refresh, extra turns owed and On Play negated.
-GLOBAL_NUMBERS = 45
+V6_GLOBAL_NUMBERS = 45
+GLOBAL_NUMBERS = V6_GLOBAL_NUMBERS + 2 * sum(name in FEATURES for name in ("next-don", "replacements"))
 V4_GLOBAL_NUMBERS = 35
 # Version 3 appends each Leader's base power and whether its once-per-turn
 # reaction is spent after every version-2 global number, so an older
@@ -217,13 +224,27 @@ def size_order(corpus: "CompactCorpus", indices: np.ndarray) -> np.ndarray:
     return indices[np.lexsort((cards, bucket))]
 
 
-def collate(corpus: CompactCorpus, indices: np.ndarray, extras: dict[str, np.ndarray] | None = None) -> dict[str, mx.array]:
+def collate(
+    corpus: CompactCorpus,
+    indices: np.ndarray,
+    extras: dict[str, np.ndarray] | None = None,
+    card_ids: np.ndarray | None = None,
+    unknown: int | None = None,
+) -> dict[str, mx.array]:
     """Padded tensors for `indices`: cards to a bucket of C, options to one of K.
 
     `sequence` (B, S) holds the positions among a row's cards of those that
     are tokens of their own, padded with -1 to a bucket of S: the blocks see
     only those, where padding the sequence to C would carry every pooled
-    card as a masked token."""
+    card as a masked token.
+
+    When `card_ids` (N, L) is supplied (text-encoder training), deduplicates
+    every card row referenced by `card_idx[..., 0]`, `option_idx[..., 4]`, and
+    `option_idx[..., 5]` into a compact `(U, L)` batch (`unique_card_ids`) and
+    local index tensors (`card_local`, `option_card_local`,
+    `searched_card_local`) so `CardTextEncoder` runs once per unique card in
+    the micro-batch instead of once per card slot.
+    """
     B = len(indices)
     cs, os_ = corpus.card_start, corpus.option_start
     C = fit(int(max(cs[d + 1] - cs[d] for d in indices)), CARD_BUCKETS)
@@ -260,6 +281,27 @@ def collate(corpus: CompactCorpus, indices: np.ndarray, extras: dict[str, np.nda
         "probs": mx.array(probs),
         "outcome": mx.array(corpus.outcome[indices]),
     }
+    if card_ids is not None:
+        unk = (card_ids.shape[0] - 1) if unknown is None else unknown
+        c_rows = np.where(card_idx[..., 0] < 0, unk, card_idx[..., 0])
+        o_rows = np.where(option_idx[..., 4] < 0, unk, option_idx[..., 4])
+        s_rows = np.where(option_idx[..., 5] < 0, unk, option_idx[..., 5])
+        all_rows = np.concatenate([c_rows.ravel(), o_rows.ravel(), s_rows.ravel()])
+        uniq, inv = np.unique(all_rows, return_inverse=True)
+        # Bucket U to a multiple of 64 so compiled training sees a small set of
+        # unique-card batch shapes instead of recompiling every micro-batch.
+        U_real = len(uniq)
+        U_pad = ((U_real + 63) // 64) * 64
+        uniq_padded = np.full(U_pad, unk, dtype=np.int32)
+        uniq_padded[:U_real] = uniq
+        n_c = c_rows.size
+        n_o = o_rows.size
+        batch["unique_card_ids"] = mx.array(card_ids[uniq_padded])
+        batch["unique_card_rows"] = mx.array(uniq_padded)
+        batch["unique_card_mask"] = mx.array(np.arange(U_pad) < U_real)
+        batch["card_local"] = mx.array(inv[:n_c].reshape(c_rows.shape).astype(np.int32))
+        batch["option_card_local"] = mx.array(inv[n_c : n_c + n_o].reshape(o_rows.shape).astype(np.int32))
+        batch["searched_card_local"] = mx.array(inv[n_c + n_o :].reshape(s_rows.shape).astype(np.int32))
     for name, values in (extras or {}).items():
         batch[name] = mx.array(values[indices])
     return batch
@@ -354,11 +396,21 @@ class CompactScorer(nn.Module):
     whatever this was."""
 
     def __init__(self, cards: int, d: int = 256, layers: int = 4, heads: int = 8, compute=mx.float32, zones: int = ZONES,
-                 aux: int = 0, globs: int = GLOBAL_NUMBERS, opts: int = OPTION_NUMBERS, card_nums: int = CARD_NUMBERS):
+                 aux: int = 0, globs: int = GLOBAL_NUMBERS, opts: int = OPTION_NUMBERS, card_nums: int = CARD_NUMBERS,
+                 text_encoder: nn.Module | None = None, facts_dim: int = 0):
         super().__init__()
         self.compute = compute
-        # The last row is a card with no row: an unknown number.
-        self.card = nn.Embedding(cards + 1, d)
+        self.text_encoder = text_encoder
+        # When `text_encoder` is present, card identity comes solely from the
+        # text encoder (no learned per-card ID table to memorise). Rollouts and
+        # evaluation read from `_card_cache`, refreshed once per iteration;
+        # training micro-batches run `text_encoder` live on deduplicated unique
+        # cards for exact policy gradients.
+        self.card = None if text_encoder is not None else nn.Embedding(cards + 1, d)
+        object.__setattr__(self, "_card_cache", None)
+        object.__setattr__(self, "card_facts", None)
+        self.facts_dim = facts_dim
+        self.card_facts_head = Linear(d, facts_dim) if facts_dim else None
         self.zone = nn.Embedding(zones, d)
         self.card_num = mlp(card_nums, d)
         self.glob = mlp(globs, d)
@@ -384,12 +436,37 @@ class CompactScorer(nn.Module):
         if self.pooled:
             self.pool = Linear(d, d)
 
-    def _card(self, rows):
-        return self.card(mx.where(rows < 0, self.unknown, rows))
+    def refresh_card_cache(self, card_ids: mx.array, chunk: int = 256) -> mx.array:
+        """Compute and cache the full `(cards + 1, d)` card matrix from
+        `text_encoder` for fast rollout and evaluation scoring."""
+        if self.text_encoder is None:
+            raise RuntimeError("refresh_card_cache requires a text_encoder")
+        table = self.text_encoder.encode_all(card_ids, chunk=chunk)
+        mx.eval(table)
+        object.__setattr__(self, "_card_cache", table)
+        return table
 
-    def __call__(self, batch: dict, with_aux: bool = False):
+    def _card(self, rows):
+        r = mx.where(rows < 0, self.unknown, rows)
+        if self.text_encoder is not None:
+            if self._card_cache is None:
+                raise RuntimeError("CompactScorer with text_encoder needs refresh_card_cache() before cached scoring")
+            return self._card_cache[r]
+        return self.card(r)
+
+    def __call__(self, batch: dict, with_aux: bool = False, with_card_facts: bool = False):
         ci, oi = batch["card_idx"], batch["option_idx"]
-        cards = self._card(ci[..., 0]) + self.zone(mx.maximum(ci[..., 1], 0)) + self.card_num(batch["card_num"])
+        unique_vecs = None
+        if self.text_encoder is not None and "unique_card_ids" in batch:
+            unique_vecs = self.text_encoder(batch["unique_card_ids"])
+            card_vec = unique_vecs[batch["card_local"]]
+            opt_card_vec = unique_vecs[batch["option_card_local"]]
+            searched_card_vec = unique_vecs[batch["searched_card_local"]]
+        else:
+            card_vec = self._card(ci[..., 0])
+            opt_card_vec = self._card(oi[..., 4])
+            searched_card_vec = self._card(oi[..., 5])
+        cards = card_vec + self.zone(mx.maximum(ci[..., 1], 0)) + self.card_num(batch["card_num"])
         B = cards.shape[0]
 
         def pointed(ptr):
@@ -404,8 +481,8 @@ class CompactScorer(nn.Module):
             + self.option_num(batch["option_num"])
             + self.ptr1(pointed(oi[..., 2]))
             + self.ptr2(pointed(oi[..., 3]))
-            + self.option_card(self._card(oi[..., 4])) * has_row
-            + self.searched_card(self._card(oi[..., 5])) * has_searched
+            + self.option_card(opt_card_vec) * has_row
+            + self.searched_card(searched_card_vec) * has_searched
         )
         glob = self.glob(batch["glob"])[:, None]
         card_keep = batch["card_mask"]
@@ -438,8 +515,14 @@ class CompactScorer(nn.Module):
         logits = self.policy_out(self.policy(x[:, 1 + S + len(pools) :])).squeeze(-1)
         logits = mx.where(batch["option_mask"], logits, -1e9)
         values = mx.tanh(self.value_out(self.value(x[:, 0])).squeeze(-1))
+        extra: list[mx.array] = []
         if with_aux:
-            return logits, values, self.aux_out(self.aux_head(x[:, 0]))
+            extra.append(self.aux_out(self.aux_head(x[:, 0])))
+        if with_card_facts:
+            vecs = unique_vecs if unique_vecs is not None else card_vec
+            extra.append(self.card_facts_head(vecs))
+        if extra:
+            return (logits, values, *extra)
         return logits, values
 
 
@@ -460,12 +543,12 @@ def zones_of(config: dict) -> int:
     """The zone table a checkpoint was trained with: 16 before version 2, 24
     before version 3."""
     version = config.get("compact_version", 1)
-    return config.get("zones", V1_ZONES if version == 1 else V2_ZONES if version == 2 else ZONES)
+    return config.get("zones", V1_ZONES if version == 1 else V2_ZONES if version == 2 else V6_ZONES if version < 7 else ZONES)
 
 
 def globals_of(config: dict) -> int:
     """The global numbers a checkpoint was trained with: 31 before version 3."""
-    return config.get("globals", V2_GLOBAL_NUMBERS if config.get("compact_version", 1) < 3 else GLOBAL_NUMBERS)
+    return config.get("globals", V2_GLOBAL_NUMBERS if config.get("compact_version", 1) < 3 else V6_GLOBAL_NUMBERS if config.get("compact_version", 1) < 7 else GLOBAL_NUMBERS)
 
 
 def options_of(config: dict) -> int:
@@ -477,7 +560,7 @@ def cards_of(config: dict) -> int:
     """The card numbers a checkpoint was trained with: 20 before version 5, 27
     in version 5."""
     version = config.get("compact_version", 1)
-    return config.get("card_numbers", V4_CARD_NUMBERS if version < 5 else V5_CARD_NUMBERS if version < 6 else CARD_NUMBERS)
+    return config.get("card_numbers", V4_CARD_NUMBERS if version < 5 else V5_CARD_NUMBERS if version < 6 else V6_CARD_NUMBERS if version < 7 else CARD_NUMBERS)
 
 
 def card_rows(decision: dict) -> np.ndarray:
@@ -536,9 +619,14 @@ def load_widened(model: "CompactScorer", path: Path, strict: bool = True) -> Non
             weights[key] = mx.concatenate([have, mx.zeros((have.shape[0], want[1] - have.shape[1]), dtype=have.dtype)], axis=1)
     table = weights["zone.weight"]
     rows = model.zone.weight.shape[0]
-    if table.shape[0] == V2_ZONES and rows == ZONES:
-        extra = [table[source] if source is not None else mx.zeros_like(table[0]) for source in V3_ZONE_INIT]
+    if table.shape[0] < rows:
+        extra = [table[source] if source is not None else mx.zeros_like(table[0]) for source in V3_ZONE_INIT] if table.shape[0] == V2_ZONES else []
+        extra.extend(mx.zeros_like(table[0]) for _ in range(rows - table.shape[0] - len(extra)))
         weights["zone.weight"] = mx.concatenate([table, mx.stack(extra)], axis=0)
+    if model.text_encoder is not None:
+        # When moving from a per-card ID table checkpoint into a text-encoder
+        # run, drop the memorised `card.weight` table.
+        weights.pop("card.weight", None)
     model.load_weights(list(weights.items()), strict=strict)
 
 
@@ -559,6 +647,46 @@ def known_zones(decisions: list[dict], zones: int) -> list[dict]:
     return out
 
 
+def legacy_card_table(checkpoint: Path, config: dict) -> np.ndarray | None:
+    """The per-card table a v37-v41 checkpoint played with, as one matrix.
+
+    Those runs kept a learned row per card and added a projection of the
+    frozen text encoder's vector to it. Both halves are a function of the card
+    alone, so the model is exactly a table lookup: summing them here lets such
+    a checkpoint be read by the current scorer, which carries the encoder's
+    vectors and no ID table. `None` when the checkpoint has no such table.
+    """
+    path = checkpoint / "weights.safetensors"
+    names = set(dict(mx.load(str(path))))
+    if "card.weight" not in names:
+        return None
+    from .card_text_encoder import CardTextEncoder, encode_card_table
+
+    weights = dict(mx.load(str(path)))
+    table = np.array(weights["card.weight"], dtype=np.float32)
+    if "card_proj.weight" not in names:
+        return table
+    meta = config["text_encoder"]
+    ids_path = checkpoint / "card_text_ids.npy"
+    ids = np.load(ids_path).astype(np.int32) if ids_path.exists() else None
+    max_len = int(meta.get("max_len") or (ids.shape[1] if ids is not None else 64))
+    if ids is None:
+        ids, _ = encode_card_table(DATA / "cards.json", max_len=max_len)
+    # v37-v41 kept the encoder's vectors as a matrix beside the weights: the
+    # module was built from a fixed seed and never trained. A checkpoint that
+    # trained the encoder instead carries its weights.
+    matrix = checkpoint / "card_text.npy"
+    if matrix.exists():
+        vectors = np.load(matrix).astype(np.float32)
+    else:
+        encoder = CardTextEncoder(vocab=meta["vocab"], d=meta["d"], layers=meta["layers"], heads=meta["heads"],
+                                  max_len=max_len)
+        encoder.load_weights([(k[len("text_encoder."):], v) for k, v in weights.items() if k.startswith("text_encoder.")])
+        vectors = np.array(encoder(mx.array(ids)).astype(mx.float32))
+    projection = np.array(weights["card_proj.weight"], dtype=np.float32)
+    return table + vectors @ projection.T
+
+
 class CompactPolicy:
     """`Policy`'s interface (`score`) over bridge decisions' `compact` field."""
 
@@ -570,16 +698,62 @@ class CompactPolicy:
         self.globs = globals_of(config)
         self.opts = options_of(config)
         self.card_nums = cards_of(config)
-        self.model = CompactScorer(config["cards"], config["d"], config["layers"], config["heads"], zones=self.zones,
-                                   aux=config.get("aux", 0), globs=self.globs, opts=self.opts, card_nums=self.card_nums)
+        text_encoder = None
+        self.card_ids: mx.array | None = None
+        # A checkpoint from before the end-to-end encoder is read as the table
+        # it played: its learned rows plus its projection of the text.
+        baked = legacy_card_table(checkpoint, config) if config.get("text_encoder") else None
+        if config.get("text_encoder") and baked is None:
+            from .card_text_encoder import CardTextEncoder, encode_card_table
+
+            meta = config["text_encoder"]
+            ids_path = checkpoint / "card_text_ids.npy"
+            ids = np.load(ids_path).astype(np.int32) if ids_path.exists() else None
+            # An older checkpoint records no `max_len`; its token ids are the
+            # authority on the length the encoder was built for.
+            max_len = int(meta.get("max_len") or (ids.shape[1] if ids is not None else 64))
+            text_encoder = CardTextEncoder(
+                vocab=meta["vocab"],
+                d=meta["d"],
+                layers=meta["layers"],
+                heads=meta["heads"],
+                max_len=max_len,
+            )
+            if ids is None:
+                ids, _ = encode_card_table(DATA / "cards.json", max_len=max_len)
+            self.card_ids = mx.array(ids)
+        self.model = CompactScorer(
+            config["cards"],
+            config["d"],
+            config["layers"],
+            config["heads"],
+            zones=self.zones,
+            aux=config.get("aux", 0),
+            globs=self.globs,
+            opts=self.opts,
+            card_nums=self.card_nums,
+            text_encoder=text_encoder,
+            facts_dim=0 if baked is not None else config.get("card_facts_dim", 0),
+        )
         if config.get("lora"):
             add_lora(self.model, config["lora"]["rank"], config["lora"]["alpha"])
-        self.model.load_weights(str(checkpoint / "weights.safetensors"))
+        weights = dict(mx.load(str(checkpoint / "weights.safetensors")))
+        if baked is not None:
+            # The training-only heads have no counterpart here, and the table
+            # is the sum computed above rather than the rows in the file.
+            for name in [k for k in weights if k.split(".")[0] in ("card_proj", "card_aux", "text_encoder")]:
+                weights.pop(name)
+            weights["card.weight"] = mx.array(baked)
+        self.model.load_weights(list(weights.items()))
         mx.eval(self.model.parameters())
+        if text_encoder is not None:
+            self.model.refresh_card_cache(self.card_ids)
         self._forward = mx.compile(lambda b: self.model(b), inputs=[self.model.state])
 
     def refresh(self) -> None:
-        pass
+        if self.model.text_encoder is not None and self.card_ids is not None:
+            self.model.refresh_card_cache(self.card_ids)
+        self._forward = mx.compile(lambda b: self.model(b), inputs=[self.model.state])
 
     def score(self, decisions: list[dict], chunk: int = 128) -> tuple[list[np.ndarray], np.ndarray]:
         """Each decision's probabilities over its options, and its value."""
@@ -631,14 +805,27 @@ def is_compact(checkpoint: Path) -> bool:
     return path.exists() and json.loads(path.read_text()).get("model") == "compact"
 
 
-def distill_loss(model, batch, value_coef: float):
-    logits, values = model(batch)
+def distill_loss(model, batch, value_coef: float, card_facts_coef: float = 0.0):
+    use_facts = bool(card_facts_coef and model.card_facts_head is not None and model.card_facts is not None)
+    if use_facts:
+        logits, values, facts_pred = model(batch, with_card_facts=True)
+        if "unique_card_rows" in batch:
+            target = model.card_facts[batch["unique_card_rows"]]
+            mask_f = batch["unique_card_mask"]
+        else:
+            rows = mx.where(batch["card_idx"][..., 0] < 0, model.unknown, batch["card_idx"][..., 0])
+            target = model.card_facts[rows]
+            mask_f = batch["card_mask"]
+        facts_loss = (mask_f * ((facts_pred - target) ** 2).mean(axis=-1)).sum() / mx.maximum(mask_f.sum(), 1)
+    else:
+        logits, values = model(batch)
+        facts_loss = mx.array(0.0)
     logp = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
     mask = batch["option_mask"]
     ce = -(batch["probs"] * mx.where(mask, logp, 0.0)).sum(axis=-1).mean()
     value = ((values - batch["outcome"]) ** 2).mean()
     agree = (mx.argmax(logits, axis=-1) == mx.argmax(batch["probs"], axis=-1)).mean()
-    return ce + value_coef * value, (ce, value, agree)
+    return ce + value_coef * value + card_facts_coef * facts_loss, (ce, value, agree, facts_loss)
 
 
 def train(args) -> None:
@@ -655,11 +842,51 @@ def train(args) -> None:
     print(f"{len(train_idx)} train / {len(val_idx)} val decisions from {len(games)} games", flush=True)
 
     cards = len(json.loads((DATA / "cards.json").read_text()))
+    compute = getattr(mx, args.compute)
     # A fixed seed makes the student's initial weights, and so a run and its
     # resumption, reproducible.
     mx.random.seed(0)
-    model = CompactScorer(cards, args.d, args.layers, args.heads)
+    text_encoder = None
+    text_meta = None
+    card_ids_np: np.ndarray | None = None
+    facts_np: np.ndarray | None = None
+    if args.text_encoder:
+        from .card_text_encoder import CardTextEncoder, encode_card_facts, encode_card_table
+
+        card_ids_np, vocab_size = encode_card_table(DATA / "cards.json", max_len=args.text_max_len)
+        text_meta = {
+            "vocab": vocab_size,
+            "d": args.d,
+            "layers": args.text_layers,
+            "heads": args.text_heads,
+            "max_len": args.text_max_len,
+        }
+        text_encoder = CardTextEncoder(
+            vocab=vocab_size,
+            d=args.d,
+            layers=args.text_layers,
+            heads=args.text_heads,
+            max_len=args.text_max_len,
+            compute=compute,
+        )
+        if args.card_facts_coef > 0:
+            facts_np = encode_card_facts(DATA / "cards.json", DATA / "card-features.json")
+    model = CompactScorer(
+        cards,
+        args.d,
+        args.layers,
+        args.heads,
+        compute=compute,
+        text_encoder=text_encoder,
+        facts_dim=int(facts_np.shape[1]) if facts_np is not None else 0,
+    )
+    if facts_np is not None:
+        object.__setattr__(model, "card_facts", mx.array(facts_np))
+    if args.init_weights:
+        load_widened(model, Path(args.init_weights) / "weights.safetensors", strict=False)
     if args.card_init:
+        if model.card is None:
+            raise SystemExit("--card-init is incompatible with --text-encoder")
         # A compact checkpoint's own card table: what it learned of every card.
         source = dict(mx.load(str(Path(args.card_init) / "weights.safetensors")))["card.weight"]
         target = model.card.weight.shape
@@ -673,6 +900,8 @@ def train(args) -> None:
             source = mx.concatenate([source.astype(rest.dtype), rest], axis=1)
         model.card.weight = source
     if args.teacher:
+        if model.card is None:
+            raise SystemExit("--teacher card-vector init is incompatible with --text-encoder")
         vectors = teacher_card_vectors(Path(args.teacher))
         if vectors.shape[1] != args.d:
             raise SystemExit(f"teacher card vectors are {vectors.shape[1]}-d; use --d {vectors.shape[1]}")
@@ -702,7 +931,7 @@ def train(args) -> None:
         mx.eval(model.parameters(), optimizer.state)
         rng.bit_generator.state = resumed["rng"]
         order, cursor, start = np.load(resume_dir / "order.npy"), resumed["cursor"], resumed["step"] + 1
-    grad_fn = nn.value_and_grad(model, lambda m, b: distill_loss(m, b, args.value_coef))
+    grad_fn = nn.value_and_grad(model, lambda m, b: distill_loss(m, b, args.value_coef, args.card_facts_coef))
     state = [model.state, optimizer.state]
 
     from functools import partial
@@ -715,24 +944,33 @@ def train(args) -> None:
         return loss, stats
 
     def evaluate() -> dict:
-        sums, n = np.zeros(3), 0
-        for start in range(0, len(val_idx), 2048):
-            group = val_idx[start : start + 2048]
-            _, stats = distill_loss(model, collate(corpus, group), args.value_coef)
+        if text_encoder is not None and card_ids_np is not None:
+            model.refresh_card_cache(mx.array(card_ids_np))
+        sums, n = np.zeros(4), 0
+        for s_i in range(0, len(val_idx), 1024):
+            group = val_idx[s_i : s_i + 1024]
+            _, stats = distill_loss(model, collate(corpus, group), args.value_coef, 0.0)
             sums += np.array([s.item() for s in stats]) * len(group)
             n += len(group)
-        return dict(zip(["ce", "value_mse", "agreement"], (sums / n).tolist()))
+        return dict(zip(["ce", "value_mse", "agreement"], (sums[:3] / n).tolist()))
 
     def save(out: Path) -> None:
         out.mkdir(parents=True, exist_ok=True)
         model.save_weights(str(out / "weights.safetensors"))
-        (out / "config.json").write_text(json.dumps({
+        if card_ids_np is not None:
+            np.save(out / "card_text_ids.npy", card_ids_np)
+        cfg = {
             "model": "compact", "compact_version": COMPACT_VERSION, "zones": ZONES, "globals": GLOBAL_NUMBERS,
             "options": OPTION_NUMBERS, "card_numbers": CARD_NUMBERS,
             "cards": cards,
             "card_init": args.card_init,
             "d": args.d, "layers": args.layers, "heads": args.heads, "teacher": args.teacher, "data": args.data,
-        }))
+        }
+        if text_meta is not None:
+            cfg["text_encoder"] = text_meta
+        if facts_np is not None:
+            cfg["card_facts_dim"] = int(facts_np.shape[1])
+        (out / "config.json").write_text(json.dumps(cfg))
 
     # Everything a stopped run needs to continue as if it had not stopped:
     # the weights, the optimizer's moments and step (which also places the
@@ -768,11 +1006,12 @@ def train(args) -> None:
             order, cursor = rng.permutation(train_idx), 0
         group = order[cursor : cursor + args.batch]
         cursor += args.batch
-        loss, stats = step(collate(corpus, group))
+        loss, stats = step(collate(corpus, group, card_ids=card_ids_np, unknown=model.unknown))
         mx.eval(loss, stats)
         if i % 500 == 0:
             rate = (i - start + 1) * args.batch / (time.perf_counter() - t0)
-            print(f"step {i}/{steps} loss {loss.item():.4f} agree {stats[2].item():.3f} {rate:.0f} decisions/s", flush=True)
+            extra = f" facts {stats[3].item():.4f}" if args.card_facts_coef > 0 else ""
+            print(f"step {i}/{steps} loss {loss.item():.4f} agree {stats[2].item():.3f}{extra} {rate:.0f} decisions/s", flush=True)
         if i % args.eval_every == 0:
             print("val", {**evaluate(), "step": i}, flush=True)
             save(Path(args.out) / f"step-{i:06d}")
@@ -794,6 +1033,13 @@ def main() -> None:
     t.add_argument("--out", required=True)
     t.add_argument("--teacher", help="a text-scorer checkpoint whose card vectors start the card table")
     t.add_argument("--card-init", help="a compact checkpoint whose card table starts this one's")
+    t.add_argument("--init-weights", help="warm-start non-card weights from a compact checkpoint")
+    t.add_argument("--text-encoder", action="store_true", help="use CardTextEncoder instead of a per-card ID table")
+    t.add_argument("--text-layers", type=int, default=2)
+    t.add_argument("--text-heads", type=int, default=4)
+    t.add_argument("--text-max-len", type=int, default=112)
+    t.add_argument("--card-facts-coef", type=float, default=0.0)
+    t.add_argument("--compute", choices=("bfloat16", "float32"), default="bfloat16")
     t.add_argument("--d", type=int, default=256)
     t.add_argument("--layers", type=int, default=4)
     t.add_argument("--heads", type=int, default=8)

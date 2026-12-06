@@ -33,6 +33,7 @@ import numpy as np
 from .compact import CompactCorpus, CompactPolicy, is_compact
 from .data import Corpus
 from .env import VectorEnv
+from .evaluate import read_deck_list
 from .policy import Policy
 
 
@@ -61,6 +62,10 @@ def main() -> None:
         "--compact", action="store_true",
         help="record the compact encoding (bridge/compact.ts) for sys1.compact rather than the text",
     )
+    parser.add_argument(
+        "--decks",
+        help="a deck list file (one id per line): draw both seats from this list instead of all catalog decks",
+    )
     args = parser.parse_args()
 
     out = Path(args.out)
@@ -81,6 +86,7 @@ def main() -> None:
         os.environ["SYS1_RENDERS"] = str(teacher.render)
         os.environ["SYS1_COMPACT"] = "1"
     env = VectorEnv(args.workers)
+    deck_pool = sorted(read_deck_list(Path(args.decks))) if args.decks else None
     rng = np.random.default_rng(zlib.crc32(args.seed.encode()))
     per_shard = -(-args.games // args.shards)
 
@@ -107,7 +113,12 @@ def main() -> None:
                 seats[slot], rules = {learner}, "p2" if learner == "p1" else "p1"
             steps[slot] = []
             game_ids[slot] = zlib.crc32(seed.encode()) & 0x7FFFFFFF
-            specs.append({"id": slot, "p1": "random", "p2": "random", "seed": seed, "rules": rules})
+            if deck_pool is not None:
+                p1 = deck_pool[int(rng.integers(len(deck_pool)))]
+                p2 = deck_pool[int(rng.integers(len(deck_pool)))]
+            else:
+                p1 = p2 = "random"
+            specs.append({"id": slot, "p1": p1, "p2": p2, "seed": seed, "rules": rules})
             started += 1
         return env.reset(specs) if specs else []
 

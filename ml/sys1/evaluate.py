@@ -152,7 +152,7 @@ def play(
         while queue and count > 0:
             gid, spec = queue.pop(0)
             live[gid] = spec
-            batch.append({"id": gid, **{k: spec[k] for k in ("p1", "p2", "seed", "rules", "record") if k in spec}})
+            batch.append({"id": gid, **{k: spec[k] for k in ("p1", "p2", "seed", "rules", "record", "startingPlayer") if k in spec}})
             count -= 1
         return env.reset(batch) if batch else []
 
@@ -168,6 +168,11 @@ def play(
                 "spec": live.pop(result["id"]),
                 "winner": result["winner"],
                 "truncated": result["truncated"] or result["winner"] is None,
+                # Who took turn 1 (the engine's roll when the spec asked for
+                # "random") and the turn the game ended on, for the analyses
+                # that split by turn order.
+                "starting": result.get("starting"),
+                "turn": result.get("turn"),
             }
             if "trace" in result:
                 game["trace"] = result["trace"]

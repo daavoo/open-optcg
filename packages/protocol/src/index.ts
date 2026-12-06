@@ -1982,6 +1982,12 @@ export interface GameObservation {
      */
     donHeldFromRefresh?: number;
     /**
+     * Active DON!! the engine rests on entry to this player's next Main
+     * Phase, from a public effect booked the previous turn. Present only
+     * while nonzero, so the ordinary game's observation is unchanged.
+     */
+    donRestedAtNextMain?: number;
+    /**
      * Extra turns this player will take once the current turn ends -- OP05-119
      * Monkey.D.Luffy. Present only while one is owed, so an observation of a
      * game that never books one is unchanged.
@@ -2296,6 +2302,8 @@ export interface GameObservation {
      * answer. Without it that projection silently overstates by the held count.
      */
     donHeldFromRefresh?: number;
+    /** See the self-side field of the same name; public on both sides. */
+    donRestedAtNextMain?: number;
     /**
      * Extra turns this player will take once the current turn ends -- OP05-119
      * Monkey.D.Luffy. Present only while one is owed, so an observation of a
