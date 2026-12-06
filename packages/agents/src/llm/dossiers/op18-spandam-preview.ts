@@ -42,8 +42,6 @@ export const op18SpandamPreviewDossier: DeckStrategyDossier = {
     "OP18-099",
     "OP18-105",
     "OP18-103",
-    "OP18-101",
-    "OP17-109",
   ],
   counterplay: [
     "Read their face-up Life before attacking: a face-up removal Trigger on top punishes the hit, so attack Characters or hold the attack until it is gone.",

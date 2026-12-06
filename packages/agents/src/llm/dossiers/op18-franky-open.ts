@@ -40,17 +40,7 @@ export const op18FrankyOpenDossier: DeckStrategyDossier = {
     "Shanks rests their board, OP18-040 K.O.s the biggest rested Character it can reach, and the Luffys attack past no Blockers.",
     "Tom or OP18-074's [Trigger] returns 2 Stages from the trash: next turn's free play and a +3000 Counter.",
   ],
-  keyCardNumbers: [
-    "OP18-021",
-    "OP18-078",
-    "OP18-075",
-    "OP08-067",
-    "OP18-070",
-    "OP13-118",
-    "EB02-061",
-    "OP18-074",
-    "OP17-022",
-  ],
+  keyCardNumbers: ["OP18-021", "OP18-078", "OP18-075", "OP08-067", "OP17-022"],
   counterplay: [
     "Sixteen Stages are hidden +3000 Counters, and OP18-074 is +4000 while a Stage is out: count their hand as Counter-rich even when it holds few Characters.",
     "Removing Pudding early slows the whole engine: without her each return of DON!! is a real loss.",

@@ -35,15 +35,7 @@ export const op09BuggyTcgmmDossier: DeckStrategyDossier = {
     "The Leader plays EB05-021 Alvida; Alvida draws 2 and plays ST25-003 Crocodile & Mihawk; Crocodile & Mihawk draws 2 and plays an ST-25 4-cost. Three bodies and four cards for five DON!! and one card.",
     "Two Characters printed at 5 or more turn every ST25-001, ST25-002 and ST25-005 into a 5-cost: they can attack under P-084's ban, and four of those plus OP09-051 Buggy is the five Buggy needs to stay.",
   ],
-  keyCardNumbers: [
-    "OP09-042",
-    "EB05-021",
-    "ST25-003",
-    "P-084",
-    "OP09-051",
-    "OP06-058",
-    "ST25-001",
-  ],
+  keyCardNumbers: ["OP09-042", "EB05-021", "ST25-003", "P-084", "OP09-051"],
   counterplay: [
     "Their Leader needs 5 active DON!! and a card from hand each time: a turn spent on it leaves little DON!! for Counters.",
     "While P-084 Buggy is on their field under a [Buggy] Leader, your Characters of cost 3 or 4 cannot attack. Remove it, or attack with cards outside that band.",

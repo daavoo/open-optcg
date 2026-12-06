@@ -2329,7 +2329,15 @@ describe("OP05-073 Miss Doublefinger(Zala)", () => {
 });
 
 describe('OP05-074 Eustass"Captain"Kid', () => {
-  covers("OP05-074", "[Your Turn]");
+  covers("OP05-074", "[Your Turn]", "[Blocker]");
+
+  it("prints [Blocker]", () => {
+    const game = table("op05-074-blocker")
+      .withBoard("p1", [character("kid", "OP05-074")])
+      .build();
+
+    expect(hasKeyword(game.state, "p1", "kid", "Blocker")).toBe(true);
+  });
 
   it("refunds the first DON!! its controller sends home on their turn", () => {
     const game = table("op05-074")
