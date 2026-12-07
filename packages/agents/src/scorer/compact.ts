@@ -28,7 +28,13 @@ import {
 import { LEADER_PRIORS } from "./leader-priors.js";
 import { historyFacts, turnStart } from "./render.js";
 
-const requestedFeatures = process.env.SYS1_COMPACT_FEATURES ?? "";
+// The experiment arms are chosen by the training bridge's environment. The
+// scorer also runs in the browser's AI worker, where there is no `process`:
+// reading it bare there throws on load and leaves the seat silent.
+const requestedFeatures =
+  (typeof process === "undefined"
+    ? undefined
+    : process.env.SYS1_COMPACT_FEATURES) ?? "";
 const featureSelected = (name: string): boolean =>
   requestedFeatures === "all" || requestedFeatures.split(",").includes(name);
 export const COMPACT_FEATURES = {

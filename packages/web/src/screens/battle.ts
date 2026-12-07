@@ -4616,6 +4616,9 @@ export function createBattleScreen(
     state.prefetchedAiResult = null;
   }
 
+  /** Why the AI worker died, once it has; it is not restarted. */
+  let workerFailure: string | null = null;
+
   function scheduleAi(): void {
     // Nothing pilots a seat in a replay: the file already decided every action,
     // and an agent asked for one here would play the match a second time,
@@ -4646,6 +4649,13 @@ export function createBattleScreen(
     const delay = noticeOnScreen() ? 0 : (simulation?.paceMs ?? 420);
     window.setTimeout(() => {
       if (id !== state.workerSequence) return;
+      // A worker that failed to load never answers, and a new match clears the
+      // pause its failure set; say so instead of waiting on it forever.
+      if (workerFailure) {
+        state.aiPending = false;
+        applyAiResult({ id, error: workerFailure });
+        return;
+      }
       ctx.worker.postMessage({
         id,
         agentKey: `${state.agentSession}:${observation.gameId}:${player}:${controller}`,
@@ -4709,7 +4719,8 @@ export function createBattleScreen(
     }
     applyAiResult(event.data);
   });
-  ctx.worker.addEventListener("error", () => {
+  ctx.worker.addEventListener("error", (event: ErrorEvent) => {
+    workerFailure = event.message || "the AI worker stopped";
     state.aiPending = false;
     state.prefetchedAiResult = null;
     state.aiPaused = true;

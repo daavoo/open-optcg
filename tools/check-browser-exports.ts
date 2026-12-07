@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { build } from "esbuild";
 
 const browserEntries = [
@@ -6,6 +7,7 @@ const browserEntries = [
   "@one-piece-sim/decks",
   "@one-piece-sim/engine-core",
   "@one-piece-sim/agents/local",
+  "@one-piece-sim/agents/scorer",
   "@one-piece-sim/agents/llm-dossiers",
 ] as const;
 
@@ -21,7 +23,7 @@ for (const entry of browserEntries) {
       loader: "ts",
     },
     bundle: true,
-    format: "esm",
+    format: "iife",
     platform: "browser",
     target: "es2022",
     tsconfigRaw: { compilerOptions: {} },
@@ -43,6 +45,25 @@ for (const entry of browserEntries) {
     result.outputFiles[0]!.contents.length === 0
   ) {
     throw new Error(`${entry} did not produce a browser bundle`);
+  }
+  // A bare `process.env` read resolves no module, so the input check above
+  // cannot see it, yet it throws as the page or a worker loads the bundle.
+  // Running the module bodies with only the globals a browser has catches it.
+  try {
+    runInNewContext(result.outputFiles[0]!.text, {
+      console,
+      crypto: globalThis.crypto,
+      TextDecoder,
+      TextEncoder,
+      URL,
+      setTimeout,
+      clearTimeout,
+    });
+  } catch (error) {
+    throw new Error(
+      `${entry} fails to load in a browser: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
   }
   console.log(`Browser export valid: ${entry}`);
 }
