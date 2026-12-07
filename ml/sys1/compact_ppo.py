@@ -1176,7 +1176,10 @@ def main() -> None:
     pilot = None
     if args.pilot_decks:
         pilot = sorted(read_deck_list(Path(args.pilot_decks)))
-        unknown = set(pilot) - set(deck_ids)
+        # A variant is piloted as itself: an adapter can be trained across
+        # every build of its Leader.
+        builds = {v for ids in deck_variants(env).values() for v in ids}
+        unknown = set(pilot) - set(deck_ids) - builds
         if unknown:
             raise SystemExit(f"not training decks: {sorted(unknown)}")
     league = None
