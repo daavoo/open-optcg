@@ -16,7 +16,7 @@
  * card the option shows that has no token (a searched card, a Trigger's
  * source). Card rows index `cards.json` sorted by number, as `data.py` does.
  */
-import { cardFacts, cardRegistry } from "@one-piece-sim/cards";
+import { cardRegistry } from "@one-piece-sim/cards";
 import { deckManifests } from "@one-piece-sim/decks";
 import {
   PAYOFF_KINDS,
@@ -451,13 +451,13 @@ const printedCache = new Map<string, number[]>();
 function printed(number: string): number[] {
   let row = printedCache.get(number);
   if (!row) {
-    if (cardRegistry.has(number)) {
-      const facts = cardFacts(number);
+    const card = cardRegistry.get(number);
+    if (card) {
       row = [
-        facts.cost,
-        k(facts.power),
-        k(facts.counter),
-        ...CATEGORIES.map((category) => (facts.category === category ? 1 : 0)),
+        card.cost ?? 0,
+        k(card.power ?? 0),
+        k(card.counter ?? 0),
+        ...CATEGORIES.map((category) => (card.category === category ? 1 : 0)),
       ];
     } else
       row = new Array<number>(CARD_REST_LOCK_COLUMN - CARD_PRINTED_COLUMN).fill(
