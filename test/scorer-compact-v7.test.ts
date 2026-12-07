@@ -43,36 +43,30 @@ const cardColumn = (game: Game, id: string, column: number) => {
 };
 
 describe("compact scorer experimental v7 inputs", () => {
-  it.runIf(COMPACT_FEATURES.restLock)(
-    "records the remaining rest lock on the exact opponent's body",
-    () => {
-      const game = table("compact-v7-rest-lock")
-        .withLeader("p1", "OP12-020")
-        .withHand("p1", [instance("bonney", "EB03-017")])
-        .withBoard("p2", [character("frozen", "EB03-030")])
-        .build();
-      game.play({ type: "play-card", cardNumber: "EB03-017" });
-      settle(game);
-      expect(
-        observe(game.state, "p1").opponent.board[0]?.cannotRestUntilTurn,
-      ).toBe(12);
-      expect(cardColumn(game, "frozen", CARD_REST_LOCK_COLUMN)).toBe(2);
-    },
-  );
+  it("records the remaining rest lock on the exact opponent's body", () => {
+    const game = table("compact-v7-rest-lock")
+      .withLeader("p1", "OP12-020")
+      .withHand("p1", [instance("bonney", "EB03-017")])
+      .withBoard("p2", [character("frozen", "EB03-030")])
+      .build();
+    game.play({ type: "play-card", cardNumber: "EB03-017" });
+    settle(game);
+    expect(
+      observe(game.state, "p1").opponent.board[0]?.cannotRestUntilTurn,
+    ).toBe(12);
+    expect(cardColumn(game, "frozen", CARD_REST_LOCK_COLUMN)).toBe(2);
+  });
 
-  it.runIf(COMPACT_FEATURES.refreshLock)(
-    "records a rested body's remaining refresh lock",
-    () => {
-      const game = table("compact-v7-refresh-lock")
-        .withHand("p1", [instance("bonney", "EB02-015")])
-        .withBoard("p2", [character("spent", "OP06-065", { rested: true })])
-        .build();
-      game.play({ type: "play-card", cardNumber: "EB02-015" });
-      game.play({ type: "resolve-effect", optionId: "spent" });
-      settle(game);
-      expect(cardColumn(game, "spent", CARD_REFRESH_LOCK_COLUMN)).toBe(2);
-    },
-  );
+  it("records a rested body's remaining refresh lock", () => {
+    const game = table("compact-v7-refresh-lock")
+      .withHand("p1", [instance("bonney", "EB02-015")])
+      .withBoard("p2", [character("spent", "OP06-065", { rested: true })])
+      .build();
+    game.play({ type: "play-card", cardNumber: "EB02-015" });
+    game.play({ type: "resolve-effect", optionId: "spent" });
+    settle(game);
+    expect(cardColumn(game, "spent", CARD_REFRESH_LOCK_COLUMN)).toBe(2);
+  });
 
   it.runIf(COMPACT_FEATURES.nextDon)(
     "records each side's DON!! rest booked for its next Main Phase",
@@ -140,40 +134,6 @@ describe("compact scorer experimental v7 inputs", () => {
         .build();
       game.play({ type: "activate-counter-event", eventInstanceId: "event" });
       expect(encode(game).global.slice(-2)).toEqual([1, 0]);
-    },
-  );
-
-  it.runIf(COMPACT_FEATURES.boardFields)(
-    "keeps an attack lock on a healthy, non-summoning-sick body",
-    () => {
-      const game = scenario()
-        .decks("(Green/Blue) Monkey.D.Luffy - Official Feature Deck", P2)
-        .seed("compact-v7-board-fields")
-        .atTurn(5, { active: "p1" })
-        .bareTable()
-        .withHand("p1", [])
-        .withBoard("p1", [character("mr3", "OP16-056")])
-        .withDeckTop("p1", [
-          instance("draw-1", "OP16-042"),
-          instance("draw-2", "OP16-042"),
-        ])
-        .withBoard("p2", [character("luffy", "ST31-004")])
-        .withDon("p1", { rested: 3 })
-        .build();
-      game.play({ type: "activate-main", cardNumber: "OP16-056" });
-      game.play({ type: "resolve-effect", optionId: "luffy" });
-      const observation = observe(game.state, "p2");
-      expect(observation.self.board[0]?.summoningSick).toBeUndefined();
-      expect(observation.self.board[0]?.cannotAttackUntilTurn).toBe(6);
-      const decision = compactDecision(
-        observation,
-        observation.legalActions,
-        ROWS,
-      );
-      const row = decision.cards.find(
-        (candidate) => candidate[1] === ZONES.indexOf("my-board"),
-      );
-      expect(row?.[2 + 5]).toBe(1);
     },
   );
 });

@@ -16,6 +16,7 @@
  * card the option shows that has no token (a searched card, a Trigger's
  * source). Card rows index `cards.json` sorted by number, as `data.py` does.
  */
+import { cardFacts, cardRegistry } from "@one-piece-sim/cards";
 import { deckManifests } from "@one-piece-sim/decks";
 import {
   PAYOFF_KINDS,
@@ -38,15 +39,14 @@ const requestedFeatures =
 const featureSelected = (name: string): boolean =>
   requestedFeatures === "all" || requestedFeatures.split(",").includes(name);
 export const COMPACT_FEATURES = {
-  restLock: featureSelected("rest-lock"),
-  refreshLock: featureSelected("refresh-lock"),
   nextDon: featureSelected("next-don"),
   lifeOrder: featureSelected("life-order"),
   replacements: featureSelected("replacements"),
-  boardFields: featureSelected("board-fields"),
 } as const;
-const HAS_V7_FEATURES = Object.values(COMPACT_FEATURES).some(Boolean);
-export const COMPACT_VERSION = HAS_V7_FEATURES ? 7 : 6;
+/** Version 8. The experiment arms above stay off unless selected, and append
+    their columns after version 8's, so they no longer have a version of their
+    own: a checkpoint records the widths it was trained on. */
+export const COMPACT_VERSION = 8;
 
 export const ZONES = [
   "my-leader",
@@ -126,7 +126,15 @@ export const KINDS = [
   "don-return",
   "order",
   "other",
+  // Version 8: a face-down card picked by position (a random hand discard).
+  // Older models read it as "other" (`CompactModel`'s `#known`).
+  "face-down",
 ];
+/** The option kinds a model before version 8 was trained on: the first 12. */
+export const V7_KINDS = 12;
+export const KIND_MODE = KINDS.indexOf("mode");
+export const KIND_OTHER = KINDS.indexOf("other");
+export const KIND_FACE_DOWN = KINDS.indexOf("face-down");
 const CARD_ZONES = [
   "hand",
   "board",
@@ -158,19 +166,32 @@ export const V5_CARD_NUMBERS = CARD_COUNTER_COLUMN + 1;
     flags nothing -- `observe` gives it no number. */
 export const CARD_LIFE_TOP_COLUMN = V5_CARD_NUMBERS;
 export const V6_CARD_NUMBERS = V5_CARD_NUMBERS + 1;
+/** Version 8: every card token's printed cost, power and Counter (thousands)
+    and its category, one flag each for leader, character, event and stage.
+    The card vector knew these only as well as it was trained to; a hand card
+    had no power figure at all. */
+export const CARD_PRINTED_COLUMN = V6_CARD_NUMBERS;
+const CATEGORIES = ["leader", "character", "event", "stage"];
+/** Version 8: turns left on a board card's rest lock and refresh lock (an
+    effect that keeps it from being rested, or from standing up in its
+    owner's next Refresh Phase), capped at 4. */
+export const CARD_REST_LOCK_COLUMN =
+  CARD_PRINTED_COLUMN + 3 + CATEGORIES.length;
+export const CARD_REFRESH_LOCK_COLUMN = CARD_REST_LOCK_COLUMN + 1;
+export const V8_CARD_NUMBERS = CARD_REFRESH_LOCK_COLUMN + 1;
+/** Columns of a board token that version 8 fills on every Character and that
+    earlier versions filled only on a summoning-sick one: the attack lock,
+    effects negated and the cost change. `inPlay` read them only when the
+    observation carried a `summoningSick` key, which `observe` writes only
+    when it is true. */
+export const BOARD_FIELD_COLUMNS: readonly number[] = [5, 6, 7];
+export const SICK_COLUMN = 4;
 
-/** Version 7 experiment arms: each env-selected input is appended after the
-    version-6 row, and off by default. Older packs drop these columns. */
-export const CARD_REST_LOCK_COLUMN = V6_CARD_NUMBERS;
-export const CARD_REFRESH_LOCK_COLUMN =
-  CARD_REST_LOCK_COLUMN + (COMPACT_FEATURES.restLock ? 1 : 0);
-export const CARD_LIFE_ORDER_COLUMN =
-  CARD_REFRESH_LOCK_COLUMN + (COMPACT_FEATURES.refreshLock ? 1 : 0);
+/** Experiment arms: each env-selected input is appended after the version-8
+    row, and off by default. Older packs drop these columns. */
+export const CARD_LIFE_ORDER_COLUMN = V8_CARD_NUMBERS;
 export const CARD_NUMBERS =
-  V6_CARD_NUMBERS +
-  Number(COMPACT_FEATURES.restLock) +
-  Number(COMPACT_FEATURES.refreshLock) +
-  Number(COMPACT_FEATURES.lifeOrder);
+  V8_CARD_NUMBERS + Number(COMPACT_FEATURES.lifeOrder);
 /** The card number columns a Stage fills from version 5: rested, dormant. */
 export const STAGE_COLUMNS: readonly number[] = [3, 9];
 /** The option number that is a card row (a searched card's), not a quantity. */
@@ -187,8 +208,16 @@ export const V3_OPTION_NUMBERS = 28;
 export const OPTION_COST_COLUMN = V3_OPTION_NUMBERS;
 /** Version 4: one column per `PAYOFF_KINDS` entry, 1 where the option buys it. */
 export const OPTION_PAYOFF_COLUMN = OPTION_COST_COLUMN + 3;
+/** The option numbers a version-4 to -7 model was trained on. */
+export const V4_OPTION_NUMBERS = OPTION_PAYOFF_COLUMN + PAYOFF_KINDS.length;
+/** Version 8: a mode's name as signed hash bits, so each name the engine
+    offers has its own pattern rather than one of 32 shared buckets. The name
+    is the mode's action alone: a mode that names a card ("ko:p2-card-45")
+    points at that card's token instead (`modeParts`). */
+export const OPTION_MODE_COLUMN = V4_OPTION_NUMBERS;
+const MODE_BITS = 8;
 /** Width of an option row after [type, kind, ptr1, ptr2, row]. */
-export const OPTION_NUMBERS = OPTION_PAYOFF_COLUMN + PAYOFF_KINDS.length;
+export const OPTION_NUMBERS = OPTION_MODE_COLUMN + MODE_BITS;
 /** The global numbers a version-1 or -2 model was trained on: the first 31.
     Version 3 appends Leader numbers, so dropping them is the older decision. */
 export const V2_GLOBAL_NUMBERS = 26 + PHASES.length;
@@ -265,7 +294,7 @@ function lockRemaining(until: number | undefined, turn: number): number {
   return Math.min(4, Math.max(0, (until ?? turn - 1) - turn + 1));
 }
 
-/** [power, don, modifiers, rested, sick, noattack, negated, cost delta, count, dormant, attacker, target, mine, lasting], keywords, conditional keywords, counter delta, Life top. */
+/** [power, don, modifiers, rested, sick, noattack, negated, cost delta, count, dormant, attacker, target, mine, lasting], keywords, conditional keywords, counter delta, Life top, printed figures. */
 function inPlay(
   entry: BoardCard | Leader,
   instanceId: string,
@@ -273,11 +302,8 @@ function inPlay(
   battle: GameObservation["activeBattle"],
   mine: boolean,
 ): number[] {
-  const board =
-    "instanceId" in entry &&
-    (COMPACT_FEATURES.boardFields || "summoningSick" in entry)
-      ? entry
-      : undefined;
+  // Leaders carry no instance id; every board Character does.
+  const board = "instanceId" in entry ? entry : undefined;
   const lasting = entry.powerModifiers.some((m) => m.expiresAtTurn > turn);
   return [
     k(entry.currentPower),
@@ -308,22 +334,10 @@ function inPlay(
     ),
     0,
     0,
-    ...(COMPACT_FEATURES.restLock
-      ? [
-          lockRemaining(
-            ("instanceId" in entry ? entry : undefined)?.cannotRestUntilTurn,
-            turn,
-          ),
-        ]
-      : []),
-    ...(COMPACT_FEATURES.refreshLock
-      ? [
-          lockRemaining(
-            ("instanceId" in entry ? entry : undefined)?.cannotRefreshUntilTurn,
-            turn,
-          ),
-        ]
-      : []),
+    // Version 8's printed figures, filled for every token by `compactDecision`.
+    ...new Array<number>(CARD_REST_LOCK_COLUMN - CARD_PRINTED_COLUMN).fill(0),
+    lockRemaining(board?.cannotRestUntilTurn, turn),
+    lockRemaining(board?.cannotRefreshUntilTurn, turn),
     ...(COMPACT_FEATURES.lifeOrder ? [0] : []),
   ];
 }
@@ -406,6 +420,52 @@ function bucket(text: string, size: number): number {
   for (let index = 0; index < text.length; index += 1)
     hash = (hash * 31 + text.charCodeAt(index)) >>> 0;
   return hash % size;
+}
+
+/** `MODE_BITS` signed bits of a second hash of `text`, independent of
+    `bucket`'s, so two names that share a bucket still differ here. */
+function modeBits(text: string): number[] {
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index += 1)
+    hash = Math.imul(hash ^ text.charCodeAt(index), 16777619) >>> 0;
+  return Array.from({ length: MODE_BITS }, (_, bit) =>
+    (hash >>> bit) & 1 ? 1 : -1,
+  );
+}
+
+/** A mode id split into its action and the card instance it names, if any:
+    the engine writes a per-card branch as "<action>:<instanceId>". */
+export function modeParts(mode: string): {
+  action: string;
+  instanceId?: string;
+} {
+  const at = mode.indexOf(":");
+  return at < 0
+    ? { action: mode }
+    : { action: mode.slice(0, at), instanceId: mode.slice(at + 1) };
+}
+
+const printedCache = new Map<string, number[]>();
+/** Version 8's printed figures for a card number; zeros for one the card
+    pool does not hold. */
+function printed(number: string): number[] {
+  let row = printedCache.get(number);
+  if (!row) {
+    if (cardRegistry.has(number)) {
+      const facts = cardFacts(number);
+      row = [
+        facts.cost,
+        k(facts.power),
+        k(facts.counter),
+        ...CATEGORIES.map((category) => (facts.category === category ? 1 : 0)),
+      ];
+    } else
+      row = new Array<number>(CARD_REST_LOCK_COLUMN - CARD_PRINTED_COLUMN).fill(
+        0,
+      );
+    printedCache.set(number, row);
+  }
+  return row;
 }
 
 /**
@@ -623,6 +683,11 @@ export function compactDecision(
     numbers: number[],
   ) => {
     if (instanceId) index.set(instanceId, cards.length);
+    numbers.splice(
+      CARD_PRINTED_COLUMN,
+      CARD_REST_LOCK_COLUMN - CARD_PRINTED_COLUMN,
+      ...printed(number),
+    );
     cards.push([row(number), ZONES.indexOf(zone), ...numbers]);
   };
   const turn = observation.turn;
@@ -917,8 +982,20 @@ export function compactDecision(
           case "don-return-count":
             n[21] = option.count;
             break;
-          case "mode":
-            n[21] = 1 + bucket(option.mode, 32);
+          case "mode": {
+            // The action alone: a per-card id differs every game, so hashed
+            // whole it named nothing. The card it names is a pointer instead.
+            const { action: name, instanceId } = modeParts(option.mode);
+            p1 = ptr(instanceId);
+            n[21] = 1 + bucket(name, 32);
+            modeBits(name).forEach((bit, i) => {
+              n[OPTION_MODE_COLUMN + i] = bit;
+            });
+            break;
+          }
+          case "face-down":
+            n[21] = option.owner === "self" ? 1 : -1;
+            n[23] = 1 + CARD_ZONES.indexOf(option.zone);
             break;
           case "card": {
             const own = ptr(option.card.instanceId);

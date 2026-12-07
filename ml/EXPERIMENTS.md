@@ -217,3 +217,29 @@ clearly and all-deck play drops no more than a point or two; one meta list
 held out tests the archetype rather than the list. Whether it ships beside
 the broad model is a product call: each model pack adds about 14 MB to the
 single HTML file.
+
+### 10. Credit from replayed positions, and practice from real ones
+
+PPO's only reward is the game's result, and the value head is the baseline
+every move's credit is measured against. Once it calls a position lost, every
+move there has about the same return, so the move gets about zero credit and
+play in losing positions is never taught. Two changes keep the reward a real
+game result and give those positions signal:
+
+- **Branching rollouts (A).** Take a position from a real game and play it
+  out K times (say 8) from a different move each; a move's advantage is its
+  result less the mean of its siblings', which needs no value estimate. The
+  engine replays any game to any decision (`bridge/fork.ts` does it for the
+  rules agents), so the collector can fork the state. It costs K games a
+  position, so spend it where credit is hardest: close games, losing
+  positions, turns with many options.
+- **Restarts from real positions (B).** Start a share of practice games
+  mid-game from positions recorded in the current model's own games,
+  weighted towards the ones where it was behind. They are positions the
+  engine produced, so nothing is invented.
+
+Measure as every arm here: 40 iterations from the same start, paired seeds
+against the run without it, plus the per-deck table for the weakest quarter.
+A fixed puzzle set taken from real games and checked by the engine (lethal,
+must-defend, best line when behind) is the instrument for whether play in
+losing positions changed; keep it a test, never a reward.

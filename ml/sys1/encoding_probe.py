@@ -3,7 +3,7 @@
 Run with every feature enabled so one v49 pass can census all of them. The old
 checkpoint drops the added columns and zones, so the probe does not alter play.
 
-  SYS1_COMPACT_FEATURES=rest-lock,refresh-lock,next-don,life-order,replacements \
+  SYS1_COMPACT_FEATURES=next-don,life-order,replacements \
     .venv/bin/python -m sys1.encoding_probe checkpoints/v49-teacher-ppo/league/iter-0010
 """
 
@@ -11,7 +11,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .compact import CompactPolicy
+from .compact import CARD_INDEX, V8_CARD_NUMBERS, CompactPolicy
 from .env import VectorEnv
 from .evaluate import play_vs_rules
 
@@ -42,8 +42,8 @@ def main() -> None:
             cards = compact["cards"]
             glob = compact["global"]
             counts["decisions"] += 1
-            counts["rest_lock"] += int((cards[:, 30] != 0).any())
-            counts["refresh_lock"] += int((cards[:, 31] != 0).any())
+            counts["rest_lock"] += int((cards[:, CARD_INDEX + V8_CARD_NUMBERS - 2] != 0).any())
+            counts["refresh_lock"] += int((cards[:, CARD_INDEX + V8_CARD_NUMBERS - 1] != 0).any())
             counts["next_don"] += int((glob[45:47] != 0).any())
             counts["replacements"] += int((glob[47:49] != 0).any())
             ordered = cards[(cards[:, 1] == 28) | (cards[:, 1] == 29)]
