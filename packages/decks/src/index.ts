@@ -1,6 +1,7 @@
 import { requireKnownCard, type DeckFormat } from "@one-piece-sim/cards";
 import type { RecordedShuffles, ResolvedDeck } from "@one-piece-sim/protocol";
 import { formatDeckManifests } from "./generated.js";
+import { deckBuild, deckBuildManifest } from "./deck-builds.js";
 import { op16EnelManifest } from "./op16-enel-manifest.js";
 import { op16SengokuManifest } from "./op16-sengoku-manifest.js";
 import { op16NamiManifest } from "./op16-nami-manifest.js";
@@ -112,6 +113,18 @@ export {
   type EditableDeck,
 } from "./legality.js";
 export { exportDeckList, parseDeckList } from "./decklist.js";
+export {
+  CURATED_BUILDS,
+  DECK_BUILDS,
+  SCANNED_BUILDS,
+  deckBuild,
+  deckBuildId,
+  deckBuildManifest,
+  deckBuildsFor,
+  isDeckBuildId,
+  type DeckBuild,
+  type DeckBuildEntry,
+} from "./deck-builds.js";
 
 export {
   deckCardRows,
@@ -749,11 +762,20 @@ export function isRecommendedDeck(deckId: string): boolean {
  * better one: the Leader stays, the origin would not. The id stays the key
  * for everything that stores or measures a deck; this is display only.
  *
- * An id that is not a shipped list -- a saved deck, a sealed build, a
- * training variant -- is returned as it is.
+ * A build ({@link deckBuild}) is its Leader's name and the build's label.
+ * Any other id that is not a shipped list -- a saved deck, a sealed build, a
+ * training list -- is returned as it is.
  */
 export function deckDisplayName(deckId: string): string {
-  return displayNames.get(deckId) ?? deckId;
+  const shipped = displayNames.get(deckId);
+  if (shipped) return shipped;
+  const build = deckBuild(deckId);
+  return build ? `${leaderTitle(build.leader)} · ${build.label}` : deckId;
+}
+
+function leaderTitle(leaderNumber: string): string {
+  const leader = requireKnownCard(leaderNumber);
+  return `${leader.name} (${leader.colors?.join("/") ?? "No colour"})`;
 }
 
 /** One list for {@link nameDeckLists}: what its name is built from. */
@@ -782,8 +804,7 @@ export function nameDeckLists(
     (left, right) => Number(!!right.recommended) - Number(!!left.recommended),
   );
   for (const list of ordered) {
-    const leader = requireKnownCard(list.leader);
-    const title = `${leader.name} (${leader.colors?.join("/") ?? "No colour"})`;
+    const title = leaderTitle(list.leader);
     const key = `${list.shelf}|${title}`;
     const count = (seen.get(key) ?? 0) + 1;
     seen.set(key, count);
@@ -801,8 +822,17 @@ const displayNames: ReadonlyMap<string, string> = nameDeckLists(
   })),
 );
 
+/**
+ * A shipped deck's manifest, or a build's ({@link deckBuildManifest}): a
+ * build id deals like a deck id, so a saved selection, trace or replay that
+ * names one plays it again. Undefined for any other id.
+ */
+export function findDeckManifest(deckId: string): DeckManifest | undefined {
+  return deckManifests[deckId] ?? deckBuildManifest(deckId);
+}
+
 export function requireSupportedDeck(deckId: string): DeckManifest {
-  const manifest = deckManifests[deckId];
+  const manifest = findDeckManifest(deckId);
   if (!manifest) throw new Error(`UNSUPPORTED_DECK: ${deckId}`);
   return manifest;
 }

@@ -73,6 +73,25 @@
   .deck-picker-tab-count {
     display: none;
   }
+  /* A Leader's builds stack: the list above as a short scroller, the chosen
+     build's cards under it, and the dialog itself scrolls the two. */
+  .deck-builds-body {
+    grid-template-columns: 1fr;
+  }
+  .deck-builds-list {
+    max-height: 13rem;
+  }
+  .deck-build-detail {
+    max-height: none;
+    overflow: visible;
+  }
+  .deck-build-detail-head .primary {
+    width: 100%;
+    justify-content: center;
+  }
+  .deck-build-strip {
+    grid-template-columns: repeat(auto-fill, minmax(3.9rem, 1fr));
+  }
   .deck-columns-divider {
     width: auto;
     height: 1px;

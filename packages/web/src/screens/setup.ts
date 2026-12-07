@@ -16,6 +16,8 @@ import {
   deckChoiceButton,
   deckPickerDialog,
 } from "../deck-select.js";
+import { findDeckManifest, isDeckBuildId } from "@one-piece-sim/decks";
+import { bindDeckBuilds, renderDeckBuilds } from "../deck-builds-view.js";
 import { bindAppDialogDismissal, toggleAppDialog } from "../dialogs.js";
 import { hydrateIcons, icon } from "../icons.js";
 import { valueOf } from "../dom.js";
@@ -343,7 +345,70 @@ function setDeck(ctx: SetupContext, seat: PlayerId, deckId: string): void {
       tile.classList.toggle("picked", picked);
       tile.setAttribute("aria-pressed", String(picked));
     });
+  const leader = isDeckBuildId(deckId)
+    ? findDeckManifest(deckId)?.leader
+    : undefined;
+  document
+    .querySelectorAll<HTMLElement>(`#${seat}-deck-picker [data-builds-deck]`)
+    .forEach((pill) => {
+      const tileLeader = findDeckManifest(pill.dataset.deckId ?? "")?.leader;
+      pill.classList.toggle("picked", !!leader && tileLeader === leader);
+    });
   ctx.applyTheme();
+}
+
+/**
+ * Swap a picker between its shelves and the builds view for one deck's
+ * Leader. Opening it renders the view fresh, on the list the seat plays when
+ * that is one of the Leader's, else on the deck whose tile was pressed.
+ */
+function showBuilds(
+  ctx: SetupContext,
+  seat: PlayerId,
+  deckId: string | null,
+): void {
+  const picker = document.querySelector(`#${seat}-deck-picker`);
+  const view = picker?.querySelector<HTMLElement>(`#${seat}-deck-builds`);
+  const shelves = picker?.querySelector<HTMLElement>(".deck-picker-shelves");
+  if (!picker || !view || !shelves) return;
+  picker
+    .querySelector(".deck-picker")
+    ?.classList.toggle("showing-builds", deckId !== null);
+  if (deckId === null) {
+    const from = view.dataset.from;
+    view.hidden = true;
+    view.innerHTML = "";
+    shelves.hidden = false;
+    if (from) {
+      picker
+        .querySelector<HTMLElement>(
+          `[data-builds-deck][data-deck-id="${CSS.escape(from)}"]`,
+        )
+        ?.focus();
+    }
+    return;
+  }
+  const current = ctx.setupDecks[seat];
+  const sameLeader =
+    findDeckManifest(current)?.leader === findDeckManifest(deckId)?.leader;
+  view.innerHTML = renderDeckBuilds(deckId, sameLeader ? current : deckId);
+  view.dataset.from = deckId;
+  view.hidden = false;
+  shelves.hidden = true;
+  hydrateIcons();
+  bindDeckBuilds(view, deckId, {
+    play(buildId) {
+      setDeck(ctx, seat, buildId);
+      toggleAppDialog(`${seat}-deck-picker`, false);
+      showBuilds(ctx, seat, null);
+    },
+    back() {
+      showBuilds(ctx, seat, null);
+    },
+  });
+  view
+    .querySelector<HTMLElement>('[data-build-option][aria-pressed="true"]')
+    ?.focus();
 }
 
 /**
@@ -368,6 +433,7 @@ function bindDeckChoice(ctx: SetupContext, seat: PlayerId): void {
   document
     .querySelector(`[data-open-picker="${seat}"]`)
     ?.addEventListener("click", () => {
+      showBuilds(ctx, seat, null);
       toggleAppDialog(`${seat}-deck-picker`, true);
     });
 }
@@ -384,6 +450,11 @@ function bindPicker(ctx: SetupContext, seat: PlayerId): void {
     tile.addEventListener("click", () => {
       setDeck(ctx, seat, tile.dataset.deckId ?? ctx.setupDecks[seat]);
       toggleAppDialog(`${seat}-deck-picker`, false);
+    });
+  });
+  picker.querySelectorAll<HTMLElement>("[data-builds-deck]").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      showBuilds(ctx, seat, pill.dataset.deckId ?? null);
     });
   });
   picker.querySelectorAll<HTMLElement>("[data-edit-deck]").forEach((tile) => {

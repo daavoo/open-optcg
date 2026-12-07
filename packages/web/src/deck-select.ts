@@ -4,10 +4,13 @@ import {
   deckDisplayName,
   deckManifests,
   deckShelf,
+  findDeckManifest,
+  isDeckBuildId,
   starterDeckNumber,
   SELECTABLE_DECK_IDS,
 } from "@one-piece-sim/decks";
 import { assetUrl } from "./assets.js";
+import { buildCountFor } from "./deck-builds-view.js";
 import {
   builtInDeckStandings,
   orderByWinRate,
@@ -301,6 +304,7 @@ export function deckPickerDialog(
           ${renderDeckLeaderPreview(savedDecks, deckId)}
           <span class="deck-tile-name">${escapeHtml(deckLabel(savedDecks, deckId))}</span>
         </button>
+        ${buildsButton(savedDecks, seat, deckId, selected)}
         ${options.offerBuilder ? `<button class="deck-tile-edit" type="button" data-edit-deck="${seat}" data-deck-id="${escapeHtml(deckId)}" title="Open ${escapeHtml(deckLabel(savedDecks, deckId))} in the deck editor">${icon("settings", `Open ${deckLabel(savedDecks, deckId)} in the deck editor`)}</button>` : ""}
         ${
           // Only a deck the player saved can be deleted: a format deck is not
@@ -363,8 +367,33 @@ export function deckPickerDialog(
         <button class="text-button" type="button" data-close-dialog="${seat}-deck-picker">${icon("x", "Close")}Close</button>
       </div>
       <div class="deck-picker-shelves">${shelves}</div>
+      <div class="deck-builds" id="${seat}-deck-builds" hidden></div>
     </div>
   </div>`;
+}
+
+/**
+ * The way from a shipped deck's tile to its Leader's other builds
+ * (`deck-builds-view.ts`): a pill on the card's top-left corner, opposite the
+ * pencil, saying how many lists there are. The tile itself still picks the
+ * shipped list in one click. A saved deck, and a Leader with no builds, has
+ * none. It is marked when the seat plays one of those builds, which is the
+ * only place in the grid a build-picked seat shows.
+ */
+function buildsButton(
+  savedDecks: Record<string, SavedDeck>,
+  seat: string,
+  deckId: string,
+  selected: string,
+): string {
+  if (savedDecks[deckId]) return "";
+  const count = buildCountFor(deckId);
+  if (count === 0) return "";
+  const leader = deckManifestFor(deckId, savedDecks)?.leader;
+  const picked =
+    isDeckBuildId(selected) && findDeckManifest(selected)?.leader === leader;
+  const label = `${count} builds of ${deckLabel(savedDecks, deckId)}`;
+  return `<button class="deck-tile-builds ${picked ? "picked" : ""}" type="button" data-builds-deck="${seat}" data-deck-id="${escapeHtml(deckId)}" title="${escapeHtml(`See the ${label}`)}" aria-label="${escapeHtml(`Builds: ${label}`)}">${icon("layers", "Builds")}<span aria-hidden="true">${count}</span></button>`;
 }
 
 /**

@@ -734,6 +734,62 @@ test("the lobby opens on the decks the last visit left", async ({ page }) => {
   );
 });
 
+test("a Leader's builds open from its tile, and one of them plays as the seat's deck", async ({
+  page,
+}) => {
+  const spandam = "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release";
+  await openSetup(page);
+  await page.locator('[data-open-picker="p1"]').click();
+  await openShelfOf(page, "p1", spandam);
+  const picker = page.locator("#p1-deck-picker");
+  await picker
+    .locator(`[data-builds-deck="p1"][data-deck-id="${spandam}"]`)
+    .click();
+  const builds = picker.locator("#p1-deck-builds");
+  await expect(builds).toBeVisible();
+  await expect(picker.locator(".deck-picker-shelves")).toBeHidden();
+  // The recommended list is in the list and marked; focus lands on the
+  // pressed build, and the arrow keys walk to the next one.
+  await expect(
+    builds.locator(`[data-build-option="${spandam}"]`),
+  ).toContainText("Recommended");
+  await expect(builds.locator('[aria-pressed="true"]')).toBeFocused();
+
+  const build = builds.locator('[data-build-option*=" ~ "]').first();
+  const buildId = (await build.getAttribute("data-build-option"))!;
+  await build.click();
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await expect(builds.locator(".deck-build-group.differs")).toBeVisible();
+  await expect(
+    builds.locator(".deck-build-group.differs .deck-build-card"),
+  ).not.toHaveCount(0);
+
+  // Back returns to the shelves; the tile still picks the shipped list.
+  await builds.locator("[data-builds-back]").click();
+  await expect(builds).toBeHidden();
+  await expect(picker.locator(".deck-picker-shelves")).toBeVisible();
+
+  await picker
+    .locator(`[data-builds-deck="p1"][data-deck-id="${spandam}"]`)
+    .click();
+  await builds.locator(`[data-build-option="${buildId}"]`).click();
+  await builds.locator("[data-play-build]").click();
+  await expect(picker).toBeHidden();
+  await expect(page.locator("#p1-deck")).toHaveValue(buildId);
+
+  // The pick survives a reload, and the match deals it.
+  await page.reload();
+  await enterSetup(page);
+  await expect(page.locator("#p1-deck")).toHaveValue(buildId);
+  await openMatchupConfig(page);
+  await page.locator("#starting-player").selectOption("p1");
+  await page.locator("#seed").fill(seed);
+  await closeMatchupConfig(page);
+  await page.getByRole("button", { name: /Start match/ }).click();
+  await expect(page.locator(".decision-modal")).toBeVisible();
+  await expect(page.locator(".self-board")).toContainText("OP18-079");
+});
+
 test("exports the match trace, the single save artifact", async ({ page }) => {
   await openMatch(page);
   await page.getByRole("button", { name: /Keep these cards/ }).click();
