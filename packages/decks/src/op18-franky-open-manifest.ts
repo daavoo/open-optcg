@@ -1,19 +1,22 @@
 import type { DeckManifest } from "./index.js";
 
 /**
- * Green/Purple Franky (OP18-021): the maintainer's 22 Nov 2026 build,
- * supplied through OnePieceDB.io.
+ * Green/Purple Franky (OP18-021): the list that took 1st (5-0) at a Japanese
+ * Flagship Battle EX on 6 Dec 2026.
  *
- * This is the Leader's `recommended` list: it cleared two independent
- * best-variant evaluations with the v49 checkpoint against the Dec-03 meta
- * field, ahead of both the previous Open OPTCG build and the Dec-03 build.
- * The measurements are in `checkpoints/v49-eval/best-variants-top15.md` and
- * `checkpoints/v49-eval/best-variants-confirm.md`.
+ * Source: GumGum's OP-18 decklist page for the event,
+ * https://gumgum.gg/one-piece/decklists/deck/east/op18/84b16eeb-b307-404c-a69f-6cc9cc8a746b,
+ * retrieved 2026-12-06. Every identity is stamped from Bandai's cardlist
+ * pages already, so the audit needs no entry for it.
  *
- * The deck id is retained for saved-game compatibility. The full build is in
- * `ml/bridge/deck-variants.ts` under this id plus " ~ maintainer's build".
- * Every identity is stamped from Bandai's cardlist pages already, so the
- * audit needs no entry for it.
+ * This is the Leader's `recommended` list: of the Franky builds the v51
+ * checkpoint was measured with against the meta field, it is the one that
+ * model wins most with, ahead of the maintainer's 22 Nov 2026 build it
+ * replaces. The measurement is in `ml/checkpoints/v51-eval/best-variants-confirm.md`.
+ *
+ * The deck id is retained for saved-game compatibility. The maintainer's
+ * build stays a training variant in `ml/bridge/deck-variants.ts` under this
+ * id plus " ~ maintainer's build".
  *
  * Lives in its own module for the reason `op16-enel-manifest.ts` gives: so
  * `deck-provenance.ts` can read the list without importing `index.ts`.
@@ -24,21 +27,20 @@ export const op18FrankyOpenManifest: DeckManifest = {
   leader: "OP18-021",
   recommended: true,
   cards: {
-    "EB02-041": 2,
-    "OP05-040": 1,
-    "OP05-074": 4,
-    "OP05-077": 2,
-    "OP08-067": 4,
-    "OP09-078": 2,
-    "OP15-078": 3,
-    "OP17-022": 4,
-    "OP17-074": 2,
+    "EB02-017": 4,
+    "EB02-035": 4,
+    "EB02-061": 1,
+    "OP09-078": 4,
+    "OP15-078": 4,
+    "OP18-027": 4,
+    "OP18-034": 4,
+    "OP18-038": 2,
     "OP18-061": 4,
-    "OP18-075": 3,
+    "OP18-072": 4,
+    "OP18-075": 4,
     "OP18-076": 4,
-    "OP18-077": 4,
-    "OP18-078": 4,
-    "OP18-118": 3,
-    "ST18-004": 4,
+    "OP18-077": 3,
+    "OP18-078": 3,
+    "PRB02-005": 1,
   },
 };

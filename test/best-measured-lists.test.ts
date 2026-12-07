@@ -177,6 +177,10 @@ const LISTS: ReadonlyArray<readonly [list: string, other: string | null]> = [
     "(Black) Monkey.D.Luffy - Open OPTCG 2026-11-23",
     "(Black) Monkey.D.Luffy - Official Feature Deck",
   ],
+  [
+    "(Black) Imu - 1st Place 3on3 2026-11-23",
+    "(Black) Imu - Official Feature Deck",
+  ],
 ];
 
 describe.each(LISTS)("%s", (list, other) => {

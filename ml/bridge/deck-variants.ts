@@ -3152,8 +3152,12 @@ export const DECK_VARIANTS: readonly DeckVariant[] = [
     },
     source: "supplied by the maintainer, 23 Nov 2026",
   },
-  // Current OP18 tournament builds from GumGum's public decklist pages. They
-  // stay training-only until best_variants measures them against their bases.
+  // Current OP18 tournament builds from GumGum's public decklist pages, each
+  // entered as a build of its Leader's shipped list so best_variants measures
+  // it against that list. The Imu and Franky builds are now those Leaders'
+  // Community lists -- "(Black) Imu - 1st Place 3on3 2026-11-23" and the
+  // cards of "(Green/Purple) Franky - Open OPTCG" -- and stay here under
+  // their variant ids, which checkpoints and evaluation reports name.
   {
     base: "(Black) Imu - Official Feature Deck",
     label: "GumGum Japan 3on3 2026-11-23",

@@ -72,6 +72,7 @@ import { op11KobyRegionalT16Manifest } from "./op11-koby-regional-t16-manifest.j
 import { op17NewgateChinoizeManifest } from "./op17-newgate-chinoize-manifest.js";
 import { op16AceFlameflameManifest } from "./op16-ace-flameflame-manifest.js";
 import { op15RebeccaTournamentManifest } from "./op15-rebecca-tournament-manifest.js";
+import { op13ImuTournamentManifest } from "./op13-imu-tournament-manifest.js";
 import { op13LuffyTcgmmManifest } from "./op13-luffy-tcgmm-manifest.js";
 import { op09BuggyTcgmmManifest } from "./op09-buggy-tcgmm-manifest.js";
 import { op12RosinanteTcgmmManifest } from "./op12-rosinante-tcgmm-manifest.js";
@@ -394,6 +395,7 @@ export const TOURNAMENT_DECK_IDS = [
   "(Red) Portgas.D.Ace - FlameFlame 2026-10-04",
   "(Blue) Ace & Newgate - 1st Place Patriot Games 2025-09-07",
   "(Blue) Rebecca - 1st Place Store Battle 2026-04-04",
+  "(Black) Imu - 1st Place 3on3 2026-11-23",
   "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release",
   "(Green/Purple) Franky - Open OPTCG",
   "(Green) Monkey.D.Luffy - 31st Place ChinoizeCup #136",
@@ -612,6 +614,7 @@ const tournamentDecks: Record<TournamentDeckId, DeckManifest> = {
     st22AceNewgateTournamentManifest,
   "(Blue) Rebecca - 1st Place Store Battle 2026-04-04":
     op15RebeccaTournamentManifest,
+  "(Black) Imu - 1st Place 3on3 2026-11-23": op13ImuTournamentManifest,
   "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release": op18KarooPreviewManifest,
   "(Green/Purple) Franky - Open OPTCG": op18FrankyOpenManifest,
   "(Green) Monkey.D.Luffy - 31st Place ChinoizeCup #136":

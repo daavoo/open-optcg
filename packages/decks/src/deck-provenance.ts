@@ -77,6 +77,7 @@ import { op11KobyRegionalT16Manifest } from "./op11-koby-regional-t16-manifest.j
 import { op17NewgateChinoizeManifest } from "./op17-newgate-chinoize-manifest.js";
 import { op16AceFlameflameManifest } from "./op16-ace-flameflame-manifest.js";
 import { op15RebeccaTournamentManifest } from "./op15-rebecca-tournament-manifest.js";
+import { op13ImuTournamentManifest } from "./op13-imu-tournament-manifest.js";
 import { op13LuffyTcgmmManifest } from "./op13-luffy-tcgmm-manifest.js";
 import { op09BuggyTcgmmManifest } from "./op09-buggy-tcgmm-manifest.js";
 import { op12RosinanteTcgmmManifest } from "./op12-rosinante-tcgmm-manifest.js";
@@ -286,13 +287,15 @@ export type CommunityDeckId =
   | "(Red) Trafalgar Law - TCGplayer EB-05 Heroines Vol.2"
   | "(Blue) Rebecca - 1st Place Store Battle 2026-04-04"
   | "(Black) Monkey.D.Luffy - Open OPTCG 2026-11-23"
+  | "(Black) Imu - 1st Place 3on3 2026-11-23"
   /**
-   * Lists for the six new OP-18 Leaders from before the set's release: fan
-   * builds, placings from an online simulator event that allowed OP-18 cards
-   * early -- ChinoizeCup #136, for Green Luffy and Ms. All Sunday -- and, for
-   * Franky, the maintainer's own build, each the only list behind its Leader
-   * and its `recommended` Community list until results from the set's own
-   * events exist. Validated one identity at a time like the lists above.
+   * Lists for the six new OP-18 Leaders: fan builds and placings from an
+   * online simulator event that allowed OP-18 cards early -- ChinoizeCup
+   * #136, for Green Luffy and Ms. All Sunday -- from before the set's
+   * release, and for Franky the 1st-place list of a Japanese Flagship Battle
+   * EX of 6 Dec 2026. Each is the only list behind its Leader and its
+   * `recommended` Community list. Validated one identity at a time like the
+   * lists above.
    */
   | "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release"
   | "(Green/Purple) Franky - Open OPTCG"
@@ -477,6 +480,7 @@ const communityDeckManifests: Readonly<Record<CommunityDeckId, DeckManifest>> =
       st22AceNewgateTournamentManifest,
     "(Blue) Rebecca - 1st Place Store Battle 2026-04-04":
       op15RebeccaTournamentManifest,
+    "(Black) Imu - 1st Place 3on3 2026-11-23": op13ImuTournamentManifest,
     "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release": op18KarooPreviewManifest,
     "(Green/Purple) Franky - Open OPTCG": op18FrankyOpenManifest,
     "(Green) Monkey.D.Luffy - 31st Place ChinoizeCup #136":
