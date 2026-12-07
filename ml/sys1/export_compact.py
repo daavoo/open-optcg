@@ -68,7 +68,7 @@ def tensors_of(policy: CompactPolicy) -> dict[str, np.ndarray]:
         # itself are omitted from the browser pack; the encoder's output over
         # all cards is baked into `card.weight` below so the browser keeps its
         # plain table lookup.
-        if name.startswith(("aux_", "card_facts_head.", "text_encoder.")):
+        if name.startswith(("aux_", "card_facts_head.", "text_encoder.", "card_vec_proj.")):
             continue
         module, _, leaf = name.rpartition(".")
         if module in linear:
@@ -80,6 +80,10 @@ def tensors_of(policy: CompactPolicy) -> dict[str, np.ndarray]:
             raise RuntimeError("CompactPolicy with text_encoder is missing card_ids for export")
         baked = policy.model.text_encoder.encode_all(policy.card_ids)
         out["card.weight"] = np.array(baked.astype(mx.float32))
+    if policy.model.card_vec_proj is not None:
+        # The projection of every card's frozen vector, unknown row last: the
+        # same table lookup a per-card model ships.
+        out["card.weight"] = np.array(policy.model.card_table().astype(mx.float32))
     return out
 
 
@@ -91,7 +95,7 @@ def trained_on_printed_text(checkpoint: Path, seen: set[str] | None = None) -> b
     every parent is followed, since a clean one does not clear another."""
     seen = set() if seen is None else seen
     config = json.loads((checkpoint / "config.json").read_text())
-    if config.get("text_encoder"):
+    if config.get("text_encoder") or (config.get("card_vectors") or {}).get("printed_text"):
         return True
     for parent in (config.get(k) for k in ("teacher", "card_init", "init")):
         if not parent or parent in seen:

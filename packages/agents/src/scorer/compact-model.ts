@@ -13,10 +13,17 @@
  * (`sys1/export_compact.py`); embeddings and layer norms keep their names.
  */
 import {
+  BOARD_FIELD_COLUMNS,
   CARD_NUMBERS,
+  KIND_FACE_DOWN,
+  KIND_MODE,
+  KIND_OTHER,
   POOLED_ZONES,
+  SICK_COLUMN,
   STAGE_COLUMNS,
+  V4_OPTION_NUMBERS,
   V5_CARD_NUMBERS,
+  V8_CARD_NUMBERS,
   ZONES,
   type CompactDecision,
 } from "./compact.js";
@@ -36,6 +43,10 @@ const OPTION_INDEX = 5;
 /** An option number that is a card row (a searched card's), not a quantity. */
 const OPTION_ROW_COLUMN = 22;
 const LAYER_NORM_EPS = 1e-5;
+const BOARD_ZONES: readonly number[] = [
+  ZONES.indexOf("my-board"),
+  ZONES.indexOf("op-board"),
+];
 const STAGE_ZONES: readonly number[] = [
   ZONES.indexOf("my-stage"),
   ZONES.indexOf("op-stage"),
@@ -278,8 +289,41 @@ export class CompactModel {
    * version-4 or older model only ever saw at 0, so they are cleared for it.
    * Version 6 flags the top face-up Life card's existing token, so its tokens
    * are version 5's and dropping the flag is the version-5 decision.
+   * Version 8 fills a Character's attack lock, negation and cost change
+   * whether or not it is summoning sick, where earlier versions left them 0
+   * on any Character that was not; points a mode option at the card it names;
+   * and names a face-down pick, which earlier versions wrote as "other" with
+   * no numbers. Each is undone for an older model.
    */
   #known(input: CompactDecision): CompactDecision {
+    if (this.#cardNumbers < V8_CARD_NUMBERS)
+      input = {
+        ...input,
+        cards: input.cards.map((row) =>
+          BOARD_ZONES.includes(row[1]!) && row[CARD_INDEX + SICK_COLUMN] === 0
+            ? row.map((v, i) =>
+                BOARD_FIELD_COLUMNS.includes(i - CARD_INDEX) ? 0 : v,
+              )
+            : row,
+        ),
+      };
+    if (this.#options <= V4_OPTION_NUMBERS)
+      input = {
+        ...input,
+        options: input.options.map((row) => {
+          if (row[1] === KIND_MODE)
+            return row.map((v, i) => (i === 2 ? -1 : v));
+          if (row[1] === KIND_FACE_DOWN)
+            return row.map((v, i) =>
+              i === 1
+                ? KIND_OTHER
+                : i === OPTION_INDEX + 21 || i === OPTION_INDEX + 23
+                  ? 0
+                  : v,
+            );
+          return row;
+        }),
+      };
     if (this.#cardNumbers < CARD_NUMBERS) {
       const width = CARD_INDEX + this.#cardNumbers;
       const stage = this.#cardNumbers < V5_CARD_NUMBERS;

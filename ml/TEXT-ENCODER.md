@@ -1,5 +1,20 @@
 # Text-Encoder Scorer: State and Next Cycle
 
+## Frozen card vectors (compact encoding 8)
+
+`sys1.card_vectors` encodes every card's input text (`text.card_text`: facts,
+attribute, then the printed effect and Trigger) once with a frozen pretrained
+encoder, `jhu-clsp/ettin-encoder-68m` by default, mean-pooled and standardised
+per dimension. `compact train --card-vectors data/card-vectors-ettin-68m.npy`
+reads a card as a trained projection of that vector (`card_vec_proj`) instead
+of a per-card table or the end-to-end `CardTextEncoder`;
+`--card-vectors-fit <checkpoint>` starts the projection at the ridge fit of
+that checkpoint's card table, so blocks warm-started from it see card
+embeddings near the ones they were trained on. The vectors travel with every
+checkpoint (`card_vectors.npy`), PPO keeps training the projection, and export
+bakes `card_vec_proj(vectors)` into `card.weight`: the browser pack is the same
+table lookup.
+
 Goal: a clean architecture that learns to play cards from their **printed text**,
 with no per-card hardcoded features and no per-card ID table to memorise. Card
 identity comes from a trained `CardTextEncoder`; `observe()` reports only live
@@ -32,12 +47,12 @@ served as `learned-model.json` from release `model-2026-11-22`. All head-to-head
 
 ## Verified results
 
-| Run | Distilled start | After PPO | Transfer | Weakest quarter |
-|---|---|---|---|---|
-| v39 (frozen BGE + ID table) | — | **50.0%** | +0.4pt | +1.3pt |
-| v41 (card-facts encoder + ID table) | — | **50.1%** | +0.3pt | −0.5pt |
-| v42 (text only, 1-epoch distill, 20 iters) | 42.0% | **45.5%** | −4.3pt | −12.2pt |
-| v43 (text only, 3-epoch distill, 30 iters) | 48.3% ± 1.6% | **48.6% ± 1.6%** | −2.9pt | −3.9pt |
+| Run                                        | Distilled start | After PPO        | Transfer | Weakest quarter |
+| ------------------------------------------ | --------------- | ---------------- | -------- | --------------- |
+| v39 (frozen BGE + ID table)                | —               | **50.0%**        | +0.4pt   | +1.3pt          |
+| v41 (card-facts encoder + ID table)        | —               | **50.1%**        | +0.3pt   | −0.5pt          |
+| v42 (text only, 1-epoch distill, 20 iters) | 42.0%           | **45.5%**        | −4.3pt   | −12.2pt         |
+| v43 (text only, 3-epoch distill, 30 iters) | 48.3% ± 1.6%    | **48.6% ± 1.6%** | −2.9pt   | −3.9pt          |
 
 - Distillation was the single biggest lever: 1 epoch → agreement 0.862 and a 42%
   start; **3 epochs → agreement 0.904 and a 48.3% start**.
@@ -65,8 +80,8 @@ drifted below their own starting checkpoints during training and still shipped a
 bug.
 
 v43's in-run win rate vs v34 peaked around iter 18 (~0.52) and decayed to 0.417 by
-iter 30, with `approx_kl` collapsing to 0.0009 and entropy 0.62 → 0.54. So *more of
-the same iterations* is unlikely to close the gap.
+iter 30, with `approx_kl` collapsing to 0.0009 and entropy 0.62 → 0.54. So _more of
+the same iterations_ is unlikely to close the gap.
 
 Two hypotheses with a mechanism, to be tested one at a time:
 
@@ -92,7 +107,7 @@ Two hypotheses with a mechanism, to be tested one at a time:
 Specialists stay **policy-side**: adapters touch only `blocks.`/`policy`/`value`
 (`lora_target`), never the shared encoder. `--train-cards` already raises under
 `--text-encoder`, so there is no per-card table to special-case. Specialists learn
-to *play* a deck; the shared encoder owns what cards *mean*.
+to _play_ a deck; the shared encoder owns what cards _mean_.
 
 The loop closes by feeding specialist-exposed failures back into the next
 supervised pass as targeted data. Distilling the current model again cannot fix a

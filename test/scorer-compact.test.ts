@@ -43,11 +43,23 @@ import {
   V4_GLOBAL_NUMBERS,
   V5_CARD_NUMBERS,
   V6_CARD_NUMBERS,
+  V7_KINDS,
+  V4_OPTION_NUMBERS,
+  BOARD_FIELD_COLUMNS,
+  CARD_PRINTED_COLUMN,
+  KINDS,
+  KIND_FACE_DOWN,
+  KIND_MODE,
+  KIND_OTHER,
+  OPTION_MODE_COLUMN,
+  SICK_COLUMN,
   ZONES,
   leaderPrior,
+  modeParts,
 } from "../packages/agents/src/scorer/compact.js";
 import { deckManifests } from "@one-piece-sim/decks";
-import { PAYOFF_KINDS } from "@one-piece-sim/protocol";
+import { cardFacts } from "@one-piece-sim/cards";
+import { PAYOFF_KINDS, type LegalAction } from "@one-piece-sim/protocol";
 import { roundHalf } from "../packages/agents/src/scorer/compact-model.js";
 import type { Tensor } from "../packages/agents/src/scorer/model.js";
 import { character, instance, scenario, submit } from "./support/index.js";
@@ -97,7 +109,11 @@ function tinyTensors(
   add("card.weight", [CARDS.length + 1, d]);
   add("zone.weight", [zones, d]);
   add("type.weight", [11, d]);
-  add("kind.weight", [12, d]);
+  // A model before version 8 has no face-down kind.
+  add("kind.weight", [
+    options > V4_OPTION_NUMBERS ? KINDS.length : V7_KINDS,
+    d,
+  ]);
   mlp("card_num", cardNumbers);
   mlp("glob", globals);
   mlp("option_num", options);
@@ -959,6 +975,227 @@ describe("compact scorer encoding, version 6", () => {
       ),
     };
     expect(v6.score(decision).probs).not.toEqual(v6.score(unflagged).probs);
+  });
+});
+
+describe("compact scorer encoding, version 8", () => {
+  const LUFFY = "(Green/Blue) Monkey.D.Luffy - Official Feature Deck";
+  const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
+  /** p2's ST31-004, played turns ago, held down by OP16-056 Mr.3 until turn
+      6: a healthy Character with an attack lock. */
+  function lockedPosition() {
+    const game = scenario()
+      .decks(LUFFY, ZORO)
+      .seed("compact-v8-board-fields")
+      .atTurn(5, { active: "p1" })
+      .bareTable()
+      .withHand("p1", [])
+      .withBoard("p1", [character("mr3", "OP16-056")])
+      .withDeckTop("p1", [
+        instance("draw-1", "OP16-042"),
+        instance("draw-2", "OP16-042"),
+      ])
+      .withBoard("p2", [character("luffy", "ST31-004")])
+      .withDon("p1", { rested: 3 })
+      .build();
+    game.play({ type: "activate-main", cardNumber: "OP16-056" });
+    game.play({ type: "resolve-effect", optionId: "luffy" });
+    return game;
+  }
+  const boardRow = (decision: CompactDecision, zone: (typeof ZONES)[number]) =>
+    decision.cards.find((row) => row[1] === zoneOf(zone));
+
+  it("keeps an attack lock on a Character that is not summoning sick", () => {
+    const observation = observe(lockedPosition().state, "p2");
+    expect(observation.self.board[0]?.summoningSick).toBeUndefined();
+    expect(observation.self.board[0]?.cannotAttackUntilTurn).toBe(6);
+    const decision = compactDecision(
+      observation,
+      observation.legalActions,
+      ROWS,
+    );
+    expect(boardRow(decision, "my-board")?.[2 + 5]).toBe(1);
+  });
+
+  it("keeps a negation on a Character that is not summoning sick", () => {
+    const game = scenario()
+      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", ZORO)
+      .seed("compact-v8-negated")
+      .atTurn(5, { active: "p1" })
+      .bareTable()
+      .withBoard("p2", [character("jinbe", "ST31-002")])
+      .withNegated("jinbe")
+      .build();
+    const observation = observe(game.state, "p1");
+    expect(observation.opponent.board[0]).toMatchObject({ negated: true });
+    expect(observation.opponent.board[0]?.summoningSick).toBeUndefined();
+    const decision = compactDecision(
+      observation,
+      observation.legalActions,
+      ROWS,
+    );
+    expect(boardRow(decision, "op-board")?.[2 + 6]).toBe(1);
+  });
+
+  it("writes every token's printed cost, power, Counter and category", () => {
+    const game = scenario()
+      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", ZORO)
+      .seed("compact-v8-printed")
+      .atTurn(5, { active: "p1" })
+      .build();
+    const observation = observe(game.state, "p1");
+    const decision = compactDecision(
+      observation,
+      observation.legalActions,
+      ROWS,
+    );
+    const number = new Map([...ROWS].map(([n, r]) => [r, n]));
+    for (const row of decision.cards) {
+      const facts = cardFacts(number.get(row[0]!)!);
+      expect(
+        row.slice(2 + CARD_PRINTED_COLUMN, 2 + CARD_PRINTED_COLUMN + 7),
+      ).toEqual([
+        facts.cost,
+        facts.power / 1000,
+        facts.counter / 1000,
+        ...["leader", "character", "event", "stage"].map((c) =>
+          facts.category === c ? 1 : 0,
+        ),
+      ]);
+    }
+    // A hand card's power, which no earlier column gave.
+    const hand = decision.cards.filter((row) => row[1] === zoneOf("my-hand"));
+    expect(hand.some((row) => row[2 + CARD_PRINTED_COLUMN + 1]! > 0)).toBe(
+      true,
+    );
+  });
+
+  it("splits a per-card mode into its action and a pointer at the card", () => {
+    expect(modeParts("ko:p2-card-45")).toEqual({
+      action: "ko",
+      instanceId: "p2-card-45",
+    });
+    expect(modeParts("draw")).toEqual({ action: "draw" });
+    const { observation, offered } = battlePosition();
+    const source = offered.find((a) => a.type === "resolve-effect");
+    const base = { ...offered[0]!, type: "resolve-effect" } as LegalAction;
+    const mode = (id: string) =>
+      ({
+        ...base,
+        ...source,
+        sourceCardNumber: "OP16-056",
+        option: { kind: "mode", mode: id },
+      }) as LegalAction;
+    const decision = compactDecision(
+      observation,
+      [mode("ko:defender"), mode("ko:other"), mode("draw")],
+      ROWS,
+    );
+    const [first, second, third] = decision.options;
+    expect(first![1]).toBe(KIND_MODE);
+    expect(first![2]).toBe(
+      decision.cards.findIndex((row) => row[1] === zoneOf("op-board")),
+    );
+    expect(second![2]).toBeGreaterThanOrEqual(0);
+    expect(third![2]).toBe(-1);
+    // The two K.O. branches name the same action, so only the pointer differs.
+    const bits = (row: number[]) =>
+      row.slice(5 + OPTION_MODE_COLUMN, 5 + OPTION_MODE_COLUMN + 8);
+    expect(bits(first!)).toEqual(bits(second!));
+    expect(bits(first!)).not.toEqual(bits(third!));
+  });
+
+  it("names a face-down pick rather than writing it as other", () => {
+    const { observation, offered } = battlePosition();
+    const base = { ...offered[0]!, type: "resolve-effect" } as LegalAction;
+    const pick = {
+      ...base,
+      sourceCardNumber: "OP16-056",
+      option: {
+        kind: "face-down",
+        owner: "opponent",
+        zone: "hand",
+        position: 0,
+        of: 3,
+      },
+    } as LegalAction;
+    const decision = compactDecision(observation, [pick], ROWS);
+    expect(decision.options[0]![1]).toBe(KIND_FACE_DOWN);
+    expect(decision.options[0]![5 + 21]).toBe(-1);
+  });
+
+  it("is read by a version-6 model exactly as the version-6 decision", () => {
+    const observation = observe(lockedPosition().state, "p2");
+    const base = {
+      ...observation.legalActions[0]!,
+      type: "resolve-effect",
+    } as LegalAction;
+    const offered = [
+      ...observation.legalActions,
+      {
+        ...base,
+        sourceCardNumber: "OP16-056",
+        option: { kind: "mode", mode: "ko:luffy" },
+      },
+      {
+        ...base,
+        sourceCardNumber: "OP16-056",
+        option: {
+          kind: "face-down",
+          owner: "opponent",
+          zone: "hand",
+          position: 0,
+          of: 3,
+        },
+      },
+    ] as LegalAction[];
+    const decision = compactDecision(observation, offered, ROWS);
+    // What version 6 wrote: no board facts on a Character that is not sick,
+    // no pointer on a mode, and a face-down pick as "other" with no numbers.
+    const v6: CompactDecision = {
+      ...decision,
+      cards: decision.cards.map((row) =>
+        row
+          .slice(0, 2 + V6_CARD_NUMBERS)
+          .map((v, i) =>
+            (row[1] === zoneOf("my-board") || row[1] === zoneOf("op-board")) &&
+            row[2 + SICK_COLUMN] === 0 &&
+            BOARD_FIELD_COLUMNS.includes(i - 2)
+              ? 0
+              : v,
+          ),
+      ),
+      options: decision.options.map((row) => {
+        const old = row.slice(0, 5 + V4_OPTION_NUMBERS);
+        if (row[1] === KIND_MODE) old[2] = -1;
+        if (row[1] === KIND_FACE_DOWN) {
+          old[1] = KIND_OTHER;
+          old[5 + 21] = 0;
+          old[5 + 23] = 0;
+        }
+        return old;
+      }),
+    };
+    expect(boardRow(decision, "my-board")?.[2 + 5]).toBe(1);
+    expect(boardRow(v6, "my-board")?.[2 + 5]).toBe(0);
+    const model = tinyModel(
+      ZONES.length,
+      GLOBAL_NUMBERS,
+      V4_OPTION_NUMBERS,
+      V6_CARD_NUMBERS,
+    );
+    expect(model.score(decision)).toEqual(model.score(v6));
+    // And a version-8 model reads the lock: clearing it changes its scores.
+    const v8 = tinyModel();
+    const unlocked = {
+      ...decision,
+      cards: decision.cards.map((row) =>
+        row[1] === zoneOf("my-board")
+          ? row.map((v, i) => (i === 2 + 5 ? 0 : v))
+          : row,
+      ),
+    };
+    expect(v8.score(decision).probs).not.toEqual(v8.score(unlocked).probs);
   });
 });
 

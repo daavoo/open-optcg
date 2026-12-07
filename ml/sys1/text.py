@@ -82,10 +82,12 @@ def load_printed_text(path: Path | None = DEFAULT_PACK) -> dict[str, dict]:
 
 def card_text(number: str, facts: dict, printed: dict[str, dict]) -> str:
     """One card's input text: functional facts, then its printed words if known."""
+    # A Leader's printed cost field is its Life value.
+    life = facts["category"].lower() == "leader"
     parts = [
         facts["name"],
         facts["category"].lower(),
-        f"cost {facts['cost']}",
+        f"{'life' if life else 'cost'} {facts['cost']}",
     ]
     if facts["power"]:
         parts.append(f"power {facts['power']}")
@@ -94,6 +96,8 @@ def card_text(number: str, facts: dict, printed: dict[str, dict]) -> str:
     parts.append("/".join(facts["colors"]).lower())
     if facts["types"]:
         parts.append("/".join(facts["types"]))
+    if facts.get("attribute"):
+        parts.append(f"<{facts['attribute']}>")
     if facts["keywords"]:
         parts.append(", ".join(k.lower() for k in facts["keywords"]))
     text = " | ".join(parts)

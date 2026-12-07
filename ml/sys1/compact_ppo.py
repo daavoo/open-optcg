@@ -49,9 +49,9 @@ import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
 from .card_text_encoder import CardTextEncoder, DEFAULT_MAX_LEN, encode_card_facts, encode_card_table
-from .compact import (AUX_DIM, CARD_NUMBERS, COMPACT_VERSION, DATA, GLOBAL_NUMBERS, HIDDEN_INDICES, OPTION_NUMBERS, V2_ZONES, ZONES,
-                      CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of, collate, globals_of, load_widened, options_of,
-                      size_order, zones_of)
+from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION, DATA, GLOBAL_NUMBERS, HIDDEN_INDICES, KINDS,
+                      OPTION_NUMBERS, V2_ZONES, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
+                      check_version, collate, globals_of, kinds_of, load_card_vectors, load_widened, options_of, size_order, zones_of)
 from .evaluate import catalog, deck_variants, head_to_head, paired_difference, play_vs_rules, read_deck_list
 from .ppo import gae, outcome
 from . import timers
@@ -994,10 +994,11 @@ def main() -> None:
 
     init = Path(args.init)
     config = json.loads((init / "config.json").read_text())
+    check_version(config, init)
     if zones_of(config) not in (V2_ZONES, V6_ZONES, ZONES):
         raise SystemExit(f"{init} reads {zones_of(config)} zones; train from a compact version 2 or {COMPACT_VERSION} checkpoint")
     if (globals_of(config) < GLOBAL_NUMBERS or zones_of(config) < ZONES or options_of(config) < OPTION_NUMBERS
-            or cards_of(config) < CARD_NUMBERS):
+            or cards_of(config) < CARD_NUMBERS or kinds_of(config) < KINDS):
         # An older start, widened to read the current version (`load_widened`).
         # An adapter cannot be: it trains low-rank updates over a base that
         # stays at its own version in the app and never reads what was added.
@@ -1005,7 +1006,7 @@ def main() -> None:
             raise SystemExit(f"{init} reads compact version {config.get('compact_version', 1)}; "
                              f"an adapter needs a compact version {COMPACT_VERSION} base")
         config = {**config, "compact_version": COMPACT_VERSION, "globals": GLOBAL_NUMBERS, "zones": ZONES,
-                  "options": OPTION_NUMBERS, "card_numbers": CARD_NUMBERS}
+                  "options": OPTION_NUMBERS, "card_numbers": CARD_NUMBERS, "kinds": KINDS}
     if args.aux_hidden:
         config = {**config, "aux": AUX_DIM}
     use_text_encoder = bool(args.text_encoder or config.get("text_encoder"))
@@ -1038,6 +1039,8 @@ def main() -> None:
     if args.card_facts_coef > 0:
         facts_np = encode_card_facts(DATA / "cards.json", DATA / "card-features.json")
         config = {**config, "card_facts_dim": int(facts_np.shape[1])}
+    # A start that reads frozen card vectors keeps reading the same ones.
+    card_vectors_np = load_card_vectors(init) if config.get("card_vectors") else None
     model = CompactScorer(
         config["cards"],
         config["d"],
@@ -1047,6 +1050,7 @@ def main() -> None:
         aux=config.get("aux", 0),
         text_encoder=text_encoder,
         facts_dim=config.get("card_facts_dim", 0),
+        card_vectors=card_vectors_np,
     )
     if facts_np is not None:
         object.__setattr__(model, "card_facts", mx.array(facts_np))
@@ -1161,6 +1165,8 @@ def main() -> None:
         model.save_weights(str(directory / "weights.safetensors"))
         if card_ids_np is not None:
             np.save(directory / "card_text_ids.npy", card_ids_np)
+        if card_vectors_np is not None:
+            np.save(directory / CARD_VECTORS_FILE, card_vectors_np)
         (directory / "config.json").write_text(json.dumps({**config, "init": args.init, "compact_ppo": history}))
 
     rng = np.random.default_rng(1)

@@ -61,11 +61,11 @@ assumed: see "Validity" below.
 
 Two forced arms on identical seeds, plus the natural one as a cross-check.
 
-| arm | `startingPlayer` | what it is |
-| --- | --- | --- |
-| `first` | the learner's seat (or `p1` in self-play) | the model takes turn 1 |
-| `second` | the opponent's seat (or `p2`) | the model takes turn 2 |
-| `natural` | `"random"` | the engine roll; the observational baseline |
+| arm       | `startingPlayer`                          | what it is                                  |
+| --------- | ----------------------------------------- | ------------------------------------------- |
+| `first`   | the learner's seat (or `p1` in self-play) | the model takes turn 1                      |
+| `second`  | the opponent's seat (or `p2`)             | the model takes turn 2                      |
+| `natural` | `"random"`                                | the engine roll; the observational baseline |
 
 The two forced arms share the same `(deck, opponent deck, seed, seat)` cells,
 so the existing `paired_difference` reads the effect exactly: it pairs by
@@ -98,12 +98,12 @@ The op18 pool plays at about 48 games a second (op18e's h2h was 3,720 games in
 77 s), so this is cheap enough to size for the per-deck read rather than just
 the headline.
 
-| stage | games per arm | resolves |
-| --- | --- | --- |
-| headline (self-play, 3 arms) | 12,400 | pooled Δ to about ±1 pt |
-| per-deck (self-play, 2 arms) | 96,000 | about 400 games a deck, ±5 pt a deck |
-| near-peer (2 arms) | 12,400 | the pooled Δ against a known peer |
-| sanity (natural, vs rules) | 12,400 | that the roll reproduces the marginal |
+| stage                        | games per arm | resolves                              |
+| ---------------------------- | ------------- | ------------------------------------- |
+| headline (self-play, 3 arms) | 12,400        | pooled Δ to about ±1 pt               |
+| per-deck (self-play, 2 arms) | 96,000        | about 400 games a deck, ±5 pt a deck  |
+| near-peer (2 arms)           | 12,400        | the pooled Δ against a known peer     |
+| sanity (natural, vs rules)   | 12,400        | that the roll reproduces the marginal |
 
 ## Measurements
 
@@ -146,7 +146,7 @@ the headline.
 
 - **First is an advantage** if the pooled paired Δ is > +1 pt with the 95% CI
   excluding 0, on the self-play held-out decks.
-- **A deck wants second** if its per-deck Δ is < −2 SE *and* the pooled Δ is
+- **A deck wants second** if its per-deck Δ is < −2 SE _and_ the pooled Δ is
   not negative (otherwise the whole pool wants second and there is no choice
   to make). The list goes to the app's turn-order rule.
 - **The always-first rule stands** if at most one or two of the 480 decks are
@@ -159,7 +159,7 @@ the headline.
 Small, and all in the training tooling:
 
 1. `ml/bridge/server.ts` — read `spec.startingPlayer` (`"random" | "p1" |
-   "p2"`, default `"random"`) and pass it to `createGame`; keep the resolved
+"p2"`, default `"random"`) and pass it to `createGame`; keep the resolved
    starter on `Game` at reset and return it in the result, so the natural arm
    can be split without recomputing the engine's RNG.
 2. `ml/sys1/env.py` — carry the field through `VectorEnv.reset`.
