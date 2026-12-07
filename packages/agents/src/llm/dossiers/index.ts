@@ -108,6 +108,7 @@ import { op17NewgateChinoizeDossier } from "./op17-newgate-chinoize.js";
 import { op16AceFlameflameDossier } from "./op16-ace-flameflame.js";
 import { st22AceNewgateTournamentDossier } from "./st22-ace-newgate-tournament.js";
 import { op15RebeccaTournamentDossier } from "./op15-rebecca-tournament.js";
+import { op13ImuTournamentDossier } from "./op13-imu-tournament.js";
 import { op18KarooPreviewDossier } from "./op18-karoo-preview.js";
 import { op18FrankyOpenDossier } from "./op18-franky-open.js";
 import { op18LuffyChinoizeDossier } from "./op18-luffy-chinoize.js";
@@ -248,6 +249,7 @@ const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
     st22AceNewgateTournamentDossier,
   "(Blue) Rebecca - 1st Place Store Battle 2026-04-04":
     op15RebeccaTournamentDossier,
+  "(Black) Imu - 1st Place 3on3 2026-11-23": op13ImuTournamentDossier,
   "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release": op18KarooPreviewDossier,
   "(Green/Purple) Franky - Open OPTCG": op18FrankyOpenDossier,
   "(Green) Monkey.D.Luffy - 31st Place ChinoizeCup #136":
