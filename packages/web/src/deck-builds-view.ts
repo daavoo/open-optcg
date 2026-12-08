@@ -13,6 +13,7 @@ import {
   type DeckStanding,
   type DeckStandings,
 } from "./deck-standings.js";
+import { renderCardDetailDialog } from "./dialogs.js";
 import { hydrateIcons, icon } from "./icons.js";
 
 /**
@@ -203,7 +204,7 @@ function cardTile(row: BuildCardRow, compared: boolean): string {
       : "";
   const label = `${card.name}, ${card.cardNumber}: ${row.count} ${row.count === 1 ? "copy" : "copies"}${compared && row.differs ? `, the first build plays ${row.reference}` : ""}`;
   return `<li class="deck-build-card ${kind}" title="${escapeHtml(label)}">
-      <span class="game-card deck-build-card-face ${art ? "has-art" : ""}" style="--card-color:var(--${color})${art ? `;--card-art:url('${art}')` : ""}" role="img" aria-label="${escapeHtml(label)}"><span class="card-top"><b>${card.cost ?? "–"}</b><small>${card.cardNumber}</small></span><strong>${escapeHtml(card.name)}</strong></span>
+      <button class="game-card deck-build-card-face ${art ? "has-art" : ""}" type="button" style="--card-color:var(--${color})${art ? `;--card-art:url('${art}')` : ""}" data-inspect-card="${card.cardNumber}" aria-label="${escapeHtml(`View ${label}`)}"><span class="card-top"><b>${card.cost ?? "–"}</b><small>${card.cardNumber}</small></span><strong>${escapeHtml(card.name)}</strong></button>
       <span class="deck-build-card-count"><b>×${row.count}</b>${delta}</span>
     </li>`;
 }
@@ -321,6 +322,13 @@ export function bindDeckBuilds(
         if (id) handlers.edit(id);
       });
     view
+      .querySelectorAll<HTMLElement>("[data-inspect-card]")
+      .forEach((card) => {
+        card.addEventListener("click", () => {
+          showCardDetail(card.dataset.inspectCard!, card);
+        });
+      });
+    view
       .querySelector<HTMLButtonElement>("[data-open-source]")
       ?.addEventListener("click", (event) => {
         const url = (event.currentTarget as HTMLElement).dataset.openSource;
@@ -358,4 +366,49 @@ export function bindDeckBuilds(
     handlers.back();
   });
   bindActions();
+}
+
+/**
+ * The card-detail popup over the picker, for a card in a build. The setup
+ * screen does not re-render to raise a popup the way the editor and the game
+ * do, since that would close the picker it is raised from; this one is added
+ * beside it and removed again, and focus goes back to the card it came from.
+ */
+function showCardDetail(cardNumber: string, from: HTMLElement): void {
+  const host = document.createElement("div");
+  host.className = "deck-build-card-detail";
+  host.innerHTML = renderCardDetailDialog({
+    cardDetailCard: cardNumber,
+    cardDetailInstance: null,
+  });
+  const close = (): void => {
+    host.remove();
+    document.removeEventListener("keydown", onKey, true);
+    from.focus({ preventScroll: true });
+  };
+  // Capture, so Escape closes the card and not the picker under it.
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  };
+  host
+    .querySelectorAll<HTMLElement>("[data-close-card-detail]")
+    .forEach((element) => {
+      element.addEventListener("click", (event) => {
+        if (
+          element.classList.contains("card-detail-backdrop") &&
+          event.target !== element
+        )
+          return;
+        close();
+      });
+    });
+  document.addEventListener("keydown", onKey, true);
+  document.body.append(host);
+  hydrateIcons();
+  host
+    .querySelector<HTMLElement>(".card-detail-close")
+    ?.focus({ preventScroll: true });
 }

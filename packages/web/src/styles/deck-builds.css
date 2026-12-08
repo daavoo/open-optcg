@@ -196,6 +196,7 @@
 }
 .deck-build-card .deck-build-card-face {
   width: 100%;
+  cursor: zoom-in;
   height: auto;
   max-height: none;
   padding: 0.25rem;
@@ -235,4 +236,9 @@
   padding: 0;
   font-size: inherit;
   text-decoration: underline;
+}
+
+/* A card's details, raised from a build over the picker's dialog layer. */
+.deck-build-card-detail .card-detail-backdrop {
+  z-index: 130;
 }

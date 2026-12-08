@@ -766,6 +766,18 @@ test("a Leader's tile deals its first build, and its builds view plays another",
     builds.locator(".deck-build-group.differs .deck-build-card"),
   ).not.toHaveCount(0);
 
+  // A card opens its details over the picker, and Escape closes only them.
+  const card = builds.locator("[data-inspect-card]").first();
+  const cardNumber = (await card.getAttribute("data-inspect-card"))!;
+  await card.click();
+  const detail = page.locator(".card-detail-dialog");
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText(cardNumber);
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await expect(builds).toBeVisible();
+  await expect(card).toBeFocused();
+
   // Back returns to the grid; the tile still deals the first build.
   await builds.locator("[data-builds-back]").click();
   await expect(builds).toBeHidden();

@@ -201,6 +201,9 @@ describe("renderDeckBuilds", () => {
     expect(html).toContain(`data-play-build="${escapeHtml(chosen.id)}"`);
     expect(html).toContain(`data-edit-build="${escapeHtml(chosen.id)}"`);
     expect(html).toContain("Differs from the first build");
+    for (const cardNumber of Object.keys(findDeckManifest(chosen.id)!.cards)) {
+      expect(html).toContain(`data-inspect-card="${cardNumber}"`);
+    }
     expect(html).not.toContain("42%");
     expect(html).not.toContain("Recommended");
     const build = deckBuildsFor(SPANDAM).find(
