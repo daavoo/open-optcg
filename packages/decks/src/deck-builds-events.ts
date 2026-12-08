@@ -5,9 +5,8 @@
  * passes `validateDeck` as Standard and plays a card set no other list of its
  * Leader does.
  *
- * The picker offers them; training does not read them, since its variants are
- * `CURATED_BUILDS` and `SCANNED_BUILDS` and a new variant changes what the
- * model trains on.
+ * The picker offers them, and training draws them as variants of their base
+ * decks (`ml/bridge/deck-variants.ts`).
  */
 import type { DeckBuildEntry } from "./deck-builds.js";
 

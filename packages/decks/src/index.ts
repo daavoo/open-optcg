@@ -116,6 +116,7 @@ export { exportDeckList, parseDeckList } from "./decklist.js";
 export {
   CURATED_BUILDS,
   DECK_BUILDS,
+  EVENT_BUILDS,
   SCANNED_BUILDS,
   deckBuild,
   deckBuildId,

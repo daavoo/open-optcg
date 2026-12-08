@@ -15,7 +15,11 @@
  * the pool on its own, and a game it plays counts towards its base deck.
  */
 
-import { CURATED_BUILDS, deckBuildId } from "@one-piece-sim/decks";
+import {
+  CURATED_BUILDS,
+  EVENT_BUILDS,
+  deckBuildId,
+} from "@one-piece-sim/decks";
 
 export interface DeckVariant {
   /** The training deck it is a build of; the Leader is that deck's. */
@@ -40,10 +44,13 @@ export const POOLED_BUILD_IDS: ReadonlySet<string> = new Set(
     .concat(["(Green/Purple) Franky - Open OPTCG ~ maintainer's build 2"]),
 );
 
-/** The curated builds (`@one-piece-sim/decks`), as training's variants. */
-export const DECK_VARIANTS: readonly DeckVariant[] = CURATED_BUILDS.filter(
-  (build) => !POOLED_BUILD_IDS.has(deckBuildId(build)),
-).map(({ base, label, cards, source }) => ({ base, label, cards, source }));
+/** The curated and event builds (`@one-piece-sim/decks`), as training's variants. */
+export const DECK_VARIANTS: readonly DeckVariant[] = [
+  ...CURATED_BUILDS,
+  ...EVENT_BUILDS,
+]
+  .filter((build) => !POOLED_BUILD_IDS.has(deckBuildId(build)))
+  .map(({ base, label, cards, source }) => ({ base, label, cards, source }));
 
 export const variantId = (variant: DeckVariant): string =>
   `${variant.base} ~ ${variant.label}`;
