@@ -134,6 +134,54 @@ class League:
                         for name, path, wins, games in state["members"]}
 
 
+class Rivals:
+    """Deck adapters trained side by side as one another's opponents (`--rivals`).
+
+    `root/<name>/builds.txt` holds each adapter's decks, and every run writes
+    its adapter to `root/<name>/iter-NNNN` after each iteration. A frozen
+    opponent on a rival's deck is that rival: its latest round with
+    probability `latest`, otherwise one of the `keep` rounds before it or the
+    base, so no adapter tunes itself to one version of a matchup. Round k
+    waits for every rival's round k - 1, so which versions meet is fixed by
+    the round rather than by which process ran faster.
+    """
+
+    def __init__(self, root: Path, base: Path, rng, latest: float = 0.5, keep: int = 4):
+        self.root, self.rng, self.latest, self.keep = root, rng, latest, keep
+        self.names = sorted(p.name for p in root.iterdir() if (p / "builds.txt").exists())
+        self.of = {deck: name for name in self.names for deck in read_deck_list(root / name / "builds.txt")}
+        base_policy = CompactPolicy(base)
+        self.pool: dict[str, list[tuple[str, object]]] = {name: [("base", base_policy)] for name in self.names}
+        # Games started against each rival version since the last log line.
+        self.games: dict[str, int] = {}
+
+    def advance(self, iteration: int) -> None:
+        """The versions iteration `iteration` plays: every rival's up to round `iteration - 1`."""
+        if iteration < 2:
+            return
+        for name in self.names:
+            path = self.root / name / f"iter-{iteration - 1:04d}"
+            while not (path / "done").exists():
+                if (self.root / name / "FAILED").exists():
+                    raise SystemExit(f"rival {name} failed")
+                time.sleep(10)
+            base, *rounds = self.pool[name]
+            self.pool[name] = [base, *rounds[-self.keep:], (path.name, CompactPolicy(path))]
+
+    def pick(self, deck: str) -> tuple[str, object] | None:
+        name = self.of.get(deck)
+        if name is None:
+            return None
+        pool = self.pool[name]
+        version, policy = pool[-1] if self.rng.random() < self.latest else pool[int(self.rng.integers(max(len(pool) - 1, 1)))]
+        self.games[f"{name}/{version}"] = self.games.get(f"{name}/{version}", 0) + 1
+        return f"{name}/{version}", policy
+
+    def take(self) -> dict[str, int]:
+        games, self.games = dict(sorted(self.games.items())), {}
+        return games
+
+
 class LivePolicy(CompactPolicy):
     """`CompactPolicy` over a model being trained, rather than one loaded from disk."""
 
@@ -323,9 +371,10 @@ class Rollouts:
         deck_weights: dict[str, float] | None = None, matchup_power: float = 0.0, deck_power: float = 0.0,
         teachers: dict[str, object] | None = None,
         variants: dict[str, list[str]] | None = None, variant_share: float = 0.0,
-        schedule: int = 0,
+        schedule: int = 0, rivals: Rivals | None = None,
     ):
         self.env, self.concurrent, self.workers, self.rules, self.rng, self.seed = env, concurrent, workers, rules, rng, seed
+        self.rivals = rivals
         self.league, self.league_share = league, league_share if league else 0.0
         self.pilot, self.deck_ids = pilot, deck_ids
         self.mirror, self.close = mirror, close
@@ -443,7 +492,9 @@ class Rollouts:
                     seats = {seat}
             if self.variant_share:
                 decks = {seat: self.vary(deck) for seat, deck in decks.items()}
-            spec = {"id": slot, **decks, "rules": rules, "seed": f"{self.seed}-{slot}-{self.generation[slot]}"}
+            if kind == "league" and self.rivals and (rival := self.rivals.pick(decks[other])):
+                opponent = (other, *rival)
+            spec ={"id": slot, **decks, "rules": rules, "seed": f"{self.seed}-{slot}-{self.generation[slot]}"}
             self.generation[slot] += 1
             self.upcoming[slot] = {"seats": seats, "spec": spec, "kind": kind, "opponent": opponent, "pairing": pairing}
         return self.upcoming[slot]
@@ -946,6 +997,12 @@ def main() -> None:
              "drawing each game's decks; --deck-weights and --deck-power add repeats, --mirror adds mirrors (0: draw)",
     )
     parser.add_argument(
+        "--rivals", metavar="DIR",
+        help="with --lora and --league: adapters trained side by side, DIR/<name>/builds.txt each; a league "
+             "opponent on a rival's deck is that rival's adapter, and this run's goes to DIR/<--rival>/iter-NNNN",
+    )
+    parser.add_argument("--rival", help="this run's name under --rivals")
+    parser.add_argument(
         "--overlap", action="store_true",
         help="keep playing the next iteration's games, with the weights from before the update, while the update "
              "trains; every decision is then a version older when trained on, so pair it with --max-staleness 2",
@@ -955,6 +1012,8 @@ def main() -> None:
         help="the bridge workers time their own stages too (engine, encoding, JSON, idle), in collect_breakdown.worker",
     )
     args = parser.parse_args()
+    if args.rivals and not (args.rival and args.lora and args.league and args.opponent_decks):
+        raise SystemExit("--rivals needs --rival, --lora, --league and --opponent-decks")
     if args.schedule and (args.close or args.opponent_decks):
         raise SystemExit("--schedule plays every pairing in turn; --close and --opponent-decks choose the deck across instead")
     schedule = args.lr_schedule or ("linear" if args.lr_final is not None else "constant")
@@ -1211,7 +1270,9 @@ def main() -> None:
                         deck_weights=json.loads(Path(args.deck_weights).read_text()) if args.deck_weights else None,
                         matchup_power=args.matchup_power, deck_power=args.deck_power, teachers=teachers,
                         variants=deck_variants(env) if args.variant_share else None, variant_share=args.variant_share,
-                        schedule=args.schedule)
+                        schedule=args.schedule,
+                        rivals=Rivals(Path(args.rivals), Path(config["lora"]["base"]), np.random.default_rng(3))
+                        if args.rivals else None)
 
     # Everything that carries from one iteration to the next, so a run that
     # stops and resumes is the run that did not: the weights, the optimizer's
@@ -1297,6 +1358,8 @@ def main() -> None:
     try:
         for iteration in range(first, args.iterations + 1):
             version = iteration - 1
+            if rollouts.rivals:
+                rollouts.rivals.advance(iteration)
             timers.take()
             t0 = time.perf_counter()
             carried = sum(map(len, batch))
@@ -1377,6 +1440,7 @@ def main() -> None:
                 **({"card_facts_loss": sums[7] / n} if args.card_facts_coef > 0 else {}),
                 **({"kick_loss": sums[6] / n, "kick": kick, "taught": sum("probs" in r for r in records)} if args.teacher else {}),
                 **({"vs_deck": rollouts.vs_table()} if args.matchup_power else {}),
+                **({"rivals": rollouts.rivals.take()} if rollouts.rivals else {}),
                 **({"pilot_deck": rollouts.pilot_table()} if args.deck_power else {}),
                 **({"schedule": rollouts.schedule.log()} if rollouts.schedule else {}),
                 "steps": n, "stopped_early": stopped,
@@ -1414,6 +1478,10 @@ def main() -> None:
                 if args.h2h_back > 0 and older.exists():
                     duel = head_to_head(current, CompactPolicy(older), eval_env, args.h2h_games, seed=f"ch2h-{iteration}")
                     entry.update({"h2h_back": older.name, "h2h_back_win_rate": duel["win_rate"], "h2h_back_ci95": duel["ci95"]})
+            if args.rivals:
+                snapshot = Path(args.rivals) / args.rival / f"iter-{iteration:04d}"
+                save(snapshot)
+                (snapshot / "done").touch()
             if league and args.league_every > 0 and iteration % args.league_every == 0:
                 member = out / "league" / f"iter-{iteration:04d}"
                 save(member)
