@@ -16,6 +16,7 @@ import type { DeckFormat } from "@one-piece-sim/cards";
 import type { DeckManifest } from "./index.js";
 import { CURATED_BUILDS } from "./deck-builds-curated.js";
 import { SCANNED_BUILDS } from "./deck-builds-scanned.js";
+import { EVENT_BUILDS } from "./deck-builds-events.js";
 
 /** A build as its data file lists it. */
 export interface DeckBuildEntry {
@@ -40,12 +41,13 @@ export interface DeckBuild extends DeckBuildEntry {
 export const deckBuildId = (entry: { base: string; label: string }): string =>
   `${entry.base} ~ ${entry.label}`;
 
-export { CURATED_BUILDS, SCANNED_BUILDS };
+export { CURATED_BUILDS, SCANNED_BUILDS, EVENT_BUILDS };
 
 /** Every known build, the curated lists first. */
 export const DECK_BUILDS: readonly DeckBuild[] = [
   ...CURATED_BUILDS,
   ...SCANNED_BUILDS,
+  ...EVENT_BUILDS,
 ].map((entry) => ({ ...entry, id: deckBuildId(entry) }));
 
 const BY_ID: ReadonlyMap<string, DeckBuild> = new Map(
