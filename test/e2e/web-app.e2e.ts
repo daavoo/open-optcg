@@ -58,26 +58,35 @@ async function loadTextPack(
  * Set a seat's deck the way a player does: open that seat's picker and click
  * the deck's Leader card.
  */
-/** Set a seat's deck: a deck of the player's own by its tile, a shipped list
-    through its Leader's builds. */
+/** Set a seat to a deck of the player's own, by its tile. */
 async function pickDeck(
   page: Page,
   seat: "p1" | "p2",
   deckId: string,
-  leader?: string,
 ): Promise<void> {
   await page.locator(`[data-open-picker="${seat}"]`).click();
-  if (leader) {
-    await showBuild(page, seat, leader, deckId);
-    await page.locator(`#${seat}-deck-builds [data-play-build]`).click();
-  } else {
-    await page
-      .locator(
-        `#${seat}-deck-picker [data-pick-deck][data-deck-id="${deckId}"]`,
-      )
-      .click();
-  }
+  await page
+    .locator(`#${seat}-deck-picker [data-pick-deck][data-deck-id="${deckId}"]`)
+    .click();
   await expect(page.locator(`#${seat}-deck-picker`)).toBeHidden();
+}
+
+/** Set a seat to a Leader by its tile, which deals the Leader's first build,
+    and return that build's id. */
+async function pickLeader(
+  page: Page,
+  seat: "p1" | "p2",
+  leader: string,
+): Promise<string> {
+  await page.locator(`[data-open-picker="${seat}"]`).click();
+  const tile = page.locator(
+    `#${seat}-deck-picker [data-pick-deck][data-leader="${leader}"]`,
+  );
+  const deckId = (await tile.getAttribute("data-deck-id"))!;
+  await tile.click();
+  await expect(page.locator(`#${seat}-deck-picker`)).toBeHidden();
+  await expect(page.locator(`#${seat}-deck`)).toHaveValue(deckId);
+  return deckId;
 }
 
 /** Hand both seats to agents and ask the play cell for a run of `games`. */
@@ -716,21 +725,12 @@ test("the deck picker is one grid of Leaders, and its filter says when nothing m
 
 test("the lobby opens on the decks the last visit left", async ({ page }) => {
   await openSetup(page);
-  await pickDeck(page, "p1", "(Blue) Kuzan - Starter Deck 33", "OP12-040");
-  await pickDeck(
-    page,
-    "p2",
-    "(Black) Marshall.D.Teach - Starter Deck 27",
-    "OP09-081",
-  );
+  const kuzan = await pickLeader(page, "p1", "OP12-040");
+  const teach = await pickLeader(page, "p2", "OP09-081");
   await page.reload();
   await enterSetup(page);
-  await expect(page.locator("#p1-deck")).toHaveValue(
-    "(Blue) Kuzan - Starter Deck 33",
-  );
-  await expect(page.locator("#p2-deck")).toHaveValue(
-    "(Black) Marshall.D.Teach - Starter Deck 27",
-  );
+  await expect(page.locator("#p1-deck")).toHaveValue(kuzan);
+  await expect(page.locator("#p2-deck")).toHaveValue(teach);
 });
 
 test("a Leader's tile deals its first build, and its builds view plays another", async ({
@@ -835,12 +835,7 @@ test("mat colors follow deck leaders without a manual picker", async ({
     "yellow",
   );
 
-  await pickDeck(
-    page,
-    "p1",
-    "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
-    "OP16-022",
-  );
+  await pickLeader(page, "p1", "OP16-022");
 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "green");
   await expect(page.locator("html")).toHaveAttribute(
@@ -870,12 +865,7 @@ test("deck editor validates, exports, and starts a custom deck @art", async ({
 }) => {
   await openSetup(page);
   // A copy of a shipped list, not the empty slot: this test needs a full list.
-  await editBuild(
-    page,
-    "p1",
-    "ST21-001",
-    "(Red) Monkey.D.Luffy - Starter Deck 31",
-  );
+  await editBuild(page, "p1", "ST21-001");
 
   await expect(
     page.getByRole("heading", { name: "Deck editor" }),
@@ -1035,12 +1025,7 @@ test("saving an edited deck under a new name keeps both, and a taken name warns 
     ).toBeVisible();
   };
 
-  await editBuild(
-    page,
-    "p1",
-    "ST21-001",
-    "(Red) Monkey.D.Luffy - Starter Deck 31",
-  );
+  await editBuild(page, "p1", "ST21-001");
   await expect(
     page.getByRole("heading", { name: "Deck editor" }),
   ).toBeVisible();
@@ -1140,12 +1125,7 @@ test("deck editor filters narrow the pool and survive their own re-render", asyn
 }) => {
   await openSetup(page);
   // A preset, so there is a pool to search through.
-  await editBuild(
-    page,
-    "p1",
-    "ST21-001",
-    "(Red) Monkey.D.Luffy - Starter Deck 31",
-  );
+  await editBuild(page, "p1", "ST21-001");
   await expect(
     page.getByRole("heading", { name: "Deck editor" }),
   ).toBeVisible();
@@ -2840,20 +2820,15 @@ test("simulating from the lobby opens on the lobby's decks, with nothing shown y
   page,
 }) => {
   await openSetup(page);
-  await pickDeck(
-    page,
-    "p1",
-    "(Purple) Charlotte Katakuri - Starter Deck 34",
-    "OP11-062",
-  );
+  await pickLeader(page, "p1", "OP11-062");
   await simulateFromTheLobby(page, 100);
 
   await expect(
     page.getByRole("heading", { name: "Simulate matchup" }),
   ).toBeVisible();
   await expect(page.locator(".matchup-side .deck-leader b")).toHaveText([
-    "(Purple) Charlotte Katakuri - Starter Deck 34",
-    "(Yellow) Eustass Kid - Starter Deck 36",
+    /Charlotte Katakuri/,
+    /Eustass"Captain"Kid/,
   ]);
   await expect(
     page.locator(".matchup-side .deck-select-leader-card.has-art"),
@@ -2872,18 +2847,8 @@ test("the lobby's AI-vs-AI choice plays the games it was asked for, then shows t
 }) => {
   test.setTimeout(120_000);
   await openSetup(page);
-  await pickDeck(
-    page,
-    "p1",
-    "(Purple) Enel - Official Feature Deck",
-    "OP15-058",
-  );
-  await pickDeck(
-    page,
-    "p2",
-    "(Blue/Yellow) Nami - Official Feature Deck",
-    "OP11-041",
-  );
+  await pickLeader(page, "p1", "OP15-058");
+  await pickLeader(page, "p2", "OP11-041");
   await simulateFromTheLobby(page, 100);
   // Only the bar while it runs: a result drawn after one turn order would
   // change once the other came in.

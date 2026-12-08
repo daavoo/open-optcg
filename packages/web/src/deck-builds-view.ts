@@ -39,6 +39,12 @@ export interface BuildOption {
   rate?: DeckStanding;
 }
 
+/** How many lists a Leader offers: a short choice between its best builds,
+    not every list anyone has played with it. A list past the cut still
+    deals from a saved selection, a trace or a replay; it is only not
+    offered. */
+export const BUILDS_PER_LEADER = 5;
+
 /** A list's cards, ignoring how many of each: two lists with the same key are
     the same build at different counts. */
 function cardSetKey(id: string): string {
@@ -51,7 +57,8 @@ function cardSetKey(id: string): string {
  * Every list under `leader`, best model win rate first
  * ({@link DeckStandings.builds}), keeping only the first of the lists that
  * play the same cards: a list that differs from a better one only in its
- * counts is not a different build to a player choosing between them. Lists
+ * counts is not a different build to a player choosing between them. Only
+ * the first {@link BUILDS_PER_LEADER} are offered. Lists
  * without a rate follow in the order they would otherwise read: the
  * recommended list, the other shipped lists, then the builds in their data
  * order -- so no rates at all leaves exactly that order.
@@ -89,12 +96,14 @@ export function leaderBuildOptions(
   return orderByWinRate([...options.keys()], {
     model: standings?.model ?? "",
     decks: rates,
-  }).flatMap((id) => {
-    const key = cardSetKey(id);
-    if (seen.has(key)) return [];
-    seen.add(key);
-    return [options.get(id)!];
-  });
+  })
+    .flatMap((id) => {
+      const key = cardSetKey(id);
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [options.get(id)!];
+    })
+    .slice(0, BUILDS_PER_LEADER);
 }
 
 /** The list a Leader's tile deals: the first of {@link leaderBuildOptions}. */

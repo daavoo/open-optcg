@@ -21,14 +21,17 @@ export async function showBuild(
     .click();
 }
 
-/** Open a copy of one list of a Leader in the deck editor, from its builds. */
+/** Open a copy of a Leader's first build in the deck editor. */
 export async function editBuild(
   page: Page,
   seat: "p1" | "p2",
   leader: string,
-  deckId: string,
 ): Promise<void> {
   await page.locator(`[data-open-picker="${seat}"]`).click();
-  await showBuild(page, seat, leader, deckId);
+  await page
+    .locator(
+      `#${seat}-deck-picker [data-builds-deck="${seat}"][data-leader="${leader}"]`,
+    )
+    .click();
   await page.locator(`#${seat}-deck-builds [data-edit-build]`).click();
 }

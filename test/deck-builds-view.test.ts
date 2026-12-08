@@ -8,6 +8,7 @@ import {
   recommendedDeckFor,
 } from "@one-piece-sim/decks";
 import {
+  BUILDS_PER_LEADER,
   buildCardRows,
   buildSummary,
   defaultDeckFor,
@@ -142,8 +143,23 @@ describe("leaderBuildOptions", () => {
       (option) => option.id,
     );
     expect(ids.slice(0, 3)).toEqual([c, b, shippedSpandam]);
-    expect(ids.indexOf(a!)).toBeGreaterThan(2);
+    expect(ids.slice(0, 3)).not.toContain(a);
     expect(defaultDeckFor(SPANDAM, standings)).toBe(c);
+  });
+
+  it("offers no more than the first five lists", () => {
+    expect(spandamBuilds.length).toBeGreaterThan(BUILDS_PER_LEADER);
+    const ids = leaderBuildOptions(SPANDAM, null).map((option) => option.id);
+    expect(ids).toHaveLength(BUILDS_PER_LEADER);
+    const cut = spandamBuilds.at(-1)!.id;
+    const ranked = leaderBuildOptions(SPANDAM, {
+      model: "test",
+      decks: {},
+      builds: { [cut]: { winRate: 0.9, games: 100 } },
+    }).map((option) => option.id);
+    expect(ids).not.toContain(cut);
+    expect(ranked[0]).toBe(cut);
+    expect(ranked).toHaveLength(BUILDS_PER_LEADER);
   });
 
   it("offers a Leader with no builds its one list", () => {
