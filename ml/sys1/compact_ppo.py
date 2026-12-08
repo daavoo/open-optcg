@@ -52,7 +52,7 @@ from .card_text_encoder import CardTextEncoder, DEFAULT_MAX_LEN, encode_card_fac
 from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION, DATA, GLOBAL_NUMBERS, HIDDEN_INDICES, KINDS,
                       OPTION_NUMBERS, V2_ZONES, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
                       check_version, collate, globals_of, kinds_of, load_card_vectors, load_widened, options_of, size_order, zones_of)
-from .evaluate import catalog, deck_variants, head_to_head, paired_difference, play_vs_rules, read_deck_list
+from .evaluate import catalog, deck_leaders, deck_variants, head_to_head, paired_difference, play_vs_rules, read_deck_list
 from .ppo import gae, outcome
 from . import timers
 from .timers import timed
@@ -976,7 +976,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--teacher", nargs="*", default=[],
-        help="deck=checkpoint: whenever the learner pilots that deck, pull it toward that specialist's policy (kickstarting)",
+        help="deck=checkpoint or leader=checkpoint (a Leader card number: every deck of that Leader): whenever the learner pilots that deck, pull it toward that specialist's policy (kickstarting)",
     )
     parser.add_argument(
         "--train-cards", nargs="*", default=[],
@@ -1265,11 +1265,20 @@ def main() -> None:
                     continue
                 league.add(f"{seed_path.parent.name}/{seed_path.name}", CompactPolicy(seed_path), seed_path)
     teachers = {}
+    # A key is a training deck or a Leader card number, which stands for every
+    # training deck of that Leader (and so every build drawn as one of their
+    # variants); a checkpoint named twice is loaded once.
+    leaders = deck_leaders(env) if args.teacher else {}
+    loaded: dict[str, object] = {}
     for spec in args.teacher:
-        deck, _, path = spec.partition("=")
-        if deck not in deck_ids:
-            raise SystemExit(f"--teacher {spec}: {deck} is not a training deck")
-        teachers[deck] = CompactPolicy(Path(path))
+        key, _, path = spec.partition("=")
+        decks = [key] if key in deck_ids else [d for d in deck_ids if leaders.get(d) == key]
+        if not decks:
+            raise SystemExit(f"--teacher {spec}: {key} is neither a training deck nor a training deck's Leader")
+        if path not in loaded:
+            loaded[path] = CompactPolicy(Path(path))
+        for deck in decks:
+            teachers[deck] = loaded[path]
     rollouts = Rollouts(env, args.concurrent, args.workers, args.rules, rng, "cppo",
                         league=league, league_share=args.league, pilot=pilot, deck_ids=deck_ids,
                         mirror=args.mirror, close=args.close,

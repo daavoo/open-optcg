@@ -55,6 +55,12 @@ def deck_variants(env: VectorEnv) -> dict[str, list[str]]:
     return env.workers[0].receive().get("variants", {})
 
 
+def deck_leaders(env: VectorEnv) -> dict[str, str]:
+    """Each training deck's Leader card number."""
+    env.workers[0].send({"cmd": "decks"})
+    return env.workers[0].receive().get("leaders", {})
+
+
 def kind(p1: str, p2: str, divisions: dict[str, str]) -> str:
     """A pairing's kind: featured vs featured, starter vs starter, or cross."""
     a, b = divisions[p1], divisions[p2]

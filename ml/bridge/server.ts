@@ -54,6 +54,7 @@ import {
   createTrainingRulesAgent,
   resolveTrainingDeck,
   trainingDeckDivision,
+  trainingManifest,
   TRAINING_DECK_VARIANTS,
 } from "./decks.js";
 import {
@@ -552,6 +553,12 @@ async function dispatch(request: Record<string, unknown>): Promise<unknown> {
           TRAINING_DECK_IDS.map((deck) => [deck, trainingDeckDivision(deck)]),
         ),
         variants: TRAINING_DECK_VARIANTS,
+        leaders: Object.fromEntries(
+          TRAINING_DECK_IDS.map((deck) => [
+            deck,
+            trainingManifest(deck)?.leader,
+          ]),
+        ),
         // The decks a player can pick in the app, without the training-only
         // lists and scratch variants `decks` also carries.
         selectable: [...SELECTABLE_DECK_IDS],
