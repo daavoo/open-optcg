@@ -197,47 +197,17 @@
 .deck-picker-empty[hidden] {
   display: none;
 }
-/* The shipped shelves' tabs: one underlined row, the chosen shelf in ink and
-   the flag colour, the others muted. The count beside each label is how many
-   decks the shelf holds before any filter. */
-.deck-picker-tabs {
-  display: flex;
-  gap: 0.25rem;
-  margin-bottom: -0.35rem;
-  border-bottom: 1px solid var(--editor-border, #d8d1c5);
-  overflow-x: auto;
-}
-.deck-picker-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-bottom: -1px;
-  padding: 0.5rem 0.8rem;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: none;
-  color: var(--editor-muted, #6b6257);
-  font: 600 0.85rem/1.2 var(--font-display);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.deck-picker-tab:hover {
-  color: var(--editor-ink, #221f1a);
-}
-.deck-picker-tab[aria-selected="true"] {
-  border-bottom-color: var(--flag);
-  color: var(--editor-ink, #221f1a);
-}
-.deck-picker-tab-count {
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  background: var(--editor-field, #f3f0e9);
-  color: var(--editor-muted, #6b6257);
-  font-size: 0.7rem;
-  font-variant-numeric: tabular-nums;
-}
 .deck-picker-filter input {
   max-width: 22rem;
+}
+/* The Leaders' label with its filter beside it, wrapping under it when the
+   dialog is narrow. */
+.deck-picker-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
 }
 .deck-picker-empty {
   margin: 0;

@@ -1,42 +1,33 @@
 /* ============================================================================
    DECK BUILDS
-   A Leader's builds inside the deck picker (deck-builds-view.ts): the pill on
-   a tile that opens them, the list of builds with the model's win rate, and
-   the chosen build's cards, the ones that differ from the recommended list
-   first.
+   A Leader's builds inside the deck picker (deck-builds-view.ts): the icon on
+   a tile that opens them, the ranked list of builds, and the chosen build's
+   cards, the ones that differ from the first build first.
    ========================================================================= */
 
-/* On the card's top-left corner, opposite the pencil: an icon and how many
-   lists the Leader has. Marked in the flag colour when the seat plays one of
-   them, since the tiles themselves only mark shipped lists. */
+/* On the card's top-right corner, where a saved deck has its gear. */
 .deck-tile-builds {
   position: absolute;
   top: 0.3rem;
-  left: 0.3rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
+  right: 0.3rem;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
   height: 1.6rem;
-  padding: 0 0.45rem;
+  padding: 0;
   border: 1px solid var(--editor-border, #d8d1c5);
   border-radius: 999px;
   background: var(--editor-paper, #fbf9f5);
   color: var(--editor-muted, #6b6257);
-  font: 600 0.72rem/1 var(--font-display);
-  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 .deck-tile-builds svg {
   width: 0.85rem;
   height: 0.85rem;
 }
-.deck-tile-builds:hover,
-.deck-tile-builds.picked {
+.deck-tile-builds:hover {
   border-color: var(--flag);
   color: var(--flag);
-}
-.deck-tile-builds.picked {
-  box-shadow: inset 0 0 0 1px var(--flag);
 }
 
 .app-dialog.deck-picker.showing-builds {
@@ -70,7 +61,6 @@
   margin: 0;
   font: 700 1rem/1.2 var(--font-display);
 }
-.deck-builds-title h3 span,
 .deck-build-group h4 span {
   margin-left: 0.3rem;
   color: var(--editor-muted, #6b6257);
@@ -100,23 +90,11 @@
   overflow-y: auto;
   padding-right: 0.2rem;
 }
-.deck-builds-list-head {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 0.55rem 0.2rem;
-  color: var(--editor-muted, #6b6257);
-  font: 600 0.65rem/1.2 var(--font-display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
 .deck-build-option {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "name rate"
-    "tags rate";
+  grid-template-columns: 1.4rem minmax(0, 1fr);
   align-items: center;
-  gap: 0.1rem 0.6rem;
+  gap: 0.5rem;
   padding: 0.45rem 0.55rem;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -134,40 +112,21 @@
   background: var(--editor-field, #f3f0e9);
   box-shadow: inset 3px 0 0 var(--flag);
 }
-.deck-build-option-name {
-  grid-area: name;
-  overflow: hidden;
-  font-size: 0.8rem;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.deck-build-option-tags {
-  grid-area: tags;
-  display: flex;
-  gap: 0.25rem;
-}
-.deck-build-option-tags:empty {
-  display: none;
-}
-.deck-build-tag {
-  padding: 0.05rem 0.35rem;
-  border: 1px solid var(--editor-border, #d8d1c5);
-  border-radius: 999px;
+.deck-build-option-rank {
   color: var(--editor-muted, #6b6257);
-  font: 600 0.62rem/1.3 var(--font-display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.deck-build-tag.recommended {
-  border-color: var(--flag);
-  color: var(--editor-ink, #221f1a);
-}
-.deck-build-option-rate {
-  grid-area: rate;
-  color: var(--editor-ink, #221f1a);
-  font: 700 0.85rem/1 var(--font-display);
+  font: 700 0.8rem/1 var(--font-display);
   font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* What the build changes from the first, which can run long: two lines, then
+   the rest is in the row's tooltip. */
+.deck-build-option-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .deck-build-detail {
@@ -190,23 +149,23 @@
   gap: 0.15rem;
   min-width: 0;
 }
-.deck-build-detail-title strong {
-  font: 700 0.95rem/1.25 var(--font-display);
-}
 .deck-build-detail-title small {
   color: var(--editor-muted, #6b6257);
   font-size: 0.72rem;
 }
-.deck-build-detail-title a {
-  color: inherit;
+.deck-build-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
-.deck-build-detail-head .primary svg {
+.deck-build-detail-actions svg {
   width: 0.9rem;
   height: 0.9rem;
 }
 
 /* The cards, left to right: the group that sets this build apart first, then
-   the core it shares with the recommended list, quieter. */
+   the core it shares with the first build, quieter. */
 .deck-build-cards {
   display: grid;
   gap: 0.8rem;
