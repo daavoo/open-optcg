@@ -17,7 +17,7 @@ import {
   loadCompact,
   requestGpuDevice,
 } from "@one-piece-sim/agents/scorer";
-import { deckManifests, type DeckManifest } from "@one-piece-sim/decks";
+import { findDeckManifest, type DeckManifest } from "@one-piece-sim/decks";
 import {
   matchupSeed,
   offerSample,
@@ -121,7 +121,7 @@ function learnedSeat(
   custom: Readonly<Record<string, DeckManifest>>,
 ): Agent {
   if (!isCompactPack(pack)) throw new Error("SCORER_PACK_MISSING");
-  const manifest = custom[deckId] ?? deckManifests[deckId];
+  const manifest = custom[deckId] ?? findDeckManifest(deckId);
   const adapter = manifest ? adapterFor(adapters, manifest) : undefined;
   const key = adapter?.deck.id ?? "";
   let model = models.get(key);

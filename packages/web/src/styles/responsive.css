@@ -62,16 +62,25 @@
   .deck-columns {
     grid-template-columns: 1fr;
   }
-  /* The three shelf tabs share the row rather than scrolling it: a tab that
-     starts off-screen is a shelf the player never learns is there. The counts
-     go, since they are what does not fit. */
-  .deck-picker-tab {
-    flex: 1 1 0;
-    justify-content: center;
-    padding-inline: 0.3rem;
+  /* A Leader's builds stack: the list above as a short scroller, the chosen
+     build's cards under it, and the dialog itself scrolls the two. */
+  .deck-builds-body {
+    grid-template-columns: 1fr;
   }
-  .deck-picker-tab-count {
-    display: none;
+  .deck-builds-list {
+    max-height: 13rem;
+  }
+  .deck-build-detail {
+    max-height: none;
+    overflow: visible;
+  }
+  .deck-build-detail-actions,
+  .deck-build-detail-actions .primary {
+    width: 100%;
+    justify-content: center;
+  }
+  .deck-build-strip {
+    grid-template-columns: repeat(auto-fill, minmax(3.9rem, 1fr));
   }
   .deck-columns-divider {
     width: auto;

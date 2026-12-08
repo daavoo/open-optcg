@@ -26,7 +26,7 @@ import {
   type CompactPack,
   type ScorerPack,
 } from "@one-piece-sim/agents/scorer";
-import { deckManifests, type DeckManifest } from "@one-piece-sim/decks";
+import { findDeckManifest, type DeckManifest } from "@one-piece-sim/decks";
 import type { GameObservation } from "@one-piece-sim/protocol";
 import type { ControllerKind } from "./controller.js";
 import { rulesSeatLeader } from "./rules-seat.js";
@@ -94,7 +94,7 @@ function createAgent(request: ChooseRequest): Agent {
   }
   if (request.controller === "scorer") {
     // The small scorer reads its own deck list: the cards it has yet to draw.
-    const manifest = request.deckManifest ?? deckManifests[request.deckId];
+    const manifest = request.deckManifest ?? findDeckManifest(request.deckId);
     const own = manifest?.cards;
     return {
       async chooseAction(observation) {

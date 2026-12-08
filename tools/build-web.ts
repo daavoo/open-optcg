@@ -487,7 +487,7 @@ if (deckStandingsText) {
   try {
     deckStandings = parseDeckStandings(deckStandingsText);
     console.log(
-      `Inlined the deck standings from ${deckStandings.model} (${Object.keys(deckStandings.decks).length} decks)`,
+      `Inlined the deck standings from ${deckStandings.model} (${Object.keys(deckStandings.decks).length} decks${deckStandings.builds ? `, ${Object.keys(deckStandings.builds).length} build rates` : ""})`,
     );
   } catch (error) {
     console.log(

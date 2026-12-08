@@ -1,5 +1,6 @@
 import {
   deckManifests,
+  findDeckManifest,
   SEALED_LEADER,
   type DeckManifest,
 } from "@one-piece-sim/decks";
@@ -264,7 +265,7 @@ const store: Store = {
   ),
   savedDecks: initialSavedDecks,
   setupDecks: rememberedSetupDecks(localStorage, DEFAULT_SETUP_DECKS, (id) =>
-    Boolean(deckManifests[id] ?? initialSavedDecks[id]),
+    Boolean(findDeckManifest(id) ?? initialSavedDecks[id]),
   ),
   seatPilots: { p1: "you", p2: "ai" },
   cardDetailCard: null,
@@ -306,7 +307,7 @@ function matDecks(): { self: DeckManifest; opponent: DeckManifest } {
     (deckId.startsWith("CUSTOM-") || deckId.startsWith("SEALED-")
       ? (store.game?.config[`${player}CustomDeck`] ??
         store.savedDecks[deckId]?.deck)
-      : deckManifests[deckId]) ??
+      : findDeckManifest(deckId)) ??
     deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!;
   if (!store.game) {
     const p1Deck =
@@ -660,7 +661,7 @@ function openDeckEditor(target: PlayerId, basedOn?: string): void {
   store.editor.target = target;
   const saved = basedOn ? store.savedDecks[basedOn] : undefined;
   const manifest =
-    basedOn && !saved ? deckManifests[basedOn] : (saved?.deck ?? undefined);
+    basedOn && !saved ? findDeckManifest(basedOn) : (saved?.deck ?? undefined);
   store.editor.deck = manifest
     ? { leader: manifest.leader, cards: { ...manifest.cards } }
     : { leader: "", cards: {} };

@@ -2,7 +2,7 @@ import { requireKnownCard } from "@one-piece-sim/cards";
 import {
   deckDisplayName,
   deckFormat,
-  deckManifests,
+  findDeckManifest,
   starterDeckNumber,
   type DeckManifest,
 } from "@one-piece-sim/decks";
@@ -27,7 +27,7 @@ export function deckManifestFor(
   deck: string,
   savedDecks: Record<string, SavedDeck>,
 ): DeckManifest | undefined {
-  return savedDecks[deck]?.deck ?? deckManifests[deck];
+  return savedDecks[deck]?.deck ?? findDeckManifest(deck);
 }
 
 /** Prose name for a deck: a saved one by what the user called it, a shipped

@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { expect, test, type Page } from "./fixtures.js";
 import { pathToFileURL } from "node:url";
-import { openShelfOf } from "./deck-picker.js";
+import { editBuild, showBuild } from "./deck-picker.js";
 
 /**
  * A serialisable rectangle. `DOMRect.toJSON()` is typed `any`, so the browser
@@ -58,17 +58,35 @@ async function loadTextPack(
  * Set a seat's deck the way a player does: open that seat's picker and click
  * the deck's Leader card.
  */
+/** Set a seat to a deck of the player's own, by its tile. */
 async function pickDeck(
   page: Page,
   seat: "p1" | "p2",
   deckId: string,
 ): Promise<void> {
   await page.locator(`[data-open-picker="${seat}"]`).click();
-  await openShelfOf(page, seat, deckId);
   await page
     .locator(`#${seat}-deck-picker [data-pick-deck][data-deck-id="${deckId}"]`)
     .click();
   await expect(page.locator(`#${seat}-deck-picker`)).toBeHidden();
+}
+
+/** Set a seat to a Leader by its tile, which deals the Leader's first build,
+    and return that build's id. */
+async function pickLeader(
+  page: Page,
+  seat: "p1" | "p2",
+  leader: string,
+): Promise<string> {
+  await page.locator(`[data-open-picker="${seat}"]`).click();
+  const tile = page.locator(
+    `#${seat}-deck-picker [data-pick-deck][data-leader="${leader}"]`,
+  );
+  const deckId = (await tile.getAttribute("data-deck-id"))!;
+  await tile.click();
+  await expect(page.locator(`#${seat}-deck-picker`)).toBeHidden();
+  await expect(page.locator(`#${seat}-deck`)).toHaveValue(deckId);
+  return deckId;
 }
 
 /** Hand both seats to agents and ask the play cell for a run of `games`. */
@@ -670,68 +688,108 @@ test("the standalone artifact offers the in-browser pilots only", async ({
   await expect(opponentDeckColumn.locator(".deck-select-preview")).toHaveCount(
     1,
   );
-  // The opponent's grid offers every deck, and the player can build one for it.
+  // The opponent's grid offers every Leader, and the player can build a deck
+  // for it: rules can pilot anything the player builds.
   await expect(
-    page.locator(
-      '#p2-deck-picker [data-pick-deck][data-deck-id="(Blue) Kuzan - Starter Deck 33"]',
-    ),
+    page.locator('#p2-deck-picker [data-pick-deck][data-leader="OP12-040"]'),
   ).toHaveCount(1);
-  // The empty slot and one pencil per deck: rules can pilot anything the
-  // player builds, so this grid reaches the editor.
   await expect(page.locator("#p2-deck-picker .deck-tile-builder")).toHaveCount(
     1,
   );
-  await expect(page.locator("#p2-deck-picker .deck-tile-edit")).not.toHaveCount(
-    0,
-  );
+  await expect(
+    page.locator('#p2-deck-picker [data-builds-deck="p2"]'),
+  ).not.toHaveCount(0);
 });
 
-test("the deck picker opens on Community, and each shelf filters on its own", async ({
+test("the deck picker is one grid of Leaders, and its filter says when nothing matches", async ({
   page,
 }) => {
   await openSetup(page);
   await page.locator('[data-open-picker="p1"]').click();
   const picker = page.locator("#p1-deck-picker");
-  await expect(picker.getByRole("tab", { selected: true })).toContainText(
-    "Community",
-  );
-  const starters = picker.locator("#p1-deck-shelf-starter");
-  await expect(starters).toBeHidden();
-  await picker.getByRole("tab", { name: /Starters/ }).click();
-  await expect(starters).toBeVisible();
-  await expect(picker.locator("#p1-deck-shelf-meta")).toBeHidden();
+  await expect(picker.getByRole("tab")).toHaveCount(0);
 
-  // A colour narrows the shelf to the Leaders of that colour, and a query
+  // A colour narrows the grid to the Leaders of that colour, and a query
   // that matches nothing says so rather than leaving an empty grid.
-  const filter = starters.locator("[data-deck-filter-input]");
+  const leaders = picker.locator(".deck-picker-group").last();
+  const filter = leaders.locator("[data-deck-filter-input]");
   await filter.fill("blue kuzan");
-  await expect(starters.locator(".deck-tile-wrap:visible")).toHaveCount(1);
-  await expect(starters.locator(".deck-tile-wrap:visible")).toContainText(
+  await expect(leaders.locator(".deck-tile-wrap:visible")).toHaveCount(1);
+  await expect(leaders.locator(".deck-tile-wrap:visible")).toContainText(
     "Kuzan",
   );
   await filter.fill("no such deck");
-  await expect(starters.locator(".deck-tile-wrap:visible")).toHaveCount(0);
-  await expect(starters.locator(".deck-picker-empty")).toBeVisible();
-
-  // The Community shelf kept its own, empty, filter.
-  await picker.getByRole("tab", { name: /Community/ }).click();
-  await expect(
-    picker.locator("#p1-deck-shelf-meta .deck-tile-wrap:visible"),
-  ).not.toHaveCount(0);
+  await expect(leaders.locator(".deck-tile-wrap:visible")).toHaveCount(0);
+  await expect(leaders.locator(".deck-picker-empty")).toBeVisible();
 });
 
 test("the lobby opens on the decks the last visit left", async ({ page }) => {
   await openSetup(page);
-  await pickDeck(page, "p1", "(Blue) Kuzan - Starter Deck 33");
-  await pickDeck(page, "p2", "(Black) Marshall.D.Teach - Starter Deck 27");
+  const kuzan = await pickLeader(page, "p1", "OP12-040");
+  const teach = await pickLeader(page, "p2", "OP09-081");
   await page.reload();
   await enterSetup(page);
-  await expect(page.locator("#p1-deck")).toHaveValue(
-    "(Blue) Kuzan - Starter Deck 33",
+  await expect(page.locator("#p1-deck")).toHaveValue(kuzan);
+  await expect(page.locator("#p2-deck")).toHaveValue(teach);
+});
+
+test("a Leader's tile deals its first build, and its builds view plays another", async ({
+  page,
+}) => {
+  const spandam = "OP18-079";
+  await openSetup(page);
+  await page.locator('[data-open-picker="p1"]').click();
+  const picker = page.locator("#p1-deck-picker");
+  const tile = picker.locator(
+    `[data-pick-deck="p1"][data-leader="${spandam}"]`,
   );
-  await expect(page.locator("#p2-deck")).toHaveValue(
-    "(Black) Marshall.D.Teach - Starter Deck 27",
-  );
+  const first = (await tile.getAttribute("data-deck-id"))!;
+
+  await picker
+    .locator(`[data-builds-deck="p1"][data-leader="${spandam}"]`)
+    .click();
+  const builds = picker.locator("#p1-deck-builds");
+  await expect(builds).toBeVisible();
+  await expect(picker.locator(".deck-picker-shelves")).toBeHidden();
+  // The first build is the tile's, and is pressed; the list shows no rate.
+  const options = builds.locator("[data-build-option]");
+  await expect(options.first()).toHaveAttribute("data-build-option", first);
+  await expect(options.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(options.first()).toBeFocused();
+  await expect(builds).not.toContainText("%");
+
+  const other = options.nth(1);
+  const otherId = (await other.getAttribute("data-build-option"))!;
+  await other.click();
+  await expect(other).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    builds.locator(".deck-build-group.differs .deck-build-card"),
+  ).not.toHaveCount(0);
+
+  // Back returns to the grid; the tile still deals the first build.
+  await builds.locator("[data-builds-back]").click();
+  await expect(builds).toBeHidden();
+  await tile.click();
+  await expect(picker).toBeHidden();
+  await expect(page.locator("#p1-deck")).toHaveValue(first);
+
+  await page.locator('[data-open-picker="p1"]').click();
+  await showBuild(page, "p1", spandam, otherId);
+  await builds.locator("[data-play-build]").click();
+  await expect(picker).toBeHidden();
+  await expect(page.locator("#p1-deck")).toHaveValue(otherId);
+
+  // The pick survives a reload, and the match deals it.
+  await page.reload();
+  await enterSetup(page);
+  await expect(page.locator("#p1-deck")).toHaveValue(otherId);
+  await openMatchupConfig(page);
+  await page.locator("#starting-player").selectOption("p1");
+  await page.locator("#seed").fill(seed);
+  await closeMatchupConfig(page);
+  await page.getByRole("button", { name: /Start match/ }).click();
+  await expect(page.locator(".decision-modal")).toBeVisible();
+  await expect(page.locator(".self-board")).toContainText(spandam);
 });
 
 test("exports the match trace, the single save artifact", async ({ page }) => {
@@ -777,11 +835,7 @@ test("mat colors follow deck leaders without a manual picker", async ({
     "yellow",
   );
 
-  await pickDeck(
-    page,
-    "p1",
-    "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
-  );
+  await pickLeader(page, "p1", "OP16-022");
 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "green");
   await expect(page.locator("html")).toHaveAttribute(
@@ -810,15 +864,8 @@ test("deck editor validates, exports, and starts a custom deck @art", async ({
   page,
 }) => {
   await openSetup(page);
-  // A preset's own pencil, not the empty slot: this test needs a full list, and
-  // opening a preset is also how one is read.
-  await page.locator('[data-open-picker="p1"]').click();
-  await openShelfOf(page, "p1", "(Red) Monkey.D.Luffy - Starter Deck 31");
-  await page
-    .locator(
-      '#p1-deck-picker [data-edit-deck="p1"][data-deck-id="(Red) Monkey.D.Luffy - Starter Deck 31"]',
-    )
-    .click();
+  // A copy of a shipped list, not the empty slot: this test needs a full list.
+  await editBuild(page, "p1", "ST21-001");
 
   await expect(
     page.getByRole("heading", { name: "Deck editor" }),
@@ -968,7 +1015,6 @@ test("saving an edited deck under a new name keeps both, and a taken name warns 
     page.locator(`#p1-deck-picker [data-pick-deck][data-deck-id="${deckId}"]`);
   const editSaved = async (deckId: string) => {
     await page.locator('[data-open-picker="p1"]').click();
-    await openShelfOf(page, "p1", deckId);
     await page
       .locator(
         `#p1-deck-picker [data-edit-deck="p1"][data-deck-id="${deckId}"]`,
@@ -979,7 +1025,10 @@ test("saving an edited deck under a new name keeps both, and a taken name warns 
     ).toBeVisible();
   };
 
-  await editSaved("(Red) Monkey.D.Luffy - Starter Deck 31");
+  await editBuild(page, "p1", "ST21-001");
+  await expect(
+    page.getByRole("heading", { name: "Deck editor" }),
+  ).toBeVisible();
   await saveAs("Red Rush");
   await expect(page.locator("#p1-deck")).toHaveValue("CUSTOM-1");
 
@@ -1076,13 +1125,7 @@ test("deck editor filters narrow the pool and survive their own re-render", asyn
 }) => {
   await openSetup(page);
   // A preset, so there is a pool to search through.
-  await page.locator('[data-open-picker="p1"]').click();
-  await openShelfOf(page, "p1", "(Red) Monkey.D.Luffy - Starter Deck 31");
-  await page
-    .locator(
-      '#p1-deck-picker [data-edit-deck="p1"][data-deck-id="(Red) Monkey.D.Luffy - Starter Deck 31"]',
-    )
-    .click();
+  await editBuild(page, "p1", "ST21-001");
   await expect(
     page.getByRole("heading", { name: "Deck editor" }),
   ).toBeVisible();
@@ -2777,15 +2820,15 @@ test("simulating from the lobby opens on the lobby's decks, with nothing shown y
   page,
 }) => {
   await openSetup(page);
-  await pickDeck(page, "p1", "(Purple) Charlotte Katakuri - Starter Deck 34");
+  await pickLeader(page, "p1", "OP11-062");
   await simulateFromTheLobby(page, 100);
 
   await expect(
     page.getByRole("heading", { name: "Simulate matchup" }),
   ).toBeVisible();
   await expect(page.locator(".matchup-side .deck-leader b")).toHaveText([
-    "(Purple) Charlotte Katakuri - Starter Deck 34",
-    "(Yellow) Eustass Kid - Starter Deck 36",
+    /Charlotte Katakuri/,
+    /Eustass"Captain"Kid/,
   ]);
   await expect(
     page.locator(".matchup-side .deck-select-leader-card.has-art"),
@@ -2804,8 +2847,8 @@ test("the lobby's AI-vs-AI choice plays the games it was asked for, then shows t
 }) => {
   test.setTimeout(120_000);
   await openSetup(page);
-  await pickDeck(page, "p1", "(Purple) Enel - Official Feature Deck");
-  await pickDeck(page, "p2", "(Blue/Yellow) Nami - Official Feature Deck");
+  await pickLeader(page, "p1", "OP15-058");
+  await pickLeader(page, "p2", "OP11-041");
   await simulateFromTheLobby(page, 100);
   // Only the bar while it runs: a result drawn after one turn order would
   // change once the other came in.

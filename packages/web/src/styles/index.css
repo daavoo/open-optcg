@@ -26,7 +26,8 @@
      a deck colour, a mat wash ................ mat-skins.css
      swapping a drawn surface for artwork ..... art-anchors.css
      a menu screen ............................ lobby, home, matchup-form,
-                                                dialogs, buttons, deck-editor
+                                                dialogs, buttons, deck-editor,
+                                                deck-builds (the picker's builds)
      the in-match board ....................... table, cards, zones, shell
      drawers, trays, action lists ............. command-surfaces.css
      modals, banners, toasts, end-of-match .... overlays.css
@@ -47,6 +48,7 @@
 @import "./dialogs.css";
 @import "./buttons.css";
 @import "./deck-editor.css";
+@import "./deck-builds.css";
 
 /* The match itself. */
 @import "./shell.css";

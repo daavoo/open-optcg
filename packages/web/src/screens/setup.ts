@@ -12,10 +12,12 @@ import {
 } from "../controller.js";
 import type { SavedDeck } from "../deck-labels.js";
 import {
-  bindDeckPickerShelves,
+  bindDeckPickerFilter,
   deckChoiceButton,
   deckPickerDialog,
+  playsLeader,
 } from "../deck-select.js";
+import { bindDeckBuilds, renderDeckBuilds } from "../deck-builds-view.js";
 import { bindAppDialogDismissal, toggleAppDialog } from "../dialogs.js";
 import { hydrateIcons, icon } from "../icons.js";
 import { valueOf } from "../dom.js";
@@ -265,15 +267,7 @@ function renderStartCell(simulating: boolean): string {
 }
 
 function renderOwnPicker(ctx: SetupContext): string {
-  return deckPickerDialog(
-    ctx.savedDecks,
-    "p1",
-    "Your deck",
-    ctx.setupDecks.p1,
-    {
-      offerBuilder: true,
-    },
-  );
+  return deckPickerDialog(ctx.savedDecks, "p1", "Your deck", ctx.setupDecks.p1);
 }
 
 /** The opponent's picker, re-rendered on its own when a deck goes away. */
@@ -283,9 +277,6 @@ function renderOpponentPicker(ctx: SetupContext): string {
     "p2",
     "Opponent deck",
     ctx.setupDecks.p2,
-    {
-      offerBuilder: true,
-    },
   );
 }
 
@@ -339,11 +330,70 @@ function setDeck(ctx: SetupContext, seat: PlayerId, deckId: string): void {
   document
     .querySelectorAll<HTMLElement>(`#${seat}-deck-picker [data-pick-deck]`)
     .forEach((tile) => {
-      const picked = tile.dataset.deckId === deckId;
+      // A Leader's tile stands for every list of that Leader, so it stays
+      // marked whichever of its builds the seat plays.
+      const leader = tile.dataset.leader;
+      const picked = leader
+        ? playsLeader(deckId, leader)
+        : tile.dataset.deckId === deckId;
       tile.classList.toggle("picked", picked);
       tile.setAttribute("aria-pressed", String(picked));
     });
   ctx.applyTheme();
+}
+
+/**
+ * Swap a picker between its shelves and the builds view for one Leader.
+ * Opening it renders the view fresh, on the list the seat plays when that is
+ * one of the Leader's, else on the Leader's first build.
+ */
+function showBuilds(
+  ctx: SetupContext,
+  seat: PlayerId,
+  leader: string | null,
+): void {
+  const picker = document.querySelector(`#${seat}-deck-picker`);
+  const view = picker?.querySelector<HTMLElement>(`#${seat}-deck-builds`);
+  const shelves = picker?.querySelector<HTMLElement>(".deck-picker-shelves");
+  if (!picker || !view || !shelves) return;
+  picker
+    .querySelector(".deck-picker")
+    ?.classList.toggle("showing-builds", leader !== null);
+  if (leader === null) {
+    const from = view.dataset.from;
+    view.hidden = true;
+    view.innerHTML = "";
+    shelves.hidden = false;
+    if (from) {
+      picker
+        .querySelector<HTMLElement>(
+          `[data-builds-deck][data-leader="${CSS.escape(from)}"]`,
+        )
+        ?.focus();
+    }
+    return;
+  }
+  view.innerHTML = renderDeckBuilds(leader, ctx.setupDecks[seat]);
+  view.dataset.from = leader;
+  view.hidden = false;
+  shelves.hidden = true;
+  hydrateIcons();
+  bindDeckBuilds(view, leader, {
+    play(buildId) {
+      setDeck(ctx, seat, buildId);
+      toggleAppDialog(`${seat}-deck-picker`, false);
+      showBuilds(ctx, seat, null);
+    },
+    edit(buildId) {
+      ctx.editDeck(seat, buildId);
+    },
+    back() {
+      showBuilds(ctx, seat, null);
+    },
+  });
+  view
+    .querySelector<HTMLElement>('[data-build-option][aria-pressed="true"]')
+    ?.focus();
 }
 
 /**
@@ -368,28 +418,35 @@ function bindDeckChoice(ctx: SetupContext, seat: PlayerId): void {
   document
     .querySelector(`[data-open-picker="${seat}"]`)
     ?.addEventListener("click", () => {
+      showBuilds(ctx, seat, null);
       toggleAppDialog(`${seat}-deck-picker`, true);
     });
 }
 
 /**
- * Wire one seat's picker: the shelf tabs and their filters, a tile sets the
- * deck and closes, the builder tile hands over to the deck editor.
+ * Wire one seat's picker: the filter, a tile sets the deck and closes, a
+ * Leader's icon opens its builds, the builder tile hands over to the deck
+ * editor.
  */
 function bindPicker(ctx: SetupContext, seat: PlayerId): void {
   const picker = document.querySelector(`#${seat}-deck-picker`);
   if (!picker) return;
-  bindDeckPickerShelves(picker);
+  bindDeckPickerFilter(picker);
   picker.querySelectorAll<HTMLElement>("[data-pick-deck]").forEach((tile) => {
     tile.addEventListener("click", () => {
       setDeck(ctx, seat, tile.dataset.deckId ?? ctx.setupDecks[seat]);
       toggleAppDialog(`${seat}-deck-picker`, false);
     });
   });
+  picker.querySelectorAll<HTMLElement>("[data-builds-deck]").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      showBuilds(ctx, seat, pill.dataset.leader ?? null);
+    });
+  });
   picker.querySelectorAll<HTMLElement>("[data-edit-deck]").forEach((tile) => {
     tile.addEventListener("click", () => {
-      // A tile's pencil opens that deck; the builder tile carries no deck id
-      // and so opens an empty editor.
+      // A saved deck's gear opens that deck; the builder tile carries no deck
+      // id and so opens an empty editor.
       ctx.editDeck(tile.dataset.editDeck as PlayerId, tile.dataset.deckId);
     });
   });

@@ -27,7 +27,7 @@ import { escapeHtml } from "../card-text.js";
 import { icon } from "../icons.js";
 import { downloadText, valueOf } from "../dom.js";
 import { deckLabel, renderDeckLeaderPreview } from "../deck-select.js";
-import { SELECTABLE_DECK_IDS, deckManifests } from "@one-piece-sim/decks";
+import { SELECTABLE_DECK_IDS, findDeckManifest } from "@one-piece-sim/decks";
 
 /** The deck editor's state, reset each time it's opened. */
 export interface EditorState {
@@ -464,7 +464,7 @@ function renderBaseDeckTiles(ctx: EditorContext): string {
 /** Load a copy of a deck into the editor. A copy, not the deck itself: the
     saved deck stays as it was, and saving this one names a new deck. */
 function startFromBase(state: EditorState, ctx: EditorContext, deckId: string) {
-  const manifest = ctx.savedDecks[deckId]?.deck ?? deckManifests[deckId];
+  const manifest = ctx.savedDecks[deckId]?.deck ?? findDeckManifest(deckId);
   if (!manifest) return;
   state.deck = {
     leader: manifest.leader,

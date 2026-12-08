@@ -1,5 +1,5 @@
 import {
-  deckManifests,
+  findDeckManifest,
   SEALED_LEADER,
   type DeckManifest,
 } from "@one-piece-sim/decks";
@@ -35,5 +35,5 @@ export function rulesSeatLeader(
   // Gloriosa) on, and the one this repo's sealed tooling
   // (`sealed-heuristic-ab.ts`, `sealed-analysis.ts`) benchmarks against.
   if (deckId.startsWith("SEALED-")) return SEALED_LEADER;
-  return (manifest ?? deckManifests[deckId])?.leader ?? null;
+  return (manifest ?? findDeckManifest(deckId))?.leader ?? null;
 }

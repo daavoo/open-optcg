@@ -129,11 +129,12 @@ describe("setup screen render", () => {
     expect(html.match(/deck-tile-builder/g)).toHaveLength(2);
     expect(html).toContain('data-edit-deck="p1"');
     expect(html).toContain("Build and save your own deck");
-    // Every finished deck can be opened in the editor from its own tile: to
-    // read a preset, and to build from it.
-    expect(html).toContain(
+    // A shipped Leader opens its builds instead of the editor; a copy of one
+    // is opened from there.
+    expect(html).not.toContain(
       'data-edit-deck="p1" data-deck-id="(Red) Monkey.D.Luffy - Starter Deck 31"',
     );
+    expect(html).toContain('data-builds-deck="p1" data-leader="ST21-001"');
     const picker = html.slice(html.indexOf('id="p1-deck-picker"'));
     expect(picker.indexOf("deck-tile-builder")).toBeLessThan(
       picker.indexOf("data-pick-deck"),
