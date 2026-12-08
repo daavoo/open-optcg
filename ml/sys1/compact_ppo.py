@@ -156,17 +156,19 @@ class Rivals:
         self.games: dict[str, int] = {}
 
     def advance(self, iteration: int) -> None:
-        """The versions iteration `iteration` plays: every rival's up to round `iteration - 1`."""
-        if iteration < 2:
-            return
+        """The versions iteration `iteration` plays: every rival's up to round
+        `iteration - 1`, read from disk, so a run resumed between rounds plays
+        the pool it would have."""
         for name in self.names:
-            path = self.root / name / f"iter-{iteration - 1:04d}"
-            while not (path / "done").exists():
-                if (self.root / name / "FAILED").exists():
-                    raise SystemExit(f"rival {name} failed")
-                time.sleep(10)
-            base, *rounds = self.pool[name]
-            self.pool[name] = [base, *rounds[-self.keep:], (path.name, CompactPolicy(path))]
+            paths = [self.root / name / f"iter-{k:04d}" for k in range(max(iteration - 1 - self.keep, 1), iteration)]
+            for path in paths:
+                while not (path / "done").exists():
+                    if (self.root / name / "FAILED").exists():
+                        raise SystemExit(f"rival {name} failed")
+                    time.sleep(10)
+            loaded = {version: policy for version, policy in self.pool[name]}
+            self.pool[name] = [self.pool[name][0]] + [
+                (path.name, loaded.get(path.name) or CompactPolicy(path)) for path in paths]
 
     def pick(self, deck: str) -> tuple[str, object] | None:
         name = self.of.get(deck)
@@ -1003,6 +1005,11 @@ def main() -> None:
     )
     parser.add_argument("--rival", help="this run's name under --rivals")
     parser.add_argument(
+        "--pause-after", type=int, default=None, metavar="K",
+        help="stop after iteration K, resumable, without changing the schedules --iterations sets: rivals too "
+             "many to hold in memory at once take their rounds in turn",
+    )
+    parser.add_argument(
         "--overlap", action="store_true",
         help="keep playing the next iteration's games, with the weights from before the update, while the update "
              "trains; every decision is then a version older when trained on, so pair it with --max-staleness 2",
@@ -1498,7 +1505,7 @@ def main() -> None:
                     break
             if stop["asked"] or iteration % args.resume_every == 0:
                 save_resume(iteration)
-            if stop["asked"] and iteration < args.iterations:
+            if (stop["asked"] or iteration == args.pause_after) and iteration < args.iterations:
                 print(f"stopped after iteration {iteration}/{args.iterations}; run the same command again to resume",
                       flush=True)
                 return
