@@ -651,6 +651,67 @@ describe("FAQ OP-09: Black", () => {
     expect(options).not.toContain("beckman");
   });
 
+  it("OP09-081: a Character played by an effect has its [On Play] negated too", () => {
+    // OP10-082 Kuzan plays ST27-004 Sanjuan.Wolf from the trash. Wolf's
+    // "[On Play] Trash 1 card from your hand" is an [On Play] effect however
+    // the card got onto the field, so under Teach it does nothing.
+    const game = table("faq-op09-081-effect-play")
+      .withLeader("p1", BLACKBEARD_LEADER)
+      .withBoard("p1", [character("kuzan", "OP10-082")])
+      .withTrash("p1", [instance("wolf", "ST27-004")])
+      .withHand("p1", [
+        instance("keep-1", "FIX-001"),
+        instance("keep-2", "FIX-001"),
+      ])
+      .withDeckTop("p1", [instance("draw", "FIX-001")])
+      .build();
+
+    game.play({ type: "activate-main", sourceInstanceId: "kuzan" });
+    game.play({ type: "resolve-effect", optionId: "wolf" });
+    settle(game);
+
+    expect(onBoard(game, "p1", "wolf")).toBeDefined();
+    expect(game.state.pendingEffect).toBeNull();
+    expect(ids(game.state.players.p1.hand).sort()).toEqual([
+      "draw",
+      "keep-1",
+      "keep-2",
+    ]);
+  });
+
+  it("OP09-081#3: the opponent's Character played by an effect has its [On Play] negated", () => {
+    // p2's OP10-082 Kuzan plays ST27-004 Sanjuan.Wolf during the turn p1's
+    // Teach negated p2's [On Play]s.
+    const game = table("faq-op09-081-3-effect-play")
+      .withLeader("p1", BLACKBEARD_LEADER)
+      .withLife("p1", copies(2, "FIX-001", "p1-life"))
+      .withHand("p1", [instance("pitch", "FIX-001")])
+      .withBoard("p2", [character("kuzan", "OP10-082")])
+      .withTrash("p2", [instance("wolf", "ST27-004")])
+      .withHand("p2", [
+        instance("keep-1", "FIX-001"),
+        instance("keep-2", "FIX-001"),
+      ])
+      .withDeckTop("p2", copies(3, "FIX-001", "p2-deck"))
+      .build();
+    game.play({ type: "activate-main", optionId: "mechanic-main:p1-leader" });
+    apply(game);
+    game.play({ type: "resolve-effect", optionId: "pitch" });
+    game.pass();
+    settle(game);
+    expect(game.player).toBe("p2");
+    const hand = game.state.players.p2.hand.length;
+
+    game.play({ type: "activate-main", sourceInstanceId: "kuzan" });
+    game.play({ type: "resolve-effect", optionId: "wolf" });
+    settle(game);
+
+    expect(onBoard(game, "p2", "wolf")).toBeDefined();
+    expect(game.state.pendingEffect).toBeNull();
+    // Kuzan's draw, and nothing trashed.
+    expect(game.state.players.p2.hand).toHaveLength(hand + 1);
+  });
+
   it("OP09-084#1: a negate does not take away the [Blocker] Devon granted itself", () => {
     const game = table("faq-op09-084-1")
       .withLeader("p1", BLACKBEARD_LEADER)
