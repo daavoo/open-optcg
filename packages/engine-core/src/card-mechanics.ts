@@ -43,6 +43,7 @@ import {
   STATIC_OWN_DON_CEILING_CARDS,
   departedCardBasePower,
   effectsNegated,
+  onPlayEffectsNegated,
 } from "./static-abilities.js";
 import {
   activateMainPrograms,
@@ -686,7 +687,12 @@ export function getMechanicSignalInvocations(
       continue;
     }
     if (signal.kind === "card-played") {
-      const program = includeOnPlay
+      // A Character played by an effect runs its [On Play] here, so the
+      // side-wide negation the hand-play path reads (OP09-081, its own side
+      // and the opponent's next turn) has to be read here too.
+      const runsOnPlay =
+        includeOnPlay && !onPlayEffectsNegated(state, signal.playerId, db);
+      const program = runsOnPlay
         ? getOnPlayMechanicProgram(signal.card.cardNumber)
         : undefined;
       if (program) {
@@ -695,7 +701,7 @@ export function getMechanicSignalInvocations(
           program,
           onField: true,
         });
-      } else if (includeOnPlay && hasOnPlayHandler(signal.card.cardNumber)) {
+      } else if (runsOnPlay && hasOnPlayHandler(signal.card.cardNumber)) {
         // The other half of the same question. A card's `[On Play]` is either a
         // program or an imperative handler, and which one it is says nothing
         // about whether it should fire -- so the signal names the card and the
