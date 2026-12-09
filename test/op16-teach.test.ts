@@ -172,7 +172,7 @@ describe("OP09-093 Marshall.D.Teach", () => {
     expect(game.state.players.p2.board[0]?.rested).toBe(true);
   });
 
-  it("switches off the opponent's Leader for the turn and a Character for longer", () => {
+  it("switches off the opponent's Leader for the turn and two Characters for longer", () => {
     // A mirror table, because a negated Leader has to be *observable*: OP16-080's
     // own `[Opponent's Turn]` aura raises its Characters' cost by 1, and that
     // number going back down is the negation.
@@ -182,6 +182,7 @@ describe("OP09-093 Marshall.D.Teach", () => {
       .withBoard("p2", [
         character("threat", "OP16-104"),
         character("spare", "OP16-110"),
+        character("third", "OP09-086"),
       ])
       .build();
 
@@ -190,14 +191,20 @@ describe("OP09-093 Marshall.D.Teach", () => {
 
     game.play({ type: "play-card", cardNumber: "OP09-093" });
     game.play({ type: "activate-main", sourceCardNumber: "OP09-093" });
+    // The Leader, then the Character sentence's two halves -- one pick each.
+    expect(effectOptions(game.state)).toEqual(["p2-leader", "done"]);
     game.play({ type: "resolve-effect", optionId: "p2-leader" });
     game.play({ type: "resolve-effect", optionId: "threat" });
+    game.play({ type: "resolve-effect", optionId: "spare" });
 
     expect(leaderEffectsNegated(game.state, "p2")).toBe(true);
     expect(effectiveCost(game.state, "p2", threat)).toBe(4);
     // The Character half carries the sentence's own duration, so it outlasts
-    // the Leader half by a turn: it cannot attack on their next turn either.
+    // the Leader half by a turn: neither can attack on their next turn either.
     expect(game.state.players.p2.board[0]?.cannotAttackUntilTurn).toBe(
+      game.state.turn + 1,
+    );
+    expect(game.state.players.p2.board[1]?.cannotAttackUntilTurn).toBe(
       game.state.turn + 1,
     );
     // A negated Character keeps nothing of its own text.
@@ -206,7 +213,40 @@ describe("OP09-093 Marshall.D.Teach", () => {
     expect(leaderEffectsNegated(game.state, "p2")).toBe(false);
   });
 
-  it("takes neither target when both are declined", () => {
+  it("offers a Character that is still switched off, so the second `[On Play]` can name one", () => {
+    // OP16-116 Zehahahahaha! puts this down and its `[Activate: Main]` runs on
+    // the turn it arrives; the same Event also plays a second copy on the same
+    // turn, and the first copy's negation still has the opponent's next turn to
+    // run. The second copy names the same body again -- switching off a card
+    // that is already off is still the printed clause, and refusing it left the
+    // second activation no Character to pick.
+    const game = piloting("op09-093-second-copy")
+      .withLeader("p2", "OP16-080")
+      .withHand("p1", [instance("first-teach", "OP09-093")])
+      .withBoard("p1", [
+        character("second-teach", "OP09-093", { playedTurn: 11 }),
+      ])
+      .withBoard("p2", [character("threat", "OP16-104")])
+      .build();
+
+    game.play({ type: "play-card", cardNumber: "OP09-093" });
+    game.play({ type: "activate-main", sourceCardNumber: "OP09-093" });
+    game.play({ type: "resolve-effect", optionId: "p2-leader" });
+    game.play({ type: "resolve-effect", optionId: "threat" });
+    game.play({ type: "resolve-effect", optionId: "done" });
+    expect(
+      game.state.negatedEffects?.map((entry) => entry.instanceId),
+    ).toContain("threat");
+
+    // The second copy is the turn's own play, so its activation is still legal
+    // and still has the same single Character to offer.
+    game.play({ type: "activate-main", sourceCardNumber: "OP09-093" });
+    expect(effectOptions(game.state)).toEqual(["p2-leader", "done"]);
+    game.play({ type: "resolve-effect", optionId: "done" });
+    expect(effectOptions(game.state)).toEqual(["threat", "done"]);
+  });
+
+  it("takes no target when every step is declined", () => {
     const game = piloting("op09-093-decline")
       .withHand("p1", [instance("teach", "OP09-093")])
       .withBoard("p2", [character("threat", "OP16-104")])
@@ -216,13 +256,13 @@ describe("OP09-093 Marshall.D.Teach", () => {
     game.play({ type: "activate-main", sourceCardNumber: "OP09-093" });
     game.play({ type: "resolve-effect", optionId: "done" });
     game.play({ type: "resolve-effect", optionId: "done" });
+    game.play({ type: "resolve-effect", optionId: "done" });
 
     expect(leaderEffectsNegated(game.state, "p2")).toBe(false);
     expect(
       game.state.players.p2.board[0]?.cannotAttackUntilTurn,
     ).toBeUndefined();
   });
-
   it("is not offered at all on a turn it was not played, or under the wrong Leader", () => {
     const later = piloting("op09-093-stale")
       .withBoard("p1", [character("teach", "OP09-093", { playedTurn: 1 })])

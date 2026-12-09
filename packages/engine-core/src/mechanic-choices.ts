@@ -18,6 +18,7 @@ import type {
 import { replacementRegistry } from "./replacement-eligibility.js";
 import { currentPowerOfBoardCard, selectCards } from "./mechanic-conditions.js";
 import {
+  choiceCandidates,
   continueExecution,
   effectPlayableCandidates,
   faceDownOption,
@@ -209,18 +210,22 @@ export function getMechanicChoiceOptions(
     }
     return counts;
   }
-  const eligible = effectPlayableCandidates(
+  const eligible = choiceCandidates(
     state,
-    selectCards(
+    pending,
+    effectPlayableCandidates(
       state,
-      pending.execution.context,
-      pending.selector,
-      pending.execution.bindings,
+      selectCards(
+        state,
+        pending.execution.context,
+        pending.selector,
+        pending.execution.bindings,
+        db,
+      ),
+      pending.effect,
+      pending.bind,
       db,
     ),
-    pending.effect,
-    pending.bind,
-    db,
   );
   let options = eligible
     .map((card) => card.instanceId)

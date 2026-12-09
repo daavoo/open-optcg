@@ -1215,6 +1215,20 @@ export type MechanicEffect =
        * includes 0, so stopping stays on offer.
        */
       exhaustive?: boolean;
+      /**
+       * Offer only cards that are not already carrying what this choice applies.
+       *
+       * `"negated"` says the clause negates its target, so a card whose effect
+       * is already negated has nothing left for it to switch off. That is the
+       * usual reading, and the default; a clause that negates for longer than
+       * the negation it finds needs the card to stay on offer and says so by
+       * leaving this out.
+       *
+       * Only a negation the choice applies unconditionally counts -- the
+       * effect itself, or a `sequence` opening with it. Negation behind an
+       * `if`, a branch or an `optional` is not a claim about every answer.
+       */
+      already?: "negated";
       effect: MechanicEffect;
     }
   | {
@@ -2527,13 +2541,18 @@ export type MechanicPendingChoice =
       selected: string[];
       /** Set only when someone other than the source player answers. */
       chooserPlayerId?: PlayerId;
-      /** Carried over from `choose`. See its doc comment. */
+      /**
+       * Carried over from `choose`. See its doc comment; `choiceCandidates`
+       * is what reads `already`.
+       */
       maxTotalCost?: number;
       maxTotalPower?: number;
       distinctNames?: boolean;
       exhaustive?: boolean;
+      already?: "negated";
       effect: MechanicEffect;
     }
+
   /**
    * The `order-to-bottom` node's single choice: the whole placement order, as
    * a permutation of `instanceIds`' positions.

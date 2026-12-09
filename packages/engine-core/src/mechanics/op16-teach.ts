@@ -6,7 +6,11 @@
  * Jesus Burgess prints only untimed text and so has no program here at all --
  * both halves of its line are static layers in `static-abilities.ts`.
  */
-import { SOURCE_BINDING, type MechanicProgram } from "../mechanics.js";
+import {
+  SOURCE_BINDING,
+  type MechanicEffect,
+  type MechanicProgram,
+} from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { lookAndAdd, lookAndAddOrTrash, payFromHand } from "./shared.js";
 
@@ -26,6 +30,36 @@ const myEraBegins: MechanicProgram = lookAndAddOrTrash(3, "op09-my-era", {
   type: "Blackbeard Pirates",
   excludeName: "My Era...Begins!!",
 });
+
+/**
+ * One half of OP09-093's Character sentence: switch the body off, and stop it
+ * attacking while it is off.
+ *
+ * `expiresAfterTurns: 1` is the sentence's own window, the end of the
+ * opponent's next turn; the Leader's negation is the half that says "during
+ * this turn". The two travel together because the attack ban is part of the
+ * same sentence: a Character that is only switched off can still swing.
+ *
+ * `already: "negated"` is left off, which is the one place in the pool that
+ * does: the negation outlives the Leader's own turn, and the same Teach comes
+ * back that turn through OP16-116 Zehahahahaha! and is activated again on the
+ * same turn's second copy. Refusing a body that is still switched off would
+ * leave the second activation with one Character to name and a board of them.
+ */
+function switchOffCharacter(bind: string): MechanicEffect {
+  return {
+    kind: "sequence",
+    effects: [
+      { kind: "negate", binding: bind, expiresAfterTurns: 1 },
+      {
+        kind: "restrict",
+        binding: bind,
+        restriction: "cannot-attack",
+        expiresAfterTurns: 1,
+      },
+    ],
+  };
+}
 
 export const op16TeachMechanics: SetMechanics = {
   activateMain: [
@@ -50,8 +84,11 @@ export const op16TeachMechanics: SetMechanics = {
       //    end of the opponent's next turn, which is `expiresAfterTurns: 1`; the
       //    Leader negation says "during this turn" and so is 0.
       //
-      // Both targets are "up to 1", so both are `min: 0` -- a board with nothing
-      // worth switching off still gets the Leader half.
+      // Three targets, all "up to 1" and so all `min: 0`: the Leader, and the
+      // two Characters the sentence names. The Leader goes first because its
+      // negation is the one that ends with this turn: a player who takes the
+      // Leader and then nothing has still had the half of the clause that
+      // costs the opponent their swing-back turn.
       "OP09-093",
       {
         oncePerTurn: true,
@@ -98,22 +135,19 @@ export const op16TeachMechanics: SetMechanics = {
                   bind: "op09-teach-character",
                   min: 0,
                   max: 1,
-                  effect: {
-                    kind: "sequence",
-                    effects: [
-                      {
-                        kind: "negate",
-                        binding: "op09-teach-character",
-                        expiresAfterTurns: 1,
-                      },
-                      {
-                        kind: "restrict",
-                        binding: "op09-teach-character",
-                        restriction: "cannot-attack",
-                        expiresAfterTurns: 1,
-                      },
-                    ],
+                  effect: switchOffCharacter("op09-teach-character"),
+                },
+                {
+                  kind: "choose",
+                  selector: {
+                    player: "opponent",
+                    zone: "board",
+                    category: "character",
                   },
+                  bind: "op09-teach-second-character",
+                  min: 0,
+                  max: 1,
+                  effect: switchOffCharacter("op09-teach-second-character"),
                 },
               ],
             },

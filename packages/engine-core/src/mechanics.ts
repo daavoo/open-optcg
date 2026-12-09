@@ -36,6 +36,7 @@ import { knockOut } from "./removal.js";
 import {
   charactersArriveRested,
   effectPlayBarred,
+  effectsNegated,
   faceUpLifeBanksToDeck,
   trashPlayGrantsRush,
   isRemovalImmune,
@@ -447,6 +448,33 @@ export function effectPlayableCandidates<T extends CardInstance>(
   return candidates.filter(
     (card) => !effectPlayBarredFromHand(state, card.instanceId, db),
   );
+}
+
+/**
+ * The candidates a `choose` may actually offer.
+ *
+ * A negated card keeps no effect of its own, and the negation can outlast the
+ * window its source acts in: OP09-093 Marshall.D.Teach switches an opponent's
+ * Character off until the end of their *next* turn, and the same body comes
+ * back that turn through OP16-116 Zehahahahaha! -- played with the others, it
+ * has to be able to switch off a second Character. `already: "negated"` is the
+ * clause saying it wants one that is still running its own text, which is
+ * every other negation in the pool: a card that is already off has nothing
+ * left for a second clause to switch off, and offering it spends the pick on
+ * nothing the player can see.
+ *
+ * Read off the flag and nothing else. The same helper serves the suspended
+ * `cards` choice, which is a different kind of node and is not assignable to
+ * `choose`; the flag is carried over onto both so the two agree, and the module
+ * that sets it is the one that knows its effect negates.
+ */
+export function choiceCandidates<T extends { instanceId: string }>(
+  state: GameState,
+  effect: { already?: "negated" },
+  candidates: T[],
+): T[] {
+  if (effect.already !== "negated") return candidates;
+  return candidates.filter((card) => !effectsNegated(state, card.instanceId));
 }
 
 function effectPlayBarredFromHand(
@@ -871,18 +899,22 @@ export function continueExecution(
       continue;
     }
     if (effect.kind === "choose") {
-      const eligible = effectPlayableCandidates(
+      const eligible = choiceCandidates(
         state,
-        selectCards(
+        effect,
+        effectPlayableCandidates(
           state,
-          execution.context,
-          effect.selector,
-          execution.bindings,
+          selectCards(
+            state,
+            execution.context,
+            effect.selector,
+            execution.bindings,
+            db,
+          ),
+          effect.effect,
+          effect.bind,
           db,
         ),
-        effect.effect,
-        effect.bind,
-        db,
       );
       if (eligible.length < effect.min) continue;
       if (
