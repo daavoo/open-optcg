@@ -59,7 +59,7 @@ jobs:
       # generated card files and sealed expansions list; restore-keys lets a
       # new set start from the previous run's cache instead of re-fetching all
       # 2,000+ images.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             hosted-assets/art
