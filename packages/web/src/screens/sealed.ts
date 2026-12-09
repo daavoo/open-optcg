@@ -60,7 +60,6 @@ import {
   yourTable,
   BYE,
   SWISS_BOTS,
-  SWISS_BOT_OPTIONS,
   YOU,
   type SwissEvent,
   type SwissTable,
@@ -126,25 +125,9 @@ export interface SealedContext {
   rerender(): void;
   goHome(): void;
   /**
-   * The pre-release page's set (`prerelease.ts`): the lobby opens that set's
-   * packs and offers no other.
-   */
-  lockedExpansion?: string | null;
-  /**
    * Plays AI-against-AI tables off the main thread, resolving each table's
    * winning seat (null at the action ceiling); see `swiss-tables.ts`.
    */
-  /**
-   * The resume offer (see `renderResumeOffer` in home.ts): a match this page's
-   * last load interrupted, as the modal to print and the call that binds it.
-   * The pre-release lobby is a page's *only* screen, so the offer has to be
-   * made here; the ordinary app reaches this lobby from the 1v1 lobby, which
-   * already prints its own. Optional because a caller may have none to make.
-   */
-  resumeOffer?: {
-    render(): string;
-    bind(): void;
-  };
   playTables(
     tables: readonly HeadlessTable[],
     seedPrefix: string,
@@ -177,13 +160,9 @@ export function emptyState(): SealedState {
  * hosted build does (`artBesidePage` in `tools/build-web.ts`), so there is no
  * page-weight reason left to show a reader less than the app has.
  */
-function currentExpansion(
-  state: SealedState,
-  locked?: string | null,
-): SealedExpansion {
-  const code = locked ?? state.expansion;
+function currentExpansion(state: SealedState): SealedExpansion {
   return (
-    SEALED_EXPANSIONS.find((expansion) => expansion.code === code) ??
+    SEALED_EXPANSIONS.find((expansion) => expansion.code === state.expansion) ??
     SEALED_EXPANSIONS.at(-1)!
   );
 }
@@ -232,17 +211,7 @@ function tags(expansion: SealedExpansion, latest: boolean): string {
  * it: the screen chooses one opaque thing before a single primary action, so
  * the choice and the control that changes it are the same surface.
  */
-function boosterChoice(expansion: SealedExpansion, locked: boolean): string {
-  if (locked)
-    return `<div class="booster-choice">
-    <span class="booster-choice-head">
-      <strong>${escapeHtml(expansion.productCode)} pre-release</strong>
-    </span>
-    <span class="booster-choice-body">
-      ${packImage(expansion)}
-      <span class="booster-choice-swap">${SEALED_PACK_COUNT} packs, a ${SEALED_DECK_SIZE}-card deck, the rainbow Luffy leads it</span>
-    </span>
-  </div>`;
+function boosterChoice(expansion: SealedExpansion): string {
   return `<button class="booster-choice" type="button" data-open-booster-picker aria-haspopup="dialog">
     <span class="booster-choice-head">
       <strong>${escapeHtml(expansion.title)}</strong>
@@ -296,42 +265,9 @@ function formatChoice(format: SealedFormat): string {
   </fieldset>`;
 }
 
-/**
- * The pre-release page's lobby: the pack on the table and a button per field
- * size.
- */
-function renderPrereleaseLobby(
-  expansion: SealedExpansion,
-  ctx: SealedContext,
-): string {
-  const buttons = SWISS_BOT_OPTIONS.map(
-    (bots) =>
-      `<button class="prerelease-rounds" type="button" data-swiss-bots="${bots}"><strong>${bots}</strong><span>${bots === 1 ? "bot" : "bots"}</span></button>`,
-  ).join("");
-  return `<main class="setup-shell sealed-shell prerelease-lobby">
-    <header class="setup-topbar">
-      <button class="brand-home" type="button" id="sealed-home">
-        <svg class="brand-mark small"><use href="#brand-hex" /></svg>
-        <span class="setup-wordmark">Open OPTCG</span>
-        <span class="sr-only">Home</span>
-      </button>
-    </header>
-    <section class="prerelease-stage">
-      ${packImage(expansion)}
-      <h1>${escapeHtml(expansion.productCode)} pre-release</h1>
-      <p>Open ${SEALED_PACK_COUNT} packs and build ${SEALED_DECK_SIZE} cards. Play Swiss format against AI opponents.</p>
-      <div class="prerelease-round-buttons" role="group" aria-label="AI opponents">${buttons}</div>
-    </section>
-    ${ctx.resumeOffer?.render() ?? ""}
-    ${footer.render()}
-  </main>`;
-}
-
 export function renderLobby(state: SealedState, ctx: SealedContext): string {
-  const locked = Boolean(ctx.lockedExpansion);
-  const expansion = currentExpansion(state, ctx.lockedExpansion);
+  const expansion = currentExpansion(state);
   state.expansion = expansion.code;
-  if (locked) return renderPrereleaseLobby(expansion, ctx);
   return `<main class="setup-shell sealed-shell">
     <header class="setup-topbar">
       <button class="brand-home" type="button" id="sealed-home">
@@ -341,7 +277,7 @@ export function renderLobby(state: SealedState, ctx: SealedContext): string {
       </button>
     </header>
     <form class="menu-card setup-form" id="sealed-form">
-      ${boosterChoice(expansion, locked)}
+      ${boosterChoice(expansion)}
       ${formatChoice(state.format)}
       <button class="primary wide" type="submit">${icon("sparkles", "Open packs")}Open ${SEALED_PACK_COUNT} packs</button>
       <button class="text-button wide" type="button" id="sealed-import">${icon("file-up", "Import a deck")}Import a ${SEALED_DECK_SIZE}-card list instead</button>
@@ -368,18 +304,6 @@ export function bindLobby(state: SealedState, ctx: SealedContext): void {
         ctx.rerender();
       });
     });
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-swiss-bots]")
-    .forEach((button) => {
-      button.addEventListener("click", () => {
-        state.format = "swiss";
-        state.swissBots = Number(button.dataset.swissBots);
-        startRun(state, ctx);
-      });
-    });
-  // Only the pre-release lobby printed the offer; the ordinary one sits behind
-  // the 1v1 lobby, which binds its own copy.
-  if (ctx.lockedExpansion) ctx.resumeOffer?.bind();
   document.querySelectorAll("[data-open-booster-picker]").forEach((button) => {
     button.addEventListener("click", () => {
       toggleAppDialog("booster-picker", true);
@@ -467,7 +391,7 @@ export function beginRun(
 function startRun(state: SealedState, ctx: SealedContext): void {
   const { pool, packsOpened } = openSealedPool(
     ctx.randomSeed(),
-    currentExpansion(state, ctx.lockedExpansion).code,
+    currentExpansion(state).code,
   );
   beginRun(state, ctx, pool, packsOpened, {});
 }

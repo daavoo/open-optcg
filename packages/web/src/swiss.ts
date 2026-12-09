@@ -26,12 +26,6 @@ import { openSealedPool } from "./sealed-mode.js";
 
 /** How many AI players an event seats when none is chosen. */
 export const SWISS_BOTS = 3;
-/**
- * The fields the pre-release page offers, in AI players. Each is odd, so with
- * the person the field is even and every round seats everyone: an odd field
- * sits one player out on a bye every round.
- */
-export const SWISS_BOT_OPTIONS = [1, 3, 5] as const;
 /** The most AI players an event seats: a round's AI tables are played out in
     the background, and a bigger field keeps the person waiting on them. */
 export const SWISS_MAX_BOTS = 31;

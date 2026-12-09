@@ -88,30 +88,15 @@ const textPackPath = textFlag?.includes("=")
   ? textFlag.slice(textFlag.indexOf("=") + 1)
   : undefined;
 /**
- * `--prerelease[=<set>]` builds the pre-release page (`packages/web/src/prerelease.ts`):
- * the app locked to one set's sealed lobby, written to `dist/prerelease/` so
- * it publishes beside the main page rather than over it. The set defaults to
- * the newest sealed expansion.
- */
-const prereleaseFlag = process.argv.find(
-  (argument) =>
-    argument === "--prerelease" || argument.startsWith("--prerelease="),
-);
-const prerelease = prereleaseFlag
-  ? prereleaseFlag.includes("=")
-    ? prereleaseFlag.slice(prereleaseFlag.indexOf("=") + 1)
-    : "OP18"
-  : null;
-/**
  * `--model=<file>` reads the scorer pack from a file other than the default
- * `packages/web/src/scorer-model.json`: a pre-release page plays the model
- * trained for its set, which is not the one the main page ships.
+ * `packages/web/src/scorer-model.json`, for a page that plays a checkpoint
+ * other than the one the hosted page ships.
  */
 const modelFlag = process.argv.find((argument) =>
   argument.startsWith("--model="),
 );
 const root = process.cwd();
-const outputDir = join(root, "dist", ...(prerelease ? ["prerelease"] : []));
+const outputDir = join(root, "dist");
 const webRoot = join(root, "packages/web/src");
 const assetRoot = join(webRoot, "assets");
 /**
@@ -533,7 +518,6 @@ const appBuild = await build({
     __SCORER_AVAILABLE__: scorerPack ? "true" : "false",
     __LEARNED_MODEL__: JSON.stringify(learnedModel),
     __DECK_STANDINGS__: JSON.stringify(deckStandings),
-    __PRERELEASE__: JSON.stringify(prerelease),
     __TEST_HOOKS__: testHooks ? "true" : "false",
   },
   logLevel: "silent",
@@ -653,12 +637,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent(
 const html = template
   .replace("__APP_ICON__", () => favicon)
   .replace("__APP_CSS__", () => css)
-  .replace("__APP_JS__", () => appSource.replaceAll("</script", "<\\/script"))
-  .replace(
-    "<title>Open OPTCG</title>",
-    () =>
-      `<title>Open OPTCG${prerelease ? ` · ${prerelease} pre-release` : ""}</title>`,
-  );
+  .replace("__APP_JS__", () => appSource.replaceAll("</script", "<\\/script"));
 
 if (/(?:src|href)=["'](?!data:|#)/i.test(html)) {
   throw new Error("WEB_ARTIFACT_HAS_EXTERNAL_RUNTIME_FILE");

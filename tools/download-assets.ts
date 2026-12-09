@@ -9,9 +9,7 @@
  *
  * writes `<dir>/printed-text.json` (the text of every card the engine knows)
  * and `<dir>/art/<card number>.png` (one image per card). `--set` narrows both
- * to one set's cards, and `--text-only` skips the images: the pre-release
- * page's Pages build takes one set's text this way and its webp art from
- * `pnpm art:download`.
+ * to one set's cards, and `--text-only` skips the images.
  *
  * Rerunning it into the same folder fetches only what is missing: an image
  * already on disk is never fetched again, and a folder that already holds

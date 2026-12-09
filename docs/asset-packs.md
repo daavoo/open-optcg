@@ -18,9 +18,6 @@ only fetches its own cards, and builds the page with `--external-art` and
 cards their screen actually shows and the browser caches each one. The printed
 text pack is inlined. Nothing of Bandai's is committed.
 
-The pre-release page at `/op18/` shares the same `/art/` directory
-(`--external-art=../art`).
-
 If Bandai cannot be reached and no cached pack is available, the workflow
 builds the page without the cards: it draws the card faces and carries no
 printed text, rather than blocking the deploy.

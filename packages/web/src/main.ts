@@ -42,7 +42,6 @@ import type { AnalyticsContext, AnalyticsState } from "./screens/analytics.js";
 import * as editorScreen from "./screens/editor.js";
 import type { EditorContext, EditorState } from "./screens/editor.js";
 import * as sealedScreen from "./screens/sealed.js";
-import { prereleaseExpansion } from "./prerelease.js";
 import { playHeadlessTables } from "./swiss-tables.js";
 import type { SealedContext, SealedState } from "./screens/sealed.js";
 import * as homeScreen from "./screens/home.js";
@@ -543,10 +542,6 @@ function leaveMatch(): void {
  * tests that drive them; nothing on the page leads there.
  */
 function showHome(): void {
-  if (prereleaseExpansion()) {
-    showSealedLobby();
-    return;
-  }
   if (window.location.hash !== "#modes") {
     showSetup();
     return;
@@ -718,16 +713,6 @@ const sealedDeps: SealedContext = {
     else showSealedLobby();
   },
   goHome,
-  lockedExpansion: prereleaseExpansion(),
-  // The pre-release page lands on this lobby and nowhere else, so the match a
-  // reload interrupted is offered back here; the ordinary app's 1v1 landing
-  // page is where the same offer is made (see homeDeps).
-  resumeOffer: {
-    render: () => homeScreen.renderResumeOffer(homeDeps),
-    bind: () => {
-      homeScreen.bindResumeOffer(homeDeps);
-    },
-  },
   playTables: playHeadlessTables,
 };
 

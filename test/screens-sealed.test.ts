@@ -60,63 +60,6 @@ function runningState(
   return state;
 }
 
-describe("the pre-release page's lobby", () => {
-  it("opens the locked set's packs and offers no other", () => {
-    const state = emptyState();
-    state.expansion = "OP15";
-    const html = renderLobby(state, stubContext({ lockedExpansion: "OP18" }));
-    expect(state.expansion).toBe("OP18");
-    expect(html).toContain("<h1>OP-18 pre-release</h1>");
-    expect(html).not.toContain(requireSealedExpansion("OP18").title);
-    expect(html).not.toContain("data-pick-expansion");
-    expect(html).not.toContain("data-open-booster-picker");
-  });
-
-  it("offers a Swiss against 1, 3 or 5 AI players and nothing else", () => {
-    const html = renderLobby(
-      emptyState(),
-      stubContext({ lockedExpansion: "OP18" }),
-    );
-    const bots = [...html.matchAll(/data-swiss-bots="(\d+)"/g)].map((match) =>
-      Number(match[1]),
-    );
-    expect(bots).toEqual([1, 3, 5]);
-    expect(html).toContain("Play Swiss format against AI opponents.");
-    expect(html).not.toContain('id="sealed-form"');
-    expect(html).not.toContain('id="sealed-import"');
-    expect(html).not.toContain("sealed-format");
-  });
-
-  it("prints the match a reload interrupted, since the lobby is the only screen it has", () => {
-    const html = renderLobby(
-      emptyState(),
-      stubContext({
-        lockedExpansion: "OP18",
-        resumeOffer: {
-          render: () =>
-            '<div class="app-dialog-backdrop" id="resume-dialog"></div>',
-          bind: () => {},
-        },
-      }),
-    );
-    expect(html).toContain('id="resume-dialog"');
-  });
-
-  it("leaves the ordinary sealed lobby to the 1v1 lobby's own offer", () => {
-    const html = renderLobby(
-      emptyState(),
-      stubContext({
-        resumeOffer: {
-          render: () =>
-            '<div class="app-dialog-backdrop" id="resume-dialog"></div>',
-          bind: () => {},
-        },
-      }),
-    );
-    expect(html).not.toContain('id="resume-dialog"');
-  });
-});
-
 describe("the sealed builder's pool", () => {
   it("keeps a card in the pool after a copy goes into the deck", () => {
     const state = runningState("OP18");

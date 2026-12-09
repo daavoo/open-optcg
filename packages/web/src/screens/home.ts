@@ -163,15 +163,6 @@ export function renderLanding(ctx: HomeContext): { above: string } {
   return { above: renderResume(ctx) };
 }
 
-/**
- * The resume offer on its own, for a screen that prints only that piece.
- *
- * The pre-release lobby is one: it prints the offer but no landing settings.
- */
-export function renderResumeOffer(ctx: HomeContext): string {
-  return renderResume(ctx);
-}
-
 export function render(ctx: HomeContext): string {
   return `
     <main class="setup-shell home-shell">
@@ -228,13 +219,8 @@ export function bindLanding(ctx: HomeContext): void {
   bindResumeOffer(ctx);
 }
 
-/**
- * Wire the resume offer where a screen printed only it.
- *
- * Split from {@link bindLanding} because the two pieces do not always travel
- * together: the pre-release lobby prints the offer but binds nothing else.
- */
-export function bindResumeOffer(ctx: HomeContext): void {
+/** Wire the resume offer, wherever a screen printed it. */
+function bindResumeOffer(ctx: HomeContext): void {
   document
     .querySelector<HTMLElement>("[data-home-resume]")
     ?.addEventListener("click", () => {
