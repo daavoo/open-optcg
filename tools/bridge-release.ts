@@ -25,7 +25,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { basename, join, resolve } from "node:path";
 import { build } from "esbuild";
-import { Github } from "./optcgsim/github.js";
+import { Github } from "./table-bridge/github.js";
 import {
   appAsset,
   binaryAsset,
@@ -33,7 +33,7 @@ import {
   platformOf,
   type Platform,
 } from "./optcgsim/launcher/platform.js";
-import { MODEL_TAG_PREFIX } from "./optcgsim/model-source.js";
+import { MODEL_TAG_PREFIX } from "./table-bridge/model-source.js";
 
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => {

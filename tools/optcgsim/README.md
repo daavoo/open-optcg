@@ -14,6 +14,11 @@ OPTCGSim (Solo V Self)                      pnpm optcgsim:bridge
   through the sim's own click handlers        recorder.ts: the game, as a match the engine loads
 ```
 
+The game-following half is shared with the other tables the model plays
+at: it lives in [`tools/table-bridge/`](../table-bridge/README.md), and this
+folder holds what is OPTCGSim's own -- the plugin, its HTTP bridge, the
+launcher and the release tooling.
+
 The model never plays OPTCGSim's rules directly. The bridge keeps one game of
 this repo's engine for the whole of the sim's game. The model decides in it,
 each decision is applied to it and clicked in the sim through the handlers a
@@ -37,7 +42,7 @@ the engine's copy follows:
 
 When the two rules engines rule differently the tables stop matching. The
 difference is noted, the engine's game is set to the sim's table
-(`position.ts`) and followed again from there, so the game goes on and one
+(`../table-bridge/position.ts`) and followed again from there, so the game goes on and one
 game can find several differences. The record -- the game this engine loads --
 ends at the first: it cannot hold a ruling the engine would not make. What a
 snapshot cannot say (a once-per-turn already spent, a keyword gained) is lost
@@ -118,7 +123,7 @@ Two kinds, both on the release page:
 | `bridge-*` | `launcher.mjs`, `open-optcg-bridge-<platform>[.exe]`, `open-optcg-bridge-macos.app.zip`, `OpenOptcgBridge-<platform>.dll`, `bridge-manifest.json` | CI, plus a machine with the sim |
 
 The model is never in the launcher bundle: the bridge resolves the newest
-`model-*` release at run time (`model-source.ts`), caches it by tag under
+`model-*` release at run time (`../table-bridge/model-source.ts`), caches it by tag under
 `~/Library/Application Support/open-optcg/models/`, and falls back to the
 newest cached tag, then to a checkout's pack, when GitHub cannot be reached.
 `GET /health` reports which release is in play, and the page shows it.
@@ -192,7 +197,7 @@ curl -s localhost:7788/health
 curl -s -X POST localhost:7788/decide --data @snapshot.json
 ```
 
-`snapshot.ts` is the whole contract between the two halves.
+`../table-bridge/snapshot.ts` is the whole contract between the two halves.
 `test/optcgsim-bridge.test.ts` builds snapshots by hand, and
 `test/optcgsim-shadow.test.ts` follows whole games through a stand-in for the
 sim: a second engine game, dealt from another seed.

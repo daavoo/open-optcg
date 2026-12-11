@@ -7,7 +7,7 @@ import {
   resolveModel,
   type ReleaseInfo,
   type ReleaseSource,
-} from "../tools/optcgsim/model-source.js";
+} from "../tools/table-bridge/model-source.js";
 
 const pack = (source: string) => ({ kind: "compact", source });
 const adapter = (base: string) => ({
@@ -120,6 +120,24 @@ describe("resolveModel", () => {
     // Numeric run order, not string order: v10 is newer than v2.
     expect(model.release).toBe("model-v10");
     expect(source.downloads).toBe(0);
+  });
+
+  it("orders cached tags that name their training method by run", async () => {
+    const directory = cacheDir();
+    for (const tag of ["model-v53-ppo", "model-v33-ppo", "model-v9"]) {
+      mkdirSync(join(directory, tag), { recursive: true });
+      writeFileSync(
+        join(directory, tag, "scorer-model.json"),
+        JSON.stringify(pack(tag)),
+      );
+    }
+
+    const model = await resolveModel({
+      cacheDir: directory,
+      source: fakeSource([], { fail: true }),
+    });
+
+    expect(model.release).toBe("model-v53-ppo");
   });
 
   it("skips a tag whose cached pack is unreadable", async () => {

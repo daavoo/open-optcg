@@ -6,9 +6,9 @@ import { deckManifests } from "@one-piece-sim/decks";
 import {
   engineCardNumber,
   importPosition,
-} from "../tools/optcgsim/position.js";
-import { Decider, simMove } from "../tools/optcgsim/decide.js";
-import type { SimSide, TableSnapshot } from "../tools/optcgsim/snapshot.js";
+} from "../tools/table-bridge/position.js";
+import { Decider, simMove } from "../tools/table-bridge/decide.js";
+import type { SimSide, TableSnapshot } from "../tools/table-bridge/snapshot.js";
 
 const LUFFY = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";

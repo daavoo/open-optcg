@@ -1,5 +1,5 @@
 /**
- * The recorded game (`tools/optcgsim/shadow.ts`), followed through a stand-in
+ * The recorded game (`tools/table-bridge/shadow.ts`), followed through a stand-in
  * for the sim: a second engine game dealt from another seed, which shows the
  * snapshots the plugin would and performs the moves it is told. The record
  * must stay equal to that game, deal by deal and move by move, and load as a
@@ -24,18 +24,18 @@ import {
 } from "@one-piece-sim/protocol";
 import { BrowserGameController } from "../packages/web/src/controller.js";
 import { parseExportedMatch } from "../packages/web/src/diagnostics.js";
-import { simMove } from "../tools/optcgsim/decide.js";
+import { simMove } from "../tools/table-bridge/decide.js";
 import {
   differences,
   ShadowGame,
   type Chooser,
-} from "../tools/optcgsim/shadow.js";
+} from "../tools/table-bridge/shadow.js";
 import type {
   SimMove,
   SimSide,
   SimStep,
   TableSnapshot,
-} from "../tools/optcgsim/snapshot.js";
+} from "../tools/table-bridge/snapshot.js";
 
 const DECKS = {
   p1: "(Red) Monkey.D.Luffy - Starter Deck 31",

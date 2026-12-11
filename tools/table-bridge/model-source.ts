@@ -253,8 +253,9 @@ async function readCache(
 /**
  * The newest tag the cache holds, by release-tag order.
  *
- * Tags are `model-<run>` and runs only grow, so the numeric suffix is the
- * order; a tag that does not match sorts below every one that does.
+ * Tags are `model-v<run>`, optionally with the training method after it
+ * (`model-v53-ppo`), and runs only grow, so the run number is the order; a
+ * tag without one sorts below every one with it.
  */
 async function newestCachedRelease(
   cacheDir: string,
@@ -274,7 +275,7 @@ async function newestCachedRelease(
 }
 
 function runNumber(tag: string): number {
-  const match = /(\d+)\s*$/.exec(tag);
+  const match = /^model-v?(\d+)/.exec(tag);
   return match ? Number(match[1]) : -1;
 }
 

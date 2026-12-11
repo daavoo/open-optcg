@@ -1,0 +1,535 @@
+/**
+ * The OPlayTCG adapter (`tools/oplaytcg/`): its states read as the table
+ * bridge's snapshots, the bridge's moves sent as its intents, and a match
+ * followed frame by frame. The states are built by hand in OPlayTCG's shape,
+ * as `optcgsim-bridge.test.ts` builds the plugin's snapshots.
+ */
+import { describe, expect, it } from "vitest";
+import { getLegalActions } from "@one-piece-sim/engine-core";
+import { deckManifests } from "@one-piece-sim/decks";
+import { importPosition } from "../tools/table-bridge/position.js";
+import type { TableSnapshot } from "../tools/table-bridge/snapshot.js";
+import type { Decision } from "../tools/table-bridge/decide.js";
+import {
+  openDecision,
+  type OplayCard,
+  type OplayInstance,
+  type OplayState,
+  type OplayTicket,
+  type OplayView,
+} from "../tools/oplaytcg/protocol.js";
+import {
+  fallbackIntent,
+  oplayIntent,
+  pendingCandidates,
+  tableSnapshot,
+  type OplayMatch,
+} from "../tools/oplaytcg/table.js";
+import { OplaySession } from "../tools/oplaytcg/session.js";
+
+const LUFFY = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
+
+function list(deckId: string): string[] {
+  return Object.entries(deckManifests[deckId]!.cards).flatMap(
+    ([card, copies]) => Array<string>(copies).fill(card),
+  );
+}
+
+function ticket(): OplayTicket {
+  const cards = (deckId: string): OplayCard[] => [
+    {
+      code: deckManifests[deckId]!.leader,
+      type: "LEADER",
+      power: 5000,
+      cost: null,
+      counter: null,
+    },
+  ];
+  return {
+    human: {
+      userId: "u",
+      leader: deckManifests[LUFFY]!.leader,
+      deck: list(LUFFY),
+      cards: cards(LUFFY),
+    },
+    cpu: {
+      level: "normal",
+      cpuDeckId: "st32-001",
+      leader: deckManifests[ZORO]!.leader,
+      deck: list(ZORO),
+      cards: cards(ZORO),
+    },
+  };
+}
+
+function match(): OplayMatch {
+  return {
+    seat: 0,
+    ticket: ticket(),
+    cards: new Map<string, OplayCard>([
+      [
+        "ST31-003",
+        {
+          code: "ST31-003",
+          type: "CHARACTER",
+          power: 3000,
+          cost: 2,
+          counter: 1000,
+        },
+      ],
+      [
+        "ST31-016",
+        {
+          code: "ST31-016",
+          type: "EVENT",
+          power: null,
+          cost: 1,
+          counter: null,
+        },
+      ],
+    ]),
+  };
+}
+
+function instance(
+  instanceId: string,
+  code: string,
+  zone: string,
+  extra: Partial<OplayInstance> = {},
+): OplayInstance {
+  return {
+    instanceId,
+    code,
+    owner: instanceId.startsWith("p0") ? 0 : 1,
+    zone,
+    orientation: "active",
+    attachedDon: [],
+    enteredTurn: null,
+    ...extra,
+  };
+}
+
+/**
+ * Turn 3, seat 0's second turn: three DON!! (one rested), a Character from
+ * turn 1, a two-card hand; the other seat has a rested Character and a
+ * hidden hand of six.
+ */
+function mainState(overrides: Partial<OplayView> = {}): OplayState {
+  const instances: Record<string, OplayInstance> = {};
+  const add = (card: OplayInstance): string => {
+    instances[card.instanceId] = card;
+    return card.instanceId;
+  };
+  const leader0 = add(
+    instance("p0-leader", deckManifests[LUFFY]!.leader, "leader"),
+  );
+  const leader1 = add(
+    instance("p1-leader", deckManifests[ZORO]!.leader, "leader"),
+  );
+  const hand0 = [
+    add(instance("p0-c1", "ST31-003", "hand")),
+    add(instance("p0-c2", "ST31-003", "hand")),
+  ];
+  const char0 = add(
+    instance("p0-c3", "ST31-002", "character", { enteredTurn: 1 }),
+  );
+  const don0 = [
+    add(instance("p0-don0", "DON", "costArea")),
+    add(instance("p0-don1", "DON", "costArea")),
+    add(instance("p0-don2", "DON", "costArea", { orientation: "rested" })),
+  ];
+  const hand1 = Array.from({ length: 6 }, (_, i) =>
+    add(instance(`p1-c${i}`, "hidden", "hand")),
+  );
+  const char1 = add(
+    instance("p1-c10", "ST32-004", "character", {
+      orientation: "rested",
+      attachedDon: ["p1-don0"],
+      enteredTurn: 2,
+    }),
+  );
+  add(instance("p1-don0", "DON", "costArea"));
+  const deck = (seat: 0 | 1, count: number): string[] =>
+    Array.from({ length: count }, (_, i) =>
+      add(instance(`p${seat}-d${i}`, "hidden", "deck")),
+    );
+  const life = (seat: 0 | 1): string[] =>
+    Array.from({ length: 5 }, (_, i) =>
+      add(instance(`p${seat}-l${i}`, "hidden", "life")),
+    );
+  const view: OplayView = {
+    turnPlayer: 0,
+    turnNumber: 3,
+    phase: "main",
+    firstPlayer: 0,
+    players: {
+      "0": {
+        id: 0,
+        leaderInstanceId: leader0,
+        deck: deck(0, 38),
+        hand: hand0,
+        characters: [char0],
+        stage: null,
+        trash: [],
+        life: life(0),
+        donDeck: [],
+        costArea: don0,
+      },
+      "1": {
+        id: 1,
+        leaderInstanceId: leader1,
+        deck: deck(1, 38),
+        hand: hand1,
+        characters: [char1],
+        stage: null,
+        trash: [],
+        life: life(1),
+        donDeck: [],
+        costArea: [],
+      },
+    },
+    instances,
+    battle: null,
+    setup: null,
+    result: { kind: "ongoing" },
+    pendingEffect: null,
+    ...overrides,
+  };
+  return {
+    t: "state",
+    seq: 7,
+    view,
+    events: [],
+    offers: { facts: { "p1-c10": { p: 7000 } } },
+  };
+}
+
+describe("an OPlayTCG state as a table snapshot", () => {
+  it("reads the main phase of the seat's own turn", () => {
+    const table = tableSnapshot(mainState(), match());
+    expect(table?.decision).toEqual({ kind: "main", player: 0 });
+    const snapshot = table!.snapshot;
+    expect(snapshot).toMatchObject({
+      turn: 3,
+      turnPlayer: "p1",
+      seat: "p1",
+      first: "p1",
+      step: { kind: "main" },
+    });
+    expect(snapshot.players.p1.hand).toEqual([
+      { id: "p0-c1", cardNumber: "ST31-003" },
+      { id: "p0-c2", cardNumber: "ST31-003" },
+    ]);
+    // The given DON!! is on the card, not in the cost area.
+    expect(snapshot.players.p1.don).toEqual({ active: 2, rested: 1 });
+    expect(snapshot.players.p2.hand).toBe(6);
+    expect(snapshot.players.p2.characters).toEqual([
+      {
+        id: "p1-c10",
+        cardNumber: "ST32-004",
+        rested: true,
+        don: 1,
+        power: 7000,
+      },
+    ]);
+    expect(snapshot.players.p2.deckList).toEqual(list(ZORO));
+  });
+
+  it("imports into a position whose moves name OPlayTCG's ids", () => {
+    const snapshot = tableSnapshot(mainState(), match())!.snapshot;
+    const { state, simIds } = importPosition(snapshot);
+    const plays = getLegalActions(state, "p1").flatMap((action) =>
+      action.type === "play-card" ? [action.cardInstanceId] : [],
+    );
+    expect(plays.length).toBeGreaterThan(0);
+    for (const card of plays) {
+      expect(["p0-c1", "p0-c2"]).toContain(simIds.get(card));
+    }
+  });
+
+  it("is not the seat's to answer on the other seat's turn", () => {
+    expect(
+      tableSnapshot(mainState({ turnPlayer: 1 }), match()),
+    ).toBeUndefined();
+  });
+
+  it("reads a battle at the seat's block step as the defender's", () => {
+    const state = mainState({
+      turnPlayer: 1,
+      turnNumber: 4,
+      battle: {
+        attackerInstanceId: "p1-c10",
+        targetInstanceId: "p0-leader",
+        step: "block",
+      },
+    });
+    const table = tableSnapshot(state, match());
+    expect(table?.snapshot.step).toEqual({
+      kind: "block",
+      attacker: "p1-c10",
+      target: "p0-leader",
+      attackPower: 7000,
+    });
+  });
+
+  it("answers the first pending set, the client's order", () => {
+    const state = mainState({
+      pendingLifeTrigger: {
+        player: 0,
+        lifeCardInstanceId: "p0-l0",
+        hasTrigger: false,
+      },
+      pendingDeckLook: { player: 1 },
+    });
+    expect(openDecision(state.view)).toMatchObject({
+      kind: "pending",
+      pending: "pendingLifeTrigger",
+      player: 0,
+    });
+  });
+});
+
+describe("decisions with nothing for the model to weigh", () => {
+  it("leaves a battle at damage to its attacker to resolve", () => {
+    const state = mainState({
+      battle: {
+        attackerInstanceId: "p0-c3",
+        targetInstanceId: "p1-leader",
+        step: "damage",
+      },
+    });
+    const decision = openDecision(state.view);
+    expect(decision).toEqual({ kind: "resolve-battle", player: 0 });
+    expect(fallbackIntent(decision!, state.view)).toEqual({
+      type: "resolveBattle",
+      player: 0,
+    });
+  });
+
+  it("offers an activation cost's hand cards, never the effect's own card", () => {
+    const view = mainState().view;
+    const pending = {
+      player: 0,
+      sourceInstanceId: "p0-c1",
+      trashFromHand: 1,
+    };
+    expect(pendingCandidates(view, pending, "pendingActivationCost")).toEqual([
+      "p0-c2",
+    ]);
+    expect(
+      pendingCandidates(
+        view,
+        { ...pending, trashFromHand: 0 },
+        "pendingActivationCost",
+      ),
+    ).toEqual([]);
+  });
+
+  it("reads a pending's named candidate list over its other ids", () => {
+    const view = mainState().view;
+    expect(
+      pendingCandidates(
+        view,
+        {
+          player: 0,
+          sourceInstanceId: "p0-c3",
+          legalTargets: ["p1-c10"],
+        },
+        "pendingEffect",
+      ),
+    ).toEqual(["p1-c10"]);
+  });
+});
+
+describe("a bridge move as an OPlayTCG intent", () => {
+  const state = mainState();
+  const main = { kind: "main", player: 0 } as const;
+
+  it("plays a Character, an Event, and gives an active DON!!", () => {
+    expect(
+      oplayIntent({ kind: "play", card: "p0-c1" }, state, match(), main),
+    ).toEqual({
+      type: "playCharacter",
+      player: 0,
+      cardInstanceId: "p0-c1",
+    });
+    state.view.instances["p0-c2"]!.code = "ST31-016";
+    expect(
+      oplayIntent({ kind: "play", card: "p0-c2" }, state, match(), main),
+    ).toMatchObject({
+      type: "playEvent",
+    });
+    expect(
+      oplayIntent(
+        { kind: "attach-don", target: "p0-leader" },
+        state,
+        match(),
+        main,
+      ),
+    ).toEqual({
+      type: "giveDon",
+      player: 0,
+      donInstanceId: "p0-don0",
+      targetInstanceId: "p0-leader",
+    });
+  });
+
+  it("passes a block and a Counter step the way the client does", () => {
+    const battle = {
+      attackerInstanceId: "p1-c10",
+      targetInstanceId: "p0-leader",
+      step: "block",
+    };
+    expect(
+      oplayIntent({ kind: "no-block" }, state, match(), {
+        kind: "block",
+        player: 0,
+        battle,
+      }),
+    ).toEqual({ type: "declareBlocker", player: 0, blockerInstanceId: null });
+    expect(
+      oplayIntent({ kind: "no-counter" }, state, match(), {
+        kind: "counter",
+        player: 0,
+        battle,
+      }),
+    ).toEqual({ type: "declareCounter", player: 0, done: true });
+  });
+
+  it("answers a pending with the cards chosen, or declines it", () => {
+    const decision = {
+      kind: "pending",
+      player: 0,
+      pending: "pendingDeckLook",
+      value: { player: 0, lookedAtInstanceIds: ["p0-d0", "p0-d1"] },
+    } as const;
+    expect(
+      oplayIntent(
+        { kind: "choose", cards: ["p0-d1"] },
+        state,
+        match(),
+        decision,
+      ),
+    ).toEqual({
+      type: "resolveDeckLook",
+      player: 0,
+      chosenInstanceIds: ["p0-d1"],
+    });
+    expect(fallbackIntent(decision, state.view)).toEqual({
+      type: "resolveDeckLook",
+      player: 0,
+      chosenInstanceIds: [],
+    });
+  });
+
+  it("tops a forced discard up to its count with the cheapest cards", () => {
+    const state = mainState();
+    state.offers = { facts: { "p0-c1": { c: 5 }, "p0-c2": { c: 1 } } };
+    expect(
+      fallbackIntent(
+        {
+          kind: "pending",
+          player: 0,
+          pending: "pendingDiscard",
+          value: { player: 0, amount: 1 },
+        },
+        state.view,
+        state.offers.facts,
+      ),
+    ).toEqual({
+      type: "resolveDiscard",
+      player: 0,
+      cardInstanceIds: ["p0-c2"],
+    });
+  });
+
+  it("never activates a Life card that has no [Trigger]", () => {
+    expect(
+      oplayIntent({ kind: "trigger", activate: true }, state, match(), {
+        kind: "pending",
+        player: 0,
+        pending: "pendingLifeTrigger",
+        value: { player: 0, hasTrigger: false },
+      }),
+    ).toEqual({ type: "resolveLifeTrigger", player: 0, activate: false });
+  });
+});
+
+describe("a match followed frame by frame", () => {
+  function session(moves: Decision["move"][]) {
+    const sent: { intent: { type: string }; reqId: number }[] = [];
+    const asked: TableSnapshot[] = [];
+    const run = new OplaySession({
+      mode: "auto",
+      decider: {
+        decide: (snapshot) => {
+          asked.push(snapshot);
+          return Promise.resolve({
+            move: moves.shift() ?? { kind: "end-turn" },
+            summary: "",
+            offered: [],
+          });
+        },
+      },
+      send: (frame) => {
+        sent.push(JSON.parse(frame) as (typeof sent)[number]);
+      },
+    });
+    run.sent(JSON.stringify({ t: "cpu", ticket: ticket() }));
+    run.received(
+      JSON.stringify({ t: "welcome", matchId: "m", seat: 0, cards: [] }),
+    );
+    return { run, sent, asked };
+  }
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("answers its own decision once and the refused one again, marked refused", async () => {
+    const { run, sent, asked } = session([
+      { kind: "play", card: "p0-c1" },
+      { kind: "end-turn" },
+    ]);
+    run.received(JSON.stringify(mainState()));
+    run.received(JSON.stringify(mainState()));
+    await settle();
+    expect(sent.map((frame) => frame.intent.type)).toEqual(["playCharacter"]);
+    run.received(
+      JSON.stringify({ t: "reject", reqId: sent[0]!.reqId, code: "x" }),
+    );
+    await settle();
+    expect(asked[1]?.refused).toBe(true);
+    expect(sent.map((frame) => frame.intent.type)).toEqual([
+      "playCharacter",
+      "endTurn",
+    ]);
+  });
+
+  it("gives the game up as stuck when its fallback is refused", async () => {
+    const { run, sent } = session([{ kind: "defer", reason: "test" }]);
+    run.received(JSON.stringify(mainState()));
+    await settle();
+    expect(sent.map((frame) => frame.intent.type)).toEqual(["endTurn"]);
+    run.received(
+      JSON.stringify({ t: "reject", reqId: sent[0]!.reqId, reason: "no" }),
+    );
+    expect(await run.done).toMatchObject({ winner: null, reason: "stuck: no" });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("reports the winner when the game ends", async () => {
+    const { run } = session([]);
+    run.received(
+      JSON.stringify(
+        mainState({ result: { kind: "win", winner: 0, reason: "life" } }),
+      ),
+    );
+    const result = await run.done;
+    expect(result).toMatchObject({
+      matchId: "m",
+      seat: 0,
+      winner: 0,
+      reason: "life",
+    });
+  });
+});

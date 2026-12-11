@@ -20,6 +20,8 @@
     "gallery:build": "tsx tools/build-observation-gallery.ts",
     "model:fetch": "tsx tools/fetch-model.ts",
     "standings:builds": "tsx tools/merge-build-rates.ts",
+    "oplaytcg:login": "tsx tools/oplaytcg/play.ts login",
+    "oplaytcg:play": "tsx tools/oplaytcg/play.ts",
     "optcgsim:bridge": "tsx tools/optcgsim/server.ts",
     "optcgsim:report": "tsx tools/optcgsim/report.ts",
     "optcgsim:replay": "tsx tools/optcgsim/replay-sim.ts",

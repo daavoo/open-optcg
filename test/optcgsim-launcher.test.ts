@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   type GithubRelease,
   type ReleaseClient,
-} from "../tools/optcgsim/github.js";
+} from "../tools/table-bridge/github.js";
 import {
   installedState,
   installSim,
