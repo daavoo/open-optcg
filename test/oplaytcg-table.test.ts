@@ -7,7 +7,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { getLegalActions } from "@one-piece-sim/engine-core";
+import {
+  effectiveCost,
+  getLegalActions,
+  hasKeyword,
+} from "@one-piece-sim/engine-core";
 import { deckManifests } from "@one-piece-sim/decks";
 import { importPosition } from "../tools/table-bridge/position.js";
 import type { TableSnapshot } from "../tools/table-bridge/snapshot.js";
@@ -740,5 +744,236 @@ describe("a match followed frame by frame", () => {
       winner: 0,
       reason: "life",
     });
+  });
+
+  it("carries live cost, granted keywords, face-up Life and offers pools", () => {
+    const state = mainState();
+    state.view.instances["p1-c10"]!.grantedKeywords = [
+      "Blocker",
+      "DoubleAttack",
+    ];
+    state.view.instances["p0-l0"]!.code = "ST31-003";
+    state.view.instances["p0-l0"]!.faceUp = true;
+    state.offers = {
+      facts: {
+        "p1-c10": { p: 7000, c: 1 },
+      },
+      players: [{ onPlayNegated: true }, { onPlayNegated: false }],
+      main: {
+        player: 0,
+        hand: { "p0-c1": { veto: null }, "p0-c2": { veto: { code: "x" } } },
+        attack: { "p0-c3": { targets: ["p1-leader"] } },
+        activate: {
+          "p0-leader": [
+            {
+              idx: 2,
+              sel: { count: 1, from: "hand" },
+              pool: ["p0-c1", "p0-c2"],
+            },
+          ],
+        },
+      },
+    };
+    const snapshot = tableSnapshot(state, match())!.snapshot;
+    expect(snapshot.players.p1.onPlayNegated).toBe(true);
+    expect(snapshot.players.p1.faceUpLife).toEqual([
+      { index: 0, card: { id: "p0-l0", cardNumber: "ST31-003" } },
+    ]);
+    expect(snapshot.legal).toMatchObject({
+      playableHand: ["p0-c1"],
+      attacks: { "p0-c3": ["p1-leader"] },
+      activations: {
+        "p0-leader": [
+          { index: 2, costCount: 1, costCandidates: ["p0-c1", "p0-c2"] },
+        ],
+      },
+    });
+    const imported = importPosition(snapshot);
+    const oppChar = imported.state.players.p2.board[0]!;
+    expect(effectiveCost(imported.state, "p2", oppChar)).toBe(1);
+    expect(
+      hasKeyword(imported.state, "p2", oppChar.instanceId, "Blocker"),
+    ).toBe(true);
+    expect(
+      hasKeyword(imported.state, "p2", oppChar.instanceId, "Double Attack"),
+    ).toBe(true);
+    expect(imported.state.players.p1.onPlayNegatedUntilTurn).toBe(3);
+    expect(imported.state.players.p1.life[0]?.faceUp).toBe(true);
+  });
+
+  it("reads an activation cost's pool and count from offers.decision when trashFromHand is 0", () => {
+    const state = mainState({
+      pendingActivationCost: {
+        player: 0,
+        sourceInstanceId: "p0-c3",
+        code: "OP17-042",
+        trashFromHand: 0,
+      },
+    });
+    state.offers = {
+      facts: { "p0-c1": { c: 4 }, "p0-c2": { c: 1 } },
+      decision: {
+        activationCost: {
+          payable: true,
+          sel: { count: 2, from: "hand", verb: "vReveal" },
+          pool: ["p0-c1", "p0-c2"],
+        },
+      },
+    };
+    const table = tableSnapshot(state, match())!;
+    expect(table.snapshot.step).toMatchObject({
+      kind: "effect",
+      prompt: "cost",
+      candidates: ["p0-c1", "p0-c2"],
+      min: 2,
+      remaining: 2,
+    });
+    expect(
+      oplayIntent(
+        { kind: "choose", cards: ["p0-c1"] },
+        state,
+        match(),
+        table.decision,
+      ),
+    ).toEqual({
+      type: "resolveActivationCost",
+      player: 0,
+      pay: true,
+      costCardInstanceIds: ["p0-c1", "p0-c2"],
+    });
+  });
+
+  it("declines a K.O. replacement cleanly when fewer hand cards remain than debuffAmount", () => {
+    const state = mainState({
+      pendingKOReplacement: {
+        player: 0,
+        instanceId: "p0-c3",
+        costKind: "trashFromHand",
+        debuffAmount: 3,
+        handOptions: ["p0-c1", "p0-c2"],
+      },
+    });
+    const table = tableSnapshot(state, match())!;
+    expect(
+      oplayIntent(
+        { kind: "choose", cards: ["p0-c1"] },
+        state,
+        match(),
+        table.decision,
+      ),
+    ).toEqual({
+      type: "resolveKOReplacement",
+      player: 0,
+      use: false,
+    });
+  });
+
+  it("acknowledges a non-Trigger Life reveal without asking the decider or counting a fallback", async () => {
+    const { run, sent, asked } = session([]);
+    const state = mainState({
+      pendingLifeTrigger: {
+        player: 0,
+        lifeCardInstanceId: "p0-l0",
+        code: "ST31-003",
+        hasTrigger: false,
+      },
+    });
+    run.received(JSON.stringify(state));
+    await settle();
+    expect(asked).toHaveLength(0);
+    expect(sent[0]?.intent).toEqual({
+      type: "resolveLifeTrigger",
+      player: 0,
+      activate: false,
+    });
+    run.received(
+      JSON.stringify(
+        mainState({ result: { kind: "win", winner: 0, reason: "life" } }),
+      ),
+    );
+    const result = await run.done;
+    expect(result.fallbacks).toBe(0);
+  });
+
+  it("honours chooseGoFirst on the pre-game turn-order choice and logs a redacted ticket", async () => {
+    const logged: Record<string, unknown>[] = [];
+    const sent: { intent: Record<string, unknown> }[] = [];
+    const run = new OplaySession({
+      mode: "auto",
+      chooseGoFirst: () => false,
+      decider: {
+        decide: () =>
+          Promise.resolve({
+            move: { kind: "keep" },
+            summary: "keep",
+            offered: [],
+          }),
+      },
+      send: (frame) => {
+        sent.push(JSON.parse(frame) as (typeof sent)[number]);
+      },
+      onLog: (entry) => {
+        logged.push(entry);
+      },
+    });
+    run.sent(JSON.stringify({ t: "cpu", ticket: ticket() }));
+    run.received(
+      JSON.stringify({ t: "welcome", matchId: "m", seat: 0, cards: [] }),
+    );
+    run.received(
+      JSON.stringify(
+        mainState({
+          setup: { pendingFirstChoice: { chooser: 0 } },
+        }),
+      ),
+    );
+    await settle();
+    expect(sent[0]?.intent).toEqual({
+      type: "chooseTurnOrder",
+      player: 0,
+      goFirst: false,
+    });
+    const ticketLog = logged.find(
+      (e) => (e.message as { t?: string } | undefined)?.t === "cpu",
+    );
+    expect(JSON.stringify(ticketLog)).not.toContain('"userId"');
+  });
+
+  it("pilots seat 1 in Solo mode while leaving seat 0 to the person", async () => {
+    const sent: { intent: { type: string; player: number } }[] = [];
+    const asked: TableSnapshot[] = [];
+    const run = new OplaySession({
+      mode: "auto",
+      playSeat: 1,
+      decider: {
+        decide: (snapshot) => {
+          asked.push(snapshot);
+          return Promise.resolve({
+            move: { kind: "end-turn" },
+            summary: "end-turn",
+            offered: [],
+          });
+        },
+      },
+      send: (frame) => {
+        sent.push(JSON.parse(frame) as (typeof sent)[number]);
+      },
+    });
+    run.sent(JSON.stringify({ t: "solo", ticket: ticket() }));
+    run.received(
+      JSON.stringify({ t: "welcome", matchId: "solo-m", seat: 0, cards: [] }),
+    );
+    // Seat 0's turn: ignored by AI.
+    run.received(JSON.stringify(mainState({ turnPlayer: 0 })));
+    await settle();
+    expect(sent).toHaveLength(0);
+    // Seat 1's turn: answered by AI as player 1.
+    run.received(JSON.stringify({ ...mainState({ turnPlayer: 1 }), seq: 8 }));
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.seat).toBe("p2");
+    expect(sent).toMatchObject([
+      { t: "intent", intent: { type: "endTurn", player: 1 }, reqId: 1001 },
+    ]);
   });
 });

@@ -28,6 +28,9 @@ import {
   isCompactPack,
 } from "@one-piece-sim/agents/scorer";
 import { Github, type ReleaseClient } from "./github.js";
+import type { ModelLocation } from "./model-types.js";
+
+export type { ModelLocation };
 
 /** The tag prefix every published model release carries (`ml/README.md`). */
 export const MODEL_TAG_PREFIX = "model-";
@@ -55,13 +58,6 @@ export interface ReleaseSource {
   tags(prefix: string): Promise<string[]>;
   /** An asset's bytes. */
   download(url: string): Promise<Uint8Array>;
-}
-
-export interface ModelLocation {
-  pack: CompactPack;
-  adapters: CompactAdapter[];
-  /** The `model-*` release tag, or `"local"` for a pack read off disk. */
-  release: string;
 }
 
 export interface ResolveModelOptions {

@@ -22,6 +22,7 @@
     "standings:builds": "tsx tools/merge-build-rates.ts",
     "oplaytcg:login": "tsx tools/oplaytcg/play.ts login",
     "oplaytcg:play": "tsx tools/oplaytcg/play.ts",
+    "extension:build": "tsx tools/oplaytcg-extension/build.ts",
     "optcgsim:bridge": "tsx tools/optcgsim/server.ts",
     "optcgsim:report": "tsx tools/optcgsim/report.ts",
     "optcgsim:replay": "tsx tools/optcgsim/replay-sim.ts",

@@ -18,7 +18,9 @@ import {
   createGame,
   currentPower,
   donPowerApplies,
+  effectiveCost,
   getLegalActions,
+  recordDeckTopKnowledge,
   type BoardCard,
   type CardInstance,
   type GameState,
@@ -26,7 +28,13 @@ import {
 import { cards } from "@one-piece-sim/cards";
 import { deckManifests, recommendedDeckFor } from "@one-piece-sim/decks";
 import type { PlayerId, ResolvedDeck } from "@one-piece-sim/protocol";
-import type { SimFieldCard, SimSide, TableSnapshot } from "./snapshot.js";
+import type {
+  SimBattle,
+  SimCard,
+  SimFieldCard,
+  SimSide,
+  TableSnapshot,
+} from "./snapshot.js";
 
 const SEATS = ["p1", "p2"] as const;
 
@@ -163,6 +171,10 @@ function cardNumbersOn(side: SimSide): string[] {
     ...side.characters.map((c) => c.cardNumber),
     ...(side.stage ? [side.stage.cardNumber] : []),
     ...side.trash.map((c) => c.cardNumber),
+    ...(side.faceUpLife
+      ? side.faceUpLife.map((entry) => entry.card.cardNumber)
+      : []),
+    ...(side.knownDeckTop ? [side.knownDeckTop.cardNumber] : []),
   ];
 }
 
@@ -209,6 +221,15 @@ export function normalized(snapshot: TableSnapshot): TableSnapshot {
     trash: entry.trash.map(card),
     ...(entry.deck ? { deck: entry.deck.map(card) } : {}),
     ...(entry.lifeCards ? { lifeCards: entry.lifeCards.map(card) } : {}),
+    ...(entry.faceUpLife
+      ? {
+          faceUpLife: entry.faceUpLife.map((item) => ({
+            index: item.index,
+            card: card(item.card),
+          })),
+        }
+      : {}),
+    ...(entry.knownDeckTop ? { knownDeckTop: card(entry.knownDeckTop) } : {}),
   });
   const step = snapshot.step;
   return {
@@ -257,20 +278,30 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
   }
 
   const simIds = new Map<string, string>();
+  const triggerStep =
+    snapshot.step.kind === "trigger" && snapshot.step.card
+      ? snapshot.step
+      : undefined;
+  let triggerCard: CardInstance | undefined;
   for (const player of SEATS) {
-    placeSide(
+    const placedTrigger = placeSide(
       state,
       player,
       snapshot.players[player],
       lists[player],
       simIds,
       snapshot.step.kind === "mulligan",
+      snapshot.seat,
+      triggerStep && player === snapshot.seat ? triggerStep.card : undefined,
     );
+    if (placedTrigger) triggerCard = placedTrigger;
   }
-  // Power last: a [Your Turn] or Leader-wide static reads the whole table.
+  // Power and cost last: a [Your Turn] or Leader-wide static reads the whole table.
   for (const player of SEATS) {
+    carryCost(state, player, snapshot.players[player], simIds);
     carryPower(state, player, snapshot.players[player], simIds);
     carryActivations(state, player, snapshot.players[player], simIds);
+    carryTurnHistory(state, player, snapshot.players[player]);
   }
 
   state.pendingEffect = null;
@@ -278,6 +309,23 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
   state.activeAttack = null;
   state.turnPlayerId = snapshot.turnPlayer;
   const step = snapshot.step;
+  const setBattle = (battle: SimBattle): void => {
+    const engineId = (simId: string): string => {
+      for (const [id, sim] of simIds) if (sim === simId) return id;
+      throw new Error(`the attack names ${simId}, which is not on the table`);
+    };
+    const attacker = engineId(battle.attacker);
+    const attackerPlayer = snapshot.turnPlayer;
+    state.activeAttack = {
+      attackerPlayerId: attackerPlayer,
+      defenderPlayerId: other(attackerPlayer),
+      attackerInstanceId: attacker,
+      targetInstanceId: engineId(battle.target),
+      battleAttackBonus:
+        battle.attackPower - currentPower(state, attackerPlayer, attacker),
+      counterPower: battle.counterPower ?? 0,
+    };
+  };
   if (step.kind === "mulligan") {
     if (state.activePlayer !== snapshot.seat) {
       const keep = getLegalActions(state, state.activePlayer).find(
@@ -287,34 +335,31 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
         state = applyAction(state, { ...keep, revision: state.revision }).state;
       }
     }
+  } else if (step.kind === "trigger" && triggerCard) {
+    if (step.battle) setBattle(step.battle);
+    state.phase = "trigger";
+    state.activePlayer = snapshot.seat;
+    state.pendingTrigger = {
+      playerId: snapshot.seat,
+      card: triggerCard,
+      ...(step.battle
+        ? {}
+        : { resume: { phase: "main", playerId: snapshot.turnPlayer } }),
+    };
   } else if (
     step.kind === "main" ||
     step.kind === "effect" ||
     step.kind === "trigger"
   ) {
     // An effect step is answered from the engine's own replay of the move
-    // that started it (`decide.ts`), and a Trigger is always taken; as a
-    // position each is the main phase.
+    // that started it or from value evaluation (`decide.ts`); when a Trigger's
+    // card is unknown, the position remains the main phase.
     state.phase = "main";
     state.activePlayer = snapshot.turnPlayer;
   } else {
-    const engineId = (simId: string): string => {
-      for (const [id, sim] of simIds) if (sim === simId) return id;
-      throw new Error(`the attack names ${simId}, which is not on the table`);
-    };
-    const attacker = engineId(step.attacker);
-    const attackerPlayer = snapshot.turnPlayer;
     state.phase = step.kind;
-    state.activePlayer = other(attackerPlayer);
-    state.activeAttack = {
-      attackerPlayerId: attackerPlayer,
-      defenderPlayerId: other(attackerPlayer),
-      attackerInstanceId: attacker,
-      targetInstanceId: engineId(step.target),
-      battleAttackBonus:
-        step.attackPower - currentPower(state, attackerPlayer, attacker),
-      counterPower: step.counterPower ?? 0,
-    };
+    state.activePlayer = other(snapshot.turnPlayer);
+    setBattle(step);
   }
 
   // Partial DON!!: a Leader with a smaller DON!! deck, or a sim that counts
@@ -334,7 +379,9 @@ function placeSide(
   list: readonly string[],
   simIds: Map<string, string>,
   mulligan: boolean,
-): void {
+  viewerSeat: PlayerId,
+  pendingTriggerCard?: SimCard,
+): CardInstance | undefined {
   const target = state.players[player];
   const pool = new CardPool(player, list);
   const named = (card: { id: string; cardNumber: string }): CardInstance => {
@@ -342,6 +389,9 @@ function placeSide(
     simIds.set(instance.instanceId, card.id);
     return instance;
   };
+  const triggerInstance = pendingTriggerCard
+    ? named(pendingTriggerCard)
+    : undefined;
 
   const don = [
     ...target.donDeck,
@@ -352,19 +402,98 @@ function placeSide(
   ];
   const takeDon = (count: number): string[] => don.splice(0, count);
 
-  const field = (card: SimFieldCard): BoardCard => ({
-    ...named(card),
-    rested: card.rested,
-    attachedDon: takeDon(card.don),
-    // Played on an earlier turn unless the sim says otherwise: that is the
-    // only thing `playedTurn` decides, whether the card may attack yet.
-    playedTurn: card.playedThisTurn ? state.turn : state.turn - 1,
-  });
+  const field = (card: SimFieldCard): BoardCard => {
+    const instance = named(card);
+    if (card.effectsNegated) {
+      state.negatedEffects = [
+        ...(state.negatedEffects ?? []),
+        { instanceId: instance.instanceId, expiresAtTurn: state.turn },
+      ];
+    }
+    const keywords = new Set(card.keywords ?? []);
+    return {
+      ...instance,
+      rested: card.rested,
+      attachedDon: takeDon(card.don),
+      // Played on an earlier turn unless the sim says otherwise: that is the
+      // only thing `playedTurn` decides, whether the card may attack yet.
+      playedTurn: card.playedThisTurn ? state.turn : state.turn - 1,
+      ...(card.powerModifiers?.length
+        ? {
+            powerModifiers: card.powerModifiers.map((mod) => ({
+              amount: mod.amount,
+              expiresAtTurn: mod.expiresAtTurn ?? state.turn,
+              ...(mod.battleScoped ? { battleScoped: true as const } : {}),
+            })),
+          }
+        : {}),
+      ...(card.costModifiers?.length
+        ? {
+            costModifiers: card.costModifiers.map((mod) => ({
+              amount: mod.amount,
+              expiresAtTurn: mod.expiresAtTurn ?? state.turn,
+            })),
+          }
+        : {}),
+      ...(card.cannotAttackUntilTurn !== undefined
+        ? { cannotAttackUntilTurn: card.cannotAttackUntilTurn }
+        : card.cannotAttack
+          ? { cannotAttackUntilTurn: state.turn }
+          : {}),
+      ...(card.cannotRestUntilTurn !== undefined
+        ? { cannotRestUntilTurn: card.cannotRestUntilTurn }
+        : {}),
+      ...(card.cannotRefresh ? { cannotRefreshUntilTurn: state.turn + 2 } : {}),
+      ...(card.cannotBlock ? { blockerDisabledUntilTurn: state.turn } : {}),
+      ...(card.attacksActive ? { attacksActiveUntilTurn: state.turn } : {}),
+      ...(keywords.has("Blocker") ? { blockerUntilTurn: state.turn } : {}),
+      ...(keywords.has("Rush") ? { rushUntilTurn: state.turn } : {}),
+      ...(keywords.has("Rush: Character")
+        ? { rushCharacterUntilTurn: state.turn }
+        : {}),
+      ...(keywords.has("Double Attack")
+        ? { doubleAttackUntilTurn: state.turn }
+        : {}),
+      ...(keywords.has("Banish") ? { banishUntilTurn: state.turn } : {}),
+      ...(keywords.has("Unblockable")
+        ? { unblockableUntilTurn: state.turn }
+        : {}),
+    };
+  };
 
   target.leaderCardNumber = side.leader.cardNumber;
   target.leaderRested = side.leader.rested;
   target.leaderAttachedDon = takeDon(side.leader.don);
-  target.leaderPowerModifiers = [];
+  target.leaderPowerModifiers = (side.leader.powerModifiers ?? []).map(
+    (mod) => ({
+      amount: mod.amount,
+      expiresAtTurn: mod.expiresAtTurn ?? state.turn,
+      ...(mod.battleScoped ? { battleScoped: true as const } : {}),
+    }),
+  );
+  const leaderKeywords = new Set(side.leader.keywords ?? []);
+  if (side.leader.cannotAttackUntilTurn !== undefined) {
+    target.leaderCannotAttackUntilTurn = side.leader.cannotAttackUntilTurn;
+  } else if (side.leader.cannotAttack) {
+    target.leaderCannotAttackUntilTurn = state.turn;
+  }
+  if (side.leader.cannotRefresh) {
+    target.leaderCannotRefreshUntilTurn = state.turn + 2;
+  }
+  if (side.leader.attacksActive) {
+    target.leaderAttacksActiveUntilTurn = state.turn;
+  }
+  if (leaderKeywords.has("Blocker")) target.leaderBlockerUntilTurn = state.turn;
+  if (leaderKeywords.has("Double Attack")) {
+    target.leaderDoubleAttackUntilTurn = state.turn;
+  }
+  if (leaderKeywords.has("Banish")) target.leaderBanishUntilTurn = state.turn;
+  if (leaderKeywords.has("Unblockable")) {
+    target.leaderUnblockableUntilTurn = state.turn;
+  }
+  if (side.onPlayNegated) {
+    target.onPlayNegatedUntilTurn = state.turn;
+  }
   simIds.set(`${player}-leader`, side.leader.id);
   target.board = side.characters.map(field);
   target.stage = side.stage
@@ -374,13 +503,33 @@ function placeSide(
   target.hand = Array.isArray(side.hand)
     ? side.hand.map(named)
     : pool.hidden(side.hand);
+  // Reserve any known face-up Life and top-of-deck cards before drawing hidden
+  // fillers from the pool, so card conservation holds across all zones.
+  const faceUpByIndex = new Map<number, CardInstance>();
+  for (const entry of side.faceUpLife ?? []) {
+    if (entry.index >= 0 && entry.index < side.life) {
+      faceUpByIndex.set(entry.index, { ...named(entry.card), faceUp: true });
+    }
+  }
+  const deckTop =
+    !side.deck && side.knownDeckTop && side.deckCount > 0
+      ? named(side.knownDeckTop)
+      : undefined;
   // A recorded game's snapshot names the hidden piles too, top first.
   target.life = side.lifeCards
     ? side.lifeCards.map(named)
-    : pool.hidden(side.life);
+    : Array.from({ length: side.life }, (_, idx) => {
+        const revealed = faceUpByIndex.get(idx);
+        return revealed ?? pool.hidden(1)[0]!;
+      }).filter(Boolean);
   target.deck = side.deck
     ? side.deck.map(named)
-    : pool.rest().slice(0, side.deckCount);
+    : deckTop
+      ? [deckTop, ...pool.rest().slice(0, Math.max(0, side.deckCount - 1))]
+      : pool.rest().slice(0, side.deckCount);
+  if (deckTop) {
+    recordDeckTopKnowledge(state, viewerSeat, player);
+  }
   // The engine deals each player one DON!! at setup and counts it as the
   // first of their first DON!! Phase, which a table does not show until that
   // phase has happened (`differences` in `shadow.ts` reads it the same way).
@@ -389,6 +538,33 @@ function placeSide(
   target.activeDon = takeDon(side.don.active + preplaced);
   target.restedDon = takeDon(side.don.rested);
   target.donDeck = don;
+  return triggerInstance;
+}
+
+function carryTurnHistory(
+  state: GameState,
+  player: PlayerId,
+  side: SimSide,
+): void {
+  if (side.handTrashedThisTurn) {
+    state.handTrashedByEffectOnTurn = {
+      ...state.handTrashedByEffectOnTurn,
+      [player]: state.turn,
+    };
+  }
+  if (side.characterKoedThisTurn) {
+    state.characterKoedOnTurn = {
+      ...state.characterKoedOnTurn,
+      [player]: state.turn,
+    };
+  }
+  if (side.maxEventCostThisTurn && side.maxEventCostThisTurn > 0) {
+    state.eventsActivatedOnTurn = {
+      turn: state.turn,
+      ...state.eventsActivatedOnTurn,
+      [player]: side.maxEventCostThisTurn,
+    };
+  }
 }
 
 /**
@@ -411,6 +587,36 @@ function carryActivations(
     state.oncePerTurn.push(
       `${state.turn}:${player}:${instanceId}:activate-main`,
     );
+    if (card === side.leader && side.leader.cardNumber === "OP15-058") {
+      state.oncePerTurn.push(`${state.turn}:${player}:enel-leader`);
+    }
+  }
+}
+
+function carryCost(
+  state: GameState,
+  player: PlayerId,
+  side: SimSide,
+  simIds: Map<string, string>,
+): void {
+  const target = state.players[player];
+  const engineIdOf = new Map(
+    [...simIds].map(([engineId, simId]) => [simId, engineId]),
+  );
+  for (const card of side.characters) {
+    if (card.cost === undefined) continue;
+    const instanceId = engineIdOf.get(card.id);
+    if (!instanceId) continue;
+    const boardCard = target.board.find(
+      (candidate) => candidate.instanceId === instanceId,
+    );
+    if (!boardCard) continue;
+    const difference = card.cost - effectiveCost(state, player, boardCard);
+    if (difference === 0) continue;
+    boardCard.costModifiers = [
+      ...(boardCard.costModifiers ?? []),
+      { amount: difference, expiresAtTurn: state.turn },
+    ];
   }
 }
 

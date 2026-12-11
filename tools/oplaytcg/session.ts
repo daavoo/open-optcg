@@ -5,13 +5,14 @@
  * Transport-free so it can be driven by a browser page (`play.ts`), a test,
  * or anything else that can hand it the socket's frames and send its intents.
  */
-import type { Decision } from "../table-bridge/decide.js";
+import type { Decision } from "../table-bridge/decide-core.js";
 import type { SimMove, TableSnapshot } from "../table-bridge/snapshot.js";
 import {
   openDecision,
   type OplayCard,
   type OplayDecision,
   type OplayIntent,
+  type OplaySeat,
   type OplayState,
   type OplayTicket,
   type OplayWelcome,
@@ -46,10 +47,21 @@ export interface SessionOptions {
   unknownCards?: (codes: readonly string[]) => string[];
   /**
    * The ability index OPlayTCG took for each card's [Activate: Main], by
-   * printed number, shared by a run's sessions so a card's index is found
-   * once rather than once per game.
+   * printed number, shared by a run's sessions as a fallback when a test state
+   * carries no `offers.main.activate`.
    */
   activateIndex?: Map<string, number>;
+  /**
+   * Seat this session acts for. Defaults to `welcome.seat` (0). In Solo mode,
+   * set to `1` so the human plays Seat 0 and the AI pilots Seat 1.
+   */
+  playSeat?: OplaySeat;
+  /**
+   * Decides whether to take the first turn when this seat wins the pre-game
+   * roll. Defaults to `true`; benchmark runs pass a balancer so first and
+   * second turns are sampled evenly per matchup and level.
+   */
+  chooseGoFirst?: () => boolean;
 }
 
 export interface MatchResult {
@@ -63,6 +75,22 @@ export interface MatchResult {
   fallbacks: number;
   /** Moves the server refused. */
   rejects: number;
+  /** Decisions answered by the model's PPO value head rather than action replay. */
+  evaluated?: number;
+  /** Decisions answered by the last-resort heuristic guess. */
+  guesses?: number;
+  /** Who won the pre-game coin toss, when observed. */
+  chooser?: 0 | 1;
+  /** Who took turn 1, when observed. */
+  firstPlayer?: 0 | 1;
+  /** Whether this seat took turn 1. */
+  wentFirst?: boolean;
+  /** Whether this seat took a mulligan. */
+  mulliganed?: boolean;
+  /** Printed card numbers of this seat's pre-mulligan 5-card deal. */
+  initialHand?: string[];
+  /** Printed card numbers of this seat's opening hand at turn 1. */
+  openingHand?: string[];
   /** The CPU's deck, from the ticket. */
   cpuDeck?: string;
   /** Cards in either deck the engine lacks, when the match was given up for them. */
@@ -71,6 +99,9 @@ export interface MatchResult {
 
 /** How long a battle at damage is left for the page to resolve. */
 const BATTLE_GRACE_MS = 800;
+
+/** Extra grace once the page has already sent `resolveBattle` on the wire. */
+const IN_FLIGHT_BATTLE_MS = 1800;
 
 /** Refusals at one decision before it is answered by the fallback. */
 const MAX_REFUSALS = 3;
@@ -84,6 +115,8 @@ export class OplaySession {
   #reqId = 1000;
   /** The seq of the state the last intent answered, so one state is answered once. */
   #answered = -1;
+  /** The seq on which the page itself already sent `resolveBattle`. */
+  #pageResolvedSeq = -1;
   #lastIntent:
     | {
         reqId: number;
@@ -94,10 +127,6 @@ export class OplaySession {
         summary?: string;
       }
     | undefined;
-  /**
-   * OPlayTCG numbers every ability on a card, and the engine's activation
-   * does not say which is its [Activate: Main]: found by trying, and kept.
-   */
   readonly #activateIndex: Map<string, number>;
   /** Moves refused this turn (`TableSnapshot.withheld`). */
   #withheld = { turn: -1, moves: new Set<string>() };
@@ -108,6 +137,13 @@ export class OplaySession {
   #decisions = 0;
   #fallbacks = 0;
   #rejects = 0;
+  #evaluated = 0;
+  #guesses = 0;
+  #chooser: OplaySeat | undefined;
+  #firstPlayer: OplaySeat | undefined;
+  #mulliganed: boolean | undefined;
+  #initialHand: string[] | undefined;
+  #openingHand: string[] | undefined;
   #result: MatchResult | undefined;
   #unknown: string[] = [];
   #resolveDone: ((result: MatchResult) => void) | undefined;
@@ -133,11 +169,29 @@ export class OplaySession {
   sent(frame: string): void {
     const message = parse(frame);
     if (!message) return;
-    if (message.t === "cpu") this.#ticket = message.ticket as OplayTicket;
+    if (
+      (message.t === "cpu" ||
+        message.t === "solo" ||
+        message.t === "tutorial") &&
+      typeof message.ticket === "object" &&
+      message.ticket !== null
+    ) {
+      this.#ticket = message.ticket as OplayTicket;
+      this.#log({
+        dir: "out",
+        message: { t: message.t, ticket: redactTicket(this.#ticket) },
+      });
+    }
     if (typeof message.reqId === "number") {
       this.#reqId = Math.max(this.#reqId, message.reqId);
     }
-    if (message.t === "intent") this.#log({ dir: "out", message });
+    if (message.t === "intent") {
+      const intent = message.intent as { type?: unknown } | undefined;
+      if (intent?.type === "resolveBattle" && this.#state) {
+        this.#pageResolvedSeq = this.#state.seq;
+      }
+      this.#log({ dir: "out", message });
+    }
   }
 
   /** A frame the server sent on the match socket. */
@@ -151,6 +205,7 @@ export class OplaySession {
       case "state":
         this.#learnActivation();
         this.#state = message as unknown as OplayState;
+        this.#observeDeal(this.#state);
         this.#log({ dir: "in", message: compactState(this.#state) });
         this.#schedule();
         break;
@@ -164,33 +219,112 @@ export class OplaySession {
   }
 
   #welcome(welcome: OplayWelcome): void {
-    if (!this.#ticket) {
-      this.#options.log?.("welcome without a ticket: the page reconnected");
-    }
+    const seat = this.#options.playSeat ?? welcome.seat;
     this.#matchId = welcome.matchId;
     const cards = new Map<string, OplayCard>();
+    const rawTicket = this.#ticket as unknown as
+      Record<string, unknown> | undefined;
+    const ticketCards = (side: unknown): OplayCard[] =>
+      side &&
+      typeof side === "object" &&
+      Array.isArray((side as { cards?: unknown }).cards)
+        ? (side as { cards: OplayCard[] }).cards
+        : [];
+    const ticketDeck = (side: unknown): string[] | undefined =>
+      side &&
+      typeof side === "object" &&
+      Array.isArray((side as { deck?: unknown }).deck)
+        ? (side as { deck: string[] }).deck
+        : undefined;
+    const ticketLeader = (side: unknown): string | undefined =>
+      side &&
+      typeof side === "object" &&
+      typeof (side as { leader?: unknown }).leader === "string"
+        ? (side as { leader: string }).leader
+        : undefined;
+
     for (const card of [
       ...welcome.cards,
-      ...(this.#ticket?.human.cards ?? []),
-      ...(this.#ticket?.cpu.cards ?? []),
+      ...ticketCards(rawTicket?.human),
+      ...ticketCards(rawTicket?.cpu),
+      ...ticketCards(rawTicket?.p1),
+      ...ticketCards(rawTicket?.p2),
+      ...ticketCards(rawTicket?.deck1),
+      ...ticketCards(rawTicket?.deck2),
     ]) {
       cards.set(card.code, card);
     }
-    if (this.#ticket) {
-      this.#match = { seat: welcome.seat, ticket: this.#ticket, cards };
-      const { human, cpu } = this.#ticket;
-      this.#unknown =
-        this.#options.unknownCards?.([
-          human.leader,
-          ...human.deck,
-          cpu.leader,
-          ...cpu.deck,
-        ]) ?? [];
+
+    const deckLists: Partial<Record<OplaySeat, string[]>> = {};
+    const side0 = rawTicket?.human ?? rawTicket?.p1 ?? rawTicket?.deck1;
+    const side1 = rawTicket?.cpu ?? rawTicket?.p2 ?? rawTicket?.deck2;
+    const d0 = ticketDeck(side0);
+    const d1 = ticketDeck(side1);
+    if (d0) deckLists[welcome.seat] = d0;
+    if (d1) deckLists[welcome.seat === 0 ? 1 : 0] = d1;
+
+    this.#match = {
+      seat,
+      ...(this.#ticket && rawTicket?.human && rawTicket.cpu
+        ? { ticket: this.#ticket }
+        : {}),
+      ...(Object.keys(deckLists).length > 0 ? { deckLists } : {}),
+      cards,
+    };
+
+    const knownCodes = [
+      ticketLeader(side0),
+      ...(d0 ?? []),
+      ticketLeader(side1),
+      ...(d1 ?? []),
+      ...welcome.cards.map((c) => c.code),
+    ].filter((c): c is string => Boolean(c));
+    if (knownCodes.length > 0) {
+      this.#unknown = this.#options.unknownCards?.(knownCodes) ?? [];
     }
     this.#log({
       dir: "in",
-      message: { t: "welcome", matchId: welcome.matchId, seat: welcome.seat },
+      message: { t: "welcome", matchId: welcome.matchId, seat },
     });
+  }
+
+  #observeDeal(state: OplayState): void {
+    const view = state.view;
+    if (
+      this.#chooser === undefined &&
+      view.setup?.pendingFirstChoice?.chooser !== undefined
+    ) {
+      this.#chooser = view.setup.pendingFirstChoice.chooser;
+    }
+    const seat = this.#match?.seat;
+    if (seat === undefined) return;
+    const handCodes = () =>
+      view.players[String(seat) as "0" | "1"].hand
+        .map((id) => view.instances[id]?.code)
+        .filter((code): code is string => Boolean(code && code !== "hidden"));
+
+    if (
+      this.#initialHand === undefined &&
+      view.setup?.pendingMulligan?.includes(seat)
+    ) {
+      const codes = handCodes();
+      if (codes.length > 0) this.#initialHand = codes;
+    }
+    if (
+      this.#firstPlayer === undefined &&
+      !view.setup &&
+      view.turnNumber >= 1
+    ) {
+      this.#firstPlayer = view.firstPlayer;
+    }
+    if (
+      this.#openingHand === undefined &&
+      !view.setup &&
+      view.turnNumber === 1
+    ) {
+      const codes = handCodes();
+      if (codes.length > 0) this.#openingHand = codes;
+    }
   }
 
   #reject(message: Record<string, unknown>): void {
@@ -202,8 +336,6 @@ export class OplaySession {
     }
     const last = this.#lastIntent;
     if (!last || message.reqId !== last.reqId) return;
-    // A refusal that arrives after the state moved on answered a race (a
-    // battle the page resolved first), not the decision now open.
     if (this.#state && this.#state.seq !== last.seq) return;
     if (
       this.#retryActivation(last.intent, message) ||
@@ -213,8 +345,6 @@ export class OplaySession {
     }
     this.#rejects++;
     if (last.fallback) {
-      // The fallback is the last answer there is: the game cannot go on
-      // from here, and even a concession is refused while a pending is open.
       const reason = typeof message.reason === "string" ? message.reason : "";
       this.#finish(null, `stuck: ${reason}`);
       return;
@@ -226,21 +356,11 @@ export class OplaySession {
       }
       this.#withheld.moves.add(last.summary);
     }
-    // A guess refused once is no better the second time.
     this.#refusals = this.#guessed ? MAX_REFUSALS : this.#refusals + 1;
-    // The same state is open again: answer it anew, with the refused move
-    // marked so the bridge does not offer it twice.
     this.#answered = -1;
     this.#schedule();
   }
 
-  /**
-   * Sends a refused activation again when the refusal says how to put it
-   * right; true when it did. OPlayTCG wants the ability by its index among
-   * the card's printed ones (tried in turn, up to the most a card prints),
-   * and a cost paid with cards named in the activation itself, where the
-   * engine asks for them after it (paid with the cheapest of the hand).
-   */
   #retryActivation(
     intent: OplayIntent,
     message: Record<string, unknown>,
@@ -255,30 +375,36 @@ export class OplaySession {
       const index = Number(intent.abilityIndex) + 1;
       return index <= 4 && resend({ ...intent, abilityIndex: index });
     }
-    const count = costCount(message);
+    const offerSlot = this.#state?.offers?.main?.activate?.[
+      String(intent.instanceId)
+    ]?.find((s) => s.idx === Number(intent.abilityIndex));
+    const count = offerSlot?.sel?.count ?? costCount(message);
     if (count === undefined || intent.costCardInstanceIds) return false;
     const view = this.#state?.view;
     if (!view) return false;
     const facts = this.#state?.offers?.facts ?? {};
-    const hand = view.players[String(intent.player) as "0" | "1"].hand
-      .filter((id) => id !== intent.instanceId)
-      .sort((a, b) => (facts[a]?.c ?? 0) - (facts[b]?.c ?? 0));
-    if (hand.length < count) return false;
-    return resend({ ...intent, costCardInstanceIds: hand.slice(0, count) });
+    const pool =
+      offerSlot?.pool ??
+      view.players[String(intent.player) as "0" | "1"].hand.filter(
+        (id) => id !== intent.instanceId,
+      );
+    const sorted = [...pool].sort(
+      (a, b) => (facts[a]?.c ?? 0) - (facts[b]?.c ?? 0),
+    );
+    if (sorted.length < count) return false;
+    return resend({ ...intent, costCardInstanceIds: sorted.slice(0, count) });
   }
 
-  /**
-   * Sends a pending's answer again topped up to the count its refusal names
-   * ("choose exactly 2 cards"), from the pending's own candidates, cheapest
-   * first; true when it did. The count is a field the pendings name in more
-   * ways than the adapter can know, and the refusal always states it.
-   */
   #retryCount(intent: OplayIntent, message: Record<string, unknown>): boolean {
-    const count = requiredByRefusal(message);
     const state = this.#state;
-    if (count === undefined || !state) return false;
+    if (!state) return false;
     const decision = openDecision(state.view);
     if (decision?.kind !== "pending") return false;
+    const count =
+      (decision.pending === "pendingActivationCost"
+        ? state.offers?.decision?.activationCost?.sel?.count
+        : undefined) ?? requiredByRefusal(message);
+    if (count === undefined) return false;
     const field =
       ID_FIELDS.find((name) => Array.isArray(intent[name])) ??
       (intent.type === "resolveActivationCost" && intent.pay === true
@@ -294,6 +420,7 @@ export class OplaySession {
       state.view,
       decision.value,
       decision.pending,
+      state.offers,
     )
       .filter((id) => !chosen.includes(id))
       .sort((a, b) => (facts[a]?.c ?? 0) - (facts[b]?.c ?? 0))
@@ -343,20 +470,45 @@ export class OplaySession {
       this.#refusals = 0;
       return;
     }
-    if (decision.kind === "resolve-battle" || decision.kind === "turn-order") {
-      // Steps with nothing for the model to weigh. The page resolves a
-      // battle itself when it is the one being driven, so it is given a
-      // moment to before the battle is resolved from here.
+    const autoPending =
+      decision.kind === "pending" &&
+      ((decision.pending === "pendingLifeTrigger" &&
+        decision.value.hasTrigger !== true) ||
+        decision.pending === "pendingOrderChoice");
+    if (
+      decision.kind === "resolve-battle" ||
+      decision.kind === "turn-order" ||
+      autoPending
+    ) {
       if (this.#options.mode === "assist") return;
       if (decision.kind === "resolve-battle") {
         await new Promise((resolve) => setTimeout(resolve, BATTLE_GRACE_MS));
-        if (this.#state?.seq !== state.seq) return;
+        if (this.seq !== state.seq) return;
+        if (this.#pageResolvedSeq === state.seq) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, IN_FLIGHT_BATTLE_MS),
+          );
+          if (this.seq !== state.seq) return;
+        }
       }
+      const goFirst =
+        decision.kind === "turn-order"
+          ? (this.#options.chooseGoFirst?.() ?? true)
+          : true;
       this.#answered = state.seq;
-      await this.#sendIntent(fallbackIntent(decision, view), state.seq, true);
+      await this.#sendIntent(
+        fallbackIntent(
+          decision,
+          view,
+          state.offers?.facts,
+          state.offers,
+          goFirst,
+        ),
+        state.seq,
+        true,
+      );
       return;
     }
-    // Refusals count at one state; a new state is a new decision.
     if (this.#lastIntent && this.#lastIntent.seq !== state.seq) {
       this.#refusals = 0;
     }
@@ -380,7 +532,12 @@ export class OplaySession {
     if (refused >= MAX_REFUSALS) {
       this.#fallbacks++;
       this.#refusals = 0;
-      const intent = fallbackIntent(decision, state.view, state.offers?.facts);
+      const intent = fallbackIntent(
+        decision,
+        state.view,
+        state.offers?.facts,
+        state.offers,
+      );
       this.#log({ decision: decision.kind, fallback: "refused", intent });
       return { intent, fallback: true };
     }
@@ -388,7 +545,12 @@ export class OplaySession {
     const table = tableSnapshot(state, match);
     if (!table) {
       this.#fallbacks++;
-      const intent = fallbackIntent(decision, state.view, state.offers?.facts);
+      const intent = fallbackIntent(
+        decision,
+        state.view,
+        state.offers?.facts,
+        state.offers,
+      );
       this.#log({ decision: decision.kind, fallback: "no snapshot", intent });
       return { intent, fallback: true };
     }
@@ -414,7 +576,12 @@ export class OplaySession {
         offered: [],
       };
     }
+    if (decision.kind === "mulligan") {
+      this.#mulliganed = picked.move.kind === "mulligan";
+    }
     this.#guessed = picked.summary.startsWith("guessed");
+    if (this.#guessed) this.#guesses++;
+    else if (picked.summary.startsWith("evaluated")) this.#evaluated++;
     const intent = oplayIntent(picked.move, state, match, decision);
     const line = describe(picked.move, picked.summary);
     this.#options.onSuggestion?.(line);
@@ -429,12 +596,16 @@ export class OplaySession {
     if (intent) return { intent, fallback: false, summary: picked.summary };
     this.#fallbacks++;
     return {
-      intent: fallbackIntent(decision, state.view, state.offers?.facts),
+      intent: fallbackIntent(
+        decision,
+        state.view,
+        state.offers?.facts,
+        state.offers,
+      ),
       fallback: true,
     };
   }
 
-  /** The state moved on after an activation: its index was the right one. */
   #learnActivation(): void {
     const last = this.#lastIntent;
     if (last?.intent.type !== "activateAbility") return;
@@ -450,7 +621,11 @@ export class OplaySession {
     fallback = false,
     summary?: string,
   ): Promise<void> {
-    if (intent.type === "activateAbility" && intent.abilityIndex === 0) {
+    if (
+      intent.type === "activateAbility" &&
+      intent.abilityIndex === 0 &&
+      !this.#state?.offers?.main?.activate?.[String(intent.instanceId)]
+    ) {
       const code = this.#state?.view.instances[String(intent.instanceId)]?.code;
       const known = code ? this.#activateIndex.get(code) : undefined;
       if (known !== undefined) intent = { ...intent, abilityIndex: known };
@@ -485,15 +660,28 @@ export class OplaySession {
 
   #finish(winner: 0 | 1 | null, reason: string): void {
     if (this.#result) return;
+    const seat = this.#match?.seat ?? 0;
+    const firstPlayer = this.#firstPlayer ?? this.#state?.view.firstPlayer;
     this.#result = {
       matchId: this.#matchId,
-      seat: this.#match?.seat ?? 0,
+      seat,
       winner,
       reason,
       turns: this.#state?.view.turnNumber ?? 0,
       decisions: this.#decisions,
       fallbacks: this.#fallbacks,
       rejects: this.#rejects,
+      evaluated: this.#evaluated,
+      guesses: this.#guesses,
+      ...(this.#chooser === undefined ? {} : { chooser: this.#chooser }),
+      ...(firstPlayer === undefined
+        ? {}
+        : { firstPlayer, wentFirst: firstPlayer === seat }),
+      ...(this.#mulliganed === undefined
+        ? {}
+        : { mulliganed: this.#mulliganed }),
+      ...(this.#initialHand ? { initialHand: this.#initialHand } : {}),
+      ...(this.#openingHand ? { openingHand: this.#openingHand } : {}),
       ...(this.#ticket ? { cpuDeck: this.#ticket.cpu.cpuDeckId } : {}),
       ...(this.#unknown.length > 0 ? { unknown: this.#unknown } : {}),
     };
@@ -515,11 +703,6 @@ const ID_FIELDS = [
   "targetInstanceIds",
 ] as const;
 
-/**
- * The number of cards a refusal says the answer must have: its `n` param
- * when it carries one, else the number in a refusal with no code or a
- * `mustPick...` one ("exactly 2 card(s)"); undefined for any other refusal.
- */
 function requiredByRefusal(
   message: Record<string, unknown>,
 ): number | undefined {
@@ -532,11 +715,6 @@ function requiredByRefusal(
   return match ? Number(match[1]) : undefined;
 }
 
-/**
- * How many cards a refused activation's cost asks for. The refusal for it has
- * no code, so its count is read from its params or its text ("... exactly 2
- * card(s) for the cost").
- */
 function costCount(message: Record<string, unknown>): number | undefined {
   const params = message.params as { n?: unknown } | null | undefined;
   if (typeof params?.n === "number") return params.n;
@@ -544,6 +722,36 @@ function costCount(message: Record<string, unknown>): number | undefined {
   if (!/cost/i.test(reason)) return undefined;
   const match = /(\d+)/.exec(reason);
   return match ? Number(match[1]) : undefined;
+}
+
+function redactTicket(ticket: OplayTicket): Record<string, unknown> {
+  const raw = ticket as unknown as {
+    human?: OplayTicket["human"];
+    cpu?: OplayTicket["cpu"];
+  };
+  return {
+    ...(raw.human
+      ? {
+          human: {
+            leader: raw.human.leader,
+            deck: raw.human.deck,
+            ...(raw.human.deckId === undefined
+              ? {}
+              : { deckId: raw.human.deckId }),
+          },
+        }
+      : {}),
+    ...(raw.cpu
+      ? {
+          cpu: {
+            cpuDeckId: raw.cpu.cpuDeckId,
+            level: raw.cpu.level,
+            leader: raw.cpu.leader,
+            deck: raw.cpu.deck,
+          },
+        }
+      : {}),
+  };
 }
 
 function parse(frame: string): Record<string, unknown> | undefined {
@@ -557,10 +765,6 @@ function parse(frame: string): Record<string, unknown> | undefined {
   }
 }
 
-/**
- * A state for the log without the null pendings and the per-turn bookkeeping
- * lists, which are most of each frame and none of what a reader wants.
- */
 function compactState(state: OplayState): Record<string, unknown> {
   const view: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(state.view)) {

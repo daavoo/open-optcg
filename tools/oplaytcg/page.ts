@@ -228,13 +228,17 @@ export async function ensureDeck(
   if (cached) return cached;
   await visit(page, `${ORIGIN}/es/deck-builder`);
   await page
-    .getByRole("button", { name: "Rechazar" })
+    .getByRole("button", { name: /^(Rechazar|Reject)$/i })
     .click({ timeout: 3000 })
     .catch(() => {});
-  await page.getByText("Importar / Exportar").click();
+  await page
+    .getByText(/Importar\s*\/\s*Exportar|Import\s*\/\s*Export/i)
+    .click();
   await page.locator("textarea").last().fill(lines.join("\n"));
-  await page.getByText("Cargar mazo").click();
-  const title = page.locator('input[placeholder="Mazo sin título"]');
+  await page.getByText(/^(Cargar mazo|Load deck)$/i).click();
+  const title = page.locator(
+    'input[placeholder="Mazo sin título"], input[placeholder="Untitled deck"]',
+  );
   await title.fill(
     name
       .replace(/[^A-Za-z0-9 ]/g, " ")
@@ -242,7 +246,7 @@ export async function ensureDeck(
       .trim(),
   );
   await title.press("Tab");
-  await page.getByText("Guardar mazo").click();
+  await page.getByText(/^(Guardar mazo|Save deck)$/i).click();
   await page.waitForURL(/[?&]deck=\d+/, { timeout: 15000 });
   const id = new URL(page.url()).searchParams.get("deck");
   if (!id) throw new Error(`saving ${name} gave no deck id`);

@@ -9,11 +9,16 @@
  */
 import type { PlayerId } from "@one-piece-sim/protocol";
 import type {
+  SimBattle,
   SimCard,
+  SimEffectPrompt,
   SimFieldCard,
+  SimKeyword,
+  SimModifier,
   SimMove,
   SimSide,
   SimStep,
+  TableLegalOffers,
   TableSnapshot,
 } from "../table-bridge/snapshot.js";
 import { SNAPSHOT_VERSION } from "../table-bridge/snapshot.js";
@@ -22,8 +27,10 @@ import {
   type OplayCard,
   type OplayDecision,
   type OplayIntent,
+  type OplayOffers,
   type OplaySeat,
   type OplayState,
+  type OplayStatModifier,
   type OplayTicket,
   type OplayView,
   type PendingKind,
@@ -33,7 +40,9 @@ import {
 export interface OplayMatch {
   /** The seat this client plays. */
   seat: OplaySeat;
-  ticket: OplayTicket;
+  ticket?: OplayTicket;
+  /** Deck lists by seat when known from the match ticket. */
+  deckLists?: Partial<Record<OplaySeat, string[]>>;
   /** Every card in the match by printed number, from `welcome`. */
   cards: ReadonlyMap<string, OplayCard>;
 }
@@ -44,26 +53,131 @@ export function playerId(seat: OplaySeat): PlayerId {
 
 function visible(view: OplayView, id: string): SimCard | undefined {
   const code = view.instances[id]?.code;
-  if (!code || code === "hidden") return undefined;
+  if (!code || code === "hidden" || code === "DON") return undefined;
   return { id, cardNumber: code };
+}
+
+function mapKeyword(raw: string): SimKeyword | undefined {
+  switch (raw) {
+    case "Blocker":
+      return "Blocker";
+    case "Rush":
+      return "Rush";
+    case "Rush: Character":
+    case "RushCharacter":
+      return "Rush: Character";
+    case "DoubleAttack":
+    case "Double Attack":
+      return "Double Attack";
+    case "Banish":
+      return "Banish";
+    case "Unblockable":
+      return "Unblockable";
+    default:
+      return undefined;
+  }
+}
+
+function mapModifiers(
+  mods: readonly OplayStatModifier[] | undefined,
+  view: OplayView,
+  owner: OplaySeat,
+): SimModifier[] | undefined {
+  if (!mods || mods.length === 0) return undefined;
+  return mods.map((mod) => {
+    const untilNextOppEnd =
+      mod.duration === "untilEndOfOpponentNextTurn" ||
+      mod.duration === "untilEndOfYourNextTurn";
+    const expiresAtTurn = untilNextOppEnd
+      ? view.turnPlayer === owner
+        ? view.turnNumber + 1
+        : view.turnNumber
+      : view.turnNumber;
+    return {
+      amount: mod.amount,
+      expiresAtTurn,
+      ...(mod.duration === "thisBattle" ? { battleScoped: true } : {}),
+    };
+  });
 }
 
 function field(state: OplayState, id: string): SimFieldCard {
   const view = state.view;
   const instance = view.instances[id];
   if (!instance) throw new Error(`the state has no instance ${id}`);
-  const power = state.offers?.facts?.[id]?.p;
+  const fact = state.offers?.facts?.[id];
+  const power = fact?.p;
+  const cost = fact?.c;
+
+  const keywordSet = new Set<SimKeyword>();
+  for (const kw of [...(instance.grantedKeywords ?? []), ...(fact?.kw ?? [])]) {
+    const mapped = mapKeyword(kw);
+    if (mapped) keywordSet.add(mapped);
+  }
+  if (fact?.rushChr || view.attackCharsOnPlayThisTurn?.includes(id)) {
+    keywordSet.add("Rush: Character");
+  }
+  if (view.noBlockerAttackers?.includes(id)) {
+    keywordSet.add("Unblockable");
+  }
+
+  const oppSeat: "0" | "1" = instance.owner === 0 ? "1" : "0";
+  const attackTargets = state.offers?.main?.attack?.[id]?.targets;
+  const attacksActive =
+    Boolean(view.canAttackActiveThisTurn?.includes(id)) ||
+    Boolean(
+      attackTargets?.some(
+        (targetId) =>
+          view.players[oppSeat].characters.includes(targetId) &&
+          view.instances[targetId]?.orientation === "active",
+      ),
+    );
+
+  const blockers = state.offers?.battle?.blockers;
+  const cannotBlock =
+    view.battle?.step === "block" &&
+    Array.isArray(blockers) &&
+    view.players[String(instance.owner) as "0" | "1"].characters.includes(id) &&
+    !blockers.includes(id);
+
+  const powerModifiers = mapModifiers(
+    instance.powerModifiers,
+    view,
+    instance.owner,
+  );
+  const costModifiers = mapModifiers(
+    instance.costModifiers,
+    view,
+    instance.owner,
+  );
+
   return {
     id,
     cardNumber: instance.code,
     rested: instance.orientation === "rested",
     don: instance.attachedDon.length,
     ...(power === undefined ? {} : { power }),
+    ...(cost === undefined ? {} : { cost }),
+    ...(powerModifiers ? { powerModifiers } : {}),
+    ...(costModifiers ? { costModifiers } : {}),
+    ...(keywordSet.size > 0 ? { keywords: [...keywordSet] } : {}),
     ...(instance.enteredTurn === view.turnNumber
       ? { playedThisTurn: true }
       : {}),
     ...(activatedThisTurn(view, id) ? { activatedThisTurn: true } : {}),
-    ...(state.offers?.facts?.[id]?.atkVeto ? { cannotAttack: true } : {}),
+    ...(fact?.atkVeto ? { cannotAttack: true } : {}),
+    ...(typeof instance.cannotAttackUntilTurn === "number" &&
+    instance.cannotAttackUntilTurn >= view.turnNumber
+      ? { cannotAttackUntilTurn: instance.cannotAttackUntilTurn }
+      : {}),
+    ...(typeof instance.cannotRestUntilTurn === "number" &&
+    instance.cannotRestUntilTurn >= view.turnNumber
+      ? { cannotRestUntilTurn: instance.cannotRestUntilTurn }
+      : {}),
+    ...(instance.skipNextRefresh ? { cannotRefresh: true } : {}),
+    ...(cannotBlock ? { cannotBlock: true } : {}),
+    ...(attacksActive ? { attacksActive: true } : {}),
+    ...(instance.effectsNegated ? { effectsNegated: true } : {}),
   };
 }
 
@@ -85,7 +199,13 @@ function activatedThisTurn(view: OplayView, id: string): boolean {
 function side(state: OplayState, match: OplayMatch, seat: OplaySeat): SimSide {
   const view = state.view;
   const player = view.players[String(seat) as "0" | "1"];
-  const ticket = seat === match.seat ? match.ticket.human : match.ticket.cpu;
+  const ticketList =
+    match.deckLists?.[seat] ??
+    (match.ticket
+      ? seat === match.seat
+        ? match.ticket.human.deck
+        : match.ticket.cpu.deck
+      : undefined);
   const known = (ids: readonly string[]): SimCard[] =>
     ids.flatMap((id) => {
       const card = visible(view, id);
@@ -94,8 +214,23 @@ function side(state: OplayState, match: OplayMatch, seat: OplaySeat): SimSide {
   const hand = known(player.hand);
   const stage = player.stage ? visible(view, player.stage) : undefined;
   const don = player.costArea.map((id) => view.instances[id]);
+  const faceUpLife = player.life.flatMap((id, index) => {
+    const card = visible(view, id);
+    return card ? [{ index, card }] : [];
+  });
+  const knownDeckTop = player.deck[0]
+    ? visible(view, player.deck[0])
+    : undefined;
+  const onPlayNegated =
+    (state.offers?.players ?? [])[seat]?.onPlayNegated === true;
+  const handTrashedThisTurn = view.handTrashedThisTurn?.[seat] === true;
+  const characterKoedThisTurn =
+    Array.isArray(view.charactersKOdThisTurnByOwner) &&
+    view.charactersKOdThisTurnByOwner.includes(seat);
+  const maxEventCostThisTurn = view.maxEventBaseCostActivatedThisTurn?.[seat];
+
   return {
-    deckList: ticket.deck,
+    ...(ticketList ? { deckList: ticketList } : {}),
     leader: field(state, player.leaderInstanceId),
     // The seat's own hand is all named; the other seat's is a count, because
     // that is all a player at the table knows of it.
@@ -113,19 +248,53 @@ function side(state: OplayState, match: OplayMatch, seat: OplaySeat): SimSide {
         : null,
     trash: known(player.trash),
     life: player.life.length,
+    ...(faceUpLife.length > 0 ? { faceUpLife } : {}),
+    ...(knownDeckTop ? { knownDeckTop } : {}),
     deckCount: player.deck.length,
     don: {
       active: don.filter((card) => card?.orientation !== "rested").length,
       rested: don.filter((card) => card?.orientation === "rested").length,
     },
+    ...(onPlayNegated ? { onPlayNegated: true } : {}),
+    ...(handTrashedThisTurn ? { handTrashedThisTurn: true } : {}),
+    ...(characterKoedThisTurn ? { characterKoedThisTurn: true } : {}),
+    ...(maxEventCostThisTurn && maxEventCostThisTurn > 0
+      ? { maxEventCostThisTurn }
+      : {}),
   };
 }
 
-type Facts = NonNullable<NonNullable<OplayState["offers"]>["facts"]>;
+type Facts = NonNullable<OplayOffers["facts"]>;
 
-/** How many cards a pending must be answered with: its `amount`, else its `min`. */
-function requiredCount(value: Record<string, unknown>): number {
-  if (typeof value.amount === "number") return value.amount;
+/** How many cards a pending must be answered with when accepted. */
+function requiredCount(
+  value: Record<string, unknown>,
+  pending?: PendingKind,
+  offers?: OplayOffers,
+): number {
+  if (pending === "pendingActivationCost") {
+    const selCount = offers?.decision?.activationCost?.sel?.count;
+    if (typeof selCount === "number") return selCount;
+  }
+  if (pending === "pendingKOReplacement") {
+    if (value.costKind === "returnDon") return 1;
+    if (typeof value.debuffAmount === "number" && value.debuffAmount > 0) {
+      return value.debuffAmount;
+    }
+    if (
+      typeof value.trashLifeFromEnd === "number" &&
+      value.trashLifeFromEnd > 0
+    ) {
+      return value.trashLifeFromEnd;
+    }
+    return 1;
+  }
+  if (pending === "pendingAttackTax" && typeof value.count === "number") {
+    return value.count;
+  }
+  if (typeof value.amount === "number") {
+    return value.upTo === true ? 0 : value.amount;
+  }
   if (typeof value.min === "number") return value.min;
   if (typeof value.trashFromHand === "number") return value.trashFromHand;
   return 0;
@@ -136,49 +305,89 @@ const CANDIDATE_FIELDS = [
   "candidateInstanceIds",
   "legalTargets",
   "handOptions",
+  "trashOptions",
+  "restOptions",
+  "options",
+  "candidates",
+  "cards",
+  "lifeInstanceIds",
+  "lookedAtInstanceIds",
 ] as const;
 
 /**
- * The instance ids a pending decision offers. Most pendings list them under
- * one of `CANDIDATE_FIELDS`; making room for a Character an effect plays is
- * a choice among the seat's own Characters and an activation cost one among
- * its hand, which those pendings do not list; any other is read by shape -- every list of ids it carries that names cards
- * on the table, bar the ones already chosen -- and a pending misread that way
- * is answered by the bridge's guess (`decide.ts`) or refused and declined,
- * rather than stopping the game.
+ * The instance ids a pending decision offers, reading `state.offers.decision`
+ * first when the server published the exact candidate pool and falling back to
+ * the pending's own fields.
  */
 export function pendingCandidates(
   view: OplayView,
   pending: Record<string, unknown>,
   kind?: PendingKind,
+  offers?: OplayOffers,
 ): string[] {
   const onTable = (value: unknown): string[] =>
     (Array.isArray(value) ? value : [value]).filter(
       (entry): entry is string =>
         typeof entry === "string" && entry in view.instances,
     );
-  const own =
-    typeof pending.player === "number"
-      ? view.players[String(pending.player) as "0" | "1"]
-      : undefined;
+  const seatKey =
+    typeof pending.handOwner === "number"
+      ? (String(pending.handOwner) as "0" | "1")
+      : typeof pending.player === "number"
+        ? (String(pending.player) as "0" | "1")
+        : undefined;
+  const own = seatKey ? view.players[seatKey] : undefined;
+
   if (kind === "pendingEffectPlayRoom" && own) return own.characters;
   if (kind === "pendingDiscard" && own) return own.hand;
+  if (kind === "pendingAttackTax" && own) return own.hand;
   if (kind === "pendingActivationCost") {
-    // The cost is paid from hand when the pending says how many to trash;
-    // otherwise there is nothing to pick, only whether to pay.
+    const offeredPool = offers?.decision?.activationCost?.pool;
+    if (Array.isArray(offeredPool)) return onTable(offeredPool);
     const fromHand =
       typeof pending.trashFromHand === "number" ? pending.trashFromHand : 0;
     return fromHand > 0 && own
       ? own.hand.filter((id) => id !== pending.sourceInstanceId)
       : [];
   }
-  for (const field of CANDIDATE_FIELDS) {
-    if (Array.isArray(pending[field])) return onTable(pending[field]);
+  if (kind === "pendingEffect") {
+    const offered = offers?.decision?.effect?.offered;
+    if (Array.isArray(offered)) return onTable(offered);
+  }
+  if (kind === "pendingHandToLife") {
+    const eligible = offers?.decision?.handToLife?.eligible;
+    if (Array.isArray(eligible)) return onTable(eligible);
+    if (own) {
+      return [...own.hand, ...(pending.fromTrashToo ? own.trash : [])];
+    }
+  }
+  if (kind === "pendingKOReplacement") {
+    if (pending.costKind === "returnDon" && own) {
+      const hosts = [own.leaderInstanceId, ...own.characters].filter(
+        (id) => (view.instances[id]?.attachedDon.length ?? 0) > 0,
+      );
+      return [...own.costArea, ...hosts];
+    }
+    if (Array.isArray(pending.handOptions)) return onTable(pending.handOptions);
+    if (Array.isArray(pending.trashOptions)) {
+      return onTable(pending.trashOptions);
+    }
+  }
+  if (
+    (kind === "pendingSelfReturnDon" || kind === "pendingOpponentReturnDon") &&
+    own
+  ) {
+    const hosts = [own.leaderInstanceId, ...own.characters].filter(
+      (id) => (view.instances[id]?.attachedDon.length ?? 0) > 0,
+    );
+    return [...own.costArea, ...hosts];
+  }
+
+  for (const fieldName of CANDIDATE_FIELDS) {
+    if (Array.isArray(pending[fieldName])) return onTable(pending[fieldName]);
   }
   const ids = new Set<string>();
   for (const [key, value] of Object.entries(pending)) {
-    // What it has already chosen, and the cards whose effect it is, are not
-    // among its choices.
     if (/^(chosen|selected|picked)|source|granter/i.test(key)) continue;
     for (const id of onTable(value)) ids.add(id);
   }
@@ -201,8 +410,185 @@ function pendingSource(
   return undefined;
 }
 
+function activeBattle(state: OplayState): SimBattle | undefined {
+  const battle = state.view.battle;
+  if (!battle) return undefined;
+  return {
+    attacker: battle.attackerInstanceId,
+    target: battle.targetInstanceId,
+    attackPower: state.offers?.facts?.[battle.attackerInstanceId]?.p ?? 0,
+  };
+}
+
+function promptForPending(
+  kind: PendingKind,
+  value: Record<string, unknown>,
+  offers?: OplayOffers,
+): {
+  prompt: SimEffectPrompt;
+  remaining: number;
+  min: number;
+  optional: boolean;
+} {
+  const needed = requiredCount(value, kind, offers);
+  switch (kind) {
+    case "pendingActivationCost": {
+      const count =
+        offers?.decision?.activationCost?.sel?.count ??
+        (typeof value.trashFromHand === "number" ? value.trashFromHand : 0);
+      if (
+        typeof value.donReturnMin === "number" &&
+        typeof value.donReturnMax === "number"
+      ) {
+        return {
+          prompt: "don-count",
+          remaining: value.donReturnMax,
+          min: value.donReturnMin,
+          optional: true,
+        };
+      }
+      return {
+        prompt: "cost",
+        remaining: Math.max(count, 1),
+        min: count,
+        optional: true,
+      };
+    }
+    case "pendingDiscard":
+      return {
+        prompt: "discard",
+        remaining:
+          typeof value.amount === "number" ? Math.max(1, value.amount) : 1,
+        min: needed,
+        optional: value.upTo === true,
+      };
+    case "pendingAttackTax": {
+      const count = typeof value.count === "number" ? value.count : 1;
+      return {
+        prompt: "discard",
+        remaining: count,
+        min: count,
+        optional: false,
+      };
+    }
+    case "pendingDeckLook": {
+      const max = typeof value.toHand === "number" ? value.toHand : 1;
+      const canDecline = offers?.decision?.listPick?.canDecline !== false;
+      return {
+        prompt: "search",
+        remaining: max,
+        min: canDecline ? 0 : Math.min(1, max),
+        optional: canDecline,
+      };
+    }
+    case "pendingDeckSearch":
+    case "pendingTrashEventActivate": {
+      const max = typeof value.max === "number" ? value.max : 1;
+      const canDecline = offers?.decision?.listPick?.canDecline !== false;
+      return {
+        prompt:
+          kind === "pendingDeckSearch" && value.toHand === false
+            ? "play"
+            : "search",
+        remaining: max,
+        min: canDecline ? 0 : Math.min(1, max),
+        optional: canDecline,
+      };
+    }
+    case "pendingHandPlay":
+    case "pendingOpponentPlay":
+    case "pendingStartGameStage": {
+      const max = typeof value.max === "number" ? value.max : 1;
+      return {
+        prompt: "play",
+        remaining: max,
+        min: 0,
+        optional: true,
+      };
+    }
+    case "pendingModalChoice":
+      return { prompt: "mode", remaining: 1, min: 1, optional: false };
+    case "pendingCostGuess":
+      return { prompt: "cost-guess", remaining: 1, min: 1, optional: false };
+    case "pendingSelfReturnDon":
+    case "pendingOpponentReturnDon":
+      return { prompt: "don-return", remaining: 1, min: 1, optional: false };
+    case "pendingDonChoice":
+    case "pendingDeckToLife":
+    case "pendingTrashLife":
+    case "pendingOpponentLifeToHand": {
+      const max = typeof value.max === "number" ? value.max : 1;
+      return { prompt: "don-count", remaining: max, min: 0, optional: true };
+    }
+    case "pendingDeckBottomOrder":
+    case "pendingLifeReorder":
+    case "pendingScry":
+      return {
+        prompt: "order",
+        remaining: Array.isArray(value.cards)
+          ? value.cards.length
+          : Array.isArray(value.lifeInstanceIds)
+            ? value.lifeInstanceIds.length
+            : 1,
+        min: 0,
+        optional: true,
+      };
+    case "pendingLifePlacement":
+    case "pendingLifeEndToHand":
+    case "pendingLifeScry":
+      return {
+        prompt: "position",
+        remaining: 1,
+        min: value.required === true || value.obligatorio === true ? 1 : 0,
+        optional: !(value.required === true || value.obligatorio === true),
+      };
+    case "pendingKOReplacement":
+      return {
+        prompt: "replacement",
+        remaining: Math.max(1, needed),
+        min: Math.max(1, needed),
+        optional: true,
+      };
+    case "pendingRestReplacement":
+    case "pendingDamageReplacement":
+      return { prompt: "target", remaining: 1, min: 0, optional: true };
+    case "pendingMill":
+    case "pendingStartOfTurn":
+    case "pendingLifeToHand":
+    case "pendingRevealLifePlay":
+    case "pendingOpponentAddDon":
+      return { prompt: "cost", remaining: 0, min: 0, optional: true };
+    case "pendingVariableSelect": {
+      const list = Array.isArray(value.candidates)
+        ? value.candidates.length
+        : 1;
+      return {
+        prompt: "target",
+        remaining: Math.max(1, list),
+        min: 0,
+        optional: true,
+      };
+    }
+    default: {
+      const max =
+        typeof value.max === "number"
+          ? value.max
+          : typeof value.amount === "number"
+            ? value.amount
+            : 1;
+      return {
+        prompt: "target",
+        remaining: Math.max(1, max),
+        min: needed,
+        optional: needed === 0 || value.upTo === true,
+      };
+    }
+  }
+}
+
 function step(state: OplayState, decision: OplayDecision): SimStep | undefined {
   const view = state.view;
+  const offers = state.offers;
   switch (decision.kind) {
     case "mulligan":
       return { kind: "mulligan" };
@@ -215,42 +601,182 @@ function step(state: OplayState, decision: OplayDecision): SimStep | undefined {
         kind: decision.kind,
         attacker: attackerInstanceId,
         target: targetInstanceId,
-        attackPower: state.offers?.facts?.[attackerInstanceId]?.p ?? 0,
+        attackPower: offers?.facts?.[attackerInstanceId]?.p ?? 0,
       };
     }
     case "pending": {
       if (decision.pending === "pendingLifeTrigger") {
+        // A Life card with no [Trigger] prints no choice: `fallbackIntent`
+        // acknowledges it with `activate: false` without counting a decision.
+        if (decision.value.hasTrigger !== true) return undefined;
         const id = decision.value.lifeCardInstanceId;
         const card = typeof id === "string" ? visible(view, id) : undefined;
-        return { kind: "trigger", ...(card ? { card } : {}) };
+        const battle = activeBattle(state);
+        return {
+          kind: "trigger",
+          ...(card ? { card } : {}),
+          ...(battle ? { battle } : {}),
+        };
+      }
+      if (decision.pending === "pendingOrderChoice") {
+        return undefined;
       }
       const source = pendingSource(view, decision.value) ?? "";
       const candidates = pendingCandidates(
         view,
         decision.value,
         decision.pending,
+        offers,
       );
-      const revealed = candidates
-        .filter((id) => view.instances[id]?.zone === "deck")
-        .flatMap((id) => {
-          const card = visible(view, id);
-          return card ? [card] : [];
-        });
-      const sourceCard = view.instances[source]?.code;
+      const lookedAt = Array.isArray(decision.value.lookedAtInstanceIds)
+        ? (decision.value.lookedAtInstanceIds as unknown[]).filter(
+            (id): id is string => typeof id === "string",
+          )
+        : candidates.filter((id) => view.instances[id]?.zone === "deck");
+      const revealed = [...new Set(lookedAt)].flatMap((id) => {
+        const card = visible(view, id);
+        return card ? [card] : [];
+      });
+      const sourceCard =
+        (typeof decision.value.code === "string" &&
+        decision.value.code !== "hidden"
+          ? decision.value.code
+          : undefined) ?? view.instances[source]?.code;
+      const meta = promptForPending(decision.pending, decision.value, offers);
+      const battle = activeBattle(state);
+      const rawVerbs = offers?.decision?.effect?.verbs;
+      const verbs = rawVerbs?.map((v) => ({
+        kind: v.k,
+        ...(typeof v.n === "number" ? { amount: v.n } : {}),
+      }));
+
+      let modes: { text: string; available: boolean }[] | undefined;
+      if (decision.pending === "pendingModalChoice") {
+        const rawOptions = Array.isArray(decision.value.options)
+          ? (decision.value.options as { text?: string; available?: boolean }[])
+          : [];
+        const offerModes = offers?.decision?.modeChoice?.options ?? [];
+        modes = rawOptions.map((opt, idx) => ({
+          text:
+            offerModes[idx]?.en ??
+            offerModes[idx]?.es ??
+            opt.text ??
+            `mode ${idx}`,
+          available: opt.available !== false,
+        }));
+      }
+
+      const removal: "trash" | "deck" =
+        decision.value.removalKind === "deck" ? "deck" : "trash";
+      const costKind: "trashFromHand" | "returnDon" | "life" | "trashToDeck" =
+        decision.value.costKind === "returnDon"
+          ? "returnDon"
+          : Array.isArray(decision.value.trashOptions)
+            ? "trashToDeck"
+            : typeof decision.value.trashLifeFromEnd === "number" &&
+                decision.value.trashLifeFromEnd > 0
+              ? "life"
+              : "trashFromHand";
+      const replacement =
+        decision.pending === "pendingKOReplacement" &&
+        typeof decision.value.instanceId === "string"
+          ? {
+              target: decision.value.instanceId,
+              removal,
+              costKind,
+              count: Math.max(
+                1,
+                requiredCount(decision.value, decision.pending, offers),
+              ),
+            }
+          : undefined;
+
       return {
         kind: "effect",
         source,
         ...(sourceCard && sourceCard !== "hidden" ? { sourceCard } : {}),
         candidates,
         revealed,
-        remaining:
-          typeof decision.value.max === "number" ? decision.value.max : 1,
+        remaining: meta.remaining,
+        min: meta.min,
+        optional: meta.optional,
+        prompt: meta.prompt,
+        ...(battle ? { battle } : {}),
+        ...(verbs && verbs.length > 0 ? { verbs } : {}),
+        ...(modes ? { modes } : {}),
+        ...(replacement ? { replacement } : {}),
       };
     }
     case "turn-order":
     case "resolve-battle":
       return undefined;
   }
+}
+
+function legalOffers(
+  state: OplayState,
+  decision: OplayDecision,
+): TableLegalOffers | undefined {
+  const offers = state.offers;
+  if (!offers) return undefined;
+  if (decision.kind === "main" && offers.main) {
+    const main = offers.main;
+    const playableHand = main.hand
+      ? Object.entries(main.hand)
+          .filter(([, info]) => !info.veto && !info.inertMain)
+          .map(([id]) => id)
+      : undefined;
+    const replaceTargets = main.replace
+      ? Object.fromEntries(
+          Object.entries(main.replace).map(([handId, boardMap]) => [
+            handId,
+            Object.entries(boardMap)
+              .filter(([, veto]) => !veto)
+              .map(([boardId]) => boardId),
+          ]),
+        )
+      : undefined;
+    const attacks = main.attack
+      ? Object.fromEntries(
+          Object.entries(main.attack).map(([attackerId, entry]) => [
+            attackerId,
+            entry.targets,
+          ]),
+        )
+      : undefined;
+    const activations = main.activate
+      ? Object.fromEntries(
+          Object.entries(main.activate).map(([cardId, slots]) => [
+            cardId,
+            slots.map((slot) => ({
+              index: slot.idx,
+              ...(slot.sel?.count
+                ? {
+                    costCount: slot.sel.count,
+                    ...(slot.pool ? { costCandidates: slot.pool } : {}),
+                  }
+                : {}),
+            })),
+          ]),
+        )
+      : undefined;
+    return {
+      ...(playableHand ? { playableHand } : {}),
+      ...(replaceTargets ? { replaceTargets } : {}),
+      ...(attacks ? { attacks } : {}),
+      ...(activations ? { activations } : {}),
+    };
+  }
+  if (decision.kind === "block" && offers.battle?.blockers) {
+    return { blockers: offers.battle.blockers };
+  }
+  if (decision.kind === "counter" && offers.battle?.counters) {
+    const counters = Object.entries(offers.battle.counters)
+      .filter(([, info]) => !info.inert)
+      .map(([id]) => id);
+    return { counters };
+  }
+  return undefined;
 }
 
 /**
@@ -266,6 +792,7 @@ export function tableSnapshot(
   const kind = step(state, decision);
   if (!kind) return undefined;
   const view = state.view;
+  const legal = legalOffers(state, decision);
   return {
     decision,
     snapshot: {
@@ -275,6 +802,7 @@ export function tableSnapshot(
       seat: playerId(match.seat),
       step: kind,
       first: playerId(view.firstPlayer),
+      ...(legal ? { legal } : {}),
       players: {
         p1: side(state, match, 0),
         p2: side(state, match, 1),
@@ -284,28 +812,51 @@ export function tableSnapshot(
 }
 
 /**
- * Which DON!! to return to the DON!! deck: one from the cost area, rested
- * before active, or else one given to a card, a rested Character's before an
- * active one's and the Leader's last. The server takes a DON!! by its id, or
- * a card by its id for one of the DON!! given to it.
+ * Which DON!! to return to the DON!! deck: honours the model's chosen pool or
+ * host card when given, and otherwise prefers rested cost-area DON!!, then
+ * active cost-area DON!!, then DON!! attached to a rested Character, active
+ * Character, or Leader.
  */
 function donToReturn(
   view: OplayView,
   player: OplaySeat,
+  preferredPool?: "active" | "rested" | "attached",
+  preferredHost?: string,
+  activeOnly = false,
 ): Record<string, string> {
   const own = view.players[String(player) as "0" | "1"];
   const rested = (id: string): boolean =>
     view.instances[id]?.orientation === "rested";
-  const free = [...own.costArea].sort(
-    (a, b) => Number(rested(b)) - Number(rested(a)),
-  );
-  if (free[0]) return { donInstanceId: free[0] };
+
+  if (preferredHost && view.instances[preferredHost]) {
+    if (own.costArea.includes(preferredHost)) {
+      return { donInstanceId: preferredHost };
+    }
+    if (view.instances[preferredHost].attachedDon.length > 0) {
+      return { hostInstanceId: preferredHost };
+    }
+  }
+  if (preferredPool === "rested" && !activeOnly) {
+    const pick = own.costArea.find((id) => rested(id));
+    if (pick) return { donInstanceId: pick };
+  }
+  if (preferredPool === "active" || activeOnly) {
+    const pick = own.costArea.find((id) => !rested(id));
+    if (pick) return { donInstanceId: pick };
+  }
+  const freePool = activeOnly
+    ? own.costArea.filter((id) => !rested(id))
+    : [...own.costArea].sort((a, b) => Number(rested(b)) - Number(rested(a)));
+  if (freePool[0]) return { donInstanceId: freePool[0] };
+
   const hosts = [...own.characters]
     .sort((a, b) => Number(rested(b)) - Number(rested(a)))
     .concat(own.leaderInstanceId)
     .filter((id) => (view.instances[id]?.attachedDon.length ?? 0) > 0);
   return hosts[0] ? { hostInstanceId: hosts[0] } : {};
 }
+
+type ChooseMove = Extract<SimMove, { kind: "choose" }>;
 
 /**
  * The intent that answers a pending decision with `cards` chosen, or declines
@@ -320,34 +871,37 @@ function answerPending(
   value: Record<string, unknown>,
   decline: boolean,
   facts: Facts = {},
+  offers?: OplayOffers,
+  choice?: ChooseMove,
 ): OplayIntent {
-  // A pending that names a count ("discard exactly 2") takes no fewer: the
-  // engine's pick is topped up with the cheapest of the other candidates,
-  // the cards a forced discard costs least to lose. Declining an optional
-  // one (not paying a cost) still declines; a discard cannot be declined.
-  const forced = pending === "pendingDiscard";
-  const needed = decline && !forced ? 0 : requiredCount(value);
+  const forced = pending === "pendingDiscard" || pending === "pendingAttackTax";
+  const needed = decline && !forced ? 0 : requiredCount(value, pending, offers);
+  const candidates = pendingCandidates(view, value, pending, offers);
   const cards =
     chosen.length >= needed
       ? chosen
       : [
           ...chosen,
-          ...pendingCandidates(view, value, pending)
+          ...candidates
             .filter((id) => !chosen.includes(id))
             .sort((a, b) => (facts[a]?.c ?? 0) - (facts[b]?.c ?? 0))
             .slice(0, needed - chosen.length),
         ];
-  const take = cards.length > 0 && (!decline || forced);
+  const insufficient = needed > 0 && cards.length < needed;
+  const take = !insufficient && cards.length > 0 && (!decline || forced);
   const intent = (type: string, fields: Record<string, unknown> = {}) => ({
     type,
     player,
     ...fields,
   });
+
   switch (pending) {
     case "pendingEffect":
       return intent("chooseTargets", { targetInstanceIds: take ? cards : [] });
     case "pendingOrderChoice": {
-      const options = Array.isArray(value.optionIds) ? value.optionIds : [];
+      const options = Array.isArray(value.optionIds)
+        ? (value.optionIds as number[])
+        : [];
       return intent("chooseEffectOrder", { effectId: options[0] });
     }
     case "pendingLifeTrigger":
@@ -379,7 +933,9 @@ function answerPending(
         chosenInstanceIds: take ? cards : [],
       });
     case "pendingDiscard":
-      return intent("resolveDiscard", { cardInstanceIds: cards });
+      return intent("resolveDiscard", {
+        cardInstanceIds: decline && value.upTo === true ? [] : cards,
+      });
     case "pendingAttackTax":
       return intent("resolveAttackTax", { cardInstanceIds: cards });
     case "pendingOpponentTrashToDeck":
@@ -387,30 +943,81 @@ function answerPending(
         cardInstanceIds: take ? cards : [],
       });
     case "pendingScry":
-      return intent("resolveScry", { toBottomInstanceIds: [] });
+      return intent("resolveScry", {
+        toBottomInstanceIds:
+          choice?.position === "bottom" && cards.length > 0 ? cards : [],
+        ...(choice?.position !== "bottom" && cards.length > 0
+          ? { topOrder: cards }
+          : {}),
+      });
     case "pendingModalChoice": {
       const options = Array.isArray(value.options)
         ? (value.options as { available?: boolean }[])
         : [];
+      const requested = choice?.modeIndex;
+      if (
+        typeof requested === "number" &&
+        requested >= 0 &&
+        requested < options.length &&
+        options[requested]?.available !== false
+      ) {
+        return intent("chooseMode", { optionIndex: requested });
+      }
       const open = options.findIndex((option) => option.available !== false);
       return intent("chooseMode", { optionIndex: Math.max(open, 0) });
     }
-    case "pendingCostGuess":
-      return intent("chooseCostGuess", { cost: 0 });
-    case "pendingActivationCost":
-      return take
+    case "pendingCostGuess": {
+      if (typeof choice?.guess === "number") {
+        return intent("chooseCostGuess", { cost: choice.guess });
+      }
+      return intent("chooseCostGuess", { cost: 4 });
+    }
+    case "pendingActivationCost": {
+      if (decline || insufficient) {
+        return intent("resolveActivationCost", { pay: false });
+      }
+      if (
+        typeof value.donReturnMin === "number" &&
+        typeof value.donReturnMax === "number"
+      ) {
+        const donAmount = Math.min(
+          Math.max(choice?.count ?? value.donReturnMin, value.donReturnMin),
+          value.donReturnMax,
+        );
+        return intent("resolveActivationCost", { pay: true, donAmount });
+      }
+      return cards.length > 0
         ? intent("resolveActivationCost", {
             pay: true,
             costCardInstanceIds: cards,
           })
-        : intent("resolveActivationCost", { pay: !decline });
-    case "pendingKOReplacement":
+        : intent("resolveActivationCost", { pay: true });
+    }
+    case "pendingKOReplacement": {
+      if (decline || insufficient) {
+        return intent("resolveKOReplacement", { use: false });
+      }
+      if (value.costKind === "returnDon") {
+        const picked = donToReturn(view, player, choice?.donPool, cards[0]);
+        const id =
+          picked.donInstanceId ??
+          (picked.hostInstanceId
+            ? view.instances[picked.hostInstanceId]?.attachedDon.at(-1)
+            : undefined);
+        return id
+          ? intent("resolveKOReplacement", {
+              use: true,
+              lifeCardInstanceIds: [id],
+            })
+          : intent("resolveKOReplacement", { use: false });
+      }
       return take
         ? intent("resolveKOReplacement", {
             use: true,
             lifeCardInstanceIds: cards,
           })
         : intent("resolveKOReplacement", { use: false });
+    }
     case "pendingRestReplacement":
       return intent(
         "resolveRestReplacement",
@@ -423,7 +1030,7 @@ function answerPending(
       );
     case "pendingOpponentBounce":
       return intent("resolveOpponentBounce", {
-        instanceId: cards[0] ?? pendingCandidates(view, value, pending)[0],
+        instanceId: cards[0] ?? candidates[0],
       });
     case "pendingOpponentPlay":
       return intent(
@@ -442,35 +1049,63 @@ function answerPending(
     case "pendingEffectPlayRoom":
       return intent(
         "resolveEffectPlayRoom",
-        take ? { trashInstanceId: cards[0] } : {},
+        take || cards[0]
+          ? { trashInstanceId: cards[0] ?? candidates[0] }
+          : { trashInstanceId: candidates[0] },
       );
-    case "pendingDeckBottomOrder":
-      return intent("resolveDeckBottomOrder", {
-        order: Array.isArray(value.cards)
-          ? value.cards
-          : pendingCandidates(view, value, pending),
-      });
+    case "pendingDeckBottomOrder": {
+      const base = Array.isArray(value.cards)
+        ? (value.cards as string[])
+        : candidates;
+      const ordered =
+        cards.length === base.length && base.every((c) => cards.includes(c))
+          ? cards
+          : base;
+      return intent("resolveDeckBottomOrder", { order: ordered });
+    }
     case "pendingLifeScry":
-      return intent("resolveLifeScry", { pile: "none", placement: "top" });
+      return intent("resolveLifeScry", {
+        pile: "none",
+        placement: choice?.position ?? "top",
+      });
     case "pendingLifeReorder": {
       const life = Array.isArray(value.lifeInstanceIds)
         ? (value.lifeInstanceIds as string[])
         : [];
+      const ordered =
+        cards.length === life.length && life.every((c) => cards.includes(c))
+          ? cards
+          : life;
       const toTop = typeof value.toDeckTop === "number" ? value.toDeckTop : 0;
       return intent("resolveLifeReorder", {
-        deckTop: life.slice(0, toTop),
-        lifeOrder: life.slice(toTop),
+        deckTop: ordered.slice(0, toTop),
+        lifeOrder: ordered.slice(toTop),
       });
     }
     case "pendingLifePlacement":
-      return intent("resolveLifePlacement", { placement: "top" });
-    case "pendingLifeEndToHand":
-      return intent("resolveLifeEndToHand", { choice: "none" });
+      return intent("resolveLifePlacement", {
+        placement: choice?.position ?? "top",
+      });
+    case "pendingLifeEndToHand": {
+      const required = value.required === true || value.obligatorio === true;
+      return intent("resolveLifeEndToHand", {
+        choice:
+          decline && !required
+            ? "none"
+            : (choice?.position ?? (required ? "top" : "none")),
+      });
+    }
     case "pendingStartOfTurn":
       return intent("resolveStartOfTurn", { activate: !decline });
     case "pendingDonChoice":
       return intent("resolveDonChoice", {
-        amount: typeof value.max === "number" ? value.max : 0,
+        amount: decline
+          ? 0
+          : typeof choice?.count === "number"
+            ? choice.count
+            : typeof value.max === "number"
+              ? value.max
+              : 0,
       });
     case "pendingOpponentDonChoice":
       return intent("resolveOpponentDonChoice", { returnDon: false });
@@ -483,17 +1118,33 @@ function answerPending(
     case "pendingOpponentAddDon":
       return intent("resolveOpponentAddDon", { accept: !decline });
     case "pendingOpponentReturnDon":
-      return intent("resolveOpponentReturnDon", donToReturn(view, player));
+      return intent(
+        "resolveOpponentReturnDon",
+        donToReturn(view, player, choice?.donPool, cards[0]),
+      );
     case "pendingSelfReturnDon":
-      return intent("resolveSelfReturnDon", donToReturn(view, player));
+      return intent(
+        "resolveSelfReturnDon",
+        donToReturn(view, player, choice?.donPool, cards[0]),
+      );
     case "pendingDeckToLife":
       return intent("resolveDeckToLife", {
-        count: decline ? 0 : typeof value.max === "number" ? value.max : 0,
+        count: decline
+          ? 0
+          : typeof choice?.count === "number"
+            ? choice.count
+            : typeof value.max === "number"
+              ? value.max
+              : 0,
       });
     case "pendingOpponentLifeToHand":
-      return intent("resolveOpponentLifeToHand", { count: 0 });
+      return intent("resolveOpponentLifeToHand", {
+        count: !decline && typeof choice?.count === "number" ? choice.count : 0,
+      });
     case "pendingTrashLife":
-      return intent("resolveTrashLife", { count: 0 });
+      return intent("resolveTrashLife", {
+        count: !decline && typeof choice?.count === "number" ? choice.count : 0,
+      });
   }
 }
 
@@ -526,17 +1177,20 @@ export function oplayIntent(
           cardInstanceId: move.card,
         };
       }
-      // A sixth Character replaces one, and OPlayTCG takes which in the play
-      // itself where the engine asks after it: the weakest goes.
       const board = view.players[String(player) as "0" | "1"].characters;
       const facts = state.offers?.facts ?? {};
+      const replaceMap = state.offers?.main?.replace?.[move.card];
+      const allowedReplace = replaceMap
+        ? board.filter((id) => !replaceMap[id])
+        : board;
       const replaced =
         board.length >= 5
-          ? [...board].sort(
+          ? (move.replace ??
+            [...allowedReplace].sort(
               (a, b) =>
                 (facts[a]?.p ?? 0) - (facts[b]?.p ?? 0) ||
                 (facts[a]?.c ?? 0) - (facts[b]?.c ?? 0),
-            )[0]
+            )[0])
           : undefined;
       return {
         type: "playCharacter",
@@ -558,20 +1212,22 @@ export function oplayIntent(
         targetInstanceId: move.target,
       };
     }
-    case "activate":
-      // The engine activates an Event's [Main] from hand; OPlayTCG plays it.
+    case "activate": {
       if (view.instances[move.card]?.zone === "hand") {
         return { type: "playEvent", player, cardInstanceId: move.card };
       }
+      const offerSlot = state.offers?.main?.activate?.[move.card]?.[0];
+      const abilityIndex = move.abilityIndex ?? offerSlot?.idx ?? 0;
       return {
         type: "activateAbility",
         player,
         instanceId: move.card,
-        // OPlayTCG counts every ability printed on the card, which the
-        // engine does not number; the session finds the [Activate: Main]
-        // one by trying (`OplaySession`).
-        abilityIndex: 0,
+        abilityIndex,
+        ...(move.costCards && move.costCards.length > 0
+          ? { costCardInstanceIds: move.costCards }
+          : {}),
       };
+    }
     case "attack":
       return {
         type: "declareAttack",
@@ -588,7 +1244,6 @@ export function oplayIntent(
     case "no-block":
       return { type: "declareBlocker", player, blockerInstanceId: null };
     case "counter":
-      // A Character's Counter and an Event's [Counter] alike.
       return { type: "playCounter", player, cardInstanceId: move.card };
     case "no-counter":
       return { type: "declareCounter", player, done: true };
@@ -608,6 +1263,8 @@ export function oplayIntent(
         decision.value,
         decline,
         state.offers?.facts,
+        state.offers,
+        move.kind === "choose" ? move : undefined,
       );
     }
     case "defer":
@@ -625,11 +1282,13 @@ export function fallbackIntent(
   decision: OplayDecision,
   view: OplayView,
   facts?: Facts,
+  offers?: OplayOffers,
+  goFirst = true,
 ): OplayIntent {
   const player = decision.player;
   switch (decision.kind) {
     case "turn-order":
-      return { type: "chooseTurnOrder", player, goFirst: true };
+      return { type: "chooseTurnOrder", player, goFirst };
     case "mulligan":
       return { type: "mulligan", player, keep: true };
     case "main":
@@ -649,6 +1308,7 @@ export function fallbackIntent(
         decision.value,
         true,
         facts,
+        offers,
       );
   }
 }

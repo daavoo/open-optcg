@@ -18,6 +18,21 @@ export interface SimCard {
   cardNumber: string;
 }
 
+export type SimKeyword =
+  | "Blocker"
+  | "Rush"
+  | "Rush: Character"
+  | "Double Attack"
+  | "Banish"
+  | "Unblockable";
+
+/** A live stat modifier reported by the table, with its turn or battle scope. */
+export interface SimModifier {
+  amount: number;
+  expiresAtTurn?: number;
+  battleScoped?: boolean;
+}
+
 export interface SimFieldCard extends SimCard {
   rested: boolean;
   /** DON!! given to it. */
@@ -30,6 +45,18 @@ export interface SimFieldCard extends SimCard {
    * the difference is carried over as a modifier that lasts the turn.
    */
   power?: number;
+  /**
+   * Its current cost on the field as the sim shows it, after static abilities
+   * and temporary cost modifiers. Carried into `BoardCard.costModifiers` so
+   * cost-threshold removal and combo turns read the live cost.
+   */
+  cost?: number;
+  /** Explicit power modifiers active on the card, when the table exposes them. */
+  powerModifiers?: SimModifier[];
+  /** Explicit cost modifiers active on the card, when the table exposes them. */
+  costModifiers?: SimModifier[];
+  /** Keywords currently active or granted on the card. */
+  keywords?: SimKeyword[];
   /** Played this turn, so it cannot attack without [Rush]. */
   playedThisTurn?: boolean;
   /**
@@ -43,6 +70,18 @@ export interface SimFieldCard extends SimCard {
    * may not see (an effect that forbids it): none of its attacks is offered.
    */
   cannotAttack?: boolean;
+  /** Turn through which an effect bars this card from attacking. */
+  cannotAttackUntilTurn?: number;
+  /** Turn through which an effect bars this card from resting. */
+  cannotRestUntilTurn?: number;
+  /** Held rested past its controller's next Refresh Phase. */
+  cannotRefresh?: boolean;
+  /** Barred from activating [Blocker] during this window. */
+  cannotBlock?: boolean;
+  /** Granted permission to attack the opponent's active Characters this turn. */
+  attacksActive?: boolean;
+  /** Printed effects on this Character are negated for the turn. */
+  effectsNegated?: boolean;
 }
 
 export interface SimSide {
@@ -61,6 +100,10 @@ export interface SimSide {
   trash: SimCard[];
   /** How many Life cards. */
   life: number;
+  /** Face-up Life cards visible at the table, by 0-based index from the top. */
+  faceUpLife?: { index: number; card: SimCard }[];
+  /** Top card of the deck when legitimately known to the model's seat. */
+  knownDeckTop?: SimCard;
   deckCount: number;
   /**
    * The deck and the Life cards themselves, top first: what a recorded game
@@ -72,34 +115,57 @@ export interface SimSide {
   lifeCards?: SimCard[];
   /** Active and rested DON!! in the cost area; given DON!! sits on the cards. */
   don: { active: number; rested: number };
+  /** `[On Play]` abilities of this player are negated for the turn. */
+  onPlayNegated?: boolean;
+  /** A card was trashed from this player's hand by an effect this turn. */
+  handTrashedThisTurn?: boolean;
+  /** A Character owned by this player was K.O.'d this turn. */
+  characterKoedThisTurn?: boolean;
+  /** Highest base cost among Events this player activated this turn. */
+  maxEventCostThisTurn?: number;
 }
+
+export interface SimBattle {
+  attacker: string;
+  target: string;
+  /** The attack's power as declared, battle bonuses included. */
+  attackPower: number;
+  /** Counter power already added to the target this battle. */
+  counterPower?: number;
+}
+
+export type SimEffectPrompt =
+  | "target"
+  | "cost"
+  | "don-return"
+  | "don-count"
+  | "mode"
+  | "cost-guess"
+  | "order"
+  | "position"
+  | "replacement"
+  | "discard"
+  | "play"
+  | "search";
 
 export type SimStep =
   | { kind: "mulligan" }
   | { kind: "main" }
-  | {
-      kind: "block" | "counter";
-      attacker: string;
-      target: string;
-      /** The attack's power as declared, battle bonuses included. */
-      attackPower: number;
-      /** Counter power already added to the target this battle. */
-      counterPower?: number;
-    }
+  | ({ kind: "block" | "counter" } & SimBattle)
   | {
       /**
        * A Life card with a [Trigger] has been hit: activate it, or add the
-       * card to hand. Only a recorded game asks; elsewhere the plugin takes
-       * every Trigger itself.
+       * card to hand.
        */
       kind: "trigger";
       /** The Life card, when the sim says which it is. */
       card?: SimCard;
+      /** The battle whose damage revealed the Life card, when one is open. */
+      battle?: SimBattle;
     }
   | {
       /**
-       * A choice inside one of the model's own effects: the sim has an effect
-       * of the model's seat in progress and is waiting for its targets.
+       * A choice inside an effect waiting on the model's seat.
        */
       kind: "effect";
       /** The card whose effect it is. */
@@ -113,9 +179,51 @@ export type SimStep =
        * They are hidden from the table, so the engine's deck is set to match.
        */
       revealed: SimCard[];
-      /** Targets still to choose; fewer may be confirmed when the effect says "up to". */
+      /** Maximum cards to choose in this prompt. */
       remaining: number;
+      /** Minimum cards required when answering this prompt (0 when "up to"). */
+      min?: number;
+      /** Whether declining or choosing nothing is legal. */
+      optional?: boolean;
+      /** What kind of answer the table's prompt expects. */
+      prompt?: SimEffectPrompt;
+      /** Active battle when the effect opened inside an attack window. */
+      battle?: SimBattle;
+      /** Operations the table says the target prompt performs (`ko`, `power`, ...). */
+      verbs?: { kind: string; amount?: number }[];
+      /** Modal branches offered by a mode prompt. */
+      modes?: { text: string; available: boolean }[];
+      /** Replacement details when a Character is threatened with removal. */
+      replacement?: {
+        target: string;
+        removal?: "trash" | "deck";
+        costKind?: "trashFromHand" | "returnDon" | "life" | "trashToDeck";
+        count: number;
+      };
     };
+
+/**
+ * Legal moves and sub-options reported directly by the table's server, when it
+ * publishes them. Intersected with the engine's offers so the model never asks
+ * for an action or target the table forbids.
+ */
+export interface TableLegalOffers {
+  /** Hand card ids that can be played or activated right now. */
+  playableHand?: string[];
+  /** Per playable hand Character id, which board Character ids it may replace. */
+  replaceTargets?: Record<string, string[]>;
+  /** Per attacker id, the target ids it may legally attack right now. */
+  attacks?: Record<string, string[]>;
+  /** Per field card id, its legal `[Activate: Main]` slots and inline costs. */
+  activations?: Record<
+    string,
+    { index: number; costCount?: number; costCandidates?: string[] }[]
+  >;
+  /** Legal blocker ids during the `block` step. */
+  blockers?: string[];
+  /** Legal non-inert counter card ids in hand during the `counter` step. */
+  counters?: string[];
+}
 
 export interface TableSnapshot {
   version: typeof SNAPSHOT_VERSION;
@@ -168,6 +276,8 @@ export interface TableSnapshot {
   game?: string;
   /** Who took the first turn. */
   first?: PlayerId;
+  /** Server-reported legality constraints for the open decision. */
+  legal?: TableLegalOffers;
 }
 
 /**
@@ -181,9 +291,15 @@ export interface TableSnapshot {
 export type SimMove =
   | { kind: "keep" }
   | { kind: "mulligan" }
-  | { kind: "play"; card: string }
+  | { kind: "play"; card: string; replace?: string }
   | { kind: "attach-don"; target: string }
-  | { kind: "activate"; card: string; target?: string }
+  | {
+      kind: "activate";
+      card: string;
+      target?: string;
+      abilityIndex?: number;
+      costCards?: string[];
+    }
   | { kind: "attack"; attacker: string; target: string }
   | { kind: "block"; blocker: string }
   | { kind: "counter"; card: string; target?: string }
@@ -198,6 +314,14 @@ export type SimMove =
       button?: string;
       /** The number to name at a "name a cost" prompt. */
       guess?: number;
+      /** Chosen modal option index when answering a mode prompt. */
+      modeIndex?: number;
+      /** Chosen count for a DON!! add/return or Life count prompt. */
+      count?: number;
+      /** Chosen placement (`"top"` or `"bottom"`) for a deck or Life prompt. */
+      position?: "top" | "bottom";
+      /** Chosen DON!! pool when returning a DON!! card. */
+      donPool?: "active" | "rested" | "attached";
       /**
        * The prompt takes more cards than these and is to stay open: its
        * confirm is not pressed.

@@ -6,15 +6,22 @@
  * its AI. The client opens with a signed `cpu` ticket naming both decks, the
  * server answers `welcome` and then one `state` per change -- the whole engine
  * state as the seat may see it, with every hidden card's `code` set to
- * `"hidden"` -- and the client answers a decision with an `intent`, which the
- * server takes (the next `state`) or refuses (`reject`).
+ * `"hidden"`, plus `offers` describing derived stats and legal table actions --
+ * and the client answers a decision with an `intent`, which the server takes
+ * (the next `state`) or refuses (`reject`).
  *
  * None of this is published. It is read off the client and its traffic, so
- * every field here is one the adapter was seen to need, and a field the server
- * renames is a field this file names.
+ * every field here is one the adapter reads, and a field the server renames is
+ * a field this file names.
  */
 
 export type OplaySeat = 0 | 1;
+
+export interface OplayStatModifier {
+  amount: number;
+  duration?: string;
+  sourceInstanceId?: string;
+}
 
 export interface OplayInstance {
   instanceId: string;
@@ -27,6 +34,14 @@ export interface OplayInstance {
   attachedDon: string[];
   /** The turn the card entered its zone, counting both players' turns. */
   enteredTurn: number | null;
+  faceUp?: boolean;
+  powerModifiers?: OplayStatModifier[];
+  costModifiers?: OplayStatModifier[];
+  grantedKeywords?: string[];
+  cannotAttackUntilTurn?: number | null;
+  cannotRestUntilTurn?: number | null;
+  skipNextRefresh?: boolean;
+  effectsNegated?: boolean;
 }
 
 export interface OplayPlayer {
@@ -42,6 +57,7 @@ export interface OplayPlayer {
   donDeck: string[];
   /** The DON!! in the cost area that are not given to a card. */
   costArea: string[];
+  hasMulliganed?: boolean;
 }
 
 export interface OplayBattle {
@@ -49,6 +65,15 @@ export interface OplayBattle {
   targetInstanceId: string;
   /** `block`, `counter`, `damage`, ... */
   step: string;
+}
+
+export interface OplayQueuedEffect {
+  id: number;
+  player: OplaySeat;
+  sourceInstanceId: string;
+  code?: string;
+  abilityIndex?: number;
+  trigger?: string;
 }
 
 export interface OplayView {
@@ -66,8 +91,108 @@ export interface OplayView {
   } | null;
   result:
     { kind: "ongoing" } | { kind: "win"; winner: OplaySeat; reason?: string };
+  activatedThisTurn?: string[];
+  attackCharsOnPlayThisTurn?: string[];
+  canAttackActiveThisTurn?: string[];
+  noBlockerAttackers?: string[];
+  handTrashedThisTurn?: [boolean, boolean];
+  charactersKOdThisTurnByOwner?: OplaySeat[];
+  maxEventBaseCostActivatedThisTurn?: [number, number];
+  effectQueue?: OplayQueuedEffect[];
   /** `pendingEffect`, `pendingDeckLook`, ...: see `PENDING_KINDS`. */
   [pending: string]: unknown;
+}
+
+export interface OplayVeto {
+  code?: string;
+  reason?: string;
+  params?: Record<string, unknown>;
+}
+
+export interface OplayCardFacts {
+  p?: number;
+  c?: number;
+  pm?: number;
+  kw?: string[];
+  rushChr?: boolean;
+  taunt?: boolean;
+  /** The card can attack now. */
+  atk?: boolean;
+  /** Why it cannot, when an effect forbids it. */
+  atkVeto?: OplayVeto;
+}
+
+export interface OplayActivateOffer {
+  idx: number;
+  sel?: { count: number; from: string; verb?: string; roles?: unknown };
+  pool?: string[];
+}
+
+export interface OplayOffers {
+  v?: number;
+  viewer?: OplaySeat;
+  facts?: Record<string, OplayCardFacts>;
+  players?: { onPlayNegated?: boolean }[];
+  main?: {
+    player: OplaySeat;
+    hand?: Record<string, { veto?: OplayVeto | null; inertMain?: boolean }>;
+    replace?: Record<string, Record<string, OplayVeto | null>>;
+    attack?: Record<
+      string,
+      { targets: string[]; leaderVeto?: OplayVeto | null }
+    >;
+    activate?: Record<string, OplayActivateOffer[]>;
+  };
+  battle?: {
+    defender?: OplaySeat;
+    blockers?: string[];
+    counters?: Record<
+      string,
+      {
+        ability?: boolean;
+        cost?: number;
+        value?: number | null;
+        inert?: boolean;
+      }
+    >;
+    outcome?: {
+      attackerPower: number;
+      defenderPower: number;
+      attackerWon: boolean;
+      targetIsLeader: boolean;
+      result: string;
+    };
+  };
+  decision?: {
+    activationCost?: {
+      payable?: boolean;
+      sel?: { count: number; from: string; verb?: string };
+      pool?: string[];
+    };
+    effect?: {
+      trigger?: string;
+      askedInCostWindow?: boolean;
+      verbs?: { k: string; n?: number; kw?: string }[];
+      group?: { limits?: unknown[]; index: number; total: number };
+      offered?: string[];
+      budget?: number | null;
+    };
+    listPick?: {
+      costOf?: Record<string, number>;
+      canDecline?: boolean;
+      confirmBlock?: unknown;
+    };
+    modeChoice?: {
+      options?: { es?: string; en?: string; ja?: string }[];
+      lifeChoice?: string;
+    };
+    handToLife?: {
+      eligible?: string[];
+    };
+    koReplacementDonPick?: {
+      player: OplaySeat;
+    } | null;
+  } | null;
 }
 
 export interface OplayState {
@@ -76,22 +201,10 @@ export interface OplayState {
   view: OplayView;
   events: { type: string; [field: string]: unknown }[];
   /**
-   * Derived numbers per card: `p` its current power, `c` its current cost.
-   * Not the legal moves -- the server never sends those.
+   * Derived card facts (`p`, `c`, `kw`, `atk`, `atkVeto`) and server-computed
+   * legal action offers (`main`, `battle`, `decision`) for the viewing seat.
    */
-  offers?: {
-    facts?: Record<
-      string,
-      {
-        p?: number;
-        c?: number;
-        /** The card can attack now. */
-        atk?: boolean;
-        /** Why it cannot, when an effect forbids it. */
-        atkVeto?: { code?: string; reason?: string };
-      }
-    >;
-  };
+  offers?: OplayOffers;
   reqId?: number;
 }
 
