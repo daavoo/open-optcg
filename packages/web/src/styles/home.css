@@ -320,7 +320,11 @@ button.home-surface:hover {
   background: rgba(24, 22, 26, 0.9);
 }
 .home-surface.current {
-  border-color: color-mix(in srgb, var(--ember-bright) 55%, var(--hairline-strong));
+  border-color: color-mix(
+    in srgb,
+    var(--ember-bright) 55%,
+    var(--hairline-strong)
+  );
   background: rgba(24, 22, 26, 0.86);
   cursor: default;
 }
