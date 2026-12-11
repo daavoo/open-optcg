@@ -263,6 +263,30 @@ export function tableSnapshot(
 }
 
 /**
+ * Which DON!! to return to the DON!! deck: one from the cost area, rested
+ * before active, or else one given to a card, a rested Character's before an
+ * active one's and the Leader's last. The server takes a DON!! by its id, or
+ * a card by its id for one of the DON!! given to it.
+ */
+function donToReturn(
+  view: OplayView,
+  player: OplaySeat,
+): Record<string, string> {
+  const own = view.players[String(player) as "0" | "1"];
+  const rested = (id: string): boolean =>
+    view.instances[id]?.orientation === "rested";
+  const free = [...own.costArea].sort(
+    (a, b) => Number(rested(b)) - Number(rested(a)),
+  );
+  if (free[0]) return { donInstanceId: free[0] };
+  const hosts = [...own.characters]
+    .sort((a, b) => Number(rested(b)) - Number(rested(a)))
+    .concat(own.leaderInstanceId)
+    .filter((id) => (view.instances[id]?.attachedDon.length ?? 0) > 0);
+  return hosts[0] ? { hostInstanceId: hosts[0] } : {};
+}
+
+/**
  * The intent that answers a pending decision with `cards` chosen, or declines
  * it when `cards` is empty: one entry per pending kind, from the payloads the
  * client sends for each.
@@ -436,9 +460,9 @@ function answerPending(
     case "pendingOpponentAddDon":
       return intent("resolveOpponentAddDon", { accept: !decline });
     case "pendingOpponentReturnDon":
-      return intent("resolveOpponentReturnDon", {});
+      return intent("resolveOpponentReturnDon", donToReturn(view, player));
     case "pendingSelfReturnDon":
-      return intent("resolveSelfReturnDon", {});
+      return intent("resolveSelfReturnDon", donToReturn(view, player));
     case "pendingDeckToLife":
       return intent("resolveDeckToLife", {
         count: decline ? 0 : typeof value.max === "number" ? value.max : 0,

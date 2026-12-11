@@ -442,6 +442,28 @@ describe("a bridge move as an OPlayTCG intent", () => {
     ).toEqual({ type: "playCounter", player: 0, cardInstanceId: "p0-c2" });
   });
 
+  it("returns a DON!! from the cost area, else one given to a card", () => {
+    const state = mainState();
+    const decision = {
+      kind: "pending",
+      player: 0,
+      pending: "pendingSelfReturnDon",
+      value: { player: 0, remaining: 1 },
+    } as const;
+    expect(fallbackIntent(decision, state.view)).toEqual({
+      type: "resolveSelfReturnDon",
+      player: 0,
+      donInstanceId: "p0-don2",
+    });
+    state.view.players["0"].costArea = [];
+    state.view.instances["p0-c3"]!.attachedDon = ["p0-don0"];
+    expect(fallbackIntent(decision, state.view)).toEqual({
+      type: "resolveSelfReturnDon",
+      player: 0,
+      hostInstanceId: "p0-c3",
+    });
+  });
+
   it("tops a forced discard up to its count with the cheapest cards", () => {
     const state = mainState();
     state.offers = { facts: { "p0-c1": { c: 5 }, "p0-c2": { c: 1 } } };
