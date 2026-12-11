@@ -62,7 +62,23 @@ function field(state: OplayState, id: string): SimFieldCard {
     ...(instance.enteredTurn === view.turnNumber
       ? { playedThisTurn: true }
       : {}),
+    ...(activatedThisTurn(view, id) ? { activatedThisTurn: true } : {}),
   };
+}
+
+/**
+ * Whether one of the card's abilities is spent this turn: the server keeps
+ * them as `<instance>#<ability index>`, and adds an [Activate: Main] once it
+ * is used.
+ */
+function activatedThisTurn(view: OplayView, id: string): boolean {
+  const used = view.activatedThisTurn;
+  return (
+    Array.isArray(used) &&
+    used.some(
+      (entry) => typeof entry === "string" && entry.startsWith(`${id}#`),
+    )
+  );
 }
 
 function side(state: OplayState, match: OplayMatch, seat: OplaySeat): SimSide {
@@ -89,6 +105,9 @@ function side(state: OplayState, match: OplayMatch, seat: OplaySeat): SimSide {
         ? {
             ...stage,
             rested: view.instances[player.stage]?.orientation === "rested",
+            ...(activatedThisTurn(view, player.stage)
+              ? { activatedThisTurn: true }
+              : {}),
           }
         : null,
     trash: known(player.trash),
@@ -496,15 +515,30 @@ export function oplayIntent(
       return { type: "mulligan", player, keep: move.kind === "keep" };
     case "play": {
       const type = typeOf(move.card);
+      if (type === "EVENT" || type === "STAGE") {
+        return {
+          type: type === "EVENT" ? "playEvent" : "playStage",
+          player,
+          cardInstanceId: move.card,
+        };
+      }
+      // A sixth Character replaces one, and OPlayTCG takes which in the play
+      // itself where the engine asks after it: the weakest goes.
+      const board = view.players[String(player) as "0" | "1"].characters;
+      const facts = state.offers?.facts ?? {};
+      const replaced =
+        board.length >= 5
+          ? [...board].sort(
+              (a, b) =>
+                (facts[a]?.p ?? 0) - (facts[b]?.p ?? 0) ||
+                (facts[a]?.c ?? 0) - (facts[b]?.c ?? 0),
+            )[0]
+          : undefined;
       return {
-        type:
-          type === "EVENT"
-            ? "playEvent"
-            : type === "STAGE"
-              ? "playStage"
-              : "playCharacter",
+        type: "playCharacter",
         player,
         cardInstanceId: move.card,
+        ...(replaced ? { replaceInstanceId: replaced } : {}),
       };
     }
     case "attach-don": {

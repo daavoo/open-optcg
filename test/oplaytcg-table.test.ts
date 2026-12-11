@@ -248,6 +248,19 @@ describe("an OPlayTCG state as a table snapshot", () => {
     }
   });
 
+  it("marks a card whose ability is spent this turn", () => {
+    const table = tableSnapshot(
+      mainState({ activatedThisTurn: ["p0-c3#2"] }),
+      match(),
+    );
+    expect(table!.snapshot.players.p1.characters[0]).toMatchObject({
+      id: "p0-c3",
+      activatedThisTurn: true,
+    });
+    const { state } = importPosition(table!.snapshot);
+    expect(state.oncePerTurn).toContain("3:p1:p1-card-1:activate-main");
+  });
+
   it("is not the seat's to answer on the other seat's turn", () => {
     expect(
       tableSnapshot(mainState({ turnPlayer: 1 }), match()),
@@ -373,6 +386,27 @@ describe("a bridge move as an OPlayTCG intent", () => {
       donInstanceId: "p0-don0",
       targetInstanceId: "p0-leader",
     });
+  });
+
+  it("names the weakest Character a sixth one replaces", () => {
+    const state = mainState();
+    const board = state.view.players["0"].characters;
+    for (let i = 0; i < 4; i++) {
+      const id = `p0-b${i}`;
+      state.view.instances[id] = {
+        ...state.view.instances["p0-c3"]!,
+        instanceId: id,
+      };
+      board.push(id);
+    }
+    state.offers = {
+      facts: Object.fromEntries(
+        board.map((id, i) => [id, { p: id === "p0-b2" ? 1000 : 5000 + i }]),
+      ),
+    };
+    expect(
+      oplayIntent({ kind: "play", card: "p0-c1" }, state, match(), main),
+    ).toMatchObject({ type: "playCharacter", replaceInstanceId: "p0-b2" });
   });
 
   it("passes a block and a Counter step the way the client does", () => {
@@ -506,11 +540,8 @@ describe("a match followed frame by frame", () => {
       decider: {
         decide: (snapshot) => {
           asked.push(snapshot);
-          return Promise.resolve({
-            move: moves.shift() ?? { kind: "end-turn" },
-            summary: "",
-            offered: [],
-          });
+          const move = moves.shift() ?? { kind: "end-turn" };
+          return Promise.resolve({ move, summary: move.kind, offered: [] });
         },
       },
       send: (frame) => {
@@ -558,6 +589,7 @@ describe("a match followed frame by frame", () => {
         t: "reject",
         reqId: sent[0]!.reqId,
         reason: "Esa habilidad no es [Activate: Main].",
+        code: "notActivateMain",
       }),
     );
     await settle();
@@ -571,6 +603,50 @@ describe("a match followed frame by frame", () => {
       type: "activateAbility",
       abilityIndex: 1,
     });
+  });
+
+  it("pays a refused activation's cost with the cheapest hand cards", async () => {
+    const { run, sent } = session([{ kind: "activate", card: "p0-c3" }]);
+    const state = mainState();
+    state.offers = { facts: { "p0-c1": { c: 4 }, "p0-c2": { c: 1 } } };
+    run.received(JSON.stringify(state));
+    await settle();
+    run.received(
+      JSON.stringify({
+        t: "reject",
+        reqId: sent[0]!.reqId,
+        reason: "Debes elegir exactamente 1 carta(s) para el coste.",
+      }),
+    );
+    await settle();
+    expect(sent[1]!.intent).toMatchObject({
+      type: "activateAbility",
+      costCardInstanceIds: ["p0-c2"],
+    });
+  });
+
+  it("withholds a refused move for the rest of the turn", async () => {
+    const { run, sent, asked } = session([
+      { kind: "attack", attacker: "p0-c3", target: "p1-leader" },
+      { kind: "end-turn" },
+      { kind: "end-turn" },
+    ]);
+    run.received(JSON.stringify(mainState()));
+    await settle();
+    run.received(
+      JSON.stringify({
+        t: "reject",
+        reqId: sent[0]!.reqId,
+        code: "cannotAttackEffect",
+      }),
+    );
+    await settle();
+    run.received(JSON.stringify({ ...mainState(), seq: 9 }));
+    await settle();
+    expect(asked[2]?.withheld).toEqual(["attack"]);
+    run.received(JSON.stringify({ ...mainState({ turnNumber: 5 }), seq: 10 }));
+    await settle();
+    expect(asked[3]?.withheld).toBeUndefined();
   });
 
   it("gives the game up as stuck when its fallback is refused", async () => {

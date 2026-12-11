@@ -270,6 +270,7 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
   // Power last: a [Your Turn] or Leader-wide static reads the whole table.
   for (const player of SEATS) {
     carryPower(state, player, snapshot.players[player], simIds);
+    carryActivations(state, player, snapshot.players[player], simIds);
   }
 
   state.pendingEffect = null;
@@ -388,6 +389,29 @@ function placeSide(
   target.activeDon = takeDon(side.don.active + preplaced);
   target.restedDon = takeDon(side.don.rested);
   target.donDeck = don;
+}
+
+/**
+ * Marks each [Activate: Main] the table says was used this turn as spent,
+ * under the key the engine's own once-per-turn check reads.
+ */
+function carryActivations(
+  state: GameState,
+  player: PlayerId,
+  side: SimSide,
+  simIds: Map<string, string>,
+): void {
+  const engineIdOf = new Map(
+    [...simIds].map(([engineId, simId]) => [simId, engineId]),
+  );
+  for (const card of [side.leader, ...side.characters, side.stage]) {
+    if (!card?.activatedThisTurn) continue;
+    const instanceId = engineIdOf.get(card.id);
+    if (!instanceId) continue;
+    state.oncePerTurn.push(
+      `${state.turn}:${player}:${instanceId}:activate-main`,
+    );
+  }
 }
 
 function carryPower(

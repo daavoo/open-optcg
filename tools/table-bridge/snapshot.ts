@@ -32,6 +32,12 @@ export interface SimFieldCard extends SimCard {
   power?: number;
   /** Played this turn, so it cannot attack without [Rush]. */
   playedThisTurn?: boolean;
+  /**
+   * Its [Activate: Main] has been used this turn. A position rebuilt at each
+   * decision cannot know it otherwise, and would offer a [Once Per Turn]
+   * ability the table then refuses.
+   */
+  activatedThisTurn?: boolean;
 }
 
 export interface SimSide {
@@ -46,7 +52,7 @@ export interface SimSide {
   /** Cards for a hand the model may see, a count for one it may not. */
   hand: SimCard[] | number;
   characters: SimFieldCard[];
-  stage: (SimCard & { rested: boolean }) | null;
+  stage: (SimCard & { rested: boolean; activatedThisTurn?: boolean }) | null;
   trash: SimCard[];
   /** How many Life cards. */
   life: number;
@@ -122,6 +128,13 @@ export interface TableSnapshot {
   refused?: boolean;
   /** How many answers in a row have left the table as it was. */
   repeat?: number;
+  /**
+   * Moves the table refused earlier this turn, by the engine's summary of
+   * them: a refusal the rebuilt position cannot explain (an effect that stops
+   * a Character attacking, say) holds for the turn, and the engine would
+   * otherwise offer the move again at every decision.
+   */
+  withheld?: string[];
   /**
    * The choice buttons the sim is showing, by its own names for them
    * (`UseOnPlay`, `MoveToTop`, ...): how a prompt that takes no card is asked.

@@ -9,6 +9,8 @@
  *   --decks id,id|adapters        our lists: catalog deck ids, or every deck
  *                                 the model release has an adapter for (default)
  *   --cpu-decks id,id|all         OPlayTCG's AI decks (default all)
+ *   --mirror                      play each AI deck's own list against it, so
+ *                                 the result is the pilots' and not the decks'
  *   --assist                      a person plays; the model's pick is shown
  *   --out dir                     where games are written (analysis/oplaytcg)
  *   --model path [--adapters dir] a pinned pack instead of the newest release
@@ -22,11 +24,13 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deckManifests } from "@one-piece-sim/decks";
+import { adapterFor } from "@one-piece-sim/agents/scorer";
 import { Decider } from "../table-bridge/decide.js";
 import { resolveModel } from "../table-bridge/model-source.js";
 import { appSupportDir, modelCacheDir } from "../table-bridge/paths.js";
 import { unknownCards } from "../table-bridge/position.js";
 import {
+  cpuDeckList,
   cpuDecks,
   ensureDeck,
   importHarSession,
@@ -85,6 +89,8 @@ const model = await resolveModel({
   },
 });
 const decider = new Decider(model);
+/** Each card's [Activate: Main] index, found once for the whole run. */
+const activateIndex = new Map<string, number>();
 log(
   `model ${decider.source} (${decider.release}), ${model.adapters.length} deck adapters`,
 );
@@ -135,11 +141,14 @@ async function runGames(browser: OplayBrowser): Promise<void> {
     wantedCpu === "all"
       ? available
       : available.filter((deck) => wantedCpu.split(",").includes(deck.id));
-  const ours = ourDecks().filter((deck) => {
-    const missing = unknownCards([deck.leader, ...Object.keys(deck.cards)]);
-    if (missing.length > 0) log(`skipping ${deck.id}: ${missing.join(", ")}`);
-    return missing.length === 0;
-  });
+  const mirror = has("mirror");
+  const ours = (mirror ? await mirrorDecks(browser, cpu) : ourDecks()).filter(
+    (deck) => {
+      const missing = unknownCards([deck.leader, ...Object.keys(deck.cards)]);
+      if (missing.length > 0) log(`skipping ${deck.id}: ${missing.join(", ")}`);
+      return missing.length === 0;
+    },
+  );
   if (ours.length === 0 || cpu.length === 0) {
     throw new Error("no deck pairing to play");
   }
@@ -156,20 +165,19 @@ async function runGames(browser: OplayBrowser): Promise<void> {
       const playable = cpu.filter((deck) => !unsupported.has(deck.id));
       if (playable.length === 0)
         throw new Error("every CPU deck has cards the engine lacks");
-      const theirs = playable[(game + levelIndex) % playable.length]!;
-      const mine = ours[(game + index) % ours.length]!;
+      // A mirror plays the same decks at every level, so levels compare.
+      const mine = mirror
+        ? ours[game % ours.length]!
+        : ours[(game + index) % ours.length]!;
+      const theirs = mirror
+        ? playable.find((deck) => deck.id === mine.id)!
+        : playable[(game + levelIndex) % playable.length]!;
       index++;
-      const lines = [
-        `1x${mine.leader}`,
-        ...Object.entries(mine.cards).map(
-          ([card, copies]) => `${copies}x${card}`,
-        ),
-      ];
       const deckId = await ensureDeck(
         browser.page,
         profileDir,
         `oo ${mine.leader}`,
-        lines,
+        deckLines(mine),
       );
       log(
         `game ${index}: ${level}, our ${mine.id} vs their ${theirs.name} (${theirs.id})`,
@@ -238,6 +246,51 @@ async function runGames(browser: OplayBrowser): Promise<void> {
   }
 }
 
+/**
+ * Each AI deck's own list as ours, for the decks whose every card the engine
+ * knows; `id` is the AI deck's, which is what pairs a mirror.
+ */
+async function mirrorDecks(
+  browser: OplayBrowser,
+  cpu: readonly { id: string; name: string }[],
+): Promise<OurDeck[]> {
+  const fallback = ourDecks()[0];
+  if (!fallback) throw new Error("no deck of ours to open the CPU setup with");
+  const anyDeck = await ensureDeck(
+    browser.page,
+    profileDir,
+    `oo ${fallback.leader}`,
+    deckLines(fallback),
+  );
+  const decks: OurDeck[] = [];
+  for (const entry of cpu) {
+    const list = await cpuDeckList(browser.page, anyDeck, entry.id);
+    const cards: Record<string, number> = {};
+    for (const card of list.deck) cards[card] = (cards[card] ?? 0) + 1;
+    const deck = { id: entry.id, leader: list.leader, cards };
+    const missing = unknownCards([deck.leader, ...list.deck]);
+    if (missing.length > 0) {
+      log(
+        `mirror ${entry.name} (${entry.id}): not playable, ${missing.join(", ")}`,
+      );
+      continue;
+    }
+    const adapter = adapterFor(model.adapters, deck);
+    log(
+      `mirror ${entry.name} (${entry.id}): ${adapter ? `adapter ${adapter.deck.id}` : "base model, no adapter for this Leader"}`,
+    );
+    decks.push(deck);
+  }
+  return decks;
+}
+
+function deckLines(deck: OurDeck): string[] {
+  return [
+    `1x${deck.leader}`,
+    ...Object.entries(deck.cards).map(([card, copies]) => `${copies}x${card}`),
+  ];
+}
+
 async function playOne(
   browser: OplayBrowser,
   file: string,
@@ -246,6 +299,7 @@ async function playOne(
   const session = new OplaySession({
     decider,
     mode: "auto",
+    activateIndex,
     send: (frame) => browser.send(frame),
     unknownCards,
     onLog: (entry) => {

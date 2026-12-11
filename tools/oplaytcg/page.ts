@@ -167,6 +167,29 @@ export async function visit(page: Page, url: string): Promise<void> {
   }
 }
 
+/**
+ * The list OPlayTCG's AI plays for `cpuDeck`, read from the signed ticket its
+ * match page carries: the page has to name a deck of ours to issue one, and
+ * fetching it does not start a match (the socket opens only in the page).
+ */
+export async function cpuDeckList(
+  page: Page,
+  ourDeckId: string,
+  cpuDeck: string,
+): Promise<{ leader: string; deck: string[] }> {
+  const html = await page.evaluate(
+    async (url) => (await fetch(url)).text(),
+    matchUrl({ deckId: ourDeckId, cpuDeck, level: "normal" }),
+  );
+  const flat = html.replace(/\\+"/g, '"');
+  const match =
+    /"cpuDeckId":"([^"]+)","leader":"([^"]+)","deck":(\[[^\]]*\])/.exec(flat);
+  if (match?.[1] !== cpuDeck) {
+    throw new Error(`the match page for ${cpuDeck} carries no deck list`);
+  }
+  return { leader: match[2]!, deck: JSON.parse(match[3]!) as string[] };
+}
+
 export function matchUrl(options: {
   deckId: string;
   cpuDeck: string;

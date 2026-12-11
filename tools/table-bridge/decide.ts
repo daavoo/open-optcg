@@ -124,10 +124,12 @@ export class Decider {
       this.#refused.clear();
     }
     const seen = observe(state, snapshot.seat);
+    const withheld = new Set(snapshot.withheld ?? []);
     const observation = {
       ...seen,
       legalActions: seen.legalActions.filter(
-        (action) => !this.#refused.has(action.summary),
+        (action) =>
+          !this.#refused.has(action.summary) && !withheld.has(action.summary),
       ),
     };
     if (observation.legalActions.length === 0) {
