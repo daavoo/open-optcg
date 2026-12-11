@@ -38,6 +38,11 @@ export interface SimFieldCard extends SimCard {
    * ability the table then refuses.
    */
   activatedThisTurn?: boolean;
+  /**
+   * The table says it cannot attack now, for a reason the rebuilt position
+   * may not see (an effect that forbids it): none of its attacks is offered.
+   */
+  cannotAttack?: boolean;
 }
 
 export interface SimSide {

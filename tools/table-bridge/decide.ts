@@ -125,11 +125,22 @@ export class Decider {
     }
     const seen = observe(state, snapshot.seat);
     const withheld = new Set(snapshot.withheld ?? []);
+    const grounded = new Set(
+      [snapshot.players[snapshot.seat]]
+        .flatMap((side) => [side.leader, ...side.characters])
+        .filter((card) => card.cannotAttack)
+        .map((card) => card.id),
+    );
     const observation = {
       ...seen,
       legalActions: seen.legalActions.filter(
         (action) =>
-          !this.#refused.has(action.summary) && !withheld.has(action.summary),
+          !this.#refused.has(action.summary) &&
+          !withheld.has(action.summary) &&
+          !(
+            action.type === "attack" &&
+            grounded.has(simIds.get(action.attackerInstanceId) ?? "")
+          ),
       ),
     };
     if (observation.legalActions.length === 0) {

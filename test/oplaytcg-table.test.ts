@@ -4,12 +4,14 @@
  * followed frame by frame. The states are built by hand in OPlayTCG's shape,
  * as `optcgsim-bridge.test.ts` builds the plugin's snapshots.
  */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { getLegalActions } from "@one-piece-sim/engine-core";
 import { deckManifests } from "@one-piece-sim/decks";
 import { importPosition } from "../tools/table-bridge/position.js";
 import type { TableSnapshot } from "../tools/table-bridge/snapshot.js";
-import type { Decision } from "../tools/table-bridge/decide.js";
+import { Decider, type Decision } from "../tools/table-bridge/decide.js";
 import {
   openDecision,
   type OplayCard,
@@ -26,6 +28,8 @@ import {
   type OplayMatch,
 } from "../tools/oplaytcg/table.js";
 import { OplaySession } from "../tools/oplaytcg/session.js";
+
+const modelPath = join(process.cwd(), "packages/web/src/scorer-model.json");
 
 const LUFFY = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
@@ -260,6 +264,38 @@ describe("an OPlayTCG state as a table snapshot", () => {
     const { state } = importPosition(table!.snapshot);
     expect(state.oncePerTurn).toContain("3:p1:p1-card-1:activate-main");
   });
+
+  it("marks a card the server says cannot attack", () => {
+    const state = mainState();
+    state.offers = {
+      facts: {
+        "p0-c3": { p: 2000, atkVeto: { code: "cannotAttackEffect" } },
+      },
+    };
+    const snapshot = tableSnapshot(state, match())!.snapshot;
+    expect(snapshot.players.p1.characters[0]?.cannotAttack).toBe(true);
+  });
+
+  it.skipIf(!existsSync(modelPath))(
+    "never offers that card's attacks to the model",
+    async () => {
+      const state = mainState();
+      state.offers = {
+        facts: {
+          "p0-c3": { p: 2000, atkVeto: { code: "cannotAttackEffect" } },
+        },
+      };
+      const snapshot = tableSnapshot(state, match())!.snapshot;
+      const decision = await new Decider(modelPath).decide(snapshot);
+      expect(decision.offered.length).toBeGreaterThan(0);
+      expect(
+        decision.offered.filter(
+          (summary) =>
+            summary.startsWith("Attack") && summary.includes("ST31-002"),
+        ),
+      ).toEqual([]);
+    },
+  );
 
   it("is not the seat's to answer on the other seat's turn", () => {
     expect(
@@ -647,6 +683,35 @@ describe("a match followed frame by frame", () => {
     run.received(JSON.stringify({ ...mainState({ turnNumber: 5 }), seq: 10 }));
     await settle();
     expect(asked[3]?.withheld).toBeUndefined();
+  });
+
+  it("tops a refused answer up to the count its refusal names", async () => {
+    const { run, sent } = session([{ kind: "choose", cards: ["p0-c1"] }]);
+    const state = mainState({
+      pendingKOReplacement: {
+        player: 0,
+        costKind: "trashFromHand",
+        handOptions: ["p0-c1", "p0-c2"],
+      },
+    });
+    run.received(JSON.stringify(state));
+    await settle();
+    expect(sent[0]!.intent).toMatchObject({
+      type: "resolveKOReplacement",
+      lifeCardInstanceIds: ["p0-c1"],
+    });
+    run.received(
+      JSON.stringify({
+        t: "reject",
+        reqId: sent[0]!.reqId,
+        reason: "Debes elegir exactamente 2 carta(s) de tu mano.",
+      }),
+    );
+    await settle();
+    expect(sent[1]!.intent).toMatchObject({
+      type: "resolveKOReplacement",
+      lifeCardInstanceIds: ["p0-c1", "p0-c2"],
+    });
   });
 
   it("gives the game up as stuck when its fallback is refused", async () => {

@@ -79,7 +79,19 @@ export interface OplayState {
    * Derived numbers per card: `p` its current power, `c` its current cost.
    * Not the legal moves -- the server never sends those.
    */
-  offers?: { facts?: Record<string, { p?: number; c?: number }> };
+  offers?: {
+    facts?: Record<
+      string,
+      {
+        p?: number;
+        c?: number;
+        /** The card can attack now. */
+        atk?: boolean;
+        /** Why it cannot, when an effect forbids it. */
+        atkVeto?: { code?: string; reason?: string };
+      }
+    >;
+  };
   reqId?: number;
 }
 

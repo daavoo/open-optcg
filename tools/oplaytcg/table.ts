@@ -63,6 +63,7 @@ function field(state: OplayState, id: string): SimFieldCard {
       ? { playedThisTurn: true }
       : {}),
     ...(activatedThisTurn(view, id) ? { activatedThisTurn: true } : {}),
+    ...(state.offers?.facts?.[id]?.atkVeto ? { cannotAttack: true } : {}),
   };
 }
 
@@ -126,6 +127,7 @@ type Facts = NonNullable<NonNullable<OplayState["offers"]>["facts"]>;
 function requiredCount(value: Record<string, unknown>): number {
   if (typeof value.amount === "number") return value.amount;
   if (typeof value.min === "number") return value.min;
+  if (typeof value.trashFromHand === "number") return value.trashFromHand;
   return 0;
 }
 
@@ -321,8 +323,10 @@ function answerPending(
 ): OplayIntent {
   // A pending that names a count ("discard exactly 2") takes no fewer: the
   // engine's pick is topped up with the cheapest of the other candidates,
-  // the cards a forced discard costs least to lose.
-  const needed = requiredCount(value);
+  // the cards a forced discard costs least to lose. Declining an optional
+  // one (not paying a cost) still declines; a discard cannot be declined.
+  const forced = pending === "pendingDiscard";
+  const needed = decline && !forced ? 0 : requiredCount(value);
   const cards =
     chosen.length >= needed
       ? chosen
@@ -333,7 +337,7 @@ function answerPending(
             .sort((a, b) => (facts[a]?.c ?? 0) - (facts[b]?.c ?? 0))
             .slice(0, needed - chosen.length),
         ];
-  const take = cards.length > 0 && (!decline || needed > 0);
+  const take = cards.length > 0 && (!decline || forced);
   const intent = (type: string, fields: Record<string, unknown> = {}) => ({
     type,
     player,

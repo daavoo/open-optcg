@@ -19,6 +19,7 @@ import {
 import {
   fallbackIntent,
   oplayIntent,
+  pendingCandidates,
   tableSnapshot,
   type OplayMatch,
 } from "./table.js";
@@ -204,7 +205,12 @@ export class OplaySession {
     // A refusal that arrives after the state moved on answered a race (a
     // battle the page resolved first), not the decision now open.
     if (this.#state && this.#state.seq !== last.seq) return;
-    if (this.#retryActivation(last.intent, message)) return;
+    if (
+      this.#retryActivation(last.intent, message) ||
+      this.#retryCount(last.intent, message)
+    ) {
+      return;
+    }
     this.#rejects++;
     if (last.fallback) {
       // The fallback is the last answer there is: the game cannot go on
@@ -259,6 +265,48 @@ export class OplaySession {
       .sort((a, b) => (facts[a]?.c ?? 0) - (facts[b]?.c ?? 0));
     if (hand.length < count) return false;
     return resend({ ...intent, costCardInstanceIds: hand.slice(0, count) });
+  }
+
+  /**
+   * Sends a pending's answer again topped up to the count its refusal names
+   * ("choose exactly 2 cards"), from the pending's own candidates, cheapest
+   * first; true when it did. The count is a field the pendings name in more
+   * ways than the adapter can know, and the refusal always states it.
+   */
+  #retryCount(intent: OplayIntent, message: Record<string, unknown>): boolean {
+    const count = requiredByRefusal(message);
+    const state = this.#state;
+    if (count === undefined || !state) return false;
+    const decision = openDecision(state.view);
+    if (decision?.kind !== "pending") return false;
+    const field =
+      ID_FIELDS.find((name) => Array.isArray(intent[name])) ??
+      (intent.type === "resolveActivationCost" && intent.pay === true
+        ? "costCardInstanceIds"
+        : undefined);
+    if (!field) return false;
+    const chosen = Array.isArray(intent[field])
+      ? (intent[field] as string[])
+      : [];
+    if (chosen.length >= count) return false;
+    const facts = state.offers?.facts ?? {};
+    const extra = pendingCandidates(
+      state.view,
+      decision.value,
+      decision.pending,
+    )
+      .filter((id) => !chosen.includes(id))
+      .sort((a, b) => (facts[a]?.c ?? 0) - (facts[b]?.c ?? 0))
+      .slice(0, count - chosen.length);
+    if (chosen.length + extra.length < count) return false;
+    const last = this.#lastIntent!;
+    void this.#sendIntent(
+      { ...intent, [field]: [...chosen, ...extra] },
+      last.seq,
+      last.fallback,
+      last.summary,
+    );
+    return true;
   }
 
   #schedule(): void {
@@ -456,6 +504,32 @@ export class OplaySession {
   #log(entry: Record<string, unknown>): void {
     this.#options.onLog?.({ at: Date.now(), ...entry });
   }
+}
+
+/** The fields an answer names its chosen cards in, by pending. */
+const ID_FIELDS = [
+  "chosenInstanceIds",
+  "cardInstanceIds",
+  "costCardInstanceIds",
+  "lifeCardInstanceIds",
+  "targetInstanceIds",
+] as const;
+
+/**
+ * The number of cards a refusal says the answer must have: its `n` param
+ * when it carries one, else the number in a refusal with no code or a
+ * `mustPick...` one ("exactly 2 card(s)"); undefined for any other refusal.
+ */
+function requiredByRefusal(
+  message: Record<string, unknown>,
+): number | undefined {
+  const params = message.params as { n?: unknown } | null | undefined;
+  if (typeof params?.n === "number") return params.n;
+  const code = typeof message.code === "string" ? message.code : "";
+  if (code && !code.startsWith("mustPick")) return undefined;
+  const reason = typeof message.reason === "string" ? message.reason : "";
+  const match = /(\d+)/.exec(reason);
+  return match ? Number(match[1]) : undefined;
 }
 
 /**
