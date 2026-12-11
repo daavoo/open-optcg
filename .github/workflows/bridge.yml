@@ -99,12 +99,12 @@ jobs:
       - name: Smoke-test the app
         if: matrix.platform == 'macos'
         run: ./dist/bridge/open-optcg-bridge.app/Contents/MacOS/open-optcg-bridge status
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-${{ matrix.platform }}
           path: dist/bridge/${{ matrix.file }}
           if-no-files-found: error
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: matrix.platform == 'macos'
         with:
           name: app-macos
