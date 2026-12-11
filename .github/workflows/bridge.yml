@@ -21,12 +21,14 @@ on:
     branches: [main]
     paths:
       - "tools/optcgsim/**"
+      - "tools/table-bridge/**"
       - "tools/bridge-*.ts"
       - ".github/workflows/bridge.yml"
     tags: ["bridge-v*"]
   pull_request:
     paths:
       - "tools/optcgsim/**"
+      - "tools/table-bridge/**"
       - "tools/bridge-*.ts"
       - ".github/workflows/bridge.yml"
   workflow_dispatch:

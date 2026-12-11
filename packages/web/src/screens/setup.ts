@@ -73,7 +73,7 @@ export interface SetupContext {
    * belong.
    */
   landing?: {
-    render(): { above: string };
+    render(): { above: string; below?: string };
     bind(): void;
   };
   /** Opens the matchup analytics page on the two decks this form has picked,
@@ -130,6 +130,7 @@ export function render(ctx: SetupContext): string {
   const pilots = ctx.seatPilots;
   const landing = ctx.landing?.render() ?? {
     above: "",
+    below: "",
   };
   const simulating = pilots.p1 === "ai" && pilots.p2 === "ai";
   const start = renderStartCell(simulating);
@@ -154,6 +155,7 @@ export function render(ctx: SetupContext): string {
           ${fixedControllerField("p2-controller", pilots.p2 === "ai" ? browserAgent(ctx) : "human")}
           <input type="file" id="trace-input" accept=".json,.jsonl,application/json" hidden />
         </form>
+        ${landing.below ?? ""}
       </div>
       ${footer.render()}
       ${renderOwnPicker(ctx)}

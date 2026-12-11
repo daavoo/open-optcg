@@ -30,12 +30,15 @@ import {
   deckShelf,
   SELECTABLE_DECK_IDS,
 } from "@one-piece-sim/decks";
-import { Decider, type Decision } from "./decide.js";
-import { resolveModel } from "./model-source.js";
-import { modelCacheDir, gamesDir } from "./paths.js";
-import { unknownCards } from "./position.js";
-import { Recorder, type RecordStatus } from "./recorder.js";
-import { SNAPSHOT_VERSION, type TableSnapshot } from "./snapshot.js";
+import { Decider, type Decision } from "../table-bridge/decide.js";
+import { resolveModel } from "../table-bridge/model-source.js";
+import { modelCacheDir, gamesDir } from "../table-bridge/paths.js";
+import { unknownCards } from "../table-bridge/position.js";
+import { Recorder, type RecordStatus } from "../table-bridge/recorder.js";
+import {
+  SNAPSHOT_VERSION,
+  type TableSnapshot,
+} from "../table-bridge/snapshot.js";
 
 export interface BridgeOptions {
   /** Defaults to 7788, the port the plugin is configured with. */

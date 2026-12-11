@@ -10,9 +10,12 @@
 import { existsSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { ensureBridge, type Bridge } from "../bridge.js";
-import { Github, type ReleaseClient } from "../github.js";
-import { modelStatus, releaseSourceOf } from "../model-source.js";
-import { modelCacheDir } from "../paths.js";
+import { Github, type ReleaseClient } from "../../table-bridge/github.js";
+import {
+  modelStatus,
+  releaseSourceOf,
+} from "../../table-bridge/model-source.js";
+import { modelCacheDir } from "../../table-bridge/paths.js";
 import {
   BRIDGE_TAG_PREFIX,
   installSim,

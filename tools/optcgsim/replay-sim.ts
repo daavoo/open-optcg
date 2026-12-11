@@ -15,11 +15,11 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Decider } from "./decide.js";
-import { modelCacheDir } from "./paths.js";
-import { resolveModel } from "./model-source.js";
-import { Recorder } from "./recorder.js";
-import type { SimMove, TableSnapshot } from "./snapshot.js";
+import { Decider } from "../table-bridge/decide.js";
+import { modelCacheDir } from "../table-bridge/paths.js";
+import { resolveModel } from "../table-bridge/model-source.js";
+import { Recorder } from "../table-bridge/recorder.js";
+import type { SimMove, TableSnapshot } from "../table-bridge/snapshot.js";
 
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => {

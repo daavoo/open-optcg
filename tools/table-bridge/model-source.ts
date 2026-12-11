@@ -28,6 +28,9 @@ import {
   isCompactPack,
 } from "@one-piece-sim/agents/scorer";
 import { Github, type ReleaseClient } from "./github.js";
+import type { ModelLocation } from "./model-types.js";
+
+export type { ModelLocation };
 
 /** The tag prefix every published model release carries (`ml/README.md`). */
 export const MODEL_TAG_PREFIX = "model-";
@@ -55,13 +58,6 @@ export interface ReleaseSource {
   tags(prefix: string): Promise<string[]>;
   /** An asset's bytes. */
   download(url: string): Promise<Uint8Array>;
-}
-
-export interface ModelLocation {
-  pack: CompactPack;
-  adapters: CompactAdapter[];
-  /** The `model-*` release tag, or `"local"` for a pack read off disk. */
-  release: string;
 }
 
 export interface ResolveModelOptions {
@@ -253,8 +249,9 @@ async function readCache(
 /**
  * The newest tag the cache holds, by release-tag order.
  *
- * Tags are `model-<run>` and runs only grow, so the numeric suffix is the
- * order; a tag that does not match sorts below every one that does.
+ * Tags are `model-v<run>`, optionally with the training method after it
+ * (`model-v53-ppo`), and runs only grow, so the run number is the order; a
+ * tag without one sorts below every one with it.
  */
 async function newestCachedRelease(
   cacheDir: string,
@@ -274,7 +271,7 @@ async function newestCachedRelease(
 }
 
 function runNumber(tag: string): number {
-  const match = /(\d+)\s*$/.exec(tag);
+  const match = /^model-v?(\d+)/.exec(tag);
   return match ? Number(match[1]) : -1;
 }
 

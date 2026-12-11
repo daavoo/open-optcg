@@ -1,19 +1,30 @@
 # Open OPTCG
 
-Practice the One Piece Card Game against an AI opponent, in your browser.
+A deterministic, rules-accurate engine for the One Piece Card Game and an efficient AI opponent built on top of it.
 
-Free, open source, nothing to install.
+Free, open source, and designed so any simulator can plug into the engine or the AI.
 
-## How to Play
+## Play Against the AI
 
-**<https://daavoo.github.io/open-optcg/>**
+Choose where you want to play:
 
-1. Open the link.
-2. Pick a deck and an opponent.
-3. Have fun.
+1. **OPTCGSim** — Run our local bridge against OPTCGSim's **Solo V Self** mode:
+   - Grab the `bridge-v*` bundle for your OS from [Releases](https://github.com/daavoo/open-optcg/releases) (or run `pnpm bridge:play` from a checkout).
+   - Launch it to install the BepInEx plugin, start the local bridge, and open OPTCGSim, then start a **Solo V Self** match.
+   - Full guide: [tools/optcgsim/README.md](tools/optcgsim/README.md).
+2. **OPlayTCG** — Play against our AI in OPlayTCG's **Solo mode** (`/play?solo=1`) with the Chrome & Firefox extension:
+   - Download `open-optcg-oplaytcg-chrome.zip` or `open-optcg-oplaytcg-firefox.zip` from an `extension-v*` release on [Releases](https://github.com/daavoo/open-optcg/releases), unzip, and load it as an unpacked extension.
+   - Open **Solo mode** on OPlayTCG — the extension automatically pilots Seat 2 (or switch to **Assist** for move suggestions).
+   - Full guide: [tools/oplaytcg-extension/README.md](tools/oplaytcg-extension/README.md) (or [tools/oplaytcg/README.md](tools/oplaytcg/README.md) for automated CLI evaluation).
+3. **Open OPTCG (open-source web app)** — **<https://daavoo.github.io/open-optcg/>**. Zero install, runs the rules engine and learned AI completely in your browser.
 
 > [!TIP]
-> The engine and AI run completely in your browser. You can download the HTML (i.e. `Save page as` in your browser) and play without internet connection. The learned opponent is fetched by the hosted page after it loads and kept in your browser, so a saved copy falls back to the hand-written rules agent; `pnpm web:build` from a checkout makes one file that carries the learned model too.
+> In the open-source web app, you can download the HTML (`Save page as` in your browser) and play offline. The learned opponent is fetched by the hosted page after it loads and kept in your browser, so a saved copy falls back to the hand-written rules agent; `pnpm web:build` from a checkout makes one file that carries the learned model too.
+
+## Engine & AI Architecture
+
+- **Rules kernel (`packages/engine-core`)**: A deterministic state machine that owns legality, timing windows, triggers, and replay. Every game replays from its seed and action list. Any simulator or client is welcome to build on top of it or connect via [`tools/table-bridge/`](tools/table-bridge/).
+- **Efficient AI (`packages/agents`)**: A compact learned scorer (`CompactScorerAgent`) trained over the engine, fast enough to run directly in the browser, in a WebExtension, or behind a local simulator bridge.
 
 ## Found a bug?
 

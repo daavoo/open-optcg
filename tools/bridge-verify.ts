@@ -6,7 +6,7 @@
  * Exits non-zero with the list of what is missing, so it can gate a release
  * and be run by hand before announcing one.
  */
-import { Github } from "./optcgsim/github.js";
+import { Github } from "./table-bridge/github.js";
 import { BRIDGE_TAG_PREFIX } from "./optcgsim/launcher/install.js";
 import { verifyRelease } from "./optcgsim/launcher/verify.js";
 
