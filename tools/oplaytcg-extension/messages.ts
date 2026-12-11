@@ -35,7 +35,8 @@ export type ContentToBackground =
       url: string;
     }
   | { type: "set-mode"; mode: ExtensionMode }
-  | { type: "refresh-model" };
+  | { type: "refresh-model" }
+  | { type: "ping" };
 
 export type BackgroundToContent =
   | { type: "send"; frame: string }

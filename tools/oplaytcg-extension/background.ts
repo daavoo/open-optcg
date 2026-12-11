@@ -236,6 +236,7 @@ api.runtime.onConnect.addListener((port) => {
       });
       return;
     }
+    if (msg.type === "ping") return;
     if (msg.type === "refresh-model") {
       void getDecider(true);
       return;

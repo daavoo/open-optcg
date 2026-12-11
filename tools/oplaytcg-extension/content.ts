@@ -31,10 +31,20 @@ let modelText = "Loading model…";
 let suggestionText = "Idle — open a Solo or CPU match";
 
 let port: ExtPort | null = null;
+let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
 
 function connectPort(): ExtPort {
   if (port) return port;
   const next = api.runtime.connect({ name: "oplaytcg-match" });
+  if (keepaliveTimer) clearInterval(keepaliveTimer);
+  keepaliveTimer = setInterval(() => {
+    try {
+      next.postMessage({ type: "ping" } satisfies ContentToBackground);
+    } catch {
+      if (keepaliveTimer) clearInterval(keepaliveTimer);
+      keepaliveTimer = null;
+    }
+  }, 20_000);
   next.onMessage.addListener((raw: unknown) => {
     const msg = raw as BackgroundToContent;
     if (msg.type === "send") {
