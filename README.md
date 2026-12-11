@@ -8,8 +8,14 @@ Free, open source, and designed so any simulator can plug into the engine or the
 
 Choose where you want to play:
 
-1. **OPTCGSim** — Run our local bridge against OPTCGSim. See [tools/optcgsim/README.md](tools/optcgsim/README.md) or grab a `bridge-v*` bundle from [Releases](https://github.com/daavoo/open-optcg/releases).
-2. **OPlayTCG** — Play against our AI in OPlayTCG's Solo mode with the Chrome & Firefox extension. See [tools/oplaytcg-extension/README.md](tools/oplaytcg-extension/README.md) (or [tools/oplaytcg/README.md](tools/oplaytcg/README.md) for automated CLI evaluation) or grab an `extension-v*` bundle from [Releases](https://github.com/daavoo/open-optcg/releases).
+1. **OPTCGSim** — Run our local bridge against OPTCGSim's **Solo V Self** mode:
+   - Grab the `bridge-v*` bundle for your OS from [Releases](https://github.com/daavoo/open-optcg/releases) (or run `pnpm bridge:play` from a checkout).
+   - Launch it to install the BepInEx plugin, start the local bridge, and open OPTCGSim, then start a **Solo V Self** match.
+   - Full guide: [tools/optcgsim/README.md](tools/optcgsim/README.md).
+2. **OPlayTCG** — Play against our AI in OPlayTCG's **Solo mode** (`/play?solo=1`) with the Chrome & Firefox extension:
+   - Download `open-optcg-oplaytcg-chrome.zip` or `open-optcg-oplaytcg-firefox.zip` from an `extension-v*` release on [Releases](https://github.com/daavoo/open-optcg/releases), unzip, and load it as an unpacked extension.
+   - Open **Solo mode** on OPlayTCG — the extension automatically pilots Seat 2 (or switch to **Assist** for move suggestions).
+   - Full guide: [tools/oplaytcg-extension/README.md](tools/oplaytcg-extension/README.md) (or [tools/oplaytcg/README.md](tools/oplaytcg/README.md) for automated CLI evaluation).
 3. **Open OPTCG (open-source web app)** — **<https://daavoo.github.io/open-optcg/>**. Zero install, runs the rules engine and learned AI completely in your browser.
 
 > [!TIP]
