@@ -12,7 +12,10 @@
  *   - each asset's bytes hash to the sha256 the manifest recorded.
  */
 import { createHash } from "node:crypto";
-import type { GithubRelease, ReleaseClient } from "../../table-bridge/github.js";
+import type {
+  GithubRelease,
+  ReleaseClient,
+} from "../../table-bridge/github.js";
 import {
   appAsset,
   binaryAsset,

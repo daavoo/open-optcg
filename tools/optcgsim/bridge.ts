@@ -35,7 +35,10 @@ import { resolveModel } from "../table-bridge/model-source.js";
 import { modelCacheDir, gamesDir } from "../table-bridge/paths.js";
 import { unknownCards } from "../table-bridge/position.js";
 import { Recorder, type RecordStatus } from "../table-bridge/recorder.js";
-import { SNAPSHOT_VERSION, type TableSnapshot } from "../table-bridge/snapshot.js";
+import {
+  SNAPSHOT_VERSION,
+  type TableSnapshot,
+} from "../table-bridge/snapshot.js";
 
 export interface BridgeOptions {
   /** Defaults to 7788, the port the plugin is configured with. */

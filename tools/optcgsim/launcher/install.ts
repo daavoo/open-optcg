@@ -17,7 +17,11 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { unzipSync } from "fflate";
-import { Github, type GithubRelease, type ReleaseClient } from "../../table-bridge/github.js";
+import {
+  Github,
+  type GithubRelease,
+  type ReleaseClient,
+} from "../../table-bridge/github.js";
 import { launcherStatePath } from "../../table-bridge/paths.js";
 import {
   bepinexAsset,
