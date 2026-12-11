@@ -169,9 +169,13 @@ async function runGames(browser: OplayBrowser): Promise<void> {
       const mine = mirror
         ? ours[game % ours.length]!
         : ours[(game + index) % ours.length]!;
+      // Outside a mirror, the AI plays a different Leader: a same-Leader
+      // pairing is a mirror in all but the list, and `--mirror` measures that.
+      const others = playable.filter((deck) => deck.leader !== mine.leader);
+      const pool = others.length > 0 ? others : playable;
       const theirs = mirror
         ? playable.find((deck) => deck.id === mine.id)!
-        : playable[(game + levelIndex) % playable.length]!;
+        : pool[(game + levelIndex) % pool.length]!;
       index++;
       const deckId = await ensureDeck(
         browser.page,
