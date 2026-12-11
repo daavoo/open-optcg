@@ -497,10 +497,17 @@ export function oplayIntent(
       };
     }
     case "activate":
+      // The engine activates an Event's [Main] from hand; OPlayTCG plays it.
+      if (view.instances[move.card]?.zone === "hand") {
+        return { type: "playEvent", player, cardInstanceId: move.card };
+      }
       return {
         type: "activateAbility",
         player,
         instanceId: move.card,
+        // OPlayTCG counts every ability printed on the card, which the
+        // engine does not number; the session finds the [Activate: Main]
+        // one by trying (`OplaySession`).
         abilityIndex: 0,
       };
     case "attack":
@@ -519,9 +526,8 @@ export function oplayIntent(
     case "no-block":
       return { type: "declareBlocker", player, blockerInstanceId: null };
     case "counter":
-      return typeOf(move.card) === "EVENT"
-        ? { type: "playEvent", player, cardInstanceId: move.card }
-        : { type: "playCounter", player, cardInstanceId: move.card };
+      // A Character's Counter and an Event's [Counter] alike.
+      return { type: "playCounter", player, cardInstanceId: move.card };
     case "no-counter":
       return { type: "declareCounter", player, done: true };
     case "end-turn":

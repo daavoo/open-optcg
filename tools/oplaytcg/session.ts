@@ -78,8 +78,14 @@ export class OplaySession {
   /** The seq of the state the last intent answered, so one state is answered once. */
   #answered = -1;
   #lastIntent:
-    | { reqId: number; seq: number; fallback: boolean; reason?: string }
+    | { reqId: number; seq: number; fallback: boolean; intent: OplayIntent }
     | undefined;
+  /**
+   * The ability index OPlayTCG took for each card's [Activate: Main], by
+   * printed number: it numbers every ability on the card, and the engine's
+   * activation does not say which that is.
+   */
+  readonly #activateIndex = new Map<string, number>();
   #refusals = 0;
   /** The last answer was the bridge's guess, not the engine's pick. */
   #guessed = false;
@@ -127,6 +133,7 @@ export class OplaySession {
         this.#welcome(message as unknown as OplayWelcome);
         break;
       case "state":
+        this.#learnActivation();
         this.#state = message as unknown as OplayState;
         this.#log({ dir: "in", message: compactState(this.#state) });
         this.#schedule();
@@ -182,6 +189,7 @@ export class OplaySession {
     // A refusal that arrives after the state moved on answered a race (a
     // battle the page resolved first), not the decision now open.
     if (this.#state && this.#state.seq !== last.seq) return;
+    if (this.#retryActivation(last.intent, message.reason)) return;
     this.#rejects++;
     if (last.fallback) {
       // The fallback is the last answer there is: the game cannot go on
@@ -196,6 +204,26 @@ export class OplaySession {
     // marked so the bridge does not offer it twice.
     this.#answered = -1;
     this.#schedule();
+  }
+
+  /**
+   * Sends an activation refused for naming the wrong ability again with the
+   * next index, up to the most abilities a card prints; true when it did.
+   */
+  #retryActivation(intent: OplayIntent, reason: unknown): boolean {
+    if (intent.type !== "activateAbility") return false;
+    if (typeof reason !== "string" || !reason.includes("[Activate: Main]")) {
+      return false;
+    }
+    const index = Number(intent.abilityIndex) + 1;
+    if (index > 4) return false;
+    const last = this.#lastIntent!;
+    void this.#sendIntent(
+      { ...intent, abilityIndex: index },
+      last.seq,
+      last.fallback,
+    );
+    return true;
   }
 
   #schedule(): void {
@@ -314,13 +342,28 @@ export class OplaySession {
     };
   }
 
+  /** The state moved on after an activation: its index was the right one. */
+  #learnActivation(): void {
+    const last = this.#lastIntent;
+    if (last?.intent.type !== "activateAbility") return;
+    if (this.#state?.seq !== last.seq) return;
+    const code =
+      this.#state.view.instances[String(last.intent.instanceId)]?.code;
+    if (code) this.#activateIndex.set(code, Number(last.intent.abilityIndex));
+  }
+
   async #sendIntent(
     intent: OplayIntent,
     seq: number,
     fallback = false,
   ): Promise<void> {
+    if (intent.type === "activateAbility" && intent.abilityIndex === 0) {
+      const code = this.#state?.view.instances[String(intent.instanceId)]?.code;
+      const known = code ? this.#activateIndex.get(code) : undefined;
+      if (known !== undefined) intent = { ...intent, abilityIndex: known };
+    }
     const reqId = ++this.#reqId;
-    this.#lastIntent = { reqId, seq, fallback };
+    this.#lastIntent = { reqId, seq, fallback, intent };
     await this.#options.send(JSON.stringify({ t: "intent", intent, reqId }));
   }
 

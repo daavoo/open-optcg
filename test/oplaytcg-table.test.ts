@@ -423,6 +423,25 @@ describe("a bridge move as an OPlayTCG intent", () => {
     });
   });
 
+  it("plays an Event's [Main] from hand, and any Counter as a Counter", () => {
+    const state = mainState();
+    state.view.instances["p0-c2"]!.code = "ST31-016";
+    expect(
+      oplayIntent({ kind: "activate", card: "p0-c2" }, state, match(), main),
+    ).toEqual({ type: "playEvent", player: 0, cardInstanceId: "p0-c2" });
+    expect(
+      oplayIntent({ kind: "counter", card: "p0-c2" }, state, match(), {
+        kind: "counter",
+        player: 0,
+        battle: {
+          attackerInstanceId: "p1-c10",
+          targetInstanceId: "p0-leader",
+          step: "counter",
+        },
+      }),
+    ).toEqual({ type: "playCounter", player: 0, cardInstanceId: "p0-c2" });
+  });
+
   it("tops a forced discard up to its count with the cheapest cards", () => {
     const state = mainState();
     state.offers = { facts: { "p0-c1": { c: 5 }, "p0-c2": { c: 1 } } };
@@ -503,6 +522,33 @@ describe("a match followed frame by frame", () => {
       "playCharacter",
       "endTurn",
     ]);
+  });
+
+  it("finds a card's [Activate: Main] by its ability index and remembers it", async () => {
+    const { run, sent } = session([
+      { kind: "activate", card: "p0-c3" },
+      { kind: "activate", card: "p0-c3" },
+    ]);
+    run.received(JSON.stringify(mainState()));
+    await settle();
+    run.received(
+      JSON.stringify({
+        t: "reject",
+        reqId: sent[0]!.reqId,
+        reason: "Esa habilidad no es [Activate: Main].",
+      }),
+    );
+    await settle();
+    expect(sent.map((frame) => frame.intent)).toMatchObject([
+      { type: "activateAbility", abilityIndex: 0 },
+      { type: "activateAbility", abilityIndex: 1 },
+    ]);
+    run.received(JSON.stringify({ ...mainState(), seq: 8 }));
+    await settle();
+    expect(sent[2]!.intent).toMatchObject({
+      type: "activateAbility",
+      abilityIndex: 1,
+    });
   });
 
   it("gives the game up as stuck when its fallback is refused", async () => {
