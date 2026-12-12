@@ -1,7 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { currentPower, getLegalActions } from "@one-piece-sim/engine-core";
+import {
+  currentPower,
+  getLegalActions,
+  observe,
+} from "@one-piece-sim/engine-core";
 import { deckManifests } from "@one-piece-sim/decks";
 import {
   engineCardNumber,
@@ -152,6 +156,22 @@ describe("OPTCGSim bridge position import", () => {
     );
     expect(moves).toContainEqual({ kind: "no-block" });
   });
+
+  it("imports an opponent Leader that has only a build or no catalog manifest", () => {
+    for (const oppLeader of ["ST10-002", "OP11-040"]) {
+      const snapshot = luffyMain();
+      delete snapshot.players.p2.deckList;
+      snapshot.players.p2.leader = {
+        id: "opp-leader",
+        cardNumber: oppLeader,
+        rested: false,
+        don: 0,
+      };
+      const { state } = importPosition(snapshot);
+      expect(observe(state, "p1").opponent.leader.cardNumber).toBe(oppLeader);
+      expect(state.players.p2.deck.length).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe("OPTCGSim card ids", () => {
@@ -215,5 +235,117 @@ describe.skipIf(!existsSync(modelPath))("OPTCGSim bridge decision", () => {
     };
     const decision = await new Decider(modelPath).decide(snapshot);
     expect(decision.move).toEqual({ kind: "choose", cards: ["z1"] });
+  });
+
+  it("targets the battle defender on a defensive battle-power effect", async () => {
+    const snapshot = luffyMain();
+    snapshot.turn = 4;
+    snapshot.turnPlayer = "p2";
+    snapshot.step = {
+      kind: "effect",
+      source: "e1",
+      sourceCard: "OP17-056",
+      prompt: "target",
+      candidates: [`${LUFFY}-leader`, "c1"],
+      revealed: [],
+      remaining: 1,
+      min: 0,
+      optional: true,
+      battle: {
+        attacker: `${ZORO}-leader`,
+        target: `${LUFFY}-leader`,
+        attackPower: 6000,
+      },
+      verbs: [{ kind: "power", amount: 2000 }],
+    };
+    const decision = await new Decider(modelPath).decide(snapshot);
+    expect(decision.move).toEqual({
+      kind: "choose",
+      cards: [`${LUFFY}-leader`],
+    });
+  });
+
+  it("blocks a 0-Life lethal attack when hand holds zero reachable Counter", async () => {
+    const snapshot = luffyMain();
+    snapshot.turn = 4;
+    snapshot.turnPlayer = "p2";
+    snapshot.players.p1.life = 0;
+    snapshot.players.p1.don = { active: 0, rested: 4 };
+    snapshot.players.p1.hand = [
+      { id: "h1", cardNumber: "OP17-046" },
+      { id: "h2", cardNumber: "OP17-048" },
+      { id: "h3", cardNumber: "OP17-049" },
+    ];
+    snapshot.players.p1.characters = [
+      {
+        id: "blk1",
+        cardNumber: "OP17-046",
+        rested: false,
+        don: 0,
+      },
+    ];
+    snapshot.step = {
+      kind: "block",
+      attacker: `${ZORO}-leader`,
+      target: `${LUFFY}-leader`,
+      attackPower: 6000,
+    };
+    const decision = await new Decider(modelPath).decide(snapshot);
+    expect(decision.move).toEqual({ kind: "block", blocker: "blk1" });
+  });
+
+  it("never declines an already-paid hostile power debuff when an opposing target exists", async () => {
+    const snapshot = luffyMain();
+    snapshot.turn = 6;
+    snapshot.turnPlayer = "p2";
+    snapshot.players.p1.characters = [
+      {
+        id: "shiki1",
+        cardNumber: "OP17-048",
+        rested: false,
+        don: 0,
+        power: 8000,
+      },
+    ];
+    snapshot.players.p1.hand = [{ id: "h1", cardNumber: "OP17-046" }];
+    snapshot.players.p2.characters = [
+      {
+        id: "z1",
+        cardNumber: "ST32-002",
+        rested: true,
+        don: 0,
+        power: 5000,
+      },
+      {
+        id: "z2",
+        cardNumber: "ST32-003",
+        rested: false,
+        don: 0,
+        power: 6000,
+      },
+    ];
+    snapshot.step = {
+      kind: "effect",
+      source: "shiki1",
+      sourceCard: "OP17-048",
+      prompt: "target",
+      candidates: ["z1", "z2"],
+      revealed: [],
+      remaining: 1,
+      min: 0,
+      optional: true,
+      battle: {
+        attacker: "z1",
+        target: `${LUFFY}-leader`,
+        attackPower: 5000,
+      },
+      verbs: [{ kind: "power", amount: -3000 }],
+    };
+    const decision = await new Decider(modelPath).decide(snapshot);
+    expect(decision.move.kind).toBe("choose");
+    if (decision.move.kind === "choose") {
+      expect(decision.move.cards.length).toBe(1);
+      expect(["z1", "z2"]).toContain(decision.move.cards[0]);
+    }
   });
 });

@@ -38,6 +38,8 @@ import { st10Cards } from "./st10.js";
 import { st14Cards } from "./st14.js";
 import { st29Cards } from "./st29.js";
 import { st30Cards } from "./st30.js";
+import { st37Cards } from "./st37.js";
+import { st38Cards } from "./st38.js";
 import { st21Cards } from "./st21.js";
 import { st22Cards } from "./st22.js";
 import { st16Cards } from "./st16.js";
@@ -402,6 +404,8 @@ export const cardRegistry = new Map<string, CardDefinition>([
   ...st14Cards.map(setRecord),
   ...st29Cards.map(setRecord),
   ...st30Cards.map(setRecord),
+  ...st37Cards.map(setRecord),
+  ...st38Cards.map(setRecord),
   ...st21Cards.map(setRecord),
   ...st22Cards.map(setRecord),
   ...st16Cards.map(setRecord),

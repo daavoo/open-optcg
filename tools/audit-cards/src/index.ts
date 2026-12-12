@@ -882,6 +882,24 @@ const setSeries = [
     binding: "st30CardRecords",
   },
   {
+    // ST-37 is a standard 17-card starter, on its own series page.
+    id: "ST37",
+    files: ["cardlist-st37.html"],
+    prefix: "ST37-",
+    expected: 17,
+    output: "generated-st37.ts",
+    binding: "st37CardRecords",
+  },
+  {
+    // ST-38 is a standard 17-card starter, on its own series page.
+    id: "ST38",
+    files: ["cardlist-st38.html"],
+    prefix: "ST38-",
+    expected: 17,
+    output: "generated-st38.ts",
+    binding: "st38CardRecords",
+  },
+  {
     // ST-21 is a standard 17-card starter, on its own series page.
     id: "ST21",
     files: ["cardlist-st21.html"],

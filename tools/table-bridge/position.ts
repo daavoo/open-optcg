@@ -26,7 +26,11 @@ import {
   type GameState,
 } from "@one-piece-sim/engine-core";
 import { cards } from "@one-piece-sim/cards";
-import { deckManifests, recommendedDeckFor } from "@one-piece-sim/decks";
+import {
+  deckBuildsFor,
+  deckManifests,
+  recommendedDeckFor,
+} from "@one-piece-sim/decks";
 import type { PlayerId, ResolvedDeck } from "@one-piece-sim/protocol";
 import type {
   SimBattle,
@@ -50,6 +54,34 @@ function other(player: PlayerId): PlayerId {
   return player === "p1" ? "p2" : "p1";
 }
 
+function syntheticDeckForLeader(leader: string): string[] {
+  const leaderDef = cards.get(leader);
+  const wantedColors = new Set(leaderDef?.colors ?? []);
+  const colorMatches: string[] = [];
+  const fallbackChars: string[] = [];
+  for (const def of cards.cards()) {
+    if (def.category.toUpperCase() !== "CHARACTER") continue;
+    if (fallbackChars.length < 20) fallbackChars.push(def.cardNumber);
+    if (
+      colorMatches.length < 20 &&
+      (def.colors ?? []).some((c) => wantedColors.has(c))
+    ) {
+      colorMatches.push(def.cardNumber);
+    }
+    if (colorMatches.length >= 20 && fallbackChars.length >= 20) break;
+  }
+  const source = colorMatches.length >= 13 ? colorMatches : fallbackChars;
+  const out: string[] = [];
+  for (const code of source) {
+    while (out.length < 50) {
+      out.push(code);
+      if (out.filter((x) => x === code).length >= 4) break;
+    }
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+
 function deckListFor(side: SimSide): string[] {
   if (side.deckList) return side.deckList;
   const leader = side.leader.cardNumber;
@@ -57,14 +89,18 @@ function deckListFor(side: SimSide): string[] {
   const manifest =
     (deckId ? deckManifests[deckId] : undefined) ??
     Object.values(deckManifests).find((list) => list.leader === leader);
-  if (!manifest) {
-    throw new Error(
-      `no deck list for ${leader} and no catalog list for that Leader`,
+  if (manifest) {
+    return Object.entries(manifest.cards).flatMap(([card, copies]) =>
+      Array<string>(copies).fill(card),
     );
   }
-  return Object.entries(manifest.cards).flatMap(([card, copies]) =>
-    Array<string>(copies).fill(card),
-  );
+  const build = deckBuildsFor(leader)[0];
+  if (build) {
+    return Object.entries(build.cards).flatMap(([card, copies]) =>
+      Array<string>(copies).fill(card),
+    );
+  }
+  return syntheticDeckForLeader(leader);
 }
 
 export function countCards(cards: readonly string[]): Record<string, number> {

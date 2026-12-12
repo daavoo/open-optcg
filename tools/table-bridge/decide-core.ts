@@ -152,46 +152,88 @@ export class DeciderCore {
       Array.isArray(ownHand) ? ownHand.map((card) => card.id) : [],
     );
 
+    let filteredActions = seen.legalActions.filter((action) => {
+      if (this.#refused.has(action.summary) || withheld.has(action.summary)) {
+        return false;
+      }
+      if (action.type === "attack") {
+        const attacker = simIds.get(action.attackerInstanceId) ?? "";
+        const target = simIds.get(action.targetInstanceId) ?? "";
+        if (grounded.has(attacker)) return false;
+        if (legal?.attacks) {
+          const targets = legal.attacks[attacker];
+          if (!targets || !targets.includes(target)) return false;
+        }
+      } else if (action.type === "play-card") {
+        const cardId = simIds.get(action.cardInstanceId) ?? "";
+        if (playableHand && !playableHand.has(cardId)) return false;
+      } else if (action.type === "activate-main") {
+        const sourceId = simIds.get(action.sourceInstanceId) ?? "";
+        if (handIds.has(sourceId)) {
+          if (playableHand && !playableHand.has(sourceId)) return false;
+        } else if (legal?.activations) {
+          if ((legal.activations[sourceId]?.length ?? 0) === 0) return false;
+        }
+      } else if (action.type === "block") {
+        const blockerId = simIds.get(action.blockerInstanceId) ?? "";
+        if (blockers && !blockers.has(blockerId)) return false;
+      } else if (
+        action.type === "counter" ||
+        action.type === "activate-counter-event"
+      ) {
+        const rawId =
+          action.type === "counter"
+            ? action.cardInstanceId
+            : action.eventInstanceId;
+        const cardId = simIds.get(rawId) ?? "";
+        if (counters && !counters.has(cardId)) return false;
+      }
+      return true;
+    });
+
+    // Never pass the block step onto guaranteed 0-Life defeat when a Blocker is
+    // legal and the hand's total reachable Counter power cannot stop the hit.
+    if (
+      snapshot.step.kind === "block" &&
+      snapshot.players[snapshot.seat].life === 0 &&
+      snapshot.step.target === snapshot.players[snapshot.seat].leader.id &&
+      Array.isArray(ownHand) &&
+      (seen.activeBattle?.counterShortfall ?? 0) > 0 &&
+      filteredActions.some((a) => a.type === "block")
+    ) {
+      const activeDon = snapshot.players[snapshot.seat].don.active;
+      let maxHandCounter = 0;
+      let uncertainCounterEvent = false;
+      for (const handCard of ownHand) {
+        let def;
+        try {
+          def = cards.get(engineCardNumber(handCard.cardNumber));
+        } catch {
+          uncertainCounterEvent = true;
+          break;
+        }
+        if (!def) {
+          uncertainCounterEvent = true;
+          break;
+        }
+        if ((def.counter ?? 0) > 0) maxHandCounter += def.counter!;
+        if (def.rules.hasCounterEvent && activeDon >= (def.cost ?? 0)) {
+          // Counter Events can buff, rest attackers, or bounce threats.
+          uncertainCounterEvent = true;
+          break;
+        }
+      }
+      if (
+        !uncertainCounterEvent &&
+        maxHandCounter < seen.activeBattle!.counterShortfall
+      ) {
+        filteredActions = filteredActions.filter((a) => a.type !== "pass");
+      }
+    }
+
     const observation: GameObservation = {
       ...seen,
-      legalActions: seen.legalActions.filter((action) => {
-        if (this.#refused.has(action.summary) || withheld.has(action.summary)) {
-          return false;
-        }
-        if (action.type === "attack") {
-          const attacker = simIds.get(action.attackerInstanceId) ?? "";
-          const target = simIds.get(action.targetInstanceId) ?? "";
-          if (grounded.has(attacker)) return false;
-          if (legal?.attacks) {
-            const targets = legal.attacks[attacker];
-            if (!targets || !targets.includes(target)) return false;
-          }
-        } else if (action.type === "play-card") {
-          const cardId = simIds.get(action.cardInstanceId) ?? "";
-          if (playableHand && !playableHand.has(cardId)) return false;
-        } else if (action.type === "activate-main") {
-          const sourceId = simIds.get(action.sourceInstanceId) ?? "";
-          if (handIds.has(sourceId)) {
-            if (playableHand && !playableHand.has(sourceId)) return false;
-          } else if (legal?.activations) {
-            if ((legal.activations[sourceId]?.length ?? 0) === 0) return false;
-          }
-        } else if (action.type === "block") {
-          const blockerId = simIds.get(action.blockerInstanceId) ?? "";
-          if (blockers && !blockers.has(blockerId)) return false;
-        } else if (
-          action.type === "counter" ||
-          action.type === "activate-counter-event"
-        ) {
-          const rawId =
-            action.type === "counter"
-              ? action.cardInstanceId
-              : action.eventInstanceId;
-          const cardId = simIds.get(rawId) ?? "";
-          if (counters && !counters.has(cardId)) return false;
-        }
-        return true;
-      }),
+      legalActions: filteredActions,
     };
     if (observation.legalActions.length === 0) {
       return {
@@ -215,7 +257,10 @@ export class DeciderCore {
     this.#rememberedTarget =
       action.type === "activate-main" && action.targetInstanceId
         ? simIds.get(action.targetInstanceId)
-        : undefined;
+        : action.type === "activate-counter-event" &&
+            snapshot.step.kind === "counter"
+          ? snapshot.step.target
+          : undefined;
 
     let move = simMove(action, simIds, state.phase);
     if (
@@ -463,6 +508,37 @@ export class DeciderCore {
       };
     }
     if (
+      step.candidates.length === 0 &&
+      (step.min ?? 0) === 0 &&
+      step.prompt === "target"
+    ) {
+      return {
+        move: { kind: "choose", cards: [], decline: true },
+        summary: "no legal targets",
+        offered: [],
+      };
+    }
+    // A defensive battle-power buff whose cost has already been paid (Counter
+    // Event or `[On Your Opponent's Attack]` `+N` power) lasts only for the
+    // current battle; target the defending card directly without re-asking an
+    // already-paid optional cost in `#reconstructOpponentAttackReaction`.
+    if (
+      (step.prompt === "target" || step.prompt === undefined) &&
+      step.battle &&
+      snapshot.turnPlayer !== snapshot.seat &&
+      step.verbs &&
+      step.verbs.length > 0 &&
+      step.verbs.every((v) => v.kind === "power" && (v.amount ?? 0) > 0) &&
+      step.candidates.includes(step.battle.target)
+    ) {
+      this.#rememberedTarget = undefined;
+      return {
+        move: { kind: "choose", cards: [step.battle.target] },
+        summary: `Target ${step.battle.target}`,
+        offered: step.candidates,
+      };
+    }
+    if (
       this.#rememberedTarget &&
       step.candidates.includes(this.#rememberedTarget)
     ) {
@@ -484,6 +560,21 @@ export class DeciderCore {
       const minNeeded = step.min ?? 0;
 
       for (let depth = 0; depth < 12; depth++) {
+        const pendingChoiceKind = (
+          context.state.pendingEffect as
+            { choice?: { kind?: string } } | undefined
+        )?.choice?.kind;
+        if (
+          pendingChoiceKind === "order-reactions" &&
+          step.prompt !== "order"
+        ) {
+          // The engine is asking which simultaneous trigger to resolve first,
+          // while the sim already picked one and is asking for its target.
+          // Discard the mismatched replay so value evaluation answers the sim.
+          this.#inEffect = undefined;
+          context = undefined;
+          break;
+        }
         const observation = observe(context.state, context.seat);
         const allOffered = observation.legalActions;
         if (
@@ -504,20 +595,80 @@ export class DeciderCore {
           break;
         }
 
+        const snapshotZoneOf = (
+          simId: string,
+        ): "hand" | "board" | undefined => {
+          for (const side of [snapshot.players.p1, snapshot.players.p2]) {
+            if (
+              Array.isArray(side.hand) &&
+              side.hand.some((c) => c.id === simId)
+            )
+              return "hand";
+            if (
+              side.leader.id === simId ||
+              side.characters.some((c) => c.id === simId) ||
+              side.stage?.id === simId
+            )
+              return "board";
+          }
+          return undefined;
+        };
+        const engineZoneOf = (
+          engineState: GameState,
+          engineId: string,
+        ): "hand" | "board" | undefined => {
+          for (const side of [engineState.players.p1, engineState.players.p2]) {
+            if (side.hand.some((c) => c.instanceId === engineId)) return "hand";
+            if (
+              side.board.some((c) => c.instanceId === engineId) ||
+              side.stage?.instanceId === engineId
+            )
+              return "board";
+          }
+          return undefined;
+        };
+        const matchesCandidateZone = (
+          engineState: GameState,
+          engineId: string,
+          simId: string,
+        ): boolean => {
+          const snapZone = snapshotZoneOf(simId);
+          const engZone = engineZoneOf(engineState, engineId);
+          return !snapZone || !engZone || snapZone === engZone;
+        };
+
         // Restrict card options to candidates the table actually offers when
         // the two overlap, so the model never picks a target the table vetoed.
-        const matchingCards = allOffered.filter(
-          (a) =>
-            a.type === "resolve-effect" &&
-            a.option.kind === "card" &&
-            step.candidates.includes(
-              context!.simIds.get(a.option.card.instanceId) ?? "",
-            ) &&
-            !pickedCards.includes(
-              context!.simIds.get(a.option.card.instanceId) ?? "",
-            ),
+        const cardOptions = allOffered.filter(
+          (a) => a.type === "resolve-effect" && a.option.kind === "card",
         );
-        const filtered =
+        const matchingCards = cardOptions.filter((a) => {
+          if (a.type !== "resolve-effect" || a.option.kind !== "card")
+            return false;
+          const simId = context!.simIds.get(a.option.card.instanceId) ?? "";
+          return (
+            step.candidates.includes(simId) &&
+            !pickedCards.includes(simId) &&
+            matchesCandidateZone(
+              context!.state,
+              a.option.card.instanceId,
+              simId,
+            )
+          );
+        });
+        if (
+          cardOptions.length > 0 &&
+          matchingCards.length === 0 &&
+          step.candidates.length > 0
+        ) {
+          // The engine's pending effect is offering cards in a different zone
+          // or pool than the sim's prompt (e.g. a multi-play hand prompt vs a
+          // board-replacement prompt); discard stale replay and evaluate live.
+          this.#inEffect = undefined;
+          context = undefined;
+          break;
+        }
+        const baseFiltered =
           matchingCards.length > 0
             ? allOffered.filter((a) => {
                 if (a.type !== "resolve-effect") return true;
@@ -525,7 +676,13 @@ export class DeciderCore {
                   const id =
                     context!.simIds.get(a.option.card.instanceId) ?? "";
                   return (
-                    step.candidates.includes(id) && !pickedCards.includes(id)
+                    step.candidates.includes(id) &&
+                    !pickedCards.includes(id) &&
+                    matchesCandidateZone(
+                      context!.state,
+                      a.option.card.instanceId,
+                      id,
+                    )
                   );
                 }
                 if (
@@ -540,6 +697,26 @@ export class DeciderCore {
                 return true;
               })
             : allOffered;
+
+        // When the table is already asking for a target, any cost or opt-in
+        // gate has already been committed on the server; do not let a replayed
+        // engine's internal confirm/skip gate decline the paid effect.
+        const hasApplyConfirm =
+          step.prompt === "target" &&
+          step.candidates.length > 0 &&
+          pickedCards.length === 0 &&
+          cardOptions.length === 0 &&
+          baseFiltered.some(
+            (a) =>
+              a.type === "resolve-effect" &&
+              a.option.kind === "confirm" &&
+              a.option.choice !== "done",
+          );
+        const filtered = hasApplyConfirm
+          ? baseFiltered.filter(
+              (a) => !(a.type === "resolve-effect" && a.option.kind === "skip"),
+            )
+          : baseFiltered;
 
         lastOffered = filtered.map((entry) => entry.summary);
         const action = await this.#seat(context.deck).chooseAction({
@@ -664,6 +841,14 @@ export class DeciderCore {
               count: option.count,
             });
           case "mode": {
+            // Some cards split a single sim target prompt into an internal
+            // engine branch choice (e.g. OP17-046 Gloriosa's self vs opponent
+            // board branch). Step through the branch when the sim did not ask
+            // for a modal choice so we reach the actual target selection.
+            if (step.prompt !== "mode" && step.candidates.length > 0) {
+              context = { ...context, state: next };
+              continue;
+            }
             const modeActions = allOffered.filter(
               (a) => a.type === "resolve-effect" && a.option.kind === "mode",
             );
@@ -719,19 +904,19 @@ export class DeciderCore {
         (action) =>
           action.type === "resolve-effect" || action.type === "resolve-trigger",
       );
+    let wantedSource: string | undefined;
+    if (step.sourceCard) {
+      try {
+        wantedSource = engineCardNumber(step.sourceCard);
+      } catch {
+        wantedSource = undefined;
+      }
+    }
     if (this.#inEffect && pending(this.#inEffect.state, this.#inEffect.seat)) {
       const state = this.#inEffect.state;
       const pendingSource =
         state.pendingEffect?.sourceCardNumber ??
         state.pendingTrigger?.card.cardNumber;
-      let wantedSource: string | undefined;
-      if (step.sourceCard) {
-        try {
-          wantedSource = engineCardNumber(step.sourceCard);
-        } catch {
-          wantedSource = undefined;
-        }
-      }
       const sameTurn = state.turn === snapshot.turn;
       const sameSource =
         !wantedSource || !pendingSource || pendingSource === wantedSource;
@@ -763,7 +948,13 @@ export class DeciderCore {
           ...replay.action,
           revision: state.revision,
         }).state;
-        if (pending(next, replay.seat)) {
+        const nextSource =
+          next.pendingEffect?.sourceCardNumber ??
+          next.pendingTrigger?.card.cardNumber;
+        const sameTurn = next.turn === snapshot.turn;
+        const sameSource =
+          !wantedSource || !nextSource || nextSource === wantedSource;
+        if (pending(next, replay.seat) && sameTurn && sameSource) {
           return { state: next, simIds, seat: replay.seat, deck: replay.deck };
         }
       } catch {
@@ -1265,16 +1456,49 @@ export class DeciderCore {
       step.verbs &&
       step.verbs.length > 0
     ) {
+      // A defensive battle-power buff (Counter Event or `[On Your Opponent's
+      // Attack]` `+N` power) lasts only for the current battle, so buffing an
+      // unattacked Character or declining after paying the cost wastes it.
+      if (
+        step.battle &&
+        snapshot.turnPlayer !== snapshot.seat &&
+        step.verbs.every((v) => v.kind === "power" && (v.amount ?? 0) > 0) &&
+        step.candidates.includes(step.battle.target)
+      ) {
+        return {
+          move: { kind: "choose", cards: [step.battle.target] },
+          summary: `evaluated target: ${step.battle.target}`,
+          offered: step.candidates,
+        };
+      }
       const targetMax = Math.min(
         Math.max(1, step.remaining),
         step.candidates.length,
       );
       const minNeeded = step.min ?? 0;
+      const isHostile = step.verbs.every(
+        (v) =>
+          v.kind === "ko" ||
+          v.kind === "trash" ||
+          v.kind === "toHand" ||
+          v.kind === "toDeckBottom" ||
+          v.kind === "rest" ||
+          (v.kind === "power" && (v.amount ?? 0) < 0) ||
+          (v.kind === "cost" && (v.amount ?? 0) < 0),
+      );
+      const oppSide = snapshot.players[seat === "p1" ? "p2" : "p1"];
+      const oppIds = new Set<string>([
+        oppSide.leader.id,
+        ...oppSide.characters.map((c) => c.id),
+        ...(oppSide.stage ? [oppSide.stage.id] : []),
+      ]);
       const chosen: string[] = [];
       let current = structuredClone(state);
       for (let pickIdx = 0; pickIdx < targetMax; pickIdx++) {
-        const pool = step.candidates.filter((id) => !chosen.includes(id));
-        if (pool.length === 0) break;
+        const rawPool = step.candidates.filter((id) => !chosen.includes(id));
+        if (rawPool.length === 0) break;
+        const oppPool = isHostile ? rawPool.filter((id) => oppIds.has(id)) : [];
+        const pool = oppPool.length > 0 ? oppPool : rawPool;
         const states: GameState[] = [];
         const currentEngineOf = inverseMap(simIds);
         for (const id of pool) {
@@ -1283,7 +1507,12 @@ export class DeciderCore {
           if (eid) this.#applyVerbsToTarget(next, seat, eid, step.verbs);
           states.push(next);
         }
+        // Never decline the first target of a strictly hostile effect (e.g. an
+        // already-paid `-3000` power debuff) when an opponent target exists.
+        const mustHitEnemy =
+          isHostile && oppPool.length > 0 && chosen.length === 0;
         const canStop =
+          !mustHitEnemy &&
           (step.optional !== false || minNeeded === 0) &&
           chosen.length >= minNeeded;
         if (canStop) states.push(structuredClone(current));

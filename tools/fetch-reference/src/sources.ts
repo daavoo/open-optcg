@@ -49,6 +49,8 @@ export const CARDLIST_SERIES = [
   ["st34", "569034"],
   ["st35", "569035"],
   ["st36", "569036"],
+  ["st37", "569037"],
+  ["st38", "569038"],
   ["op01", "569101"],
   ["op02", "569102"],
   // OP-04 is block 1 and rotated, but three of its cards stay Standard-legal
