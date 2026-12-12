@@ -688,33 +688,44 @@
       "url": "https://en.onepiece-cardgame.com/cardlist/?series=569205",
       "resolvedUrl": "https://en.onepiece-cardgame.com/cardlist/?series=569205",
       "path": "bandai/cardlist-eb05.html",
-      "fetchedAt": "2026-10-23T12:33:51.357Z",
-      "sha256": "96a408b275f62ae3c8c1c54b98981433531b97e8ad6259006094a114c1ce7687",
+      "fetchedAt": "2026-12-12T13:20:30.383Z",
+      "sha256": "0208cc73c6b5da05c0f061b67f06a5a2e69e81095302d1a65157105ea544a8b8",
       "authority": "primary",
       "contentType": "text/html",
-      "bytes": 197073
+      "bytes": 406301
     },
     {
       "id": "bandai-cardlist-other",
       "url": "https://en.onepiece-cardgame.com/cardlist/?series=569801",
       "resolvedUrl": "https://en.onepiece-cardgame.com/cardlist/?series=569801",
       "path": "bandai/cardlist-other.html",
-      "fetchedAt": "2026-11-13T13:15:08.953Z",
-      "sha256": "4477117359b373ed27255f679fbd5a9a51c358bd28641d2339cbc25187ea0070",
+      "fetchedAt": "2026-12-12T13:20:41.501Z",
+      "sha256": "60f7c123273cf583654da7e11b4e5c2cec56cf02e25ac086339509e125e2bfac",
       "authority": "primary",
       "contentType": "text/html",
-      "bytes": 508444
+      "bytes": 651780
     },
     {
       "id": "bandai-cardlist-op18",
       "url": "https://en.onepiece-cardgame.com/cardlist/?series=569118",
       "resolvedUrl": "https://en.onepiece-cardgame.com/cardlist/?series=569118",
       "path": "bandai/cardlist-op18.html",
-      "fetchedAt": "2026-11-13T13:15:08.953Z",
-      "sha256": "32ef3f0d242e4f3aad5dbbf53c9a17c7dd73539e53cdf866d6e136808cf1cbfd",
+      "fetchedAt": "2026-12-12T13:20:30.383Z",
+      "sha256": "fe41cff33f8a7881307b2ced4ae8848cf8cffeb4c0260cec05b64d1acf6d4df9",
       "authority": "primary",
       "contentType": "text/html",
-      "bytes": 331198
+      "bytes": 577482
+    },
+    {
+      "id": "bandai-cardlist-st37",
+      "url": "https://en.onepiece-cardgame.com/cardlist/?series=569037",
+      "resolvedUrl": "https://en.onepiece-cardgame.com/cardlist/?series=569037",
+      "path": "bandai/cardlist-st37.html",
+      "fetchedAt": "2026-12-12T14:04:19.513Z",
+      "sha256": "7081a2f643daca16352972defd5311a7fe57df6fb8b6dbc8ac2a1a3fd2ef008d",
+      "authority": "primary",
+      "contentType": "text/html",
+      "bytes": 185553
     }
   ]
 }

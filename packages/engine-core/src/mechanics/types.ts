@@ -832,5 +832,13 @@ export interface ReplacementProgram {
      * being K.O.'d, so nothing keyed on a K.O. fires, and it can be played
      * again. Always payable -- the protector is on the board by definition.
      */
-    | { kind: "return-self-to-hand" };
+    | { kind: "return-self-to-hand" }
+    /**
+     * "…you may place this Character at the bottom of the owner's deck
+     * instead" -- ST37-009 Igaram.
+     *
+     * Mirrors `return-self-to-hand` with the bottom of the deck as destination;
+     * always payable while the protector is on the board.
+     */
+    | { kind: "bottom-deck-self" };
 }

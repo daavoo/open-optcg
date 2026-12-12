@@ -488,6 +488,14 @@ export function replacementCostEffect(
       skipReplacements: true,
     };
   }
+  if (eligible.entry.cost.kind === "bottom-deck-self") {
+    return {
+      kind: "move",
+      binding: bind,
+      to: { player: "owner", zone: "deck", position: "bottom" },
+      skipReplacements: true,
+    };
+  }
   if (eligible.entry.cost.kind === "trash-self") {
     // `bind` is already bound to the protector by the caller, so this is a
     // plain `move` rather than a `knock-out`: the card leaves the field without

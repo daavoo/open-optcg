@@ -175,6 +175,8 @@ import { st15StaticAbilities } from "./st15-static.js";
 import { op09RemovalImmunities, op09StaticAbilities } from "./op09-static.js";
 import { st25StaticAbilities } from "./st25-static.js";
 import { st30StaticAbilities } from "./st30-static.js";
+import { st37StaticAbilities } from "./st37-static.js";
+import { st38StaticAbilities } from "./st38-static.js";
 import { st28StaticAbilities } from "./st28-static.js";
 import { op06RemovalImmunities, op06StaticAbilities } from "./op06-static.js";
 import { eb05RemovalImmunities, eb05StaticAbilities } from "./eb05-static.js";
@@ -221,6 +223,15 @@ import { st30MainMechanics } from "./st30-main.js";
 import { st30OnPlayMechanics } from "./st30-on-play.js";
 import { st30ReplacementMechanics } from "./st30-replacements.js";
 import { st30TriggerMechanics } from "./st30-triggers.js";
+import { st37BattleMechanics } from "./st37-battle.js";
+import { st37MainMechanics } from "./st37-main.js";
+import { st37OnPlayMechanics } from "./st37-on-play.js";
+import { st37ReplacementMechanics } from "./st37-replacements.js";
+import { st37TriggerMechanics } from "./st37-triggers.js";
+import { st38BattleMechanics } from "./st38-battle.js";
+import { st38MainMechanics } from "./st38-main.js";
+import { st38OnPlayMechanics } from "./st38-on-play.js";
+import { st38TriggerMechanics } from "./st38-triggers.js";
 import { st21BattleMechanics } from "./st21-battle.js";
 import { st21MainMechanics } from "./st21-main.js";
 import { st21TriggerMechanics } from "./st21-triggers.js";
@@ -282,6 +293,15 @@ const registries = mergeSetMechanics([
   { name: "st30-battle", mechanics: st30BattleMechanics },
   { name: "st30-triggers", mechanics: st30TriggerMechanics },
   { name: "st30-replacements", mechanics: st30ReplacementMechanics },
+  { name: "st37-on-play", mechanics: st37OnPlayMechanics },
+  { name: "st37-main", mechanics: st37MainMechanics },
+  { name: "st37-battle", mechanics: st37BattleMechanics },
+  { name: "st37-triggers", mechanics: st37TriggerMechanics },
+  { name: "st37-replacements", mechanics: st37ReplacementMechanics },
+  { name: "st38-on-play", mechanics: st38OnPlayMechanics },
+  { name: "st38-main", mechanics: st38MainMechanics },
+  { name: "st38-battle", mechanics: st38BattleMechanics },
+  { name: "st38-triggers", mechanics: st38TriggerMechanics },
   { name: "st21", mechanics: st21Mechanics },
   { name: "st21-main", mechanics: st21MainMechanics },
   { name: "st21-battle", mechanics: st21BattleMechanics },
@@ -480,6 +500,8 @@ registerStaticAbilities([
   ...op09StaticAbilities,
   ...st25StaticAbilities,
   ...st30StaticAbilities,
+  ...st37StaticAbilities,
+  ...st38StaticAbilities,
   ...st28StaticAbilities,
   ...op06StaticAbilities,
   ...eb05StaticAbilities,
