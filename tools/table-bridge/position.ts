@@ -482,17 +482,32 @@ function placeSide(
       ...(card.cannotRefresh ? { cannotRefreshUntilTurn: state.turn + 2 } : {}),
       ...(card.cannotBlock ? { blockerDisabledUntilTurn: state.turn } : {}),
       ...(card.attacksActive ? { attacksActiveUntilTurn: state.turn } : {}),
-      ...(keywords.has("Blocker") ? { blockerUntilTurn: state.turn } : {}),
-      ...(keywords.has("Rush") ? { rushUntilTurn: state.turn } : {}),
+      ...(keywords.has("Blocker")
+        ? { blockerUntilTurn: card.keywordExpiries?.Blocker ?? state.turn }
+        : {}),
+      ...(keywords.has("Rush")
+        ? { rushUntilTurn: card.keywordExpiries?.Rush ?? state.turn }
+        : {}),
       ...(keywords.has("Rush: Character")
-        ? { rushCharacterUntilTurn: state.turn }
+        ? {
+            rushCharacterUntilTurn:
+              card.keywordExpiries?.["Rush: Character"] ?? state.turn,
+          }
         : {}),
       ...(keywords.has("Double Attack")
-        ? { doubleAttackUntilTurn: state.turn }
+        ? {
+            doubleAttackUntilTurn:
+              card.keywordExpiries?.["Double Attack"] ?? state.turn,
+          }
         : {}),
-      ...(keywords.has("Banish") ? { banishUntilTurn: state.turn } : {}),
+      ...(keywords.has("Banish")
+        ? { banishUntilTurn: card.keywordExpiries?.Banish ?? state.turn }
+        : {}),
       ...(keywords.has("Unblockable")
-        ? { unblockableUntilTurn: state.turn }
+        ? {
+            unblockableUntilTurn:
+              card.keywordExpiries?.Unblockable ?? state.turn,
+          }
         : {}),
     };
   };
