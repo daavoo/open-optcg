@@ -38,6 +38,7 @@ export interface OplayInstance {
   powerModifiers?: OplayStatModifier[];
   costModifiers?: OplayStatModifier[];
   grantedKeywords?: string[];
+  grantedKeywordsUntilTurn?: { keyword: string; untilTurn: number }[];
   cannotAttackUntilTurn?: number | null;
   cannotRestUntilTurn?: number | null;
   skipNextRefresh?: boolean;

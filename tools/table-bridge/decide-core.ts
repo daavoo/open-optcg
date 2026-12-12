@@ -88,6 +88,9 @@ export class DeciderCore {
   #inEffect: InEffect | undefined;
   /** Target chosen inside an action whose follow-up prompt the table asks separately. */
   #rememberedTarget: string | undefined;
+  /** Cost card(s) just paid in a split `pendingActivationCost` → `pendingEffect` pair. */
+  #lastPaidCost:
+    { turn: number; source: string; cards: readonly string[] } | undefined;
   /** Moves the sim has refused at the decision it is on, by summary. */
   readonly #refused = new Set<string>();
 
@@ -497,6 +500,28 @@ export class DeciderCore {
    * back to a heuristic guess.
    */
   async #decideEffect(
+    snapshot: TableSnapshot,
+    step: EffectStep,
+  ): Promise<Decision> {
+    const decision = await this.#decideEffectInner(snapshot, step);
+    if (
+      step.prompt === "cost" &&
+      step.source &&
+      decision.move.kind === "choose" &&
+      decision.move.cards.length > 0
+    ) {
+      this.#lastPaidCost = {
+        turn: snapshot.turn,
+        source: step.source,
+        cards: decision.move.cards,
+      };
+    } else if (step.prompt === "target") {
+      this.#lastPaidCost = undefined;
+    }
+    return decision;
+  }
+
+  async #decideEffectInner(
     snapshot: TableSnapshot,
     step: EffectStep,
   ): Promise<Decision> {
@@ -964,6 +989,14 @@ export class DeciderCore {
     if (step.battle && snapshot.turnPlayer !== snapshot.seat) {
       return this.#reconstructOpponentAttackReaction(snapshot, step);
     }
+    if (
+      !step.battle &&
+      snapshot.turnPlayer !== snapshot.seat &&
+      step.source &&
+      step.sourceCard
+    ) {
+      return this.#reconstructOpponentCardEffect(snapshot, step);
+    }
     return undefined;
   }
 
@@ -1081,6 +1114,30 @@ export class DeciderCore {
         }
       }
 
+      const paidCostIds: string[] = [];
+      if (
+        step.prompt === "target" &&
+        this.#lastPaidCost &&
+        this.#lastPaidCost.turn === snapshot.turn &&
+        this.#lastPaidCost.source === step.source
+      ) {
+        const defender = state.players[defenderPlayer];
+        for (const simCardId of this.#lastPaidCost.cards) {
+          const eid = engineOf.get(simCardId);
+          if (!eid) continue;
+          const trashIdx = defender.trash.findIndex(
+            (c) => c.instanceId === eid,
+          );
+          if (trashIdx >= 0) {
+            const [restored] = defender.trash.splice(trashIdx, 1);
+            if (restored) {
+              defender.hand.push(restored);
+              paidCostIds.push(eid);
+            }
+          }
+        }
+      }
+
       const attackAction = getLegalActions(state, attackerPlayer).find(
         (a) =>
           a.type === "attack" &&
@@ -1114,6 +1171,43 @@ export class DeciderCore {
         }).state;
       }
 
+      // If OPlayTCG already collected the activation cost in the prior frame,
+      // replay the opt-in and exact paid cost card(s) so the engine lands on
+      // the target-selection prompt with the policy head.
+      if (paidCostIds.length > 0 && current.activePlayer === defenderPlayer) {
+        const remainingCost = [...paidCostIds];
+        for (let guard = 0; guard < 6; guard++) {
+          const acts = observe(current, defenderPlayer).legalActions;
+          const applyOpt = acts.find(
+            (a) =>
+              a.type === "resolve-effect" &&
+              a.option.kind === "confirm" &&
+              a.option.choice !== "done",
+          );
+          if (applyOpt) {
+            current = applyAction(current, {
+              ...applyOpt,
+              revision: current.revision,
+            }).state;
+            continue;
+          }
+          if (remainingCost.length === 0) break;
+          const nextCostId = remainingCost[0]!;
+          const costAct = acts.find(
+            (a) =>
+              a.type === "resolve-effect" &&
+              a.option.kind === "card" &&
+              a.option.card.instanceId === nextCostId,
+          );
+          if (!costAct) break;
+          remainingCost.shift();
+          current = applyAction(current, {
+            ...costAct,
+            revision: current.revision,
+          }).state;
+        }
+      }
+
       const defenderOffers = observe(current, defenderPlayer).legalActions;
       if (
         !defenderOffers.some(
@@ -1127,6 +1221,93 @@ export class DeciderCore {
         state: current,
         simIds,
         seat: defenderPlayer,
+        deck: { leader, cards: ownDeck },
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Replays an opponent's `[On Play]` Character when it opens a choice for our
+   * seat (e.g. `OP17-049` Charlotte Linlin asking us to discard 2 or trash 1
+   * Life), so the policy head answers the engine's real `resolve-effect`.
+   */
+  #reconstructOpponentCardEffect(
+    snapshot: TableSnapshot,
+    step: EffectStep,
+  ): InEffect | undefined {
+    if (!step.source || !step.sourceCard) return undefined;
+    try {
+      const { state, simIds, ownDeck } = importPosition({
+        ...snapshot,
+        step: { kind: "main" },
+      });
+      const oppPlayer = snapshot.turnPlayer;
+      const mySeat = snapshot.seat;
+      const engineOf = inverseMap(simIds);
+      const sourceId = engineOf.get(step.source);
+      if (!sourceId) return undefined;
+
+      const opp = state.players[oppPlayer];
+      const boardIdx = opp.board.findIndex((c) => c.instanceId === sourceId);
+      if (boardIdx < 0) return undefined;
+      const [onBoard] = opp.board.splice(boardIdx, 1);
+      if (!onBoard) return undefined;
+      opp.hand.push({
+        instanceId: onBoard.instanceId,
+        cardNumber: onBoard.cardNumber,
+      });
+
+      const printedCost = cards.get(onBoard.cardNumber)?.cost ?? 0;
+      while (opp.activeDon.length < printedCost && opp.restedDon.length > 0) {
+        opp.activeDon.push(opp.restedDon.pop()!);
+      }
+      while (opp.activeDon.length < printedCost && opp.donDeck.length > 0) {
+        opp.activeDon.push(opp.donDeck.pop()!);
+      }
+
+      const playAction = getLegalActions(state, oppPlayer).find(
+        (a) => a.type === "play-card" && a.cardInstanceId === sourceId,
+      );
+      if (!playAction) return undefined;
+      let current = applyAction(state, {
+        ...playAction,
+        revision: state.revision,
+      }).state;
+
+      for (
+        let guard = 0;
+        guard < 4 && current.activePlayer !== mySeat;
+        guard++
+      ) {
+        const oppActs = getLegalActions(current, current.activePlayer);
+        const nextAct =
+          oppActs.find(
+            (a) =>
+              a.type === "resolve-effect" &&
+              (a.option.kind === "confirm" || a.option.kind === "skip"),
+          ) ?? oppActs[0];
+        if (!nextAct) break;
+        current = applyAction(current, {
+          ...nextAct,
+          revision: current.revision,
+        }).state;
+      }
+
+      const myOffers = observe(current, mySeat).legalActions;
+      if (
+        !myOffers.some(
+          (a) => a.type === "resolve-effect" || a.type === "resolve-trigger",
+        )
+      ) {
+        return undefined;
+      }
+      const leader = snapshot.players[mySeat].leader.cardNumber;
+      return {
+        state: current,
+        simIds,
+        seat: mySeat,
         deck: { leader, cards: ownDeck },
       };
     } catch {
