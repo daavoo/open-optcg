@@ -16,7 +16,7 @@ Choose where you want to play:
    - Download `open-optcg-oplaytcg-chrome.zip` or `open-optcg-oplaytcg-firefox.zip` from an `extension-v*` release on [Releases](https://github.com/daavoo/open-optcg/releases), unzip, and load it as an unpacked extension.
    - Open **Solo mode** on OPlayTCG — the extension automatically pilots Seat 2 (or switch to **Assist** for move suggestions).
    - Full guide: [tools/oplaytcg-extension/README.md](tools/oplaytcg-extension/README.md) (or [tools/oplaytcg/README.md](tools/oplaytcg/README.md) for automated CLI evaluation).
-3. **Open OPTCG (open-source web app)** — **<https://daavoo.github.io/open-optcg/>**. Zero install, runs the rules engine and learned AI completely in your browser.
+3. **Open OPTCG (open-source web app)** — **<https://daavoo.github.io/open-optcg/>**. Zero install, no account, no server — runs the rules engine and learned AI completely on your machine.
 
 > [!TIP]
 > In the open-source web app, you can download the HTML (`Save page as` in your browser) and play offline. The learned opponent is fetched by the hosted page after it loads and kept in your browser, so a saved copy falls back to the hand-written rules agent; `pnpm web:build` from a checkout makes one file that carries the learned model too.
