@@ -51,7 +51,7 @@ from mlx.utils import tree_flatten, tree_map, tree_unflatten
 from .card_text_encoder import CardTextEncoder, DEFAULT_MAX_LEN, encode_card_facts, encode_card_table
 from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION, DATA, GLOBAL_NUMBERS, HIDDEN_INDICES, KINDS,
                       OPTION_NUMBERS, V2_ZONES, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
-                      check_version, collate, globals_of, kinds_of, load_card_vectors, load_widened, options_of, size_order, zones_of)
+                      check_version, collate, globals_of, kinds_of, load_card_vectors, load_widened, merge_lora, options_of, size_order, zones_of)
 from .evaluate import catalog, deck_leaders, deck_variants, head_to_head, paired_difference, play_vs_rules, read_deck_list
 from .ppo import gae, outcome
 from . import timers
@@ -167,8 +167,14 @@ class Rivals:
                         raise SystemExit(f"rival {name} failed")
                     time.sleep(10)
             loaded = {version: policy for version, policy in self.pool[name]}
+            def load_rival(p: Path) -> CompactPolicy:
+                pol = CompactPolicy(p)
+                merge_lora(pol.model)
+                pol.refresh()
+                return pol
+
             self.pool[name] = [self.pool[name][0]] + [
-                (path.name, loaded.get(path.name) or CompactPolicy(path)) for path in paths]
+                (path.name, loaded.get(path.name) or load_rival(path)) for path in paths]
 
     def pick(self, deck: str) -> tuple[str, object] | None:
         name = self.of.get(deck)
@@ -235,13 +241,14 @@ def losses(model, batch, clip: float, value_coef: float, entropy_coef: float, au
         card_facts_loss = mx.array(0.0)
     logp_all = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
     logp = mx.take_along_axis(logp_all, batch["chosen"][:, None].astype(mx.int32), axis=-1).squeeze(-1)
-    ratio = mx.exp(logp - batch["old_logp"])
+    log_ratio = logp - batch["old_logp"]
+    ratio = mx.exp(log_ratio)
     advantage = batch["advantage"]
     policy_loss = -mx.minimum(ratio * advantage, mx.clip(ratio, 1 - clip, 1 + clip) * advantage).mean()
     value_loss = ((values - batch["returns"]) ** 2).mean()
     probs = mx.exp(logp_all) * batch["option_mask"]
     entropy = -(probs * mx.where(batch["option_mask"], logp_all, 0.0)).sum(axis=-1).mean()
-    approx_kl = (batch["old_logp"] - logp).mean()
+    approx_kl = ((ratio - 1) - log_ratio).mean()
     clipped = (mx.abs(ratio - 1) > clip).mean()
     # Kickstarting (`--teacher`): on a decision whose deck has a specialist,
     # `probs` holds the specialist's policy and the learner is pulled toward
@@ -486,6 +493,12 @@ class Rollouts:
                 if self.schedule:
                     pairing = self.schedule.next(self.cycle_weights)
                     mine, theirs = self.schedule.names(pairing)
+                elif self.pilot and kind == "self":
+                    # An adapter's self-play stays within its own builds so the
+                    # adapter never pilots an out-of-distribution opponent deck,
+                    # and both seats produce valid training trajectories.
+                    mine = str(self.rng.choice(self.pilot_pool, p=self.pilot_probs()))
+                    theirs = str(self.rng.choice(self.pilot))
                 else:
                     mine = str(self.rng.choice(self.pilot_pool, p=self.pilot_probs()))
                     theirs = self.opponent_deck(mine)
@@ -662,25 +675,12 @@ class Rollouts:
             chooser = opponent[2] if opponent and opponent[0] == r["seat"] else policy
             by_policy.setdefault(id(chooser), (chooser, []))[1].append(r)
         actions, nexts = {}, {}
-        # The specialist's view of the learner's own decisions on its deck.
-        by_teacher: dict[str, list[dict]] = {}
-        for r in by_policy[id(policy)][1] if self.teachers else ():
-            deck = self.decks[r["id"]][r["seat"]]
-            if deck in self.teachers and r["seat"] in self.learner[r["id"]]:
-                by_teacher.setdefault(deck, []).append(r)
         # Every policy's forward passes queued, then one wait on the GPU: a
-        # league member or a teacher scores a few dozen decisions a group,
-        # and waiting on each in turn costs more than computing them.
+        # league member scores a few dozen decisions a group, and waiting on
+        # each in turn costs more than computing them.
         choosing = [(chooser, decisions, chooser.dispatch(decisions)) for chooser, decisions in by_policy.values() if decisions]
-        teaching = [(self.teachers[deck], decisions, self.teachers[deck].dispatch(decisions)) for deck, decisions in by_teacher.items()]
         with timed("gpu"):
-            mx.eval([scoring["arrays"] for *_, scoring in choosing + teaching])
-        taught: dict[int, np.ndarray] = {}
-        for teacher, decisions, scoring in teaching:
-            tprobs, _ = teacher.finish(scoring)
-            for r, t in zip(decisions, tprobs):
-                t = t.astype(np.float64)
-                taught[r["id"]] = (t / t.sum()).astype(np.float32)
+            mx.eval([scoring["arrays"] for *_, scoring in choosing])
         for chooser, decisions, scoring in choosing:
             probs, values = chooser.finish(scoring)
             with timed("sample"):
@@ -697,7 +697,6 @@ class Rollouts:
                         self.steps[(r["id"], r["seat"])].append({**hidden,
                             "compact": r["compact"], "seat": r["seat"], "game_seed": self.game[r["id"]], "deck": self.decks[r["id"]][r["seat"]], "chosen": action, "old_logp": float(np.log(max(p[action] / cumulative[-1], 1e-12))),
                             "value": float(v), "reward": 0.0, "version": version,
-                            **({"probs": taught[r["id"]]} if r["id"] in taught else {}),
                         })
         return self.env.send_step(actions, nexts)
 
@@ -1004,6 +1003,7 @@ def main() -> None:
              "opponent on a rival's deck is that rival's adapter, and this run's goes to DIR/<--rival>/iter-NNNN",
     )
     parser.add_argument("--rival", help="this run's name under --rivals")
+    parser.add_argument("--rivals-keep", type=int, default=2, help="past rival rounds kept beside latest and base")
     parser.add_argument(
         "--pause-after", type=int, default=None, metavar="K",
         help="stop after iteration K, resumable, without changing the schedules --iterations sets: rivals too "
@@ -1276,7 +1276,10 @@ def main() -> None:
         if not decks:
             raise SystemExit(f"--teacher {spec}: {key} is neither a training deck nor a training deck's Leader")
         if path not in loaded:
-            loaded[path] = CompactPolicy(Path(path))
+            teacher_policy = CompactPolicy(Path(path))
+            merge_lora(teacher_policy.model)
+            teacher_policy.refresh()
+            loaded[path] = teacher_policy
         for deck in decks:
             teachers[deck] = loaded[path]
     rollouts = Rollouts(env, args.concurrent, args.workers, args.rules, rng, "cppo",
@@ -1287,7 +1290,7 @@ def main() -> None:
                         matchup_power=args.matchup_power, deck_power=args.deck_power, teachers=teachers,
                         variants=deck_variants(env) if args.variant_share else None, variant_share=args.variant_share,
                         schedule=args.schedule,
-                        rivals=Rivals(Path(args.rivals), Path(config["lora"]["base"]), np.random.default_rng(3))
+                        rivals=Rivals(Path(args.rivals), Path(config["lora"]["base"]), np.random.default_rng(3), keep=args.rivals_keep)
                         if args.rivals else None)
 
     # Everything that carries from one iteration to the next, so a run that
@@ -1403,6 +1406,24 @@ def main() -> None:
             keep = np.flatnonzero(behind <= args.max_staleness)
             records = [records[i] for i in keep]
             adv, returns = adv[keep], returns[keep]
+            kick = None
+            teacher_s = 0.0
+            if args.teacher:
+                final_kick = args.kick if args.kick_final is None else args.kick_final
+                kick = args.kick + (final_kick - args.kick) * (iteration - 1) / max(args.iterations - 1, 1)
+                if kick > 0:
+                    t_teach0 = time.perf_counter()
+                    by_teacher: dict[int, tuple[object, list[dict]]] = {}
+                    for r in records:
+                        teacher = teachers.get(r["deck"])
+                        if teacher is not None:
+                            by_teacher.setdefault(id(teacher), (teacher, []))[1].append(r)
+                    for teacher, group in by_teacher.values():
+                        tprobs, _ = teacher.score(group, chunk=512)
+                        for r, t in zip(group, tprobs):
+                            t = t.astype(np.float64)
+                            r["probs"] = (t / t.sum()).astype(np.float32)
+                    teacher_s = time.perf_counter() - t_teach0
             corpus = CompactCorpus.from_records(records)
             extras = {
                 "chosen": np.array([r["chosen"] for r in records], dtype=np.int32),
@@ -1411,10 +1432,7 @@ def main() -> None:
                 "returns": returns.astype(np.float32),
                 **({"aux_target": np.stack([r["hidden"] for r in records])} if args.aux_hidden else {}),
             }
-            kick = None
             if args.teacher:
-                final_kick = args.kick if args.kick_final is None else args.kick_final
-                kick = args.kick + (final_kick - args.kick) * (iteration - 1) / max(args.iterations - 1, 1)
                 extras["kick_w"] = np.full(len(records), kick, dtype=np.float32)
             optimizer.learning_rate = learning_rate(
                 schedule, iteration, args.iterations, args.lr, lr_final, args.lr / args.lr_div, args.warmup)
@@ -1454,7 +1472,8 @@ def main() -> None:
                 "policy_loss": sums[0] / n, "value_loss": sums[1] / n, "entropy": sums[2] / n,
                 "approx_kl": sums[3] / n, "clipped": sums[4] / n, "aux_loss": sums[5] / n,
                 **({"card_facts_loss": sums[7] / n} if args.card_facts_coef > 0 else {}),
-                **({"kick_loss": sums[6] / n, "kick": kick, "taught": sum("probs" in r for r in records)} if args.teacher else {}),
+                **({"kick_loss": sums[6] / n, "kick": kick, "taught": sum("probs" in r for r in records),
+                    "teacher_s": round(teacher_s, 1)} if args.teacher else {}),
                 **({"vs_deck": rollouts.vs_table()} if args.matchup_power else {}),
                 **({"rivals": rollouts.rivals.take()} if rollouts.rivals else {}),
                 **({"pilot_deck": rollouts.pilot_table()} if args.deck_power else {}),

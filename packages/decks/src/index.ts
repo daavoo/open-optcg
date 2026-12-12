@@ -101,6 +101,8 @@ import { st23ShanksManifest } from "./st23-shanks-manifest.js";
 import { st29LuffyManifest } from "./st29-luffy-manifest.js";
 import { st30LuffyAceManifest } from "./st30-luffy-ace-manifest.js";
 import { st30LuffyAceCdmxManifest } from "./st30-luffy-ace-cdmx-manifest.js";
+import { st37LuffyManifest } from "./st37-luffy-manifest.js";
+import { st38CrocodileManifest } from "./st38-crocodile-manifest.js";
 
 export type { DeckFormat } from "@one-piece-sim/cards";
 // Whether a deck may be played at all. Shared by the deck editor, sealed play
@@ -226,6 +228,8 @@ export const STARTER_DECK_IDS = [
   "(Black) Marshall.D.Teach - Starter Deck 27",
   "(Yellow) Monkey.D.Luffy - Starter Deck 29",
   "(Red/Green) Luffy & Ace - Starter Deck 30",
+  "(Red/Blue) Monkey.D.Luffy - Starter Deck 37",
+  "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38",
 ] as const;
 export type StarterDeckId = (typeof STARTER_DECK_IDS)[number];
 
@@ -649,6 +653,8 @@ const starterDecks: Record<StarterDeckId, DeckManifest> = {
   "(Black) Marshall.D.Teach - Starter Deck 27": st27TeachManifest,
   "(Yellow) Monkey.D.Luffy - Starter Deck 29": st29LuffyManifest,
   "(Red/Green) Luffy & Ace - Starter Deck 30": st30LuffyAceManifest,
+  "(Red/Blue) Monkey.D.Luffy - Starter Deck 37": st37LuffyManifest,
+  "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38": st38CrocodileManifest,
 };
 
 const fixtureDecks: Record<string, DeckManifest> = {

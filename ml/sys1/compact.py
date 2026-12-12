@@ -488,7 +488,7 @@ class CompactScorer(nn.Module):
         return self.card.weight
 
     def _card(self, rows):
-        r = mx.where(rows < 0, self.unknown, rows)
+        r = mx.where((rows < 0) | (rows >= self.unknown), self.unknown, rows)
         if self.card_vec_proj is not None:
             return self.card_vec_proj(self.card_vectors[r])
         if self.text_encoder is not None:

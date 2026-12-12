@@ -175,7 +175,7 @@ describe("deck provenance rows", () => {
     // Luffy 17 for 14. The v49 Spandam and Franky lists introduce another
     // eight identities. v51's best-measured lists add Black Imu 16, and
     // replace the Franky list's cards, 16 for 17.
-    expect(communityDeckCardRows).toHaveLength(1538);
+    expect(communityDeckCardRows).toHaveLength(1572);
     expect(new Set(communityDeckCardRows.map((row) => row.deckId))).toEqual(
       new Set(COMMUNITY_DECK_IDS),
     );
@@ -245,7 +245,7 @@ describe("deck provenance rows", () => {
 
   it("declares a format for every shipped deck and holds it to that format", () => {
     const reports = deckFormatReport();
-    expect(reports).toHaveLength(105);
+    expect(reports).toHaveLength(107);
     for (const report of reports) {
       expect(report.illegal, report.deckId).toEqual([]);
       expect(report.blocks.length, report.deckId).toBeGreaterThan(0);
