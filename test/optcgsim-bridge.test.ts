@@ -265,35 +265,6 @@ describe.skipIf(!existsSync(modelPath))("OPTCGSim bridge decision", () => {
     });
   });
 
-  it("blocks a 0-Life lethal attack when hand holds zero reachable Counter", async () => {
-    const snapshot = luffyMain();
-    snapshot.turn = 4;
-    snapshot.turnPlayer = "p2";
-    snapshot.players.p1.life = 0;
-    snapshot.players.p1.don = { active: 0, rested: 4 };
-    snapshot.players.p1.hand = [
-      { id: "h1", cardNumber: "OP17-046" },
-      { id: "h2", cardNumber: "OP17-048" },
-      { id: "h3", cardNumber: "OP17-049" },
-    ];
-    snapshot.players.p1.characters = [
-      {
-        id: "blk1",
-        cardNumber: "OP17-046",
-        rested: false,
-        don: 0,
-      },
-    ];
-    snapshot.step = {
-      kind: "block",
-      attacker: `${ZORO}-leader`,
-      target: `${LUFFY}-leader`,
-      attackPower: 6000,
-    };
-    const decision = await new Decider(modelPath).decide(snapshot);
-    expect(decision.move).toEqual({ kind: "block", blocker: "blk1" });
-  });
-
   it("never declines an already-paid hostile power debuff when an opposing target exists", async () => {
     const snapshot = luffyMain();
     snapshot.turn = 6;

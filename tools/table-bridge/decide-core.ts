@@ -152,7 +152,7 @@ export class DeciderCore {
       Array.isArray(ownHand) ? ownHand.map((card) => card.id) : [],
     );
 
-    let filteredActions = seen.legalActions.filter((action) => {
+    const filteredActions = seen.legalActions.filter((action) => {
       if (this.#refused.has(action.summary) || withheld.has(action.summary)) {
         return false;
       }
@@ -190,46 +190,6 @@ export class DeciderCore {
       }
       return true;
     });
-
-    // Never pass the block step onto guaranteed 0-Life defeat when a Blocker is
-    // legal and the hand's total reachable Counter power cannot stop the hit.
-    if (
-      snapshot.step.kind === "block" &&
-      snapshot.players[snapshot.seat].life === 0 &&
-      snapshot.step.target === snapshot.players[snapshot.seat].leader.id &&
-      Array.isArray(ownHand) &&
-      (seen.activeBattle?.counterShortfall ?? 0) > 0 &&
-      filteredActions.some((a) => a.type === "block")
-    ) {
-      const activeDon = snapshot.players[snapshot.seat].don.active;
-      let maxHandCounter = 0;
-      let uncertainCounterEvent = false;
-      for (const handCard of ownHand) {
-        let def;
-        try {
-          def = cards.get(engineCardNumber(handCard.cardNumber));
-        } catch {
-          uncertainCounterEvent = true;
-          break;
-        }
-        if (!def) {
-          uncertainCounterEvent = true;
-          break;
-        }
-        if ((def.counter ?? 0) > 0) maxHandCounter += def.counter!;
-        if (def.rules.hasCounterEvent && activeDon >= (def.cost ?? 0)) {
-          // Counter Events can buff, rest attackers, or bounce threats.
-          uncertainCounterEvent = true;
-          break;
-        }
-      }
-      if (
-        !uncertainCounterEvent &&
-        maxHandCounter < seen.activeBattle!.counterShortfall
-      ) {
-        filteredActions = filteredActions.filter((a) => a.type !== "pass");
-      }
-    }
 
     const observation: GameObservation = {
       ...seen,
