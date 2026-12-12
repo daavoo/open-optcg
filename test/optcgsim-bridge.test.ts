@@ -348,4 +348,61 @@ describe.skipIf(!existsSync(modelPath))("OPTCGSim bridge decision", () => {
       expect(["z1", "z2"]).toContain(decision.move.cards[0]);
     }
   });
+
+  it("preserves explicit keyword expiries across turns when importing a position", () => {
+    const snapshot = luffyMain();
+    snapshot.turn = 4;
+    snapshot.players.p1.characters = [
+      {
+        id: "c-blk",
+        cardNumber: "ST31-002",
+        rested: false,
+        don: 0,
+        keywords: ["Blocker"],
+        keywordExpiries: { Blocker: 6 },
+      },
+    ];
+    const { state } = importPosition(snapshot);
+    expect(state.players.p1.board[0]?.blockerUntilTurn).toBe(6);
+  });
+
+  it("replays opponent [On Play] prompts like OP17-049 Linlin through the engine policy", async () => {
+    const snapshot = luffyMain();
+    snapshot.turn = 10;
+    snapshot.turnPlayer = "p2";
+    snapshot.players.p1.life = 3;
+    snapshot.players.p1.hand = [
+      { id: "h1", cardNumber: "ST31-002" },
+      { id: "h2", cardNumber: "ST31-003" },
+      { id: "h3", cardNumber: "ST31-004" },
+    ];
+    snapshot.players.p2.characters = [
+      {
+        id: "opp-linlin",
+        cardNumber: "OP17-049",
+        rested: false,
+        don: 0,
+        playedThisTurn: true,
+      },
+    ];
+    snapshot.step = {
+      kind: "effect",
+      source: "opp-linlin",
+      sourceCard: "OP17-049",
+      prompt: "mode",
+      candidates: [],
+      revealed: [],
+      remaining: 1,
+      modes: [
+        { text: "Trash 1 card from your Life.", available: true },
+        { text: "You discard 2 from your hand.", available: true },
+      ],
+    };
+    const decision = await new Decider(modelPath).decide(snapshot);
+    expect(decision.move.kind).toBe("choose");
+    if (decision.move.kind === "choose") {
+      expect([0, 1]).toContain(decision.move.modeIndex);
+      expect(decision.summary).not.toContain("evaluated mode:");
+    }
+  });
 });
