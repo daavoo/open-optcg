@@ -468,6 +468,14 @@ function placeSide(
             })),
           }
         : {}),
+      ...(card.basePowerOverrides?.length
+        ? {
+            basePowerOverrides: card.basePowerOverrides.map((entry) => ({
+              value: entry.value,
+              expiresAtTurn: mapTurn(entry.expiresAtTurn),
+            })),
+          }
+        : {}),
       ...(card.costModifiers?.length
         ? {
             costModifiers: card.costModifiers.map((mod) => ({
@@ -528,6 +536,12 @@ function placeSide(
       ...(mod.battleScoped ? { battleScoped: true as const } : {}),
     }),
   );
+  if (side.leader.basePowerOverrides?.length) {
+    target.leaderBasePowers = side.leader.basePowerOverrides.map((entry) => ({
+      value: entry.value,
+      expiresAtTurn: mapTurn(entry.expiresAtTurn),
+    }));
+  }
   const leaderKeywords = new Set(side.leader.keywords ?? []);
   if (side.leader.cannotAttackUntilTurn !== undefined) {
     target.leaderCannotAttackUntilTurn = mapTurn(

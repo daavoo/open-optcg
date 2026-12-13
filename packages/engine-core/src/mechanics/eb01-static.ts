@@ -66,4 +66,27 @@ export const eb01StaticAbilities: readonly StaticAbility[] = [
           : 0,
     },
   },
+  // EB01-027 Mr.1(Daz.Bonez): printed text `pnpm card:text EB01-027`.
+  //
+  // Active on both turns (no `[Your Turn]` marker) and reads any Leader whose
+  // type includes "Baroque Works" (matching both Baroque Works and Former
+  // Baroque Works).
+  {
+    cardNumber: "EB01-027",
+    scope: "self",
+    power: {
+      kind: "add",
+      value: (context) => {
+        const player = context.state.players[context.playerId];
+        const leaderTypes = context.db.require(player.leaderCardNumber).types;
+        if (!leaderTypes.some((type) => type.includes("Baroque Works"))) {
+          return 0;
+        }
+        const events = player.trash.filter(
+          (card) => context.db.require(card.cardNumber).category === "event",
+        ).length;
+        return Math.floor(events / 2) * 1000;
+      },
+    },
+  },
 ];
