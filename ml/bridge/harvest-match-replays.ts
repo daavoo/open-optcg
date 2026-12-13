@@ -1,7 +1,7 @@
 /**
  * Unified Match Replay Harvester.
  *
- * Scans recorded OPlayTCG match logs (human-vs-human spectator replays or
+ * Scans recorded match wire logs (human-vs-human spectator replays or
  * single-seat POV logs) and emits four training & benchmark artifacts into
  * `--out` (gitignored):
  *
@@ -11,7 +11,7 @@
  *   4. `human-next-turn-labels.npz`— turn `T` decisions paired with actual opponent `T+1` plays & attacks
  *
  * Usage:
- *   pnpm exec tsx ml/bridge/harvest-ranked-replays.ts --in analysis/oplaytcg --out ml/data/ranked-harvest [--seats auto|both|opponent]
+ *   pnpm exec tsx ml/bridge/harvest-match-replays.ts --in analysis/matches --out ml/data/match-harvest [--seats auto|both|opponent]
  */
 import {
   existsSync,
@@ -61,8 +61,8 @@ import {
 } from "./decks.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
-const DEFAULT_IN = join(REPO_ROOT, "analysis/oplaytcg");
-const DEFAULT_OUT = join(REPO_ROOT, "ml/data/ranked-harvest");
+const DEFAULT_IN = join(REPO_ROOT, "analysis/matches");
+const DEFAULT_OUT = join(REPO_ROOT, "ml/data/match-harvest");
 const CARDS_JSON = join(REPO_ROOT, "ml/data/cards.json");
 const PYTHON_BIN = join(REPO_ROOT, "ml/.venv/bin/python");
 
@@ -773,9 +773,12 @@ function findReplayDirs(inPath: string): string[] {
     return [abs];
   }
   return entries
-    .filter((name) => name.endsWith("-ranked"))
     .map((name) => join(abs, name))
-    .filter((p) => statSync(p).isDirectory())
+    .filter(
+      (p) =>
+        statSync(p).isDirectory() &&
+        readdirSync(p).some((f) => isReplayLogFile(f)),
+    )
     .sort();
 }
 
@@ -848,11 +851,11 @@ function loadTrainingCompactMap(
     if (!line.trim()) continue;
     try {
       const row = JSON.parse(line) as TrainingCompactRow;
-      // seed format: "oplaytcg-ranked-<matchId>"
-      const prefix = "oplaytcg-ranked-";
-      const matchId = row.seed.startsWith(prefix)
-        ? row.seed.slice(prefix.length)
-        : row.seed;
+      const uuidMatch =
+        /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.exec(
+          row.seed,
+        );
+      const matchId = uuidMatch ? uuidMatch[0] : row.seed;
       map.set(`${matchId}#${row.seq}`, row);
     } catch {
       // Ignore malformed line.

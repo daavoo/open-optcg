@@ -11,7 +11,7 @@ import {
   padDeckTo50,
   parseWireLog,
   summarizeOppTurns,
-} from "../ml/bridge/harvest-ranked-replays.js";
+} from "../ml/bridge/harvest-match-replays.js";
 import type { OplayView } from "../tools/oplaytcg/protocol.js";
 import { SNAPSHOT_VERSION, type TableSnapshot } from "../tools/table-bridge/snapshot.js";
 
@@ -66,7 +66,7 @@ function makeMinimalView(): OplayView {
   } as unknown as OplayView;
 }
 
-describe("ranked replay flywheel", () => {
+describe("match replay flywheel", () => {
   it("backfills only the target seat's current hand and never leaks deck, life, or opponent hand", () => {
     const view = makeMinimalView();
     const laterView = structuredClone(view);

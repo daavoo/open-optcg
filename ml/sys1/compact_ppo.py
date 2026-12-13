@@ -270,8 +270,8 @@ def losses(model, batch, clip: float, value_coef: float, entropy_coef: float, au
     return loss, (policy_loss, value_loss, entropy, approx_kl, clipped, aux_loss, kick_loss, card_facts_loss)
 
 
-def ranked_value_losses(model, batch, coef: float, trunk_grad_scale: float):
-    """Value-only calibration MSE on recorded match corpora (`--ranked-value-corpus`).
+def replay_value_losses(model, batch, coef: float, trunk_grad_scale: float):
+    """Value-only calibration MSE on recorded match corpora (`--replay-value-corpus`).
 
     Uses `model.value_only` so policy weights are never touched.
     """
@@ -302,8 +302,8 @@ def load_replay_starts(path: Path) -> list[dict]:
     return snapshots
 
 
-def load_ranked_value_corpus(pattern: str, split: float = 1.0) -> tuple[CompactCorpus, dict] | None:
-    """Load recorded match compact corpora from a file path or glob (`--ranked-value-corpus`).
+def load_replay_value_corpus(pattern: str, split: float = 1.0) -> tuple[CompactCorpus, dict] | None:
+    """Load recorded match compact corpora from a file path or glob (`--replay-value-corpus`).
 
     Files are sorted chronologically by path; when `split < 1.0` (e.g. `0.8` for
     chronological held-out gating), only the earliest `split` fraction of matched
@@ -1034,11 +1034,11 @@ def main() -> None:
     parser.add_argument("--entropy-coef", type=float, default=0.01)
     parser.add_argument("--replay-starts", help="midgame-starts.jsonl of verified TableSnapshots for branching self-play")
     parser.add_argument("--replay-prob", type=float, default=0.0, help="probability of resetting a slot from --replay-starts")
-    parser.add_argument("--ranked-value-corpus", help="glob or path to recorded match training-compact.jsonl / .npz for value-only calibration")
-    parser.add_argument("--ranked-value-coef", type=float, default=0.10, help="weight of the --ranked-value-corpus MSE loss")
-    parser.add_argument("--ranked-value-batch", type=int, default=64, help="recorded match rows sampled per PPO minibatch step")
-    parser.add_argument("--ranked-value-trunk-scale", type=float, default=0.0, help="gradient scale into shared trunk for value calibration (0.0: head only)")
-    parser.add_argument("--ranked-value-split", type=float, default=1.0, help="chronological fraction of matched corpus files to train on (e.g. 0.8)")
+    parser.add_argument("--replay-value-corpus", help="glob or path to recorded match training-compact.jsonl / .npz for value-only calibration")
+    parser.add_argument("--replay-value-coef", type=float, default=0.10, help="weight of the --replay-value-corpus MSE loss")
+    parser.add_argument("--replay-value-batch", type=int, default=64, help="recorded match rows sampled per PPO minibatch step")
+    parser.add_argument("--replay-value-trunk-scale", type=float, default=0.0, help="gradient scale into shared trunk for value calibration (0.0: head only)")
+    parser.add_argument("--replay-value-split", type=float, default=1.0, help="chronological fraction of matched corpus files to train on (e.g. 0.8)")
     parser.add_argument("--human-bc-corpus", help="human-teacher-compact.npz of winning-player replay decisions for auxiliary BC anchoring")
     parser.add_argument("--human-bc-coef", type=float, default=0.05, help="initial cosine weight of --human-bc-corpus (capped at 0.05)")
     parser.add_argument("--human-bc-final", type=float, default=0.01, help="final cosine weight of --human-bc-corpus (capped at 0.05)")
@@ -1347,14 +1347,14 @@ def main() -> None:
         (loss, stats), grads = grad_fn(model, batch)
         return loss, stats, grads
 
-    rv_data = load_ranked_value_corpus(args.ranked_value_corpus, split=args.ranked_value_split) if args.ranked_value_corpus else None
+    rv_data = load_replay_value_corpus(args.replay_value_corpus, split=args.replay_value_split) if args.replay_value_corpus else None
     rv_rng = np.random.default_rng(11)
     rv_last_stats: list[float] = []
     if rv_data is not None:
-        print(f"ranked-value: {len(rv_data[0])} decisions from {args.ranked_value_corpus} (coef={args.ranked_value_coef}, batch={args.ranked_value_batch}, trunk_scale={args.ranked_value_trunk_scale}, split={args.ranked_value_split})", flush=True)
+        print(f"replay-value: {len(rv_data[0])} decisions from {args.replay_value_corpus} (coef={args.replay_value_coef}, batch={args.replay_value_batch}, trunk_scale={args.replay_value_trunk_scale}, split={args.replay_value_split})", flush=True)
         rv_grad_fn = nn.value_and_grad(
             model,
-            partial(ranked_value_losses, coef=args.ranked_value_coef, trunk_grad_scale=args.ranked_value_trunk_scale),
+            partial(replay_value_losses, coef=args.replay_value_coef, trunk_grad_scale=args.replay_value_trunk_scale),
         )
 
         @partial(mx.compile, inputs=[model.state], outputs=[model.state])
@@ -1403,7 +1403,7 @@ def main() -> None:
             stats_sum += np.array([x.item() for x in stats]) * share
         if rv_data is not None:
             rv_corpus, rv_extras = rv_data
-            rv_n = min(len(rv_corpus), args.ranked_value_batch)
+            rv_n = min(len(rv_corpus), args.replay_value_batch)
             rv_idx = rv_rng.choice(len(rv_corpus), size=rv_n, replace=False) if rv_n < len(rv_corpus) else np.arange(len(rv_corpus))
             rv_batch = collate(rv_corpus, rv_idx, rv_extras, card_ids=None if freeze_encoder else card_ids_np, unknown=model.unknown)
             _, rv_mse, rv_grads = rv_gradient(rv_batch)
@@ -1688,7 +1688,7 @@ def main() -> None:
                 **({"league_win_rate": results["league_won"] / max(results["league_games"], 1),
                     "league": league.table()} if league else {}),
                 "policy_loss": sums[0] / n, "value_loss": sums[1] / n, "entropy": sums[2] / n,
-                **({"ranked_value_mse": round(rv_mse_mean, 5)} if rv_mse_mean is not None else {}),
+                **({"replay_value_mse": round(rv_mse_mean, 5)} if rv_mse_mean is not None else {}),
                 **({"human_bc_nll": round(hbc_nll_mean, 5), "human_bc_coef": round(hbc_cur, 5)} if hbc_nll_mean is not None else {}),
                 "approx_kl": sums[3] / n, "clipped": sums[4] / n, "aux_loss": sums[5] / n,
                 **({"card_facts_loss": sums[7] / n} if args.card_facts_coef > 0 else {}),

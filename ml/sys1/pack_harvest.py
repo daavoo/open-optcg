@@ -1,4 +1,4 @@
-"""Pack harvested JSONL records from `ml/bridge/harvest-ranked-replays.ts` into
+"""Pack harvested JSONL records from `ml/bridge/harvest-match-replays.ts` into
 `CompactCorpus`-compatible `.npz` archives (pure NumPy — no Metal/GPU needed).
 
 Works on any recorded match replays (human-vs-human or single-seat POV).
