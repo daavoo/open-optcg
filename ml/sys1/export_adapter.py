@@ -56,8 +56,11 @@ def main() -> None:
     base = json.loads(Path(args.base).read_text())
     # A continued adapter's start is the earlier adapter; `base` names the pack under both.
     over = config["lora"].get("base", config["init"])
-    if base.get("source") != over:
-        raise SystemExit(f"{args.base} was exported from {base.get('source')}; the adapter was trained over {over}")
+    ml_dir = ROOT / "ml"
+    base_src = str(base.get("source", ""))
+    if base_src != over and (ml_dir / base_src).resolve() != (ml_dir / over).resolve():
+        raise SystemExit(f"{args.base} was exported from {base_src}; the adapter was trained over {over}")
+    over = base_src
     manifest = json.loads(subprocess.run(
         ["pnpm", "exec", "tsx", "ml/bridge/deck-manifest.ts", args.deck],
         cwd=ROOT, check=True, capture_output=True, text=True,

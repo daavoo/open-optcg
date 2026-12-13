@@ -131,6 +131,26 @@ export function getWhenRestedProgram(
 }
 
 /**
+ * Every Character registered in `whenRested` whose clause fires on its own rest
+ * (as opposed to requiring an opponent's effect as the rest source).
+ */
+export function selfWhenRestedCards(): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const [cardNumber, entry] of whenRestedPrograms) {
+    if (entry.source === undefined) out.add(cardNumber);
+  }
+  return out;
+}
+
+export function onOpponentAttackCards(): ReadonlySet<string> {
+  return new Set(onOpponentAttackPrograms.keys());
+}
+
+export function leaderWatcherCards(): ReadonlySet<string> {
+  return new Set(leaderWatcherPrograms.keys());
+}
+
+/**
  * The invocation a Character's "when this Character becomes rested" clause
  * produces, or `null` when it has none or the printed gate does not hold.
  *

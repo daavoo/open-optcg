@@ -18,6 +18,7 @@ export { GpuEncoder, requestGpuDevice } from "./gpu.js";
 export {
   isDebuffForADecidedBattle,
   isDoomedAttack,
+  isLethalCounterPass,
   isNoOpActivation,
   isSpentLeaderOverride,
   isWastedCounter,

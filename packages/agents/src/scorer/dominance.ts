@@ -11,41 +11,93 @@
  * the rest by playing both answers in `test/scorer-dominance.test.ts`.
  */
 import { isAsideCounter } from "../aside-counters.js";
-import { donCountReaders } from "@one-piece-sim/engine-core";
+import {
+  damageReplacementCards,
+  donCountReaders,
+  leaderWatcherCards,
+  onOpponentAttackCards,
+  selfWhenRestedCards,
+} from "@one-piece-sim/engine-core";
 import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
 import { turnStart } from "./render.js";
 
+const LEGACY_REST_ATTACK_TRIGGERS: ReadonlySet<string> = new Set([
+  "ST32-003",
+  "EB04-026",
+]);
+let restAttackTriggers: ReadonlySet<string> | undefined;
+let oppAttackReactions: ReadonlySet<string> | undefined;
+let ownLeaderWatchers: ReadonlySet<string> | undefined;
+
 /**
- * A Character attack that fails against the board as it stands and whose
- * declaration can trigger nothing on the attacker.
+ * An attack that fails against the board as it stands and whose declaration
+ * can trigger nothing on the attacker's side.
  *
- * Strictly worse than not attacking: the defender spends nothing, and the
- * attacker is left rested -- unable to block on the next turn and a legal
- * attack target itself. Exempt:
- * - a Leader, which loses nothing by declaring (see `attackerIsLeader`);
+ * For a Character, strictly worse than not attacking: the defender spends
+ * nothing, and the attacker is left rested -- unable to block on the next turn
+ * and a legal attack target itself. For a Leader, a sure-fail swing with no
+ * `[When Attacking]`, no friendly `leaderWatcher`, and no Green rested-card
+ * reader is pruned whenever the opponent fields an unnegated `[On Your
+ * Opponent's Attack]` source, where declaring only hands the defender a free
+ * reaction window. Exempt:
  * - an attacker whose derived rules print `[When Attacking]` (the clause can
  *   raise its power or do something else worth the swing), unless the engine
  *   reports the clause inert for this declaration (`whenAttackingInert`):
  *   OP14-002 Urouge's "if this Character has 5000 power or more" swinging
  *   at 2000 resolves nothing, and the attacker is left rested all the same;
- * - an attacker that prints `[Your Turn]` (where "when this Character becomes
- *   rested" lives: ST32-003 draws and trashes when it rests, so its sure-fail
- *   swing is a card filter). This is broader than the rest trigger it is
- *   there for, which only leaves some doomed attacks unpruned.
+ * - a Character whose own rest triggers a clause (`selfWhenRestedCards` plus
+ *   the legacy rest-draw pair `ST32-003` / `EB04-026`).
  */
 export function isDoomedAttack(
   action: LegalAction,
   observation: GameObservation,
 ): boolean {
-  if (action.type !== "attack" || action.attackerIsLeader) return false;
+  if (action.type !== "attack") return false;
   if (action.counterShortfall !== 0) return false;
+  if (action.attackerIsLeader) {
+    const leaderNum = observation.self.leader.cardNumber;
+    if (leaderNum === "OP11-062") return false;
+    const leaderFacts = observation.cardFacts[leaderNum];
+    if (leaderFacts?.colors.includes("Green")) return false;
+    const leaderClauses = leaderFacts?.rules.clauses;
+    if (
+      action.whenAttackingInert !== true &&
+      leaderClauses?.some((clause) => clause.includes("When Attacking"))
+    ) {
+      return false;
+    }
+    ownLeaderWatchers ??= leaderWatcherCards();
+    if (
+      observation.self.board.some(
+        (card) => !card.negated && ownLeaderWatchers!.has(card.cardNumber),
+      ) ||
+      (observation.self.stage !== null &&
+        ownLeaderWatchers.has(observation.self.stage.cardNumber))
+    ) {
+      return false;
+    }
+    oppAttackReactions ??= onOpponentAttackCards();
+    const oppHasReaction =
+      oppAttackReactions.has(observation.opponent.leader.cardNumber) ||
+      observation.opponent.board.some(
+        (card) => !card.negated && oppAttackReactions!.has(card.cardNumber),
+      ) ||
+      (observation.opponent.stage !== null &&
+        oppAttackReactions.has(observation.opponent.stage.cardNumber));
+    return oppHasReaction;
+  }
   const attacker = observation.self.board.find(
     (card) => card.instanceId === action.attackerInstanceId,
   );
   if (!attacker) return false;
+  if (attacker.negated) return true;
+  restAttackTriggers ??= new Set([
+    ...selfWhenRestedCards(),
+    ...LEGACY_REST_ATTACK_TRIGGERS,
+  ]);
+  if (restAttackTriggers.has(attacker.cardNumber)) return false;
   const clauses = observation.cardFacts[attacker.cardNumber]?.rules.clauses;
   if (!clauses) return false;
-  if (clauses.some((clause) => clause.includes("Your Turn"))) return false;
   return (
     action.whenAttackingInert === true ||
     !clauses.some((clause) => clause.includes("When Attacking"))
@@ -85,6 +137,60 @@ export function isWastedCounter(
     reachable += offered.counterPower;
   }
   return reachable < battle.counterShortfall;
+}
+
+let damageProtectors: ReadonlySet<string> | undefined;
+
+/**
+ * Passing the Counter step onto an immediate 0-Life defeat when offered
+ * Counters can deterministically stop the hit.
+ *
+ * Strictly worse than defending: on 0 Life with no active player-damage
+ * replacement protector (`damageReplacementCards`, EB05-052 Gloriosa), passing
+ * against a lethal shortfall on the Leader ends the game on the spot (`winner`
+ * becomes the attacker), whereas stopping the battle keeps play alive.
+ * Checked conservatively so multi-card resource conflicts cannot false-fire:
+ * - pure Character Counters cost 0 DON!! and discard nothing, so their
+ *   `counterPower` totals always combine; or
+ * - a single already-legal `[Counter]` Event whose guaranteed `counterPower`
+ *   covers `counterShortfall` on its own stops the battle in one action.
+ */
+export function isLethalCounterPass(
+  action: LegalAction,
+  observation: GameObservation,
+): boolean {
+  if (action.type !== "pass" || observation.phase !== "counter") return false;
+  if (observation.self.lifeCount > 0) return false;
+  const battle = observation.activeBattle;
+  if (
+    !battle ||
+    battle.counterShortfall === 0 ||
+    battle.targetInstanceId !== `${observation.viewer}-leader`
+  ) {
+    return false;
+  }
+  damageProtectors ??= damageReplacementCards();
+  if (
+    observation.self.board.some(
+      (card) => !card.negated && damageProtectors!.has(card.cardNumber),
+    )
+  ) {
+    return false;
+  }
+  let charReachable = 0;
+  for (const offered of observation.legalActions) {
+    if (offered.type === "pass" || isAsideCounter(offered)) continue;
+    if (offered.type === "counter" && offered.counterPower !== undefined) {
+      charReachable += offered.counterPower;
+    } else if (
+      offered.type === "activate-counter-event" &&
+      offered.counterPower !== undefined &&
+      offered.counterPower >= battle.counterShortfall
+    ) {
+      return true;
+    }
+  }
+  return charReachable >= battle.counterShortfall;
 }
 
 /**
@@ -287,6 +393,7 @@ export function prunedActions(observation: GameObservation): Set<number> {
       isAsideCounter(action) ||
       isDoomedAttack(action, observation) ||
       isWastedCounter(action, observation) ||
+      isLethalCounterPass(action, observation) ||
       isSpentLeaderOverride(action, observation) ||
       isDebuffForADecidedBattle(action, observation) ||
       isNoOpActivation(action)

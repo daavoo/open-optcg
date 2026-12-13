@@ -53,3 +53,8 @@ export function damageReplacementProtectors(
 /** The option id that pays `instanceId`'s replacement. */
 export const damageReplacementOption = (instanceId: string): string =>
   `replace:${instanceId}`;
+
+/** Card numbers registered as player-damage replacement protectors (e.g. EB05-052). */
+export function damageReplacementCards(): ReadonlySet<string> {
+  return new Set(registry.keys());
+}

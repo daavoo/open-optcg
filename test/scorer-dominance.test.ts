@@ -27,6 +27,7 @@ import {
 import {
   isDebuffForADecidedBattle,
   isDoomedAttack,
+  isLethalCounterPass,
   isNoOpActivation,
   isSpentLeaderOverride,
   isWastedCounter,
@@ -87,7 +88,7 @@ describe("scorer dominance pruning", () => {
     ).toBe(true);
   });
 
-  it("keeps the Leader's sure-fail swing, which costs it nothing", () => {
+  it("keeps the Leader's sure-fail swing when opponent has no [On Your Opponent's Attack], and prunes it when they do", () => {
     const observation = position("ST31-003", [
       ["wall", "OP05-044", { rested: true }],
     ]);
@@ -96,9 +97,22 @@ describe("scorer dominance pruning", () => {
       0,
     );
     expect(isDoomedAttack(leaderSwing, observation)).toBe(false);
+
+    // Against an opponent fielding OP16-015 Monkey.D.Luffy ([On Your Opponent's
+    // Attack]), a 5000 Leader swinging into a rested 10000 body with no own
+    // attack trigger only hands the defender a free reaction window.
+    const withReaction = position("ST31-003", [
+      ["wall", "OP05-044", { rested: true }],
+      ["luffy", "OP16-015"],
+    ]);
+    const doomedLeaderSwing = attack(withReaction, "p1-leader", "wall");
+    expect(
+      doomedLeaderSwing.type === "attack" && doomedLeaderSwing.counterShortfall,
+    ).toBe(0);
+    expect(isDoomedAttack(doomedLeaderSwing, withReaction)).toBe(true);
   });
 
-  it("keeps a short swing whose rest triggers something (ST32-003 draws)", () => {
+  it("keeps a short swing whose rest triggers something (ST32-003 draws, OP14-027 rests)", () => {
     // Mihawk, 7000, into a rested 10000 Character: the attack fails, but
     // resting Mihawk draws and trashes a card.
     const observation = position("ST32-003", [
@@ -107,6 +121,26 @@ describe("scorer dominance pruning", () => {
     const swing = attack(observation, "attacker", "wall");
     expect(swing.type === "attack" && swing.counterShortfall).toBe(0);
     expect(isDoomedAttack(swing, observation)).toBe(false);
+
+    // OP14-027 Shanks registers a `whenRested` clause that fires on self-rest.
+    const shanksObs = position("OP14-027", [
+      ["wall", "OP05-044", { rested: true }],
+    ]);
+    const shanksSwing = attack(shanksObs, "attacker", "wall");
+    expect(shanksSwing.type === "attack" && shanksSwing.counterShortfall).toBe(
+      0,
+    );
+    expect(isDoomedAttack(shanksSwing, shanksObs)).toBe(false);
+  });
+
+  it("prunes a [Your Turn] [On Play] Character (OP17-114) whose rest triggers nothing", () => {
+    // OP17-114 Sweet 3 Generals (4000) prints `[Your Turn] [On Play]`, not a
+    // rest trigger: swinging short into a 5000 Leader or 7000 Character only
+    // rests it for nothing.
+    const observation = position("OP17-114", []);
+    const doomed = attack(observation, "attacker", "p2-leader");
+    expect(doomed.type === "attack" && doomed.counterShortfall).toBe(0);
+    expect(isDoomedAttack(doomed, observation)).toBe(true);
   });
 
   it("keeps an attack that lands", () => {
@@ -138,6 +172,8 @@ function counterStep(hand: string[]) {
     .seed("scorer-dominance-counter")
     .atTurn(5, { active: "p1" })
     .bareTable()
+    .withDeckTop("p2", copies(2, "ST32-004", "p2d"))
+    .withLife("p2", 2)
     .withBoard("p1", [character("attacker", "ST31-002")])
     .withBoard("p2", [character("target", "ST32-001", { rested: true })])
     .withHand(
@@ -645,5 +681,152 @@ describe("OP14-001 Trafalgar Law's swap when no pairing changes anything", () =>
       ["luffy", "OP14-013"],
     ]);
     expect(isNoOpActivation(swap)).toBe(false);
+  });
+});
+
+describe("scorer dominance pruning: 0-Life lethal Counter pass", () => {
+  function leaderCounterPosition(options: {
+    life: number;
+    hand: string[];
+    board?: Parameters<typeof character>[];
+    negateId?: string;
+    attackDon?: number;
+  }) {
+    let builder = scenario()
+      .decks(
+        "(Green) Roronoa Zoro - Starter Deck 32",
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+      )
+      .seed("scorer-dominance-0life-pass")
+      .atTurn(7, { active: "p1" })
+      .bareTable()
+      .withDeckTop("p1", copies(10, "ST32-004", "p1d"))
+      .withDeckTop("p2", copies(10, "ST31-003", "p2d"))
+      .withLife("p1", 3)
+      .withLife("p2", options.life)
+      .withGivenDon("p1", "p1-leader", options.attackDon ?? 2)
+      .withBoard(
+        "p2",
+        (options.board ?? []).map((args) => character(...args)),
+      )
+      .withHand(
+        "p2",
+        options.hand.map((c, i) => instance(`h${String(i)}`, c)),
+      );
+    if (options.negateId) builder = builder.withNegated(options.negateId);
+    const game = builder.build();
+    game.play({
+      type: "attack",
+      attackerInstanceId: "p1-leader",
+      targetInstanceId: "p2-leader",
+    });
+    if (game.state.phase === "block") game.play({ type: "pass" });
+    const observation = observe(game.state, "p2");
+    const pass = observation.legalActions.find((a) => a.type === "pass")!;
+    return { game, observation, pass };
+  }
+
+  it("prunes pass on 0 Life across both steps of a 2-card Character Counter save", () => {
+    const { game, observation, pass } = leaderCounterPosition({
+      life: 0,
+      hand: ["ST21-002", "ST21-003"], // +2000 + +2000 vs 7000->5000 (shortfall 2001)
+    });
+    expect(isLethalCounterPass(pass, observation)).toBe(true);
+    expect(
+      prunedActions(observation).has(observation.legalActions.indexOf(pass)),
+    ).toBe(true);
+
+    // Verify in the engine that passing here loses on the spot.
+    const doomed = leaderCounterPosition({
+      life: 0,
+      hand: ["ST21-002", "ST21-003"],
+    });
+    doomed.game.submit(doomed.pass);
+    expect(doomed.game.state.phase).toBe("finished");
+    expect(doomed.game.state.winner).toBe("p1");
+
+    // Step 2 (7000 vs 7000 intermediate tie): pass is still lethal and pruned.
+    game.play({ type: "counter", cardInstanceId: "h0" });
+    const step2 = observe(game.state, "p2");
+    const pass2 = step2.legalActions.find((a) => a.type === "pass")!;
+    expect(isLethalCounterPass(pass2, step2)).toBe(true);
+    expect(prunedActions(step2).has(step2.legalActions.indexOf(pass2))).toBe(
+      true,
+    );
+    game.play({ type: "counter", cardInstanceId: "h1" });
+    game.play({ type: "pass" });
+    expect(game.state.phase).toBe("main");
+    expect(game.state.winner).toBeNull();
+  });
+
+  it("prunes pass on 0 Life when a single legal [Counter] Event stops the hit", () => {
+    const game = scenario()
+      .decks(
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "(Blue) Rocks.D.Xebec - Official Feature Deck",
+      )
+      .seed("scorer-dominance-0life-event")
+      .atTurn(7, { active: "p1" })
+      .bareTable()
+      .withDeckTop("p1", copies(10, "ST31-003", "p1d"))
+      .withDeckTop("p2", copies(10, "OP17-054", "p2d"))
+      .withLife("p1", 2)
+      .withLife("p2", 0)
+      .withGivenDon("p1", "p1-leader", 1) // 6000 vs 5000
+      .withHand("p2", [instance("ev", "OP17-055")]) // 0-cost +2000 Counter Event
+      .build();
+    game.play({
+      type: "attack",
+      attackerInstanceId: "p1-leader",
+      targetInstanceId: "p2-leader",
+    });
+    if (game.state.phase === "block") game.play({ type: "pass" });
+    const observation = observe(game.state, "p2");
+    const pass = observation.legalActions.find((a) => a.type === "pass")!;
+    expect(isLethalCounterPass(pass, observation)).toBe(true);
+    expect(
+      prunedActions(observation).has(observation.legalActions.indexOf(pass)),
+    ).toBe(true);
+  });
+
+  it("keeps pass when Life > 0, when shortfall is unreachable, or when EB05-052 Gloriosa can replace the damage", () => {
+    const withLife = leaderCounterPosition({
+      life: 1,
+      hand: ["ST21-002", "ST21-003"],
+    });
+    expect(isLethalCounterPass(withLife.pass, withLife.observation)).toBe(
+      false,
+    );
+
+    const unreachable = leaderCounterPosition({
+      life: 0,
+      hand: ["ST21-002"], // +2000 vs 2001 shortfall
+    });
+    expect(isLethalCounterPass(unreachable.pass, unreachable.observation)).toBe(
+      false,
+    );
+
+    // EB05-052 Gloriosa on board replaces player damage at 0 Life, so passing
+    // is not immediate defeat; negated EB05-052 cannot replace and prunes pass.
+    const protectedBoard = leaderCounterPosition({
+      life: 0,
+      hand: ["ST21-002", "ST21-003"],
+      board: [["gloriosa", "EB05-052"]],
+    });
+    expect(
+      isLethalCounterPass(protectedBoard.pass, protectedBoard.observation),
+    ).toBe(false);
+    protectedBoard.game.submit(protectedBoard.pass);
+    expect(protectedBoard.game.state.phase).not.toBe("finished");
+
+    const negatedProtector = leaderCounterPosition({
+      life: 0,
+      hand: ["ST21-002", "ST21-003"],
+      board: [["gloriosa", "EB05-052"]],
+      negateId: "gloriosa",
+    });
+    expect(
+      isLethalCounterPass(negatedProtector.pass, negatedProtector.observation),
+    ).toBe(true);
   });
 });

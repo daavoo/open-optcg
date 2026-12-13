@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .evaluate import catalog, play, read_deck_list
+from .evaluate import catalog, deck_leaders, play, read_deck_list
 from .policy import load_policy
 
 
@@ -42,6 +42,10 @@ def main() -> None:
     parser.add_argument("--reference", help="the pilot of the other deck in every game (default: the baseline)")
     parser.add_argument("--decks", help="a deck list: only these are piloted (default: every training deck)")
     parser.add_argument("--against-decks", help="a deck list: opponents are drawn only from these")
+    parser.add_argument(
+        "--against-weights",
+        help="JSON opponent play-share weights for sampling --against-decks by matchup frequency",
+    )
     parser.add_argument("--pairs", type=int, default=20, help="opponents drawn per deck; each is played on both seats")
     parser.add_argument("--seed", default="piloting")
     parser.add_argument("--workers", type=int, default=12)
@@ -54,8 +58,16 @@ def main() -> None:
     env = VectorEnv(args.workers)
     try:
         deck_ids, _ = catalog(env)
+        leaders = deck_leaders(env)
         piloted = sorted(read_deck_list(Path(args.decks))) if args.decks else deck_ids
         against = sorted(read_deck_list(Path(args.against_decks))) if args.against_decks else deck_ids
+        opp_weights: dict[str, float] | None = None
+        if args.against_weights:
+            raw_w = json.loads(Path(args.against_weights).read_text())
+            if isinstance(raw_w, dict) and "leaders" in raw_w:
+                opp_weights = {row["code"]: float(row["playRate"]) for row in raw_w["leaders"]}
+            else:
+                opp_weights = {k: float(v) for k, v in raw_w.items()}
         policies = {
             "cand": load_policy(Path(args.candidate)),
             "base": load_policy(Path(args.baseline)),
@@ -64,8 +76,27 @@ def main() -> None:
         rng = np.random.default_rng(0)
         specs = []
         for deck in piloted:
-            others = [d for d in against if d != deck] or list(against)
-            for k, opponent in enumerate(rng.choice(others, size=args.pairs, replace=len(others) < args.pairs)):
+            if opp_weights is not None:
+                # On a live ladder, mirrors occur at the deck's natural play share;
+                # multiple builds of one Leader split that Leader's ladder share.
+                others = list(against)
+                def _leader_of(d: str) -> str:
+                    return leaders.get(d) or leaders.get(d.split(" ~ ", 1)[0], "")
+                l_counts: dict[str, int] = {}
+                for d in others:
+                    L = _leader_of(d)
+                    l_counts[L] = l_counts.get(L, 0) + 1
+                w = np.array([
+                    opp_weights[d] if d in opp_weights else
+                    opp_weights.get(_leader_of(d), 0.001) / max(l_counts.get(_leader_of(d), 1), 1)
+                    for d in others
+                ], dtype=np.float64)
+                probs = w / w.sum()
+                drawn = rng.choice(others, size=args.pairs, replace=True, p=probs)
+            else:
+                others = [d for d in against if d != deck] or list(against)
+                drawn = rng.choice(others, size=args.pairs, replace=len(others) < args.pairs)
+            for k, opponent in enumerate(drawn):
                 seed = f"{args.seed}-{deck}-{k}"
                 for seat in ("p1", "p2"):
                     other = "p2" if seat == "p1" else "p1"

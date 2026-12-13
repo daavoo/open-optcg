@@ -1,17 +1,18 @@
 /**
  * Writes `packages/agents/src/scorer/leader-priors.ts`: per Leader, the
- * expected copies of each card in a list fronted by it, the plain mean over
- * every distinct list we have for that Leader. The compact encoder reads it
- * for the opponent's unseen cards (`leaderPrior`), so the app, training and
- * evaluation all expect the same list.
+ * expected copies of each card in a list fronted by it. The compact encoder
+ * reads it for the opponent's unseen cards (`leaderPrior`), so the app,
+ * training and evaluation all expect the same list.
  *
  *   pnpm exec tsx ml/bridge/leader-priors.ts [scan directory]
  *
- * Lists come from the deck catalog, every training list and variant
- * (`decks.ts`), and the pool scan's tournament lists -- Limitless online and
- * offline, and onepiecetopdecks.com -- that passed `validateDeck` (`ok`). Each
- * distinct (Leader, list) counts once, wherever it was found. Card numbers and
- * counts only: public decklists, no printed text.
+ * Lists come from two pools: the active pool (the deck catalog plus every
+ * training list and variant in `decks.ts`) and the historical tournament pool
+ * scan (Limitless online/offline and onepiecetopdecks.com lists passing
+ * `validateDeck`). When a Leader appears in both pools, each pool's mean is
+ * weighted equally so large historical scans from an older set cannot drown out
+ * current-set cards in the active pool below `FLOOR`. Card numbers and counts
+ * only: public decklists, no printed text.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -28,7 +29,10 @@ const OUT = "packages/agents/src/scorer/leader-priors.ts";
     encoder drops it too (`unseen` in compact.ts). */
 const FLOOR = 0.25;
 
-const lists = new Map<string, Record<string, number>>();
+const lists = new Map<
+  string,
+  { cards: Record<string, number>; pool: "active" | "scan" }
+>();
 const counts = { catalog: 0, training: 0, scan: 0 };
 const add = (
   leader: string,
@@ -42,7 +46,10 @@ const add = (
   );
   const key = `${leader}|${JSON.stringify(sorted)}`;
   if (lists.has(key)) return;
-  lists.set(key, sorted);
+  lists.set(key, {
+    cards: sorted,
+    pool: source === "scan" ? "scan" : "active",
+  });
   counts[source] += 1;
 };
 
@@ -66,31 +73,52 @@ for (const file of [
   for (const row of rows) if (row.ok) add(row.leader, row.cards, "scan");
 }
 
-const byLeader = new Map<string, Record<string, number>[]>();
-for (const [key, cards] of lists) {
+const byLeader = new Map<
+  string,
+  { active: Record<string, number>[]; scan: Record<string, number>[] }
+>();
+for (const [key, entry] of lists) {
   const leader = key.slice(0, key.indexOf("|"));
-  byLeader.set(leader, [...(byLeader.get(leader) ?? []), cards]);
+  const bucket = byLeader.get(leader) ?? { active: [], scan: [] };
+  bucket[entry.pool].push(entry.cards);
+  byLeader.set(leader, bucket);
 }
-const entries: string[] = [];
-for (const leader of [...byLeader.keys()].sort()) {
-  const group = byLeader.get(leader)!;
-  const sum = new Map<string, number>();
+const poolMean = (group: Record<string, number>[]): Map<string, number> => {
+  const out = new Map<string, number>();
   for (const cards of group)
     for (const [number, count] of Object.entries(cards))
-      sum.set(number, (sum.get(number) ?? 0) + count);
-  const cards = [...sum.keys()]
+      out.set(number, (out.get(number) ?? 0) + count / group.length);
+  return out;
+};
+const entries: string[] = [];
+for (const leader of [...byLeader.keys()].sort()) {
+  const { active, scan: scanned } = byLeader.get(leader)!;
+  const totalLists = active.length + scanned.length;
+  const expected = new Map<string, number>();
+  if (active.length > 0 && scanned.length > 0) {
+    const aMean = poolMean(active);
+    const sMean = poolMean(scanned);
+    for (const number of new Set([...aMean.keys(), ...sMean.keys()]))
+      expected.set(
+        number,
+        0.5 * (aMean.get(number) ?? 0) + 0.5 * (sMean.get(number) ?? 0),
+      );
+  } else {
+    for (const [number, mean] of poolMean(
+      active.length > 0 ? active : scanned,
+    ))
+      expected.set(number, mean);
+  }
+  const cards = [...expected.keys()]
     .sort()
     .map(
       (number) =>
-        [
-          number,
-          Math.round((sum.get(number)! / group.length) * 100) / 100,
-        ] as const,
+        [number, Math.round(expected.get(number)! * 100) / 100] as const,
     )
     .filter(([, copies]) => copies >= FLOOR)
     .map(([number, copies]) => `${number}:${copies}`)
     .join(" ");
-  entries.push(`  "${leader}": [${group.length}, "${cards}"],`);
+  entries.push(`  "${leader}": [${totalLists}, "${cards}"],`);
 }
 
 writeFileSync(

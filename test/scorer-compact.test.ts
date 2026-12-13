@@ -60,6 +60,7 @@ import {
 import { deckManifests } from "@one-piece-sim/decks";
 import { cardFacts } from "@one-piece-sim/cards";
 import { PAYOFF_KINDS, type LegalAction } from "@one-piece-sim/protocol";
+import { LEADER_PRIORS } from "../packages/agents/src/scorer/leader-priors.js";
 import { roundHalf } from "../packages/agents/src/scorer/compact-model.js";
 import type { Tensor } from "../packages/agents/src/scorer/model.js";
 import { character, instance, scenario, submit } from "./support/index.js";
@@ -774,9 +775,17 @@ describe("compact scorer encoding, version 5", () => {
     ).toBeGreaterThan(10);
   });
 
-  it("has a prior for every selectable deck's Leader", () => {
-    for (const manifest of Object.values(deckManifests))
+  it("has a prior for every selectable deck's Leader, including current-set cards in LEADER_PRIORS", () => {
+    for (const manifest of Object.values(deckManifests)) {
       expect(leaderPrior(manifest.leader).size).toBeGreaterThan(0);
+    }
+    expect(LEADER_PRIORS["OP18-060"]?.[0]).toBeGreaterThan(0);
+    expect(leaderPrior("OP18-060").size).toBeGreaterThan(5);
+    expect(
+      [...leaderPrior("ST38-001").keys()].some(
+        (card) => card.startsWith("OP14-") || card.startsWith("OP18-"),
+      ),
+    ).toBe(true);
   });
 
   it("is read by a version-4 model exactly as the version-4 decision", () => {

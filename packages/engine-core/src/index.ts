@@ -104,6 +104,9 @@ export {
   mechanicProgramEffects,
   getOnKoMechanicProgram,
   getOnPlayMechanicProgram,
+  leaderWatcherCards,
+  onOpponentAttackCards,
+  selfWhenRestedCards,
 } from "./card-mechanics.js";
 // The per-set registry modules and their merge. Exported so a test -- or a third
 // party adding a set -- can build a registry of its own rather than reaching
@@ -114,6 +117,7 @@ export {
   type SetMechanics,
 } from "./mechanics/registry.js";
 export { leaderEffectsNegated, STATIC_ABILITIES } from "./static-abilities.js";
+export { damageReplacementCards } from "./damage-replacement.js";
 export { knockOut, replacementOptionsFor } from "./removal.js";
 
 // --- Determinism -------------------------------------------------------------
