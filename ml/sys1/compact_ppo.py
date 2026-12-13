@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import glob as globlib
 import json
 import math
 import os
@@ -269,6 +270,94 @@ def losses(model, batch, clip: float, value_coef: float, entropy_coef: float, au
     return loss, (policy_loss, value_loss, entropy, approx_kl, clipped, aux_loss, kick_loss, card_facts_loss)
 
 
+def ranked_value_losses(model, batch, coef: float, trunk_grad_scale: float):
+    """Value-only calibration MSE on recorded match corpora (`--ranked-value-corpus`).
+
+    Uses `model.value_only` so policy weights are never touched.
+    """
+    values = model.value_only(batch, trunk_grad_scale=trunk_grad_scale)
+    mse = ((values - batch["outcome"]) ** 2).mean()
+    return coef * mse, mse
+
+
+def human_bc_losses(model, batch, coef):
+    """Small auxiliary cross-entropy anchor on winning-player replay decisions (`--human-bc-corpus`)."""
+    logits, _ = model(batch)
+    logp_all = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
+    nll = -mx.take_along_axis(logp_all, batch["chosen"][:, None].astype(mx.int32), axis=-1).squeeze(-1).mean()
+    return coef * nll, nll
+
+
+def load_replay_starts(path: Path) -> list[dict]:
+    """Load `TableSnapshot` entries from `midgame-starts.jsonl` (`--replay-starts`)."""
+    snapshots: list[dict] = []
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        row = json.loads(line)
+        snap = row["snapshot"] if isinstance(row, dict) and "snapshot" in row else row
+        if isinstance(snap, dict) and "players" in snap:
+            snapshots.append(snap)
+    return snapshots
+
+
+def load_ranked_value_corpus(pattern: str, split: float = 1.0) -> tuple[CompactCorpus, dict] | None:
+    """Load recorded match compact corpora from a file path or glob (`--ranked-value-corpus`).
+
+    Files are sorted chronologically by path; when `split < 1.0` (e.g. `0.8` for
+    chronological held-out gating), only the earliest `split` fraction of matched
+    files is loaded.
+    """
+    candidates = sorted(globlib.glob(pattern))
+    if not candidates:
+        repo_root = Path(__file__).resolve().parent.parent.parent
+        candidates = sorted(globlib.glob(str(repo_root / pattern)))
+    paths = [Path(p) for p in candidates if Path(p).is_file()]
+    if not paths:
+        return None
+    if 0.0 < split < 1.0 and len(paths) > 1:
+        keep_n = max(1, int(len(paths) * split))
+        paths = paths[:keep_n]
+    npz_paths = [p for p in paths if p.suffix == ".npz"]
+    jsonl_paths = [p for p in paths if p.suffix == ".jsonl"]
+    if npz_paths and not jsonl_paths:
+        corpus = CompactCorpus.load(npz_paths)
+    else:
+        records: list[dict] = []
+        for p in jsonl_paths:
+            for line in p.read_text().splitlines():
+                if line.strip():
+                    row = json.loads(line)
+                    if "compact" in row and "outcome" in row:
+                        records.append(row)
+        if not records:
+            return None
+        corpus = CompactCorpus.from_records(records)
+    if len(corpus) == 0:
+        return None
+    return corpus, {"outcome": corpus.outcome.astype(np.float32)}
+
+
+def load_human_bc_corpus(path: Path, leaders: set[str] | None = None) -> tuple[CompactCorpus, dict, np.ndarray] | None:
+    """Load `human-teacher-compact.npz` (`--human-bc-corpus`), optionally filtered by Leader."""
+    if not path.exists():
+        return None
+    part = np.load(path)
+    if "glob" not in part or len(part["glob"]) == 0:
+        return None
+    corpus = CompactCorpus.load([path])
+    chosen = np.asarray(part["chosen"], dtype=np.int32)
+    if leaders and "leaders" in part:
+        row_leaders = np.asarray(part["leaders"]).astype(str)
+        valid = np.flatnonzero(np.isin(row_leaders, sorted(leaders))).astype(np.int64)
+    else:
+        valid = np.arange(len(corpus), dtype=np.int64)
+    if len(valid) == 0:
+        return None
+    return corpus, {"chosen": chosen}, valid
+
+
 class Schedule:
     """Which decks meet, as a plan rather than a draw (`--schedule N`).
 
@@ -381,6 +470,8 @@ class Rollouts:
         teachers: dict[str, object] | None = None,
         variants: dict[str, list[str]] | None = None, variant_share: float = 0.0,
         schedule: int = 0, rivals: Rivals | None = None,
+        leaders_map: dict[str, str] | None = None,
+        replay_starts: list[dict] | None = None, replay_prob: float = 0.0,
     ):
         self.env, self.concurrent, self.workers, self.rules, self.rng, self.seed = env, concurrent, workers, rules, rng, seed
         self.rivals = rivals
@@ -407,8 +498,28 @@ class Rollouts:
         self.base_of = {v: base for base, ids in self.variants.items() for v in ids}
         # Slots whose game in flight plays a variant, counted when it ends.
         self.varied: set[int] = set()
+        self.replayed: set[int] = set()
         self.draws = bool(pilot or mirror or close or opponent_pilot or deck_weights or deck_power or teachers
                           or self.variant_share or schedule)
+        self.leaders_map = leaders_map or {}
+        self.replay_prob = float(replay_prob) if replay_starts else 0.0
+        self.replay_pool: list[tuple[dict, tuple[str, ...]]] = []
+        if replay_starts and self.replay_prob > 0.0:
+            pilot_leaders = {
+                self.leaders_map.get(d) or self.leaders_map.get(d.split(" ~ ", 1)[0], "")
+                for d in (pilot or ())
+            } - {""}
+            for snap in replay_starts:
+                p1_leader = snap.get("players", {}).get("p1", {}).get("leader", {}).get("cardNumber", "")
+                p2_leader = snap.get("players", {}).get("p2", {}).get("leader", {}).get("cardNumber", "")
+                if pilot_leaders:
+                    matching = tuple(
+                        s for s, ldr in (("p1", p1_leader), ("p2", p2_leader)) if ldr in pilot_leaders
+                    )
+                    if matching:
+                        self.replay_pool.append((snap, matching))
+                else:
+                    self.replay_pool.append((snap, ("p1", "p2")))
         # How often each deck is the learner's: weighted where it is piloted
         # furthest behind (`--deck-weights`), otherwise uniform.
         # With `deck_power` the weights follow training instead: each draw
@@ -449,7 +560,7 @@ class Rollouts:
         # slot -> (seat, member name, policy) of a league game's frozen opponent
         self.opponent: dict[int, tuple[str, str, object]] = {}
         self.results = {"self_games": 0, "rules_games": 0, "rules_won": 0, "league_games": 0, "league_won": 0,
-                        "truncated": 0, "failed": 0, "variant_games": 0}
+                        "truncated": 0, "failed": 0, "variant_games": 0, "replay_games": 0}
 
     def group(self, slot: int) -> int:
         # Each worker holds games of both groups, so neither phase idles half of them.
@@ -509,7 +620,31 @@ class Rollouts:
                 decks = {seat: self.vary(deck) for seat, deck in decks.items()}
             if kind == "league" and self.rivals and (rival := self.rivals.pick(decks[other])):
                 opponent = (other, *rival)
-            spec ={"id": slot, **decks, "rules": rules, "seed": f"{self.seed}-{slot}-{self.generation[slot]}"}
+            spec = {"id": slot, **decks, "rules": rules, "seed": f"{self.seed}-{slot}-{self.generation[slot]}"}
+            if self.replay_pool and self.replay_prob > 0.0 and self.rng.random() < self.replay_prob:
+                snap, matching_seats = self.replay_pool[int(self.rng.integers(len(self.replay_pool)))]
+                r_seat = matching_seats[int(self.rng.integers(len(matching_seats)))]
+                r_other = "p2" if r_seat == "p1" else "p1"
+                if kind == "rules":
+                    seats, rules = {r_seat}, r_other
+                elif kind == "league":
+                    seats, rules = {r_seat}, "none"
+                    if opponent is not None:
+                        opponent = (r_other, opponent[1], opponent[2])
+                else:
+                    seats = set(matching_seats) if self.pilot else {"p1", "p2"}
+                    rules = "none"
+                p1_l = snap["players"]["p1"]["leader"]["cardNumber"]
+                p2_l = snap["players"]["p2"]["leader"]["cardNumber"]
+                spec = {
+                    "id": slot,
+                    "p1": f"replay:{p1_l}",
+                    "p2": f"replay:{p2_l}",
+                    "rules": rules,
+                    "seed": f"{self.seed}-{slot}-{self.generation[slot]}",
+                    "snapshot": snap,
+                }
+                pairing = None
             self.generation[slot] += 1
             self.upcoming[slot] = {"seats": seats, "spec": spec, "kind": kind, "opponent": opponent, "pairing": pairing}
         return self.upcoming[slot]
@@ -590,6 +725,8 @@ class Rollouts:
         self.decks[slot] = {seat: self.base_of.get(deck, deck) for seat, deck in played.items()}
         if any(deck in self.base_of for deck in played.values()):
             self.varied.add(slot)
+        if "snapshot" in upcoming["spec"]:
+            self.replayed.add(slot)
         if upcoming["opponent"]:
             self.opponent[slot] = upcoming["opponent"]
         if upcoming["pairing"]:
@@ -622,6 +759,9 @@ class Rollouts:
             if slot in self.varied:
                 self.varied.discard(slot)
                 self.results["variant_games"] += 1
+            if slot in self.replayed:
+                self.replayed.discard(slot)
+                self.results["replay_games"] += 1
             if "failed" not in r and not r["truncated"]:
                 self.record_decks(decks, r["winner"])
             opponent = self.opponent.pop(slot, None)
@@ -892,6 +1032,18 @@ def main() -> None:
     parser.add_argument("--clip", type=float, default=0.2)
     parser.add_argument("--value-coef", type=float, default=0.5)
     parser.add_argument("--entropy-coef", type=float, default=0.01)
+    parser.add_argument("--replay-starts", help="midgame-starts.jsonl of verified TableSnapshots for branching self-play")
+    parser.add_argument("--replay-prob", type=float, default=0.0, help="probability of resetting a slot from --replay-starts")
+    parser.add_argument("--ranked-value-corpus", help="glob or path to recorded match training-compact.jsonl / .npz for value-only calibration")
+    parser.add_argument("--ranked-value-coef", type=float, default=0.10, help="weight of the --ranked-value-corpus MSE loss")
+    parser.add_argument("--ranked-value-batch", type=int, default=64, help="recorded match rows sampled per PPO minibatch step")
+    parser.add_argument("--ranked-value-trunk-scale", type=float, default=0.0, help="gradient scale into shared trunk for value calibration (0.0: head only)")
+    parser.add_argument("--ranked-value-split", type=float, default=1.0, help="chronological fraction of matched corpus files to train on (e.g. 0.8)")
+    parser.add_argument("--human-bc-corpus", help="human-teacher-compact.npz of winning-player replay decisions for auxiliary BC anchoring")
+    parser.add_argument("--human-bc-coef", type=float, default=0.05, help="initial cosine weight of --human-bc-corpus (capped at 0.05)")
+    parser.add_argument("--human-bc-final", type=float, default=0.01, help="final cosine weight of --human-bc-corpus (capped at 0.05)")
+    parser.add_argument("--human-bc-batch", type=int, default=32, help="winning-player replay rows sampled per PPO minibatch step")
+    parser.add_argument("--human-bc-leaders", nargs="*", default=None, help="optional Leader codes to filter --human-bc-corpus")
     parser.add_argument("--lam", type=float, default=0.95)
     parser.add_argument("--target-kl", type=float, default=0.02)
     parser.add_argument("--max-staleness", type=int, default=1)
@@ -1195,6 +1347,38 @@ def main() -> None:
         (loss, stats), grads = grad_fn(model, batch)
         return loss, stats, grads
 
+    rv_data = load_ranked_value_corpus(args.ranked_value_corpus, split=args.ranked_value_split) if args.ranked_value_corpus else None
+    rv_rng = np.random.default_rng(11)
+    rv_last_stats: list[float] = []
+    if rv_data is not None:
+        print(f"ranked-value: {len(rv_data[0])} decisions from {args.ranked_value_corpus} (coef={args.ranked_value_coef}, batch={args.ranked_value_batch}, trunk_scale={args.ranked_value_trunk_scale}, split={args.ranked_value_split})", flush=True)
+        rv_grad_fn = nn.value_and_grad(
+            model,
+            partial(ranked_value_losses, coef=args.ranked_value_coef, trunk_grad_scale=args.ranked_value_trunk_scale),
+        )
+
+        @partial(mx.compile, inputs=[model.state], outputs=[model.state])
+        def rv_gradient(batch):
+            (loss, mse), grads = rv_grad_fn(model, batch)
+            return loss, mse, grads
+
+    hbc_data = None
+    hbc_rng = np.random.default_rng(13)
+    hbc_last_stats: list[float] = []
+    hbc_grad_fn = None
+    hbc_gradient = None
+    if args.human_bc_corpus:
+        hbc_leaders_filter = set(args.human_bc_leaders) if args.human_bc_leaders else None
+        hbc_data = load_human_bc_corpus(Path(args.human_bc_corpus), leaders=hbc_leaders_filter)
+        if hbc_data is not None:
+            print(f"human-bc: {len(hbc_data[2])} winning-player decisions from {args.human_bc_corpus} (coef={min(args.human_bc_coef, 0.05)}->{min(args.human_bc_final, 0.05)}, batch={args.human_bc_batch})", flush=True)
+            hbc_grad_fn = nn.value_and_grad(model, human_bc_losses)
+
+            @partial(mx.compile, inputs=[model.state], outputs=[model.state])
+            def hbc_gradient(batch, coef_mx):
+                (loss, nll), grads = hbc_grad_fn(model, batch, coef_mx)
+                return loss, nll, grads
+
     state = [model.state, optimizer.state]
 
     @partial(mx.compile, inputs=state, outputs=state)
@@ -1202,7 +1386,7 @@ def main() -> None:
         grads, _ = optim.clip_grad_norm(grads, 1.0)
         optimizer.update(model, grads)
 
-    def step(indices: np.ndarray, extras: dict) -> np.ndarray:
+    def step(indices: np.ndarray, extras: dict, hbc_coef: mx.array | None = None) -> np.ndarray:
         indices = size_order(corpus, indices)
         total, stats_sum = None, np.zeros(8)
         for c in range(0, len(indices), args.micro):
@@ -1217,6 +1401,24 @@ def main() -> None:
             total = scaled if total is None else tree_map(mx.add, total, scaled)
             mx.eval(total, stats)
             stats_sum += np.array([x.item() for x in stats]) * share
+        if rv_data is not None:
+            rv_corpus, rv_extras = rv_data
+            rv_n = min(len(rv_corpus), args.ranked_value_batch)
+            rv_idx = rv_rng.choice(len(rv_corpus), size=rv_n, replace=False) if rv_n < len(rv_corpus) else np.arange(len(rv_corpus))
+            rv_batch = collate(rv_corpus, rv_idx, rv_extras, card_ids=None if freeze_encoder else card_ids_np, unknown=model.unknown)
+            _, rv_mse, rv_grads = rv_gradient(rv_batch)
+            total = tree_map(mx.add, total, rv_grads)
+            mx.eval(total, rv_mse)
+            rv_last_stats.append(float(rv_mse.item()))
+        if hbc_data is not None and hbc_gradient is not None and hbc_coef is not None:
+            hbc_corpus, hbc_extras, hbc_valid = hbc_data
+            hbc_n = min(len(hbc_valid), args.human_bc_batch)
+            hbc_idx = hbc_rng.choice(hbc_valid, size=hbc_n, replace=False) if hbc_n < len(hbc_valid) else hbc_valid
+            hbc_batch = collate(hbc_corpus, hbc_idx, hbc_extras, card_ids=None if freeze_encoder else card_ids_np, unknown=model.unknown)
+            _, hbc_nll, hbc_grads = hbc_gradient(hbc_batch, hbc_coef)
+            total = tree_map(mx.add, total, hbc_grads)
+            mx.eval(total, hbc_nll)
+            hbc_last_stats.append(float(hbc_nll.item()))
         if card_rows is not None:
             total["card"]["weight"] = total["card"]["weight"] * card_rows
         apply(total)
@@ -1268,7 +1470,7 @@ def main() -> None:
     # A key is a training deck or a Leader card number, which stands for every
     # training deck of that Leader (and so every build drawn as one of their
     # variants); a checkpoint named twice is loaded once.
-    leaders = deck_leaders(env) if args.teacher else {}
+    leaders = deck_leaders(env) if (args.teacher or args.replay_starts) else {}
     loaded: dict[str, object] = {}
     for spec in args.teacher:
         key, _, path = spec.partition("=")
@@ -1282,6 +1484,9 @@ def main() -> None:
             loaded[path] = teacher_policy
         for deck in decks:
             teachers[deck] = loaded[path]
+    replay_starts = load_replay_starts(Path(args.replay_starts)) if args.replay_starts else None
+    if replay_starts is not None:
+        print(f"replay-starts: {len(replay_starts)} snapshots from {args.replay_starts} (prob={args.replay_prob})", flush=True)
     rollouts = Rollouts(env, args.concurrent, args.workers, args.rules, rng, "cppo",
                         league=league, league_share=args.league, pilot=pilot, deck_ids=deck_ids,
                         mirror=args.mirror, close=args.close,
@@ -1291,7 +1496,8 @@ def main() -> None:
                         variants=deck_variants(env) if args.variant_share else None, variant_share=args.variant_share,
                         schedule=args.schedule,
                         rivals=Rivals(Path(args.rivals), Path(config["lora"]["base"]), np.random.default_rng(3), keep=args.rivals_keep)
-                        if args.rivals else None)
+                        if args.rivals else None,
+                        leaders_map=leaders, replay_starts=replay_starts, replay_prob=args.replay_prob)
 
     # Everything that carries from one iteration to the next, so a run that
     # stops and resumes is the run that did not: the weights, the optimizer's
@@ -1436,12 +1642,20 @@ def main() -> None:
                 extras["kick_w"] = np.full(len(records), kick, dtype=np.float32)
             optimizer.learning_rate = learning_rate(
                 schedule, iteration, args.iterations, args.lr, lr_final, args.lr / args.lr_div, args.warmup)
+            hbc_cur = 0.0
+            hbc_mx = None
+            if hbc_data is not None:
+                c0 = min(args.human_bc_coef, 0.05)
+                c1 = min(args.human_bc_final, 0.05)
+                prog = (iteration - 1) / max(args.iterations - 1, 1)
+                hbc_cur = c1 + 0.5 * (c0 - c1) * (1.0 + math.cos(math.pi * prog))
+                hbc_mx = mx.array(hbc_cur, dtype=mx.float32)
             sums, n, stopped = np.zeros(8), 0, False
             for epoch in range(args.epochs):
                 order = rng.permutation(len(records))
                 kls = []
                 for s in range(0, len(order) - args.minibatch + 1, args.minibatch):
-                    values = step(order[s : s + args.minibatch], extras)
+                    values = step(order[s : s + args.minibatch], extras, hbc_mx)
                     sums += values
                     n += 1
                     # The KL is read on minibatches the update has not stepped on
@@ -1453,6 +1667,10 @@ def main() -> None:
                         break
                 if stopped:
                     break
+            rv_mse_mean = float(np.mean(rv_last_stats)) if rv_last_stats else None
+            rv_last_stats.clear()
+            hbc_nll_mean = float(np.mean(hbc_last_stats)) if hbc_last_stats else None
+            hbc_last_stats.clear()
             if use_text_encoder:
                 policy.refresh()
             t2 = time.perf_counter()
@@ -1470,6 +1688,8 @@ def main() -> None:
                 **({"league_win_rate": results["league_won"] / max(results["league_games"], 1),
                     "league": league.table()} if league else {}),
                 "policy_loss": sums[0] / n, "value_loss": sums[1] / n, "entropy": sums[2] / n,
+                **({"ranked_value_mse": round(rv_mse_mean, 5)} if rv_mse_mean is not None else {}),
+                **({"human_bc_nll": round(hbc_nll_mean, 5), "human_bc_coef": round(hbc_cur, 5)} if hbc_nll_mean is not None else {}),
                 "approx_kl": sums[3] / n, "clipped": sums[4] / n, "aux_loss": sums[5] / n,
                 **({"card_facts_loss": sums[7] / n} if args.card_facts_coef > 0 else {}),
                 **({"kick_loss": sums[6] / n, "kick": kick, "taught": sum("probs" in r for r in records),

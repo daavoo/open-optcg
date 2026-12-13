@@ -569,6 +569,85 @@ class CompactScorer(nn.Module):
             return (logits, values, *extra)
         return logits, values
 
+    def value_only(self, batch: dict, trunk_grad_scale: float = 0.0) -> mx.array:
+        """Compute only the win-value estimate `tanh(v_raw)` without touching
+        `policy` or `policy_out` (`--ranked-value-corpus` calibration).
+
+        When `trunk_grad_scale == 0.0` (default), `mx.stop_gradient` blocks all
+        gradients into the shared transformer trunk so only `self.value` and
+        `self.value_out` update. Setting `trunk_grad_scale > 0.0` (e.g. `0.1`
+        for full generalist training) scales gradients flowing back into the
+        trunk by that factor.
+        """
+        ci, oi = batch["card_idx"], batch["option_idx"]
+        if self.text_encoder is not None and "unique_card_ids" in batch:
+            unique_vecs = self.text_encoder(batch["unique_card_ids"])
+            card_vec = unique_vecs[batch["card_local"]]
+            opt_card_vec = unique_vecs[batch["option_card_local"]]
+            searched_card_vec = unique_vecs[batch["searched_card_local"]]
+        else:
+            card_vec = self._card(ci[..., 0])
+            opt_card_vec = self._card(oi[..., 4])
+            searched_card_vec = self._card(oi[..., 5])
+        cards = card_vec + self.zone(mx.maximum(ci[..., 1], 0)) + self.card_num(batch["card_num"])
+        B = cards.shape[0]
+
+        def pointed(ptr):
+            gathered = mx.take_along_axis(cards, mx.maximum(ptr, 0)[..., None].astype(mx.int32), axis=1)
+            return gathered * (ptr >= 0)[..., None]
+
+        has_row = (oi[..., 4] >= 0)[..., None]
+        has_searched = (oi[..., 5] >= 0)[..., None]
+        options = (
+            self.type(mx.maximum(oi[..., 0], 0))
+            + self.kind(mx.maximum(oi[..., 1], 0))
+            + self.option_num(batch["option_num"])
+            + self.ptr1(pointed(oi[..., 2]))
+            + self.ptr2(pointed(oi[..., 3]))
+            + self.option_card(opt_card_vec) * has_row
+            + self.searched_card(searched_card_vec) * has_searched
+        )
+        glob = self.glob(batch["glob"])[:, None]
+        card_keep = batch["card_mask"]
+        pools, pool_keep = [], []
+        if self.pooled:
+            zone = ci[..., 1]
+            for z in POOLED_ZONES:
+                member = card_keep & (zone == z)
+                pools.append(self.pool((cards * member[..., None]).sum(axis=1))[:, None])
+                pool_keep.append(member.any(axis=1)[:, None])
+                card_keep = card_keep & (zone != z)
+        tokens = cards
+        if self.pooled and "sequence" in batch:
+            sequence = batch["sequence"]
+            tokens = mx.take_along_axis(cards, mx.maximum(sequence, 0)[..., None], axis=1)
+            card_keep = sequence >= 0
+        S = tokens.shape[1]
+        x = mx.concatenate([glob, tokens, *pools, options], axis=1).astype(self.compute)
+        keep = mx.concatenate([mx.ones((B, 1), dtype=mx.bool_), card_keep, *pool_keep, batch["option_mask"]], axis=1)
+        mask = mx.where(keep, 0.0, -1e9)[:, None, None, :].astype(x.dtype)
+        for block in self.blocks:
+            x = block(x, mask)
+        x = self.norm(x.astype(mx.float32))
+        raw_head = x[:, 0]
+        if trunk_grad_scale <= 0.0:
+            head = mx.stop_gradient(raw_head)
+        elif trunk_grad_scale >= 1.0:
+            head = raw_head
+        else:
+            head = trunk_grad_scale * raw_head + (1.0 - trunk_grad_scale) * mx.stop_gradient(raw_head)
+        v_raw = self.value_out(self.value(head))
+        if getattr(self, "opp_pred", False):
+            x_opt = mx.stop_gradient(x[:, 1 + S + len(pools) :])
+            base_logits = mx.stop_gradient(self.policy_out(self.policy(x_opt)))
+            t_prob = mx.stop_gradient(mx.sigmoid(self.opp_threat_out(self.opp_threat(x_opt))))
+            logits = (base_logits + mx.stop_gradient(self.opp_threat_policy(t_prob))).squeeze(-1)
+            logits = mx.where(batch["option_mask"], logits, -1e9)
+            pi = mx.softmax(logits, axis=-1)[..., None]
+            expected_threat = (pi * t_prob).sum(axis=1)
+            v_raw = v_raw + self.opp_threat_value(expected_threat)
+        return mx.tanh(v_raw.squeeze(-1))
+
 
 def teacher_card_vectors(teacher: Path) -> np.ndarray:
     """Each card's input vector in the text scorer, (cards, hidden)."""

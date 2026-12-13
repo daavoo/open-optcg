@@ -35,12 +35,18 @@ import { deflateRawSync } from "node:zlib";
 import { createInterface } from "node:readline";
 import {
   applyOfferedAction,
+  assertGameStateInvariants,
+  cloneGameData,
   createGame,
+  nextInt,
   observe,
   rulesStamp,
+  seedRng,
   simulateAction,
   toGameAction,
+  type CardInstance,
   type GameState,
+  type RngState,
 } from "@one-piece-sim/engine-core";
 import { acceptsSimulator, type Agent } from "@one-piece-sim/agents/local";
 import {
@@ -59,6 +65,7 @@ import {
 } from "./decks.js";
 import {
   RENDER_VERSION,
+  historyFacts,
   renderDecision,
 } from "../../packages/agents/src/scorer/render.js";
 import { attackAudit } from "./attack-audit.js";
@@ -69,6 +76,8 @@ import {
 } from "../../packages/agents/src/scorer/compact.js";
 import { prunedActions } from "../../packages/agents/src/scorer/dominance.js";
 import { privilegedFeatures } from "./privileged.js";
+import { importPosition } from "../../tools/table-bridge/position.js";
+import type { TableSnapshot } from "../../tools/table-bridge/snapshot.js";
 
 /** `SYS1_AUDIT=1` attaches `attackAudit` to every decision; see there. */
 const AUDIT = process.env.SYS1_AUDIT === "1";
@@ -256,6 +265,8 @@ interface Game {
     timeLimit: typeof TRAINING_TIME_LIMIT;
   };
   taken: string[];
+  /** Per-seat 50-card counts when started from a `TableSnapshot` (`--replay-starts`). */
+  ownDecks?: Record<PlayerId, Record<string, number>>;
 }
 
 interface RecordedAction {
@@ -279,6 +290,8 @@ interface ResetSpec {
    * alone, so pinning it changes only who moves first. */
   startingPlayer?: PlayerId | "random";
   record?: boolean;
+  /** Optional mid-game `TableSnapshot` to branch a fresh determinized rollout from. */
+  snapshot?: TableSnapshot;
 }
 
 const games = new Map<number, Game>();
@@ -373,7 +386,7 @@ async function advance(id: number, game: Game) {
             compact: ((rows) => timed("pack", () => pack(rows)))(
               timed("compact", () =>
                 compactDecision(observation, offered, TOKENS.rows, {
-                  ownDeck: deckList(game.spec[seat]),
+                  ownDeck: game.ownDecks?.[seat] ?? deckList(game.spec[seat]),
                 }),
               ),
             ),
@@ -413,6 +426,170 @@ async function advance(id: number, game: Game) {
   };
 }
 
+function collectReferencedStrings(value: unknown, out: Set<string>): void {
+  if (!value) return;
+  if (typeof value === "string") {
+    out.add(value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectReferencedStrings(item, out);
+    return;
+  }
+  if (typeof value === "object") {
+    for (const val of Object.values(value as Record<string, unknown>)) {
+      collectReferencedStrings(val, out);
+    }
+  }
+}
+
+function shuffleInPlace(items: CardInstance[], rng: RngState): RngState {
+  let state = rng;
+  for (let i = items.length - 1; i > 0; i -= 1) {
+    const step = nextInt(state, i + 1);
+    state = step.state;
+    const j = step.value;
+    const tmp = items[i]!;
+    items[i] = items[j]!;
+    items[j] = tmp;
+  }
+  return state;
+}
+
+/**
+ * Re-determinize all cards hidden from `state.activePlayer` (`viewer`),
+ * preserving every public zone, `viewer`'s own hand, face-up Life cards,
+ * known deck-top cards, known opponent hand cards, and any card referenced
+ * by an open effect/trigger window.
+ */
+function determinizeHiddenState(
+  state: GameState,
+  offered: readonly LegalAction[],
+  reseed: string,
+): GameState {
+  const { events, ...position } = state;
+  const copy: GameState = { ...cloneGameData(position), events: [...events] };
+  const viewer = copy.activePlayer;
+  const oppId: PlayerId = viewer === "p1" ? "p2" : "p1";
+  const self = copy.players[viewer];
+  const opp = copy.players[oppId];
+
+  const pinned = new Set<string>();
+  collectReferencedStrings(copy.pendingEffect, pinned);
+  collectReferencedStrings(copy.pendingTrigger, pinned);
+  collectReferencedStrings(offered, pinned);
+  if (self.knownOwnDeckTop) pinned.add(self.knownOwnDeckTop.instanceId);
+  if (self.knownOpponentDeckTop)
+    pinned.add(self.knownOpponentDeckTop.instanceId);
+
+  let rng = seedRng(reseed);
+
+  const selfDeckIdx: number[] = [];
+  const selfLifeIdx: number[] = [];
+  const selfPool: CardInstance[] = [];
+  for (let i = 0; i < self.deck.length; i += 1) {
+    const c = self.deck[i]!;
+    if (!pinned.has(c.instanceId)) {
+      selfDeckIdx.push(i);
+      selfPool.push({ instanceId: c.instanceId, cardNumber: c.cardNumber });
+    }
+  }
+  for (let i = 0; i < self.life.length; i += 1) {
+    const c = self.life[i]!;
+    if (!c.faceUp && !pinned.has(c.instanceId)) {
+      selfLifeIdx.push(i);
+      selfPool.push({ instanceId: c.instanceId, cardNumber: c.cardNumber });
+    }
+  }
+  rng = shuffleInPlace(selfPool, rng);
+  let sp = 0;
+  for (const idx of selfDeckIdx) self.deck[idx] = selfPool[sp++]!;
+  for (const idx of selfLifeIdx) self.life[idx] = selfPool[sp++]!;
+
+  const knownOppHand = historyFacts(
+    observe(copy, viewer, undefined, [...offered]),
+  ).known;
+  const pinnedOppHandIdx = new Set<number>();
+  for (const cardNum of knownOppHand) {
+    const found = opp.hand.findIndex(
+      (c, idx) =>
+        !pinnedOppHandIdx.has(idx) &&
+        !pinned.has(c.instanceId) &&
+        c.cardNumber === cardNum,
+    );
+    if (found >= 0) pinnedOppHandIdx.add(found);
+  }
+
+  const oppHandIdx: number[] = [];
+  const oppDeckIdx: number[] = [];
+  const oppLifeIdx: number[] = [];
+  const oppPool: CardInstance[] = [];
+  for (let i = 0; i < opp.hand.length; i += 1) {
+    const c = opp.hand[i]!;
+    if (!pinnedOppHandIdx.has(i) && !pinned.has(c.instanceId)) {
+      oppHandIdx.push(i);
+      oppPool.push({ instanceId: c.instanceId, cardNumber: c.cardNumber });
+    }
+  }
+  for (let i = 0; i < opp.deck.length; i += 1) {
+    const c = opp.deck[i]!;
+    if (!pinned.has(c.instanceId)) {
+      oppDeckIdx.push(i);
+      oppPool.push({ instanceId: c.instanceId, cardNumber: c.cardNumber });
+    }
+  }
+  for (let i = 0; i < opp.life.length; i += 1) {
+    const c = opp.life[i]!;
+    if (!c.faceUp && !pinned.has(c.instanceId)) {
+      oppLifeIdx.push(i);
+      oppPool.push({ instanceId: c.instanceId, cardNumber: c.cardNumber });
+    }
+  }
+  rng = shuffleInPlace(oppPool, rng);
+  let op = 0;
+  for (const idx of oppHandIdx) opp.hand[idx] = oppPool[op++]!;
+  for (const idx of oppDeckIdx) opp.deck[idx] = oppPool[op++]!;
+  for (const idx of oppLifeIdx) opp.life[idx] = oppPool[op++]!;
+
+  delete opp.knownOwnDeckTop;
+  delete opp.knownOpponentDeckTop;
+  copy.rngState = rng;
+  assertGameStateInvariants(copy);
+  return copy;
+}
+
+function snapshotDeckCounts(
+  state: GameState,
+  seat: PlayerId,
+  explicit?: readonly string[],
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  if (explicit && explicit.length > 0) {
+    for (const num of explicit) counts[num] = (counts[num] ?? 0) + 1;
+    return counts;
+  }
+  const p = state.players[seat];
+  for (const c of [
+    ...p.deck,
+    ...p.hand,
+    ...p.board,
+    ...(p.stage ? [p.stage] : []),
+    ...p.trash,
+    ...p.life,
+  ]) {
+    counts[c.cardNumber] = (counts[c.cardNumber] ?? 0) + 1;
+  }
+  return counts;
+}
+
+function rulesAgentFor(deckId: string): Agent {
+  try {
+    return createTrainingRulesAgent(deckId);
+  } catch {
+    return createTrainingRulesAgent(TRAINING_DECK_IDS[0]!);
+  }
+}
+
 async function reset(spec: ResetSpec) {
   const p1 = spec.p1 === "random" ? pick(spec.seed, 1) : spec.p1;
   const p2 = spec.p2 === "random" ? pick(spec.seed, 2, p1) : spec.p2;
@@ -422,26 +599,50 @@ async function reset(spec: ResetSpec) {
       : spec.rules && spec.rules !== "none"
         ? [spec.rules]
         : [];
-  const state = createGame({
-    gameId: `sys1-rl-${spec.id}-${spec.seed}`,
-    p1: resolveTrainingDeck(p1),
-    p2: resolveTrainingDeck(p2),
-    seed: spec.seed,
-    startingPlayer: spec.startingPlayer ?? "random",
-    timeLimit: TRAINING_TIME_LIMIT,
-  });
+  let state: GameState;
+  let starting: PlayerId;
+  let ownDecks: Record<PlayerId, Record<string, number>> | undefined;
+  if (spec.snapshot) {
+    const imported = importPosition(spec.snapshot);
+    imported.state.timeLimit = TRAINING_TIME_LIMIT;
+    const initialOffered = observe(
+      imported.state,
+      imported.state.activePlayer,
+    ).legalActions;
+    state = determinizeHiddenState(imported.state, initialOffered, spec.seed);
+    assertGameStateInvariants(state);
+    starting =
+      spec.snapshot.first ??
+      (spec.snapshot.turn % 2 === 1
+        ? spec.snapshot.turnPlayer
+        : spec.snapshot.turnPlayer === "p1"
+          ? "p2"
+          : "p1");
+    ownDecks = {
+      p1: snapshotDeckCounts(state, "p1", spec.snapshot.players.p1.deckList),
+      p2: snapshotDeckCounts(state, "p2", spec.snapshot.players.p2.deckList),
+    };
+  } else {
+    state = createGame({
+      gameId: `sys1-rl-${spec.id}-${spec.seed}`,
+      p1: resolveTrainingDeck(p1),
+      p2: resolveTrainingDeck(p2),
+      seed: spec.seed,
+      startingPlayer: spec.startingPlayer ?? "random",
+      timeLimit: TRAINING_TIME_LIMIT,
+    });
+    starting = state.activePlayer;
+  }
   const game: Game = {
     state,
-    starting: state.activePlayer,
+    starting,
     actions: 0,
     rules: Object.fromEntries(
-      seats.map((seat) => [
-        seat,
-        createTrainingRulesAgent(seat === "p1" ? p1 : p2),
-      ]),
+      seats.map((seat) => [seat, rulesAgentFor(seat === "p1" ? p1 : p2)]),
     ),
     pending: [],
     ...(spec.record ? { log: [] } : {}),
+    ...(ownDecks ? { ownDecks } : {}),
     spec: { ...spec, p1, p2, timeLimit: TRAINING_TIME_LIMIT },
     taken: [],
   };
