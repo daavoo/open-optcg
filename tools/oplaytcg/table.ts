@@ -101,12 +101,24 @@ function mapModifiers(
   });
 }
 
+function defenderCounterPower(view: OplayView, id: string): number {
+  if (view.battle?.targetInstanceId !== id) return 0;
+  const instance = view.instances[id];
+  if (!instance || instance.owner === view.turnPlayer) return 0;
+  let total = 0;
+  for (const mod of instance.powerModifiers ?? []) {
+    if (mod.duration === "thisBattle" && mod.amount > 0) total += mod.amount;
+  }
+  return total;
+}
+
 function field(state: OplayState, id: string): SimFieldCard {
   const view = state.view;
   const instance = view.instances[id];
   if (!instance) throw new Error(`the state has no instance ${id}`);
   const fact = state.offers?.facts?.[id];
-  const power = fact?.p;
+  const counterBonus = defenderCounterPower(view, id);
+  const power = fact?.p === undefined ? undefined : fact.p - counterBonus;
   const cost = fact?.c;
 
   const keywordSet = new Set<SimKeyword>();
@@ -155,11 +167,13 @@ function field(state: OplayState, id: string): SimFieldCard {
     view.players[String(instance.owner) as "0" | "1"].characters.includes(id) &&
     !blockers.includes(id);
 
-  const powerModifiers = mapModifiers(
-    instance.powerModifiers,
-    view,
-    instance.owner,
-  );
+  const rawPowerModifiers =
+    counterBonus > 0
+      ? instance.powerModifiers?.filter(
+          (mod) => !(mod.duration === "thisBattle" && mod.amount > 0),
+        )
+      : instance.powerModifiers;
+  const powerModifiers = mapModifiers(rawPowerModifiers, view, instance.owner);
   const costModifiers = mapModifiers(
     instance.costModifiers,
     view,
@@ -429,10 +443,15 @@ function pendingSource(
 function activeBattle(state: OplayState): SimBattle | undefined {
   const battle = state.view.battle;
   if (!battle) return undefined;
+  const counterPower = defenderCounterPower(
+    state.view,
+    battle.targetInstanceId,
+  );
   return {
     attacker: battle.attackerInstanceId,
     target: battle.targetInstanceId,
     attackPower: state.offers?.facts?.[battle.attackerInstanceId]?.p ?? 0,
+    ...(counterPower > 0 ? { counterPower } : {}),
   };
 }
 
@@ -613,11 +632,13 @@ function step(state: OplayState, decision: OplayDecision): SimStep | undefined {
     case "block":
     case "counter": {
       const { attackerInstanceId, targetInstanceId } = decision.battle;
+      const counterPower = defenderCounterPower(view, targetInstanceId);
       return {
         kind: decision.kind,
         attacker: attackerInstanceId,
         target: targetInstanceId,
         attackPower: offers?.facts?.[attackerInstanceId]?.p ?? 0,
+        ...(counterPower > 0 ? { counterPower } : {}),
       };
     }
     case "pending": {

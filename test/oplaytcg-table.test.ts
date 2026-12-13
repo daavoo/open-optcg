@@ -326,6 +326,37 @@ describe("an OPlayTCG state as a table snapshot", () => {
     });
   });
 
+  it("separates defender thisBattle Counter power into step.counterPower", () => {
+    const state = mainState({
+      turnPlayer: 1,
+      turnNumber: 4,
+      battle: {
+        attackerInstanceId: "p1-c10",
+        targetInstanceId: "p0-leader",
+        step: "counter",
+      },
+    });
+    state.view.instances["p0-leader"]!.powerModifiers = [
+      { amount: 2000, duration: "thisBattle" },
+    ];
+    state.offers = {
+      facts: {
+        "p1-c10": { p: 7000 },
+        "p0-leader": { p: 7000 },
+      },
+    };
+    const table = tableSnapshot(state, match());
+    expect(table?.snapshot.step).toEqual({
+      kind: "counter",
+      attacker: "p1-c10",
+      target: "p0-leader",
+      attackPower: 7000,
+      counterPower: 2000,
+    });
+    expect(table?.snapshot.players.p1.leader.power).toBe(5000);
+    expect(table?.snapshot.players.p1.leader.powerModifiers).toBeUndefined();
+  });
+
   it("answers the first pending set, the client's order", () => {
     const state = mainState({
       pendingLifeTrigger: {
