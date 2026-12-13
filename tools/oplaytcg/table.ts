@@ -110,9 +110,24 @@ function field(state: OplayState, id: string): SimFieldCard {
   const cost = fact?.c;
 
   const keywordSet = new Set<SimKeyword>();
+  const keywordExpiries: Partial<Record<SimKeyword, number>> = {};
   for (const kw of [...(instance.grantedKeywords ?? []), ...(fact?.kw ?? [])]) {
     const mapped = mapKeyword(kw);
     if (mapped) keywordSet.add(mapped);
+  }
+  for (const entry of instance.grantedKeywordsUntilTurn ?? []) {
+    const mapped = mapKeyword(entry.keyword);
+    if (!mapped) continue;
+    keywordSet.add(mapped);
+    if (
+      typeof entry.untilTurn === "number" &&
+      entry.untilTurn >= view.turnNumber
+    ) {
+      keywordExpiries[mapped] = Math.max(
+        keywordExpiries[mapped] ?? 0,
+        entry.untilTurn,
+      );
+    }
   }
   if (fact?.rushChr || view.attackCharsOnPlayThisTurn?.includes(id)) {
     keywordSet.add("Rush: Character");
@@ -161,6 +176,7 @@ function field(state: OplayState, id: string): SimFieldCard {
     ...(powerModifiers ? { powerModifiers } : {}),
     ...(costModifiers ? { costModifiers } : {}),
     ...(keywordSet.size > 0 ? { keywords: [...keywordSet] } : {}),
+    ...(Object.keys(keywordExpiries).length > 0 ? { keywordExpiries } : {}),
     ...(instance.enteredTurn === view.turnNumber
       ? { playedThisTurn: true }
       : {}),

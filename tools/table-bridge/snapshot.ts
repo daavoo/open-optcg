@@ -57,6 +57,8 @@ export interface SimFieldCard extends SimCard {
   costModifiers?: SimModifier[];
   /** Keywords currently active or granted on the card. */
   keywords?: SimKeyword[];
+  /** Explicit expiration turn per granted keyword, when it lasts past this turn. */
+  keywordExpiries?: Partial<Record<SimKeyword, number>>;
   /** Played this turn, so it cannot attack without [Rush]. */
   playedThisTurn?: boolean;
   /**
