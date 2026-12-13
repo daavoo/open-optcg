@@ -117,12 +117,16 @@ function defenderCounterPower(view: OplayView, id: string): number {
   return total;
 }
 
-function field(state: OplayState, id: string): SimFieldCard {
+function field(
+  state: OplayState,
+  id: string,
+  splitCounterPower = false,
+): SimFieldCard {
   const view = state.view;
   const instance = view.instances[id];
   if (!instance) throw new Error(`the state has no instance ${id}`);
   const fact = state.offers?.facts?.[id];
-  const counterBonus = defenderCounterPower(view, id);
+  const counterBonus = splitCounterPower ? defenderCounterPower(view, id) : 0;
   const power = fact?.p === undefined ? undefined : fact.p - counterBonus;
   const cost = fact?.c;
 
@@ -241,7 +245,12 @@ function activatedThisTurn(view: OplayView, id: string): boolean {
   );
 }
 
-function side(state: OplayState, match: OplayMatch, seat: OplaySeat): SimSide {
+function side(
+  state: OplayState,
+  match: OplayMatch,
+  seat: OplaySeat,
+  splitCounterPower = false,
+): SimSide {
   const view = state.view;
   const player = view.players[String(seat) as "0" | "1"];
   const ticketList =
@@ -276,11 +285,13 @@ function side(state: OplayState, match: OplayMatch, seat: OplaySeat): SimSide {
 
   return {
     ...(ticketList ? { deckList: ticketList } : {}),
-    leader: field(state, player.leaderInstanceId),
+    leader: field(state, player.leaderInstanceId, splitCounterPower),
     // The seat's own hand is all named; the other seat's is a count, because
     // that is all a player at the table knows of it.
     hand: hand.length === player.hand.length ? hand : player.hand.length,
-    characters: player.characters.map((id) => field(state, id)),
+    characters: player.characters.map((id) =>
+      field(state, id, splitCounterPower),
+    ),
     stage:
       stage && player.stage
         ? {
@@ -419,13 +430,19 @@ export function pendingCandidates(
     }
   }
   if (
-    (kind === "pendingSelfReturnDon" || kind === "pendingOpponentReturnDon") &&
+    (kind === "pendingSelfReturnDon" ||
+      kind === "pendingOpponentReturnDon" ||
+      kind === "pendingOpponentDonChoice") &&
     own
   ) {
     const hosts = [own.leaderInstanceId, ...own.characters].filter(
       (id) => (view.instances[id]?.attachedDon.length ?? 0) > 0,
     );
-    return [...own.costArea, ...hosts];
+    const freeDon =
+      kind === "pendingOpponentDonChoice"
+        ? own.costArea.filter((id) => view.instances[id]?.orientation !== "rested")
+        : own.costArea;
+    return [...freeDon, ...hosts];
   }
 
   for (const fieldName of CANDIDATE_FIELDS) {
@@ -563,6 +580,8 @@ function promptForPending(
     case "pendingSelfReturnDon":
     case "pendingOpponentReturnDon":
       return { prompt: "don-return", remaining: 1, min: 1, optional: false };
+    case "pendingOpponentDonChoice":
+      return { prompt: "don-return", remaining: 1, min: 0, optional: true };
     case "pendingDonChoice":
     case "pendingDeckToLife":
     case "pendingTrashLife":
@@ -862,6 +881,10 @@ export function tableSnapshot(
   if (!kind) return undefined;
   const view = state.view;
   const legal = legalOffers(state, decision);
+  const splitCounterPower =
+    kind.kind === "block" ||
+    kind.kind === "counter" ||
+    (kind.kind === "trigger" && Boolean(kind.battle));
   return {
     decision,
     snapshot: {
@@ -873,8 +896,8 @@ export function tableSnapshot(
       first: playerId(view.firstPlayer),
       ...(legal ? { legal } : {}),
       players: {
-        p1: side(state, match, 0),
-        p2: side(state, match, 1),
+        p1: side(state, match, 0, splitCounterPower),
+        p2: side(state, match, 1, splitCounterPower),
       },
     },
   };
@@ -1132,11 +1155,35 @@ function answerPending(
           : base;
       return intent("resolveDeckBottomOrder", { order: ordered });
     }
-    case "pendingLifeScry":
-      return intent("resolveLifeScry", {
-        pile: "none",
-        placement: choice?.position ?? "top",
-      });
+    case "pendingLifeScry": {
+      if (decline) {
+        return intent("resolveLifeScry", { pile: "none", placement: "top" });
+      }
+      const picked = chosen[0];
+      const selfId =
+        typeof value.selfTopInstanceId === "string"
+          ? value.selfTopInstanceId
+          : undefined;
+      const oppId =
+        typeof value.oppTopInstanceId === "string"
+          ? value.oppTopInstanceId
+          : undefined;
+      const pile =
+        picked && picked === oppId
+          ? "opponent"
+          : picked && picked === selfId
+            ? "self"
+            : selfId && !oppId
+              ? "self"
+              : oppId && !selfId
+                ? "opponent"
+                : choice?.position === "bottom" && selfId
+                  ? "self"
+                  : "none";
+      const placement =
+        pile === "none" ? "top" : (choice?.position ?? "bottom");
+      return intent("resolveLifeScry", { pile, placement });
+    }
     case "pendingLifeReorder": {
       const life = Array.isArray(value.lifeInstanceIds)
         ? (value.lifeInstanceIds as string[])
@@ -1176,8 +1223,23 @@ function answerPending(
               ? value.max
               : 0,
       });
-    case "pendingOpponentDonChoice":
-      return intent("resolveOpponentDonChoice", { returnDon: false });
+    case "pendingOpponentDonChoice": {
+      if (decline) {
+        return intent("resolveOpponentDonChoice", { returnDon: false });
+      }
+      const picked = donToReturn(view, player, choice?.donPool, chosen[0], true);
+      const donId =
+        picked.donInstanceId ??
+        (picked.hostInstanceId
+          ? view.instances[picked.hostInstanceId]?.attachedDon.at(-1)
+          : undefined);
+      return donId
+        ? intent("resolveOpponentDonChoice", {
+            returnDon: true,
+            donInstanceId: donId,
+          })
+        : intent("resolveOpponentDonChoice", { returnDon: false });
+    }
     case "pendingMill":
       return intent("resolveMill", { accept: !decline });
     case "pendingLifeToHand":
@@ -1208,11 +1270,23 @@ function answerPending(
       });
     case "pendingOpponentLifeToHand":
       return intent("resolveOpponentLifeToHand", {
-        count: !decline && typeof choice?.count === "number" ? choice.count : 0,
+        count: decline
+          ? 0
+          : typeof choice?.count === "number"
+            ? choice.count
+            : typeof value.max === "number"
+              ? value.max
+              : 1,
       });
     case "pendingTrashLife":
       return intent("resolveTrashLife", {
-        count: !decline && typeof choice?.count === "number" ? choice.count : 0,
+        count: decline
+          ? 0
+          : typeof choice?.count === "number"
+            ? choice.count
+            : typeof value.max === "number"
+              ? value.max
+              : 1,
       });
   }
 }

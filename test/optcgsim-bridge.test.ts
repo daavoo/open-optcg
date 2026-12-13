@@ -519,4 +519,140 @@ describe.skipIf(!existsSync(modelPath))("OPTCGSim bridge decision", () => {
       expect(typeof donDecision.move.count).toBe("number");
     }
   });
+
+  it("evaluates Life placement position prompts and prefers active targets on rest effects without falling back to guess", async () => {
+    const decider = new Decider(modelPath);
+
+    const posSnap = luffyMain();
+    posSnap.players.p1.hand = [
+      { id: "cp1", cardNumber: "OP18-100" },
+      { id: "cp2", cardNumber: "OP18-109" },
+    ];
+    posSnap.step = {
+      kind: "effect",
+      source: "kalifa-board",
+      sourceCard: "OP18-100",
+      prompt: "position",
+      candidates: ["cp2"],
+      revealed: [],
+      remaining: 1,
+      min: 1,
+      optional: false,
+    };
+    const posDecision = await decider.decide(posSnap);
+    expect(posDecision.summary).not.toContain("guessed");
+    expect(posDecision.move.kind).toBe("choose");
+    if (posDecision.move.kind === "choose") {
+      expect(["top", "bottom"]).toContain(posDecision.move.position);
+    }
+
+    const restSnap = luffyMain();
+    restSnap.players.p2.leader.rested = true;
+    restSnap.players.p2.characters = [
+      {
+        id: "active-enemy",
+        cardNumber: "ST32-004",
+        rested: false,
+        don: 0,
+        power: 5000,
+      },
+    ];
+    restSnap.step = {
+      kind: "effect",
+      source: "kalifa-trig",
+      sourceCard: "OP18-100",
+      prompt: "target",
+      candidates: [restSnap.players.p2.leader.id, "active-enemy"],
+      revealed: [],
+      remaining: 1,
+      min: 0,
+      optional: true,
+      verbs: [{ kind: "rest" }],
+    };
+    const restDecision = await decider.decide(restSnap);
+    expect(restDecision.summary).not.toContain("guessed");
+    expect(restDecision.move).toEqual({
+      kind: "choose",
+      cards: ["active-enemy"],
+    });
+  });
+
+  it("keeps #inEffect intact across OP18-105 Spandam's delegated [Trigger] handoff to OP18-100 Kalifa", async () => {
+    const decider = new Decider(modelPath);
+    const base = luffyMain();
+    base.turn = 4;
+    base.turnPlayer = "p2";
+    base.seat = "p1";
+    base.players.p1.leader.cardNumber = "OP18-079";
+    base.players.p1.deckList = Array<string>(40).fill("OP18-109").concat(
+      Array<string>(5).fill("OP18-100"),
+      Array<string>(5).fill("OP18-105"),
+    );
+    base.players.p1.hand = [{ id: "h-kalifa", cardNumber: "OP18-100" }];
+    base.players.p1.trash = [];
+    base.players.p2.leader.rested = true;
+    base.players.p2.characters = [
+      {
+        id: "opp-active",
+        cardNumber: "ST32-002",
+        rested: false,
+        don: 0,
+        power: 4000,
+      },
+    ];
+
+    const trigSnap: TableSnapshot = {
+      ...base,
+      step: {
+        kind: "trigger",
+        card: { id: "life-spandam", cardNumber: "OP18-105" },
+      },
+    };
+    const trigDec = await decider.decide(trigSnap);
+    if (trigDec.move.kind === "trigger" && trigDec.move.activate) {
+      const pickCpSnap: TableSnapshot = {
+        ...base,
+        step: {
+          kind: "effect",
+          source: "life-spandam",
+          sourceCard: "OP18-105",
+          prompt: "target",
+          candidates: ["h-kalifa"],
+          revealed: [],
+          remaining: 1,
+          min: 0,
+          optional: true,
+        },
+      };
+      const cpDec = await decider.decide(pickCpSnap);
+      if (cpDec.move.kind === "choose" && cpDec.move.cards[0] === "h-kalifa") {
+        const kalifaTargetSnap: TableSnapshot = {
+          ...base,
+          players: {
+            ...base.players,
+            p1: {
+              ...base.players.p1,
+              hand: [],
+              trash: [{ id: "h-kalifa", cardNumber: "OP18-100" }],
+            },
+          },
+          step: {
+            kind: "effect",
+            source: "h-kalifa",
+            sourceCard: "OP18-100",
+            prompt: "target",
+            candidates: [base.players.p2.leader.id, "opp-active"],
+            revealed: [],
+            remaining: 1,
+            min: 0,
+            optional: true,
+            verbs: [{ kind: "rest" }],
+          },
+        };
+        const delegatedDec = await decider.decide(kalifaTargetSnap);
+        expect(delegatedDec.summary).not.toContain("guessed");
+        expect(delegatedDec.summary).not.toContain("evaluated target");
+      }
+    }
+  });
 });

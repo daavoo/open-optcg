@@ -18,11 +18,13 @@ import type { TableSnapshot } from "../tools/table-bridge/snapshot.js";
 import { Decider, type Decision } from "../tools/table-bridge/decide.js";
 import {
   openDecision,
+  PENDING_KINDS,
   type OplayCard,
   type OplayInstance,
   type OplayState,
   type OplayTicket,
   type OplayView,
+  type PendingKind,
 } from "../tools/oplaytcg/protocol.js";
 import {
   fallbackIntent,
@@ -1090,5 +1092,428 @@ describe("a match followed frame by frame", () => {
     expect(sent).toMatchObject([
       { t: "intent", intent: { type: "endTurn", player: 1 }, reqId: 1001 },
     ]);
+  });
+
+  it("maps face-down position chooses on pendingTrashLife and pendingOpponentLifeToHand to max count instead of 0", () => {
+    const base = mainState({ turnPlayer: 0 });
+    const m = match();
+    for (const [pending, type] of [
+      ["pendingTrashLife", "resolveTrashLife"],
+      ["pendingOpponentLifeToHand", "resolveOpponentLifeToHand"],
+    ] as const) {
+      const state: OplayState = {
+        ...base,
+        view: {
+          ...base.view,
+          [pending]: { player: 0, max: 1 },
+        },
+      };
+      const decision = openDecision(state.view)!;
+      expect(
+        oplayIntent(
+          { kind: "choose", cards: [], position: "top" },
+          state,
+          m,
+          decision,
+        ),
+      ).toEqual({ type, player: 0, count: 1 });
+      expect(
+        oplayIntent(
+          { kind: "choose", cards: [], decline: true },
+          state,
+          m,
+          decision,
+        ),
+      ).toEqual({ type, player: 0, count: 0 });
+      expect(fallbackIntent(decision, state.view)).toEqual({
+        type,
+        player: 0,
+        count: 0,
+      });
+    }
+  });
+
+  it("maps pendingLifeScry and pendingOpponentDonChoice positive vs decline moves accurately", () => {
+    const base = mainState({ turnPlayer: 0 });
+    const m = match();
+
+    const scryState: OplayState = {
+      ...base,
+      view: {
+        ...base.view,
+        pendingLifeScry: {
+          player: 0,
+          sourceInstanceId: "p0-leader",
+          selfTopInstanceId: "p0-l0",
+          oppTopInstanceId: "p1-l0",
+        },
+      },
+    };
+    const scryDec = openDecision(scryState.view)!;
+    expect(
+      oplayIntent(
+        { kind: "choose", cards: ["p0-l0"], position: "bottom" },
+        scryState,
+        m,
+        scryDec,
+      ),
+    ).toEqual({
+      type: "resolveLifeScry",
+      player: 0,
+      pile: "self",
+      placement: "bottom",
+    });
+    expect(
+      oplayIntent(
+        { kind: "choose", cards: ["p1-l0"], position: "bottom" },
+        scryState,
+        m,
+        scryDec,
+      ),
+    ).toEqual({
+      type: "resolveLifeScry",
+      player: 0,
+      pile: "opponent",
+      placement: "bottom",
+    });
+    expect(
+      oplayIntent(
+        { kind: "choose", cards: [], decline: true },
+        scryState,
+        m,
+        scryDec,
+      ),
+    ).toEqual({
+      type: "resolveLifeScry",
+      player: 0,
+      pile: "none",
+      placement: "top",
+    });
+
+    const donChoiceState: OplayState = {
+      ...base,
+      view: {
+        ...base.view,
+        pendingOpponentDonChoice: { player: 0, debuffAmount: 2000 },
+      },
+    };
+    const donDec = openDecision(donChoiceState.view)!;
+    expect(
+      oplayIntent(
+        { kind: "choose", cards: ["p0-don0"], donPool: "active" },
+        donChoiceState,
+        m,
+        donDec,
+      ),
+    ).toEqual({
+      type: "resolveOpponentDonChoice",
+      player: 0,
+      returnDon: true,
+      donInstanceId: "p0-don0",
+    });
+    expect(
+      oplayIntent(
+        { kind: "choose", cards: [], decline: true },
+        donChoiceState,
+        m,
+        donDec,
+      ),
+    ).toEqual({
+      type: "resolveOpponentDonChoice",
+      player: 0,
+      returnDon: false,
+    });
+  });
+
+  it("preserves defender thisBattle Counter power on mid-battle effect steps while splitting it on block/counter steps", () => {
+    const base = mainState({ turnPlayer: 1 });
+    const m = match();
+    const withBattleBuff: OplayState = {
+      ...base,
+      view: {
+        ...base.view,
+        turnPlayer: 1,
+        battle: {
+          attackerInstanceId: "p1-leader",
+          targetInstanceId: "p0-leader",
+          step: "counter",
+        },
+        instances: {
+          ...base.view.instances,
+          "p0-leader": {
+            ...base.view.instances["p0-leader"]!,
+            powerModifiers: [
+              { amount: 2000, duration: "thisBattle", sourceInstanceId: "p0-c1" },
+            ],
+          },
+        },
+      },
+      offers: {
+        facts: {
+          "p0-leader": { p: 7000 },
+          "p1-leader": { p: 6000 },
+        },
+      },
+    };
+
+    const counterTab = tableSnapshot(withBattleBuff, m)!;
+    expect(counterTab.snapshot.step.kind).toBe("counter");
+    expect(counterTab.snapshot.players.p1.leader.power).toBe(5000);
+    if (counterTab.snapshot.step.kind === "counter") {
+      expect(counterTab.snapshot.step.counterPower).toBe(2000);
+    }
+
+    const effectDuringBattle: OplayState = {
+      ...withBattleBuff,
+      view: {
+        ...withBattleBuff.view,
+        pendingActivationCost: {
+          player: 0,
+          sourceInstanceId: "p0-c2",
+          trashFromHand: 1,
+        },
+      },
+    };
+    const effectTab = tableSnapshot(effectDuringBattle, m)!;
+    expect(effectTab.snapshot.step.kind).toBe("effect");
+    expect(effectTab.snapshot.players.p1.leader.power).toBe(7000);
+    const { state: imported } = importPosition(effectTab.snapshot);
+    expect(imported.players.p1.leaderPowerModifiers.reduce((s, x) => s + x.amount, 5000)).toBe(7000);
+  });
+
+  it("never emits a silent zero/false/none decline intent when answering any of the 41 PendingKinds positively", () => {
+    const base = mainState({ turnPlayer: 0 });
+    const m = match();
+    const payloads: Record<
+      PendingKind,
+      {
+        value: Record<string, unknown>;
+        move: Parameters<typeof oplayIntent>[0];
+      }
+    > = {
+      pendingEffect: {
+        value: { player: 0, legalTargets: ["p1-c10"], min: 0, max: 1 },
+        move: { kind: "choose", cards: ["p1-c10"] },
+      },
+      pendingOrderChoice: {
+        value: { player: 0, optionIds: [12, 13] },
+        move: { kind: "choose", cards: [] },
+      },
+      pendingLifeTrigger: {
+        value: { player: 0, lifeCardInstanceId: "p0-l0", hasTrigger: true },
+        move: { kind: "trigger", activate: true },
+      },
+      pendingDeckLook: {
+        value: {
+          player: 0,
+          lookedAtInstanceIds: ["p0-d0", "p0-d1"],
+          candidateInstanceIds: ["p0-d0"],
+          toHand: 1,
+        },
+        move: { kind: "choose", cards: ["p0-d0"] },
+      },
+      pendingDiscard: {
+        value: { player: 0, amount: 1 },
+        move: { kind: "choose", cards: ["p0-c1"] },
+      },
+      pendingScry: {
+        value: { player: 0, cards: ["p0-d0", "p0-d1"] },
+        move: { kind: "choose", cards: ["p0-d0", "p0-d1"], position: "top" },
+      },
+      pendingVariableSelect: {
+        value: { player: 0, candidates: ["p0-c3"] },
+        move: { kind: "choose", cards: ["p0-c3"] },
+      },
+      pendingLifeScry: {
+        value: {
+          player: 0,
+          selfTopInstanceId: "p0-l0",
+          oppTopInstanceId: "p1-l0",
+        },
+        move: { kind: "choose", cards: ["p0-l0"], position: "bottom" },
+      },
+      pendingLifeReorder: {
+        value: { player: 0, lifeInstanceIds: ["p0-l0", "p0-l1"], toDeckTop: 0 },
+        move: { kind: "choose", cards: ["p0-l1", "p0-l0"] },
+      },
+      pendingDeckSearch: {
+        value: { player: 0, candidateInstanceIds: ["p0-d0"], max: 1 },
+        move: { kind: "choose", cards: ["p0-d0"] },
+      },
+      pendingTrashEventActivate: {
+        value: { player: 0, options: ["p0-c1"], max: 1 },
+        move: { kind: "choose", cards: ["p0-c1"] },
+      },
+      pendingActivationCost: {
+        value: { player: 0, sourceInstanceId: "p0-c2", trashFromHand: 1 },
+        move: { kind: "choose", cards: ["p0-c1"] },
+      },
+      pendingHandPlay: {
+        value: { player: 0, handOptions: ["p0-c1"], max: 1 },
+        move: { kind: "choose", cards: ["p0-c1"] },
+      },
+      pendingModalChoice: {
+        value: {
+          player: 0,
+          options: [{ text: "A", available: true }, { text: "B", available: true }],
+        },
+        move: { kind: "choose", cards: [], modeIndex: 1 },
+      },
+      pendingCostGuess: {
+        value: { player: 0 },
+        move: { kind: "choose", cards: [], guess: 5 },
+      },
+      pendingLifePlacement: {
+        value: { player: 0, instanceId: "p0-c1" },
+        move: { kind: "choose", cards: [], position: "bottom" },
+      },
+      pendingHandToLife: {
+        value: { player: 0, min: 1, max: 1 },
+        move: { kind: "choose", cards: ["p0-c1"] },
+      },
+      pendingLifeEndToHand: {
+        value: { player: 0, required: false },
+        move: { kind: "choose", cards: [], position: "bottom" },
+      },
+      pendingKOReplacement: {
+        value: {
+          player: 0,
+          instanceId: "p0-c3",
+          handOptions: ["p0-c1"],
+          amount: 1,
+        },
+        move: { kind: "choose", cards: ["p0-c1"] },
+      },
+      pendingRestReplacement: {
+        value: { player: 0, restOptions: ["p0-c3"] },
+        move: { kind: "choose", cards: ["p0-c3"] },
+      },
+      pendingDamageReplacement: {
+        value: { player: 0, options: ["p0-c3"] },
+        move: { kind: "choose", cards: ["p0-c3"] },
+      },
+      pendingOpponentBounce: {
+        value: { player: 0, options: ["p0-c3"] },
+        move: { kind: "choose", cards: ["p0-c3"] },
+      },
+      pendingOpponentDonChoice: {
+        value: { player: 0, debuffAmount: 2000 },
+        move: { kind: "choose", cards: ["p0-don0"], donPool: "active" },
+      },
+      pendingOpponentPlay: {
+        value: { player: 0, handOptions: ["p0-c1"], max: 1 },
+        move: { kind: "choose", cards: ["p0-c1"] },
+      },
+      pendingStartGameStage: {
+        value: { player: 0, options: ["p0-c1"], max: 1 },
+        move: { kind: "choose", cards: ["p0-c1"] },
+      },
+      pendingOpponentTrashToDeck: {
+        value: { player: 0, options: ["p0-c1"], amount: 1 },
+        move: { kind: "choose", cards: ["p0-c1"] },
+      },
+      pendingStartOfTurn: {
+        value: { player: 0 },
+        move: { kind: "choose", cards: [] },
+      },
+      pendingConditionalReturn: {
+        value: { player: 0, candidates: ["p0-c3"] },
+        move: { kind: "choose", cards: ["p0-c3"] },
+      },
+      pendingDeckBottomOrder: {
+        value: { player: 0, cards: ["p0-d0", "p0-d1"] },
+        move: { kind: "choose", cards: ["p0-d1", "p0-d0"] },
+      },
+      pendingEffectPlayRoom: {
+        value: { player: 0 },
+        move: { kind: "choose", cards: ["p0-c3"] },
+      },
+      pendingDonChoice: {
+        value: { player: 0, max: 2 },
+        move: { kind: "choose", cards: [], count: 2 },
+      },
+      pendingMill: {
+        value: { player: 0, count: 2 },
+        move: { kind: "choose", cards: [] },
+      },
+      pendingLifeToHand: {
+        value: { player: 0 },
+        move: { kind: "choose", cards: [] },
+      },
+      pendingRevealLifePlay: {
+        value: { player: 0 },
+        move: { kind: "choose", cards: [] },
+      },
+      pendingOpponentReturnDon: {
+        value: { player: 0 },
+        move: { kind: "choose", cards: ["p0-don0"], donPool: "active" },
+      },
+      pendingSelfReturnDon: {
+        value: { player: 0 },
+        move: { kind: "choose", cards: ["p0-don2"], donPool: "rested" },
+      },
+      pendingDeckToLife: {
+        value: { player: 0, max: 1 },
+        move: { kind: "choose", cards: [], position: "top" },
+      },
+      pendingOpponentLifeToHand: {
+        value: { player: 0, max: 1 },
+        move: { kind: "choose", cards: [], position: "top" },
+      },
+      pendingOpponentAddDon: {
+        value: { player: 0 },
+        move: { kind: "choose", cards: [] },
+      },
+      pendingTrashLife: {
+        value: { player: 0, max: 1 },
+        move: { kind: "choose", cards: [], position: "top" },
+      },
+      pendingAttackTax: {
+        value: { player: 0, count: 1 },
+        move: { kind: "choose", cards: ["p0-c1"] },
+      },
+    };
+
+    expect(Object.keys(payloads).sort()).toEqual([...PENDING_KINDS].sort());
+
+    for (const pending of PENDING_KINDS) {
+      const { value, move } = payloads[pending];
+      const state: OplayState = {
+        ...base,
+        view: {
+          ...base.view,
+          [pending]: value,
+        },
+      };
+      const decision = openDecision(state.view)!;
+      expect(decision).toBeDefined();
+      const out = oplayIntent(move, state, m, decision) as unknown as Record<
+        string,
+        unknown
+      >;
+      expect(out, `missing intent for ${pending}`).toBeDefined();
+      expect(out.count, `${pending} emitted count=0`).not.toBe(0);
+      expect(out.amount, `${pending} emitted amount=0`).not.toBe(0);
+      expect(out.accept, `${pending} emitted accept=false`).not.toBe(false);
+      expect(out.activate, `${pending} emitted activate=false`).not.toBe(false);
+      expect(out.pay, `${pending} emitted pay=false`).not.toBe(false);
+      expect(out.use, `${pending} emitted use=false`).not.toBe(false);
+      expect(out.returnDon, `${pending} emitted returnDon=false`).not.toBe(false);
+      expect(out.choice, `${pending} emitted choice=none`).not.toBe("none");
+      expect(out.pile, `${pending} emitted pile=none`).not.toBe("none");
+      for (const arrKey of [
+        "targetInstanceIds",
+        "chosenInstanceIds",
+        "cardInstanceIds",
+        "returnInstanceIds",
+      ]) {
+        if (pending !== "pendingScry" && Array.isArray(out[arrKey])) {
+          expect(
+            (out[arrKey] as unknown[]).length,
+            `${pending} emitted empty ${arrKey}`,
+          ).toBeGreaterThan(0);
+        }
+      }
+    }
   });
 });

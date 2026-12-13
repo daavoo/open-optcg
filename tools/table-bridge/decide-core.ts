@@ -28,6 +28,7 @@ import {
   type CompactPack,
 } from "@one-piece-sim/agents/scorer";
 import type { ModelLocation } from "./model-types.js";
+import { chooseWithCliffLookahead, isCliffDecision } from "./cliff-lookahead.js";
 import { engineCardNumber, importPosition } from "./position.js";
 import type { SimMove, SimStep, TableSnapshot } from "./snapshot.js";
 
@@ -249,8 +250,12 @@ export class DeciderCore {
     }
     const leader = snapshot.players[snapshot.seat].leader.cardNumber;
     const deck = { leader, cards: ownDeck };
-    const seat = this.#seat(deck);
-    const action = await seat.chooseAction(observation);
+    const { action, value: chosenValue } = await this.#chooseWithCliff(
+      state,
+      snapshot.seat,
+      deck,
+      observation,
+    );
     this.#replay = {
       state: structuredClone(state),
       action,
@@ -322,7 +327,7 @@ export class DeciderCore {
     return {
       move,
       summary: action.summary,
-      ...(seat.lastValue === undefined ? {} : { value: seat.lastValue }),
+      ...(chosenValue === undefined ? {} : { value: chosenValue }),
       offered: observation.legalActions.map((offered) => offered.summary),
     };
   }
@@ -731,11 +736,12 @@ export class DeciderCore {
         if (
           cardOptions.length > 0 &&
           matchingCards.length === 0 &&
-          step.candidates.length > 0
+          (step.candidates.length > 0 || step.prompt === "search")
         ) {
           // The engine's pending effect is offering cards in a different zone
           // or pool than the sim's prompt (e.g. a multi-play hand prompt vs a
-          // board-replacement prompt); discard stale replay and evaluate live.
+          // board-replacement prompt, or a whiffed search whose sim pool is
+          // empty); discard stale replay and evaluate live.
           this.#inEffect = undefined;
           context = undefined;
           break;
@@ -795,10 +801,15 @@ export class DeciderCore {
           : baseFiltered;
 
         lastOffered = filtered.map((entry) => entry.summary);
-        const action = await this.#seat(context.deck).chooseAction({
-          ...observation,
-          legalActions: filtered,
-        });
+        const { action } = await this.#chooseWithCliff(
+          context.state,
+          context.seat,
+          context.deck,
+          {
+            ...observation,
+            legalActions: filtered,
+          },
+        );
         const next: GameState = applyAction(context.state, {
           ...action,
           revision: context.state.revision,
@@ -939,6 +950,13 @@ export class DeciderCore {
               count: option.count,
             });
           case "mode": {
+            if (step.prompt === "position") {
+              const position = /\bbottom\b/i.test(action.summary)
+                ? "bottom"
+                : "top";
+              advance();
+              return finish({ kind: "choose", cards: [], position });
+            }
             // Some cards split a single sim target prompt into an internal
             // engine branch choice (e.g. OP17-046 Gloriosa's self vs opponent
             // board branch). Step through the branch when the sim did not ask
@@ -1042,7 +1060,19 @@ export class DeciderCore {
       const sameTurn = this.#inEffect.snapshotTurn === snapshot.turn;
       const sameSource =
         !wantedSource || !pendingSource || pendingSource === wantedSource;
-      if (sameTurn && sameSource) {
+      const simIds = this.#inEffect.simIds;
+      const delegatedContinuation =
+        !sameSource &&
+        step.candidates.length > 0 &&
+        observe(state, this.#inEffect.seat).legalActions.some(
+          (a) =>
+            a.type === "resolve-effect" &&
+            a.option.kind === "card" &&
+            step.candidates.includes(
+              simIds.get(a.option.card.instanceId) ?? "",
+            ),
+        );
+      if (sameTurn && (sameSource || delegatedContinuation)) {
         if (step.revealed.length > 0) {
           this.#placeRevealedOnDeck(
             state,
@@ -1625,6 +1655,14 @@ export class DeciderCore {
       };
     }
 
+    if (step.prompt === "search" && step.candidates.length === 0) {
+      return {
+        move: { kind: "choose", cards: [], decline: step.optional !== false },
+        summary: "evaluated search: none",
+        offered: ["none"],
+      };
+    }
+
     if (step.prompt === "search" && step.candidates.length > 0) {
       const count = Math.min(
         Math.max(1, step.remaining),
@@ -1983,6 +2021,7 @@ export class DeciderCore {
           (v.kind === "power" && (v.amount ?? 0) < 0) ||
           (v.kind === "cost" && (v.amount ?? 0) < 0),
       );
+      const isRestOnly = step.verbs.every((v) => v.kind === "rest");
       const isRestedDonGift = step.verbs.every((v) => v.kind === "giveDon");
       const oppSide = snapshot.players[seat === "p1" ? "p2" : "p1"];
       const oppIds = new Set<string>([
@@ -1990,12 +2029,21 @@ export class DeciderCore {
         ...oppSide.characters.map((c) => c.id),
         ...(oppSide.stage ? [oppSide.stage.id] : []),
       ]);
+      const isAlreadyRested = (id: string): boolean =>
+        (oppSide.leader.id === id && oppSide.leader.rested) ||
+        oppSide.characters.some((c) => c.id === id && c.rested);
       const chosen: string[] = [];
       let current = structuredClone(state);
       for (let pickIdx = 0; pickIdx < targetMax; pickIdx++) {
         const rawPool = step.candidates.filter((id) => !chosen.includes(id));
         if (rawPool.length === 0) break;
-        const oppPool = isHostile ? rawPool.filter((id) => oppIds.has(id)) : [];
+        const rawOppPool = isHostile
+          ? rawPool.filter((id) => oppIds.has(id))
+          : [];
+        const oppPool =
+          isRestOnly && rawOppPool.some((id) => !isAlreadyRested(id))
+            ? rawOppPool.filter((id) => !isAlreadyRested(id))
+            : rawOppPool;
         const ownPool = isRestedDonGift
           ? rawPool.filter((id) => !oppIds.has(id))
           : [];
@@ -2082,6 +2130,54 @@ export class DeciderCore {
         move: { kind: "choose", cards: [...step.candidates] },
         summary: "evaluated order",
         offered: step.candidates,
+      };
+    }
+
+    if (step.prompt === "position") {
+      const cardId = step.candidates[0];
+      const ownSide = snapshot.players[seat];
+      const knownCardNumber =
+        (cardId && Array.isArray(ownSide.hand)
+          ? ownSide.hand.find((c) => c.id === cardId)?.cardNumber
+          : undefined) ??
+        (cardId
+          ? ownSide.trash.find((c) => c.id === cardId)?.cardNumber
+          : undefined) ??
+        (cardId
+          ? step.revealed.find((c) => c.id === cardId)?.cardNumber
+          : undefined);
+      const topState = structuredClone(state);
+      const bottomState = structuredClone(state);
+      if (knownCardNumber) {
+        const number = engineCardNumber(knownCardNumber);
+        topState.players[seat].life.unshift({
+          instanceId: `${seat}-eval-pos-top`,
+          cardNumber: number,
+          faceUp: true,
+        });
+        bottomState.players[seat].life.push({
+          instanceId: `${seat}-eval-pos-bottom`,
+          cardNumber: number,
+          faceUp: true,
+        });
+      }
+      const [vTop, vBottom] = await this.#scoreStates(
+        [topState, bottomState],
+        seat,
+        deck,
+        step.sourceCard ?? leader,
+      );
+      const position = (vTop ?? 0) >= (vBottom ?? 0) ? "top" : "bottom";
+      const bestVal = position === "top" ? vTop : vBottom;
+      return {
+        move: {
+          kind: "choose",
+          cards: cardId ? [cardId] : [],
+          position,
+        },
+        summary: `evaluated position: ${position}`,
+        ...(bestVal === undefined ? {} : { value: bestVal }),
+        offered: ["top", "bottom"],
       };
     }
 
@@ -2386,6 +2482,36 @@ export class DeciderCore {
     cards: Record<string, number>;
   }): CompactScorerAgent {
     return this.#loadedModel(deck).agent.withDeck(deck.cards);
+  }
+
+  async #chooseWithCliff(
+    state: GameState,
+    viewer: PlayerId,
+    deck: { leader: string; cards: Record<string, number> },
+    observation: GameObservation,
+  ): Promise<{ action: LegalAction; value?: number }> {
+    const seat = this.#seat(deck);
+    const baseAction = await seat.chooseAction(observation);
+    if (!isCliffDecision(observation)) {
+      return {
+        action: baseAction,
+        ...(seat.lastValue === undefined ? {} : { value: seat.lastValue }),
+      };
+    }
+    const pilotModel = this.#loadedModel(deck).compact;
+    const oppModel = this.#loadedModel({ leader: "", cards: {} }).compact;
+    const picked = await chooseWithCliffLookahead(
+      state,
+      viewer,
+      observation,
+      pilotModel,
+      oppModel,
+      deck.cards,
+    );
+    return {
+      action: picked.action,
+      ...(picked.value === undefined ? {} : { value: picked.value }),
+    };
   }
 }
 
