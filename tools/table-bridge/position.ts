@@ -319,6 +319,7 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
       ? snapshot.step
       : undefined;
   let triggerCard: CardInstance | undefined;
+  const turnOffset = state.turn - snapshot.turn;
   for (const player of SEATS) {
     const placedTrigger = placeSide(
       state,
@@ -328,6 +329,7 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
       simIds,
       snapshot.step.kind === "mulligan",
       snapshot.seat,
+      turnOffset,
       triggerStep && player === snapshot.seat ? triggerStep.card : undefined,
     );
     if (placedTrigger) triggerCard = placedTrigger;
@@ -416,8 +418,11 @@ function placeSide(
   simIds: Map<string, string>,
   mulligan: boolean,
   viewerSeat: PlayerId,
+  turnOffset: number,
   pendingTriggerCard?: SimCard,
 ): CardInstance | undefined {
+  const mapTurn = (t: number | undefined): number =>
+    t === undefined ? state.turn : Math.max(state.turn, t + turnOffset);
   const target = state.players[player];
   const pool = new CardPool(player, list);
   const named = (card: { id: string; cardNumber: string }): CardInstance => {
@@ -458,7 +463,7 @@ function placeSide(
         ? {
             powerModifiers: card.powerModifiers.map((mod) => ({
               amount: mod.amount,
-              expiresAtTurn: mod.expiresAtTurn ?? state.turn,
+              expiresAtTurn: mapTurn(mod.expiresAtTurn),
               ...(mod.battleScoped ? { battleScoped: true as const } : {}),
             })),
           }
@@ -467,46 +472,47 @@ function placeSide(
         ? {
             costModifiers: card.costModifiers.map((mod) => ({
               amount: mod.amount,
-              expiresAtTurn: mod.expiresAtTurn ?? state.turn,
+              expiresAtTurn: mapTurn(mod.expiresAtTurn),
             })),
           }
         : {}),
       ...(card.cannotAttackUntilTurn !== undefined
-        ? { cannotAttackUntilTurn: card.cannotAttackUntilTurn }
+        ? { cannotAttackUntilTurn: mapTurn(card.cannotAttackUntilTurn) }
         : card.cannotAttack
           ? { cannotAttackUntilTurn: state.turn }
           : {}),
       ...(card.cannotRestUntilTurn !== undefined
-        ? { cannotRestUntilTurn: card.cannotRestUntilTurn }
+        ? { cannotRestUntilTurn: mapTurn(card.cannotRestUntilTurn) }
         : {}),
       ...(card.cannotRefresh ? { cannotRefreshUntilTurn: state.turn + 2 } : {}),
       ...(card.cannotBlock ? { blockerDisabledUntilTurn: state.turn } : {}),
       ...(card.attacksActive ? { attacksActiveUntilTurn: state.turn } : {}),
       ...(keywords.has("Blocker")
-        ? { blockerUntilTurn: card.keywordExpiries?.Blocker ?? state.turn }
+        ? { blockerUntilTurn: mapTurn(card.keywordExpiries?.Blocker) }
         : {}),
       ...(keywords.has("Rush")
-        ? { rushUntilTurn: card.keywordExpiries?.Rush ?? state.turn }
+        ? { rushUntilTurn: mapTurn(card.keywordExpiries?.Rush) }
         : {}),
       ...(keywords.has("Rush: Character")
         ? {
-            rushCharacterUntilTurn:
-              card.keywordExpiries?.["Rush: Character"] ?? state.turn,
+            rushCharacterUntilTurn: mapTurn(
+              card.keywordExpiries?.["Rush: Character"],
+            ),
           }
         : {}),
       ...(keywords.has("Double Attack")
         ? {
-            doubleAttackUntilTurn:
-              card.keywordExpiries?.["Double Attack"] ?? state.turn,
+            doubleAttackUntilTurn: mapTurn(
+              card.keywordExpiries?.["Double Attack"],
+            ),
           }
         : {}),
       ...(keywords.has("Banish")
-        ? { banishUntilTurn: card.keywordExpiries?.Banish ?? state.turn }
+        ? { banishUntilTurn: mapTurn(card.keywordExpiries?.Banish) }
         : {}),
       ...(keywords.has("Unblockable")
         ? {
-            unblockableUntilTurn:
-              card.keywordExpiries?.Unblockable ?? state.turn,
+            unblockableUntilTurn: mapTurn(card.keywordExpiries?.Unblockable),
           }
         : {}),
     };
@@ -518,13 +524,15 @@ function placeSide(
   target.leaderPowerModifiers = (side.leader.powerModifiers ?? []).map(
     (mod) => ({
       amount: mod.amount,
-      expiresAtTurn: mod.expiresAtTurn ?? state.turn,
+      expiresAtTurn: mapTurn(mod.expiresAtTurn),
       ...(mod.battleScoped ? { battleScoped: true as const } : {}),
     }),
   );
   const leaderKeywords = new Set(side.leader.keywords ?? []);
   if (side.leader.cannotAttackUntilTurn !== undefined) {
-    target.leaderCannotAttackUntilTurn = side.leader.cannotAttackUntilTurn;
+    target.leaderCannotAttackUntilTurn = mapTurn(
+      side.leader.cannotAttackUntilTurn,
+    );
   } else if (side.leader.cannotAttack) {
     target.leaderCannotAttackUntilTurn = state.turn;
   }

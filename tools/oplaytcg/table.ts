@@ -661,10 +661,27 @@ function step(state: OplayState, decision: OplayDecision): SimStep | undefined {
       const meta = promptForPending(decision.pending, decision.value, offers);
       const battle = activeBattle(state);
       const rawVerbs = offers?.decision?.effect?.verbs;
-      const verbs = rawVerbs?.map((v) => ({
+      let verbs = rawVerbs?.map((v) => ({
         kind: v.k,
         ...(typeof v.n === "number" ? { amount: v.n } : {}),
       }));
+      if (!verbs || verbs.length === 0) {
+        if (decision.pending === "pendingDamageReplacement") {
+          verbs = [{ kind: "damageReplacement" }];
+        } else if (decision.pending === "pendingDeckToLife") {
+          verbs = [{ kind: "deckToLife" }];
+        } else if (decision.pending === "pendingDonChoice") {
+          const max =
+            typeof decision.value.max === "number" ? decision.value.max : 1;
+          verbs = [{ kind: "giveDon", amount: max }];
+          const giveTarget = (
+            decision.value.give as { targetInstanceId?: unknown } | undefined
+          )?.targetInstanceId;
+          if (candidates.length === 0 && typeof giveTarget === "string") {
+            candidates.push(giveTarget);
+          }
+        }
+      }
 
       let modes: { text: string; available: boolean }[] | undefined;
       if (decision.pending === "pendingModalChoice") {
@@ -1014,7 +1031,7 @@ function answerPending(
         return intent("resolveKOReplacement", { use: false });
       }
       if (value.costKind === "returnDon") {
-        const picked = donToReturn(view, player, choice?.donPool, cards[0]);
+        const picked = donToReturn(view, player, choice?.donPool, chosen[0]);
         const id =
           picked.donInstanceId ??
           (picked.hostInstanceId
@@ -1136,12 +1153,12 @@ function answerPending(
     case "pendingOpponentReturnDon":
       return intent(
         "resolveOpponentReturnDon",
-        donToReturn(view, player, choice?.donPool, cards[0]),
+        donToReturn(view, player, choice?.donPool, chosen[0]),
       );
     case "pendingSelfReturnDon":
       return intent(
         "resolveSelfReturnDon",
-        donToReturn(view, player, choice?.donPool, cards[0]),
+        donToReturn(view, player, choice?.donPool, chosen[0]),
       );
     case "pendingDeckToLife":
       return intent("resolveDeckToLife", {

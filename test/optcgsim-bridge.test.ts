@@ -172,6 +172,48 @@ describe("OPTCGSim bridge position import", () => {
       expect(state.players.p2.deck.length).toBeGreaterThan(0);
     }
   });
+
+  it("preserves explicit keyword expiries across turns when importing a position", () => {
+    const snapshot = luffyMain();
+    snapshot.turn = 4;
+    snapshot.players.p1.characters = [
+      {
+        id: "c-blk",
+        cardNumber: "ST31-002",
+        rested: false,
+        don: 0,
+        keywords: ["Blocker"],
+        keywordExpiries: { Blocker: 6 },
+      },
+    ];
+    const { state } = importPosition(snapshot);
+    expect(state.players.p1.board[0]?.blockerUntilTurn).toBe(6);
+  });
+
+  it("shifts modifier expiries when extra turns advance the engine turn past snapshot.turn", () => {
+    const snapshot = luffyMain();
+    snapshot.turn = 12;
+    snapshot.first = "p1";
+    snapshot.turnPlayer = "p1";
+    snapshot.players.p2.characters = [
+      {
+        id: "opp-c1",
+        cardNumber: "ST32-002",
+        rested: true,
+        don: 0,
+        powerModifiers: [{ amount: 2000, expiresAtTurn: 12 }],
+        keywords: ["Blocker"],
+        keywordExpiries: { Blocker: 12 },
+      },
+    ];
+    const { state } = importPosition(snapshot);
+    expect(state.turn).toBe(13);
+    expect(state.players.p2.board[0]?.powerModifiers?.[0]?.expiresAtTurn).toBe(
+      13,
+    );
+    expect(state.players.p2.board[0]?.blockerUntilTurn).toBe(13);
+    expect(() => getLegalActions(state, "p1")).not.toThrow();
+  });
 });
 
 describe("OPTCGSim card ids", () => {
@@ -349,23 +391,6 @@ describe.skipIf(!existsSync(modelPath))("OPTCGSim bridge decision", () => {
     }
   });
 
-  it("preserves explicit keyword expiries across turns when importing a position", () => {
-    const snapshot = luffyMain();
-    snapshot.turn = 4;
-    snapshot.players.p1.characters = [
-      {
-        id: "c-blk",
-        cardNumber: "ST31-002",
-        rested: false,
-        don: 0,
-        keywords: ["Blocker"],
-        keywordExpiries: { Blocker: 6 },
-      },
-    ];
-    const { state } = importPosition(snapshot);
-    expect(state.players.p1.board[0]?.blockerUntilTurn).toBe(6);
-  });
-
   it("replays opponent [On Play] prompts like OP17-049 Linlin through the engine policy", async () => {
     const snapshot = luffyMain();
     snapshot.turn = 10;
@@ -403,6 +428,95 @@ describe.skipIf(!existsSync(modelPath))("OPTCGSim bridge decision", () => {
     if (decision.move.kind === "choose") {
       expect([0, 1]).toContain(decision.move.modeIndex);
       expect(decision.summary).not.toContain("evaluated mode:");
+    }
+  });
+
+  it("declines a 0-candidate search prompt without leaking bottom-deck order cards", async () => {
+    const snapshot = luffyMain();
+    snapshot.step = {
+      kind: "effect",
+      source: "p1-c1",
+      sourceCard: "OP17-109",
+      prompt: "search",
+      candidates: [],
+      revealed: [
+        { id: "d1", cardNumber: "ST31-002" },
+        { id: "d2", cardNumber: "ST31-003" },
+      ],
+      remaining: 1,
+      min: 0,
+      optional: true,
+    };
+    const decision = await new Decider(modelPath).decide(snapshot);
+    expect(decision.move).toEqual({
+      kind: "choose",
+      cards: [],
+      decline: true,
+    });
+    expect(decision.summary).toBe("no legal targets");
+  });
+
+  it("evaluates damage replacement and rested-DON count prompts without falling back to guess", async () => {
+    const decider = new Decider(modelPath);
+
+    const dmg = luffyMain();
+    dmg.turn = 6;
+    dmg.turnPlayer = "p2";
+    dmg.players.p1.life = 0;
+    dmg.players.p1.characters = [
+      {
+        id: "gloriosa",
+        cardNumber: "EB05-052",
+        rested: false,
+        don: 0,
+      },
+    ];
+    dmg.step = {
+      kind: "effect",
+      source: "gloriosa",
+      sourceCard: "EB05-052",
+      prompt: "target",
+      candidates: ["gloriosa"],
+      revealed: [],
+      remaining: 1,
+      min: 0,
+      optional: true,
+      verbs: [{ kind: "damageReplacement" }],
+    };
+    const dmgDecision = await decider.decide(dmg);
+    expect(dmgDecision.summary).not.toContain("guessed");
+    expect(dmgDecision.move).toEqual({
+      kind: "choose",
+      cards: ["gloriosa"],
+    });
+
+    const donCount = luffyMain();
+    donCount.players.p1.don = { active: 2, rested: 3 };
+    donCount.players.p1.characters = [
+      {
+        id: "c1",
+        cardNumber: "ST31-002",
+        rested: false,
+        don: 0,
+      },
+    ];
+    donCount.step = {
+      kind: "effect",
+      source: `${LUFFY}-leader`,
+      sourceCard: "ST21-001",
+      prompt: "don-count",
+      candidates: ["c1"],
+      revealed: [],
+      remaining: 2,
+      min: 0,
+      optional: true,
+      verbs: [{ kind: "giveDon", amount: 2 }],
+    };
+    const donDecision = await decider.decide(donCount);
+    expect(donDecision.summary).not.toContain("guessed");
+    expect(donDecision.move.kind).toBe("choose");
+    if (donDecision.move.kind === "choose") {
+      expect(typeof donDecision.move.count).toBe("number");
     }
   });
 });

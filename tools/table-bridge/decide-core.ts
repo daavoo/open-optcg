@@ -43,6 +43,7 @@ interface Replay {
   action: LegalAction;
   simIds: Map<string, string>;
   seat: PlayerId;
+  snapshotTurn: number;
   deck: { leader: string; cards: Record<string, number> };
 }
 
@@ -51,6 +52,7 @@ interface InEffect {
   state: GameState;
   simIds: Map<string, string>;
   seat: PlayerId;
+  snapshotTurn: number;
   deck: Replay["deck"];
 }
 
@@ -254,6 +256,7 @@ export class DeciderCore {
       action,
       simIds,
       seat: snapshot.seat,
+      snapshotTurn: snapshot.turn,
       deck,
     };
     this.#inEffect = undefined;
@@ -282,6 +285,7 @@ export class DeciderCore {
           action,
           simIds,
           snapshot.seat,
+          snapshot.turn,
           deck,
           legal?.replaceTargets?.[move.card],
         );
@@ -301,6 +305,7 @@ export class DeciderCore {
             action,
             simIds,
             snapshot.seat,
+            snapshot.turn,
             deck,
             slot.costCount,
             slot.costCandidates,
@@ -367,7 +372,13 @@ export class DeciderCore {
           ...action,
           revision: state.revision,
         }).state;
-        this.#inEffect = { state: next, simIds, seat: snapshot.seat, deck };
+        this.#inEffect = {
+          state: next,
+          simIds,
+          seat: snapshot.seat,
+          snapshotTurn: snapshot.turn,
+          deck,
+        };
       } catch {
         this.#inEffect = undefined;
       }
@@ -385,6 +396,7 @@ export class DeciderCore {
     playAction: LegalAction,
     simIds: Map<string, string>,
     seatId: PlayerId,
+    snapshotTurn: number,
     deck: Replay["deck"],
     allowedSimIds?: string[],
   ): Promise<string | undefined> {
@@ -414,7 +426,13 @@ export class DeciderCore {
         ...chosen,
         revision: next.revision,
       }).state;
-      this.#inEffect = { state: afterReplace, simIds, seat: seatId, deck };
+      this.#inEffect = {
+        state: afterReplace,
+        simIds,
+        seat: seatId,
+        snapshotTurn,
+        deck,
+      };
       return simIds.get(chosen.option.card.instanceId);
     } catch {
       return allowedSimIds?.[0];
@@ -426,6 +444,7 @@ export class DeciderCore {
     activateAction: LegalAction,
     simIds: Map<string, string>,
     seatId: PlayerId,
+    snapshotTurn: number,
     deck: Replay["deck"],
     count: number,
     candidates?: string[],
@@ -468,7 +487,13 @@ export class DeciderCore {
         }
       }
       if (picked.length === count) {
-        this.#inEffect = { state: current, simIds, seat: seatId, deck };
+        this.#inEffect = {
+          state: current,
+          simIds,
+          seat: seatId,
+          snapshotTurn,
+          deck,
+        };
         return picked;
       }
     } catch {
@@ -535,7 +560,7 @@ export class DeciderCore {
     if (
       step.candidates.length === 0 &&
       (step.min ?? 0) === 0 &&
-      step.prompt === "target"
+      (step.prompt === "target" || step.prompt === "search")
     ) {
       return {
         move: { kind: "choose", cards: [], decline: true },
@@ -618,6 +643,28 @@ export class DeciderCore {
             };
           }
           break;
+        }
+        // When the engine already auto-paid a card or Event's `DON!! -N` cost
+        // on play/activation and is waiting at the downstream target, search,
+        // or DON!!-pool prompt, acknowledge OPlayTCG's separate cost frame
+        // while keeping `#inEffect` intact for the next step.
+        if (
+          step.prompt === "cost" &&
+          step.candidates.length === 0 &&
+          (step.min ?? 0) === 0 &&
+          !allOffered.some(
+            (a) =>
+              a.type === "resolve-effect" &&
+              a.option.kind === "confirm" &&
+              a.option.choice !== "done",
+          )
+        ) {
+          this.#inEffect = context;
+          return {
+            move: { kind: "choose", cards: [] },
+            summary: "Pay activation cost",
+            offered: ["pay"],
+          };
         }
 
         const snapshotZoneOf = (
@@ -723,10 +770,14 @@ export class DeciderCore {
               })
             : allOffered;
 
-        // When the table is already asking for a target, any cost or opt-in
-        // gate has already been committed on the server; do not let a replayed
-        // engine's internal confirm/skip gate decline the paid effect.
+        // When the table is already asking for a reaction target whose opt-in
+        // or cost was committed in a prior frame, do not let a replayed
+        // engine's internal confirm/skip gate decline the paid effect. Own-turn
+        // optional sequential clauses (e.g. OP13-120's second group) keep both
+        // `"apply"` and `"skip"` offered to the policy head.
         const hasApplyConfirm =
+          (snapshot.turnPlayer !== snapshot.seat ||
+            Boolean(this.#lastPaidCost)) &&
           step.prompt === "target" &&
           step.candidates.length > 0 &&
           pickedCards.length === 0 &&
@@ -838,6 +889,28 @@ export class DeciderCore {
               return finish({ kind: "choose", cards: [] });
             }
             if (option.choice !== "done") {
+              if (
+                pickedCards.length === 0 &&
+                step.prompt === "target" &&
+                step.candidates.length === 1
+              ) {
+                const nextOffers = observe(next, context.seat).legalActions;
+                const willAskCandidate = nextOffers.some(
+                  (a) =>
+                    a.type === "resolve-effect" &&
+                    a.option.kind === "card" &&
+                    step.candidates.includes(
+                      context!.simIds.get(a.option.card.instanceId) ?? "",
+                    ),
+                );
+                if (!willAskCandidate) {
+                  advance();
+                  return finish({
+                    kind: "choose",
+                    cards: [step.candidates[0]!],
+                  });
+                }
+              }
               context = { ...context, state: next };
               continue;
             }
@@ -895,6 +968,14 @@ export class DeciderCore {
               position: option.position,
             });
           case "order": {
+            if (step.prompt === "search") {
+              advance();
+              return finish({
+                kind: "choose",
+                cards: pickedCards,
+                ...(pickedCards.length === 0 ? { decline: true } : {}),
+              });
+            }
             const ordered = option.cards
               .map((ref) => context!.simIds.get(ref.instanceId))
               .filter(
@@ -913,6 +994,22 @@ export class DeciderCore {
         }
         if (!context) break;
       }
+    }
+
+    if (
+      step.prompt === "cost" &&
+      step.candidates.length === 0 &&
+      (step.min ?? 0) === 0 &&
+      this.#replay &&
+      this.#replay.seat === snapshot.seat &&
+      this.#replay.snapshotTurn === snapshot.turn
+    ) {
+      this.#replay = undefined;
+      return {
+        move: { kind: "choose", cards: [] },
+        summary: "Pay activation cost",
+        offered: ["pay"],
+      };
     }
 
     const byValue = await this.#decideByValue(snapshot, step);
@@ -942,7 +1039,7 @@ export class DeciderCore {
       const pendingSource =
         state.pendingEffect?.sourceCardNumber ??
         state.pendingTrigger?.card.cardNumber;
-      const sameTurn = state.turn === snapshot.turn;
+      const sameTurn = this.#inEffect.snapshotTurn === snapshot.turn;
       const sameSource =
         !wantedSource || !pendingSource || pendingSource === wantedSource;
       if (sameTurn && sameSource) {
@@ -976,11 +1073,18 @@ export class DeciderCore {
         const nextSource =
           next.pendingEffect?.sourceCardNumber ??
           next.pendingTrigger?.card.cardNumber;
-        const sameTurn = next.turn === snapshot.turn;
+        const sameTurn = replay.snapshotTurn === snapshot.turn;
         const sameSource =
           !wantedSource || !nextSource || nextSource === wantedSource;
         if (pending(next, replay.seat) && sameTurn && sameSource) {
-          return { state: next, simIds, seat: replay.seat, deck: replay.deck };
+          this.#replay = undefined;
+          return {
+            state: next,
+            simIds,
+            seat: replay.seat,
+            snapshotTurn: replay.snapshotTurn,
+            deck: replay.deck,
+          };
         }
       } catch {
         // Fall through to battle-reaction reconstruction or value evaluation.
@@ -989,13 +1093,8 @@ export class DeciderCore {
     if (step.battle && snapshot.turnPlayer !== snapshot.seat) {
       return this.#reconstructOpponentAttackReaction(snapshot, step);
     }
-    if (
-      !step.battle &&
-      snapshot.turnPlayer !== snapshot.seat &&
-      step.source &&
-      step.sourceCard
-    ) {
-      return this.#reconstructOpponentCardEffect(snapshot, step);
+    if (!step.battle && step.source && step.sourceCard) {
+      return this.#reconstructCardEffect(snapshot, step);
     }
     return undefined;
   }
@@ -1221,6 +1320,7 @@ export class DeciderCore {
         state: current,
         simIds,
         seat: defenderPlayer,
+        snapshotTurn: snapshot.turn,
         deck: { leader, cards: ownDeck },
       };
     } catch {
@@ -1229,11 +1329,13 @@ export class DeciderCore {
   }
 
   /**
-   * Replays an opponent's `[On Play]` Character when it opens a choice for our
-   * seat (e.g. `OP17-049` Charlotte Linlin asking us to discard 2 or trash 1
-   * Life), so the policy head answers the engine's real `resolve-effect`.
+   * Replays a Character's `[On Play]` when its prompt was not reached from
+   * `#replay` -- either an opponent's `[On Play]` asking our seat for a choice
+   * (`OP17-049` Charlotte Linlin) or a Character just put onto our board by
+   * another effect (`OP15-061` Ohm via `pendingHandPlay`) -- so the policy
+   * head answers the engine's real `resolve-effect`.
    */
-  #reconstructOpponentCardEffect(
+  #reconstructCardEffect(
     snapshot: TableSnapshot,
     step: EffectStep,
   ): InEffect | undefined {
@@ -1243,31 +1345,45 @@ export class DeciderCore {
         ...snapshot,
         step: { kind: "main" },
       });
-      const oppPlayer = snapshot.turnPlayer;
+      const casterPlayer = snapshot.turnPlayer;
       const mySeat = snapshot.seat;
       const engineOf = inverseMap(simIds);
       const sourceId = engineOf.get(step.source);
       if (!sourceId) return undefined;
 
-      const opp = state.players[oppPlayer];
-      const boardIdx = opp.board.findIndex((c) => c.instanceId === sourceId);
+      const caster = state.players[casterPlayer];
+      const boardIdx = caster.board.findIndex((c) => c.instanceId === sourceId);
       if (boardIdx < 0) return undefined;
-      const [onBoard] = opp.board.splice(boardIdx, 1);
+      if (
+        casterPlayer === mySeat &&
+        caster.board[boardIdx]!.playedTurn !== state.turn
+      ) {
+        return undefined;
+      }
+      const [onBoard] = caster.board.splice(boardIdx, 1);
       if (!onBoard) return undefined;
-      opp.hand.push({
+      caster.hand.push({
         instanceId: onBoard.instanceId,
         cardNumber: onBoard.cardNumber,
       });
 
       const printedCost = cards.get(onBoard.cardNumber)?.cost ?? 0;
-      while (opp.activeDon.length < printedCost && opp.restedDon.length > 0) {
-        opp.activeDon.push(opp.restedDon.pop()!);
+      let borrowedFromDonDeck = 0;
+      while (
+        caster.activeDon.length < printedCost &&
+        caster.restedDon.length > 0
+      ) {
+        caster.activeDon.push(caster.restedDon.pop()!);
       }
-      while (opp.activeDon.length < printedCost && opp.donDeck.length > 0) {
-        opp.activeDon.push(opp.donDeck.pop()!);
+      while (
+        caster.activeDon.length < printedCost &&
+        caster.donDeck.length > 0
+      ) {
+        caster.activeDon.push(caster.donDeck.pop()!);
+        borrowedFromDonDeck += 1;
       }
 
-      const playAction = getLegalActions(state, oppPlayer).find(
+      const playAction = getLegalActions(state, casterPlayer).find(
         (a) => a.type === "play-card" && a.cardInstanceId === sourceId,
       );
       if (!playAction) return undefined;
@@ -1275,6 +1391,15 @@ export class DeciderCore {
         ...playAction,
         revision: state.revision,
       }).state;
+      while (
+        borrowedFromDonDeck > 0 &&
+        current.players[casterPlayer].restedDon.length > 0
+      ) {
+        current.players[casterPlayer].donDeck.push(
+          current.players[casterPlayer].restedDon.pop()!,
+        );
+        borrowedFromDonDeck -= 1;
+      }
 
       for (
         let guard = 0;
@@ -1308,6 +1433,7 @@ export class DeciderCore {
         state: current,
         simIds,
         seat: mySeat,
+        snapshotTurn: snapshot.turn,
         deck: { leader, cards: ownDeck },
       };
     } catch {
@@ -1632,6 +1758,196 @@ export class DeciderCore {
     }
 
     if (
+      step.verbs?.some((v) => v.kind === "damageReplacement") &&
+      step.candidates.length > 0
+    ) {
+      const states: GameState[] = [];
+      const labels: string[] = [];
+      for (const id of step.candidates) {
+        const next = structuredClone(state);
+        const eid = engineOf.get(id);
+        if (eid) this.#removeBoardCard(next, seat, eid, "trash");
+        states.push(next);
+        labels.push(id);
+      }
+      const canTakeDamage = state.players[seat].life.length > 0;
+      if (canTakeDamage) {
+        const takeDamage = structuredClone(state);
+        const topLife = takeDamage.players[seat].life.shift();
+        if (topLife) {
+          takeDamage.players[seat].hand.push({
+            instanceId: topLife.instanceId,
+            cardNumber: topLife.cardNumber,
+          });
+        }
+        states.push(takeDamage);
+        labels.push("decline");
+      }
+      const values = await this.#scoreStates(
+        states,
+        seat,
+        deck,
+        step.sourceCard ?? leader,
+      );
+      let best = 0;
+      for (let i = 1; i < values.length; i++) {
+        if (values[i]! > values[best]!) best = i;
+      }
+      const bestVal = values[best];
+      if (canTakeDamage && best === step.candidates.length) {
+        return {
+          move: { kind: "choose", cards: [], decline: true },
+          summary: "evaluated damage replacement: take Life damage",
+          ...(bestVal === undefined ? {} : { value: bestVal }),
+          offered: labels,
+        };
+      }
+      return {
+        move: { kind: "choose", cards: [step.candidates[best]!] },
+        summary: `evaluated damage replacement: ${step.candidates[best]!}`,
+        ...(bestVal === undefined ? {} : { value: bestVal }),
+        offered: labels,
+      };
+    }
+
+    if (step.prompt === "don-count") {
+      const minCount = Math.max(0, step.min ?? 0);
+      const maxCount = Math.max(minCount, step.remaining);
+      const isDeckToLife = step.verbs?.some((v) => v.kind === "deckToLife");
+      const isGiveDon = step.verbs?.some((v) => v.kind === "giveDon");
+      if (isDeckToLife || isGiveDon) {
+        const targetEngineId =
+          (step.candidates[0] ? engineOf.get(step.candidates[0]) : undefined) ??
+          `${seat}-leader`;
+        const states: GameState[] = [];
+        const counts: number[] = [];
+        for (let count = minCount; count <= maxCount; count++) {
+          const next = structuredClone(state);
+          if (isDeckToLife) {
+            const taken = next.players[seat].deck.splice(0, count);
+            for (const card of taken) {
+              next.players[seat].life.unshift({
+                instanceId: card.instanceId,
+                cardNumber: card.cardNumber,
+                faceUp: false,
+              });
+            }
+          } else if (count > 0) {
+            this.#applyVerbsToTarget(next, seat, targetEngineId, [
+              { kind: "giveDon", amount: count },
+            ]);
+          }
+          states.push(next);
+          counts.push(count);
+        }
+        const values = await this.#scoreStates(
+          states,
+          seat,
+          deck,
+          step.sourceCard ?? leader,
+        );
+        let best = 0;
+        for (let i = 1; i < values.length; i++) {
+          if (values[i]! > values[best]!) best = i;
+        }
+        const chosenCount = counts[best]!;
+        const bestVal = values[best];
+        return {
+          move: {
+            kind: "choose",
+            cards: [],
+            count: chosenCount,
+            ...(chosenCount === 0 && minCount === 0 ? { decline: true } : {}),
+          },
+          summary: `evaluated count: ${chosenCount}`,
+          ...(bestVal === undefined ? {} : { value: bestVal }),
+          offered: counts.map(String),
+        };
+      }
+    }
+
+    if (step.prompt === "don-return") {
+      const options: {
+        pool: "rested" | "active" | "attached";
+        hostSimId?: string;
+        label: string;
+        state: GameState;
+      }[] = [];
+      if (state.players[seat].restedDon.length > 0) {
+        const next = structuredClone(state);
+        const removed = next.players[seat].restedDon.pop();
+        if (removed) next.players[seat].donDeck.push(removed);
+        options.push({ pool: "rested", label: "rested", state: next });
+      }
+      if (state.players[seat].activeDon.length > 0) {
+        const next = structuredClone(state);
+        const removed = next.players[seat].activeDon.pop();
+        if (removed) next.players[seat].donDeck.push(removed);
+        options.push({ pool: "active", label: "active", state: next });
+      }
+      for (const simId of step.candidates) {
+        const eid = engineOf.get(simId);
+        if (!eid) continue;
+        if (
+          eid === `${seat}-leader` &&
+          state.players[seat].leaderAttachedDon.length > 0
+        ) {
+          const next = structuredClone(state);
+          const removed = next.players[seat].leaderAttachedDon.pop();
+          if (removed) next.players[seat].donDeck.push(removed);
+          options.push({
+            pool: "attached",
+            hostSimId: simId,
+            label: `attached:${simId}`,
+            state: next,
+          });
+        } else {
+          const card = state.players[seat].board.find(
+            (c) => c.instanceId === eid && (c.attachedDon?.length ?? 0) > 0,
+          );
+          if (card) {
+            const next = structuredClone(state);
+            const nextCard = next.players[seat].board.find(
+              (c) => c.instanceId === eid,
+            );
+            const removed = nextCard?.attachedDon?.pop();
+            if (removed) next.players[seat].donDeck.push(removed);
+            options.push({
+              pool: "attached",
+              hostSimId: simId,
+              label: `attached:${simId}`,
+              state: next,
+            });
+          }
+        }
+      }
+      if (options.length > 0) {
+        const values = await this.#scoreStates(
+          options.map((o) => o.state),
+          seat,
+          deck,
+          step.sourceCard ?? leader,
+        );
+        let best = 0;
+        for (let i = 1; i < values.length; i++) {
+          if (values[i]! > values[best]!) best = i;
+        }
+        const pick = options[best]!;
+        const bestVal = values[best];
+        return {
+          move: {
+            kind: "choose",
+            cards: pick.hostSimId ? [pick.hostSimId] : [],
+            donPool: pick.pool,
+          },
+          summary: `evaluated don-return: ${pick.label}`,
+          ...(bestVal === undefined ? {} : { value: bestVal }),
+          offered: options.map((o) => o.label),
+        };
+      }
+    }
+
+    if (
       (step.prompt === "target" || step.prompt === undefined) &&
       step.candidates.length > 0 &&
       step.verbs &&
@@ -1667,6 +1983,7 @@ export class DeciderCore {
           (v.kind === "power" && (v.amount ?? 0) < 0) ||
           (v.kind === "cost" && (v.amount ?? 0) < 0),
       );
+      const isRestedDonGift = step.verbs.every((v) => v.kind === "giveDon");
       const oppSide = snapshot.players[seat === "p1" ? "p2" : "p1"];
       const oppIds = new Set<string>([
         oppSide.leader.id,
@@ -1679,7 +1996,11 @@ export class DeciderCore {
         const rawPool = step.candidates.filter((id) => !chosen.includes(id));
         if (rawPool.length === 0) break;
         const oppPool = isHostile ? rawPool.filter((id) => oppIds.has(id)) : [];
-        const pool = oppPool.length > 0 ? oppPool : rawPool;
+        const ownPool = isRestedDonGift
+          ? rawPool.filter((id) => !oppIds.has(id))
+          : [];
+        const pool =
+          oppPool.length > 0 ? oppPool : ownPool.length > 0 ? ownPool : rawPool;
         const states: GameState[] = [];
         const currentEngineOf = inverseMap(simIds);
         for (const id of pool) {
@@ -1689,11 +2010,19 @@ export class DeciderCore {
           states.push(next);
         }
         // Never decline the first target of a strictly hostile effect (e.g. an
-        // already-paid `-3000` power debuff) when an opponent target exists.
+        // already-paid `-3000` power debuff) when an opponent target exists, or
+        // a rested-DON!! attachment (`OP13-120`, `ST21-001`) when rested DON!!
+        // are available in the cost area -- matching the engine's unconditional
+        // `attach-don` transition.
         const mustHitEnemy =
           isHostile && oppPool.length > 0 && chosen.length === 0;
+        const mustAttachRestedDon =
+          isRestedDonGift &&
+          ownPool.length > 0 &&
+          current.players[seat].restedDon.length > 0;
         const canStop =
           !mustHitEnemy &&
+          !mustAttachRestedDon &&
           (step.optional !== false || minNeeded === 0) &&
           chosen.length >= minNeeded;
         if (canStop) states.push(structuredClone(current));
@@ -1894,10 +2223,7 @@ export class DeciderCore {
           break;
         }
         case "giveDon": {
-          const donPool =
-            state.players[viewer].restedDon.length > 0
-              ? state.players[viewer].restedDon
-              : state.players[viewer].activeDon;
+          const donPool = state.players[viewer].restedDon;
           const count = Math.min(verb.amount ?? 1, donPool.length);
           const taken = donPool.splice(0, count);
           if (isLeader) {

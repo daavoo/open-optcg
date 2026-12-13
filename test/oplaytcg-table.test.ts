@@ -524,6 +524,18 @@ describe("a bridge move as an OPlayTCG intent", () => {
       pending: "pendingSelfReturnDon",
       value: { player: 0, remaining: 1 },
     } as const;
+    expect(
+      oplayIntent(
+        { kind: "choose", cards: [], donPool: "rested" },
+        state,
+        match(),
+        decision,
+      ),
+    ).toEqual({
+      type: "resolveSelfReturnDon",
+      player: 0,
+      donInstanceId: "p0-don2",
+    });
     expect(fallbackIntent(decision, state.view)).toEqual({
       type: "resolveSelfReturnDon",
       player: 0,
@@ -535,6 +547,56 @@ describe("a bridge move as an OPlayTCG intent", () => {
       type: "resolveSelfReturnDon",
       player: 0,
       hostInstanceId: "p0-c3",
+    });
+  });
+
+  it("tags damage replacement, deck-to-Life, and rested-DON count pendings with verbs", () => {
+    const dmg = tableSnapshot(
+      mainState({
+        pendingDamageReplacement: {
+          player: 0,
+          options: ["p0-c3"],
+          instanceId: "p0-c3",
+          code: "EB05-052",
+        },
+      }),
+      match(),
+    );
+    expect(dmg?.snapshot.step).toMatchObject({
+      kind: "effect",
+      candidates: ["p0-c3"],
+      verbs: [{ kind: "damageReplacement" }],
+    });
+
+    const donChoice = tableSnapshot(
+      mainState({
+        pendingDonChoice: {
+          player: 0,
+          sourceInstanceId: "p0-leader",
+          code: "ST21-001",
+          max: 2,
+          give: { targetInstanceId: "p0-c3", amount: 2 },
+        },
+      }),
+      match(),
+    );
+    expect(donChoice?.snapshot.step).toMatchObject({
+      kind: "effect",
+      prompt: "don-count",
+      candidates: ["p0-c3"],
+      verbs: [{ kind: "giveDon", amount: 2 }],
+    });
+
+    const deckLife = tableSnapshot(
+      mainState({
+        pendingDeckToLife: { player: 0, max: 1 },
+      }),
+      match(),
+    );
+    expect(deckLife?.snapshot.step).toMatchObject({
+      kind: "effect",
+      prompt: "don-count",
+      verbs: [{ kind: "deckToLife" }],
     });
   });
 
