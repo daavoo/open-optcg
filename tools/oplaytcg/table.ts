@@ -78,27 +78,32 @@ function mapKeyword(raw: string): SimKeyword | undefined {
   }
 }
 
+function modifierExpiry(
+  mod: OplayStatModifier,
+  view: OplayView,
+  owner: OplaySeat,
+): number {
+  const untilNextOppEnd =
+    mod.duration === "untilEndOfOpponentNextTurn" ||
+    mod.duration === "untilEndOfYourNextTurn";
+  return untilNextOppEnd
+    ? view.turnPlayer === owner
+      ? view.turnNumber + 1
+      : view.turnNumber
+    : view.turnNumber;
+}
+
 function mapModifiers(
   mods: readonly OplayStatModifier[] | undefined,
   view: OplayView,
   owner: OplaySeat,
 ): SimModifier[] | undefined {
   if (!mods || mods.length === 0) return undefined;
-  return mods.map((mod) => {
-    const untilNextOppEnd =
-      mod.duration === "untilEndOfOpponentNextTurn" ||
-      mod.duration === "untilEndOfYourNextTurn";
-    const expiresAtTurn = untilNextOppEnd
-      ? view.turnPlayer === owner
-        ? view.turnNumber + 1
-        : view.turnNumber
-      : view.turnNumber;
-    return {
-      amount: mod.amount,
-      expiresAtTurn,
-      ...(mod.duration === "thisBattle" ? { battleScoped: true } : {}),
-    };
-  });
+  return mods.map((mod) => ({
+    amount: mod.amount,
+    expiresAtTurn: modifierExpiry(mod, view, owner),
+    ...(mod.duration === "thisBattle" ? { battleScoped: true } : {}),
+  }));
 }
 
 function defenderCounterPower(view: OplayView, id: string): number {
@@ -167,13 +172,22 @@ function field(state: OplayState, id: string): SimFieldCard {
     view.players[String(instance.owner) as "0" | "1"].characters.includes(id) &&
     !blockers.includes(id);
 
-  const rawPowerModifiers =
-    counterBonus > 0
-      ? instance.powerModifiers?.filter(
-          (mod) => !(mod.duration === "thisBattle" && mod.amount > 0),
-        )
-      : instance.powerModifiers;
+  const rawPowerModifiers = instance.powerModifiers?.filter(
+    (mod) =>
+      !mod.baseOverride &&
+      !(counterBonus > 0 && mod.duration === "thisBattle" && mod.amount > 0),
+  );
   const powerModifiers = mapModifiers(rawPowerModifiers, view, instance.owner);
+  const rawBaseOverrides = instance.powerModifiers?.filter(
+    (mod) => mod.baseOverride === true,
+  );
+  const basePowerOverrides =
+    rawBaseOverrides && rawBaseOverrides.length > 0
+      ? rawBaseOverrides.map((mod) => ({
+          value: mod.amount,
+          expiresAtTurn: modifierExpiry(mod, view, instance.owner),
+        }))
+      : undefined;
   const costModifiers = mapModifiers(
     instance.costModifiers,
     view,
@@ -188,6 +202,7 @@ function field(state: OplayState, id: string): SimFieldCard {
     ...(power === undefined ? {} : { power }),
     ...(cost === undefined ? {} : { cost }),
     ...(powerModifiers ? { powerModifiers } : {}),
+    ...(basePowerOverrides ? { basePowerOverrides } : {}),
     ...(costModifiers ? { costModifiers } : {}),
     ...(keywordSet.size > 0 ? { keywords: [...keywordSet] } : {}),
     ...(Object.keys(keywordExpiries).length > 0 ? { keywordExpiries } : {}),

@@ -357,6 +357,28 @@ describe("an OPlayTCG state as a table snapshot", () => {
     expect(table?.snapshot.players.p1.leader.powerModifiers).toBeUndefined();
   });
 
+  it("maps baseOverride power modifiers into basePowerOverrides instead of additive power", () => {
+    const state = mainState();
+    state.view.instances["p0-leader"]!.powerModifiers = [
+      { amount: 7000, duration: "thisTurn", baseOverride: true },
+    ];
+    state.offers = {
+      facts: {
+        "p0-leader": { p: 7000 },
+      },
+    };
+    const table = tableSnapshot(state, match());
+    expect(table?.snapshot.players.p1.leader.powerModifiers).toBeUndefined();
+    expect(table?.snapshot.players.p1.leader.basePowerOverrides).toEqual([
+      { value: 7000, expiresAtTurn: 3 },
+    ]);
+    const { state: imported } = importPosition(table!.snapshot);
+    expect(imported.players.p1.leaderBasePowers).toEqual([
+      { value: 7000, expiresAtTurn: 3 },
+    ]);
+    expect(imported.players.p1.leaderPowerModifiers).toEqual([]);
+  });
+
   it("answers the first pending set, the client's order", () => {
     const state = mainState({
       pendingLifeTrigger: {

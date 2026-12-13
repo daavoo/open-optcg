@@ -390,6 +390,7 @@ describe("EB01-023 Edward Weevil", () => {
 
 describe("EB01-027 Mr.1(Daz.Bonez)", () => {
   covers("EB01-027", "[On Play]");
+  covers("EB01-027", "static");
 
   it("draws 2 and then trashes 1, so the spent card may be one just drawn", () => {
     const game = table("eb01-027-filter")
@@ -409,6 +410,32 @@ describe("EB01-027 Mr.1(Daz.Bonez)", () => {
 
     expect(game.state.players.p1.hand).toHaveLength(1);
     expect(trashNumbers(game, "p1")).toContain("FIX-001");
+  });
+
+  it("gains +1000 power per 2 Events in trash under a Baroque Works Leader", () => {
+    const game = table("eb01-027-static-power")
+      .withLeader("p1", "ST38-001")
+      .withBoard("p1", [character("daz", "EB01-027")])
+      .withTrash("p1", [
+        instance("ev-1", "ST38-015"),
+        instance("ev-2", "ST38-016"),
+        instance("ev-3", "ST38-017"),
+        instance("ev-4", "ST38-015"),
+        instance("chr-1", "ST38-002"),
+      ])
+      .build();
+
+    expect(currentPower(game.state, "p1", "daz", false)).toBe(8000);
+
+    const otherLeader = table("eb01-027-other-leader")
+      .withBoard("p1", [character("daz", "EB01-027")])
+      .withTrash("p1", [
+        instance("ev-1", "ST38-015"),
+        instance("ev-2", "ST38-016"),
+      ])
+      .build();
+
+    expect(currentPower(otherLeader.state, "p1", "daz", false)).toBe(6000);
   });
 });
 

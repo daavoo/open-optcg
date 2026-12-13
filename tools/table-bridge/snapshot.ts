@@ -53,6 +53,8 @@ export interface SimFieldCard extends SimCard {
   cost?: number;
   /** Explicit power modifiers active on the card, when the table exposes them. */
   powerModifiers?: SimModifier[];
+  /** Explicit base-power overrides ("base power becomes N") active on the card. */
+  basePowerOverrides?: { value: number; expiresAtTurn?: number }[];
   /** Explicit cost modifiers active on the card, when the table exposes them. */
   costModifiers?: SimModifier[];
   /** Keywords currently active or granted on the card. */

@@ -21,6 +21,8 @@ export interface OplayStatModifier {
   amount: number;
   duration?: string;
   sourceInstanceId?: string;
+  /** True when the modifier sets the card's base power rather than adding to it. */
+  baseOverride?: boolean;
 }
 
 export interface OplayInstance {
