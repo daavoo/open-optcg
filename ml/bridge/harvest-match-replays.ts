@@ -29,7 +29,9 @@ import { cardFacts, cardRegistry } from "@one-piece-sim/cards";
 import { deckManifests } from "@one-piece-sim/decks";
 import {
   assertGameStateInvariants,
+  nextInt,
   observe,
+  seedRng,
 } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import {
@@ -407,6 +409,18 @@ export function backfillHandOnlyView(
         remaining.push(code);
       }
     }
+    // Deterministically permute remaining unseen cards so unrevealed hand slots
+    // draw uniformly rather than defaulting to lexicographically earliest codes.
+    let rng = seedRng(
+      `hand-fill-${view.turnNumber}-${targetSeat}-${handIds.join(",")}`,
+    );
+    for (let i = remaining.length - 1; i > 0; i -= 1) {
+      const step = nextInt(rng, i + 1);
+      rng = step.state;
+      const tmp = remaining[i]!;
+      remaining[i] = remaining[step.value]!;
+      remaining[step.value] = tmp;
+    }
     for (let i = 0; i < unknownHandIds.length; i++) {
       const id = unknownHandIds[i]!;
       const inst = view.instances[id];
@@ -513,7 +527,8 @@ export function summarizeOppTurns(
       if (ev.type === "CARD_PLAYED" && ev.player === oppSeat) {
         acc.cardsPlayed += 1;
         const code = normalizeCode(
-          ev.code ?? (ev.instanceId ? knownCodes.get(ev.instanceId) : undefined),
+          ev.code ??
+            (ev.instanceId ? knownCodes.get(ev.instanceId) : undefined),
         );
         const printedCost =
           typeof ev.cost === "number"
@@ -665,7 +680,8 @@ export function matchEventToAction(
       const code = normalizeCode(ev.code);
       const idxById = offered.findIndex(
         (a) =>
-          (a.type === "play-card" && toSim(a.cardInstanceId) === ev.instanceId) ||
+          (a.type === "play-card" &&
+            toSim(a.cardInstanceId) === ev.instanceId) ||
           (a.type === "activate-main" &&
             toSim(a.sourceInstanceId) === ev.instanceId),
       );
@@ -722,7 +738,11 @@ export function matchEventToAction(
       );
     }
 
-    if (ev.type === "COUNTER_PLAYED" && ev.player === actingSeat && ev.instanceId) {
+    if (
+      ev.type === "COUNTER_PLAYED" &&
+      ev.player === actingSeat &&
+      ev.instanceId
+    ) {
       return offered.findIndex(
         (a) =>
           (a.type === "counter" && toSim(a.cardInstanceId) === ev.instanceId) ||
@@ -765,14 +785,16 @@ function isReplayLogFile(name: string): boolean {
   return true;
 }
 
-function findReplayDirs(inPath: string): string[] {
+function findReplayDirs(inPath: string, sincePrefix?: string): string[] {
   const abs = resolve(inPath);
   if (!existsSync(abs)) return [];
   const entries = readdirSync(abs);
   if (entries.some((f) => isReplayLogFile(f))) {
+    if (sincePrefix && basename(abs) < sincePrefix) return [];
     return [abs];
   }
   return entries
+    .filter((name) => !sincePrefix || name >= sincePrefix)
     .map((name) => join(abs, name))
     .filter(
       (p) =>
@@ -914,12 +936,13 @@ function runHarvester(
   rawOutDir: string,
   skipPack: boolean,
   seatsMode: SeatsMode = "auto",
+  sincePrefix?: string,
 ): void {
   const outDir = resolve(rawOutDir);
   mkdirSync(outDir, { recursive: true });
   const cardRows = loadCardRows();
   const catalogByLeader = buildLeaderCatalog();
-  const replayDirs = findReplayDirs(inDir);
+  const replayDirs = findReplayDirs(inDir, sincePrefix);
 
   const decklistMap = new Map<string, HarvestedDecklist>();
   const midgameLines: string[] = [];
@@ -1039,9 +1062,7 @@ function runHarvester(
       // Output 1: Deduplicated player decklists.
       for (const s of harvestSeats) {
         const sortedCounts = Object.fromEntries(
-          Object.entries(finalCounts[s]).sort(([a], [b]) =>
-            a.localeCompare(b),
-          ),
+          Object.entries(finalCounts[s]).sort(([a], [b]) => a.localeCompare(b)),
         );
         const knownTotal = Object.values(sortedCounts).reduce(
           (a, b) => a + b,
@@ -1082,18 +1103,17 @@ function runHarvester(
         }
       }
       for (const [t, vals] of decisionValuesByTurn) {
-        turnMeanValue.set(
-          t,
-          vals.reduce((a, b) => a + b, 0) / vals.length,
-        );
+        turnMeanValue.set(t, vals.reduce((a, b) => a + b, 0) / vals.length);
       }
 
       // Precompute opponent turn summaries for both perspectives.
-      const oppSummariesBySeat: Record<OplaySeat, Map<number, OppTurnSummary>> =
-        {
-          0: summarizeOppTurns(frames, 0, winner, knownCodes, cardRows),
-          1: summarizeOppTurns(frames, 1, winner, knownCodes, cardRows),
-        };
+      const oppSummariesBySeat: Record<
+        OplaySeat,
+        Map<number, OppTurnSummary>
+      > = {
+        0: summarizeOppTurns(frames, 0, winner, knownCodes, cardRows),
+        1: summarizeOppTurns(frames, 1, winner, knownCodes, cardRows),
+      };
 
       const gameCrc =
         crc32(Buffer.from(`oplaytcg-replay-${matchId || file}`)) & 0x7fffffff;
@@ -1146,7 +1166,10 @@ function runHarvester(
               if (built) {
                 const imported = importPosition(built.snapshot);
                 assertGameStateInvariants(imported.state);
-                const obs = observe(imported.state, imported.state.activePlayer);
+                const obs = observe(
+                  imported.state,
+                  imported.state.activePlayer,
+                );
                 if (obs.legalActions.length >= 2) {
                   capturedMidgameTurns.add(turn);
                   const vNow = turnMeanValue.get(turn);
@@ -1469,19 +1492,21 @@ function runHarvester(
 
 // CLI entrypoint (skip when imported by tests).
 const isMain =
-  process.argv[1] &&
-  resolve(process.argv[1]) === resolve(import.meta.filename);
+  process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename);
 if (isMain) {
   let inDir = DEFAULT_IN;
   let outDir = DEFAULT_OUT;
   let skipPack = false;
   let seatsMode: SeatsMode = "auto";
+  let sincePrefix: string | undefined;
   for (let i = 2; i < process.argv.length; i++) {
     const arg = process.argv[i];
     if (arg === "--in" && process.argv[i + 1]) {
       inDir = process.argv[++i]!;
     } else if (arg === "--out" && process.argv[i + 1]) {
       outDir = process.argv[++i]!;
+    } else if (arg === "--since" && process.argv[i + 1]) {
+      sincePrefix = process.argv[++i]!;
     } else if (arg === "--seats" && process.argv[i + 1]) {
       const val = process.argv[++i];
       if (val === "auto" || val === "both" || val === "opponent") {
@@ -1491,5 +1516,5 @@ if (isMain) {
       skipPack = true;
     }
   }
-  runHarvester(inDir, outDir, skipPack, seatsMode);
+  runHarvester(inDir, outDir, skipPack, seatsMode, sincePrefix);
 }

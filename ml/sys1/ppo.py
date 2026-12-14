@@ -985,8 +985,8 @@ def outcome(result: dict, seat: str) -> float:
     return -1.0 if capped == seat else 1.0
 
 
-def gae(records: list[dict], lam: float) -> tuple[np.ndarray, np.ndarray]:
-    """GAE with no discount over each game's scorer decisions, in play order."""
+def gae(records: list[dict], lam: float, gamma: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
+    """GAE over each game's scorer decisions, in play order."""
     games: dict[int, list[int]] = {}
     for index, record in enumerate(records):
         games.setdefault(record["traj"], []).append(index)
@@ -994,8 +994,8 @@ def gae(records: list[dict], lam: float) -> tuple[np.ndarray, np.ndarray]:
     for members in games.values():
         running, next_value = 0.0, 0.0
         for i in reversed(members):
-            delta = records[i]["reward"] + next_value - records[i]["value"]
-            running = delta + lam * running
+            delta = records[i]["reward"] + gamma * next_value - records[i]["value"]
+            running = delta + gamma * lam * running
             adv[i] = running
             next_value = records[i]["value"]
     values = np.array([r["value"] for r in records], dtype=np.float32)
