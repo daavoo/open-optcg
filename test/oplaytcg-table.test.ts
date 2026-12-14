@@ -1280,16 +1280,16 @@ describe("a match followed frame by frame", () => {
     };
     const effectTab = tableSnapshot(effectDuringBattle, m)!;
     expect(effectTab.snapshot.step.kind).toBe("effect");
-    expect(effectTab.snapshot.players.p1.leader.power).toBe(7000);
+    expect(effectTab.snapshot.players.p1.leader.power).toBe(5000);
     const { state: imported } = importPosition(effectTab.snapshot);
     expect(
       imported.players.p1.leaderPowerModifiers.reduce(
         (s, x) => s + x.amount,
         5000,
       ),
-    ).toBe(7000);
+    ).toBe(5000);
     expect(imported.phase).toBe("block");
-    expect(imported.activeAttack).not.toBeNull();
+    expect(imported.activeAttack?.counterPower).toBe(2000);
   });
 
   it.skipIf(!existsSync(modelPath))(
@@ -1719,5 +1719,87 @@ describe("a match followed frame by frame", () => {
         }
       }
     }
+  });
+
+  it("splits defender thisBattle counter buffs on opponent-turn mid-battle effect steps and keeps OP16-055 at 6000", () => {
+    const base = mainState({
+      turnPlayer: 1,
+      turnNumber: 8,
+      battle: {
+        attackerInstanceId: "p1-leader",
+        targetInstanceId: "p0-leader",
+        step: "block",
+      },
+      pendingReactionChoice: {
+        player: 0,
+        sourceInstanceId: "p0-c3",
+      },
+    });
+    base.view.instances["p0-leader"]!.powerModifiers = [
+      {
+        amount: 3000,
+        duration: "thisBattle",
+        sourceInstanceId: "p0-c3",
+      },
+    ];
+    base.offers = {
+      facts: {
+        "p0-leader": { p: 8000 },
+        "p1-leader": { p: 5000 },
+      },
+    };
+    const midBattleEffect = tableSnapshot(base, match())!;
+    const importedEffect = importPosition(midBattleEffect.snapshot);
+    expect(importedEffect.state.activeAttack?.counterPower).toBe(3000);
+    expect(
+      importedEffect.state.players.p1.leaderPowerModifiers.reduce(
+        (sum, mod) => sum + mod.amount,
+        0,
+      ),
+    ).toBe(0);
+
+    const mr2State = mainState({
+      turnPlayer: 1,
+      turnNumber: 6,
+      battle: {
+        attackerInstanceId: "p1-c10",
+        targetInstanceId: "p0-c3",
+        step: "counter",
+      },
+    });
+    mr2State.view.instances["p0-c3"]!.orientation = "rested";
+    mr2State.view.instances["p1-c10"] = instance(
+      "p1-c10",
+      "OP16-055",
+      "character",
+      {
+        orientation: "rested",
+        attachedDon: ["p1-don0"],
+        enteredTurn: 2,
+        powerModifiers: [
+          {
+            amount: 5000,
+            duration: "thisTurn",
+            baseOverride: true,
+            sourceInstanceId: "p1-c10",
+          },
+        ],
+      },
+    );
+    mr2State.offers = {
+      facts: {
+        "p0-leader": { p: 5000 },
+        "p0-c3": { p: 6000, c: 4 },
+        "p1-leader": { p: 5000 },
+        "p1-c10": { p: 6000, c: 2 },
+      },
+    };
+    const mr2Snap = tableSnapshot(mr2State, match())!;
+    const importedMr2 = importPosition(mr2Snap.snapshot);
+    const mr2Board = importedMr2.state.players.p2.board.find(
+      (c) => c.cardNumber === "OP16-055",
+    );
+    expect(mr2Board).toBeDefined();
+    expect(importedMr2.state.activeAttack?.battleAttackBonus).toBe(0);
   });
 });

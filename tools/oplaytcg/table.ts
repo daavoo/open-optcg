@@ -884,7 +884,10 @@ export function tableSnapshot(
   const splitCounterPower =
     kind.kind === "block" ||
     kind.kind === "counter" ||
-    (kind.kind === "trigger" && Boolean(kind.battle));
+    (kind.kind === "trigger" && Boolean(kind.card) && Boolean(kind.battle)) ||
+    (kind.kind === "effect" &&
+      Boolean(kind.battle) &&
+      view.turnPlayer !== match.seat);
   return {
     decision,
     snapshot: {

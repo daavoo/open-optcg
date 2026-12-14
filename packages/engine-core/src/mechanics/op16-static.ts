@@ -173,29 +173,27 @@ export const op16StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     implementsClause: "[When Attacking]",
     power: {
-      kind: "add",
+      kind: "set-base",
       value: (context) =>
         context.state.activeAttack?.attackerInstanceId ===
         context.card.instanceId
-          ? opposingLeaderPower(context) -
-            (context.db.require(context.card.cardNumber).power ?? 0)
-          : 0,
+          ? opposingLeaderPower(context)
+          : undefined,
     },
   },
-  // OP16-055 Bon Kurei: while attacking, becomes the opponent Leader's power.
+  // OP16-055 Bon Kurei: while attacking, base power becomes the opponent Leader's power.
   {
     cardNumber: "OP16-055",
     scope: "self",
     implementsClause: "[When Attacking]",
     power: {
-      kind: "add",
+      kind: "set-base",
       value: (context) =>
         attachedDon(context) >= 1 &&
         context.state.activeAttack?.attackerInstanceId ===
           context.card.instanceId
-          ? opposingLeaderPower(context) -
-            (context.db.require(context.card.cardNumber).power ?? 0)
-          : 0,
+          ? opposingLeaderPower(context)
+          : undefined,
     },
   },
 ];

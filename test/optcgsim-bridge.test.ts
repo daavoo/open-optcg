@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  battleAttackPower,
   currentPower,
   getLegalActions,
   observe,
@@ -653,6 +654,50 @@ describe.skipIf(!existsSync(modelPath))("OPTCGSim bridge decision", () => {
         expect(delegatedDec.summary).not.toContain("guessed");
         expect(delegatedDec.summary).not.toContain("evaluated target");
       }
+    }
+  });
+
+  it("does not double-count OP16-055's attacking base-power copy during block or counter import", () => {
+    for (const withOverride of [false, true]) {
+      const base = luffyMain();
+      base.turn = 6;
+      base.turnPlayer = "p2";
+      base.seat = "p1";
+      base.players.p1.characters = [
+        {
+          id: "p1-stussy",
+          cardNumber: "OP17-054",
+          rested: true,
+          don: 0,
+          power: 5000,
+        },
+      ];
+      base.players.p2.characters = [
+        {
+          id: "p2-mr2",
+          cardNumber: "OP16-055",
+          rested: true,
+          don: 1,
+          power: 6000,
+          ...(withOverride
+            ? { basePowerOverrides: [{ value: 5000, expiresAtTurn: 6 }] }
+            : {}),
+        },
+      ];
+      const snap: TableSnapshot = {
+        ...base,
+        step: {
+          kind: "counter",
+          attacker: "p2-mr2",
+          target: "p1-stussy",
+          attackPower: 6000,
+        },
+      };
+      const { state } = importPosition(snap);
+      const obs = observe(state, "p1");
+      const mr2 = obs.opponent.board.find((c) => c.cardNumber === "OP16-055");
+      expect(mr2?.currentPower).toBe(6000);
+      expect(battleAttackPower(state)).toBe(6000);
     }
   });
 });

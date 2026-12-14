@@ -360,6 +360,35 @@ describe("OP16 Impel Down tempo", () => {
     },
   );
 
+  it("OP16-055 rewrites base power as a set-base layer rather than an additive buff", () => {
+    // When EB05-046 Yamato raises EB04-001 Bonney (at 1 Life: +2000 static) to
+    // 7000 base / 9000 current power mid-battle, OP16-055's base power becomes
+    // 9000 (10000 with 1 DON!!), satisfying Yamato's 8000-base-power [Blocker]
+    // condition in time for Block.
+    const game = table("op16-055-set-base")
+      .withLeader("p2", "EB04-001")
+      .withLife("p2", 1)
+      .withBoard("p1", [character("bentham", "OP16-055", { playedTurn: 1 })])
+      .withGivenDon("p1", "bentham", 1)
+      .withBoard("p2", [character("yamato", "EB05-046", { playedTurn: 1 })])
+      .withHand("p2", [instance("fodder", "ST31-003")])
+      .withTrash("p2", copies(10, "ST31-003", "trashed"))
+      .build();
+
+    expect(hasKeyword(game.state, "p2", "yamato", "Blocker")).toBe(false);
+
+    game.play({
+      type: "attack",
+      attackerInstanceId: "bentham",
+      targetInstanceId: "p2-leader",
+    });
+    game.play({ type: "resolve-effect", optionId: "apply" });
+    game.play({ type: "resolve-effect", optionId: "fodder" });
+
+    expect(battleAttackPower(game.state)).toBe(10000);
+    expect(hasKeyword(game.state, "p2", "yamato", "Blocker")).toBe(true);
+  });
+
   it("OP16-037 rests only under an Impel Down Leader", () => {
     const off = table("op16-037-off")
       .withHand("p1", [instance("galdino", "OP16-037")])

@@ -334,19 +334,12 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
     );
     if (placedTrigger) triggerCard = placedTrigger;
   }
-  // Power and cost last: a [Your Turn] or Leader-wide static reads the whole table.
-  for (const player of SEATS) {
-    carryCost(state, player, snapshot.players[player], simIds);
-    carryPower(state, player, snapshot.players[player], simIds);
-    carryActivations(state, player, snapshot.players[player], simIds);
-    carryTurnHistory(state, player, snapshot.players[player]);
-  }
-
   state.pendingEffect = null;
   state.pendingTrigger = null;
   state.activeAttack = null;
   state.turnPlayerId = snapshot.turnPlayer;
   const step = snapshot.step;
+  let activeBattleSpec: SimBattle | undefined;
   const setBattle = (battle: SimBattle): void => {
     const engineId = (simId: string): string => {
       for (const [id, sim] of simIds) if (sim === simId) return id;
@@ -354,13 +347,13 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
     };
     const attacker = engineId(battle.attacker);
     const attackerPlayer = snapshot.turnPlayer;
+    activeBattleSpec = battle;
     state.activeAttack = {
       attackerPlayerId: attackerPlayer,
       defenderPlayerId: other(attackerPlayer),
       attackerInstanceId: attacker,
       targetInstanceId: engineId(battle.target),
-      battleAttackBonus:
-        battle.attackPower - currentPower(state, attackerPlayer, attacker),
+      battleAttackBonus: 0,
       counterPower: battle.counterPower ?? 0,
     };
   };
@@ -409,6 +402,29 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
     state.phase = step.kind;
     state.activePlayer = other(snapshot.turnPlayer);
     setBattle(step);
+  }
+
+  // Turn history, activations and cost run before power, and power runs after
+  // `turnPlayerId` and `activeAttack` are live (defender seat first): static
+  // layers that read turn flags, effective cost, or the active battle /
+  // opposing Leader (such as OP16-036 and OP16-055) then contribute before
+  // `carryPower` reconciles any remaining delta.
+  for (const player of SEATS) {
+    carryTurnHistory(state, player, snapshot.players[player]);
+    carryActivations(state, player, snapshot.players[player], simIds);
+    carryCost(state, player, snapshot.players[player], simIds);
+  }
+  for (const player of [other(snapshot.turnPlayer), snapshot.turnPlayer]) {
+    carryPower(state, player, snapshot.players[player], simIds);
+  }
+  if (state.activeAttack && activeBattleSpec) {
+    state.activeAttack.battleAttackBonus =
+      activeBattleSpec.attackPower -
+      currentPower(
+        state,
+        state.activeAttack.attackerPlayerId,
+        state.activeAttack.attackerInstanceId,
+      );
   }
 
   // Partial DON!!: a Leader with a smaller DON!! deck, or a sim that counts
