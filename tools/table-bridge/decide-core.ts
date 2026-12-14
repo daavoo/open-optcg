@@ -28,7 +28,10 @@ import {
   type CompactPack,
 } from "@one-piece-sim/agents/scorer";
 import type { ModelLocation } from "./model-types.js";
-import { chooseWithCliffLookahead, isCliffDecision } from "./cliff-lookahead.js";
+import {
+  chooseWithCliffLookahead,
+  isCliffDecision,
+} from "./cliff-lookahead.js";
 import { engineCardNumber, importPosition } from "./position.js";
 import type { SimMove, SimStep, TableSnapshot } from "./snapshot.js";
 
@@ -1207,15 +1210,26 @@ export class DeciderCore {
         }
       }
 
-      // Mark other defender sources as already offered so the engine opens the
-      // exact `[On Your Opponent's Attack]` card OPlayTCG is asking about.
+      // Mark other defender sources as already offered (and ensure `sourceId`
+      // itself is unspent even if the table already emitted `EFFECT_ACTIVATED`
+      // before asking for its target) so the engine opens the exact reaction
+      // card OPlayTCG is asking about without an `order-reactions` collision.
+      state.oncePerTurn = state.oncePerTurn.filter(
+        (key) =>
+          key !==
+            `${state.turn}:${defenderPlayer}:${sourceId}:on-opponent-attack` &&
+          key !== `${state.turn}:${defenderPlayer}:${sourceId}:leader-watcher`,
+      );
+      const defenderStage = state.players[defenderPlayer].stage;
       for (const candidate of [
         `${defenderPlayer}-leader`,
         ...state.players[defenderPlayer].board.map((c) => c.instanceId),
+        ...(defenderStage ? [defenderStage.instanceId] : []),
       ]) {
         if (candidate !== sourceId) {
           state.oncePerTurn.push(
             `${state.turn}:${defenderPlayer}:${candidate}:on-opponent-attack`,
+            `${state.turn}:${defenderPlayer}:${candidate}:leader-watcher`,
           );
         }
       }
@@ -2022,6 +2036,10 @@ export class DeciderCore {
           (v.kind === "cost" && (v.amount ?? 0) < 0),
       );
       const isRestOnly = step.verbs.every((v) => v.kind === "rest");
+      const isMidBattlePowerDebuff =
+        Boolean(step.battle) &&
+        snapshot.turnPlayer !== snapshot.seat &&
+        step.verbs.every((v) => v.kind === "power" && (v.amount ?? 0) < 0);
       const isRestedDonGift = step.verbs.every((v) => v.kind === "giveDon");
       const oppSide = snapshot.players[seat === "p1" ? "p2" : "p1"];
       const oppIds = new Set<string>([
@@ -2032,6 +2050,8 @@ export class DeciderCore {
       const isAlreadyRested = (id: string): boolean =>
         (oppSide.leader.id === id && oppSide.leader.rested) ||
         oppSide.characters.some((c) => c.id === id && c.rested);
+      const isLiveBattleThreat = (id: string): boolean =>
+        id === step.battle?.attacker || !isAlreadyRested(id);
       const chosen: string[] = [];
       let current = structuredClone(state);
       for (let pickIdx = 0; pickIdx < targetMax; pickIdx++) {
@@ -2043,7 +2063,10 @@ export class DeciderCore {
         const oppPool =
           isRestOnly && rawOppPool.some((id) => !isAlreadyRested(id))
             ? rawOppPool.filter((id) => !isAlreadyRested(id))
-            : rawOppPool;
+            : isMidBattlePowerDebuff &&
+                rawOppPool.some((id) => isLiveBattleThreat(id))
+              ? rawOppPool.filter((id) => isLiveBattleThreat(id))
+              : rawOppPool;
         const ownPool = isRestedDonGift
           ? rawPool.filter((id) => !oppIds.has(id))
           : [];

@@ -390,10 +390,21 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
     step.kind === "trigger"
   ) {
     // An effect step is answered from the engine's own replay of the move
-    // that started it or from value evaluation (`decide.ts`); when a Trigger's
-    // card is unknown, the position remains the main phase.
-    state.phase = "main";
-    state.activePlayer = snapshot.turnPlayer;
+    // that started it or from value evaluation (`decide.ts`); when an effect
+    // resolves mid-battle on the opponent's turn, preserve `activeAttack` so
+    // value evaluation sees which attacker and target are fighting.
+    if (
+      step.kind === "effect" &&
+      step.battle &&
+      snapshot.turnPlayer !== snapshot.seat
+    ) {
+      setBattle(step.battle);
+      state.phase = "block";
+      state.activePlayer = snapshot.seat;
+    } else {
+      state.phase = "main";
+      state.activePlayer = snapshot.turnPlayer;
+    }
   } else {
     state.phase = step.kind;
     state.activePlayer = other(snapshot.turnPlayer);
@@ -659,6 +670,8 @@ function carryActivations(
     if (!instanceId) continue;
     state.oncePerTurn.push(
       `${state.turn}:${player}:${instanceId}:activate-main`,
+      `${state.turn}:${player}:${instanceId}:on-opponent-attack`,
+      `${state.turn}:${player}:${instanceId}:leader-watcher`,
     );
     if (card === side.leader && side.leader.cardNumber === "OP15-058") {
       state.oncePerTurn.push(`${state.turn}:${player}:enel-leader`);

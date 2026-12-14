@@ -1243,7 +1243,11 @@ describe("a match followed frame by frame", () => {
           "p0-leader": {
             ...base.view.instances["p0-leader"]!,
             powerModifiers: [
-              { amount: 2000, duration: "thisBattle", sourceInstanceId: "p0-c1" },
+              {
+                amount: 2000,
+                duration: "thisBattle",
+                sourceInstanceId: "p0-c1",
+              },
             ],
           },
         },
@@ -1278,8 +1282,203 @@ describe("a match followed frame by frame", () => {
     expect(effectTab.snapshot.step.kind).toBe("effect");
     expect(effectTab.snapshot.players.p1.leader.power).toBe(7000);
     const { state: imported } = importPosition(effectTab.snapshot);
-    expect(imported.players.p1.leaderPowerModifiers.reduce((s, x) => s + x.amount, 5000)).toBe(7000);
+    expect(
+      imported.players.p1.leaderPowerModifiers.reduce(
+        (s, x) => s + x.amount,
+        5000,
+      ),
+    ).toBe(7000);
+    expect(imported.phase).toBe("block");
+    expect(imported.activeAttack).not.toBeNull();
   });
+
+  it.skipIf(!existsSync(modelPath))(
+    "reconstructs OP17-048 Shiki's [On Your Opponent's Attack] target step onto the active attacker even alongside OP17-040 Newgate",
+    async () => {
+      const xebecDeck = "(Blue) Rocks.D.Xebec - Official Feature Deck";
+      const m: OplayMatch = {
+        seat: 0,
+        ticket: {
+          ...ticket(),
+          human: {
+            userId: "u",
+            leader: "OP17-039",
+            deck: list(xebecDeck),
+            cards: [],
+          },
+        },
+        cards: new Map(),
+      };
+      const base = mainState({ turnPlayer: 1, turnNumber: 12 });
+      const costFrame: OplayState = {
+        ...base,
+        view: {
+          ...base.view,
+          turnPlayer: 1,
+          turnNumber: 12,
+          battle: {
+            attackerInstanceId: "p1-c10",
+            targetInstanceId: "p0-leader",
+            step: "block",
+          },
+          pendingActivationCost: {
+            player: 0,
+            sourceInstanceId: "p0-c3",
+            code: "OP17-048",
+            abilityIndex: 1,
+            trigger: "OnOpponentAttack",
+            trashFromHand: 1,
+          },
+          players: {
+            ...base.view.players,
+            0: {
+              ...base.view.players[0],
+              life: [],
+              hand: ["p0-c1", "p0-c2"],
+              characters: ["p0-c3", "p0-c4"],
+            },
+            1: {
+              ...base.view.players[1],
+              characters: ["p1-c10", "p1-c11"],
+            },
+          },
+          instances: {
+            ...base.view.instances,
+            "p0-leader": {
+              ...base.view.instances["p0-leader"]!,
+              code: "OP17-039",
+              orientation: "rested",
+            },
+            "p1-leader": {
+              ...base.view.instances["p1-leader"]!,
+              code: "OP18-060",
+            },
+            "p0-c1": {
+              ...base.view.instances["p0-c1"]!,
+              code: "OP17-048",
+              zone: "hand",
+            },
+            "p0-c2": {
+              ...base.view.instances["p0-c2"]!,
+              code: "OP17-058",
+              zone: "hand",
+            },
+            "p0-c3": {
+              ...base.view.instances["p0-c3"]!,
+              code: "OP17-048",
+              zone: "character",
+              orientation: "rested",
+              enteredTurn: 9,
+            },
+            "p0-c4": {
+              ...base.view.instances["p0-c3"]!,
+              instanceId: "p0-c4",
+              code: "OP17-040",
+              zone: "character",
+              orientation: "rested",
+              enteredTurn: 7,
+            },
+            "p1-c10": {
+              ...base.view.instances["p1-c10"]!,
+              code: "OP18-119",
+              zone: "character",
+              orientation: "rested",
+              attachedDon: [],
+              enteredTurn: 12,
+              grantedKeywords: ["Rush"],
+            },
+            "p1-c11": {
+              ...base.view.instances["p1-c10"]!,
+              instanceId: "p1-c11",
+              code: "OP18-088",
+              zone: "character",
+              orientation: "rested",
+              attachedDon: [],
+              enteredTurn: 10,
+            },
+          },
+        },
+        offers: {
+          facts: {
+            "p0-leader": { p: 5000 },
+            "p0-c3": { p: 9000, c: 7 },
+            "p0-c4": { p: 8000, c: 6 },
+            "p1-c10": { p: 7000, c: 7, kw: ["Rush"] },
+            "p1-c11": { p: 6000, c: 6 },
+          },
+        },
+      };
+
+      const decider = new Decider(modelPath);
+      const costDec = await decider.decide(
+        tableSnapshot(costFrame, m)!.snapshot,
+      );
+      expect(costDec.move).toEqual({ kind: "choose", cards: ["p0-c1"] });
+
+      const paidId = "p0-c1";
+      const targetFrame: OplayState = {
+        ...costFrame,
+        seq: costFrame.seq + 1,
+        events: [
+          { type: "CARD_TRASHED", player: 0, instanceId: paidId },
+          {
+            type: "EFFECT_ACTIVATED",
+            instanceId: "p0-c3",
+            code: "OP17-048",
+            trigger: "OnOpponentAttack",
+          },
+        ],
+        view: {
+          ...costFrame.view,
+          pendingActivationCost: null,
+          pendingEffect: {
+            player: 0,
+            sourceInstanceId: "p0-c3",
+            code: "OP17-048",
+            abilityIndex: 1,
+            legalTargets: ["p1-c11", "p1-c10"],
+            min: 0,
+            max: 1,
+          },
+          players: {
+            ...costFrame.view.players,
+            0: {
+              ...costFrame.view.players[0],
+              hand: ["p0-c2"],
+              trash: [paidId],
+            },
+          },
+          instances: {
+            ...costFrame.view.instances,
+            [paidId]: {
+              ...costFrame.view.instances[paidId]!,
+              zone: "trash",
+            },
+          },
+        },
+        offers: {
+          ...costFrame.offers,
+          decision: {
+            effect: {
+              offered: ["p1-c11", "p1-c10"],
+              verbs: [{ k: "power", n: -3000 }],
+            },
+          },
+        },
+      };
+
+      const targetSnap = tableSnapshot(targetFrame, m)!.snapshot;
+      const targetDec = await decider.decide(targetSnap);
+      expect(targetDec.summary.startsWith("evaluated target:")).toBe(false);
+      expect(targetDec.summary.startsWith("guessed")).toBe(false);
+      expect(targetDec.move).toEqual({ kind: "choose", cards: ["p1-c10"] });
+
+      // Even a cold decider without prior `#inEffect` memory sees the active
+      // battle in `importPosition` and debuffs the live attacker (`p1-c10`).
+      const coldDec = await new Decider(modelPath).decide(targetSnap);
+      expect(coldDec.move).toEqual({ kind: "choose", cards: ["p1-c10"] });
+    },
+  );
 
   it("never emits a silent zero/false/none decline intent when answering any of the 41 PendingKinds positively", () => {
     const base = mainState({ turnPlayer: 0 });
@@ -1355,7 +1554,10 @@ describe("a match followed frame by frame", () => {
       pendingModalChoice: {
         value: {
           player: 0,
-          options: [{ text: "A", available: true }, { text: "B", available: true }],
+          options: [
+            { text: "A", available: true },
+            { text: "B", available: true },
+          ],
         },
         move: { kind: "choose", cards: [], modeIndex: 1 },
       },
@@ -1498,7 +1700,9 @@ describe("a match followed frame by frame", () => {
       expect(out.activate, `${pending} emitted activate=false`).not.toBe(false);
       expect(out.pay, `${pending} emitted pay=false`).not.toBe(false);
       expect(out.use, `${pending} emitted use=false`).not.toBe(false);
-      expect(out.returnDon, `${pending} emitted returnDon=false`).not.toBe(false);
+      expect(out.returnDon, `${pending} emitted returnDon=false`).not.toBe(
+        false,
+      );
       expect(out.choice, `${pending} emitted choice=none`).not.toBe("none");
       expect(out.pile, `${pending} emitted pile=none`).not.toBe("none");
       for (const arrKey of [
