@@ -43,10 +43,10 @@ export const COMPACT_FEATURES = {
   lifeOrder: featureSelected("life-order"),
   replacements: featureSelected("replacements"),
 } as const;
-/** Version 8. The experiment arms above stay off unless selected, and append
-    their columns after version 8's, so they no longer have a version of their
+/** Version 9. The experiment arms above stay off unless selected, and append
+    their columns after version 9's, so they no longer have a version of their
     own: a checkpoint records the widths it was trained on. */
-export const COMPACT_VERSION = 8;
+export const COMPACT_VERSION = 9;
 
 export const ZONES = [
   "my-leader",
@@ -179,6 +179,9 @@ export const CARD_REST_LOCK_COLUMN =
   CARD_PRINTED_COLUMN + 3 + CATEGORIES.length;
 export const CARD_REFRESH_LOCK_COLUMN = CARD_REST_LOCK_COLUMN + 1;
 export const V8_CARD_NUMBERS = CARD_REFRESH_LOCK_COLUMN + 1;
+/** Version 9: 1 when the card's printed rules include an `[On K.O.]` clause. */
+export const CARD_ON_KO_COLUMN = V8_CARD_NUMBERS;
+export const V9_CARD_NUMBERS = CARD_ON_KO_COLUMN + 1;
 /** Columns of a board token that version 8 fills on every Character and that
     earlier versions filled only on a summoning-sick one: the attack lock,
     effects negated and the cost change. `inPlay` read them only when the
@@ -187,11 +190,11 @@ export const V8_CARD_NUMBERS = CARD_REFRESH_LOCK_COLUMN + 1;
 export const BOARD_FIELD_COLUMNS: readonly number[] = [5, 6, 7];
 export const SICK_COLUMN = 4;
 
-/** Experiment arms: each env-selected input is appended after the version-8
+/** Experiment arms: each env-selected input is appended after the version-9
     row, and off by default. Older packs drop these columns. */
-export const CARD_LIFE_ORDER_COLUMN = V8_CARD_NUMBERS;
+export const CARD_LIFE_ORDER_COLUMN = V9_CARD_NUMBERS;
 export const CARD_NUMBERS =
-  V8_CARD_NUMBERS + Number(COMPACT_FEATURES.lifeOrder);
+  V9_CARD_NUMBERS + Number(COMPACT_FEATURES.lifeOrder);
 /** The card number columns a Stage fills from version 5: rested, dormant. */
 export const STAGE_COLUMNS: readonly number[] = [3, 9];
 /** The option number that is a card row (a searched card's), not a quantity. */
@@ -216,17 +219,22 @@ export const V4_OPTION_NUMBERS = OPTION_PAYOFF_COLUMN + PAYOFF_KINDS.length;
     points at that card's token instead (`modeParts`). */
 export const OPTION_MODE_COLUMN = V4_OPTION_NUMBERS;
 const MODE_BITS = 8;
+export const V8_OPTION_NUMBERS = OPTION_MODE_COLUMN + MODE_BITS;
+/** Version 9: +1 on `resolve-trigger` activate/target offers, -1 on `skip` (add Life to hand). */
+export const OPTION_TRIGGER_COLUMN = V8_OPTION_NUMBERS;
+export const V9_OPTION_NUMBERS = OPTION_TRIGGER_COLUMN + 1;
 /** Width of an option row after [type, kind, ptr1, ptr2, row]. */
-export const OPTION_NUMBERS = OPTION_MODE_COLUMN + MODE_BITS;
+export const OPTION_NUMBERS = V9_OPTION_NUMBERS;
 /** The global numbers a version-1 or -2 model was trained on: the first 31.
     Version 3 appends Leader numbers, so dropping them is the older decision. */
 export const V2_GLOBAL_NUMBERS = 26 + PHASES.length;
 /** The global numbers a version-3 or -4 model was trained on: the first 35.
     Version 5 appends the time limit and per-side state flags. */
 export const V4_GLOBAL_NUMBERS = 30 + PHASES.length;
+export const V8_GLOBAL_NUMBERS = V4_GLOBAL_NUMBERS + 10;
+export const V9_GLOBAL_NUMBERS = V8_GLOBAL_NUMBERS + 2;
 export const GLOBAL_NUMBERS =
-  V4_GLOBAL_NUMBERS +
-  10 +
+  V9_GLOBAL_NUMBERS +
   (COMPACT_FEATURES.nextDon ? 2 : 0) +
   (COMPACT_FEATURES.replacements ? 2 : 0);
 
@@ -338,6 +346,7 @@ function inPlay(
     ...new Array<number>(CARD_REST_LOCK_COLUMN - CARD_PRINTED_COLUMN).fill(0),
     lockRemaining(board?.cannotRestUntilTurn, turn),
     lockRemaining(board?.cannotRefreshUntilTurn, turn),
+    0,
     ...(COMPACT_FEATURES.lifeOrder ? [0] : []),
   ];
 }
@@ -466,6 +475,19 @@ function printed(number: string): number[] {
     printedCache.set(number, row);
   }
   return row;
+}
+
+const onKoCache = new Map<string, number>();
+/** Version 9's `[On K.O.]` clause flag for a card number. */
+function hasOnKo(number: string): number {
+  let flag = onKoCache.get(number);
+  if (flag === undefined) {
+    flag = cardRegistry.get(number)?.rules.clauses.includes("[On K.O.]")
+      ? 1
+      : 0;
+    onKoCache.set(number, flag);
+  }
+  return flag;
 }
 
 /**
@@ -688,6 +710,7 @@ export function compactDecision(
       CARD_REST_LOCK_COLUMN - CARD_PRINTED_COLUMN,
       ...printed(number),
     );
+    numbers[CARD_ON_KO_COLUMN] = hasOnKo(number);
     cards.push([row(number), ZONES.indexOf(zone), ...numbers]);
   };
   const turn = observation.turn;
@@ -856,6 +879,9 @@ export function compactDecision(
     ...timeLimit(observation),
     ...sideFlags(self),
     ...sideFlags(opponent),
+    // Version 9: nonlinear low-deck cliff indicators for deckout awareness.
+    1 / Math.max(1, self.deckCount),
+    1 / Math.max(1, opponent.deckCount),
     ...(COMPACT_FEATURES.nextDon
       ? [self.donRestedAtNextMain ?? 0, opponent.donRestedAtNextMain ?? 0]
       : []),
@@ -944,6 +970,7 @@ export function compactDecision(
       case "resolve-trigger":
         p2 = ptr(action.targetInstanceId);
         cardRow = row(action.sourceCardNumber);
+        n[OPTION_TRIGGER_COLUMN] = action.optionId === "skip" ? -1 : 1;
         n[15] = action.selectsNothing ? 1 : 0;
         n[16] = action.selfPowerForTheTurn ? 1 : 0;
         shared(action);

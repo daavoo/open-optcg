@@ -324,27 +324,45 @@ export class CompactModel {
           return row;
         }),
       };
-    if (this.#cardNumbers < CARD_NUMBERS) {
-      const width = CARD_INDEX + this.#cardNumbers;
+    const cardWidth = CARD_INDEX + this.#cardNumbers;
+    if (
+      this.#cardNumbers < CARD_NUMBERS ||
+      input.cards.some((row) => row.length !== cardWidth)
+    ) {
       const stage = this.#cardNumbers < V5_CARD_NUMBERS;
       input = {
         ...input,
-        cards: input.cards.map((row) =>
-          stage && STAGE_ZONES.includes(row[1]!)
-            ? row
-                .slice(0, width)
-                .map((v, i) => (STAGE_COLUMNS.includes(i - CARD_INDEX) ? 0 : v))
-            : row.slice(0, width),
-        ),
+        cards: input.cards.map((row) => {
+          const sized =
+            row.length >= cardWidth
+              ? row.slice(0, cardWidth)
+              : [...row, ...new Array<number>(cardWidth - row.length).fill(0)];
+          return stage && STAGE_ZONES.includes(row[1]!)
+            ? sized.map((v, i) => (STAGE_COLUMNS.includes(i - CARD_INDEX) ? 0 : v))
+            : sized;
+        }),
       };
     }
-    if (input.global.length > this.#globals)
-      input = { ...input, global: input.global.slice(0, this.#globals) };
-    const optionRow = OPTION_INDEX + this.#options;
-    if (input.options.some((row) => row.length > optionRow))
+    if (input.global.length !== this.#globals)
       input = {
         ...input,
-        options: input.options.map((row) => row.slice(0, optionRow)),
+        global:
+          input.global.length >= this.#globals
+            ? input.global.slice(0, this.#globals)
+            : [
+                ...input.global,
+                ...new Array<number>(this.#globals - input.global.length).fill(0),
+              ],
+      };
+    const optionRow = OPTION_INDEX + this.#options;
+    if (input.options.some((row) => row.length !== optionRow))
+      input = {
+        ...input,
+        options: input.options.map((row) =>
+          row.length >= optionRow
+            ? row.slice(0, optionRow)
+            : [...row, ...new Array<number>(optionRow - row.length).fill(0)],
+        ),
       };
     const zones = this.#zones;
     if (input.cards.some((row) => row[1]! >= zones))

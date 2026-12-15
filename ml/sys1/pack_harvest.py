@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 # Must match `ml/sys1/compact.py` (`CompactCorpus.from_records`).
-COMPACT_VERSION = 8
+COMPACT_VERSION = 9
 CARD_INDEX = 2  # [row, zone]
 OPTION_INDEX = 5  # [type, kind, ptr1, ptr2, row]
 OPTION_ROW_COLUMN = 22
@@ -38,7 +38,7 @@ def _read_jsonl(path: Path) -> list[dict]:
 
 
 def _compact_arrays(records: list[dict]) -> dict[str, np.ndarray]:
-    width = next((len(r["compact"]["cards"][0]) for r in records if len(r["compact"]["cards"])), CARD_INDEX + 37)
+    width = next((len(r["compact"]["cards"][0]) for r in records if len(r["compact"]["cards"])), CARD_INDEX + 38)
     cards = [np.asarray(r["compact"]["cards"], dtype=np.float32).reshape(-1, width) for r in records]
     options = [np.asarray(r["compact"]["options"], dtype=np.float32) for r in records]
     card_rows = np.concatenate(cards, axis=0)

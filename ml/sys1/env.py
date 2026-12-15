@@ -33,9 +33,9 @@ FAILED = ROOT / "checkpoints" / "failed-games.jsonl"
 # import MLX. The experiment suffix is selected in the parent and inherited by
 # every bridge worker.
 FEATURES = frozenset(filter(None, os.environ.get("SYS1_COMPACT_FEATURES", "").split(",")))
-GLOBAL_NUMBERS = 45 + 2 * sum(name in FEATURES for name in ("next-don", "replacements"))
-CARD_WIDTH = 2 + 37 + ("life-order" in FEATURES)
-OPTION_WIDTH = 5 + 55
+GLOBAL_NUMBERS = 47 + 2 * sum(name in FEATURES for name in ("next-don", "replacements"))
+CARD_WIDTH = 2 + 38 + ("life-order" in FEATURES)
+OPTION_WIDTH = 5 + 56
 
 
 def unpack(results: list[dict]) -> list[dict]:

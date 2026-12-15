@@ -1802,4 +1802,31 @@ describe("a match followed frame by frame", () => {
     expect(mr2Board).toBeDefined();
     expect(importedMr2.state.activeAttack?.battleAttackBonus).toBe(0);
   });
+
+  it("emits prompt 'play-room' with playRoomCard for pendingEffectPlayRoom", () => {
+    const playRoomState = mainState({
+      turnPlayer: 0,
+      turnNumber: 11,
+      pendingEffectPlayRoom: {
+        player: 0,
+        instanceId: "p0-c21",
+        rested: false,
+        effectSourceInstanceId: "p0-c3",
+      },
+    });
+    playRoomState.view.instances["p0-c21"] = instance(
+      "p0-c21",
+      "OP17-048",
+      "hand",
+    );
+    playRoomState.view.players["0"].hand.push("p0-c21");
+    const snap = tableSnapshot(playRoomState, match())!;
+    expect(snap.snapshot.step).toMatchObject({
+      kind: "effect",
+      prompt: "play-room",
+      source: "p0-c3",
+      candidates: playRoomState.view.players["0"].characters,
+      playRoomCard: { id: "p0-c21", cardNumber: "OP17-048" },
+    });
+  });
 });

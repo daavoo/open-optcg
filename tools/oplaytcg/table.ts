@@ -573,6 +573,13 @@ function promptForPending(
         optional: true,
       };
     }
+    case "pendingEffectPlayRoom":
+      return {
+        prompt: "play-room",
+        remaining: 1,
+        min: 1,
+        optional: false,
+      };
     case "pendingModalChoice":
       return { prompt: "mode", remaining: 1, min: 1, optional: false };
     case "pendingCostGuess":
@@ -779,6 +786,15 @@ function step(state: OplayState, decision: OplayDecision): SimStep | undefined {
             }
           : undefined;
 
+      const playRoomCard =
+        decision.pending === "pendingEffectPlayRoom" &&
+        typeof decision.value.instanceId === "string"
+          ? visible(view, decision.value.instanceId)
+          : undefined;
+      const playRoomRested =
+        decision.pending === "pendingEffectPlayRoom" &&
+        decision.value.rested === true;
+
       return {
         kind: "effect",
         source,
@@ -793,6 +809,8 @@ function step(state: OplayState, decision: OplayDecision): SimStep | undefined {
         ...(verbs && verbs.length > 0 ? { verbs } : {}),
         ...(modes ? { modes } : {}),
         ...(replacement ? { replacement } : {}),
+        ...(playRoomCard ? { playRoomCard } : {}),
+        ...(playRoomRested ? { playRoomRested: true } : {}),
       };
     }
     case "turn-order":

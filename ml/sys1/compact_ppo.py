@@ -52,7 +52,8 @@ from mlx.utils import tree_flatten, tree_map, tree_unflatten
 from .card_text_encoder import CardTextEncoder, DEFAULT_MAX_LEN, encode_card_facts, encode_card_table
 from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION, DATA, GLOBAL_NUMBERS, HIDDEN_INDICES, KINDS,
                       OPTION_NUMBERS, V2_ZONES, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
-                      check_version, collate, globals_of, kinds_of, load_card_vectors, load_widened, merge_lora, options_of, size_order, zones_of)
+                      check_version, collate, globals_of, kinds_of, known_cards, known_globals, known_options, known_zones, load_card_vectors,
+                      load_widened, merge_lora, options_of, size_order, zones_of)
 from .evaluate import catalog, deck_leaders, deck_variants, head_to_head, paired_difference, play_vs_rules, read_deck_list
 from .ppo import gae, outcome
 from . import timers
@@ -194,14 +195,13 @@ class Rivals:
 class LivePolicy(CompactPolicy):
     """`CompactPolicy` over a model being trained, rather than one loaded from disk."""
 
-    def __init__(self, model: CompactScorer, card_ids: mx.array | None = None):
+    def __init__(self, model: CompactScorer, card_ids: mx.array | None = None,
+                 zones: int = ZONES, globs: int = GLOBAL_NUMBERS, opts: int = OPTION_NUMBERS, card_nums: int = CARD_NUMBERS):
         self.model = model
-        # The run trains at the current encoding: an older start is widened
-        # to it before the first step, so the model reads every zone and number.
-        self.zones = ZONES
-        self.globs = GLOBAL_NUMBERS
-        self.opts = OPTION_NUMBERS
-        self.card_nums = CARD_NUMBERS
+        self.zones = zones
+        self.globs = globs
+        self.opts = opts
+        self.card_nums = card_nums
         self.render = None
         self.card_ids = card_ids
         self.refresh()
@@ -1275,14 +1275,17 @@ def main() -> None:
         raise SystemExit(f"{init} reads {zones_of(config)} zones; train from a compact version 2 or {COMPACT_VERSION} checkpoint")
     if (globals_of(config) < GLOBAL_NUMBERS or zones_of(config) < ZONES or options_of(config) < OPTION_NUMBERS
             or cards_of(config) < CARD_NUMBERS or kinds_of(config) < KINDS):
-        # An older start, widened to read the current version (`load_widened`).
-        # An adapter cannot be: it trains low-rank updates over a base that
-        # stays at its own version in the app and never reads what was added.
-        if config.get("lora") or args.lora:
-            raise SystemExit(f"{init} reads compact version {config.get('compact_version', 1)}; "
-                             f"an adapter needs a compact version {COMPACT_VERSION} base")
-        config = {**config, "compact_version": COMPACT_VERSION, "globals": GLOBAL_NUMBERS, "zones": ZONES,
-                  "options": OPTION_NUMBERS, "card_numbers": CARD_NUMBERS, "kinds": KINDS}
+        # Full-model runs widen input layers (`load_widened`) to the current
+        # encoding; LoRA adapters stay at their frozen base pack's widths and
+        # slice incoming rollout decisions to match.
+        if not (config.get("lora") or args.lora):
+            config = {**config, "compact_version": COMPACT_VERSION, "globals": GLOBAL_NUMBERS, "zones": ZONES,
+                      "options": OPTION_NUMBERS, "card_numbers": CARD_NUMBERS, "kinds": KINDS}
+    model_zones = zones_of(config)
+    model_globs = globals_of(config)
+    model_opts = options_of(config)
+    model_card_nums = cards_of(config)
+    model_kinds = kinds_of(config)
     if args.aux_hidden:
         config = {**config, "aux": AUX_DIM}
     use_text_encoder = bool(args.text_encoder or config.get("text_encoder"))
@@ -1323,9 +1326,14 @@ def main() -> None:
         config["layers"],
         config["heads"],
         compute=getattr(mx, args.compute),
+        zones=model_zones,
         aux=config.get("aux", 0),
+        globs=model_globs,
+        opts=model_opts,
+        card_nums=model_card_nums,
         text_encoder=text_encoder,
         facts_dim=config.get("card_facts_dim", 0),
+        kinds=model_kinds,
         card_vectors=card_vectors_np,
     )
     if facts_np is not None:
@@ -1386,7 +1394,7 @@ def main() -> None:
             # with the encoder frozen it would only train the probe head.
             print("frozen encoder: card-facts loss off", flush=True)
             args.card_facts_coef = 0.0
-    policy = LivePolicy(model, card_ids=card_ids_mx)
+    policy = LivePolicy(model, card_ids=card_ids_mx, zones=model_zones, globs=model_globs, opts=model_opts, card_nums=model_card_nums)
     optimizer = optim.AdamW(learning_rate=args.lr, weight_decay=0.0)
     if resume is not None:
         # Before `apply` is compiled below: it captures `optimizer.state` as it
@@ -1634,7 +1642,14 @@ def main() -> None:
         sys.setswitchinterval(0.0005)
     # (`compute`, an MLX dtype, does not deep-copy; it is shared as it is.)
     behaviour = (
-        LivePolicy(copy.deepcopy(model, {id(model.compute): model.compute}), card_ids=card_ids_mx)
+        LivePolicy(
+            copy.deepcopy(model, {id(model.compute): model.compute}),
+            card_ids=card_ids_mx,
+            zones=model_zones,
+            globs=model_globs,
+            opts=model_opts,
+            card_nums=model_card_nums,
+        )
         if args.overlap
         else None
     )
@@ -1700,7 +1715,12 @@ def main() -> None:
                             t = t.astype(np.float64)
                             r["probs"] = (t / t.sum()).astype(np.float32)
                     teacher_s = time.perf_counter() - t_teach0
-            corpus = CompactCorpus.from_records(records)
+            corpus_records = (
+                known_cards(known_options(known_globals(known_zones(records, model_zones), model_globs), model_opts), model_card_nums)
+                if (model_zones < ZONES or model_globs < GLOBAL_NUMBERS or model_opts < OPTION_NUMBERS or model_card_nums < CARD_NUMBERS)
+                else records
+            )
+            corpus = CompactCorpus.from_records(corpus_records)
             extras = {
                 "chosen": np.array([r["chosen"] for r in records], dtype=np.int32),
                 "old_logp": np.array([r["old_logp"] for r in records], dtype=np.float32),
