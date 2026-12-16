@@ -42,6 +42,10 @@ export const COMPACT_FEATURES = {
   nextDon: featureSelected("next-don"),
   lifeOrder: featureSelected("life-order"),
   replacements: featureSelected("replacements"),
+  // A control, not an arm: version 9's own inputs held at 0, so a checkpoint
+  // widened from version 8 stays exactly the version-8 model and its zero
+  // columns get no gradient. Never part of "all".
+  v8Inputs: requestedFeatures.split(",").includes("v8-inputs"),
 } as const;
 /** Version 9. The experiment arms above stay off unless selected, and append
     their columns after version 9's, so they no longer have a version of their
@@ -710,7 +714,9 @@ export function compactDecision(
       CARD_REST_LOCK_COLUMN - CARD_PRINTED_COLUMN,
       ...printed(number),
     );
-    numbers[CARD_ON_KO_COLUMN] = hasOnKo(number);
+    numbers[CARD_ON_KO_COLUMN] = COMPACT_FEATURES.v8Inputs
+      ? 0
+      : hasOnKo(number);
     cards.push([row(number), ZONES.indexOf(zone), ...numbers]);
   };
   const turn = observation.turn;
@@ -880,8 +886,8 @@ export function compactDecision(
     ...sideFlags(self),
     ...sideFlags(opponent),
     // Version 9: nonlinear low-deck cliff indicators for deckout awareness.
-    1 / Math.max(1, self.deckCount),
-    1 / Math.max(1, opponent.deckCount),
+    COMPACT_FEATURES.v8Inputs ? 0 : 1 / Math.max(1, self.deckCount),
+    COMPACT_FEATURES.v8Inputs ? 0 : 1 / Math.max(1, opponent.deckCount),
     ...(COMPACT_FEATURES.nextDon
       ? [self.donRestedAtNextMain ?? 0, opponent.donRestedAtNextMain ?? 0]
       : []),
@@ -970,7 +976,8 @@ export function compactDecision(
       case "resolve-trigger":
         p2 = ptr(action.targetInstanceId);
         cardRow = row(action.sourceCardNumber);
-        n[OPTION_TRIGGER_COLUMN] = action.optionId === "skip" ? -1 : 1;
+        if (!COMPACT_FEATURES.v8Inputs)
+          n[OPTION_TRIGGER_COLUMN] = action.optionId === "skip" ? -1 : 1;
         n[15] = action.selectsNothing ? 1 : 0;
         n[16] = action.selfPowerForTheTurn ? 1 : 0;
         shared(action);

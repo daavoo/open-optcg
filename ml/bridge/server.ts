@@ -30,7 +30,7 @@
  * join what its model thought onto the move. The trace carries the game's
  * `timeLimit`, which the header's config needs for the app to replay it.
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
 import { createInterface } from "node:readline";
 import {
@@ -78,6 +78,15 @@ import { prunedActions } from "../../packages/agents/src/scorer/dominance.js";
 import { privilegedFeatures } from "./privileged.js";
 import { importPosition } from "../../tools/table-bridge/position.js";
 import type { TableSnapshot } from "../../tools/table-bridge/snapshot.js";
+import {
+  chooseWithCliffLookahead,
+  isCliffDecision,
+} from "../../tools/table-bridge/cliff-lookahead.js";
+import {
+  loadCompact,
+  type CompactPack,
+} from "../../packages/agents/src/scorer/pack.js";
+import type { CompactModel } from "../../packages/agents/src/scorer/compact-model.js";
 
 /** `SYS1_AUDIT=1` attaches `attackAudit` to every decision; see there. */
 const AUDIT = process.env.SYS1_AUDIT === "1";
@@ -115,6 +124,25 @@ const RENDERS =
  * (`compact.ts`), the small scorer's input, beside the text, packed by `pack`.
  */
 const COMPACT = process.env.SYS1_COMPACT === "1";
+
+/**
+ * `SYS1_LOOKAHEAD_PACK` (a `scorer-model.json`) lets a game's `lookahead` seat
+ * play as the live table bridge does: at a cliff decision
+ * (`isCliffDecision`) `chooseWithCliffLookahead` runs with this pack for both
+ * seats' models, and its pick replaces Python's when it overrides the pack's
+ * own top option. Every other decision is Python's, so a paired game with and
+ * without the seat measures the lookahead alone.
+ */
+const LOOKAHEAD_PACK = process.env.SYS1_LOOKAHEAD_PACK;
+let lookaheadModel: CompactModel | undefined;
+function lookaheadPilot(): CompactModel {
+  if (!LOOKAHEAD_PACK)
+    throw new Error("a lookahead seat needs SYS1_LOOKAHEAD_PACK");
+  lookaheadModel ??= loadCompact(
+    JSON.parse(readFileSync(LOOKAHEAD_PACK, "utf8")) as CompactPack,
+  );
+  return lookaheadModel;
+}
 
 /**
  * `SYS1_PROFILE=1` has every reply carry `profile`: milliseconds this worker
@@ -267,6 +295,8 @@ interface Game {
   taken: string[];
   /** Per-seat 50-card counts when started from a `TableSnapshot` (`--replay-starts`). */
   ownDecks?: Record<PlayerId, Record<string, number>>;
+  /** The `lookahead` seat's cliff decisions, and how many it overrode. */
+  cliffs: { decisions: number; overrides: number };
 }
 
 interface RecordedAction {
@@ -292,6 +322,8 @@ interface ResetSpec {
   record?: boolean;
   /** Optional mid-game `TableSnapshot` to branch a fresh determinized rollout from. */
   snapshot?: TableSnapshot;
+  /** The seat whose cliff decisions the lookahead may override (`SYS1_LOOKAHEAD_PACK`). */
+  lookahead?: PlayerId;
 }
 
 const games = new Map<number, Game>();
@@ -413,6 +445,7 @@ async function advance(id: number, game: Game) {
     starting: game.starting,
     truncated,
     ...(truncated ? { capped: game.state.turnPlayerId } : {}),
+    ...(game.spec.lookahead ? { cliffs: game.cliffs } : {}),
     turn: game.state.turn,
     ...(game.log
       ? {
@@ -645,6 +678,7 @@ async function reset(spec: ResetSpec) {
     ...(ownDecks ? { ownDecks } : {}),
     spec: { ...spec, p1, p2, timeLimit: TRAINING_TIME_LIMIT },
     taken: [],
+    cliffs: { decisions: 0, overrides: 0 },
   };
   games.set(spec.id, game);
   return { ...(await advance(spec.id, game)), p1, p2 };
@@ -706,8 +740,31 @@ async function guarded(
 async function step(id: number, action: number) {
   const game = games.get(id);
   if (!game) throw new Error(`Unknown game ${id}`);
-  const chosen = game.pending[action];
+  let chosen = game.pending[action];
   if (!chosen) throw new Error(`game ${id}: no pending action ${action}`);
+  const seat = game.state.activePlayer;
+  if (game.spec.lookahead === seat) {
+    const observation = observe(game.state, seat);
+    if (isCliffDecision(observation)) {
+      game.cliffs.decisions += 1;
+      const model = lookaheadPilot();
+      const picked = await chooseWithCliffLookahead(
+        game.state,
+        seat,
+        observation,
+        model,
+        model,
+        game.ownDecks?.[seat] ?? deckList(game.spec[seat]),
+      );
+      const override = picked.overridden
+        ? game.pending.find((a) => a.actionId === picked.action.actionId)
+        : undefined;
+      if (override && override.actionId !== chosen.actionId) {
+        game.cliffs.overrides += 1;
+        chosen = override;
+      }
+    }
+  }
   markStep(game, `applying ${chosen.actionId}`);
   act(game, chosen, game.pending);
   return advance(id, game);
@@ -732,6 +789,7 @@ async function fork(from: number, actions: number[]) {
       pending: [],
       spec: game.spec,
       taken: [...game.taken],
+      cliffs: { decisions: 0, overrides: 0 },
     };
     act(copy, chosen);
     const result = await advance(-1, copy);

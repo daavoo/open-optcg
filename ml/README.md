@@ -115,7 +115,10 @@ reaches zero:
   shuffled order instead of random draws.
 - `--aux-hidden` adds an auxiliary prediction head for hidden cards to improve
   internal representations.
-- `--overlap` runs the next rollout while training (requires `--max-staleness 2`).
+- The next iteration's games play on a collector thread while the update
+  trains, under a snapshot of the weights from before it, so a decision is
+  one version older when trained on; decisions up to `MAX_STALENESS` (2)
+  versions behind are trained on.
 
 ### Stopping and resuming
 

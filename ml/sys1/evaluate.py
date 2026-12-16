@@ -158,7 +158,7 @@ def play(
         while queue and count > 0:
             gid, spec = queue.pop(0)
             live[gid] = spec
-            batch.append({"id": gid, **{k: spec[k] for k in ("p1", "p2", "seed", "rules", "record", "startingPlayer") if k in spec}})
+            batch.append({"id": gid, **{k: spec[k] for k in ("p1", "p2", "seed", "rules", "record", "startingPlayer", "snapshot", "lookahead") if k in spec}})
             count -= 1
         return env.reset(batch) if batch else []
 
@@ -180,6 +180,8 @@ def play(
                 "starting": result.get("starting"),
                 "turn": result.get("turn"),
             }
+            if "cliffs" in result:
+                game["cliffs"] = result["cliffs"]
             if "trace" in result:
                 game["trace"] = result["trace"]
                 game["notes"] = notes.pop(result["id"], [])

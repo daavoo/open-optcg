@@ -11,7 +11,7 @@
  *   4. `human-next-turn-labels.npz`— turn `T` decisions paired with actual opponent `T+1` plays & attacks
  *
  * Usage:
- *   pnpm exec tsx ml/bridge/harvest-match-replays.ts --in analysis/matches --out ml/data/match-harvest [--seats auto|both|opponent]
+ *   pnpm exec tsx ml/bridge/harvest-match-replays.ts --in analysis/matches --out ml/data/match-harvest [--seats auto|both|opponent] [--turns 5..15]
  */
 import {
   existsSync,
@@ -937,6 +937,7 @@ function runHarvester(
   skipPack: boolean,
   seatsMode: SeatsMode = "auto",
   sincePrefix?: string,
+  midgameTurns: { min: number; max: number } = { min: 5, max: 15 },
 ): void {
   const outDir = resolve(rawOutDir);
   mkdirSync(outDir, { recursive: true });
@@ -1120,6 +1121,7 @@ function runHarvester(
 
       // Pass 2: start-to-end scan.
       const capturedMidgameTurns = new Set<number>();
+      const endTurn = frames[frames.length - 1]!.view.turnNumber;
       const observerLost = observerSeat !== null && winner !== observerSeat;
 
       for (let i = 0; i < frames.length; i++) {
@@ -1127,10 +1129,10 @@ function runHarvester(
         const view = frame.view;
         const turn = view.turnNumber;
 
-        // --- Output 2: midgame-starts.jsonl (Main Phase start, Turns 5..15) ---
+        // --- Output 2: midgame-starts.jsonl (Main Phase start, `--turns`, 5..15 by default) ---
         if (
-          turn >= 5 &&
-          turn <= 15 &&
+          turn >= midgameTurns.min &&
+          turn <= midgameTurns.max &&
           !capturedMidgameTurns.has(turn) &&
           view.phase === "main" &&
           !view.battle &&
@@ -1188,6 +1190,10 @@ function runHarvester(
                     runDir: basename(runDir),
                     file,
                     turn,
+                    // A start this close to the end carries the decision that
+                    // settled the game a few steps from its outcome.
+                    endTurn,
+                    turnsToEnd: endTurn - turn,
                     p1Leader: leaders[0],
                     p2Leader: leaders[1],
                     winner: playerId(winner),
@@ -1499,6 +1505,7 @@ if (isMain) {
   let skipPack = false;
   let seatsMode: SeatsMode = "auto";
   let sincePrefix: string | undefined;
+  let midgameTurns = { min: 5, max: 15 };
   for (let i = 2; i < process.argv.length; i++) {
     const arg = process.argv[i];
     if (arg === "--in" && process.argv[i + 1]) {
@@ -1514,7 +1521,11 @@ if (isMain) {
       }
     } else if (arg === "--skip-pack") {
       skipPack = true;
+    } else if (arg === "--turns" && process.argv[i + 1]) {
+      const [min, max] = process.argv[++i]!.split("..").map(Number);
+      if (Number.isInteger(min) && Number.isInteger(max))
+        midgameTurns = { min: min!, max: max! };
     }
   }
-  runHarvester(inDir, outDir, skipPack, seatsMode, sincePrefix);
+  runHarvester(inDir, outDir, skipPack, seatsMode, sincePrefix, midgameTurns);
 }
