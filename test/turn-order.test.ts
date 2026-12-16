@@ -55,10 +55,16 @@ describe("turn order", () => {
     expect((await settleTurnOrder(config())).startingPlayer).toBe("p1");
   });
 
-  it("leaves a seat another pilot holds on first, whatever its Leader's record", async () => {
+  it("sends the learned model second for the same Leader", async () => {
     const teach = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
     const scored = config({ p1Deck: teach, p1Controller: "scorer" });
-    expect((await settleTurnOrder(scored)).startingPlayer).toBe("p1");
+    expect((await settleTurnOrder(scored)).startingPlayer).toBe("p2");
+  });
+
+  it("leaves a test pilot on first, whatever its Leader's record", async () => {
+    const teach = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
+    const seeded = config({ p1Deck: teach, p1Controller: "random" });
+    expect((await settleTurnOrder(seeded)).startingPlayer).toBe("p1");
   });
 
   it("sends a list the catalog does not know first", async () => {

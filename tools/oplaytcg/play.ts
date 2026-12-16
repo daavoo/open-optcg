@@ -15,9 +15,10 @@
  *   --cpu-decks id,id|all         OPlayTCG's AI decks (default all)
  *   --mirror                      play each AI deck's own list against it, so
  *                                 the result is the pilots' and not the decks'
- *   --turn-order first|second|balance
+ *   --turn-order first|second|balance|policy
  *                                 how to answer won coin tosses (default `balance`
- *                                 in --mirror, `first` otherwise)
+ *                                 in --mirror, `first` otherwise). `policy` takes
+ *                                 the Leader's measured seat (`turnOrderChoice`)
  *   --assist                      a person plays; the model's pick is shown
  *   --out dir                     where games are written (analysis/oplaytcg)
  *   --model path [--adapters dir] a pinned pack instead of the newest release
@@ -33,6 +34,7 @@ import { join } from "node:path";
 import { cards as cardDb } from "@one-piece-sim/cards";
 import { deckManifests } from "@one-piece-sim/decks";
 import { adapterFor } from "@one-piece-sim/agents/scorer";
+import { turnOrderChoice } from "@one-piece-sim/agents/local";
 import { Decider } from "../table-bridge/decide.js";
 import { resolveModel } from "../table-bridge/model-source.js";
 import { appSupportDir, modelCacheDir } from "../table-bridge/paths.js";
@@ -358,6 +360,8 @@ async function runGames(browser: OplayBrowser): Promise<void> {
     const chooseGoFirst = (): boolean => {
       if (turnOrderMode === "second") return false;
       if (turnOrderMode === "balance") return cell.first <= cell.second;
+      if (turnOrderMode === "policy")
+        return turnOrderChoice(mine.leader) === "first";
       return true;
     };
 

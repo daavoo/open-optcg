@@ -15,6 +15,12 @@
  * alone -- which the OPlayTCG meta stats cannot say, because who goes first
  * there is the roll winner's choice and so a selection, not an experiment.
  *
+ * Every agent seat answers from it, the learned model included: the seat a
+ * Leader wants is a property of the Leader's plan, and taking it is how the
+ * seat is made hardest for the player across the table. The rules agents are
+ * who the record was measured with, so measuring the model per Leader is the
+ * open item, not a precondition.
+ *
  * Revisit when the pool moves: a new set, a Leader that gains or loses a deck, a
  * policy that changes how a deck plays. `TURN_ORDER_MEASURED` is the date the
  * numbers were taken, and `pnpm turn-order:table <report>` rewrites them.
