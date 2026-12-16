@@ -5,25 +5,24 @@
  * draws the chooser from the match seed), so this is not a decision the engine
  * offers -- it is the answer the chooser gives. First is the default: the first
  * player's turn 1 is a full turn of development the second player has to answer.
- * A Leader answers second only where our own deck benchmark has measured the
- * second seat ahead for that Leader.
+ * A Leader answers second only where the learned model has been measured ahead
+ * on the second seat for that Leader.
  *
  * The record is `turn-order-table.ts`, written by `pnpm turn-order:table` from a
- * benchmark report of the selectable decks with the rules agents on both seats.
- * The starting seat there is drawn from the seed, so a Leader's first and second
- * games are the same field and the same pilots and the difference is the seat
- * alone -- which the OPlayTCG meta stats cannot say, because who goes first
- * there is the roll winner's choice and so a selection, not an experiment.
+ * `sys1.leader_seat` report: the model on both seats of every pairing of the
+ * selectable decks, the starting seat drawn from the seed. A Leader's first and
+ * second games are the same field and the same pilot, so the difference is the
+ * seat alone -- which the OPlayTCG meta stats cannot say, because who goes
+ * first there is the roll winner's choice and so a selection, not an
+ * experiment. Where both have a 5-point edge they agree on the sign for every
+ * Leader, 20 of 20 at the measurement.
  *
- * Every agent seat answers from it, the learned model included: the seat a
- * Leader wants is a property of the Leader's plan, and taking it is how the
- * seat is made hardest for the player across the table. The rules agents are
- * who the record was measured with, so measuring the model per Leader is the
- * open item, not a precondition.
+ * Every agent seat answers from it, so the model takes the seat that makes the
+ * game hardest for the player across the table.
  *
  * Revisit when the pool moves: a new set, a Leader that gains or loses a deck, a
- * policy that changes how a deck plays. `TURN_ORDER_MEASURED` is the date the
- * numbers were taken, and `pnpm turn-order:table <report>` rewrites them.
+ * new model. `TURN_ORDER_MEASURED` is the date the numbers were taken, and
+ * `pnpm turn-order:table <report>` rewrites them.
  */
 import {
   LEADER_TURN_ORDER,
