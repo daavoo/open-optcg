@@ -41,14 +41,16 @@ export function startingPlayerFor(
  * (`@one-piece-sim/agents/local`), which is first unless the deck benchmark put
  * the second seat ahead for that Leader.
  *
- * The record was measured with the rules agents on both seats, so it answers
- * for those seats only. A seat another pilot holds -- the learned model, a
- * random or first-legal agent -- and a list the catalog does not know (sealed,
- * or edited in the deck builder) go first, which is what every agent took
- * before the table existed.
+ * The record was measured with the rules agents, and the agents that sit down
+ * to play -- the rules agents and the learned model alike -- answer from it:
+ * the seat a Leader wants is a property of the Leader's plan, and taking it is
+ * how the seat makes the game hardest for whoever is across the table. The
+ * test pilots (`random`, `first`) take first, and so does a list the catalog
+ * does not know -- sealed, or edited in the deck builder.
  */
 function agentChoice(config: MatchConfig, seat: PlayerId): TurnOrderChoice {
-  if (config[`${seat}Controller`] !== "rules") return "first";
+  const controller = config[`${seat}Controller`];
+  if (controller !== "rules" && controller !== "scorer") return "first";
   const custom = seat === "p1" ? config.p1CustomDeck : config.p2CustomDeck;
   const leader = custom?.leader ?? leaderOf(config[`${seat}Deck`]);
   return leader ? turnOrderChoice(leader) : "first";
