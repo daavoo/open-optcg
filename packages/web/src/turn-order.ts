@@ -10,11 +10,16 @@
  */
 import { nextInt, seedRng } from "@one-piece-sim/engine-core";
 import type { PlayerId } from "@one-piece-sim/protocol";
+import {
+  turnOrderChoice,
+  type TurnOrderChoice,
+} from "@one-piece-sim/agents/local";
+import { requireSupportedDeck } from "@one-piece-sim/decks";
 import type { MatchConfig } from "./controller.js";
 import { escapeHtml } from "./card-text.js";
 import { hydrateIcons, icon } from "./icons.js";
 
-export type TurnOrderChoice = "first" | "second";
+export type { TurnOrderChoice };
 
 /** The seat that won the roll and so chooses. Drawn from the match seed. */
 export function turnOrderChooser(seed: string): PlayerId {
@@ -32,12 +37,30 @@ export function startingPlayerFor(
 }
 
 /**
- * An agent that wins the roll goes first. No agent models the choice, and
- * first is what a deck takes unless it is built to want the extra card: the
- * first player's turn 1 is a full turn of development the second player has to
- * answer, which is worth more to every deck in the pool than the opening draw.
+ * What an agent answers when it wins the roll: the Leader's measured seat
+ * (`@one-piece-sim/agents/local`), which is first unless the deck benchmark put
+ * the second seat ahead for that Leader.
+ *
+ * The record was measured with the rules agents on both seats, so it answers
+ * for those seats only. A seat another pilot holds -- the learned model, a
+ * random or first-legal agent -- and a list the catalog does not know (sealed,
+ * or edited in the deck builder) go first, which is what every agent took
+ * before the table existed.
  */
-const AGENT_CHOICE: TurnOrderChoice = "first";
+function agentChoice(config: MatchConfig, seat: PlayerId): TurnOrderChoice {
+  if (config[`${seat}Controller`] !== "rules") return "first";
+  const custom = seat === "p1" ? config.p1CustomDeck : config.p2CustomDeck;
+  const leader = custom?.leader ?? leaderOf(config[`${seat}Deck`]);
+  return leader ? turnOrderChoice(leader) : "first";
+}
+
+function leaderOf(deckId: string): string | undefined {
+  try {
+    return requireSupportedDeck(deckId).leader;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Resolves `random` to a seat, asking whoever won the roll when that seat is a
@@ -52,7 +75,7 @@ export async function settleTurnOrder(
   const humans = (["p1", "p2"] as const).filter(
     (seat) => config[`${seat}Controller`] === "human",
   );
-  let choice = AGENT_CHOICE;
+  let choice = agentChoice(config, chooser);
   if (humans.includes(chooser)) {
     choice = await askTurnOrder(seatName(chooser, humans.length));
   } else if (humans.length > 0) {

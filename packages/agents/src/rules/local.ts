@@ -310,3 +310,18 @@ export {
 } from "./registry.js";
 
 export { chooseSt31Rules } from "./decks/st31-policy.js";
+
+export {
+  LEADER_TURN_ORDER,
+  TURN_ORDER_GAMES,
+  TURN_ORDER_MEASURED,
+  TURN_ORDER_MIN_GAP,
+  TURN_ORDER_MIN_GAMES,
+  TURN_ORDER_MIN_Z,
+  leaderWantsSecond,
+  secondSeatEdge,
+  secondSeatEdgeError,
+  turnOrderChoice,
+  type LeaderTurnOrderRecord,
+  type TurnOrderChoice,
+} from "./turn-order.js";
