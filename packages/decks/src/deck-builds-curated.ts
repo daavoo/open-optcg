@@ -7129,7 +7129,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
     label: "OPlayTCG OP18 Average (Dec 2026)",
     cards: {
       "EB01-027": 4,
-      "OP05-082": 4,
+      "OP14-085": 4,
       "OP14-087": 4,
       "OP14-091": 4,
       "OP14-096": 4,
@@ -7144,7 +7144,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "ST38-008": 4,
       "ST38-016": 2,
     },
-    source: "OPlayTCG OP18 meta-stats (7d, Dec 13 2026)",
+    source:
+      "OPlayTCG OP18 meta-stats (7d, Dec 13 2026); OP05-082 Shirahoshi rotated out with block 1, so its 4 slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
   },
   {
     leader: "ST38-001",
@@ -7152,7 +7153,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
     label: "OPlayTCG OP18 Popular 1 (Dec 2026)",
     cards: {
       "EB01-027": 4,
-      "OP05-082": 4,
+      "OP14-085": 4,
       "OP14-086": 1,
       "OP14-087": 4,
       "OP14-091": 4,
@@ -7167,7 +7168,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "ST38-008": 4,
       "ST38-016": 4,
     },
-    source: "OPlayTCG OP18 meta-stats (7d, Dec 13 2026)",
+    source:
+      "OPlayTCG OP18 meta-stats (7d, Dec 13 2026); OP05-082 Shirahoshi rotated out with block 1, so its 4 slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
   },
   {
     leader: "OP09-081",

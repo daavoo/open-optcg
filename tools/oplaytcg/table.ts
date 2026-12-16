@@ -440,7 +440,9 @@ export function pendingCandidates(
     );
     const freeDon =
       kind === "pendingOpponentDonChoice"
-        ? own.costArea.filter((id) => view.instances[id]?.orientation !== "rested")
+        ? own.costArea.filter(
+            (id) => view.instances[id]?.orientation !== "rested",
+          )
         : own.costArea;
     return [...freeDon, ...hosts];
   }
@@ -1248,7 +1250,13 @@ function answerPending(
       if (decline) {
         return intent("resolveOpponentDonChoice", { returnDon: false });
       }
-      const picked = donToReturn(view, player, choice?.donPool, chosen[0], true);
+      const picked = donToReturn(
+        view,
+        player,
+        choice?.donPool,
+        chosen[0],
+        true,
+      );
       const donId =
         picked.donInstanceId ??
         (picked.hostInstanceId

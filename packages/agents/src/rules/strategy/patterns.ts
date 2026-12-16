@@ -550,6 +550,23 @@ const ARCHETYPE_BY_LEADER: ReadonlyMap<string, Archetype> = new Map([
   // Leader buys Life off the deck, so every hit the opponent lands pays back:
   // the absorbing shape OP17-099 above has.
   ["OP18-079", "control"],
+  // ST-37 (Red/Blue) Monkey.D.Luffy, Bandai's Alabasta starter deck.
+  //
+  // Aggro. The Leader draws 2 on its own attack and trashes back down to 7 at
+  // the end of the turn, so attacking is how the deck refills rather than a
+  // cost it pays: the list is a 1-to-4-cost {Alabasta} curve with two [Rush]
+  // bodies in it and only four cards above cost 5. The removal it carries is
+  // -power and low-power K.O., which is what those bodies need to get through
+  // rather than a plan of its own.
+  ["ST37-001", "aggro"],
+  // ST-38 (Blue/Black) Mr.0(Crocodile), Bandai's Baroque Works starter deck.
+  //
+  // Midrange, in the attrition shape OP18-041 above has. Almost every body
+  // prints an [On K.O.] clause and the Leader's [Activate: Main] trades one of
+  // its own for a card, so the deck pays for its board by trading it away; the
+  // hand disruption and the K.O.s aimed at cheap opposing Characters are what
+  // it does while those trades happen.
+  ["ST38-001", "midrange"],
 ]);
 
 export function patternOf(leaderCardNumber: string): Archetype {

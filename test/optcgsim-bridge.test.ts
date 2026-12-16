@@ -585,10 +585,12 @@ describe.skipIf(!existsSync(modelPath))("OPTCGSim bridge decision", () => {
     base.turnPlayer = "p2";
     base.seat = "p1";
     base.players.p1.leader.cardNumber = "OP18-079";
-    base.players.p1.deckList = Array<string>(40).fill("OP18-109").concat(
-      Array<string>(5).fill("OP18-100"),
-      Array<string>(5).fill("OP18-105"),
-    );
+    base.players.p1.deckList = Array<string>(40)
+      .fill("OP18-109")
+      .concat(
+        Array<string>(5).fill("OP18-100"),
+        Array<string>(5).fill("OP18-105"),
+      );
     base.players.p1.hand = [{ id: "h-kalifa", cardNumber: "OP18-100" }];
     base.players.p1.trash = [];
     base.players.p2.leader.rested = true;

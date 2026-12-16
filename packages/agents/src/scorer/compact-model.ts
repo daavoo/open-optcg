@@ -338,7 +338,9 @@ export class CompactModel {
               ? row.slice(0, cardWidth)
               : [...row, ...new Array<number>(cardWidth - row.length).fill(0)];
           return stage && STAGE_ZONES.includes(row[1]!)
-            ? sized.map((v, i) => (STAGE_COLUMNS.includes(i - CARD_INDEX) ? 0 : v))
+            ? sized.map((v, i) =>
+                STAGE_COLUMNS.includes(i - CARD_INDEX) ? 0 : v,
+              )
             : sized;
         }),
       };
@@ -351,7 +353,9 @@ export class CompactModel {
             ? input.global.slice(0, this.#globals)
             : [
                 ...input.global,
-                ...new Array<number>(this.#globals - input.global.length).fill(0),
+                ...new Array<number>(this.#globals - input.global.length).fill(
+                  0,
+                ),
               ],
       };
     const optionRow = OPTION_INDEX + this.#options;

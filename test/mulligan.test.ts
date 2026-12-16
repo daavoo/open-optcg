@@ -92,7 +92,14 @@ describe("the mulligan is registered per deck", () => {
     // Bandai opener predicate (Shirahoshi or Camie) sit under a point below
     // it; the deck's decisions are in the Counter step, which
     // `op11-jinbe-counter` and `op11-jinbe-defend` answer.
-    expect(DECKS_ON_THE_GENERIC_MULLIGAN.length).toBeLessThanOrEqual(8);
+    //
+    // Moved from 8 to 10 for ST37-001 and ST38-001, the two starter decks that
+    // arrived together. They are admitted on a different ground from the seven
+    // above: they ship no deck policy at all, so `pnpm census` reports every
+    // surface they have and the mulligan is not the gap to argue about first.
+    // Neither has been bracketed, because there is no deck-scoped rule to
+    // bracket against yet.
+    expect(DECKS_ON_THE_GENERIC_MULLIGAN.length).toBeLessThanOrEqual(10);
     // Every entry names a deck that exists, so the list cannot rot into an
     // admission for a Leader nothing plays.
     for (const leader of DECKS_ON_THE_GENERIC_MULLIGAN) {

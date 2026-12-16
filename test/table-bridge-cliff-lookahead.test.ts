@@ -142,9 +142,9 @@ describe("table-bridge gated non-cheating cliff lookahead", () => {
     expect(detA.players.p1.hand.map((c) => c.instanceId)).toEqual(origHand);
     expect(detA.players.p1.life[0]?.instanceId).toBe("p1-life-up");
     expect(detA.players.p1.life[0]?.faceUp).toBe(true);
-    expect(
-      detA.players.p2.deck.map((c) => c.instanceId).join(","),
-    ).not.toEqual(detB.players.p2.deck.map((c) => c.instanceId).join(","));
+    expect(detA.players.p2.deck.map((c) => c.instanceId).join(",")).not.toEqual(
+      detB.players.p2.deck.map((c) => c.instanceId).join(","),
+    );
   });
 
   it("overrides 1-ply self-deckout on OP17-039 Rocks.D.Xebec at deck = 2 and deck = 3 to skip", async () => {
@@ -216,9 +216,7 @@ describe("table-bridge gated non-cheating cliff lookahead", () => {
           unblockableUntilTurn: 11,
         }),
       ])
-      .withBoard("p2", [
-        character("gloriosa1", "OP17-046", { playedTurn: 10 }),
-      ])
+      .withBoard("p2", [character("gloriosa1", "OP17-046", { playedTurn: 10 })])
       .withHand("p2", [
         instance("c2k", "ST21-002"),
         instance("fodder", "OP17-054"),
@@ -260,7 +258,13 @@ describe("table-bridge gated non-cheating cliff lookahead", () => {
     );
     const basePlayers = (life: number) => ({
       p1: {
-        leader: { id: "opp-l", cardNumber: "ST31-001", rested: true, don: 0, power: 5000 },
+        leader: {
+          id: "opp-l",
+          cardNumber: "ST31-001",
+          rested: true,
+          don: 0,
+          power: 5000,
+        },
         hand: 5,
         characters: [],
         stage: null,
@@ -271,7 +275,13 @@ describe("table-bridge gated non-cheating cliff lookahead", () => {
       },
       p2: {
         deckList,
-        leader: { id: "our-l", cardNumber: "ST31-001", rested: false, don: 0, power: 5000 },
+        leader: {
+          id: "our-l",
+          cardNumber: "ST31-001",
+          rested: false,
+          don: 0,
+          power: 5000,
+        },
         hand: [
           { id: "h1", cardNumber: "ST21-002" },
           { id: "h2", cardNumber: "ST31-003" },

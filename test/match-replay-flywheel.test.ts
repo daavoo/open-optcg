@@ -13,7 +13,10 @@ import {
   summarizeOppTurns,
 } from "../ml/bridge/harvest-match-replays.js";
 import type { OplayView } from "../tools/oplaytcg/protocol.js";
-import { SNAPSHOT_VERSION, type TableSnapshot } from "../tools/table-bridge/snapshot.js";
+import {
+  SNAPSHOT_VERSION,
+  type TableSnapshot,
+} from "../tools/table-bridge/snapshot.js";
 
 function makeMinimalView(): OplayView {
   return {
@@ -49,19 +52,110 @@ function makeMinimalView(): OplayView {
       },
     },
     instances: {
-      "p0-leader": { instanceId: "p0-leader", code: "OP18-001", owner: 0, zone: "leader", orientation: "active", attachedDon: [] },
-      "p0-c1": { instanceId: "p0-c1", code: "hidden", owner: 0, zone: "hand", orientation: "active", attachedDon: [] },
-      "p0-c2": { instanceId: "p0-c2", code: "hidden", owner: 0, zone: "hand", orientation: "active", attachedDon: [] },
-      "p0-c10": { instanceId: "p0-c10", code: "hidden", owner: 0, zone: "deck", orientation: "active", attachedDon: [] },
-      "p0-c20": { instanceId: "p0-c20", code: "hidden", owner: 0, zone: "life", orientation: "active", attachedDon: [] },
-      "p0-don0": { instanceId: "p0-don0", code: "DON", owner: 0, zone: "costArea", orientation: "active", attachedDon: [] },
-      "p0-don1": { instanceId: "p0-don1", code: "DON", owner: 0, zone: "costArea", orientation: "active", attachedDon: [] },
-      "p1-leader": { instanceId: "p1-leader", code: "OP18-079", owner: 1, zone: "leader", orientation: "active", attachedDon: [] },
-      "p1-c1": { instanceId: "p1-c1", code: "hidden", owner: 1, zone: "hand", orientation: "active", attachedDon: [] },
-      "p1-c5": { instanceId: "p1-c5", code: "OP18-099", owner: 1, zone: "characters", orientation: "active", attachedDon: [] },
-      "p1-c10": { instanceId: "p1-c10", code: "hidden", owner: 1, zone: "deck", orientation: "active", attachedDon: [] },
-      "p1-c20": { instanceId: "p1-c20", code: "hidden", owner: 1, zone: "life", orientation: "active", attachedDon: [] },
-      "p1-don0": { instanceId: "p1-don0", code: "DON", owner: 1, zone: "costArea", orientation: "active", attachedDon: [] },
+      "p0-leader": {
+        instanceId: "p0-leader",
+        code: "OP18-001",
+        owner: 0,
+        zone: "leader",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p0-c1": {
+        instanceId: "p0-c1",
+        code: "hidden",
+        owner: 0,
+        zone: "hand",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p0-c2": {
+        instanceId: "p0-c2",
+        code: "hidden",
+        owner: 0,
+        zone: "hand",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p0-c10": {
+        instanceId: "p0-c10",
+        code: "hidden",
+        owner: 0,
+        zone: "deck",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p0-c20": {
+        instanceId: "p0-c20",
+        code: "hidden",
+        owner: 0,
+        zone: "life",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p0-don0": {
+        instanceId: "p0-don0",
+        code: "DON",
+        owner: 0,
+        zone: "costArea",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p0-don1": {
+        instanceId: "p0-don1",
+        code: "DON",
+        owner: 0,
+        zone: "costArea",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p1-leader": {
+        instanceId: "p1-leader",
+        code: "OP18-079",
+        owner: 1,
+        zone: "leader",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p1-c1": {
+        instanceId: "p1-c1",
+        code: "hidden",
+        owner: 1,
+        zone: "hand",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p1-c5": {
+        instanceId: "p1-c5",
+        code: "OP18-099",
+        owner: 1,
+        zone: "characters",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p1-c10": {
+        instanceId: "p1-c10",
+        code: "hidden",
+        owner: 1,
+        zone: "deck",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p1-c20": {
+        instanceId: "p1-c20",
+        code: "hidden",
+        owner: 1,
+        zone: "life",
+        orientation: "active",
+        attachedDon: [],
+      },
+      "p1-don0": {
+        instanceId: "p1-don0",
+        code: "DON",
+        owner: 1,
+        zone: "costArea",
+        orientation: "active",
+        attachedDon: [],
+      },
     },
   } as unknown as OplayView;
 }
@@ -127,9 +221,20 @@ describe("match replay flywheel", () => {
           view,
           events: [
             { type: "TURN_STARTED", player: 0, turnNumber: 4 },
-            { type: "CARD_PLAYED", player: 0, instanceId: "p0-c1", code: "OP18-004", cost: 4 },
+            {
+              type: "CARD_PLAYED",
+              player: 0,
+              instanceId: "p0-c1",
+              code: "OP18-004",
+              cost: 4,
+            },
             { type: "ATTACK_DECLARED", attacker: "p0-c1", target: "p1-leader" },
-            { type: "BATTLE_RESOLVED", attacker: "p0-c1", target: "p1-leader", attackerPower: 6000 },
+            {
+              type: "BATTLE_RESOLVED",
+              attacker: "p0-c1",
+              target: "p1-leader",
+              attackerPower: 6000,
+            },
             { type: "LIFE_LOST", player: 1, remaining: 3 },
             { type: "CARD_KO", instanceId: "p1-c5", code: "OP18-099" },
           ],
@@ -165,10 +270,22 @@ describe("match replay flywheel", () => {
       const endView = structuredClone(v);
       endView.result = { kind: "win", winner: 1 };
       const lines = [
-        JSON.stringify({ dir: "in", message: { t: "state", seq: 1, events: [], view: v } }),
-        JSON.stringify({ dir: "in", message: { t: "state", seq: 2, events: [], view: v } }),
-        JSON.stringify({ dir: "in", message: { t: "state", seq: 3, events: [], view: v } }),
-        JSON.stringify({ dir: "in", message: { t: "state", seq: 4, events: [], view: endView } }),
+        JSON.stringify({
+          dir: "in",
+          message: { t: "state", seq: 1, events: [], view: v },
+        }),
+        JSON.stringify({
+          dir: "in",
+          message: { t: "state", seq: 2, events: [], view: v },
+        }),
+        JSON.stringify({
+          dir: "in",
+          message: { t: "state", seq: 3, events: [], view: v },
+        }),
+        JSON.stringify({
+          dir: "in",
+          message: { t: "state", seq: 4, events: [], view: endView },
+        }),
       ];
       writeFileSync(logPath, `${lines.join("\n")}\n`);
       const parsed = parseWireLog(logPath);
@@ -194,8 +311,15 @@ describe("match replay flywheel", () => {
       players: {
         p1: {
           deckList: p1Deck,
-          leader: { id: "p0-leader", cardNumber: "OP18-001", rested: false, don: 0 },
-          hand: p1Deck.slice(0, 5).map((cardNumber, i) => ({ id: `p0-h${i}`, cardNumber })),
+          leader: {
+            id: "p0-leader",
+            cardNumber: "OP18-001",
+            rested: false,
+            don: 0,
+          },
+          hand: p1Deck
+            .slice(0, 5)
+            .map((cardNumber, i) => ({ id: `p0-h${i}`, cardNumber })),
           characters: [],
           stage: null,
           trash: [],
@@ -205,7 +329,12 @@ describe("match replay flywheel", () => {
         },
         p2: {
           deckList: p2Deck,
-          leader: { id: "p1-leader", cardNumber: "OP18-079", rested: false, don: 0 },
+          leader: {
+            id: "p1-leader",
+            cardNumber: "OP18-079",
+            rested: false,
+            don: 0,
+          },
           hand: 5,
           characters: [],
           stage: null,
@@ -235,13 +364,31 @@ describe("match replay flywheel", () => {
         `${JSON.stringify({
           cmd: "reset",
           games: [
-            { id: 0, p1: "replay:OP18-001", p2: "replay:OP18-079", seed: "s-a", snapshot },
-            { id: 1, p1: "replay:OP18-001", p2: "replay:OP18-079", seed: "s-b", snapshot },
+            {
+              id: 0,
+              p1: "replay:OP18-001",
+              p2: "replay:OP18-079",
+              seed: "s-a",
+              snapshot,
+            },
+            {
+              id: 1,
+              p1: "replay:OP18-001",
+              p2: "replay:OP18-079",
+              seed: "s-b",
+              snapshot,
+            },
           ],
         })}\n`,
       );
       const reply = (await nextLine()) as {
-        results: { id: number; done: boolean; failed?: unknown; turn?: number; seat?: string }[];
+        results: {
+          id: number;
+          done: boolean;
+          failed?: unknown;
+          turn?: number;
+          seat?: string;
+        }[];
       };
       expect(reply.results).toHaveLength(2);
       for (const r of reply.results) {

@@ -2059,6 +2059,39 @@ const controlSpandamOp18: StrategyProfile = {
   leaders: ["OP18-079"],
 };
 
+/**
+ * ST-37 (Red/Blue) Monkey.D.Luffy, ST37-001.
+ *
+ * Enrolled under the `aggro` root rather than listed in `aggroUnenrolled`,
+ * because there is no deck policy here to protect: the starter ships with no
+ * rule of its own, so the root's rules are its first piloting rather than a
+ * change to an existing one.
+ */
+const aggroLuffySt37: StrategyProfile = {
+  id: "aggro-luffy-st37",
+  extends: "aggro",
+  summary:
+    "ST37 Red/Blue Alabasta: attacks with the Leader to draw, then clears the way with -power and low-power K.O. over a cheap {Alabasta} curve.",
+  pattern: "aggro",
+  leaders: ["ST37-001"],
+};
+
+/**
+ * ST-38 (Blue/Black) Mr.0(Crocodile), ST38-001.
+ *
+ * Enrolled under the `midrange` root for the reason `midrangeBonneyEb04`
+ * gives: the starter ships with no deck policy, so the root is its first
+ * piloting rather than a change to a measured one.
+ */
+const midrangeCrocodileSt38: StrategyProfile = {
+  id: "midrange-crocodile-st38",
+  extends: "midrange",
+  summary:
+    "ST38 Blue/Black Baroque Works: trades its own bodies for cards through the Leader, and every body it gives up pays an [On K.O.] clause.",
+  pattern: "midrange",
+  leaders: ["ST38-001"],
+};
+
 /** Every built-in profile, in tree order. */
 export const BUILT_IN_STRATEGY_PROFILES: readonly StrategyProfile[] = [
   aggro,
@@ -2122,6 +2155,8 @@ export const BUILT_IN_STRATEGY_PROFILES: readonly StrategyProfile[] = [
   midrangeAllSundayOp18,
   midrangeGunkoOp18,
   controlSpandamOp18,
+  aggroLuffySt37,
+  midrangeCrocodileSt38,
 ];
 
 for (const profile of BUILT_IN_STRATEGY_PROFILES) {

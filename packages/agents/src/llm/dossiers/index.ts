@@ -75,6 +75,8 @@ import { op12RosinanteTcgmmDossier } from "./op12-rosinante-tcgmm.js";
 import { st34Dossier } from "./st34.js";
 import { st35Dossier } from "./st35.js";
 import { st36Dossier } from "./st36.js";
+import { st37Dossier } from "./st37.js";
+import { st38Dossier } from "./st38.js";
 import { st29LuffyTournamentDossier } from "./st29-luffy-tournament.js";
 import { op11KatakuriTournamentDossier } from "./op11-katakuri-tournament.js";
 import { op05LuffyStoreBattle2026Dossier } from "./op05-luffy-store-battle-2026.js";
@@ -124,6 +126,8 @@ const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
   "(Purple) Charlotte Katakuri - Starter Deck 34": st34Dossier,
   "(Red/Black) Sabo - Starter Deck 35": st35Dossier,
   "(Yellow) Eustass Kid - Starter Deck 36": st36Dossier,
+  "(Red/Blue) Monkey.D.Luffy - Starter Deck 37": st37Dossier,
+  "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38": st38Dossier,
   "(Blue/Yellow) Nami - Official Feature Deck": op16NamiDossier,
   "(Black/Yellow) Marshall.D.Teach - Official Feature Deck": op16TeachDossier,
   "(Purple) Enel - Official Feature Deck": op16EnelDossier,

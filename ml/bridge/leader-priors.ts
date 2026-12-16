@@ -104,9 +104,7 @@ for (const leader of [...byLeader.keys()].sort()) {
         0.5 * (aMean.get(number) ?? 0) + 0.5 * (sMean.get(number) ?? 0),
       );
   } else {
-    for (const [number, mean] of poolMean(
-      active.length > 0 ? active : scanned,
-    ))
+    for (const [number, mean] of poolMean(active.length > 0 ? active : scanned))
       expected.set(number, mean);
   }
   const cards = [...expected.keys()]
