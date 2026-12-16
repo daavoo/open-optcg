@@ -28,6 +28,7 @@ import {
   CARD_CONDITIONAL_COLUMN,
   CARD_COUNTER_COLUMN,
   CARD_LIFE_TOP_COLUMN,
+  CARD_ON_KO_COLUMN,
   COMPACT_FEATURES,
   COMPACT_VERSION,
   CARD_NUMBERS,
@@ -35,6 +36,7 @@ import {
   OPTION_COST_COLUMN,
   OPTION_NUMBERS,
   OPTION_PAYOFF_COLUMN,
+  OPTION_TRIGGER_COLUMN,
   V1_ZONES,
   V2_GLOBAL_NUMBERS,
   V2_ZONES,
@@ -45,6 +47,9 @@ import {
   V6_CARD_NUMBERS,
   V7_KINDS,
   V4_OPTION_NUMBERS,
+  V8_CARD_NUMBERS,
+  V8_GLOBAL_NUMBERS,
+  V8_OPTION_NUMBERS,
   BOARD_FIELD_COLUMNS,
   CARD_PRINTED_COLUMN,
   KINDS,
@@ -526,6 +531,9 @@ describe("compact scorer encoding, version 3", () => {
       loadCompact(pack(4, V4_GLOBAL_NUMBERS, OPTION_NUMBERS)),
       loadCompact(pack(5, GLOBAL_NUMBERS, OPTION_NUMBERS, V5_CARD_NUMBERS)),
       loadCompact(pack(6, GLOBAL_NUMBERS, OPTION_NUMBERS, CARD_NUMBERS)),
+      loadCompact(
+        pack(8, V8_GLOBAL_NUMBERS, V8_OPTION_NUMBERS, V8_CARD_NUMBERS),
+      ),
     ])
       expect(model.score(decision).probs).toHaveLength(decision.options.length);
     expect(() =>
@@ -1493,6 +1501,128 @@ describe("compact scorer deck adapter", () => {
     expect(adapterFor([scoped, wide], { leader: mon.leader, cards: own })).toBe(
       scoped,
     );
+  });
+
+  it("distinguishes activating an untargeted [Trigger] from adding the Life card to hand", () => {
+    const game = scenario()
+      .decks(
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "(Green) Roronoa Zoro - Starter Deck 32",
+      )
+      .seed("compact-trigger-kind")
+      .atTurn(3, { active: "p1" })
+      .withLife("p2", [instance("p2-life-trig", "OP06-116")])
+      .withHand("p2", [])
+      .build();
+    game.play({
+      type: "attack",
+      attackerInstanceId: "p1-leader",
+      targetInstanceId: "p2-leader",
+    });
+    if (game.state.phase === "block") game.play({ type: "pass" });
+    if (game.state.phase === "counter") game.play({ type: "pass" });
+    const observation = observe(game.state, "p2");
+    const offered = observation.legalActions;
+    const activateIdx = offered.findIndex(
+      (a) => a.type === "resolve-trigger" && a.optionId === "activate",
+    );
+    const skipIdx = offered.findIndex(
+      (a) => a.type === "resolve-trigger" && a.optionId === "skip",
+    );
+    expect(activateIdx).toBeGreaterThanOrEqual(0);
+    expect(skipIdx).toBeGreaterThanOrEqual(0);
+
+    const decision = compactDecision(observation, offered, ROWS);
+    expect(decision.options[activateIdx]).not.toEqual(
+      decision.options[skipIdx],
+    );
+    expect(decision.options[activateIdx]![5 + OPTION_TRIGGER_COLUMN]).toBe(1);
+    expect(decision.options[skipIdx]![5 + OPTION_TRIGGER_COLUMN]).toBe(-1);
+  });
+});
+
+describe("compact scorer encoding, version 9", () => {
+  it("marks [On K.O.] cards in CARD_ON_KO_COLUMN and encodes nonlinear low-deck cliff globals", () => {
+    const game = scenario()
+      .decks(
+        "(Blue) Rocks.D.Xebec - Official Feature Deck",
+        "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38",
+      )
+      .seed("compact-v9-features")
+      .atTurn(11, { active: "p1" })
+      .bareTable()
+      .withDeckTop("p1", [
+        instance("d1", "OP17-045"),
+        instance("d2", "OP17-045"),
+        instance("d3", "OP17-045"),
+      ])
+      .withDeckTop("p2", [])
+      .withBoard("p1", [character("my-shiki", "OP17-048", { playedTurn: 9 })])
+      .withBoard("p2", [
+        character("op-imu", "OP18-119", { playedTurn: 9 }),
+        character("op-croc", "OP14-120", { playedTurn: 9 }),
+        character("op-sakazuki", "OP16-065", { playedTurn: 9 }),
+      ])
+      .build();
+    const observation = observe(game.state, "p1");
+    const decision = compactDecision(
+      observation,
+      observation.legalActions,
+      ROWS,
+    );
+    const boardFlag = (zone: "my-board" | "op-board", cardNumber: string) =>
+      decision.cards.find(
+        (row) => row[1] === zoneOf(zone) && row[0] === ROWS.get(cardNumber),
+      )?.[2 + CARD_ON_KO_COLUMN];
+    expect(boardFlag("op-board", "OP18-119")).toBe(1);
+    expect(boardFlag("op-board", "OP14-120")).toBe(1);
+    expect(boardFlag("op-board", "OP16-065")).toBe(0);
+    expect(boardFlag("my-board", "OP17-048")).toBe(0);
+    expect(decision.global[V8_GLOBAL_NUMBERS]).toBeCloseTo(1 / 3, 6);
+    expect(decision.global[V8_GLOBAL_NUMBERS + 1]).toBe(1);
+  });
+
+  it("is read by a version-8 model identically to the sliced version-8 decision", () => {
+    const game = scenario()
+      .decks(
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "(Green) Roronoa Zoro - Starter Deck 32",
+      )
+      .seed("compact-v9-backcompat")
+      .atTurn(5, { active: "p1" })
+      .withBoard("p2", [character("op-imu", "OP18-119", { playedTurn: 3 })])
+      .build();
+    const observation = observe(game.state, "p1");
+    const decision = compactDecision(
+      observation,
+      observation.legalActions,
+      ROWS,
+    );
+    const v8Pack: CompactPack = {
+      kind: "compact",
+      version: 1,
+      compactVersion: 8,
+      source: "base",
+      config: TINY_CONFIG,
+      cards: CARDS,
+      ...packed(
+        tinyTensors(
+          ZONES.length,
+          V8_GLOBAL_NUMBERS,
+          V8_OPTION_NUMBERS,
+          V8_CARD_NUMBERS,
+        ),
+      ),
+    };
+    const model = loadCompact(v8Pack);
+    const v8Decision = {
+      global: decision.global.slice(0, V8_GLOBAL_NUMBERS),
+      cards: decision.cards.map((row) => row.slice(0, 2 + V8_CARD_NUMBERS)),
+      options: decision.options.map((row) =>
+        row.slice(0, 5 + V8_OPTION_NUMBERS),
+      ),
+    };
+    expect(model.score(decision)).toEqual(model.score(v8Decision));
   });
 });
 

@@ -585,10 +585,12 @@ describe.skipIf(!existsSync(modelPath))("OPTCGSim bridge decision", () => {
     base.turnPlayer = "p2";
     base.seat = "p1";
     base.players.p1.leader.cardNumber = "OP18-079";
-    base.players.p1.deckList = Array<string>(40).fill("OP18-109").concat(
-      Array<string>(5).fill("OP18-100"),
-      Array<string>(5).fill("OP18-105"),
-    );
+    base.players.p1.deckList = Array<string>(40)
+      .fill("OP18-109")
+      .concat(
+        Array<string>(5).fill("OP18-100"),
+        Array<string>(5).fill("OP18-105"),
+      );
     base.players.p1.hand = [{ id: "h-kalifa", cardNumber: "OP18-100" }];
     base.players.p1.trash = [];
     base.players.p2.leader.rested = true;
@@ -698,6 +700,39 @@ describe.skipIf(!existsSync(modelPath))("OPTCGSim bridge decision", () => {
       const mr2 = obs.opponent.board.find((c) => c.cardNumber === "OP16-055");
       expect(mr2?.currentPower).toBe(6000);
       expect(battleAttackPower(state)).toBe(6000);
+    }
+  });
+
+  it("evaluates pending play-room choices by value instead of falling back to guess", async () => {
+    const decider = new Decider(modelPath);
+    const snap = luffyMain();
+    snap.turn = 11;
+    snap.players.p1.hand = [{ id: "h-shiki", cardNumber: "ST31-004" }];
+    snap.players.p1.characters = [
+      { id: "c1", cardNumber: "ST31-002", rested: false, don: 0, power: 2000 },
+      { id: "c2", cardNumber: "ST31-003", rested: false, don: 0, power: 4000 },
+      { id: "c3", cardNumber: "ST31-004", rested: false, don: 0, power: 6000 },
+      { id: "c4", cardNumber: "ST31-001", rested: false, don: 0, power: 8000 },
+      { id: "c5", cardNumber: "OP11-009", rested: false, don: 0, power: 5000 },
+    ];
+    snap.step = {
+      kind: "effect",
+      source: "c5",
+      sourceCard: "OP11-009",
+      prompt: "play-room",
+      candidates: ["c1", "c2", "c3", "c4", "c5"],
+      revealed: [],
+      remaining: 1,
+      min: 1,
+      optional: false,
+      playRoomCard: { id: "h-shiki", cardNumber: "ST31-004" },
+    };
+    const dec = await decider.decide(snap);
+    expect(dec.summary).toMatch(/^evaluated play-room:/);
+    expect(dec.summary).not.toContain("guessed");
+    expect(dec.move.kind).toBe("choose");
+    if (dec.move.kind === "choose") {
+      expect(["c1", "c2", "c3", "c4", "c5"]).toContain(dec.move.cards[0]);
     }
   });
 });

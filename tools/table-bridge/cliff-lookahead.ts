@@ -223,9 +223,7 @@ function pickCandidateIndices(
       if (cands.length >= maxK) return cands;
     }
   }
-  const order = probs
-    .map((p, idx) => ({ p, idx }))
-    .sort((a, b) => b.p - a.p);
+  const order = probs.map((p, idx) => ({ p, idx })).sort((a, b) => b.p - a.p);
   for (const { idx } of order) {
     if (!cands.includes(idx)) {
       cands.push(idx);
@@ -285,7 +283,10 @@ function applyWithRule712Deckout(
   return next;
 }
 
-function advanceForced(state: GameState, maxForced = 32): {
+function advanceForced(
+  state: GameState,
+  maxForced = 32,
+): {
   state: GameState;
   obs?: GameObservation;
   offered?: LegalAction[];
@@ -428,7 +429,11 @@ export async function chooseWithCliffLookahead(
         )
       : [];
 
-    const paired: Array<{ branch: RolloutBranch; probs: number[]; value: number }> = [];
+    const paired: Array<{
+      branch: RolloutBranch;
+      probs: number[];
+      value: number;
+    }> = [];
     pilotBranches.forEach((branch, i) =>
       paired.push({
         branch,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { currentPower, getLegalActions } from "@one-piece-sim/engine-core";
 import type { GameState } from "@one-piece-sim/engine-core";
+import { deckManifests, validateDeck } from "@one-piece-sim/decks";
 import {
   character,
   covers,
@@ -60,6 +61,7 @@ const boardIds = (game: Game, player: "p1" | "p2") =>
 
 describe("ST37-001 Monkey.D.Luffy", () => {
   covers("ST37-001", "[When Attacking]");
+  covers("ST37-001", "static");
 
   it("draws 2 on attack and trashes down to 7 cards at end of turn", () => {
     const game = table("st37-001-attack")
@@ -85,6 +87,21 @@ describe("ST37-001 Monkey.D.Luffy", () => {
     game.pass();
     settle(game);
     expect(game.state.players.p1.hand.length).toBe(7);
+  });
+
+  it("restricts the deck to {Alabasta} cards", () => {
+    // The static clause is a deckbuilding restriction, so the engine has no
+    // window to dispatch it in: `validateDeck` is where it is enforced, and a
+    // list that breaks it never reaches a game.
+    const manifest =
+      deckManifests["(Red/Blue) Monkey.D.Luffy - Starter Deck 37"]!;
+    const { errors } = validateDeck({
+      leader: manifest.leader,
+      cards: { ...manifest.cards, "ST37-004": 3, "ST21-014": 1 },
+    });
+    expect(errors).toContain(
+      "ST21-014 is not a {Alabasta} type card, which ST37-001 restricts the deck to.",
+    );
   });
 });
 

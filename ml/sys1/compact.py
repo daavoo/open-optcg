@@ -41,7 +41,7 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 # Must match bridge/compact.ts. Each experiment is an independent, explicitly
 # selected suffix of version 8; no feature is enabled in the app by default.
 FEATURES = frozenset(filter(None, os.environ.get("SYS1_COMPACT_FEATURES", "").split(",")))
-COMPACT_VERSION = 8
+COMPACT_VERSION = 9
 V6_ZONES = 28
 ZONES = V6_ZONES + (2 if "life-order" in FEATURES else 0)
 # Version 2 appends zones after every version-1 token (bridge/compact.ts), so
@@ -93,10 +93,13 @@ V6_CARD_NUMBERS = V5_CARD_NUMBERS + 1
 # and `known_cards` clears them again for an older checkpoint.
 # It also appends the turns left on a board card's rest lock and refresh lock.
 V8_CARD_NUMBERS = V6_CARD_NUMBERS + 3 + 4 + 2
+# Version 9 appends a flag for whether the card's printed rules include an `[On K.O.]` clause.
+CARD_ON_KO_COLUMN = V8_CARD_NUMBERS
+V9_CARD_NUMBERS = CARD_ON_KO_COLUMN + 1
 BOARD_ZONES = (2, 5)
 BOARD_FIELD_COLUMNS = (5, 6, 7)
 SICK_COLUMN = 4
-CARD_NUMBERS = V8_CARD_NUMBERS + ("life-order" in FEATURES)
+CARD_NUMBERS = V9_CARD_NUMBERS + ("life-order" in FEATURES)
 # Version 5 also fills a Stage's rested and dormant flags (card number columns
 # 3 and 9, where `inPlay` puts them), which every earlier version left 0: an
 # older checkpoint has them cleared again (`known_cards`), so it reads a Stage
@@ -115,14 +118,20 @@ V4_OPTION_NUMBERS = V3_OPTION_NUMBERS + 3 + PAYOFF_KINDS
 # Version 8 appends a mode's action as eight signed hash bits and points a
 # per-card mode at its card; `known_options` takes the pointer away again, and
 # names a face-down pick "other" with no numbers, for an older checkpoint.
-OPTION_NUMBERS = V4_OPTION_NUMBERS + 8
+V8_OPTION_NUMBERS = V4_OPTION_NUMBERS + 8
+# Version 9 appends +1 / -1 for `resolve-trigger` activate vs skip.
+OPTION_TRIGGER_COLUMN = V8_OPTION_NUMBERS
+V9_OPTION_NUMBERS = OPTION_TRIGGER_COLUMN + 1
+OPTION_NUMBERS = V9_OPTION_NUMBERS
 # An option number that is a card row (a searched card's), not a quantity.
 OPTION_ROW_COLUMN = 22
 # Version 5 appends the time limit (timed, called, turns left after the call,
 # turns until it is called) and, per side, DON!! held through the next
 # Refresh, extra turns owed and On Play negated.
 V6_GLOBAL_NUMBERS = 45
-GLOBAL_NUMBERS = V6_GLOBAL_NUMBERS + 2 * sum(name in FEATURES for name in ("next-don", "replacements"))
+# Version 9 appends 1 / max(1, deckCount) for self and opponent.
+V9_GLOBAL_NUMBERS = V6_GLOBAL_NUMBERS + 2
+GLOBAL_NUMBERS = V9_GLOBAL_NUMBERS + 2 * sum(name in FEATURES for name in ("next-don", "replacements"))
 V4_GLOBAL_NUMBERS = 35
 # Version 3 appends each Leader's base power and whether its once-per-turn
 # reaction is spent after every version-2 global number, so an older
@@ -208,12 +217,19 @@ class CompactCorpus:
     def load(cls, paths: list[Path]) -> "CompactCorpus":
         parts = [np.load(p) for p in paths]
         for p, part in zip(paths, parts):
-            if int(part["version"]) != COMPACT_VERSION:
+            if int(part["version"]) not in (8, COMPACT_VERSION):
                 raise SystemExit(f"{p} is compact version {int(part['version'])}, not {COMPACT_VERSION}")
         fields = [f for f in cls.__dataclass_fields__]
+        widths = {"glob": GLOBAL_NUMBERS, "card_num": CARD_NUMBERS, "option_num": OPTION_NUMBERS}
         merged = {}
         for f in fields:
             arrays = [part[f] for part in parts]
+            if f in widths:
+                target = widths[f]
+                arrays = [
+                    np.pad(a, ((0, 0), (0, target - a.shape[1]))) if a.shape[1] < target else a[:, :target]
+                    for a in arrays
+                ]
             if f in ("card_start", "option_start"):
                 offset, pieces = 0, []
                 for i, a in enumerate(arrays):
@@ -671,14 +687,21 @@ def zones_of(config: dict) -> int:
 
 def globals_of(config: dict) -> int:
     """The global numbers a checkpoint was trained with: 31 before version 3."""
-    return config.get("globals", V2_GLOBAL_NUMBERS if config.get("compact_version", 1) < 3 else V6_GLOBAL_NUMBERS if config.get("compact_version", 1) < 7 else GLOBAL_NUMBERS)
+    version = config.get("compact_version", 1)
+    return config.get(
+        "globals",
+        V2_GLOBAL_NUMBERS if version < 3 else V6_GLOBAL_NUMBERS if version < 9 else GLOBAL_NUMBERS,
+    )
 
 
 def options_of(config: dict) -> int:
     """The option numbers a checkpoint was trained with: 28 before version 4,
-    47 before version 8."""
+    47 before version 8, 55 in version 8."""
     version = config.get("compact_version", 1)
-    return config.get("options", V3_OPTION_NUMBERS if version < 4 else V4_OPTION_NUMBERS if version < 8 else OPTION_NUMBERS)
+    return config.get(
+        "options",
+        V3_OPTION_NUMBERS if version < 4 else V4_OPTION_NUMBERS if version < 8 else V8_OPTION_NUMBERS if version < 9 else OPTION_NUMBERS,
+    )
 
 
 def kinds_of(config: dict) -> int:
@@ -695,9 +718,12 @@ def check_version(config: dict, checkpoint: Path) -> None:
 
 def cards_of(config: dict) -> int:
     """The card numbers a checkpoint was trained with: 20 before version 5, 27
-    in version 5."""
+    in version 5, 37 in version 8."""
     version = config.get("compact_version", 1)
-    return config.get("card_numbers", V4_CARD_NUMBERS if version < 5 else V5_CARD_NUMBERS if version < 6 else V6_CARD_NUMBERS if version < 8 else CARD_NUMBERS)
+    return config.get(
+        "card_numbers",
+        V4_CARD_NUMBERS if version < 5 else V5_CARD_NUMBERS if version < 6 else V6_CARD_NUMBERS if version < 8 else V8_CARD_NUMBERS if version < 9 else CARD_NUMBERS,
+    )
 
 
 def card_rows(decision: dict) -> np.ndarray:
@@ -707,20 +733,30 @@ def card_rows(decision: dict) -> np.ndarray:
 
 
 def known_cards(decisions: list[dict], card_nums: int) -> list[dict]:
-    """`decisions` with card numbers past `card_nums` dropped, and, for a
-    checkpoint trained before version 5, a Stage's version-5 flags cleared;
+    """`decisions` with card numbers sliced or zero-padded to `card_nums`, and,
+    for a checkpoint trained before version 5, a Stage's version-5 flags cleared;
     before version 8, a board Character's lock, negation and cost change
     cleared unless it is summoning sick."""
-    if card_nums >= CARD_NUMBERS:
+    target = CARD_INDEX + card_nums
+    if card_nums >= V8_CARD_NUMBERS and all(
+        (len(d["compact"]["cards"]) == 0 or len(d["compact"]["cards"][0]) == target)
+        for d in decisions
+    ):
         return decisions
     out = []
     for d in decisions:
-        cards = card_rows(d)[:, : CARD_INDEX + card_nums].copy()
-        if card_nums < V8_CARD_NUMBERS:
+        raw = card_rows(d)
+        if len(raw) == 0:
+            cards = np.empty((0, target), dtype=np.float32)
+        elif raw.shape[1] >= target:
+            cards = raw[:, :target].copy()
+        else:
+            cards = np.pad(raw, ((0, 0), (0, target - raw.shape[1])))
+        if card_nums < V8_CARD_NUMBERS and len(cards):
             healthy = np.isin(cards[:, 1], BOARD_ZONES) & (cards[:, CARD_INDEX + SICK_COLUMN] == 0)
             for column in BOARD_FIELD_COLUMNS:
                 cards[healthy, CARD_INDEX + column] = 0
-        if card_nums < V5_CARD_NUMBERS:
+        if card_nums < V5_CARD_NUMBERS and len(cards):
             stage = np.isin(cards[:, 1], STAGE_ZONES)
             for column in STAGE_COLUMNS:
                 cards[stage, CARD_INDEX + column] = 0
@@ -729,13 +765,23 @@ def known_cards(decisions: list[dict], card_nums: int) -> list[dict]:
 
 
 def known_options(decisions: list[dict], opts: int) -> list[dict]:
-    """`decisions` with option numbers past `opts` dropped; they come after
-    every earlier one."""
-    if opts >= OPTION_NUMBERS:
+    """`decisions` with option numbers past `opts` dropped (or older shorter
+    records zero-padded up to `opts`); trailing columns default to 0."""
+    target = OPTION_INDEX + opts
+    if all(
+        (len(d["compact"]["options"]) == 0 or len(d["compact"]["options"][0]) == target)
+        for d in decisions
+    ):
         return decisions
     out = []
     for d in decisions:
-        options = np.asarray(d["compact"]["options"], dtype=np.float32)[:, : OPTION_INDEX + opts].copy()
+        raw = np.asarray(d["compact"]["options"], dtype=np.float32)
+        if len(raw) == 0:
+            options = np.empty((0, target), dtype=np.float32)
+        elif raw.shape[1] >= target:
+            options = raw[:, :target].copy()
+        else:
+            options = np.pad(raw, ((0, 0), (0, target - raw.shape[1])))
         if opts <= V4_OPTION_NUMBERS and len(options):
             options[options[:, 1] == KIND_MODE, 2] = -1
             face_down = options[:, 1] == KIND_FACE_DOWN
@@ -747,11 +793,18 @@ def known_options(decisions: list[dict], opts: int) -> list[dict]:
 
 
 def known_globals(decisions: list[dict], globs: int) -> list[dict]:
-    """`decisions` with global numbers past `globs` dropped; they come after
-    every earlier one."""
-    if globs >= GLOBAL_NUMBERS:
+    """`decisions` with global numbers sliced or zero-padded to `globs`."""
+    if all(len(d["compact"]["global"]) == globs for d in decisions):
         return decisions
-    return [{**d, "compact": {**d["compact"], "global": np.asarray(d["compact"]["global"])[:globs]}} for d in decisions]
+    out = []
+    for d in decisions:
+        g = np.asarray(d["compact"]["global"], dtype=np.float32)
+        if len(g) >= globs:
+            g = g[:globs]
+        else:
+            g = np.pad(g, (0, globs - len(g)))
+        out.append({**d, "compact": {**d["compact"], "global": g}})
+    return out
 
 
 def load_widened(model: "CompactScorer", path: Path, strict: bool = True) -> None:

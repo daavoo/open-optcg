@@ -12,7 +12,7 @@ self-play game gives twice the data of a game against a frozen opponent.
 Games are split into two groups that alternate: the GPU scores one group's
 decisions while the bridge workers play the other's forward. Each decision
 keeps the probability and value of the weights that chose it, so a game can
-span an update; decisions more than `--max-staleness` versions old are not
+span an update; decisions more than `MAX_STALENESS` versions old are not
 trained on. Rewards are the result alone, +1 or -1: see `ppo.outcome`.
 
 Three game kinds share the slots: self-play, `--rules` against a rules agent,
@@ -52,7 +52,8 @@ from mlx.utils import tree_flatten, tree_map, tree_unflatten
 from .card_text_encoder import CardTextEncoder, DEFAULT_MAX_LEN, encode_card_facts, encode_card_table
 from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION, DATA, GLOBAL_NUMBERS, HIDDEN_INDICES, KINDS,
                       OPTION_NUMBERS, V2_ZONES, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
-                      check_version, collate, globals_of, kinds_of, load_card_vectors, load_widened, merge_lora, options_of, size_order, zones_of)
+                      check_version, collate, globals_of, kinds_of, known_cards, known_globals, known_options, known_zones, load_card_vectors,
+                      load_widened, merge_lora, options_of, size_order, zones_of)
 from .evaluate import catalog, deck_leaders, deck_variants, head_to_head, paired_difference, play_vs_rules, read_deck_list
 from .ppo import gae, outcome
 from . import timers
@@ -181,6 +182,13 @@ class Rivals:
         name = self.of.get(deck)
         if name is None:
             return None
+        return self.pick_named(name)
+
+    def pick_leader(self, leader: str) -> tuple[str, object] | None:
+        """A replay start knows only each seat's Leader; rivals are named by theirs."""
+        return self.pick_named(leader) if leader in self.pool else None
+
+    def pick_named(self, name: str) -> tuple[str, object]:
         pool = self.pool[name]
         version, policy = pool[-1] if self.rng.random() < self.latest else pool[int(self.rng.integers(max(len(pool) - 1, 1)))]
         self.games[f"{name}/{version}"] = self.games.get(f"{name}/{version}", 0) + 1
@@ -194,14 +202,13 @@ class Rivals:
 class LivePolicy(CompactPolicy):
     """`CompactPolicy` over a model being trained, rather than one loaded from disk."""
 
-    def __init__(self, model: CompactScorer, card_ids: mx.array | None = None):
+    def __init__(self, model: CompactScorer, card_ids: mx.array | None = None,
+                 zones: int = ZONES, globs: int = GLOBAL_NUMBERS, opts: int = OPTION_NUMBERS, card_nums: int = CARD_NUMBERS):
         self.model = model
-        # The run trains at the current encoding: an older start is widened
-        # to it before the first step, so the model reads every zone and number.
-        self.zones = ZONES
-        self.globs = GLOBAL_NUMBERS
-        self.opts = OPTION_NUMBERS
-        self.card_nums = CARD_NUMBERS
+        self.zones = zones
+        self.globs = globs
+        self.opts = opts
+        self.card_nums = card_nums
         self.render = None
         self.card_ids = card_ids
         self.refresh()
@@ -662,10 +669,11 @@ class Rollouts:
                     kind, seats, rules = "rules", {r_seat}, r_other
                 elif kind == "league" or (kind == "self" and self.pilot and len(matching_seats) < 2 and self.league):
                     kind, seats, rules = "league", {r_seat}, "none"
-                    if opponent is None:
-                        opponent = (r_other, *self.league.pick())
-                    else:
-                        opponent = (r_other, opponent[1], opponent[2])
+                    # The rival drawn above pilots the deck drawn above; the
+                    # snapshot's own Leader decides which rival sits here.
+                    their_leader = snap["players"][r_other]["leader"]["cardNumber"]
+                    rival = self.rivals.pick_leader(their_leader) if self.rivals else None
+                    opponent = (r_other, *(rival or self.league.pick()))
                 else:
                     seats = set(matching_seats) if self.pilot else {"p1", "p2"}
                     rules = "none"
@@ -944,7 +952,7 @@ class Rollouts:
 
 class Collector:
     """Every collection on a thread of its own, so that one can run while the
-    main thread trains (`--overlap`).
+    main thread trains.
 
     MLX streams belong to the thread that made them, and so does what a
     compiled forward pass traced on one; every policy that scores rollout
@@ -1013,6 +1021,14 @@ def normalised(adv: np.ndarray, records: list[dict], per_deck: bool) -> np.ndarr
     return out.astype(np.float32)
 
 
+# A decision is trained on only while it is at most this many updates behind
+# the weights the iteration holds. Games are played on while an update trains
+# (`Collector`), under the weights from before it, so a decision is one
+# version older when trained on than it would be otherwise: two keeps the
+# decisions one would keep without the overlap.
+MAX_STALENESS = 2
+
+
 # The arguments a resumed run must share with the one it continues: the
 # learning-rate and `--kick` schedules are functions of the iteration and of
 # `--iterations`, the generation counters are one per `--concurrent` slot, the
@@ -1064,6 +1080,8 @@ def main() -> None:
     parser.add_argument("--micro", type=int, default=1024, help="decisions per forward/backward pass")
     parser.add_argument("--epochs", type=int, default=2)
     parser.add_argument("--lr", type=float, default=3e-5)
+    parser.add_argument("--new-columns-lr", type=float, default=1.0,
+                        help="step multiplier for the input columns --init lacked (zero-started by load_widened)")
     parser.add_argument("--lr-final", type=float, default=None)
     parser.add_argument(
         "--lr-schedule", choices=["constant", "linear", "onecycle"], default=None,
@@ -1092,7 +1110,6 @@ def main() -> None:
     parser.add_argument("--human-bc-leaders", nargs="*", default=None, help="optional Leader codes to filter --human-bc-corpus")
     parser.add_argument("--lam", type=float, default=0.95)
     parser.add_argument("--target-kl", type=float, default=0.02)
-    parser.add_argument("--max-staleness", type=int, default=1)
     parser.add_argument("--rules", type=float, default=0.15, help="share of games against a rules agent")
     parser.add_argument("--concurrent", type=int, default=1024)
     parser.add_argument("--workers", type=int, default=14)
@@ -1220,11 +1237,6 @@ def main() -> None:
              "many to hold in memory at once take their rounds in turn",
     )
     parser.add_argument(
-        "--overlap", action="store_true",
-        help="keep playing the next iteration's games, with the weights from before the update, while the update "
-             "trains; every decision is then a version older when trained on, so pair it with --max-staleness 2",
-    )
-    parser.add_argument(
         "--profile", action="store_true",
         help="the bridge workers time their own stages too (engine, encoding, JSON, idle), in collect_breakdown.worker",
     )
@@ -1271,18 +1283,22 @@ def main() -> None:
     init = Path(args.init)
     config = json.loads((init / "config.json").read_text())
     check_version(config, init)
+    init_widths = {"glob": globals_of(config), "option_num": options_of(config), "card_num": cards_of(config)}
     if zones_of(config) not in (V2_ZONES, V6_ZONES, ZONES):
         raise SystemExit(f"{init} reads {zones_of(config)} zones; train from a compact version 2 or {COMPACT_VERSION} checkpoint")
     if (globals_of(config) < GLOBAL_NUMBERS or zones_of(config) < ZONES or options_of(config) < OPTION_NUMBERS
             or cards_of(config) < CARD_NUMBERS or kinds_of(config) < KINDS):
-        # An older start, widened to read the current version (`load_widened`).
-        # An adapter cannot be: it trains low-rank updates over a base that
-        # stays at its own version in the app and never reads what was added.
-        if config.get("lora") or args.lora:
-            raise SystemExit(f"{init} reads compact version {config.get('compact_version', 1)}; "
-                             f"an adapter needs a compact version {COMPACT_VERSION} base")
-        config = {**config, "compact_version": COMPACT_VERSION, "globals": GLOBAL_NUMBERS, "zones": ZONES,
-                  "options": OPTION_NUMBERS, "card_numbers": CARD_NUMBERS, "kinds": KINDS}
+        # Full-model runs widen input layers (`load_widened`) to the current
+        # encoding; LoRA adapters stay at their frozen base pack's widths and
+        # slice incoming rollout decisions to match.
+        if not (config.get("lora") or args.lora):
+            config = {**config, "compact_version": COMPACT_VERSION, "globals": GLOBAL_NUMBERS, "zones": ZONES,
+                      "options": OPTION_NUMBERS, "card_numbers": CARD_NUMBERS, "kinds": KINDS}
+    model_zones = zones_of(config)
+    model_globs = globals_of(config)
+    model_opts = options_of(config)
+    model_card_nums = cards_of(config)
+    model_kinds = kinds_of(config)
     if args.aux_hidden:
         config = {**config, "aux": AUX_DIM}
     use_text_encoder = bool(args.text_encoder or config.get("text_encoder"))
@@ -1323,9 +1339,14 @@ def main() -> None:
         config["layers"],
         config["heads"],
         compute=getattr(mx, args.compute),
+        zones=model_zones,
         aux=config.get("aux", 0),
+        globs=model_globs,
+        opts=model_opts,
+        card_nums=model_card_nums,
         text_encoder=text_encoder,
         facts_dim=config.get("card_facts_dim", 0),
+        kinds=model_kinds,
         card_vectors=card_vectors_np,
     )
     if facts_np is not None:
@@ -1386,7 +1407,7 @@ def main() -> None:
             # with the encoder frozen it would only train the probe head.
             print("frozen encoder: card-facts loss off", flush=True)
             args.card_facts_coef = 0.0
-    policy = LivePolicy(model, card_ids=card_ids_mx)
+    policy = LivePolicy(model, card_ids=card_ids_mx, zones=model_zones, globs=model_globs, opts=model_opts, card_nums=model_card_nums)
     optimizer = optim.AdamW(learning_rate=args.lr, weight_decay=0.0)
     if resume is not None:
         # Before `apply` is compiled below: it captures `optimizer.state` as it
@@ -1439,10 +1460,26 @@ def main() -> None:
 
     state = [model.state, optimizer.state]
 
+    # Columns `load_widened` added start at zero, and Adam moves a weight by
+    # about the learning rate a step whatever its gradient: at a warm start's
+    # rate they cannot reach the scale of the columns beside them in one run.
+    # `--new-columns-lr` multiplies only their step.
+    widths = {"glob": model_globs, "option_num": model_opts, "card_num": model_card_nums}
+    new_columns = {} if args.new_columns_lr == 1 or config.get("lora") else {
+        name: start for name, start in init_widths.items() if start < widths[name]}
+    if new_columns:
+        print(f"new input columns at {args.new_columns_lr}x the step: "
+              + ", ".join(f"{name}[{start}:{widths[name]}]" for name, start in new_columns.items()), flush=True)
+
     @partial(mx.compile, inputs=state, outputs=state)
     def apply(grads):
         grads, _ = optim.clip_grad_norm(grads, 1.0)
+        before = {name: getattr(model, name).layers[0].weight for name in new_columns}
         optimizer.update(model, grads)
+        for name, start in new_columns.items():
+            layer = getattr(model, name).layers[0]
+            boosted = before[name] + args.new_columns_lr * (layer.weight - before[name])
+            layer.weight = mx.concatenate([layer.weight[:, :start], boosted[:, start:]], axis=1)
 
     def step(indices: np.ndarray, extras: dict, ent_w: mx.array, hbc_coef: mx.array | None = None) -> np.ndarray:
         indices = size_order(corpus, indices)
@@ -1621,34 +1658,31 @@ def main() -> None:
     signal.signal(signal.SIGTERM, ask_stop)
     signal.signal(signal.SIGINT, ask_stop)
 
-    # With `--overlap`, every collection runs on the collector's thread: the
-    # one that tops the batch up before an update, with the live weights, and
-    # the one that plays on through the update with `behaviour`, a snapshot
-    # of the weights from before it. A snapshot shares the live model's
-    # arrays, which MLX never changes in place, so taking one copies nothing.
-    collector = Collector() if args.overlap else None
-    if collector is not None:
-        # The trainer gives up the GIL at every GPU wait and needs it back to
-        # queue the next step; at the default 5 ms, a collector busy in Python
-        # holds it that long each time, and the GPU sits idle meanwhile.
-        sys.setswitchinterval(0.0005)
+    # Every collection runs on the collector's thread: the one that tops the
+    # batch up before an update, with the live weights, and the one that plays
+    # on through the update with `behaviour`, a snapshot of the weights from
+    # before it. A snapshot shares the live model's arrays, which MLX never
+    # changes in place, so taking one copies nothing.
+    collector = Collector()
+    # The trainer gives up the GIL at every GPU wait and needs it back to
+    # queue the next step; at the default 5 ms, a collector busy in Python
+    # holds it that long each time, and the GPU sits idle meanwhile.
+    sys.setswitchinterval(0.0005)
     # (`compute`, an MLX dtype, does not deep-copy; it is shared as it is.)
-    behaviour = (
-        LivePolicy(copy.deepcopy(model, {id(model.compute): model.compute}), card_ids=card_ids_mx)
-        if args.overlap
-        else None
+    behaviour = LivePolicy(
+        copy.deepcopy(model, {id(model.compute): model.compute}),
+        card_ids=card_ids_mx,
+        zones=model_zones,
+        globs=model_globs,
+        opts=model_opts,
+        card_nums=model_card_nums,
     )
 
     def collect(policy, version: int, batch: list[list[dict]], until: threading.Event | None = None) -> list[list[dict]]:
-        def job():
-            return rollouts.collect(policy, version, args.decisions, batch, until)
-        if collector is None:
-            return job()
-        collector.submit(job)
+        collector.submit(lambda: rollouts.collect(policy, version, args.decisions, batch, until))
         return collector.result()
 
     batch: list[list[dict]] = rollouts.start()
-    overlap: dict = {}
     iteration = first - 1
     try:
         for iteration in range(first, args.iterations + 1):
@@ -1668,18 +1702,16 @@ def main() -> None:
                     record["traj"] = traj
                     records.append(record)
             batch = []
-            until = None
-            if collector is not None:
-                # The update's weights are `version` until it ends: the games
-                # go on under a snapshot of them, and what they finish is the
-                # start of the next batch.
-                behaviour.model.update(model.parameters())
-                behaviour.refresh()
-                until = threading.Event()
-                collector.submit(lambda: rollouts.collect(behaviour, version, args.decisions, [], until))
+            # The update's weights are `version` until it ends: the games go on
+            # under a snapshot of them, and what they finish is the start of
+            # the next batch.
+            behaviour.model.update(model.parameters())
+            behaviour.refresh()
+            until = threading.Event()
+            collector.submit(lambda: rollouts.collect(behaviour, version, args.decisions, [], until))
             adv, returns = gae(records, args.lam, args.gamma)
             behind = version - np.array([r["version"] for r in records])
-            keep = np.flatnonzero(behind <= args.max_staleness)
+            keep = np.flatnonzero(behind <= MAX_STALENESS)
             records = [records[i] for i in keep]
             adv, returns = adv[keep], returns[keep]
             kick = None
@@ -1700,7 +1732,12 @@ def main() -> None:
                             t = t.astype(np.float64)
                             r["probs"] = (t / t.sum()).astype(np.float32)
                     teacher_s = time.perf_counter() - t_teach0
-            corpus = CompactCorpus.from_records(records)
+            corpus_records = (
+                known_cards(known_options(known_globals(known_zones(records, model_zones), model_globs), model_opts), model_card_nums)
+                if (model_zones < ZONES or model_globs < GLOBAL_NUMBERS or model_opts < OPTION_NUMBERS or model_card_nums < CARD_NUMBERS)
+                else records
+            )
+            corpus = CompactCorpus.from_records(corpus_records)
             extras = {
                 "chosen": np.array([r["chosen"] for r in records], dtype=np.int32),
                 "old_logp": np.array([r["old_logp"] for r in records], dtype=np.float32),
@@ -1747,15 +1784,15 @@ def main() -> None:
             if use_text_encoder:
                 policy.refresh()
             t2 = time.perf_counter()
-            if collector is not None:
-                until.set()
-                batch = collector.result()
-                overlap = {"overlap_decisions": sum(map(len, batch)),
-                           "overlap_breakdown": breakdown(time.perf_counter() - t1, args.workers)}
+            until.set()
+            batch = collector.result()
+            overlap = {"overlap_decisions": sum(map(len, batch)),
+                       "overlap_breakdown": breakdown(time.perf_counter() - t1, args.workers)}
             results = rollouts.take_results()
             n = max(n, 1)
+            elapsed = time.perf_counter() - t0
             entry = {
-                "iteration": iteration, "decisions": len(records), "stale_dropped": int((behind > args.max_staleness).sum()),
+                "iteration": iteration, "decisions": len(records), "stale_dropped": int((behind > MAX_STALENESS).sum()),
                 **results,
                 "rules_win_rate": results["rules_won"] / max(results["rules_games"], 1),
                 **({"league_win_rate": results["league_won"] / max(results["league_games"], 1),
@@ -1773,9 +1810,9 @@ def main() -> None:
                 **({"schedule": rollouts.schedule.log()} if rollouts.schedule else {}),
                 "steps": n, "stopped_early": stopped,
                 "collect_s": round(t1 - t0, 1), "train_s": round(t2 - t1, 1),
-                "decisions_per_s": round(len(records) / max(t1 - t0, 1e-9)),
-                "iter_s": round(time.perf_counter() - t0, 1),
-                **({"carried": carried, **overlap} if collector is not None else {}),
+                "iter_s": round(elapsed, 1),
+                "decisions_per_s": round(len(records) / max(elapsed, 1e-9)),
+                "carried": carried, **overlap,
                 "collect_breakdown": collect_breakdown,
                 "lr": float(optimizer.learning_rate.item() if hasattr(optimizer.learning_rate, "item") else optimizer.learning_rate),
             }
@@ -1837,8 +1874,7 @@ def main() -> None:
         save(out / "final")
         save_resume(iteration, done=True)
     finally:
-        if collector is not None:
-            collector.close()
+        collector.close()
         env.close()
         eval_env.close()
 

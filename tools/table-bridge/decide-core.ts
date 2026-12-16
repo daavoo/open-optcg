@@ -1809,6 +1809,59 @@ export class DeciderCore {
       }
     }
 
+    if (step.prompt === "play-room" && step.candidates.length > 0) {
+      if (step.candidates.length === 1) {
+        return {
+          move: { kind: "choose", cards: [step.candidates[0]!] },
+          summary: `evaluated play-room: ${step.candidates[0]!}`,
+          offered: step.candidates,
+        };
+      }
+      const states: GameState[] = [];
+      for (const id of step.candidates) {
+        const next = structuredClone(state);
+        const eid = engineOf.get(id);
+        if (eid) this.#removeBoardCard(next, seat, eid, "trash");
+        if (step.playRoomCard) {
+          const incomingEid = engineOf.get(step.playRoomCard.id);
+          if (incomingEid) {
+            next.players[seat].hand = next.players[seat].hand.filter(
+              (c) => c.instanceId !== incomingEid,
+            );
+            next.players[seat].trash = next.players[seat].trash.filter(
+              (c) => c.instanceId !== incomingEid,
+            );
+          }
+          next.players[seat].board.push({
+            instanceId:
+              incomingEid ?? `${seat}-eval-playroom-${step.playRoomCard.id}`,
+            cardNumber: engineCardNumber(step.playRoomCard.cardNumber),
+            rested: step.playRoomRested === true,
+            playedTurn: next.turn,
+            attachedDon: [],
+          });
+        }
+        states.push(next);
+      }
+      const values = await this.#scoreStates(
+        states,
+        seat,
+        deck,
+        step.sourceCard ?? leader,
+      );
+      let best = 0;
+      for (let i = 1; i < values.length; i++) {
+        if (values[i]! > values[best]!) best = i;
+      }
+      const bestVal = values[best];
+      return {
+        move: { kind: "choose", cards: [step.candidates[best]!] },
+        summary: `evaluated play-room: ${step.candidates[best]!}`,
+        ...(bestVal === undefined ? {} : { value: bestVal }),
+        offered: step.candidates,
+      };
+    }
+
     if (
       step.verbs?.some((v) => v.kind === "damageReplacement") &&
       step.candidates.length > 0

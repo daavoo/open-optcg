@@ -40,6 +40,10 @@ def main() -> None:
     parser.add_argument("candidate")
     parser.add_argument("--baseline", required=True)
     parser.add_argument("--reference", help="the pilot of the other deck in every game (default: the baseline)")
+    parser.add_argument(
+        "--reference-adapters",
+        help="JSON mapping Leader codes (or deck IDs) to specialist checkpoints for the opponent seat",
+    )
     parser.add_argument("--decks", help="a deck list: only these are piloted (default: every training deck)")
     parser.add_argument("--against-decks", help="a deck list: opponents are drawn only from these")
     parser.add_argument(
@@ -73,6 +77,29 @@ def main() -> None:
             "base": load_policy(Path(args.baseline)),
             "ref": load_policy(Path(args.reference or args.baseline)),
         }
+        def _leader_of(d: str) -> str:
+            return leaders.get(d) or leaders.get(d.split(" ~ ", 1)[0], "")
+
+        ref_map: dict[str, str] = {}
+        if args.reference_adapters:
+            from .compact import CompactPolicy, merge_lora
+            raw_adapters = json.loads(Path(args.reference_adapters).read_text())
+            for key, ckpt_str in raw_adapters.items():
+                pol_key = f"ref:{key}"
+                pol = load_policy(Path(ckpt_str))
+                if isinstance(pol, CompactPolicy) and pol.config.get("lora"):
+                    merge_lora(pol.model)
+                    pol.refresh()
+                policies[pol_key] = pol
+                ref_map[key] = pol_key
+
+        def _ref_seat_for(opp_deck: str) -> str:
+            if opp_deck in ref_map:
+                return ref_map[opp_deck]
+            ldr = _leader_of(opp_deck)
+            if ldr in ref_map:
+                return ref_map[ldr]
+            return "ref"
         rng = np.random.default_rng(0)
         specs = []
         for deck in piloted:
@@ -80,8 +107,6 @@ def main() -> None:
                 # On a live ladder, mirrors occur at the deck's natural play share;
                 # multiple builds of one Leader split that Leader's ladder share.
                 others = list(against)
-                def _leader_of(d: str) -> str:
-                    return leaders.get(d) or leaders.get(d.split(" ~ ", 1)[0], "")
                 l_counts: dict[str, int] = {}
                 for d in others:
                     L = _leader_of(d)
@@ -98,11 +123,13 @@ def main() -> None:
                 drawn = rng.choice(others, size=args.pairs, replace=len(others) < args.pairs)
             for k, opponent in enumerate(drawn):
                 seed = f"{args.seed}-{deck}-{k}"
+                opp_str = str(opponent)
+                ref_policy_key = _ref_seat_for(opp_str)
                 for seat in ("p1", "p2"):
                     other = "p2" if seat == "p1" else "p1"
-                    decks = {seat: deck, other: str(opponent)}
+                    decks = {seat: deck, other: opp_str}
                     for arm in ("cand", "base"):
-                        specs.append({**decks, "seed": seed, "rules": "none", "seats": {seat: arm, other: "ref"},
+                        specs.append({**decks, "seed": seed, "rules": "none", "seats": {seat: arm, other: ref_policy_key},
                                       "deck": deck, "seat": seat, "arm": arm})
         games = play(env, specs, policies, concurrent=args.concurrent)
     finally:
@@ -137,6 +164,7 @@ def main() -> None:
                      if len(v) == 2 and d in {r["deck"] for r in weakest}], dtype=np.float64)
     summary = {
         "candidate": args.candidate, "baseline": args.baseline, "reference": args.reference or args.baseline,
+        **({"reference_adapters": args.reference_adapters} if args.reference_adapters else {}),
         "gain": float(every.mean()), "se": float(every.std(ddof=1) / np.sqrt(len(every))),
         "weakest_quarter": [r["deck"] for r in weakest],
         "weakest_quarter_gain": float(weak.mean()), "weakest_quarter_se": float(weak.std(ddof=1) / np.sqrt(len(weak))),

@@ -150,6 +150,7 @@ export type SimEffectPrompt =
   | "replacement"
   | "discard"
   | "play"
+  | "play-room"
   | "search";
 
 export type SimStep =
@@ -204,6 +205,9 @@ export type SimStep =
         costKind?: "trashFromHand" | "returnDon" | "life" | "trashToDeck";
         count: number;
       };
+      /** Incoming Character waiting for board room (`prompt === "play-room"`). */
+      playRoomCard?: SimCard;
+      playRoomRested?: boolean;
     };
 
 /**

@@ -314,6 +314,15 @@ export function anyEarlyPlay(observation: GameObservation): boolean {
  * page's own opener predicate -- Shirahoshi or Camie -- both sit under a point
  * below it. The deck's decisions are in the Counter step, which
  * `op11-jinbe-counter` and `op11-jinbe-defend` answer.
+ *
+ * ## ST37-001 and ST38-001
+ *
+ * The two starter decks arrived together and ship no deck policy at all, so
+ * every decision surface `pnpm census` reads on them is a gap and the mulligan
+ * is one of them -- the position ST29-001 is in above. Neither has been
+ * bracketed, because there is no deck-scoped rule yet to bracket the decision
+ * against: a keep predicate written ahead of the deck's own policy would only
+ * re-deal the hands the generic pilot is being measured with.
  */
 export const DECKS_ON_THE_GENERIC_MULLIGAN: readonly string[] = [
   "OP17-079", // (Black) Monkey.D.Luffy - see above
@@ -324,4 +333,6 @@ export const DECKS_ON_THE_GENERIC_MULLIGAN: readonly string[] = [
   "OP17-099", // (Yellow) Charlotte Linlin - bracketed, see above
   "OP15-022", // (Green/Black) Brook - bracketed, see above
   "OP11-021", // (Green) Jinbe - bracketed, see above
+  "ST37-001", // ST-37 (Red/Blue) Monkey.D.Luffy - no deck policy yet, see above
+  "ST38-001", // ST-38 (Blue/Black) Mr.0(Crocodile) - no deck policy yet, see above
 ];
