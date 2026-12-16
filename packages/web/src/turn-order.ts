@@ -38,15 +38,14 @@ export function startingPlayerFor(
 
 /**
  * What an agent answers when it wins the roll: the Leader's measured seat
- * (`@one-piece-sim/agents/local`), which is first unless the deck benchmark put
- * the second seat ahead for that Leader.
+ * (`@one-piece-sim/agents/local`), which is first unless the model was measured
+ * ahead on the second seat for that Leader.
  *
- * The record was measured with the rules agents, and the agents that sit down
- * to play -- the rules agents and the learned model alike -- answer from it:
- * the seat a Leader wants is a property of the Leader's plan, and taking it is
- * how the seat makes the game hardest for whoever is across the table. The
- * test pilots (`random`, `first`) take first, and so does a list the catalog
- * does not know -- sealed, or edited in the deck builder.
+ * The agents that sit down to play -- the rules agents and the learned model
+ * alike -- answer from it, so the seat is taken to make the game hardest for
+ * whoever is across the table. The test pilots (`random`, `first`) take first,
+ * and so does a list the catalog does not know -- sealed, or edited in the deck
+ * builder.
  */
 function agentChoice(config: MatchConfig, seat: PlayerId): TurnOrderChoice {
   const controller = config[`${seat}Controller`];

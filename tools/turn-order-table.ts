@@ -1,24 +1,32 @@
 /**
  * The per-Leader turn-order record behind `turnOrderChoice`.
  *
- *   pnpm deck:benchmark run --all --seeds 5 --output analysis/turn-order.json
- *   pnpm turn-order:table analysis/turn-order.json
+ *   pnpm turn-order:table <report.json>          # a `pnpm deck:benchmark` report
+ *   pnpm turn-order:table <leader-seat.json>     # a `sys1.leader_seat` report
  *
- * Reads a deck-benchmark report and rewrites
- * `packages/agents/src/rules/turn-order-table.ts`. The report already carries
- * what the split needs: `startingPlayer` is drawn from the seed, and both seat
+ * Rewrites `packages/agents/src/rules/turn-order-table.ts`. Both reports carry
+ * what the split needs: the starting seat is drawn from the seed and both seat
  * orders of a pairing play the same seed, so every deck starts exactly once per
- * pairing per seed -- a Leader's first and second games are the same field and
- * the same pilots, and the only thing that moves between them is the seat.
+ * pairing per repetition -- a Leader's first and second games are the same
+ * field and the same pilot, and the only thing that moves between them is the
+ * seat. The first is the rules agents, the second the learned model; the table's
+ * header says which one it came from.
  *
  * `--check` writes nothing and fails when the table on disk is not what the
  * report would write, so a stale table is visible without rewriting it.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { format, resolveConfig } from "prettier";
 import { requireSupportedDeck } from "@one-piece-sim/decks";
 
 const TABLE_PATH = "packages/agents/src/rules/turn-order-table.ts";
+
+interface Record_ {
+  firstGames: number;
+  firstWins: number;
+  secondGames: number;
+  secondWins: number;
+}
 
 interface BenchmarkGame {
   p1Deck: string;
@@ -39,11 +47,26 @@ interface BenchmarkReport {
   games: BenchmarkGame[];
 }
 
-interface Record_ {
-  firstGames: number;
-  firstWins: number;
-  secondGames: number;
-  secondWins: number;
+interface LeaderSeatReport {
+  model: string;
+  checkpoint: string;
+  seed: string;
+  games_per_pairing: number;
+  games_played: number;
+  truncated: number;
+  measured?: string;
+  field: string[];
+  leaders: Record<string, Record_>;
+}
+
+interface Source {
+  /** What the header calls the pilot and the run. */
+  label: string;
+  measured: string;
+  games: number;
+  unfinished: number;
+  decks: number;
+  leaders: Map<string, Record_>;
 }
 
 const check = process.argv.includes("--check");
@@ -52,48 +75,80 @@ const reportPath = process.argv
   .find((argument) => !argument.startsWith("--"));
 if (!reportPath) {
   process.stderr.write(
-    "usage: pnpm turn-order:table <benchmark-report.json> [--check]\n",
+    "usage: pnpm turn-order:table <report.json> [--check]\n",
   );
   process.exit(2);
 }
 
-const report = JSON.parse(
-  await readFile(reportPath, "utf8"),
-) as BenchmarkReport;
-const leaders = new Map<string, Record_>();
-let decided = 0;
-let incomplete = 0;
+const report = JSON.parse(await readFile(reportPath, "utf8")) as
+  BenchmarkReport | LeaderSeatReport;
 
-for (const game of report.games) {
-  if (!game.winnerDeck) {
-    incomplete += 1;
-    continue;
-  }
-  decided += 1;
-  const startedDeck = game[`${game.startingPlayer}Deck`];
-  for (const deck of [game.p1Deck, game.p2Deck]) {
-    const leader = requireSupportedDeck(deck).leader;
-    const record = leaders.get(leader) ?? {
-      firstGames: 0,
-      firstWins: 0,
-      secondGames: 0,
-      secondWins: 0,
-    };
-    const won = game.winnerDeck === deck;
-    if (deck === startedDeck) {
-      record.firstGames += 1;
-      if (won) record.firstWins += 1;
-    } else {
-      record.secondGames += 1;
-      if (won) record.secondWins += 1;
+const empty = (): Record_ => ({
+  firstGames: 0,
+  firstWins: 0,
+  secondGames: 0,
+  secondWins: 0,
+});
+
+function fromBenchmark(source: BenchmarkReport): Source {
+  const leaders = new Map<string, Record_>();
+  let decided = 0;
+  let unfinished = 0;
+  for (const game of source.games) {
+    if (!game.winnerDeck) {
+      unfinished += 1;
+      continue;
     }
-    leaders.set(leader, record);
+    decided += 1;
+    const startedDeck = game[`${game.startingPlayer}Deck`];
+    for (const deck of [game.p1Deck, game.p2Deck]) {
+      const leader = requireSupportedDeck(deck).leader;
+      const record = leaders.get(leader) ?? empty();
+      const won = game.winnerDeck === deck;
+      if (deck === startedDeck) {
+        record.firstGames += 1;
+        if (won) record.firstWins += 1;
+      } else {
+        record.secondGames += 1;
+        if (won) record.secondWins += 1;
+      }
+      leaders.set(leader, record);
+    }
   }
+  const { mode, seedsPerMatchup, seedPrefix, decks } = source.configuration;
+  return {
+    label:
+      `the rules agents, deck benchmark: ${decks.length} decks, ${mode}, ` +
+      `${seedsPerMatchup} seeds per pairing, seed prefix \`${seedPrefix}\`, ` +
+      `rules version ${source.rulesVersion}`,
+    measured: source.createdAt.slice(0, 10),
+    games: decided,
+    unfinished,
+    decks: decks.length,
+    leaders,
+  };
 }
 
-const measured = report.createdAt.slice(0, 10);
-const { mode, seedsPerMatchup, seedPrefix, decks } = report.configuration;
-const sorted = [...leaders.entries()].sort(([left], [right]) =>
+function fromLeaderSeat(source: LeaderSeatReport, fileDate: string): Source {
+  const leaders = new Map(Object.entries(source.leaders));
+  return {
+    label:
+      `the learned model \`${source.model}\` (${source.checkpoint}), ` +
+      `${source.field.length} selectable decks, ${source.games_per_pairing} ` +
+      `games per pairing, seed prefix \`${source.seed}\``,
+    measured: source.measured ?? fileDate,
+    games: source.games_played - source.truncated,
+    unfinished: source.truncated,
+    decks: source.field.length,
+    leaders,
+  };
+}
+
+const fileDate = (await stat(reportPath)).mtime.toISOString().slice(0, 10);
+const source =
+  "games" in report ? fromBenchmark(report) : fromLeaderSeat(report, fileDate);
+
+const sorted = [...source.leaders.entries()].sort(([left], [right]) =>
   left.localeCompare(right),
 );
 
@@ -109,13 +164,12 @@ const body = sorted
   )
   .join("\n");
 
-const source = `/**
+const text = `/**
  * Generated by \`pnpm turn-order:table\` -- do not edit.
  *
- * The first/second record of every Leader, from a deck benchmark: ${decks.length}
- * decks, ${mode}, ${seedsPerMatchup} seeds per pairing, seed prefix
- * \`${seedPrefix}\`, rules version ${report.rulesVersion}. ${decided} decided games
- * (${incomplete} unfinished, counted for neither seat), measured ${measured}.
+ * The first/second record of every Leader, measured with ${source.label}.
+ * ${source.games} decided games (${source.unfinished} unfinished, counted for
+ * neither seat), measured ${source.measured}.
  *
  * \`turn-order.ts\` reads it: a Leader takes the second seat only where its record
  * puts the second seat ahead by the margin and the standard errors that file
@@ -131,14 +185,14 @@ export interface LeaderTurnOrderRecord {
   secondWins: number;
 }
 
-/** The date the record was measured, as the report stamped it. */
-export const TURN_ORDER_MEASURED = ${JSON.stringify(measured)};
+/** The date the record was measured. */
+export const TURN_ORDER_MEASURED = ${JSON.stringify(source.measured)};
 
 /** Games behind the record, after the unfinished ones were left out. */
-export const TURN_ORDER_GAMES = ${decided};
+export const TURN_ORDER_GAMES = ${source.games};
 
 /** How many of the selectable decks the record covers. */
-export const TURN_ORDER_DECKS = ${decks.length};
+export const TURN_ORDER_DECKS = ${source.decks};
 
 export const LEADER_TURN_ORDER: Readonly<
   Record<string, LeaderTurnOrderRecord>
@@ -148,7 +202,7 @@ ${body}
 `;
 
 const config = await resolveConfig(TABLE_PATH);
-const formatted = await format(source, { ...config, filepath: TABLE_PATH });
+const formatted = await format(text, { ...config, filepath: TABLE_PATH });
 const current = await readFile(TABLE_PATH, "utf8").catch(() => "");
 
 const seconds = sorted
@@ -159,7 +213,12 @@ const seconds = sorted
       (first * (1 - first)) / Math.max(1, record.firstGames) +
         (second * (1 - second)) / Math.max(1, record.secondGames),
     );
-    return second - first >= 0.05 && second - first >= 2 * error;
+    return (
+      record.firstGames >= 100 &&
+      record.secondGames >= 100 &&
+      second - first >= 0.05 &&
+      second - first >= 2 * error
+    );
   })
   .map(([leader]) => leader);
 
@@ -174,7 +233,7 @@ if (check) {
 } else {
   await writeFile(TABLE_PATH, formatted);
   process.stdout.write(
-    `wrote ${TABLE_PATH}: ${sorted.length} leaders, ${decided} games, measured ${measured}\n`,
+    `wrote ${TABLE_PATH}: ${sorted.length} leaders, ${source.games} games, measured ${source.measured}, ${source.label}\n`,
   );
 }
 process.stdout.write(
