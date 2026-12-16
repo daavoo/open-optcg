@@ -83,7 +83,7 @@ specific Leaders (`--lora 16 --lora-alpha 32`). Adapters can train solo
 .venv/bin/python -m sys1.compact_ppo \
   --init checkpoints/<base> --out checkpoints/<adapters> \
   --lora 16 --lora-alpha 32 --rivals <deck1> <deck2> ... \
-  --iterations 40 --lr 4e-4 --lr-final 4e-5 --epochs 3 \
+  --iterations 40 --lr 4e-4 --lr-final 4e-5 \
   --rules 0.1 --league 0.7 --variant-share 0.5
 ```
 

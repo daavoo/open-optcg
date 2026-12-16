@@ -1078,7 +1078,6 @@ def main() -> None:
     parser.add_argument("--decisions", type=int, default=196608, help="decisions per update")
     parser.add_argument("--minibatch", type=int, default=8192, help="decisions an optimizer step averages")
     parser.add_argument("--micro", type=int, default=1024, help="decisions per forward/backward pass")
-    parser.add_argument("--epochs", type=int, default=2)
     parser.add_argument("--lr", type=float, default=3e-5)
     parser.add_argument("--new-columns-lr", type=float, default=1.0,
                         help="step multiplier for the input columns --init lacked (zero-started by load_widened)")
@@ -1761,21 +1760,19 @@ def main() -> None:
                 hbc_cur = c1 + 0.5 * (c0 - c1) * (1.0 + math.cos(math.pi * prog))
                 hbc_mx = mx.array(hbc_cur, dtype=mx.float32)
             sums, n, stopped = np.zeros(8), 0, False
-            for epoch in range(args.epochs):
-                order = rng.permutation(len(records))
-                kls = []
-                for s in range(0, len(order) - args.minibatch + 1, args.minibatch):
-                    values = step(order[s : s + args.minibatch], extras, ent_mx, hbc_mx)
-                    sums += values
-                    n += 1
-                    # The KL is read on minibatches the update has not stepped on
-                    # yet, so it runs ahead of the drift; a short running mean
-                    # keeps one noisy minibatch from ending the update.
-                    kls = (kls + [values[3]])[-4:]
-                    if len(kls) >= 2 and np.mean(kls) > args.target_kl:
-                        stopped = True
-                        break
-                if stopped:
+            # One pass over the batch: every decision is one gradient step.
+            order = rng.permutation(len(records))
+            kls = []
+            for s in range(0, len(order) - args.minibatch + 1, args.minibatch):
+                values = step(order[s : s + args.minibatch], extras, ent_mx, hbc_mx)
+                sums += values
+                n += 1
+                # The KL is read on minibatches the update has not stepped on
+                # yet, so it runs ahead of the drift; a short running mean
+                # keeps one noisy minibatch from ending the update.
+                kls = (kls + [values[3]])[-4:]
+                if len(kls) >= 2 and np.mean(kls) > args.target_kl:
+                    stopped = True
                     break
             rv_mse_mean = float(np.mean(rv_last_stats)) if rv_last_stats else None
             rv_last_stats.clear()
