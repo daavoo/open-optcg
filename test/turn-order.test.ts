@@ -38,9 +38,31 @@ describe("turn order", () => {
   });
 
   it("records the seat an agent's roll produced, so a replay is not rolled again", async () => {
-    expect((await settleTurnOrder(config())).startingPlayer).toBe("p1");
+    const settled = await settleTurnOrder(config());
+    expect(settled.startingPlayer).not.toBe("random");
+    // A config that already names the seat is not rolled for a second time.
+    expect(await settleTurnOrder(settled)).toBe(settled);
+  });
+
+  it("sends a rules agent second where the record puts the second seat ahead", async () => {
+    const teach = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
     expect(
-      (await settleTurnOrder(config({ seed: "turn-order-b" }))).startingPlayer,
+      (await settleTurnOrder(config({ p1Deck: teach }))).startingPlayer,
     ).toBe("p2");
+  });
+
+  it("keeps a rules agent on first where the record makes no call", async () => {
+    expect((await settleTurnOrder(config())).startingPlayer).toBe("p1");
+  });
+
+  it("leaves a seat another pilot holds on first, whatever its Leader's record", async () => {
+    const teach = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
+    const scored = config({ p1Deck: teach, p1Controller: "scorer" });
+    expect((await settleTurnOrder(scored)).startingPlayer).toBe("p1");
+  });
+
+  it("sends a list the catalog does not know first", async () => {
+    const unknown = config({ p1Deck: "sealed-unknown-list" });
+    expect((await settleTurnOrder(unknown)).startingPlayer).toBe("p1");
   });
 });

@@ -67,6 +67,7 @@
     "art:download": "tsx tools/download-deck-art.ts",
     "assets:download": "tsx tools/download-assets.ts",
     "deck:benchmark": "tsx tools/deck-benchmark.ts",
+    "turn-order:table": "tsx tools/turn-order-table.ts",
     "census": "tsx tools/attribution-census.ts",
     "benchmark:diff": "tsx tools/benchmark-diff.ts",
     "deck:ab": "tsx tools/deck-ab.ts",

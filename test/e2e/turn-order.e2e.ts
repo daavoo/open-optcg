@@ -45,17 +45,26 @@ test("winning the roll asks first or second before the mulligan", async ({
   await expect(page.locator(".game-shell")).toHaveClass(/phase-main/);
 });
 
-test("an opponent that wins the roll goes first, and says so", async ({
+test("an opponent that wins the roll says which seat it took, and goes there", async ({
   page,
 }) => {
   await startRolled(page, "turn-order-b");
   const dialog = page.locator("#turn-order");
   await expect(dialog).toContainText("Your opponent won the roll");
-  await expect(dialog).toContainText("They chose to go first.");
+  // The seat is the Leader's measured one, not a constant: the record decides.
+  const said = await dialog.innerText();
+  expect(said).toMatch(/They chose to go (first|second)\./);
   await dialog.getByRole("button", { name: "Continue" }).click();
   await expect(dialog).toHaveCount(0);
-  await acknowledgeOpponentsMulligan(page);
-  await expect(
-    page.getByRole("button", { name: /Keep these cards/ }),
-  ).toBeVisible();
+  if (said.includes("They chose to go second")) {
+    // We go first, so our opening hand is the first one decided.
+    await page.getByRole("button", { name: /Keep these cards/ }).click();
+    const notice = page.locator(".opponent-action-modal");
+    if (await notice.isVisible())
+      await notice.getByRole("button", { name: "OK", exact: true }).click();
+  } else {
+    await acknowledgeOpponentsMulligan(page);
+    await page.getByRole("button", { name: /Keep these cards/ }).click();
+  }
+  await expect(page.locator(".game-shell")).toHaveClass(/phase-main/);
 });
