@@ -172,6 +172,11 @@ class Rivals:
             def load_rival(p: Path) -> CompactPolicy:
                 pol = CompactPolicy(p)
                 merge_lora(pol.model)
+                # Folding the update leaves a lazy expression per layer; MLX
+                # refuses to evaluate an array built on another thread's stream,
+                # and the rival is scored in the collector thread. Materialise
+                # the merged weights here, on the thread that built them.
+                mx.eval(pol.model.parameters())
                 pol.refresh()
                 return pol
 
