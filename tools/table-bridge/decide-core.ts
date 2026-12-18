@@ -1257,6 +1257,36 @@ export class DeciderCore {
         }
       }
 
+      // The battle-scoped power already on the defender (a `[On Your
+      // Opponent's Attack]` pump the table has applied since the attack was
+      // declared) is not on the snapshot's cards: `tableSnapshot` reports it
+      // only as `step.battle.counterPower`, after subtracting it from the
+      // leader's field power. `importPosition` builds the defender at its
+      // printed 5000, so replaying the attack would tell the model the battle
+      // is still a hit and it will pay another pump into one the table has
+      // already stopped. Re-apply the counter power the frame reports.
+      const counterPower = battle.counterPower ?? 0;
+      if (counterPower > 0) {
+        const counterMod = {
+          amount: counterPower,
+          expiresAtTurn: state.turn,
+          battleScoped: true as const,
+        };
+        if (targetId === `${defenderPlayer}-leader`) {
+          state.players[defenderPlayer].leaderPowerModifiers.push(counterMod);
+        } else {
+          const targetCard = state.players[defenderPlayer].board.find(
+            (c) => c.instanceId === targetId,
+          );
+          if (targetCard) {
+            targetCard.powerModifiers = [
+              ...(targetCard.powerModifiers ?? []),
+              counterMod,
+            ];
+          }
+        }
+      }
+
       const paidCostIds: string[] = [];
       if (
         step.prompt === "target" &&
