@@ -4,14 +4,6 @@ import { fieldDonCount } from "./don.js";
 import type { BoardCard, GameState } from "./model.js";
 import { isRemovalImmune, leaderEffectsNegated } from "./static-abilities.js";
 
-/**
- * The one place a Character leaves the field for the trash.
- *
- * Before this existed the same four lines were repeated at the battle site, the
- * Trigger site, the pending-effect site and inside the mechanic DSL, which is
- * how the OP12-113 Trigger came to bypass replacement effects entirely. Any new
- * removal card should call this rather than splicing the board itself.
- */
 export function knockOut(
   state: GameState,
   ownerId: PlayerId,
@@ -25,14 +17,11 @@ export function knockOut(
   if (index < 0) return undefined;
   const [card] = player.board.splice(index, 1);
   if (!card) return undefined;
-  // Attached DON!! always returns rested to its owner's DON!! area.
   player.restedDon.push(...(card.attachedDon ?? []));
   player.trash.push({
     instanceId: card.instanceId,
     cardNumber: card.cardNumber,
   });
-  // "[printed text omitted -- pnpm card:text <card>]" -- OP16-100
-  // reads this back, and a K.O. is the only thing that writes it.
   state.characterKoedOnTurn = {
     ...state.characterKoedOnTurn,
     [ownerId]: state.turn,
@@ -54,31 +43,15 @@ export function knockOut(
 export interface ReplacementOption {
   optionId: string;
   summary: string;
-  /** A prevention, not a "you may": the K.O. is not on offer beside it. */
   mandatory?: true;
 }
 
-/**
- * The once-per-turn key a replacement effect books against, so a K.O. offered
- * and declined does not burn the turn's use.
- */
 export const replacementKey = (
   state: GameState,
   playerId: PlayerId,
   ownerId: string,
 ): string => `${state.turn}:${playerId}:${ownerId}:replacement`;
 
-/**
- * OP12-061 Donquixote Rosinante's Leader half: "[printed text omitted -- pnpm card:text OP12-061]"
- *
- * Its own function because it is the only replacement in the pool that is not
- * printed on a Character: `replacementOptionsFor` walks the board, and a Leader
- * is in no zone. It is also the only one with no "by your opponent's effect"
- * clause, so battle destruction counts -- `resolveBattle` consults this
- * directly, which the other four have no way to be.
- *
- * "[Trafalgar Law]" matches EB04-038 Rosinante & Law through its alias clause.
- */
 export function rosinanteLifeProtectionAvailable(
   state: GameState,
   targetPlayerId: PlayerId,
@@ -96,13 +69,6 @@ export function rosinanteLifeProtectionAvailable(
   );
 }
 
-/**
- * Applies that protection: the top Life card goes to hand and the Character
- * stays.
- *
- * A Life card taken this way is *added to hand*, not damage: no Trigger window
- * opens, which is what separates this from `dealDamage`.
- */
 export function applyRosinanteLifeProtection(
   state: GameState,
   targetPlayerId: PlayerId,
@@ -138,10 +104,8 @@ export function replacementOptionsFor(
   optionPrefix: string,
   db: CardDatabase = cards,
 ): ReplacementOption[] {
-  // Every option below reads "by your opponent's effect" on its own card.
   const byOpponent = sourcePlayerId !== targetPlayerId;
   if (!byOpponent) return [];
-  // A Character that cannot be removed at all needs no replacement offered.
   if (isRemovalImmune(state, targetPlayerId, target, sourcePlayerId)) return [];
   const board = state.players[targetPlayerId].board;
   const definition = db.require(target.cardNumber);
@@ -155,11 +119,6 @@ export function replacementOptionsFor(
     });
   }
 
-  // OP14-061 Vergo: "[printed text omitted -- pnpm card:text OP14-061]"
-  //
-  // "Removed from the field" also covers bounce and deck-bottom effects, and
-  // like OP15-052 Leo above this only sees the K.O. path, because `knockOut` is
-  // still the only removal with a replacement hook.
   if (
     definition.types.includes("Donquixote Pirates") &&
     fieldDonCount(state, targetPlayerId) >= 1
@@ -180,10 +139,6 @@ export function replacementOptionsFor(
     );
   }
 
-  // OP17-045 Kyo: "[printed text omitted -- pnpm card:text OP17-045]"
-  //
-  // Any Character on the board may be the one protected, gated on Kyo
-  // existing and the hand actually holding 2 cards to spend.
   if (state.players[targetPlayerId].hand.length >= 2) {
     options.push(
       ...board

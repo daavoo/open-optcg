@@ -1,9 +1,3 @@
-/**
- * EB-05 `[Main]` Events and `[Activate: Main]` programs.
- *
- * Printed text for any card here is `pnpm card:text <CARD>`; the repo carries
- * the derived rules and not the words.
- */
 import { type MechanicEffect, SOURCE_BINDING } from "../mechanics.js";
 import { deckTopToLife } from "./eb05-shared.js";
 import { type SetMechanics } from "./registry.js";
@@ -14,15 +8,6 @@ import {
   shirahoshiLeaderActive,
 } from "./eb05-shared.js";
 
-/**
- * "You may K.O. 1 of your {Thriller Bark Pirates} type Characters: <effect>"
- * -- both halves of EB05-049 Special Hollow.
- *
- * The payoff nests inside the cost's `choose`, whose `min: 1` against a board
- * with no such Character skips the whole clause: an unpayable cost reaches
- * nothing. A K.O. rather than a trash, so the paid Character's own `[On K.O.]`
- * (EB05-043 Perona's, for one) fires.
- */
 export const koThrillerBarkFor = (
   bind: string,
   effect: MechanicEffect,
@@ -48,22 +33,7 @@ export const koThrillerBarkFor = (
 
 export const eb05MainMechanics: SetMechanics = {
   eventMain: [
-    // -- Red and Green: EB05-001 to EB05-020, and EB05-061 --
     [
-      // EB05-008 Luffy, Now's Your Chance. Printed text:
-      // `pnpm card:text EB05-008`.
-      //
-      // Two costs in one "you may": an active DON!! given to the Leader, and
-      // two red Events shown from hand. The Event itself is in the trash by
-      // the time its effect runs, so the two have to be other cards -- and
-      // that half is the outermost gate, so the Event is not offered over a
-      // hand that cannot show them. The DON!! half is checked inside, after
-      // the Event's own DON!! is paid: a player whose only active DON!! paid
-      // for the Event has nothing left to give.
-      //
-      // The DON!! goes to the Leader rather than being spent, so it stays on
-      // the field as +1000 on the Leader's turn. Only a rested Character can
-      // take the −7000, which is what makes this a follow-up to a rest.
       "EB05-008",
       {
         cost: 1,
@@ -129,15 +99,6 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-009 Fight and Die with Me!!!. Printed text:
-      // `pnpm card:text EB05-009`.
-      //
-      // "All of your Characters" as they stand when it resolves: a Character
-      // played afterwards was not one of them. `maxPower` is base power, so a
-      // 3000 body already pumped past 4000 still qualifies and a 5000 one
-      // debuffed under it does not. One turn of expiry is the printed "until
-      // the end of your opponent's next End Phase" -- the +1000 is up while the
-      // opponent attacks into it.
       "EB05-009",
       {
         cost: 1,
@@ -163,14 +124,6 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-020 My name is Shirahoshi!!. Printed text:
-      // `pnpm card:text EB05-020`.
-      //
-      // The cost is resting the Leader, and only a Leader named [Shirahoshi]
-      // that is still active can pay it -- both are one selector, which is
-      // the outermost gate. Nothing stops it on the first turn (Bandai's
-      // EB05-020#1): the Leader is active and the Event costs the one DON!!
-      // the first player has.
       "EB05-020",
       {
         cost: 1,
@@ -204,16 +157,7 @@ export const eb05MainMechanics: SetMechanics = {
         },
       },
     ],
-    // -- Blue and Purple: EB05-021 to EB05-040 --
     [
-      // EB05-029 Kimono Sleeve Cage (5). Printed text:
-      // `pnpm card:text EB05-029`.
-      //
-      // The hand card is a cost, so the payoff is nested inside it
-      // (`payFromHand`) and `trashFromHand: 1` lets the offer see there is a
-      // card behind the Event to pay with. Negation and bounce land on the
-      // same pick, in printed order, so the target's own text is already off
-      // when it leaves the field. `maxCost` is the cost as the board reads it.
       "EB05-029",
       {
         cost: 5,
@@ -258,13 +202,6 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-030 Take Care, Everybody. (2). Printed text:
-      // `pnpm card:text EB05-030`.
-      //
-      // The bounce names no side, so `player: "either"` and the card goes to
-      // its owner's hand. The [Nami] gate is the whole clause, so a wrong
-      // Leader is never offered the Event's `[Main]` half. Its `[Counter]`
-      // half is in `eb05-battle.ts`.
       "EB05-030",
       {
         cost: 2,
@@ -298,13 +235,6 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-039 Pink Hornet (1). Printed text: `pnpm card:text EB05-039`.
-      //
-      // `donMinus: 1` on the entry, so the offer knows the price and the
-      // DON!! goes back before the program runs. The Leader gate is the whole
-      // program, which withholds the offer behind any other Leader rather
-      // than charging a DON!! for nothing. Its `[Counter]` half is in
-      // `eb05-battle.ts`.
       "EB05-039",
       {
         cost: 1,
@@ -339,16 +269,6 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-040 You Need Me, Don't You?! (0). Printed text:
-      // `pnpm card:text EB05-040`.
-      //
-      // The cost is an *active* DON!! (`from: "active"`), so the default
-      // rested-first return would pay with DON!! already spent; the
-      // `active-don` gate keeps a player with none from reaching the payoff.
-      // The {Donquixote Pirates} gate is outermost: the cost cannot change
-      // the Leader, and outermost is what withholds the offer behind any
-      // other Leader rather than inviting a DON!! spent for nothing. Its
-      // `[Counter]` half is in `eb05-battle.ts`.
       "EB05-040",
       {
         cost: 0,
@@ -390,17 +310,7 @@ export const eb05MainMechanics: SetMechanics = {
         },
       },
     ],
-    // -- Black and Yellow: EB05-041 to EB05-060 --
     [
-      // EB05-048 Hedgehog Stinger (1). Printed text:
-      // `pnpm card:text EB05-048`.
-      //
-      // Both prices -- a rested DON!! and a Baroque Works body -- are one
-      // optional cost, so the gate on an active DON!! is outside the prompt
-      // and the K.O. pick is the prompt's own `min: 1`: a player who cannot
-      // pay both never reaches the payoff. The payoff is a `cannot-block`
-      // on the opponent's Characters at cost 0 when it resolves, which is
-      // the set the Baroque Works package's cost reducers have just made.
       "EB05-048",
       {
         cost: 1,
@@ -457,11 +367,6 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-049 Special Hollow (1). Printed text: `pnpm card:text EB05-049`.
-      //
-      // −3 cost for the turn on one opposing Character -- the set-up for a
-      // "cost N or less" removal later in the same turn. Its `[Counter]` half
-      // is in `eb05-battle.ts`.
       "EB05-049",
       {
         cost: 1,
@@ -487,15 +392,6 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-059 Charlotte Pudding!! (1). Printed text:
-      // `pnpm card:text EB05-059`.
-      //
-      // The protected set is fixed when the Event resolves: Characters that
-      // are {Big Mom Pirates} with 4000 *base* power then. Base power reads
-      // `cardBasePower`, so a Character whose base OP17-112 Charlotte Linlin
-      // has raised to 8000 on this turn is not one of them (Bandai's
-      // EB05-059#1). `expiresAfterTurns: 1` is the printed "until the end of
-      // your opponent's next End Phase".
       "EB05-059",
       {
         cost: 1,
@@ -529,13 +425,6 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-060 Take Care of Lilith!!! (1). Printed text:
-      // `pnpm card:text EB05-060`.
-      //
-      // "Trash" rather than K.O., so the Egghead body's `[On K.O.]` does not
-      // fire. The cost floor is effective cost, the reading "a cost of 5 or
-      // more" gives a card on the field. The Life add nests inside the paid
-      // trash. Its `[Counter]` half is in `eb05-battle.ts`.
       "EB05-060",
       {
         cost: 1,
@@ -572,15 +461,7 @@ export const eb05MainMechanics: SetMechanics = {
     ],
   ],
   activateMain: [
-    // -- Red and Green: EB05-001 to EB05-020, and EB05-061 --
     [
-      // EB05-001 Jewelry Bonney. Printed text: `pnpm card:text EB05-001`.
-      //
-      // Current power, on the Leader as on a Character: the floor is what the
-      // card has now, so a 5000 Leader is out of reach and one already pushed
-      // under 6000 drops out. One turn of expiry is "until the end of your
-      // opponent's next End Phase", so the −1000 is still there when the
-      // opponent attacks with it. Its `[On Play]` is in `eb05-on-play.ts`.
       "EB05-001",
       {
         oncePerTurn: true,
@@ -607,12 +488,6 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-005 Belo Betty. Printed text: `pnpm card:text EB05-005`.
-      //
-      // The source trashes itself, so it pays first and the payoff follows in
-      // the same "you may"; a Belo Betty that is not on the field is not an
-      // activation that can be offered at all. Trashed, not K.O.'d, so nothing
-      // keyed on a K.O. answers it.
       "EB05-005",
       {
         oncePerTurn: false,
@@ -651,13 +526,7 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-006 Miss Buckingham Stussy. Printed text:
-      // `pnpm card:text EB05-006`.
-      //
-      // The Life card is paid before the mode is chosen, so the player picks
-      // with the card in hand (Bandai's EB05-006#2). Neither mode names a side:
-      // the +3000 may go on an opposing Character and the −4000 on one of
-      // the player's own (EB05-006#1), so both read `"either"`.
+      // Life is paid before mode choice (EB05-006 ruling 2); neither mode restricts side, so both target "either" (EB05-006 ruling 1).
       "EB05-006",
       {
         oncePerTurn: true,
@@ -683,12 +552,6 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-010 Nico Robin (Leader). Printed text: `pnpm card:text EB05-010`.
-      //
-      // Current power, so a Wisdom body pumped past 6000 is out of reach. The
-      // selector does not filter on `rested`: setting an active Character
-      // active is a pick the text allows and that changes nothing. The
-      // Leader's K.O. watcher is a reaction rule in `eb05-reactions.ts`.
       "EB05-010",
       {
         oncePerTurn: true,
@@ -715,12 +578,6 @@ export const eb05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-014 Shirahoshi. Printed text: `pnpm card:text EB05-014`.
-      //
-      // Resting itself is the price, so `sourceActive` gates the offer and
-      // the clause repeats only as often as something sets it active again.
-      // Current power for the 6000 ceiling. Its `[On Play]` is in
-      // `eb05-on-play.ts`.
       "EB05-014",
       {
         oncePerTurn: false,
@@ -757,17 +614,7 @@ export const eb05MainMechanics: SetMechanics = {
         },
       },
     ],
-    // -- Blue and Purple: EB05-021 to EB05-040 --
     [
-      // EB05-031 Vinsmoke Reiju. Printed text: `pnpm card:text EB05-031`.
-      //
-      // The source trashing itself is the cost and the DON!! are the payoff.
-      // The 8000 check is outermost: the cost cannot change the opponent's
-      // board, and outermost withholds the offer while no such Character is
-      // there rather than inviting a body thrown away for nothing.
-      // `minPower` reads base power, which is what the clause names -- a
-      // buffed 7000 does not qualify. "Up to 4" is however many the DON!!
-      // deck still holds.
       "EB05-031",
       {
         oncePerTurn: false,
@@ -803,14 +650,7 @@ export const eb05MainMechanics: SetMechanics = {
         },
       },
     ],
-    // -- Black and Yellow: EB05-041 to EB05-060 --
     [
-      // EB05-057 Nojiko. Printed text: `pnpm card:text EB05-057`.
-      //
-      // The recipient filter is a disjunction of attributes, and a card
-      // printing several qualifies on any of them (Bandai's EB05-057#1).
-      // `restedDon: 1` gates the offer, so the `[Once Per Turn]` is never
-      // spent on a gift with nothing to give.
       "EB05-057",
       {
         oncePerTurn: true,

@@ -15,72 +15,6 @@ import {
   type StrategyProfile,
 } from "./profile.js";
 
-/**
- * The format's archetypes, as inheritable strategy profiles.
- *
- * The taxonomy follows how the game is actually described by the people who play
- * it -- aggro, midrange and control, with colour archetypes underneath -- rather
- * than an abstraction of our own, so a claim from a deck guide maps onto a profile
- * without translation:
- *
- * The shape, with one deck profile shown per root rather than all of them:
- *
- * ```
- * aggro                          the race: clock, Life-as-resource, board width
- * |-- red-aggro                  Rush, press Life over board
- * |   |-- red-aggro-luffy-st31   Straw Hat chains (parameters only)
- * |   `-- red-aggro-zoro-st32    no development at all inside the kill range
- * `-- aggro-unenrolled           claims a Leader, adds nothing
- * midrange                       curve out, shape the board to the opponent, convert
- * |-- midrange-sabo-st35         reach cost 8, switch on the aura, stop paying for Life
- * |-- midrange-kid-st36          keep the restand legal, fall to Life parity
- * `-- midrange-unenrolled        claims a Leader, adds nothing
- * control                        answer the board, win on cards, keep the Life
- * |-- control-kuzan-st33         answers that deny attacks rather than K.O. them
- * |-- control-katakuri-st34      a Leader that pays DON!! to defend, and the ramp for it
- * `-- control-unenrolled         claims a Leader, adds nothing
- * ```
- *
- * The three roots hold what an archetype is; a deck profile holds only what is
- * true of that deck alone, which is usually one or two printed clauses nobody
- * else has. The three `*-unenrolled` profiles carry no rules at all: they exist
- * to claim the Leaders that already have a hand-written deck policy, because
- * layering a root's rules underneath a measured policy is its own change and
- * needs its own A/B rather than arriving as a side effect of this file.
- *
- * ## Every rule cites its claim, and none of them are trusted
- *
- * Community piloting advice is a hypothesis generator with a good prior, never an
- * authority. A community fundamental can be right for one deck in this pool
- * and badly wrong for another -- "attach DON!! only where it crosses a Counter
- * threshold" is registered for ST35 and nowhere else for exactly that reason.
- * The claim behind each rule below is quoted at the
- * rule; the sources are collected in
- * `docs/proposals/archetype-strategy-layer.md`, and no rule is believed until
- * `pnpm deck:ab --deck <ID> --disable strategy:<layer>` says so.
- *
- * ## Weights
- *
- * Every rule states its band from {@link WEIGHT}. `applyRanking` sums
- * contributions and keeps the per-action-type maximum, so a deeper layer's
- * preference must be able to outrank a shallower one on the same candidate
- * without either rule being deleted -- that is what inheritance means here. The
- * bands make that ordering specified rather than emergent.
- */
-
-/**
- * Whether an attack presses the plan: the Leader, or the Blocker in the way.
- *
- * Shared by the `aggro` and `red-aggro` press rules, which differ only in how
- * far behind the clock they are still willing to press from. Writing the subject
- * once and the gate twice is the shape a child override is supposed to take: the
- * refinement is *when* the parent's judgement applies, not what it is.
- *
- * A Blocker counts as pressing rather than as a detour because it is: a Blocker
- * absorbs one attack per turn, so it removes a hit from the clock exactly as a
- * point of Life does, and `race.ts` prices it that way. This is the one exception
- * to "aggro takes Life, not board", and it is not really an exception.
- */
 function pressesTheClock(attack: AttackAction, t: Tactics): boolean {
   if (attack.targetInstanceId === opponentLeaderId(t.observation)) return true;
   const target = t.observation.opponent.board.find(
@@ -89,30 +23,13 @@ function pressesTheClock(attack: AttackAction, t: Tactics): boolean {
   return target?.blocker === true;
 }
 
-/**
- * True when the format-wide `threat-removal` rule has jurisdiction here.
- *
- * The exact inverse of that module's own gate, and the press rules below turn
- * themselves off when it holds. Both layers have an opinion about the same
- * `attack` candidates, and without this they fight: the archetype claim ("aggro
- * takes Life, not board") is unmeasured, while `threat-removal` is measured and
- * shipped format-wide. An unmeasured rule must not silently override a measured
- * one, so the two are made disjoint by
- * construction rather than arbitrated by weight -- which also means a later
- * change to `threat-removal`'s target filter cannot quietly re-open the
- * conflict, because this predicate is what the deferral is written against.
- *
- * The narrower claim that survives is still the interesting one: press the
- * Leader rather than chip at *marginal* bodies. That is what aggro gets wrong
- * without a race model, and it is untouched by the deferral.
- */
+// Must stay the exact inverse of threat-removal's gate so unmeasured aggro press rules defer to it.
 function threatRemovalHasJurisdiction(t: Tactics): boolean {
   return t.observation.opponent.board.some(
     (card) => card.rested && (card.blocker || card.cost >= 4),
   );
 }
 
-/** Remaining Counter power the defender must find to survive the current hit. */
 function counterDemandOfCurrentBattle(t: Tactics): number | undefined {
   const battle = t.observation.activeBattle;
   if (!battle?.targetInstanceId.endsWith("-leader")) return undefined;
@@ -125,24 +42,7 @@ function hasRush(keywords: readonly string[]): boolean {
   return RUSH_KEYWORDS.some((keyword) => keywords.includes(keyword));
 }
 
-/**
- * Static `+N cost` text, as a number.
- *
- * The observation reports a board card's **printed** cost, and five of ST35's
- * bodies reach cost 8 -- the Leader aura's condition -- only through static text
- * that raises it on the field. Without this, "do I have a cost-8 Character"
- * reads false in every position where the deck's whole plan has succeeded.
- *
- * Parsed rather than tabulated for the same reason `answersTheBoard` is, and
- * summed rather than maxed because the clauses stack in principle; no card in the
- * format prints two of them today, so the two readings agree.
- *
- * Deliberately optimistic about conditions. `OP12-043 Kuzan` gains its +1 only
- * while its controller holds five cards, and this counts it anyway. That is
- * acceptable for the one rule that reads it -- ST35's own cost bonuses are gated
- * on a {Revolutionary Army} Leader, which ST35 always has -- and it is written
- * down here so the next reader does not discover it from a wrong answer.
- */
+// Observation reports printed cost only; intentionally sums all costBoosts optimistically, ignoring conditions.
 
 function onFieldCost(facts: CardFacts | undefined): number {
   if (!facts) return 0;
@@ -151,11 +51,9 @@ function onFieldCost(facts: CardFacts | undefined): number {
   return facts.cost + bonus;
 }
 
-/** The cost band ST36's Leader restand can reach, from its printed text. */
 const KID_RESTAND_MIN_COST = 3;
 const KID_RESTAND_MAX_COST = 8;
 
-/** Whether a cost is inside ST36's Leader restand band. */
 function withinRestandBand(cost: number | undefined): boolean {
   return (
     cost !== undefined &&
@@ -164,25 +62,8 @@ function withinRestandBand(cost: number | undefined): boolean {
   );
 }
 
-// --- aggro ------------------------------------------------------------------
-
-/**
- * The race, as rules.
- *
- * Everything here is a consequence of one fact about this game that is not true
- * of most: Life *is* card advantage. A Leader hit taken moves a Life card into
- * hand, so absorbing is close to card-neutral while a multi-card Counter line is
- * a straight loss. Whether that trade is good is therefore a fact about the
- * clock, not about the board -- right at 4 Life against a three-turn clock, wrong
- * at 4 Life against a one-turn clock -- which is why every rule below gates on
- * `t.race` and none of them gate on Life alone.
- */
 function aggroRules(params: StrategyParams): readonly Heuristic[] {
   return [
-    // "Aggro decks want to put the opponent out of the game before they can set
-    // themselves up ... they have pretty good matchups against decks that need
-    // to build a board." The corollary is the rule: while the clock is being
-    // won, Life is the win condition and the board is not.
     prefer(
       "Press the Leader while ahead on the clock: Life is the win condition, the board is not.",
     )
@@ -196,11 +77,6 @@ function aggroRules(params: StrategyParams): readonly Heuristic[] {
       )
       .attack(pressesTheClock),
 
-    // "Early, your counters are often better spent developing the board, since
-    // burning two cards to prevent one point of chip damage on turn two costs
-    // more than falling behind on board." Strictly narrower than the format-wide
-    // `counter-budget` (which allows 2), so the two vetoes compose: the tighter
-    // one simply bites first.
     never(
       "Absorb this Leader hit: a racing deck spends Life to buy cards, not cards to buy Life.",
     )
@@ -208,26 +84,13 @@ function aggroRules(params: StrategyParams): readonly Heuristic[] {
       .when((t) => {
         const required = counterDemandOfCurrentBattle(t);
         if (required === undefined) return false;
-        // A hit at 0 Life ends the game; nothing is worth preserving past it.
         if (t.selfLife <= 0) return false;
-        // At or below the floor, Life has stopped being a resource -- and if the
-        // race is already lost, this deck is not the beatdown any more.
         if (t.selfLife <= params.lifeFloor) return false;
         if (t.race.mustStabilise) return false;
         return t.counterCardsNeeded(required) > params.leaderCounterBudget;
       })
       .counter(() => true),
 
-    // "Aim for a swift victory by playing one low-cost Character card after
-    // another, focusing first on getting Characters onto the field."
-    //
-    // Width is counted in *hits*, not in bodies, which is the correction that
-    // makes the rule true. A body that does not already out-power the defending
-    // Leader adds nothing to the clock -- `race.ts` does not count it either --
-    // so two 2000-power bodies against a 5000 Leader are not two hits, they are
-    // none, and preferring them over one real threat is strictly worse. A first
-    // draft counted bodies and hid ST31's turn-4 Franky in favour of two small
-    // ones; `test/decision-scenarios.test.ts` pins that line.
     prefer(
       "Build board width before body quality: two attackers that already out-power the Leader are two hits per turn, one bigger body is one.",
     )
@@ -255,19 +118,8 @@ function aggroRules(params: StrategyParams): readonly Heuristic[] {
         });
       }),
 
-    // "Attach DON!! where it crosses a Counter threshold" is registered
-    // format-wide for exactly one deck, because format-wide it is a wash made of
-    // two significant opposite effects. It is not a format rule: draining the
-    // defender's Counter cards is an *aggro* plan, and this is the widest scope
-    // on which the claim is actually true. Reused rather than copied, so the
-    // arithmetic stays in one place.
     donThresholdRule(WEIGHT.archetype, "don-threshold"),
 
-    // The additive rule, and the reason `mustAct` exists. Every other tier here
-    // is subtractive, so without it the agent can be talked out of an attack but
-    // never into one -- and a racing deck that ends its turn holding a winning
-    // attack has handed a turn back. Terminating: each attack it forces
-    // rests an attacker, so `viableAttacks` strictly shrinks.
     mustAct(
       "Keep attacking: an unused winning attack while ahead on the clock is a turn given back.",
     )
@@ -280,11 +132,6 @@ function aggroRules(params: StrategyParams): readonly Heuristic[] {
       )
       .insteadOfPass((t) => t.viableAttacks.length > 0),
 
-    // The gear change. "Because Life becomes cards, trading Life for tempo early
-    // is often smart; near zero, you must block or Counter." `chooseGenericBlock`
-    // preserves Blockers against any hit the Leader can absorb, which is correct
-    // for a deck with time and fatal for one that has run out of it: the race is
-    // lost, so the Blocker's next-turn contribution is worth nothing.
     mustAct("The race is lost: block this hit rather than absorb it.")
       .as("stabilise")
       .when((t) => t.race.mustStabilise && t.leaderUnderAttack)
@@ -300,8 +147,6 @@ const aggro: StrategyProfile = {
     "Win the race. Spend Life to buy cards, spend cards to buy hits, and press until the clock is lost.",
   pattern: "aggro",
   params: {
-    // One, against the format's two: this deck's cards are its pressure and its
-    // Life is what it is spending to buy them.
     leaderCounterBudget: 1,
     lifeFloor: 2,
     targetCloseTurn: 6,
@@ -318,19 +163,8 @@ const aggro: StrategyProfile = {
   rules: aggroRules,
 };
 
-// --- red-aggro --------------------------------------------------------------
-
-/**
- * Red's version of the race: [Rush], and a lower bar for pressing.
- *
- * Red "wants to pressure your opponent from Turn 2 and end the game before they
- * can set up defenses", and its distinguishing tool is [Rush] -- a body that
- * attacks the turn it lands, which is the only card in the game that buys a turn
- * off the clock rather than a hit on it.
- */
 function redAggroRules(params: StrategyParams): readonly Heuristic[] {
   return [
-    // "Playing Characters with [Rush] amps up the pressure ... an extra attack."
     prefer(
       "Prefer a [Rush] body: it attacks the turn it lands, which is the only way to buy a turn off the clock.",
     )
@@ -339,11 +173,6 @@ function redAggroRules(params: StrategyParams): readonly Heuristic[] {
       .when((t) => t.observation.phase === "main")
       .play((card) => hasRush(card.facts.keywords)),
 
-    // The child override the inheritance model is for. The parent presses only
-    // while `role === "beatdown"`; red aggro has no second win condition, so it
-    // presses whenever the race is not *already* lost. Same subject, wider gate,
-    // heavier band -- the parent rule is untouched and still explains the
-    // narrower case in a trace.
     prefer(
       "Red aggro presses Life whenever the race is not already lost: the deck has no other win condition.",
     )
@@ -357,25 +186,6 @@ function redAggroRules(params: StrategyParams): readonly Heuristic[] {
       )
       .attack(pressesTheClock),
 
-    // "Aggro decks attack every turn and kill by turn 5-6." Inside the kill
-    // range a body played now never attacks, so the DON!! it costs is DON!! not
-    // spent on damage.
-    //
-    // Two exemptions:
-    //
-    //  - **[Rush].** The body does attack; that is the whole point of the keyword.
-    //  - **[On Play] text.** The *body* cannot attack, but the play can still add
-    //    to this turn's damage -- and for a deck built on chains it usually does.
-    //    The premise "a body played now never attacks" is true of the body and
-    //    false of the turn: ST31's Sanji fetches Chopper, Chopper gives the Leader
-    //    rested DON!!, and the Leader gives a fresh Sanji [Rush]. Reading the text
-    //    is how `no-hopeless-attack` and `dead-trigger` make the same kind of
-    //    distinction.
-    //
-    // The `[On Play]` exemption is what makes the rule safe for ST31 and is
-    // wrong for ST32, which gets the broad version back in
-    // `red-aggro-zoro-st32`; see there for what the reasoning above does
-    // *not* explain.
     never(
       "Inside kill range a body played now never attacks; spend the turn on damage instead.",
     )
@@ -401,30 +211,10 @@ const redAggro: StrategyProfile = {
   summary:
     "Aggro with [Rush]. Press Life from turn two and close by turn five; the board is a means, never the plan.",
   pattern: "aggro",
-  // No Leader pilots `red-aggro` directly: ST32 goes through
-  // `red-aggro-zoro-st32` and ST31 through `red-aggro-luffy-st31`. A profile with
-  // no leaders is not dead -- it is where the shared rules live.
   params: { targetCloseTurn: 5, targetBoardWidth: 4 },
   rules: redAggroRules,
 };
 
-// --- red-aggro-luffy-st31 ---------------------------------------------------
-
-/**
- * ST31 Monkey.D.Luffy, as parameter overrides only.
- *
- * Deliberately no rules yet. The inheritance mechanism has to be measured
- * before deck knowledge is poured into it, and ST31 is the strongest deck in
- * the field -- which makes it the best control for "did the archetype layer do
- * anything?" and the worst place to also be adding new card knowledge.
- *
- * The lines to encode when it is time are already written down, in
- * `packages/agents/src/llm/dossiers/index.ts` under `ST31`: give the Leader rested DON!!
- * from Thousand Sunny *before* declaring its attack, run the
- * Sanji -> Chopper -> Leader chain to give a fresh Sanji [Rush], and order
- * Character attacks smallest-to-largest so a whole-turn defence cannot be baited
- * by a small one. Each of those is a `rank` rule at {@link WEIGHT.deck}.
- */
 const redAggroLuffySt31: StrategyProfile = {
   id: "red-aggro-luffy-st31",
   extends: "red-aggro",
@@ -432,43 +222,11 @@ const redAggroLuffySt31: StrategyProfile = {
     "ST31 Straw Hat red aggro: search chains and rested-DON!! gifts feeding an earlier clock.",
   pattern: "aggro",
   leaders: ["ST21-001"],
-  // No parameter overrides, and in particular no `lifeFloor` override. Lowering
-  // it widens the inherited `counter-budget` veto's window, letting the rule
-  // decline Counter lines all the way down to 2 Life, and nothing about a deck
-  // chaining searchers says that is right for this seat.
 };
 
-// --- red-aggro-zoro-st32 ----------------------------------------------------
-
-/**
- * Base cost the ST32 Leader may no longer attack once its restand is spent.
- *
- * Taking the restand writes a `leader-cannot-attack-characters` restriction for
- * the rest of the turn, and the printed bound on it is a base cost of 7 or
- * less. It is read here as evidence rather than as a rule: see
- * {@link zoroRestandAvailable}.
- */
+// Taking ST32-001's restand forbids attacking <=7-cost Characters for the turn; seeing one still legal proves it is unspent.
 const ZORO_RESTAND_RESTRICTED_COST = 7;
 
-/**
- * Whether this Leader can still turn a Character battle into a second attack.
- *
- * Two conditions, both read off the engine rather than assumed:
- *
- *  - **The `[DON!! x3]` is switched on.** `needsDonForAbility` asks the clause's
- *    own question, and below three DON!! there is no ability to earn -- the
- *    Leader is an ordinary attacker and the press rules are right about it.
- *    The raw predicate and not `canCompleteDonAbility`: this reads whether the
- *    restand is live *now*, and a Leader that could still assemble the count
- *    later in the turn has not assembled it yet.
- *  - **The restand is unspent.** Taking it forbids the Leader from attacking
- *    Characters with a base cost of 7 or less for the rest of the turn, so one
- *    of those attacks still being offered is proof the ability has not fired.
- *    That is the same proof `st32-policy.ts` uses to order its own attacks, and
- *    it is proof rather than bookkeeping: a once-per-turn counter of our own
- *    would be a second, quietly diverging opinion of what the engine already
- *    knows.
- */
 function zoroRestandAvailable(t: Tactics): boolean {
   const leaderId = selfLeaderId(t.observation);
   if (t.needsDonForAbility(leaderId)) return false;
@@ -484,16 +242,7 @@ function zoroRestandAvailable(t: Tactics): boolean {
   );
 }
 
-/**
- * A Leader attack that earns the restand: any of them aimed at a Character.
- *
- * Not narrowed to the battles the Leader wins, and not narrowed to the cost
- * band above. The engine records `leader-battled-character` on *declaration*,
- * before it compares power, so every Character target pays the ability equally
- * and the choice between them is a question about the board -- which body is
- * worth removing -- that `st32-policy.ts` already answers. This rule exists
- * only to keep those candidates in front of it.
- */
+// Engine records leader-battled-character on declaration before power comparison, so any Character target triggers the restand.
 function earnsZoroRestand(action: AttackAction, t: Tactics): boolean {
   return (
     action.attackerInstanceId === selfLeaderId(t.observation) &&
@@ -501,33 +250,6 @@ function earnsZoroRestand(action: AttackAction, t: Tactics): boolean {
   );
 }
 
-/**
- * ST32 Roronoa Zoro, whose closing turns are worth more than a generic red
- * deck's -- so development inside the kill range is worth less.
- *
- * Two rules. The parent's `no-late-development` vetoes non-[Rush] plays inside
- * the kill range, but exempts cards with `[On Play]` text, because for most
- * red decks the play still adds to the turn's damage. That exemption is right
- * for the archetype and wrong here, so this profile restores the broad version
- * for this seat only: two vetoes compose, and this one covers a superset of
- * the parent's.
- *
- * The deck-level reason it is true here and not one level up: this Leader
- * restands to attack again when it battled a Character, so a closing turn holds
- * more damage than a generic red deck's does, and DON!! spent on a body instead
- * of on that second attack costs proportionally more.
- *
- * That reason is honest about being partial. It does not explain the whole
- * gap -- Tashigi and Kuina both have `[On Play]` text that hands the Leader
- * rested DON!! and therefore *does* add damage, yet vetoing them is still
- * better here. Some of it is likely this deck's ladder being weaker in
- * the closing window rather than a truth about the archetype, which is an
- * argument for auditing that ladder, not for widening the parent rule.
- *
- * The second rule is what makes the first one's premise reachable: it keeps the
- * Character battle that earns the restand in front of the deck's own ladder.
- * See {@link earnsZoroRestand}.
- */
 function redAggroZoroSt32Rules(params: StrategyParams): readonly Heuristic[] {
   return [
     never(
@@ -563,49 +285,9 @@ const redAggroZoroSt32: StrategyProfile = {
   rules: redAggroZoroSt32Rules,
 };
 
-// --- midrange ---------------------------------------------------------------
-
-/**
- * The board plan, as rules.
- *
- * Midrange is described by the people who play it as developing a board and then
- * parleying that board into a win: "they maintain a good presence in the early
- * game and build boards too big for aggro to get through before closing the game
- * in the mid-to-late game". Two claims follow from that and both are here.
- *
- * The first is **playing on curve** -- "utilizing every DON!! available to you to
- * develop your board ... playing the strongest possible play available to your
- * deck on every turn up to turn 5-6". For a deck whose win condition is the
- * board, a DON!! not spent on a body is a DON!! spent on nothing.
- *
- * The second is that the *shape* of the board is a function of the opponent:
- * "against a controlling deck, flooding the board with cheap Characters can be
- * effective; against an aggressive deck, concentrating resources on fewer,
- * harder-to-remove threats is often more sustainable". Only the go-tall half of
- * that survives here. Its `go-wide` complement is not implementable as stated:
- * a `rank` rule preferring the cheap play hides the expensive one, so "go
- * wide" becomes "never go tall", which is a stronger and worse claim. What is
- * left still reads
- * `opponentArchetype`: the curve rule holds its tongue against control rather
- * than pressing the opposite claim there.
- *
- * What midrange does *not* get is a Counter rule. `aggro` spends Life to buy
- * cards because it will not be alive to use the last two; `control` protects Life
- * because it plans to win from behind. Midrange sits between them, which is
- * exactly the position where the format-wide budget of 2 is already the right
- * answer -- so the honest thing is to write no rule rather than to guess a third
- * number.
- */
 function midrangeRules(params: StrategyParams): readonly Heuristic[] {
   return [
-    // Playing on curve, and the go-tall half of the shape claim. Ranked by cost
-    // rather than by power because cost is what the curve is measured in and
-    // what removal reads: the same 1000 power is worth more on a body an
-    // opponent's cost-gated answer cannot reach.
-    //
-    // `cost + 1` because `contribute` treats 0 as an abstention, and a 0-cost
-    // body is a real play in this format -- ST36's OP10-103 Bege is one. Without
-    // the offset it would be the one card the rule silently could not rank.
+    // + 1 prevents contribute() from treating 0-cost Characters as an abstention.
     prefer(
       "Play on curve: spend the turn's DON!! on the biggest body the board still wants, because a midrange deck's win condition is the board.",
     )
@@ -620,17 +302,6 @@ function midrangeRules(params: StrategyParams): readonly Heuristic[] {
       )
       .play((card) => card.cost + 1),
 
-    // The corollary of the curve claim, and the one rule here that has to be a
-    // veto: "develop rather than power up" compares two *different action types*,
-    // and `rank` never compares across groups. Removing the attachment leaves the
-    // deck policy to fall through to its own play logic.
-    //
-    // The format-wide `don-reservation` module already refuses an attachment that
-    // would block *all* development. This is the wider midrange version of the
-    // same claim -- while the board is still being built, +1000 power on one body
-    // is worth less than another body -- and it keeps that module's exemption for
-    // a unit still waiting on its own `[DON!! xN]` condition, because that DON!!
-    // is buying an ability rather than power.
     never(
       "Curve out before powering up: while the board is still being built, another body beats +1000 power.",
     )
@@ -646,13 +317,6 @@ function midrangeRules(params: StrategyParams): readonly Heuristic[] {
         (action, t) => !t.canCompleteDonAbility(action.targetInstanceId),
       ),
 
-    // "A midrange deck develops a board and tries to parley that board presence
-    // into a win." The parley is the half a board-building ladder leaves out: a
-    // board built and never converted is how a midrange policy draws a game it
-    // had won. Gated on the board actually being built, which is what separates this from
-    // `aggro`'s `press-leader` -- same subject, but the archetype presses only
-    // once the plan has been carried out, and defers to `threat-removal` on the
-    // same terms.
     prefer("The board is built: convert it into Life while ahead on the clock.")
       .by(WEIGHT.archetype)
       .as("convert-the-board")
@@ -672,37 +336,6 @@ const aggroUnenrolled: StrategyProfile = {
   summary:
     "Aggro decks with a hand-written deck policy of their own: pattern declared, archetype rules deliberately not inherited.",
   pattern: "aggro",
-  // OP16 Red Portgas.D.Ace. The third of these, and for the same reason as the
-  // midrange and control pair: its seat is piloted by `op16-ace-policy.ts`,
-  // written against the Leader's own [Rush] grant and the "8000 power" currency
-  // three other clauses spend. The `red-aggro` root's rules are about pressing
-  // Life over board with cheap bodies, and this deck presses Life with 8000s it
-  // also wants to hold in hand as Counters -- so layering the root underneath is
-  // a change to a measured policy and needs its own `pnpm heuristic:ab` run
-  // before it is believed, not a free ride on this enrollment.
-  //
-  // ST30-001 Luffy & Ace is the fourth: `red-aggro`'s rules are about pressing
-  // Life over board with cheap bodies, and this Leader's second clause pays
-  // its Characters +3000 on the *opponent's* turn -- so what looks like a
-  // wasted development turn to a pure race model is this deck putting up a
-  // 9000 wall. `st30-luffy-ace-policy.ts` is written against that; the root
-  // would argue with it.
-  //
-  // OP15-058 Purple Enel is the fifth. Its dossier calls it "one of the
-  // format's fastest, most aggressive decks", so the `aggro` pattern is the
-  // right declaration -- but the root's rules add nothing here. The deck's own
-  // Counter policy and Event gate already say what the root would say, and
-  // `press-leader`'s "attack while beatdown" pushes 2000 vassals into battles
-  // the Leader gift was going to win anyway. Pattern declared, root not
-  // inherited.
-  //
-  // OP15-039 Blue Rebecca is the sixth, and the only one unenrolled on a
-  // measurement of the root rather than on a deck policy it would disturb. Of
-  // the root's rules one pays here -- `don-threshold`, which the deck registers
-  // for its own Leader in `registry.ts` -- and the rest are no help to a Leader
-  // that never attacks: `stabilise` blocks a lost race's hits with the bodies
-  // that are this deck's whole clock, and a Life card taken is a card for a
-  // hand that replays 1-costs every turn.
   leaders: ["OP16-001", "ST30-001", "OP15-058", "OP15-039"],
 };
 
@@ -746,63 +379,14 @@ const midrange: StrategyProfile = {
     "ST38-001",
   ],
   params: {
-    // Wider and slower than `aggro`'s: this deck wins with the board, so it is
-    // still developing on the turn aggro is closing.
     targetBoardWidth: 4,
     targetCloseTurn: 7,
   },
   rules: midrangeRules,
 };
 
-// --- control ----------------------------------------------------------------
-
-/**
- * Answer the board, win on cards.
- *
- * The colour guides put it in one sentence: blue "offers many control options,
- * whether you want to constantly remove your opponent's cards from play ... or
- * draw cards to defend your life", and a control deck "excels in calculated
- * plays, deck manipulation, and control". What the rules layer needs out of that
- * is the inversion of `aggro`: cards are the win condition and Life is what buys
- * the turns to spend them in.
- *
- * One rule remains, and it is `aggro`'s Life clause mirrored: aggro spends Life
- * to buy cards, control refuses to, because it is the one archetype that expects
- * to still be alive on the turn the last Life card matters.
- *
- * **What cannot be written here, and why.** `applyRanking` keeps the
- * per-action-type maximum, so a `prefer` rule that abstains on every play
- * outside its own category does not merely fail to promote the others -- it
- * *hides* them. At this altitude, where no deck policy is underneath to
- * re-widen the set, "prefer X" silently becomes "play nothing but X". So the
- * two claims that open every control guide -- prefer a play that answers the
- * opponent's board, prefer a [Blocker] while losing the race -- are not
- * expressible as archetype rules: they become "never develop while the
- * opponent has a board" and "develop nothing but Blockers".
- *
- * Measure any candidate here on the control decks that have *no* deck policy
- * of their own. A deck with a bespoke `decide` policy reaches past the
- * narrowed set and hides the fault.
- *
- * The narrow version of the first claim survives one level down in
- * `control-kuzan-st33`, which is the shape a rule of this kind has to take
- * today. Both become expressible here again the day `rank` can distinguish
- * "no opinion" from "worse".
- */
 function controlRules(params: StrategyParams): readonly Heuristic[] {
   return [
-    // The mirror of `aggro`'s `counter-budget`, and the second use of `mustAct`:
-    // `chooseGenericBlock` answers any survivable hit with `pass`, which is
-    // right for a deck that is spending Life on purpose and wrong for the one
-    // archetype that is not. A control deck at its Life floor has already spent
-    // the Life that was a resource.
-    //
-    // `battleHitLands` is what keeps that from becoming "block every attack
-    // aimed at the Leader". The Block step opens after the
-    // `[On Your Opponent's Attack]` ladder, so the defender may already have
-    // paid a card to put this hit out of reach -- and there is then no Life to
-    // preserve, only a Blocker to throw away on top of the card. Every colour
-    // that prints such a clause is a colour this profile pilots.
     mustAct(
       "Life is not a resource for a deck that wins late: block this hit rather than absorb it.",
     )
@@ -825,11 +409,7 @@ const control: StrategyProfile = {
     "Answer the board, win on cards. Life is spent buying answers, not tempo.",
   pattern: "control",
   params: {
-    // Three, against the format's two and `aggro`'s two. The floor is where
-    // `preserve-life` starts refusing to absorb, and a control deck reaches its
-    // own win condition later than the hit it is declining.
     lifeFloor: 3,
-    // The game goes long on purpose; nothing here closes by turn six.
     targetCloseTurn: 9,
   },
   leaders: [
@@ -849,28 +429,6 @@ const control: StrategyProfile = {
   rules: controlRules,
 };
 
-// --- control-kuzan-st33 -----------------------------------------------------
-
-/**
- * ST33 Kuzan: answers that stop attacks rather than K.O. them.
- *
- * The list is unusual, and both rules come from reading it rather than from the
- * archetype. Its removal does not remove:
- *
- *  - **EB04-028 Ice Time** and **OP12-043 Kuzan** make Characters *unable to
- *    attack* until the end of the opponent's next End Phase. The body stays on
- *    the field; what is taken away is its contribution to the opponent's clock.
- *    That is worth a great deal against a field that already out-paces this
- *    Leader and nothing at all against a field of blockers, which no rule in the
- *    layer above could know.
- *  - **ST33-003 Smoker** and **EB04-026 Bluegrass** place bodies at the bottom of
- *    the owner's deck -- real removal, but only up to cost 2 and cost 1.
- *
- * The rule below is therefore about *timing* an answer rather than about
- * preferring one, which is why an archetype-level "answer the board" cannot
- * express it: that ranks every removal play alike, while the value of these is
- * a fact about the opponent's clock.
- */
 function controlKuzanSt33Rules(): readonly Heuristic[] {
   return [
     prefer(
@@ -895,32 +453,6 @@ const controlKuzanSt33: StrategyProfile = {
   rules: controlKuzanSt33Rules,
 };
 
-// --- control-katakuri-st34 --------------------------------------------------
-
-/**
- * ST34 Katakuri: a Leader that spends DON!! to defend, and a deck built to
- * refund it.
- *
- * The printed text is the whole argument. The Leader reads "[printed text omitted -- pnpm card:text OP12-040]" -- so this is the one Leader in the format that pays a *resource* for
- * defence, every turn, and the guides are explicit about what that costs:
- * "you have multiple ways to ramp to recover the DON!! spent on activating Leader
- * Katakuri's effect, allowing you to trigger it early in the game without falling
- * behind on DON!! and slowing down Character development."
- *
- * Five cards in the list add DON!! back from the DON!! deck, and ST34-001
- * Katakuri turns the Leader's own cost into a two-DON!! refund. The rule is
- * therefore about *when* to buy that engine rather than which body is bigger:
- * a refund bought on turn three pays for six defensive activations, and the same
- * card bought on turn eight pays for one.
- *
- * Expect it to be inert: it is kept on the same terms as `counter-budget`, as
- * a correct statement of this deck's economics that its ladder already
- * satisfies, and should be read as unstated rather than as a win.
- *
- * The guide's headline synergy is not here. Preferring bodies whose text reads
- * the opponent's top card (OP11-066 Oven, OP11-071 Perospero) changes a large
- * share of this deck's games and returns nothing.
- */
 function controlKatakuriSt34Rules(
   params: StrategyParams,
 ): readonly Heuristic[] {
@@ -949,34 +481,7 @@ const controlKatakuriSt34: StrategyProfile = {
   rules: controlKatakuriSt34Rules,
 };
 
-// --- midrange-sabo-st35 -----------------------------------------------------
-
-/**
- * ST35 Sabo, whose whole deck is one printed condition.
- *
- * The Leader reads: "[printed text omitted -- pnpm card:text OP11-062]"
- *
- * Both halves are rules nobody else in the format has, and the guides describe
- * the deck the same way -- "Sabo's Leader effect strengthens all of your
- * Characters while helping you rapidly deploy members of the Revolutionary Army",
- * "an aggressive mid-range strategy" fusing red's buffs with black's removal.
- *
- * Reaching cost 8 is not a curve problem, because five of the deck's bodies get
- * there by their own static text at cost 4 to 7: ST35-005 Kuma is +3, OP12-093
- * Morley and P-105 Sabo are +4 under a {Revolutionary Army} Leader, OP13-081
- * Koala is +3, ST35-004 Koala is +1 at cost 7. Which of them is a cost-8
- * Character is therefore a fact about the printed text, not about the printed
- * cost -- and it is invisible in the observation, which reports a board card's
- * *printed* cost. {@link onFieldCost} is what closes that gap.
- *
- * The Life clause is the more interesting one, and it is the reason this deck gets
- * a Counter rule where the `midrange` root deliberately has none: at 4 or more
- * Life this Leader is a 4000-power Leader, and a hit taken is not merely a card
- * gained -- it removes the penalty. Spending a Counter card to prevent it pays
- * twice for the wrong thing.
- */
 const AURA_COST = 8;
-/** Life at which OP13-004's own -1000 penalty switches off. */
 const SABO_LIFE_PENALTY = 4;
 
 function midrangeSaboSt35Rules(): readonly Heuristic[] {
@@ -995,15 +500,6 @@ function midrangeSaboSt35Rules(): readonly Heuristic[] {
       )
       .play((card) => onFieldCost(card.facts) >= AURA_COST),
 
-    // Half of this rule cannot work as written, and the half that can is the
-    // less important one. `rank` narrows within an action type, and the order of
-    // plays against attachments is fixed inside `chooseGenericRules`, so a
-    // preference for an `attach-don` can only choose *which* unit the DON!! goes
-    // to once the ladder has run out of plays -- it can never move the
-    // attachment ahead of one. `aura-attachment` in `format-heuristics.ts` is
-    // the sequencing half,
-    // expressed as a veto on the plays, which is the tier that can say it; this
-    // rule keeps the targeting half.
     prefer(
       "Then put one DON!! on the Leader: with the aura's condition met that DON!! is +1000 for the whole board, not for one body.",
     )
@@ -1022,32 +518,7 @@ function midrangeSaboSt35Rules(): readonly Heuristic[] {
           t.canCompleteDonAbility(action.targetInstanceId),
       ),
 
-    // The sequencing half again, for the case `aura-attachment` deliberately
-    // will not take. That format rule vetoes the turn's plays only while the
-    // most expensive affordable play survives the attachment, which makes it a
-    // dominance argument at format scope -- and it is what its own doc comment
-    // names as the residual it cannot read: whether the `[DON!! x1]` clause's
-    // *other* condition holds. Here it can be read, so this rule can go on
-    // where dominance runs out -- but going on means it is making a trade, and a
-    // trade has to name a price.
-    //
-    // With a cost-8 body on the board the DON!! is +1000 on the Leader and
-    // +1000 on every Character, and it holds through the opponent's turn. So
-    // what the attachment is worth is `board.length + 1` thousand power, where
-    // an ordinary attachment is worth one -- and that ratio is the price, in
-    // DON!!, of the play it is allowed to displace. A body the turn can buy for
-    // no more DON!! than the aura buffs cards is the cheaper of the two and
-    // waits a decision; a body that costs more than that is not something
-    // +1000-a-card outbids, and it is gone for the turn rather than deferred,
-    // because the DON!! that would have paid for it is now rested on the
-    // Leader.
-    //
-    // This rule needs the `canCompleteDonAbility` exemption in `don-reservation`
-    // to do anything at all, and the two have to be read together. The
-    // exemption is the enabler, not a second effect: without this rule the
-    // ladder still reaches the plays first, and with this rule but without the
-    // exemption both candidates are vetoed and the turn falls through to
-    // `attack`. It reaches only the two OP13-004 seats.
+    // Coupled with don-reservation's canCompleteDonAbility exemption; removing that exemption causes this veto to fall through to attack.
     never(
       "Switch the live aura on before the turn's last bodies: with a cost-8 Character out this DON!! is +1000 on everything you have, not 1000 on one attack.",
     )
@@ -1058,9 +529,6 @@ function midrangeSaboSt35Rules(): readonly Heuristic[] {
         if (observation.turnPlayer !== observation.viewer) return false;
         const leaderId = selfLeaderId(observation);
         if (!t.canCompleteDonAbility(leaderId)) return false;
-        // `currentCost` is the cost the board actually shows, boosts included,
-        // which is what the clause asks and what {@link onFieldCost} has to
-        // reconstruct from printed text for a card still in hand.
         if (
           !observation.self.board.some((card) => card.currentCost >= AURA_COST)
         )
@@ -1071,9 +539,6 @@ function midrangeSaboSt35Rules(): readonly Heuristic[] {
             action.targetInstanceId === leaderId,
         );
       })
-      // The price, per play rather than for the whole turn: the aura is +1000
-      // on the Leader and on every Character, so it outbids a body the turn
-      // could have bought for that many DON!! or fewer, and nothing dearer.
       .play((card, t) => card.cost <= t.observation.self.board.length + 1),
 
     never(
@@ -1101,25 +566,6 @@ const midrangeSaboSt35: StrategyProfile = {
   rules: midrangeSaboSt35Rules,
 };
 
-// --- midrange-kid-st36 ------------------------------------------------------
-
-/**
- * ST36 Kid, where Life is the deck's currency in both directions.
- *
- * Yellow's colour identity is Life manipulation -- "you start a game wanting to
- * be attacked ... every hit your opponent lands activates a free effect in your
- * favour" -- and this Leader spends Life rather than banking it: "[printed text omitted -- pnpm card:text OP13-004]"
- *
- * Two printed facts follow, and neither is visible one layer up:
- *
- *  - The Leader's restand has a **cost band**. A cost-1 Bartolomeo and a cost-10
- *    body are both outside it, so a board with no Character between 3 and 8 turns
- *    the Leader's ability off entirely -- the deck's only repeatable source of a
- *    Blocker, and therefore of a hit removed from the opponent's clock every turn.
- *  - The deck's two interaction pieces both read "[printed text omitted -- pnpm card:text OP13-004]": P-085
- *    Bonney and OP10-114 Drake. Being *ahead* on Life switches them off. A Leader
- *    hit taken while ahead is not a cost, it is what turns the deck on.
- */
 function midrangeKidSt36Rules(params: StrategyParams): readonly Heuristic[] {
   return [
     prefer(
@@ -1171,25 +617,7 @@ const midrangeUnenrolled: StrategyProfile = {
   summary:
     "Midrange decks with a hand-written deck policy of their own: pattern declared, archetype rules deliberately not inherited.",
   pattern: "midrange",
-  leaders: [
-    // Already has a bespoke policy (`op16-luffy-policy.ts`), written against
-    // the deck rather than the archetype. Layering the root's rules under it
-    // is a change to a *measured* policy, so it needs its own A/B rather than
-    // riding along with the enrollment above; until someone runs it, the
-    // pattern is declared and no rule is inherited. OP15-058 Enel is in
-    // `aggroUnenrolled`, where its pattern belongs.
-    "OP16-022", // OP16 Green/Blue Luffy
-    // The synthetic sealed Leader. "midrange" is a neutral default rather than
-    // a claim, and a sealed pool is a different 66 cards every seed, so there
-    // is no archetype here to inherit rules from. Sealed is measured by
-    // `pnpm sealed:heuristic:ab`, not by this instrument.
-    "SEALED-LUFFY",
-    // OP13-079 Imu pilots through its own `op13-imu-policy.ts`, whose rules
-    // (the Stage first, the Leader's payment, OP13-082's gate) were written
-    // against the deck. The root has not been measured under it, so the
-    // pattern is declared and nothing is inherited.
-    "OP13-079",
-  ],
+  leaders: ["OP16-022", "SEALED-LUFFY", "OP13-079"],
 };
 
 const controlUnenrolled: StrategyProfile = {
@@ -1197,52 +625,16 @@ const controlUnenrolled: StrategyProfile = {
   summary:
     "Control decks with a hand-written deck policy of their own: pattern declared, archetype rules deliberately not inherited.",
   pattern: "control",
-  // Same reasoning as `midrange-unenrolled`: `op16-nami-policy.ts` is a
-  // measured `rank`-only policy, so adding the control root underneath it is a
-  // change to a measured deck and needs its own A/B.
   leaders: [
-    "OP11-041", // OP15 Blue/Yellow Nami
-    // OP16 Black/Yellow Marshall.D.Teach, for the same reason: its seat is
-    // piloted by `op16-teach-policy.ts`, whose redirect and Trigger-budget
-    // rules are written against this Leader's own ability rather than against
-    // the archetype. Layering the control root under it is a change to a
-    // measured policy and needs its own `pnpm heuristic:ab` run first.
+    "OP11-041",
     "OP16-080",
-    // OP17 Purple Kaido, for the third time the same reason:
-    // `op17-kaido-policy.ts` is a measured `rank`/`veto` policy plus a Counter
-    // `decide`, and the control root's own rules -- `preserve-life` above all
-    // -- have never been run underneath it. Declared here so the pattern is
-    // stated and no rule is inherited on the strength of the label alone.
     "OP17-058",
-    // ST-27 (Black) Marshall.D.Teach, and this one is unenrolled on more than
-    // caution: the control root's rules are actively wrong for it. The pattern
-    // label is not in doubt -- see `patterns.ts` -- but a Black removal deck
-    // whose whole plan is spending its own hand is not served by rules written
-    // for decks that hold, and `preserve-life` argues with the deck's own
-    // `st27-teach#leader-negation-price`.
     "OP09-081",
-    // OP15 (Red/Green) Krieg, and this one is unenrolled on a reading of the
-    // deck rather than on caution. `preserve-life` blocks a hit rather than
-    // absorbing it at 3 Life or less, and in this fifty the bodies that can
-    // block are the two that keep paying while they stand -- the [Blocker] whose
-    // activation hands over a DON!! every turn, and the 7-cost [Blocker] in
-    // front of the Leader. A Life card taken instead goes to hand, where this
-    // deck's cheap half is all Counter; a blocker traded away is a gift a turn
-    // and a body gone. `op15-krieg-counter` answers the same window by naming
-    // those two bodies as worth a card, which is the narrower claim.
     "OP15-001",
-    // OP15 (Red/Blue) Lucy, unenrolled while the deck's own decisions are
-    // measured. `preserve-life` blocks rather than absorbs at 3 Life or less,
-    // and this deck's defence is the opposite trade: the Leader buys +1000 a
-    // card by trashing Events out of hand, and a Life card taken refills that
-    // hand. Its only [Blocker]s are the 7-cost body whose [On Play] is the
-    // deck's free high-cost Event and a 1-cost that needs a DON!! on it, so
-    // blocking spends the cards the plan is made of.
     "OP15-002",
   ],
 };
 
-/** Every built-in profile, in tree order. */
 export const BUILT_IN_STRATEGY_PROFILES: readonly StrategyProfile[] = [
   aggro,
   redAggro,

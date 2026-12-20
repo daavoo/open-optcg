@@ -22,8 +22,6 @@ from tokenizers import Tokenizer
 
 PLACEHOLDER = re.compile(r"\[\[([^\]]+)\]\]")
 
-# Ettin's vocabulary is padded past the tokenizer's last real id; one of the
-# padding rows is the slot a card vector is written into.
 CARD_SLOT = 50300
 CLS = 50281
 SEP = 50282
@@ -31,8 +29,6 @@ PAD = 50283
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
-# Canonical printed-text file for ML training. Override with SYS1_TEXT_PACK
-# only when testing an alternate card-text snapshot.
 DEFAULT_PACK = Path(os.environ.get("SYS1_TEXT_PACK") or DATA / "printed-text.json")
 
 
@@ -44,7 +40,7 @@ def tokenizer(repo: str = "jhu-clsp/ettin-encoder-68m") -> Tokenizer:
 @dataclass
 class Encoded:
     ids: list[int]
-    cards: list[str]  # the card number behind each CARD_SLOT, in order
+    cards: list[str]
 
 
 def encode(text: str, tok: Tokenizer | None = None) -> Encoded:
@@ -82,7 +78,6 @@ def load_printed_text(path: Path | None = DEFAULT_PACK) -> dict[str, dict]:
 
 def card_text(number: str, facts: dict, printed: dict[str, dict]) -> str:
     """One card's input text: functional facts, then its printed words if known."""
-    # A Leader's printed cost field is its Life value.
     life = facts["category"].lower() == "leader"
     parts = [
         facts["name"],

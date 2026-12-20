@@ -1,8 +1,3 @@
-/**
- * Continuous text printed on the generated ST31–ST36 pool: the rows `static-abilities.ts` folds
- * into power, cost and keyword queries. A clause with no timing marker lives
- * here; one with a marker is a program in this set's other modules.
- */
 import { cardAttributes } from "@one-piece-sim/cards";
 import {
   always,
@@ -14,13 +9,7 @@ import {
 import type { StaticAbility } from "../static-abilities.js";
 
 export const formatStaticAbilities: readonly StaticAbility[] = [
-  // ST31-003 Brook: "[printed text omitted -- pnpm card:text ST31-003]"
-  //
-  // The `[Opponent's Turn]` prefix governs both halves, so both layers carry the
-  // same `turnPlayer` test. Blocking only ever happens on the opponent's turn, so
-  // the keyword's gate changes no line of play by itself -- but `observe`
-  // publishes `blocker` per board card, and a Brook that reads as a Blocker on
-  // its controller's own turn is a fact neither seat's agent should be shown.
+  // Keep Opponent's Turn gate on Blocker too so observe() does not report Blocker on controller's own turn.
   {
     cardNumber: "ST31-003",
     scope: "self",
@@ -74,20 +63,13 @@ export const formatStaticAbilities: readonly StaticAbility[] = [
         ).includes("Slash"),
     },
   },
-  // ST35-004 Koala: "[printed text omitted -- pnpm card:text ST35-004]" One clause,
-  // unconditional, so both halves are always live -- but the [Blocker] is
-  // phrased as a grant, and `cardFacts` reads granted keywords as somebody's
-  // cost to pay. An unconditional grant has no cost, so it belongs here.
   {
     cardNumber: "ST35-004",
     scope: "self",
     cost: () => 1,
     keyword: { keyword: "Blocker", when: always },
   },
-  // ST33-004 Borsalino: −3 cost in hand on a turn a card in its controller's
-  // hand was trashed by an effect -- either player's: an opponent's effect
-  // that makes them trash counts (Bandai's ST33-004#1). A cost layer, so a
-  // "cost N or less" clause reading the hand sees the discount as well.
+  // Bandai ST33-004 Q&A 1: hand trash from either player's effect triggers this cost reduction.
   {
     cardNumber: "ST33-004",
     scope: "self",

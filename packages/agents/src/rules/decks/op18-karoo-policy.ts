@@ -1,18 +1,8 @@
-/**
- * (Red/Blue) Karoo's policy, behind the OP18-001 Leader.
- *
- * A [Rush] aggro deck: the Leader gives every {Animal} {Alabasta} Character
- * [Rush] and +1000, so most of the list attacks the turn it lands. The deck
- * arrived with its pre-release list and nothing else, so its only rule is the
- * opening hand.
- */
 import { createMulliganModule } from "../mulligan.js";
 import type { PolicyModule } from "../policy-module.js";
 
-/** OP13-012 Nefeltari Vivi, the 1-cost that looks at 4 for an {Alabasta} card. */
 const SEARCHER = "OP13-012";
 
-/** The 2- to 4-cost bodies that start attacking from 3 or 4 DON!!. */
 const CURVE = new Set([
   "OP18-004",
   "OP18-009",

@@ -30,60 +30,25 @@ import { downloadText, valueOf } from "../dom.js";
 import { pickerDeckLabel, renderDeckLeaderPreview } from "../deck-select.js";
 import { SELECTABLE_DECK_IDS, findDeckManifest } from "@one-piece-sim/decks";
 
-/** The deck editor's state, reset each time it's opened. */
 export interface EditorState {
-  /** Whose deck the editor is currently editing. */
   target: PlayerId | null;
-  /**
-   * Where in the editor's opening sequence the player is. A deck started from
-   * nothing has no card pool until it has a Leader, and the two ways of
-   * getting one -- pick a Leader, copy a shipped deck, or import a list -- are
-   * different enough that they are asked as a choice ("choose") before any
-   * selector ("leader", "base", or the import dialog over the choice) is shown. "edit" is the editor itself, and where a deck
-   * opened with a Leader already starts.
-   */
   stage: EditorStage;
   deck: EditableDeck | null;
-  /** What the available pool is narrowed by: the two search boxes, the
-      colours and the cost bounds. */
   filter: CatalogFilter;
   sort: CatalogSortKey;
   message: string;
-  /** The name the deck will be saved under, as typed into the save dialog. */
   deckName: string;
-  /** The saved deck this editor session is editing, if it already exists. */
   savedDeckId: string | null;
   catalogScrollTop: number;
-  /** Whether the Leader grid is open over the editor, to change the Leader
-      of a deck that already has one. A deck with none is asked through
-      {@link stage} instead. */
   leaderDialogOpen: boolean;
-  /** Whether the save dialog is open, asking what to call this deck. */
   nameDialogOpen: boolean;
-  /** What the save dialog has to say about the name it was given. */
   nameMessage: string;
-  /**
-   * The name the player was warned already belongs to another saved deck, and
-   * so the one whose next save replaces that deck. Null until a save clashes;
-   * a different name typed after the warning clashes (or not) afresh.
-   */
   replaceConfirmedFor: string | null;
-  /**
-   * Whether the deck overview panel is expanded.
-   *
-   * Open to start with: the curve and the Counter split are what a builder
-   * checks after every change, and a panel that has to be opened to be read is
-   * one nobody reads. Held in state rather than left to `<details>` so it
-   * survives the editor's full re-render on each card added.
-   */
   overviewOpen: boolean;
 }
 
 export type EditorStage = "choose" | "leader" | "base" | "edit";
 
-/** The pieces this screen shares with the rest of the app: cross-screen
-    state it mutates in place, and the shared UI primitives, persistence, and
-    navigation it does not own. */
 export interface EditorContext {
   savedDecks: Record<string, SavedDeck>;
   setupDecks: Record<PlayerId, string>;
@@ -98,16 +63,11 @@ export interface EditorContext {
   openImportDialog(): void;
   nextCustomDeckId(): string;
   persistSavedDecks(): void;
-  /** Drops any simulated analytics games played by the deck under this id --
-      a save can replace what that id means. */
   forgetSimulatedFor(deckId: string): void;
-  /** Re-renders the page in place: render → hydrate icons → bind → theme. */
   rerender(): void;
   goToSetup(): void;
 }
 
-/** The mat theme while editing: the deck's own Leader colours, with no
-    opponent to theme against -- unlike {@link applyTheme} elsewhere. */
 export function editorTheme(state: EditorState): {
   theme: string;
   secondaryTheme: string;
@@ -170,31 +130,10 @@ export function render(state: EditorState, ctx: EditorContext): string {
   </main>`;
 }
 
-/** Thousands-separated, so a four-figure Counter total reads as one. */
 function grouped(value: number): string {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
-/**
- * What kind of deck this is, beside the cards that make it one.
- *
- * In the tools column rather than a dialog: these are the numbers a builder
- * reacts to while adding and removing cards, and a modal would make checking
- * them a round trip away from the catalog they are about.
- *
- * It answers three archetype questions and refuses the rest. How fast is it --
- * the curve, which is the one picture here and earns the space. How much does
- * it hold back -- the Counter values and the Counter events, which is the
- * difference between a deck that races and one that survives. How focused is
- * it -- what shares the Leader's types or names it, which separates an
- * archetype from a pile of good cards. Everything a builder would read card by
- * card is the deck list two columns to the right; the quiet footer carries the
- * rest as a line of prose rather than a fourth grid of tiles competing with
- * the three that matter.
- *
- * Collapsible, and below the save button, so a short screen still opens on the
- * controls.
- */
 function renderOverview(deck: EditableDeck, open: boolean): string {
   const analytics = deckAnalytics(deck);
   return `<section class="deck-overview">
@@ -220,17 +159,6 @@ function renderOverview(deck: EditableDeck, open: boolean): string {
   </section>`;
 }
 
-/**
- * How much of the deck is built around the Leader rather than merely legal
- * beside it.
- *
- * The type count is the archetype question asked plainly: a tribal list reads
- * 50 of 50, and a pile of colour-legal good cards reads single figures. The
- * name count is the same question for the archetypes Bandai wrote by card
- * name instead of by type, and it is dropped rather than shown as a zero,
- * which is what it is for most decks. The Leader's own types sit in the
- * caption because neither figure means anything without them.
- */
 function renderLeaderSynergy(analytics: DeckAnalytics): string {
   if (!analytics.leaderTypes.length) return "";
   const rows: (readonly [string, number])[] = [
@@ -245,11 +173,6 @@ function renderLeaderSynergy(analytics: DeckAnalytics): string {
   );
 }
 
-/**
- * The figures worth having but not worth a tile: what the deck is made of, and
- * -- for a two-coloured Leader only -- how the list splits between its colours,
- * which is a real question for those decks and no question at all for the rest.
- */
 function renderOverviewFooter(analytics: DeckAnalytics): string {
   const { character, event, stage } = analytics.categories;
   const mix = [
@@ -275,15 +198,6 @@ function renderOverviewFooter(analytics: DeckAnalytics): string {
     ${split.length ? `<p class="overview-footer">${line(split)}</p>` : ""}`;
 }
 
-/**
- * The cost curve, as bars scaled against the tallest one.
- *
- * Scaled against the deck's own peak rather than a fixed ceiling, because the
- * shape is the question -- whether the deck can act on turn two, whether it
- * has a top end -- and a fixed ceiling flattens every curve into the same
- * stub. The last bucket carries everything at or above its cost, which its
- * label says.
- */
 function renderCostCurve(analytics: DeckAnalytics): string {
   const bars = analytics.curve
     .map((bucket) => {
@@ -303,15 +217,6 @@ function renderCostCurve(analytics: DeckAnalytics): string {
   return `<div class="cost-curve" role="img" aria-label="Cost curve: ${spoken || "no cards yet"}">${bars}</div>`;
 }
 
-/**
- * One labelled group of figures, sized by how many it was given.
- *
- * `note` is the block's own aside: the thing the figures are read against. It
- * shares the caption's line by default, which suits a short total, and takes a
- * line of its own when `noteBelow` says it is a list -- a Leader with three
- * types cannot share a 17rem column with its own caption, and a note that
- * sometimes wraps and sometimes does not is worse than one that never shares.
- */
 function renderOverviewBlock(
   caption: string,
   rows: readonly (readonly [string, number])[],
@@ -332,53 +237,18 @@ function renderOverviewBlock(
   </div>`;
 }
 
-/**
- * What a text search can and cannot reach in this build.
- *
- * Printed card text is a build input, so a build without it has no words to
- * search -- and a search that quietly returns nothing looks like a card that
- * does not exist rather than a build that carries no text. What still works
- * without one is worth saying too: the clause markers, the keywords and every
- * bracketed token are derived facts committed with the card, so `DON!!`,
- * `On Play` and `Blocker` all find their cards in a build carrying no text at
- * all.
- */
 function renderTextSearchNote(state: EditorState): string {
   if (!state.filter.text.trim()) return "";
   if (loadedPrintedTextCount() > 0) return "";
   return `<p class="catalog-note">No card text in this build, so this searches keywords and timings only -- try <b>DON!!</b>, <b>On Play</b> or <b>Blocker</b>.</p>`;
 }
 
-/**
- * Which format the deck is being built for.
- *
- * A control rather than a label, because rotation is the one deck-legality
- * rule the builder gets to opt out of: an Extra Regulation deck is a real
- * deck, and the choice is the player's. Standard is the default, so a deck
- * built without touching this is held to the stricter format.
- */
 function renderFormatSelect(format: DeckFormat): string {
   const option = (value: DeckFormat, label: string) =>
     `<option value="${value}" ${value === format ? "selected" : ""}>${label}</option>`;
   return `<label class="deck-format-select">Format<select id="editor-format" aria-label="Constructed format">${option("standard", "Standard")}${option("extra", "Extra Regulation")}</select></label>`;
 }
 
-/**
- * The way in.
- *
- * A deck started from nothing has no card pool -- the Leader's colours decide
- * what is even on offer -- so the editor cannot open on an empty list. There
- * are three honest ways to get a first Leader: name one, copy a shipped deck
- * and change it, or paste a list built elsewhere. They lead to different
- * selectors (a grid of Leaders, a grid of decks, a text box) and to a
- * different amount of work afterwards, so the choice between them is its own
- * page rather than a tab on one grid. The two grids are pages of their own
- * with a way back to the choice; the text box is a dialog over it, since
- * closing it is the way back.
- *
- * Import lives here and not in the editor: a list replaces the deck outright,
- * so it is a way to start a deck, not a change to the one being edited.
- */
 function renderStart(state: EditorState, ctx: EditorContext): string {
   const back =
     state.stage === "choose"
@@ -403,7 +273,6 @@ function renderStart(state: EditorState, ctx: EditorContext): string {
   </main>`;
 }
 
-/** The options, as large cards: the choice is the whole page. */
 function renderStartChoice(): string {
   return `<p class="deck-start-lead">How do you want to start?</p>
     <div class="deck-start-options">
@@ -425,7 +294,6 @@ function renderStartChoice(): string {
     </div>`;
 }
 
-/** The Leader grid's tiles, shared by the opening selector and the dialog. */
 function renderLeaderTiles(chosen: string): string {
   return supportedLeaders
     .map((card) => {
@@ -444,11 +312,6 @@ function renderLeaderTiles(chosen: string): string {
     .join("");
 }
 
-/**
- * The decks a new deck can be copied from: every shipped format deck, then
- * the player's own saved decks. Drawn with the lobby picker's tiles, since
- * they are the same decks and the player already knows them by that face.
- */
 function renderBaseDeckTiles(ctx: EditorContext): string {
   const deckIds = [...SELECTABLE_DECK_IDS, ...Object.keys(ctx.savedDecks)];
   return deckIds
@@ -462,8 +325,6 @@ function renderBaseDeckTiles(ctx: EditorContext): string {
     .join("");
 }
 
-/** Load a copy of a deck into the editor. A copy, not the deck itself: the
-    saved deck stays as it was, and saving this one names a new deck. */
 function startFromBase(state: EditorState, ctx: EditorContext, deckId: string) {
   const manifest = ctx.savedDecks[deckId]?.deck ?? findDeckManifest(deckId);
   if (!manifest) return;
@@ -477,14 +338,6 @@ function startFromBase(state: EditorState, ctx: EditorContext, deckId: string) {
   state.stage = "edit";
 }
 
-/**
- * The Leader grid.
- *
- * A Leader is a card, and cards are told apart by their art -- the dropdown
- * this replaces could only print a number and a name. It is also the first
- * decision in a deck rather than one setting among many: the Leader's colours
- * are what the card pool is filtered by, so an empty deck opens here.
- */
 function renderLeaderDialog(state: EditorState): string {
   const tiles = renderLeaderTiles(state.deck?.leader ?? "");
   return `<div class="app-dialog-backdrop" id="leader-picker" ${state.leaderDialogOpen ? "" : "hidden"}>
@@ -498,14 +351,6 @@ function renderLeaderDialog(state: EditorState): string {
   </div>`;
 }
 
-/**
- * The save dialog: the one place a deck is named.
- *
- * Naming is part of saving, not part of building, and it has no sensible
- * default -- the Leader's name was one, and it made every deck of that Leader
- * indistinguishable in the picker. So the name is asked for at the moment it is
- * needed, empty, with the save button behind it.
- */
 function renderNameDialog(state: EditorState): string {
   const replacing =
     state.replaceConfirmedFor !== null &&
@@ -642,8 +487,7 @@ export function bind(state: EditorState, ctx: EditorContext): void {
     .querySelector("#editor-deck-name")
     ?.addEventListener("input", (event) => {
       state.deckName = (event.currentTarget as HTMLInputElement).value;
-      // Typing does not re-render (it would drop the caret), so the button
-      // follows the name by hand: it says Replace only for the name warned of.
+      // Mutate label directly instead of re-rendering on input, which would destroy the input element and drop the caret.
       const label = document.querySelector("#confirm-deck-name-label");
       if (label)
         label.textContent =
@@ -668,8 +512,6 @@ export function bind(state: EditorState, ctx: EditorContext): void {
     if (state.deck)
       downloadText("open-optcg-deck.txt", exportDeckList(state.deck));
   });
-  // Saving asks for the name first: the deck is legal, but it is not yet a
-  // thing you can pick from the lobby until it is called something.
   document.querySelector("#save-custom")?.addEventListener("click", () => {
     if (!state.target || !state.deck || validateDeck(state.deck).errors.length)
       return;
@@ -681,7 +523,6 @@ export function bind(state: EditorState, ctx: EditorContext): void {
   });
 }
 
-/** Write the deck under the name the dialog was given, and leave the editor. */
 function saveDeck(state: EditorState, ctx: EditorContext): void {
   if (!state.target || !state.deck || validateDeck(state.deck).errors.length)
     return;
@@ -716,33 +557,19 @@ function saveDeck(state: EditorState, ctx: EditorContext): void {
   state.nameDialogOpen = false;
   state.replaceConfirmedFor = null;
   ctx.setupDecks[state.target] = deckId;
-  // A different list under the same ID invalidates whatever was simulated
-  // for it: those games were played by a deck that no longer exists.
   ctx.forgetSimulatedFor(deckId);
   close(state, ctx);
 }
 
-/** Two deck names the picker could not tell apart. */
 function sameDeckName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-/** Where a save under {@link name} goes. */
 export type SaveTarget =
   | { kind: "new" }
   | { kind: "replace"; deckId: string }
   | { kind: "clash"; deckId: string };
 
-/**
- * Which saved deck, if any, a save under this name writes over.
- *
- * A deck is known to the player by its name, so the name decides: saving under
- * the name the deck already has updates it, and saving under a new one is a
- * new deck, leaving the one it was edited from as it was. A name another saved
- * deck already has is a clash until the player has been told so and saved
- * again under it ({@link confirmedFor}); two decks with one name could not be
- * told apart in the picker.
- */
 export function saveTargetFor(
   name: string,
   editingId: string | null,

@@ -1,25 +1,3 @@
-/**
- * The rules kernel's spine: build a game, ask what is legal, apply one action,
- * and project the result down to one seat.
- *
- * What is left here is only what needs the whole picture. Everything a
- * transition *consults* or *does* now lives one layer down, in modules this one
- * imports and nothing imports back:
- *
- * | module       | what it owns                                          |
- * | ------------ | ----------------------------------------------------- |
- * | `errors.ts`  | `EngineError`                                         |
- * | `board.ts`   | keyword and attack legality, battle arithmetic, labels|
- * | `pending.ts` | the pending slot and the Trigger window                |
- * | `battle.ts`  | attack reactions, and resolving a battle               |
- * | `turn.ts`    | Refresh/Draw/DON!!, ending a turn, starting the next   |
- *
- * That order is the dependency order, and it is acyclic: `board.ts` imports
- * none of the others, `engine.ts` imports all of them. It is also what let
- * `actions/` and `legal-actions/` stop importing this file -- they reach the
- * helpers directly now, so the cycle `actions/README.md` used to have to
- * excuse is gone.
- */
 import {
   cards as defaultCardDatabase,
   type CardDatabase,
@@ -122,14 +100,6 @@ import {
 
 export interface Callback<T> {
   handle(event: T): void;
-  /**
-   * The callback only reads the event, so it may be handed the engine's own
-   * objects rather than a copy. The default is a private copy per callback, so
-   * an observer cannot edit the engine's state or another observer's view;
-   * a collector that copies out the few numbers it keeps has no use for one,
-   * and a benchmark run makes two such copies of two whole game states on
-   * every action.
-   */
   readonly readOnly?: boolean;
 }
 
@@ -140,16 +110,6 @@ export interface GameTransitionEvent {
   result: TransitionResult;
 }
 
-/**
- * Delivers `event` to every callback, each on its own copy, and collects what
- * they threw rather than letting one observer's failure reach the next or the
- * caller.
- *
- * `clone` is how that copy is made. It defaults to `structuredClone`, which is
- * correct for any `T`; a caller that knows the event's shape passes something
- * cheaper, and {@link cloneTransitionEvent} is the one for the engine's own
- * transitions.
- */
 export function notifyCallbacks<T>(
   callbacks: readonly Callback<T>[],
   event: T,
@@ -166,19 +126,6 @@ export function notifyCallbacks<T>(
   return errors;
 }
 
-/**
- * A private copy of a transition for one callback.
- *
- * Both states in the event carry the game's whole event log, and every
- * transition is delivered to every callback, so cloning the event generically
- * deep-copied the log twice per callback per action -- O(game length) work
- * that grew with the game, and a third of a benchmark transition's time. The
- * log is the one part of a state a transition never edits (see
- * `applyOfferedAction`), so each state's log is copied one level deep: the
- * callback gets its own array to push to, and the engine's log cannot be
- * extended through it. Everything else is copied to the same depth
- * `structuredClone` copied it.
- */
 export function cloneTransitionEvent(
   event: GameTransitionEvent,
 ): GameTransitionEvent {
@@ -230,9 +177,6 @@ function makePlayer(
       board: [],
       stage: openingStage ? { ...openingStage, rested: false } : null,
       trash: [],
-      // The DON!! deck is normally ten. A Leader may print its own size --
-      // OP15-058 Enel runs six -- so it is read off the Leader's text rather
-      // than hardcoded. One DON!! starts active, as it always has.
       donDeck: Array.from(
         {
           length: Math.max(0, db.facts(deck.leader).donDeckSize - 1),
@@ -251,21 +195,6 @@ function makePlayer(
   };
 }
 
-/**
- * The Stage a Leader plays from its deck at the start of the game, if any.
- *
- * OP13-079 Imu plays up to one {Mary Geoise} Stage this way. The rules place
- * it before the opening hand is drawn, so the card leaves the deck before the
- * shuffle and the hand, the mulligan and Life are all dealt from what is left.
- *
- * The engine takes the play rather than offering it. Nothing is hidden yet
- * when it happens -- the deck is the player's own list and the hand is not
- * drawn -- and a Stage in play for nothing has no downside, so declining it is
- * never the better line. When the deck holds more than one eligible Stage the
- * dearest is played, because the Leader's play is what saves its cost; the pool
- * has two, OP05-097 at 1 and OP13-099 at 7. A deck that ran both and wanted the
- * cheaper one would need this to become a setup decision.
- */
 function openingStageOf<T extends { instanceId: string; cardNumber: string }>(
   leader: string,
   instances: readonly T[],
@@ -282,46 +211,19 @@ function openingStageOf<T extends { instanceId: string; cardNumber: string }>(
   return best;
 }
 
-/**
- * The identity `seedMode: "matchup"` orders the two seats by. A deck resolved
- * from the catalog carries its id; anything else falls back to its contents, so
- * the order is still total and still a pure function of the decks.
- */
 function seedKeyOf(deck: ResolvedDeck): string {
   return deck.seedKey ?? `${deck.leader}:${deck.cards.join(",")}`;
 }
 
 export function createGame(input: {
   gameId: string;
-  /**
-   * The decks to deal, already resolved. The engine does not know what decks
-   * exist: a caller that starts from a deck id turns it into a `ResolvedDeck`
-   * with `resolveDeck` from `@one-piece-sim/decks` first.
-   */
   p1: ResolvedDeck;
   p2: ResolvedDeck;
   seed: string;
   seedMode?: "seat" | "matchup";
   startingPlayer?: PlayerId | "random";
-  /**
-   * The card pool this game is played against. Defaults to the shipped pool;
-   * a caller with a third-party set or a test that wants to scope the card
-   * universe passes its own. Not stored on `GameState` -- a `CardDatabase` is
-   * not serializable and must not affect the state hash -- so every later
-   * call that needs to know what a card is (`getLegalActions`, `applyAction`,
-   * `observe`) takes the same database again.
-   */
   cards?: CardDatabase;
-  /**
-   * The tournament time limit, off when absent; see `time-limit.ts`. Kept on
-   * the state, so it is part of what a replay must pass to reproduce the game.
-   */
   timeLimit?: TimeLimit;
-  /**
-   * The shuffles of a game that was dealt somewhere else, to be dealt the
-   * same way here; see `recorded-shuffle.ts`. Kept on the state, like the
-   * time limit, because a replay must pass them again.
-   */
   recordedShuffles?: RecordedShuffles;
 }): GameState {
   const db = input.cards ?? defaultCardDatabase;
@@ -362,8 +264,7 @@ export function createGame(input: {
           : "p2"
         : randomStartingSlot
       : (input.startingPlayer ?? "p1");
-  // The player going first plays their opening Stage first (Bandai's
-  // OP13-079#2, both players on OP13-079 Imu).
+  // Bandai OP13-079 ruling 2: the starting player places their opening Stage first.
   const seats = { p1: p1.player, p2: p2.player };
   const secondPlayer = startingPlayer === "p1" ? "p2" : "p1";
   const events: PublicEvent[] = [
@@ -396,8 +297,7 @@ export function createGame(input: {
     eventSequence: 0,
     events,
   };
-  // A limit of one turn calls time as the game begins: turn 1 is already
-  // under way, and nothing else ever starts it.
+  // Turn 1 is already active here (no start-turn runs for it), so a 1-turn time limit must trigger at creation.
   callTimeIfDue(state, events);
   state.eventSequence = events.length;
   return state;
@@ -424,9 +324,6 @@ export function getLegalActions(
   db: CardDatabase = defaultCardDatabase,
 ): LegalAction[] {
   if (state.phase === "finished" || playerId !== state.activePlayer) return [];
-  // Order matters and is the rules' own: a pending effect outranks the phase,
-  // because nothing else may happen until it resolves. Each generator lives in
-  // its own module under `legal-actions/`.
   if (state.phase === "mulligan") return mulliganActions(state);
   if (state.pendingEffect) return pendingEffectActions(state, playerId, db);
   if (state.phase === "block") return blockActions(state, playerId, db);
@@ -446,15 +343,6 @@ export function canActivate(
       action.optionId.split(":").includes(sourceInstanceId),
   );
 }
-
-/**
- * Whether `playerId`'s Leader rewrites the deck-out rule.
- *
- * OP15-022 Brook: "[printed text omitted -- pnpm card:text OP15-022]" Read off the printed text rather than a card-number list, the same way
- * "this Leader cannot attack" is -- both are clauses that change the rules
- * rather than doing anything, so nothing dispatches them and every question has
- * to route through here.
- */
 
 export function applyAction(
   current: GameState,
@@ -479,20 +367,7 @@ function assertActionable(current: GameState, action: GameAction): void {
     );
 }
 
-/**
- * `applyAction` for a caller that has just derived `current`'s legal actions
- * itself and found `offered` among them.
- *
- * `GameService.act` and the one-ply simulator both have to look the action up
- * to build it, so going through `applyAction` derived every legal action a
- * second time -- a fifth of a transition's cost in a CPU profile, spent
- * re-answering a question the caller had the answer to. The preconditions are
- * unchanged: `offered` must be one of `getLegalActions(current)` and match
- * `action`, and this is only sound because both callers take `offered` from
- * that call on the same `current`, moments before. A caller holding a legal
- * action from any other state has no business here; `applyAction` is the
- * public path and re-derives on purpose.
- */
+// Skips getLegalActions; caller must pass an offered action obtained from getLegalActions(current) on this exact state.
 export function applyOfferedAction(
   current: GameState,
   action: GameAction,
@@ -506,61 +381,32 @@ export function applyOfferedAction(
       "The action is not currently legal.",
     );
 
-  // The event log is the one part of a state that only grows, and the one part
-  // a transition never reads or edits: handlers append to their own `events`
-  // list, and the log is extended once, at the end. So it is carried over by
-  // reference rather than deep-copied -- the copy was O(game length) on every
-  // action -- and replaced, never pushed to, below. A handler that pushed to
-  // `state.events` directly would corrupt the caller's state; none does, and
-  // the invariant on `eventSequence` fails the transition that first tries.
+  // state.events aliases current.events to avoid O(n) cloning; handlers must append to local events and never mutate state.events.
   const { events: history, ...position } = current;
   const state: GameState = { ...cloneGameData(position), events: history };
   const events: PublicEvent[] = [];
   const activePlayer = state.activePlayer;
-  // The dispatch is a table rather than an `if/else if` chain on
-  // `action.type`: the chain could not fail to compile when a new action
-  // type appeared, so a missing handler was a silent no-op that still
-  // bumped the revision. `ACTION_HANDLERS` is keyed by every member of the
-  // union, so the same mistake is now a type error.
-  //
-  // `offered` is the engine's own legal action, already matched to
-  // `action.type` above, so each handler gets both narrowed to its case.
-  // The cast is the correlated-union limitation, not a loosening: TS cannot
-  // see that the handler picked by `action.type` is the one whose parameter
-  // matches this `action`, though the table's type guarantees it.
   const handler = ACTION_HANDLERS[action.type] as ActionHandler<
     GameAction["type"]
   >;
-  // An Event whose [Trigger] resolves out of the Life area has not been
-  // activated as an Event: Bandai's OP10-003#2 ruling denies Sugar's "when you
-  // activate an Event" off one. The hand-written Trigger paths still report
-  // the card in the event stream for the log, so it is told apart here, by the
-  // card the Trigger step was holding when the action started.
+  // Bandai OP10-003 ruling 2: [Trigger] Events from Life are not Event activations; capture pendingTrigger before handler clears it.
   const triggeredEvent =
     action.type === "resolve-trigger"
       ? state.pendingTrigger?.card.cardNumber
       : undefined;
   handler({ state, events, activePlayer, action, offered, db });
-  // OP15-022 Brook's loss belongs to the turn the deck *became* 0, even if a
-  // card is put back under it later that turn (OP15-022 Q1), so the moment is
-  // noted here, after every action, where `completeEndTurn` can read it.
+  // Bandai OP15-022 Q1: loss triggers if deck hit 0 anytime this turn, even if cards return to deck before end of turn.
   for (const playerId of ["p1", "p2"] as const) {
     const player = state.players[playerId];
     if (player.deck.length === 0 && survivesEmptyDeck(state, playerId, db)) {
       player.deckEmptiedOnTurn = state.turn;
     }
   }
-  // "If you have activated an Event with a base cost of N or more during this
-  // turn" is read off the event stream rather than recorded at each of the ten
-  // sites that activate one -- the `[Main]` table, the eight hand-written
-  // branches, and the `[Counter]` path, all of which emit `event-activated`.
   const activations: { playerId: PlayerId }[] = [];
   for (const event of events) {
     if (event.type !== "event-activated") continue;
-    // Only the Event's [Main] was used, by another card's effect: not an Event
-    // activation (EB03-031#1), though the history still shows it resolving.
+    // Bandai EB03-031 ruling 1: using only an Event's [Main] via another card's effect does not count as activating an Event.
     if (event.mainOnly === true) continue;
-    // Nor is an Event resolving as a [Trigger] (OP10-003#2).
     if (event.cardNumber === triggeredEvent) continue;
     recordEventActivation(
       state,
@@ -569,20 +415,11 @@ export function applyOfferedAction(
     );
     activations.push({ playerId: event.playerId });
   }
-  // "When you activate an Event" (OP10-003 Sugar's Leader) and "[printed text omitted -- pnpm card:text OP10-003]" (OP11-102 Camie). Raised here, from the event
-  // stream, for the same reason the recording above is: all ten activation sites
-  // converge on it, and a watcher wired at each of them would drift.
   const activationSignals = activations.map((activation) => ({
     kind: "event-activated" as const,
     playerId: activation.playerId,
   }));
   if (activations.length > 0 && state.pendingEffect) {
-    // The Event is still resolving -- it stopped to ask for a target or a
-    // payment -- so its watchers wait their turn behind it. Run now, one that
-    // needs an answer of its own had nowhere to put it and was lost: OP15-119
-    // Monkey.D.Luffy never revealed against an Event that chose a target.
-    // `drainPendingContinuations` runs them once the Event settles, and hands
-    // each to its controller.
     queuePendingContinuations(
       state,
       getMechanicSignalInvocations(state, activationSignals),
@@ -590,8 +427,6 @@ export function applyOfferedAction(
   } else if (activations.length > 0) {
     const reacted = applyMechanicReactions(state, activationSignals, db);
     events.push(...reacted.events);
-    // The Event has settled, so a watcher that needs an answer takes the
-    // pending slot.
     if (reacted.pending) {
       state.pendingEffect = mechanicPendingEffect(
         {
@@ -601,48 +436,23 @@ export function applyOfferedAction(
         reacted.pending,
         [],
       );
-      // The watcher's controller answers it, not whoever activated the Event:
-      // a defender's [Counter] Event is what OP15-119 Monkey.D.Luffy and
-      // OP06-048 Zeff watch from the attacker's side, and without the hand-over
-      // the defender chose the attacker's optional reveal or mill.
       handOverPendingEffect(state);
     }
   }
-  // Before `settleEffectDamage`, so a second point of [Double Attack] damage
-  // gets its own Trigger window opened by that step in the same transition.
+  // Run before settleEffectDamage so Double Attack's second damage gets its own Trigger window in the same transition.
   settleDoubleAttackDamage(state, events);
   settleEffectDamage(state, events);
   endBattleIfTargetLeftField(state);
   clearBattleScopedPower(state);
-  // An `[On Play]` the mechanic DSL could not run inline, plus whatever was
-  // queued behind it. Here rather than at each dispatch site because this is
-  // the only point that is both past every one of them and in charge of the
-  // pending slot; see `drainPendingContinuations`.
   releaseDamageReactions(state);
   const pendingBeforeDrain = state.pendingEffect;
   events.push(...drainPendingContinuations(state, db));
-  // A clause drained here belongs to whoever owns the card, which is not
-  // necessarily whoever owns the turn: ST21-015 Zoro's [On K.O.] fires on the
-  // opponent's turn and can put ST31-001 Sanji on the field, and Sanji's own
-  // "play up to 1" is then a choice out of Zoro's controller's hand. Every
-  // other site that raises a pending effect hands it over before the action
-  // ends; the parked ones take the slot after that, and after the resolution
-  // that restored the interrupted turn -- so without this the prompt is
-  // offered to the turn player, who answers it out of the other hand.
-  //
-  // Only a pending the drain itself raised. One that was already there was
-  // handed over at its own site, and stamping a second `pendingEffectResume`
-  // over it would send the turn back to whoever held it then.
+  // Only hand over a pending effect raised by the drain itself; re-handing over an existing one overwrites pendingEffectResume.
   if (state.pendingEffect && state.pendingEffect !== pendingBeforeDrain) {
     handOverPendingEffect(state);
   }
   offerDonReturnChoice(state);
-  // Last, so a start-of-turn program's every loose end -- the return choice
-  // just offered, a Trigger its damage opened, a reaction drained above -- is
-  // answered before the turn it was run ahead of goes on.
   resumeStartOfTurn(state, events);
-  // Last, so the Life cards every step above moved -- a Trigger's damage
-  // settled after the handler, say -- are all counted.
   noteLifeDrawn(state, events);
   state.revision += 1;
   state.eventSequence += events.length;
@@ -651,14 +461,6 @@ export function applyOfferedAction(
   return { state, events };
 }
 
-/**
- * Turn-scoped keyword grants still in force on a Character, for the observation.
- *
- * Printed keywords are deliberately left out: they are on the card, and a
- * viewer can read them. These are the ones that exist nowhere but board state,
- * which is why a Character with granted [Rush] otherwise reads as an ordinary
- * body that inexplicably attacked the turn it landed.
- */
 function grantedKeywords(
   state: GameState,
   card: BoardCard,
@@ -676,13 +478,6 @@ function grantedKeywords(
     .map(([keyword, until]) => ({ keyword, expiresAtTurn: until! }));
 }
 
-/**
- * The whole keyword vocabulary, in the order the observation reports it.
- *
- * Written as the keys of an exhaustive record rather than as a plain array, so a
- * seventh keyword added to `CardKeyword` is a type error here instead of
- * silently going unreported to every consumer.
- */
 const ALL_KEYWORDS = Object.keys({
   Blocker: null,
   Rush: null,
@@ -692,25 +487,6 @@ const ALL_KEYWORDS = Object.keys({
   Banish: null,
 } satisfies Record<CardKeyword, null>) as readonly CardKeyword[];
 
-/**
- * Every keyword in force on one card right now, whatever its source.
- *
- * `grantedKeywords` above reports only the turn-scoped grants, on the stated
- * grounds that a printed keyword can be read off the card. That reasoning has a
- * hole an aura falls straight through: OP16-003 Edward.Newgate gives *its
- * controller's Leader* [Double Attack], and OP15-071 Holly gives every [Ohm]
- * card the same, so the keyword is printed on a card that is not the one
- * carrying it and no amount of reading the target reveals it. The trace that
- * prompted this had an Ace Leader swinging for 2 Life while the observation
- * showed the +2000 from that very clause and said nothing about the keyword.
- *
- * So this reads the engine's own answer -- `hasKeyword`, the query legality and
- * `resolveBattle` use -- rather than any one of the several places a keyword can
- * come from. Printed, conditional (`[DON!! x1]`), turn-scoped and aura-granted
- * all arrive through the same door, which is the only version of this that a
- * future set cannot quietly break. Keywords are public knowledge, so this is on
- * both seats' cards.
- */
 function effectiveKeywords(
   state: GameState,
   playerId: PlayerId,
@@ -727,28 +503,16 @@ function visibleBoard(
   playerId: PlayerId,
   includeAttachedDon: boolean,
   db: CardDatabase,
-  // Own side only: a dormant ability's reason can name cards in hand, so the
-  // opponent's copy of this block would be answering a question about theirs.
+  // Pass true for own side only: dormant ability reasons can name cards in hand (hidden information).
   reportDormant: boolean,
 ) {
   return state.players[playerId].board.map((instance) => {
     const definition = db.require(instance.cardNumber);
-    // A Character normally can't attack the turn it's played -- the same
-    // restriction `canAttack` enforces below -- but that base rule left no
-    // trace in the observation: a policy had to notice `playedTurn === turn`
-    // and separately recall from cardFacts that the card lacks Rush, instead
-    // of reading one field. Kept separate from `cannotAttackUntilTurn`, which
-    // the web UI already treats as "an effect is holding this down" -- this
-    // is the ordinary, no-effect-involved case.
     const summoningSick =
       (instance.playedTurn ?? 0) >= state.turn &&
       !hasRush(state, playerId, instance, db) &&
       !hasRushCharacter(state, playerId, instance, db);
     const grants = grantedKeywords(state, instance);
-    // A live "base power becomes N" override stands in for printed power, and
-    // the static layer is conditioned on it -- `boardCardPower` reads the same
-    // order. Passing the printed figure here left a power-gated aura measured
-    // against a base the engine had already replaced.
     const storedBase = storedBasePower(instance.basePowerOverrides, state.turn);
     const basePower = storedBase ?? definition.power ?? 0;
     return {
@@ -760,9 +524,6 @@ function visibleBoard(
       power: definition.power ?? 0,
       rested: instance.rested,
       blocker: canBlock(state, playerId, instance, db),
-      // The engine's own answer, rather than the three fields below and a
-      // recollection of the base rules. Every stand-in written from them has
-      // stopped short of some bar -- see `couldAttack` in the protocol.
       couldAttack: couldAttackThisTurn(
         state,
         playerId,
@@ -801,10 +562,6 @@ function visibleBoard(
         instance.instanceId,
         db,
       ),
-      // What the card's own text can switch on, met or not. `keywords: none`
-      // on a Character whose [Rush] is one DON!! placement away is true and
-      // useless, and the summoning-sick line above says the same thing more
-      // firmly.
       ...(conditionalSelfKeywords(instance.cardNumber).length
         ? { conditionalKeywords: conditionalSelfKeywords(instance.cardNumber) }
         : {}),
@@ -822,8 +579,6 @@ function visibleBoard(
         includeAttachedDon,
         db,
       ),
-      // See the Leader's field of the same name: present only when it differs
-      // from the printed power the rest of the block is deltas off.
       ...(basePower === (definition.power ?? 0) ? {} : { basePower }),
       powerModifiers: (instance.powerModifiers ?? [])
         .filter((modifier) => modifier.expiresAtTurn >= state.turn)
@@ -866,15 +621,6 @@ function visibleStage(
   };
 }
 
-/**
- * The live half of `PlayerState.installedReplacements`, as the observation
- * carries it.
- *
- * Filtered by expiry here rather than cleaned up when the turn ends, the same
- * way every other turn-scoped flag on the state is read: a booking whose window
- * has closed is simply not returned. Absent when there is none, so an
- * observation of a game that never plays EB02-030 is unchanged.
- */
 function installedReplacementsView(
   state: GameState,
   player: GameState["players"][PlayerId],
@@ -910,9 +656,6 @@ function visibleLeader(
     name: definition.name,
     power: definition.power ?? 0,
     rested: player.leaderRested,
-    // A Leader's `!rested` is the reading that looks complete and is not: the
-    // two first turns of the game bar every battle, and three more bars are
-    // printed on the Leader or held over it. See `couldAttack` in the protocol.
     couldAttack: couldAttackThisTurn(
       state,
       playerId,
@@ -930,9 +673,6 @@ function visibleLeader(
       includeAttachedDon,
       db,
     ),
-    // Only when it actually replaces the printed figure: every other consumer
-    // of this block reads deltas off a base, and without this one the base they
-    // start from is the wrong number by the whole "becomes N".
     ...(printed === (definition.power ?? 0) ? {} : { basePower: printed }),
     leaderReactionSpent: leaderReactionSpent(state, playerId),
     powerModifiers: structuredClone(
@@ -955,8 +695,6 @@ function visibleLeader(
       sourceCardNumber: cardNumber,
       amount,
     })),
-    // A Leader has no BoardCard, so its turn-scoped grants live on the
-    // player -- see `leaderUnblockableUntilTurn`.
     ...(leaderGrants.length ? { grantedKeywords: leaderGrants } : {}),
     ...((player.leaderAttacksActiveUntilTurn ?? -1) >= state.turn
       ? { attacksActiveUntilTurn: player.leaderAttacksActiveUntilTurn }
@@ -989,14 +727,6 @@ function visibleLeader(
   };
 }
 
-/**
- * Card numbers the viewer may legitimately identify in the current state.
- *
- * Deliberately built from the observation's own visible surfaces rather than
- * from the deck manifests: a policy learns what a card *is* only once it can
- * see it, so the facts dictionary can never answer "what is still in the
- * opponent's deck".
- */
 function visibleCardNumbers(
   state: GameState,
   viewer: PlayerId,
@@ -1011,7 +741,6 @@ function visibleCardNumbers(
     if (player.stage) numbers.add(player.stage.cardNumber);
     for (const card of player.life)
       if (card.faceUp) numbers.add(card.cardNumber);
-    // Own hand only; the opponent's hand stays a count.
     if (playerId === viewer)
       for (const card of player.hand) numbers.add(card.cardNumber);
   }
@@ -1020,9 +749,6 @@ function visibleCardNumbers(
     state.players[viewer].knownOpponentDeckTop,
   ];
   for (const known of knowledge) if (known) numbers.add(known.cardNumber);
-  // The Life card a Trigger window is offering, for the player deciding about
-  // it. Not for the attacker: until it is activated they are not entitled to
-  // its identity, and an entry in `cardFacts` is that identity.
   if (
     state.pendingTrigger &&
     (state.pendingTrigger.playerId === viewer ||
@@ -1030,8 +756,6 @@ function visibleCardNumbers(
   ) {
     numbers.add(state.pendingTrigger.card.cardNumber);
   }
-  // Anything an offered action names is by definition something the viewer is
-  // being asked to decide about, e.g. a card revealed by a search.
   for (const action of actions) {
     if (action.type === "resolve-effect") {
       numbers.add(action.sourceCardNumber);
@@ -1049,21 +773,13 @@ export function observe(
   state: GameState,
   viewer: PlayerId,
   db: CardDatabase = defaultCardDatabase,
-  /**
-   * `getLegalActions(state, viewer, db)`, when the caller has already derived
-   * it. `GameService` derives a state's legal actions once and hands the same
-   * list to the observation that offers them and to the `act` that consumes
-   * one; without this the list was built twice per transition.
-   */
   legalActions: LegalAction[] = getLegalActions(state, viewer, db),
 ): GameObservation {
   const self = state.players[viewer];
   const opponent = state.players[opponentOf(viewer)];
   const turnPlayer = state.turnPlayerId;
   let stateHash: string | undefined;
-  // The whole stack, top-first, with identities on the face-up cards only. A
-  // face-down Life card is hidden from its owner too, so both sides project the
-  // same way.
+  // Face-down Life cards are hidden from their owner too; never reveal them by viewer.
   const visibleLife = (player: PlayerState): LifeCardObservation[] =>
     player.life.map((instance) =>
       instance.faceUp
@@ -1097,11 +813,6 @@ export function observe(
           cardNumber: instance.cardNumber,
           name: card.name,
           cost: printedCost,
-          // The price `mainActions` and `applyPlayCard` will charge, read
-          // through the same function they read -- never re-derived here, or
-          // the observation would be a second opinion on what a card costs.
-          // `spend: false`: this is a look, and a discount is consumed by
-          // playing the card, not by watching it.
           currentCost: playCostFromHand(
             state,
             viewer,
@@ -1111,10 +822,6 @@ export function observe(
             db,
           ),
           counter: card.counter ?? 0,
-          // Read through the same helper `counterActions` reads, for the
-          // reason `currentCost` above is read through `playCostFromHand`: a
-          // second opinion here is a policy defending on arithmetic the
-          // engine disagrees with.
           currentCounter:
             (card.counter ?? 0) +
             handCounterPower(state, viewer, instance.cardNumber, db),
@@ -1195,14 +902,7 @@ export function observe(
     activeBattle: state.activeAttack
       ? ((): GameObservation["activeBattle"] => {
           const attack = state.activeAttack;
-          // The target can already be gone here even though `activeAttack`
-          // hasn't been cleared yet: `endBattleIfTargetLeftField` defers
-          // ending the battle while a pending effect owns the phase (e.g.
-          // OP17-033 Lucky Roux trashing itself as its own reactive-ability
-          // cost, mid-battle, then immediately offering a follow-up choice),
-          // and `observe` runs before that deferred cleanup gets a chance to
-          // run. Reporting 0 rather than calling `currentPower` avoids a
-          // MISSING_CARD throw for a battle that is about to end anyway.
+          // activeAttack can outlive a removed target while a mid-battle pending effect holds cleanup; guard to avoid MISSING_CARD.
           const targetIsLeader =
             attack.targetInstanceId ===
             leaderInstanceId(attack.defenderPlayerId);
@@ -1231,17 +931,6 @@ export function observe(
               offense,
               targetPower + attack.counterPower,
             ),
-            // Life this hit takes if it lands: 2 for a [Double Attack]
-            // attacker, 1 otherwise, 0 against a Character -- and never more
-            // than the defender actually holds. The cap is the rule, not
-            // presentation: each point of [Double Attack] damage checks a Life
-            // card, so against a defender on 1 Life the hit takes one card and
-            // the second point does nothing (see `settleDoubleAttackDamage`).
-            //
-            // Stated because the defender's whole decision turns on it, and
-            // every consumer that assumed one Life per hit -- `turnBrief`,
-            // `tactics`, the prompt's Lethal section, and the Counter and Block
-            // gates in `generic-policy.ts` -- read this number instead.
             lifeCost: targetIsLeader
               ? Math.min(
                   hasKeyword(
@@ -1259,8 +948,6 @@ export function observe(
           };
         })()
       : null,
-    // Which Life card is being offered is the owner's information until they
-    // activate it, the same secret the private `card-revealed` above keeps.
     pendingTriggerCardNumber:
       state.pendingTrigger &&
       (state.pendingTrigger.playerId === viewer ||
@@ -1273,14 +960,6 @@ export function observe(
         .map((cardNumber) => [cardNumber, db.facts(cardNumber)]),
     ),
     legalActions,
-    // A private look must not leak through the event log to the player whose
-    // deck was looked at, so filter rather than exposing the raw stream.
-    //
-    // A private *gain* is different: when a face-down Life card goes to its
-    // owner's hand, both players are entitled to know the step happened -- it is
-    // why the Life total dropped -- and only the owner is entitled to the card's
-    // name. Those are redacted rather than dropped, so the opponent still sees
-    // "a card moved from Life to hand" with no name on it.
     publicEvents: state.events
       .filter(
         (event) =>
@@ -1295,35 +974,12 @@ export function observe(
           ? { ...event, cardInstanceId: null, cardNumber: null }
           : event,
       ),
-    // Hashed on first read: serializing and hashing the whole position is
-    // the most expensive step of an observation, and most readers -- every
-    // rules agent, and a simulation that only wants the result -- never look
-    // at it. A replay check or a seat that sends it still gets it, from the
-    // same position: the service never mutates a state it has handed out.
     get stateHash(): string {
       return (stateHash ??= hashState(hashedPosition(state)));
     },
   };
 }
 
-/**
- * What `stateHash` covers: the position, not the history that reached it.
- *
- * The hash used to cover the whole state, event log included, which made
- * hashing both the most expensive step of an observation and one that grew
- * with every action taken -- the log only ever gets longer. What the hash is
- * *for* is unchanged: confirming that a replay reproduced the recorded game.
- * Two states that agree on every zone, `revision`, `eventSequence` and
- * `rngState` were reached by the same actions under the same rules, so a
- * divergence shows up here just as it did before -- and `publicEvents` travels
- * beside the hash in the same observation, so a caller that wants to compare
- * the narration still can.
- *
- * Changing what is hashed changes every hash: `pnpm fixtures:record` re-records
- * the replay fixtures, and traces recorded by an older build report as
- * incompatible rather than silently mismatching, which is what
- * `provenance.ts` is for.
- */
 function hashedPosition(state: GameState): Partial<GameState> {
   const position: Partial<GameState> = { ...state };
   delete position.events;

@@ -1,24 +1,9 @@
-/**
- * The "when X happens" clauses EB-05 prints with no timing marker: each is a
- * reaction rule `card-mechanics.ts` dispatches off the signal stream. A clause
- * with a marker is a program in this set's other modules.
- */
 import type { ReactionRule } from "../reaction-rules.js";
 import { deckTopToLife } from "./eb05-shared.js";
 
 export const eb05ReactionRules: readonly ReactionRule[] = [
-  // -- Red and Green: EB05-001 to EB05-020, and EB05-061 --
   {
-    // EB05-010 Nico Robin (Leader). Printed text: `pnpm card:text EB05-010`.
-    //
-    // Either turn, any cause of K.O. -- the clause names neither -- for one of
-    // its controller's own <Wisdom> Characters that does not print [Blocker].
-    // Printed, because Bandai's EB05-010#1 rules that a [Blocker] whose
-    // ability has been negated still counts as having it. A "when ..."
-    // clause, not one that "can be activated", so it is mandatory and spends
-    // its `[Once Per Turn]` use on the first such K.O. (Bandai's ST10-014#2);
-    // "up to 1" is a choice inside it, so banking nothing still spends the
-    // use. The banked card goes on face-down.
+    // Printed [Blocker] check holds even if negated (EB05-010#1); mandatory reaction spends Once Per Turn even if choosing 0 (ST10-014#2).
     cardNumber: "EB05-010",
     controller: "leader",
     signal: {
@@ -34,6 +19,4 @@ export const eb05ReactionRules: readonly ReactionRule[] = [
     oncePerTurn: true,
     program: { effect: deckTopToLife("eb05-010-life") },
   },
-  // -- Blue and Purple: EB05-021 to EB05-040 --
-  // -- Black and Yellow: EB05-041 to EB05-060 --
 ];

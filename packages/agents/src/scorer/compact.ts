@@ -1,21 +1,3 @@
-/**
- * One decision as fixed-width numbers rather than text: the input of the small
- * scorer (`compact-model.ts` here, `ml/sys1/compact.py` in
- * training). Training and play share this file, so the model reads in the app
- * exactly what it was trained on.
- *
- * The text scorer reads ~220 BPE tokens a decision through a 17M encoder, and
- * that cost per decision is what caps how many games training can afford. Here
- * a decision is one global token, one token per visible card, and one token
- * per offered option -- about 40 tokens of a few dozen numbers each -- built
- * from `observe()` alone, so hidden information stays withheld by the engine.
- *
- * Every row of `cards` is [card row, zone, ...CARD_NUMBERS]; every row of
- * `options` is [type, kind, ptr1, ptr2, card row, ...OPTION_NUMBERS], where a
- * pointer is the index of a card token (-1 when none) and the card row names a
- * card the option shows that has no token (a searched card, a Trigger's
- * source). Card rows index `cards.json` sorted by number, as `data.py` does.
- */
 import { cardRegistry } from "@one-piece-sim/cards";
 import { deckManifests } from "@one-piece-sim/decks";
 import {
@@ -29,9 +11,7 @@ import {
 import { LEADER_PRIORS } from "./leader-priors.js";
 import { historyFacts, turnStart } from "./render.js";
 
-// The experiment arms are chosen by the training bridge's environment. The
-// scorer also runs in the browser's AI worker, where there is no `process`:
-// reading it bare there throws on load and leaves the seat silent.
+// Browser AI worker has no global process; guard process.env read to avoid throwing on module load.
 const requestedFeatures =
   (typeof process === "undefined"
     ? undefined
@@ -42,14 +22,9 @@ export const COMPACT_FEATURES = {
   nextDon: featureSelected("next-don"),
   lifeOrder: featureSelected("life-order"),
   replacements: featureSelected("replacements"),
-  // A control, not an arm: version 9's own inputs held at 0, so a checkpoint
-  // widened from version 8 stays exactly the version-8 model and its zero
-  // columns get no gradient. Never part of "all".
+  // Control flag only (zeroes v9 inputs for v8-widened checkpoints); never include in "all".
   v8Inputs: requestedFeatures.split(",").includes("v8-inputs"),
 } as const;
-/** Version 9. The experiment arms above stay off unless selected, and append
-    their columns after version 9's, so they no longer have a version of their
-    own: a checkpoint records the widths it was trained on. */
 export const COMPACT_VERSION = 9;
 
 export const ZONES = [
@@ -69,9 +44,7 @@ export const ZONES = [
   "op-played",
   "op-used",
   "op-hand-known",
-  // Version 2. Every token in these zones comes after every version-1 token,
-  // so a decision with them dropped is the version-1 decision, pointers and
-  // all: a version-1 model reads a version-2 decision unchanged.
+  // Append-only after v1 zones: tokens here must follow v1 tokens so dropping them preserves v1 card pointer indices.
   "my-unseen",
   "op-unseen",
   "op-attacker",
@@ -80,7 +53,6 @@ export const ZONES = [
   "op-activated",
   "op-don-target",
   "op-blocker",
-  // Version 3: what I have done so far this turn, on my own turn only.
   "my-played",
   "my-activated",
   "my-attacker",
@@ -90,9 +62,7 @@ export const ZONES = [
     : []),
 ];
 
-/** The zones a version-1 model was trained on: the first 16. */
 export const V1_ZONES = 16;
-/** The zones a version-2 model was trained on: the first 24. */
 export const V2_ZONES = 24;
 
 const KEYWORDS = [
@@ -130,11 +100,8 @@ export const KINDS = [
   "don-return",
   "order",
   "other",
-  // Version 8: a face-down card picked by position (a random hand discard).
-  // Older models read it as "other" (`CompactModel`'s `#known`).
   "face-down",
 ];
-/** The option kinds a model before version 8 was trained on: the first 12. */
 export const V7_KINDS = 12;
 export const KIND_MODE = KINDS.indexOf("mode");
 export const KIND_OTHER = KINDS.indexOf("other");
@@ -150,90 +117,40 @@ const CARD_ZONES = [
   "don",
 ];
 
-/** The card numbers a version-1 to -4 model was trained on: the first 20.
-    Version 5 appends the keywords a card's own text can switch on
-    (`CARD_CONDITIONAL_COLUMN`) and a hand card's Counter change
-    (`CARD_COUNTER_COLUMN`), so dropping them is the older decision. Version 5
-    also fills a Stage's rested (column 3) and dormant (column 9) flags, which
-    every earlier version left 0; an older model reads them as 0 again
-    (`CompactModel`'s `#known`). */
 export const V4_CARD_NUMBERS = 14 + KEYWORDS.length;
-/** Version 5: one column per `KEYWORDS` entry, 1 where the card prints it
-    conditionally (`conditionalKeywords`). */
 export const CARD_CONDITIONAL_COLUMN = V4_CARD_NUMBERS;
-/** Version 5: a hand card's Counter less its printed Counter, in thousands. */
 export const CARD_COUNTER_COLUMN = CARD_CONDITIONAL_COLUMN + KEYWORDS.length;
 export const V5_CARD_NUMBERS = CARD_COUNTER_COLUMN + 1;
-/** Version 6: 1 on the face-up Life token whose card number is the top card of
-    that side's Life: the next one damage takes, so a face-up [Trigger] there
-    is known to answer the next hit on that Leader. A face-down top card
-    flags nothing -- `observe` gives it no number. */
 export const CARD_LIFE_TOP_COLUMN = V5_CARD_NUMBERS;
 export const V6_CARD_NUMBERS = V5_CARD_NUMBERS + 1;
-/** Version 8: every card token's printed cost, power and Counter (thousands)
-    and its category, one flag each for leader, character, event and stage.
-    The card vector knew these only as well as it was trained to; a hand card
-    had no power figure at all. */
 export const CARD_PRINTED_COLUMN = V6_CARD_NUMBERS;
 const CATEGORIES = ["leader", "character", "event", "stage"];
-/** Version 8: turns left on a board card's rest lock and refresh lock (an
-    effect that keeps it from being rested, or from standing up in its
-    owner's next Refresh Phase), capped at 4. */
 export const CARD_REST_LOCK_COLUMN =
   CARD_PRINTED_COLUMN + 3 + CATEGORIES.length;
 export const CARD_REFRESH_LOCK_COLUMN = CARD_REST_LOCK_COLUMN + 1;
 export const V8_CARD_NUMBERS = CARD_REFRESH_LOCK_COLUMN + 1;
-/** Version 9: 1 when the card's printed rules include an `[On K.O.]` clause. */
 export const CARD_ON_KO_COLUMN = V8_CARD_NUMBERS;
 const V9_CARD_NUMBERS = CARD_ON_KO_COLUMN + 1;
-/** Columns of a board token that version 8 fills on every Character and that
-    earlier versions filled only on a summoning-sick one: the attack lock,
-    effects negated and the cost change. `inPlay` read them only when the
-    observation carried a `summoningSick` key, which `observe` writes only
-    when it is true. */
 export const BOARD_FIELD_COLUMNS: readonly number[] = [5, 6, 7];
 export const SICK_COLUMN = 4;
 
-/** Experiment arms: each env-selected input is appended after the version-9
-    row, and off by default. Older packs drop these columns. */
 export const CARD_LIFE_ORDER_COLUMN = V9_CARD_NUMBERS;
 export const CARD_NUMBERS =
   V9_CARD_NUMBERS + Number(COMPACT_FEATURES.lifeOrder);
-/** The card number columns a Stage fills from version 5: rested, dormant. */
 export const STAGE_COLUMNS: readonly number[] = [3, 9];
-/** The option number that is a card row (a searched card's), not a quantity. */
 export const OPTION_ROW_COLUMN = 22;
-/** Zones a model sums into one token each instead of reading a token a card:
-    my-unseen and op-unseen. */
 export const POOLED_ZONES: readonly number[] = [16, 17];
-/** The option numbers a version-1 to -3 model was trained on: the first 28.
-    Version 4 appends what an optional costs, by amount, and what it buys
-    (`OPTION_COST_COLUMN`, `OPTION_PAYOFF_COLUMN`), so dropping them is the
-    older decision. */
 export const V3_OPTION_NUMBERS = 28;
-/** Version 4: DON!! returned, hand cards trashed and DON!! rested. */
 export const OPTION_COST_COLUMN = V3_OPTION_NUMBERS;
-/** Version 4: one column per `PAYOFF_KINDS` entry, 1 where the option buys it. */
 export const OPTION_PAYOFF_COLUMN = OPTION_COST_COLUMN + 3;
-/** The option numbers a version-4 to -7 model was trained on. */
 export const V4_OPTION_NUMBERS = OPTION_PAYOFF_COLUMN + PAYOFF_KINDS.length;
-/** Version 8: a mode's name as signed hash bits, so each name the engine
-    offers has its own pattern rather than one of 32 shared buckets. The name
-    is the mode's action alone: a mode that names a card ("ko:p2-card-45")
-    points at that card's token instead (`modeParts`). */
 export const OPTION_MODE_COLUMN = V4_OPTION_NUMBERS;
 const MODE_BITS = 8;
 export const V8_OPTION_NUMBERS = OPTION_MODE_COLUMN + MODE_BITS;
-/** Version 9: +1 on `resolve-trigger` activate/target offers, -1 on `skip` (add Life to hand). */
 export const OPTION_TRIGGER_COLUMN = V8_OPTION_NUMBERS;
 const V9_OPTION_NUMBERS = OPTION_TRIGGER_COLUMN + 1;
-/** Width of an option row after [type, kind, ptr1, ptr2, row]. */
 export const OPTION_NUMBERS = V9_OPTION_NUMBERS;
-/** The global numbers a version-1 or -2 model was trained on: the first 31.
-    Version 3 appends Leader numbers, so dropping them is the older decision. */
 export const V2_GLOBAL_NUMBERS = 26 + PHASES.length;
-/** The global numbers a version-3 or -4 model was trained on: the first 35.
-    Version 5 appends the time limit and per-side state flags. */
 export const V4_GLOBAL_NUMBERS = 30 + PHASES.length;
 export const V8_GLOBAL_NUMBERS = V4_GLOBAL_NUMBERS + 10;
 const V9_GLOBAL_NUMBERS = V8_GLOBAL_NUMBERS + 2;
@@ -242,25 +159,12 @@ export const GLOBAL_NUMBERS =
   (COMPACT_FEATURES.nextDon ? 2 : 0) +
   (COMPACT_FEATURES.replacements ? 2 : 0);
 
-/**
- * What a seat knows that the observation does not carry: its own deck list,
- * which every player holds in their hand before the game. The opponent's list
- * is never passed -- it is hidden -- and is estimated from published lists
- * by their Leader instead (`leaderPrior`).
- */
 export interface CompactContext {
   ownDeck?: Record<string, number>;
 }
 
 const priors = new Map<string, Map<string, number>>();
 
-/**
- * The expected copies of each card in a deck fronted by `leader`: the mean of
- * every list we hold for that Leader -- the catalog's, the training pool's and
- * public tournament results (`leader-priors.ts`) -- or, for a Leader that file
- * does not name, of the catalog's lists, or empty when neither has one.
- * Public knowledge -- published decklists -- so a seat may read it.
- */
 export function leaderPrior(leader: string): Map<string, number> {
   let prior = priors.get(leader);
   if (!prior) {
@@ -306,7 +210,6 @@ function lockRemaining(until: number | undefined, turn: number): number {
   return Math.min(4, Math.max(0, (until ?? turn - 1) - turn + 1));
 }
 
-/** [power, don, modifiers, rested, sick, noattack, negated, cost delta, count, dormant, attacker, target, mine, lasting], keywords, conditional keywords, counter delta, Life top, printed figures. */
 function inPlay(
   entry: BoardCard | Leader,
   instanceId: string,
@@ -314,7 +217,6 @@ function inPlay(
   battle: GameObservation["activeBattle"],
   mine: boolean,
 ): number[] {
-  // Leaders carry no instance id; every board Character does.
   const board = "instanceId" in entry ? entry : undefined;
   const lasting = entry.powerModifiers.some((m) => m.expiresAtTurn > turn);
   return [
@@ -339,14 +241,11 @@ function inPlay(
     ...KEYWORDS.map((keyword) =>
       entry.effectiveKeywords.includes(keyword as never) ? 1 : 0,
     ),
-    // Version 5: what the card's own text can switch on, whether or not it
-    // holds now -- a [Blocker] the opponent's DON!! may still buy.
     ...KEYWORDS.map((keyword) =>
       entry.conditionalKeywords?.includes(keyword as never) ? 1 : 0,
     ),
     0,
     0,
-    // Version 8's printed figures, filled for every token by `compactDecision`.
     ...new Array<number>(CARD_REST_LOCK_COLUMN - CARD_PRINTED_COLUMN).fill(0),
     lockRemaining(board?.cannotRestUntilTurn, turn),
     lockRemaining(board?.cannotRefreshUntilTurn, turn),
@@ -355,11 +254,6 @@ function inPlay(
   ];
 }
 
-/**
- * A Stage: `plain`, plus (version 5) its rested and dormant flags in the
- * columns `inPlay` gives them. A Stage such as ST31-005 Thousand Sunny is
- * activated by resting it, so rested is "already used this turn".
- */
 function stageRow(stage: NonNullable<Side["stage"]>, mine: boolean): number[] {
   const row = plain(1, mine);
   row[STAGE_COLUMNS[0]!] = stage.rested ? 1 : 0;
@@ -387,13 +281,6 @@ function resources(side: Side, hand: number): number[] {
   ];
 }
 
-/**
- * Version 5: [DON!! held through the next Refresh, extra turns owed, On Play
- * negated] of a side. The hold (OP10-033 Nami) is the one term of next turn's
- * DON!! the rest of the row cannot give; an owed extra turn (OP05-119) means
- * the side moves twice; a negated [On Play] (OP09-081's text or its
- * activation) makes every On Play body a vanilla one.
- */
 function sideFlags(side: Side): number[] {
   return [
     side.donHeldFromRefresh ?? 0,
@@ -402,12 +289,6 @@ function sideFlags(side: Side): number[] {
   ];
 }
 
-/**
- * Version 5: [timed, time called, turns left after the call / 3, turns until
- * time is called / 10]. A timed game ends on a fixed turn and is decided by
- * Life, then deck, then Characters -- each already in the row -- so how near
- * that turn is changes what a turn is worth. All 0 in an untimed game.
- */
 function timeLimit(observation: GameObservation): number[] {
   const limit = observation.timeLimit;
   if (!limit) return [0, 0, 0, 0];
@@ -419,7 +300,6 @@ function timeLimit(observation: GameObservation): number[] {
   ];
 }
 
-/** [base power, once-per-turn reaction spent] of a Leader. */
 function leaderSpent(leader: Leader): number[] {
   return [
     k(leader.basePower ?? leader.power),
@@ -427,7 +307,6 @@ function leaderSpent(leader: Leader): number[] {
   ];
 }
 
-/** A small stable hash for strings with an open vocabulary (an effect's mode). */
 function bucket(text: string, size: number): number {
   let hash = 7;
   for (let index = 0; index < text.length; index += 1)
@@ -435,8 +314,6 @@ function bucket(text: string, size: number): number {
   return hash % size;
 }
 
-/** `MODE_BITS` signed bits of a second hash of `text`, independent of
-    `bucket`'s, so two names that share a bucket still differ here. */
 function modeBits(text: string): number[] {
   let hash = 2166136261;
   for (let index = 0; index < text.length; index += 1)
@@ -446,8 +323,6 @@ function modeBits(text: string): number[] {
   );
 }
 
-/** A mode id split into its action and the card instance it names, if any:
-    the engine writes a per-card branch as "<action>:<instanceId>". */
 export function modeParts(mode: string): {
   action: string;
   instanceId?: string;
@@ -459,8 +334,6 @@ export function modeParts(mode: string): {
 }
 
 const printedCache = new Map<string, number[]>();
-/** Version 8's printed figures for a card number; zeros for one the card
-    pool does not hold. */
 function printed(number: string): number[] {
   let row = printedCache.get(number);
   if (!row) {
@@ -482,7 +355,6 @@ function printed(number: string): number[] {
 }
 
 const onKoCache = new Map<string, number>();
-/** Version 9's `[On K.O.]` clause flag for a card number. */
 function hasOnKo(number: string): number {
   let flag = onKoCache.get(number);
   if (flag === undefined) {
@@ -494,12 +366,6 @@ function hasOnKo(number: string): number {
   return flag;
 }
 
-/**
- * The cards each deck still holds that the viewer cannot see: their own list
- * less every copy in view, and the opponent's expected list less every copy
- * in view. A count, or for the opponent an expected count, of what is left in
- * deck and face-down Life -- what a draw or a Trigger can still be.
- */
 function unseen(
   observation: GameObservation,
   context: CompactContext,
@@ -550,28 +416,11 @@ function unseen(
     ],
     "op-unseen",
     false,
-    // An expected count: below a quarter of a copy is noise from averaging
-    // lists that differ.
     0.25,
   );
   return out;
 }
 
-/**
- * What happened since the opponent's last turn began that the board no
- * longer shows, keyed "zone|card number": who attacked (count, the highest
- * power, attacks on my Leader), which of my Characters were K.O.'d or
- * otherwise removed, which of their abilities fired, where their DON!! went,
- * and which of their Blockers blocked.
- *
- * On my own turn, also what I have done in it: the cards I played, the
- * abilities of mine that fired or were activated, my attackers, and the DON!!
- * I returned, by the card that returned them. The observation states a
- * once-per-turn as spent only for a Leader's reaction; a Character's -- an
- * OP06-076 Kamazo that already answered this turn's DON!! return -- is in
- * `my-activated` or nowhere. An ability that fired with nothing to do still
- * counts, because firing is what spends it.
- */
 function lastTurn(
   observation: GameObservation,
 ): Map<string, { count: number; power: number; atLeader: number }> {
@@ -720,7 +569,7 @@ export function compactDecision(
     cards.push([row(number), ZONES.indexOf(zone), ...numbers]);
   };
   const turn = observation.turn;
-  // Leaders carry no instance id in the observation; the engine names them so.
+  // Leaders have no instanceId in GameObservation; options reference them as "${viewer}-leader".
   const myLeader = `${observation.viewer}-leader`;
   const opLeader = `${observation.viewer === "p1" ? "p2" : "p1"}-leader`;
   add(
@@ -731,8 +580,6 @@ export function compactDecision(
   );
   for (const entry of self.hand) {
     const numbers = plain(1, true, entry.currentCost - entry.cost);
-    // Three cards grant Counter to cards still in hand (OP16-118, OP17-063,
-    // OP17-118); the card vector knows only the printed figure.
     numbers[CARD_COUNTER_COLUMN] = k(entry.currentCounter - entry.counter);
     add(entry.instanceId, entry.cardNumber, "my-hand", numbers);
   }
@@ -783,9 +630,7 @@ export function compactDecision(
   };
   counted(self.trash, "my-trash", true);
   counted(opponent.trash, "op-trash", false);
-  // Life arrives top first (`observe`), so a face-up top card's number is the
-  // first life-up token of its side; the flag goes on that token rather than a
-  // token of its own, so the tokens and their order are version 5's.
+  // observe() orders Life top-first, so side.life[0] maps to cards[first]; mutating it preserves v5 token order.
   const lifeUp = (side: Side, zone: "my-life-up" | "op-life-up") => {
     const first = cards.length;
     counted(
@@ -874,18 +719,11 @@ export function compactDecision(
     self.board.length,
     opponent.board.length,
     history.known.length,
-    // Version 3. What this turn has already spent, which nothing above
-    // carries: a "becomes N" base power in force (ST26-005 sets 7000 until the
-    // opponent's next End Phase, so a second payment this turn buys nothing),
-    // and whether the Leader's once-per-turn reaction has paid out (OP09-061's
-    // DON!! refund makes the turn's first two-DON!! return cheap and every
-    // later one full price).
     ...leaderSpent(self.leader),
     ...leaderSpent(opponent.leader),
     ...timeLimit(observation),
     ...sideFlags(self),
     ...sideFlags(opponent),
-    // Version 9: nonlinear low-deck cliff indicators for deckout awareness.
     COMPACT_FEATURES.v8Inputs ? 0 : 1 / Math.max(1, self.deckCount),
     COMPACT_FEATURES.v8Inputs ? 0 : 1 / Math.max(1, opponent.deckCount),
     ...(COMPACT_FEATURES.nextDon
@@ -903,7 +741,6 @@ export function compactDecision(
     instanceId ? (index.get(instanceId) ?? -1) : -1;
   const options = offered.map((action) => {
     const n = new Array<number>(OPTION_NUMBERS).fill(0);
-    // No searched card: -1, so no card's projection rides on every option.
     n[OPTION_ROW_COLUMN] = -1;
     let kind = "none";
     let p1 = -1;
@@ -1017,8 +854,6 @@ export function compactDecision(
             n[21] = option.count;
             break;
           case "mode": {
-            // The action alone: a per-card id differs every game, so hashed
-            // whole it named nothing. The card it names is a pointer instead.
             const { action: name, instanceId } = modeParts(option.mode);
             p1 = ptr(instanceId);
             n[21] = 1 + bucket(name, 32);

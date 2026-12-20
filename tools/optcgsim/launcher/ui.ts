@@ -1,12 +1,3 @@
-/**
- * The launcher's window: one page, no build step, no network.
- *
- * It is a local page served by the launcher rather than a native window so the
- * same code runs on macOS and Windows, and so the whole UI is one file a
- * contributor can read. The buttons are the launcher's own HTTP API, which is
- * also what `pnpm bridge:install` calls, so nothing is reachable only through
- * the page.
- */
 export function launcherPage(): string {
   return `<!doctype html>
 <html lang="en">

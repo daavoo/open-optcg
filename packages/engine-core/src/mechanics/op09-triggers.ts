@@ -1,11 +1,3 @@
-/**
- * OP09 `[Trigger]`, `[On K.O.]` and `[End of Your Turn]` programs.
- *
- * OP09-057's Trigger re-runs its own `[Main]` and OP09-102's re-runs its own
- * `[On Play]`, so both read that program back
- * out of the other table rather than restating it -- one program, two dispatch
- * points, and no chance of the two drifting.
- */
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import {
@@ -28,18 +20,15 @@ const onPlayProgram = (cardNumber: string) =>
     ([number]) => number === cardNumber,
   )![1];
 
-/** "Draw 1 card", the Trigger five of the set's Events share. */
 const drawOne: MechanicProgramLike = {
   effect: { kind: "draw", player: "self", count: 1 },
 };
 type MechanicProgramLike = { effect: MechanicEffect };
 
-/** "Add up to 1 DON!! card from your DON!! deck and set it as active." */
 const rampOne: MechanicProgramLike = {
   effect: { kind: "add-don", player: "self", count: 1, rested: false },
 };
 
-/** "Rest up to 1 of your opponent's Characters with a cost of 4 or less." */
 const restCostFour = (bind: string): MechanicProgramLike => ({
   effect: {
     kind: "choose",
@@ -58,10 +47,6 @@ const restCostFour = (bind: string): MechanicProgramLike => ({
   },
 });
 
-/**
- * "Negate the effect of up to 1 of your opponent's Leader or Character cards
- * during this turn" -- printed on both Black Events' Triggers.
- */
 const negateOne = (bind: string): MechanicProgramLike => ({
   effect: {
     kind: "choose",
@@ -73,13 +58,6 @@ const negateOne = (bind: string): MechanicProgramLike => ({
   },
 });
 
-/**
- * "If your Leader has the {Revolutionary Army} type and you and your opponent
- * have a total of 5 or less Life cards, play this card."
- *
- * Three of the Yellow Characters print it exactly, which is what makes the
- * archetype's Life spending pay for itself off the top of the deck.
- */
 const playIfBehind = (leaderType?: string): MechanicProgramLike => ({
   effect: {
     kind: "if",
@@ -96,7 +74,6 @@ const playIfBehind = (leaderType?: string): MechanicProgramLike => ({
   },
 });
 
-/** "Play up to 1 <selector> Character card from your hand." */
 const playFromHand = (
   bind: string,
   match: { type?: string; color?: string; maxCost: number },
@@ -116,22 +93,18 @@ const playFromHand = (
   },
 });
 
-/** "Set this Character as active", the ODYSSEY end-of-turn refresh. */
 const refreshSelf: MechanicProgramLike = {
   effect: { kind: "update", binding: SOURCE_BINDING, rested: false },
 };
 
 export const op09TriggerMechanics: SetMechanics = {
   trigger: [
-    // The five plain draws.
     ["OP09-019", drawOne],
     ["OP09-020", drawOne],
     ["OP09-059", drawOne],
     ["OP09-115", drawOne],
     ["OP09-117", drawOne],
     [
-      // OP09-039: K.O.s a *rested* Character, which is the one the ODYSSEY
-      // mirror leaves lying around.
       "OP09-039",
       {
         effect: {
@@ -152,11 +125,8 @@ export const op09TriggerMechanics: SetMechanics = {
     ],
     ["OP09-040", restCostFour("op09-thunder-trigger-rest")],
     ["OP09-041", restCostFour("op09-solid-trigger-rest")],
-    // The two Events whose Trigger re-runs their own [Main].
     ["OP09-057", eventMainProgram("OP09-057")],
     [
-      // OP09-058: either side's Character, which is what "1 Character" without
-      // an owner means -- and the card goes back to *its* owner's hand.
       "OP09-058",
       {
         effect: {
@@ -187,8 +157,6 @@ export const op09TriggerMechanics: SetMechanics = {
     ["OP09-114", playIfBehind()],
     ["OP09-102", asOnPlayTrigger(onPlayProgram("OP09-102"))],
     [
-      // OP09-104 Sabo: the Trigger pays out only off a two-colour Leader, which
-      // in this set is the Robin deck and the Luffy deck.
       "OP09-104",
       {
         effect: {
@@ -199,9 +167,7 @@ export const op09TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-105 Sanji: buys a Life card back off the top of the deck, and pays
-      // two cards for it. The trash is not a cost -- it follows the Life card
-      // with "Then" -- so a hand of one trashes that one (rule 8-4-4-1).
+      // Trash is a "Then" effect, not a cost (CR 8-4-4-1): a 1-card hand still takes Life and trashes that 1 card.
       "OP09-105",
       {
         effect: {
@@ -244,7 +210,6 @@ export const op09TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-106 Nico Olvia: the Robin deck's refuel, three cards deep.
       "OP09-106",
       {
         effect: {
@@ -280,8 +245,6 @@ export const op09TriggerMechanics: SetMechanics = {
       playFromHand("op09-robin-trigger-play", { color: "Yellow", maxCost: 3 }),
     ],
     [
-      // OP09-109 Jaguar.D.Saul: a free 5000 blocker off a damaged Life card,
-      // which is the Robin Leader's own reason to run Triggers.
       "OP09-109",
       {
         effect: {
@@ -297,7 +260,6 @@ export const op09TriggerMechanics: SetMechanics = {
     ],
     ["OP09-110", { effect: { kind: "play", binding: SOURCE_BINDING } }],
     [
-      // OP09-111 Brook: hand attack off the top of a Life stack.
       "OP09-111",
       {
         effect: {
@@ -341,11 +303,6 @@ export const op09TriggerMechanics: SetMechanics = {
   ],
   onKo: [
     [
-      // OP09-052 Marco: the only `[On K.O.]` in the pool that names *how* the
-      // body died, so its entry carries `opponentEffectOnly` and a lost fight
-      // does not bring it back. `[Opponent's Turn]` is the other half of the
-      // printed gate; by the time this dispatches Marco is already in the
-      // trash, which is where `play` on the source finds it.
       "OP09-052",
       {
         opponentEffectOnly: true,
@@ -367,7 +324,6 @@ export const op09TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-015 Lucky.Roux: trades itself for a body up to 6000 printed.
       "OP09-015",
       {
         effect: {
@@ -394,7 +350,6 @@ export const op09TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-028 Sanji: a Life card buys a body back out of the trash rested.
       "OP09-028",
       lifeToHandCost({
         kind: "choose",
@@ -412,7 +367,6 @@ export const op09TriggerMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP09-043 Alvida: dies into another Cross Guild body.
       "OP09-043",
       {
         effect: {
@@ -440,7 +394,6 @@ export const op09TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-047 Kouzuki Oden: the 9-drop refills as it dies.
       "OP09-047",
       {
         effect: {
@@ -468,8 +421,6 @@ export const op09TriggerMechanics: SetMechanics = {
   ],
   onEndOfYourTurn: [
     [
-      // OP09-029 Tony Tony.Chopper: stands an ODYSSEY body back up for the
-      // opponent's turn, which is how a deck that rests its own board blocks.
       "OP09-029",
       {
         effect: {
@@ -494,8 +445,6 @@ export const op09TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-031 Donquixote Doflamingo: a Blocker that attacks and blocks in
-      // the same round.
       "OP09-031",
       {
         effect: {
@@ -506,7 +455,6 @@ export const op09TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-037 Lim: the same refresh one body deeper into the gate.
       "OP09-037",
       {
         effect: {
@@ -517,8 +465,6 @@ export const op09TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-068 Tony Tony.Chopper: Purple pays DON!! for the same trick, and
-      // buys [Blocker] with it.
       "OP09-068",
       {
         effect: donMinusOrMore(1, {

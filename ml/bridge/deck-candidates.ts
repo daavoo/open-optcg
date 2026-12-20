@@ -1,13 +1,3 @@
-/**
- * Replacement candidates for a list: cards legal under a Leader's colours that
- * other training lists run (so the model has trained with them), with cost,
- * power, Counter and keywords. With --cards, just those cards, known or not.
- *
- *   pnpm exec tsx ml/bridge/deck-candidates.ts --leader OP09-061 [--deck mon] [--cards OP05-070,EB01-039]
- *
- * No printed text here: read a candidate's effect from the local
- * printed-text pack (never commit it).
- */
 import { cardRegistry } from "../../packages/cards/src/index.js";
 import { TRAINING_DECK_IDS, trainingManifest } from "./decks.js";
 

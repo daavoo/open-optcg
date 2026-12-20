@@ -1,8 +1,3 @@
-/**
- * The opening-hand decision, which both seats take before Life is dealt.
- *
- * One of the per-phase offer generators `getLegalActions` dispatches to.
- */
 import { type GameState } from "../model.js";
 import { type LegalAction } from "@one-piece-sim/protocol";
 

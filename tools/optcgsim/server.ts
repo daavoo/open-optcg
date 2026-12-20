@@ -1,12 +1,3 @@
-/**
- * The command-line entry for the bridge (`pnpm optcgsim:bridge`).
- *
- *   pnpm optcgsim:bridge [--port 7788] [--model path] [--adapters dir]
- *                        [--record dir] [--blind p1|p2] [--offline]
- *
- * The launcher (`tools/optcgsim/launcher/`) starts the same server in-process
- * with its own window; this is the shape the README and the tests use.
- */
 import { startBridge } from "./bridge.js";
 
 function flag(name: string, fallback: string): string {

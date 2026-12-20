@@ -1,10 +1,3 @@
-/**
- * OP13 `[On Play]` programs.
- *
- * OP13 "Carrying On His Will" is a whole 120-card series -- the one set in the
- * pool with a third Secret rather than the standard two -- split by timing window
- * the way OP10-OP12 and OP14-OP17 are.
- */
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import {
@@ -22,7 +15,6 @@ import {
   payFromHand,
 } from "./shared.js";
 
-/** "Give up to N rested DON!! cards to 1 of your [X] cards." */
 const giveRestedDonToNamed = (
   name: string,
   count: number,
@@ -42,7 +34,6 @@ const giveRestedDonToNamed = (
   },
 });
 
-/** "Play up to 1 [Boa Hancock] with a cost of N or less from your hand." */
 const playHancock = (maxCost: number, bind: string): MechanicEffect => ({
   kind: "if",
   condition: { kind: "leader-has-name", player: "self", name: "Boa Hancock" },
@@ -65,16 +56,10 @@ const playHancock = (maxCost: number, bind: string): MechanicEffect => ({
 export const op13OnPlayMechanics: SetMechanics = {
   onPlay: [
     [
-      // OP13-006 Woop Slap: "[printed text omitted -- pnpm card:text OP13-006]"
-      //
-      // "Cards", so the Leader qualifies -- and behind the OP13-001 Leader it is
-      // usually the target, because a Leader that carries DON!! attacks for more
-      // every turn rather than for one.
       "OP13-006",
       { effect: giveRestedDonToNamed("Monkey.D.Luffy", 2, "op13-woop-slap") },
     ],
     [
-      // OP13-012 Nefeltari Vivi: "[printed text omitted -- pnpm card:text OP13-012]"
       "OP13-012",
       lookAndAdd(4, "op13-vivi-look", {
         anyOf: [{ type: "Alabasta" }, { type: "Straw Hat Crew" }],
@@ -82,11 +67,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP13-013 Higuma: "[printed text omitted -- pnpm card:text OP13-013]"
-      //
-      // Current power, so this only ever reaches a body something else has
-      // already shrunk -- which in Red is what OP13-020 Meteor Fist and OP13-021
-      // Gum-Gum Gatling Gun are for.
       "OP13-013",
       {
         effect: {
@@ -105,10 +85,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-023 Uta: "[printed text omitted -- pnpm card:text OP13-023]" Its `[On K.O.]` half is in `op13-triggers.ts`.
-      //
-      // The refund is real tempo and the ban is what pays for it: a cost floor,
-      // so the cheap half of the hand is still playable.
       "OP13-023",
       {
         effect: {
@@ -127,11 +103,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-024 Gordon: "[printed text omitted -- pnpm card:text OP13-024]"
-      //
-      // At the *end* of the turn, so the DON!! comes back after it has been
-      // spent -- which is what makes a 1-cost body a ramp card rather than a
-      // refund.
       "OP13-024",
       {
         effect: {
@@ -162,11 +133,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-025 Koby: "[printed text omitted -- pnpm card:text OP13-025]"
-      //
-      // A type *or* an attribute, which is unusual enough to be worth stating:
-      // the clause is written so the Green FILM deck and the Red/Green
-      // Monkey.D.Luffy deck can both play it.
       "OP13-025",
       {
         effect: {
@@ -186,19 +152,8 @@ export const op13OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP13-027", { effect: setDonActive(2) }],
     [
-      // OP13-027 Sanji: "[printed text omitted -- pnpm card:text OP13-027]" Its
-      // `[End of Your Turn]` half is in `op13-triggers.ts`.
-      "OP13-027",
-      { effect: setDonActive(2) },
-    ],
-    [
-      // OP13-028 Shanks: "[printed text omitted -- pnpm card:text OP13-028]"
-      //
-      // A 10-cost body that refunds the whole turn and then bars spending it --
-      // every category, not only Characters, which is what
-      // `cannot-play-from-hand` is for. `activate-don` with a count of ten is
-      // "all": the node takes what is there.
       "OP13-028",
       {
         effect: {
@@ -215,17 +170,8 @@ export const op13OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP13-030", { effect: setDonActive(2) }],
     [
-      // OP13-030 Tony Tony.Chopper: "[printed text omitted -- pnpm card:text OP13-030]"
-      "OP13-030",
-      { effect: setDonActive(2) },
-    ],
-    [
-      // OP13-032 Nico Robin: "[printed text omitted -- pnpm card:text OP13-032]"
-      //
-      // A Character that cannot rest can neither attack nor block, so this is
-      // removal that leaves the body -- and it lasts through the turn its
-      // controller would have used it on.
       "OP13-032",
       {
         effect: {
@@ -249,7 +195,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-034 Brook: "[printed text omitted -- pnpm card:text OP13-034]"
       "OP13-034",
       {
         effect: {
@@ -260,8 +205,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-037 Roronoa Zoro: "[printed text omitted -- pnpm card:text OP13-037]" Its
-      // `[End of Your Turn]` half is in `op13-triggers.ts`.
       "OP13-037",
       {
         effect: {
@@ -271,14 +214,8 @@ export const op13OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP13-041", { effect: { kind: "draw", player: "self", count: 2 } }],
     [
-      // OP13-041 Izo: "[On Play] Draw 2 cards." A 6-cost body that replaces
-      // itself, which is what the Blue Whitebeard deck pays six DON!! for.
-      "OP13-041",
-      { effect: { kind: "draw", player: "self", count: 2 } },
-    ],
-    [
-      // OP13-043 Otama: "[printed text omitted -- pnpm card:text OP13-043]"
       "OP13-043",
       {
         effect: {
@@ -311,22 +248,9 @@ export const op13OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP13-050", { effect: playHancock(3, "op13-sandersonia-play") }],
+    ["OP13-052", { effect: playHancock(6, "op13-marigold-play") }],
     [
-      // OP13-050 Boa Sandersonia: "[printed text omitted -- pnpm card:text OP13-050]"
-      "OP13-050",
-      { effect: playHancock(3, "op13-sandersonia-play") },
-    ],
-    [
-      // OP13-052 Boa Marigold: the same clause, six costs deep.
-      "OP13-052",
-      { effect: playHancock(6, "op13-marigold-play") },
-    ],
-    [
-      // OP13-061 Inuarashi: "[printed text omitted -- pnpm card:text OP13-061]"
-      //
-      // Both halves are behind the gate -- "Then" continues the conditional
-      // sentence -- which is what makes the Purple package's own DON!!-attaching
-      // clauses load-bearing rather than incidental.
       "OP13-061",
       {
         effect: {
@@ -355,11 +279,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-062 Crocus: "[printed text omitted -- pnpm card:text OP13-062]" Its
-      // `[When Attacking]` half is in `op13-battle.ts`.
-      //
-      // *Active*, unlike the rest of the package: this one pays on the turn it
-      // lands.
       "OP13-062",
       {
         effect: {
@@ -370,17 +289,10 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-063 Kouzuki Oden: "[printed text omitted -- pnpm card:text OP13-063]"
       "OP13-063",
       { effect: { kind: "if", condition: anyGivenDon, then: addRestedDon } },
     ],
     [
-      // OP13-064 Gol.D.Roger: "[printed text omitted -- pnpm card:text OP13-064]"
-      //
-      // Both halves outlive the turn, which is what a 10-cost body buys: the
-      // Leader defends at +2000 through the opponent's swing back, and their
-      // whole board is 2000 smaller for it. Its continuous negation aura is a
-      // static ability.
       "OP13-064",
       {
         effect: donMinus(3, {
@@ -419,10 +331,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-065 Shanks: "[printed text omitted -- pnpm card:text OP13-065]"Roger Pirates"[printed text omitted -- pnpm card:text OP13-065]"
-      //
-      // "A type including", so {Former Roger Pirates} qualifies -- which is half
-      // the package.
       "OP13-065",
       lookAndAdd(5, "op13-shanks-look", {
         typeIncluding: "Roger Pirates",
@@ -430,10 +338,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP13-066 Silvers Rayleigh: "[printed text omitted -- pnpm card:text OP13-066]"
-      //
-      // The DON!! is booked for the end of the turn, so an 8-cost [Rush] body
-      // attacks now and pays for the *next* turn -- see `add-don-at-end-of-turn`.
       "OP13-066",
       {
         effect: {
@@ -463,8 +367,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-067 Scopper Gaban: "[printed text omitted -- pnpm card:text OP13-067]"Roger
-      // Pirates"[printed text omitted -- pnpm card:text OP13-067]"
       "OP13-067",
       {
         effect: {
@@ -497,9 +399,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-068 Douglas Bullet: "[printed text omitted -- pnpm card:text OP13-068]"Roger
-      // Pirates"[printed text omitted -- pnpm card:text OP13-068]" Its
-      // own +2000 at eight DON!! is a static ability.
       "OP13-068",
       {
         effect: {
@@ -514,10 +413,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-069 Tom: "[printed text omitted -- pnpm card:text OP13-069]"
-      //
-      // The only Stage recursion in the set, and what the Black Imu deck's Stage
-      // package is played with.
       "OP13-069",
       {
         effect: donMinus(1, {
@@ -540,7 +435,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-071 Nekomamushi: "[printed text omitted -- pnpm card:text OP13-071]"
       "OP13-071",
       {
         effect: {
@@ -568,7 +462,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-072 Buggy: "[printed text omitted -- pnpm card:text OP13-072]"Roger Pirates"[printed text omitted -- pnpm card:text OP13-072]"
       "OP13-072",
       {
         effect: {
@@ -589,7 +482,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-074 Hera: "[printed text omitted -- pnpm card:text OP13-074]"
       "OP13-074",
       {
         effect: {
@@ -608,17 +500,8 @@ export const op13OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP13-083", lookAndAdd(5, "op13-saturn-look", { type: "Five Elders" })],
     [
-      // OP13-083 St. Jaygarcia Saturn: "[printed text omitted -- pnpm card:text OP13-083]" Its
-      // trash-gated removal immunity is a static ability.
-      "OP13-083",
-      lookAndAdd(5, "op13-saturn-look", { type: "Five Elders" }),
-    ],
-    [
-      // OP13-086 Saint Shalria: "[printed text omitted -- pnpm card:text OP13-086]"
-      //
-      // Two trashes, which is the point: the Black deck's own payoffs read the
-      // trash at seven cards and again at ten.
       "OP13-086",
       {
         effect: {
@@ -644,14 +527,8 @@ export const op13OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP13-087", { effect: { kind: "trash-top", player: "self", count: 1 } }],
     [
-      // OP13-087 Saint Charlos: "[Blocker] [On Play] Trash 1 card from the top of
-      // your deck."
-      "OP13-087",
-      { effect: { kind: "trash-top", player: "self", count: 1 } },
-    ],
-    [
-      // OP13-091 St. Marcus Mars: "[printed text omitted -- pnpm card:text OP13-091]"
       "OP13-091",
       {
         effect: {
@@ -678,10 +555,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-092 Saint Mjosgard: "[printed text omitted -- pnpm card:text OP13-092]"
-      //
-      // A Stage played by an effect, which is the second such clause in the pool
-      // after OP12-080 Baratie's own Trigger.
       "OP13-092",
       {
         effect: {
@@ -712,7 +585,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-093 Morgans: "[printed text omitted -- pnpm card:text OP13-093]"
       "OP13-093",
       {
         effect: {
@@ -736,7 +608,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-094 York: "[printed text omitted -- pnpm card:text OP13-094]"
       "OP13-094",
       {
         effect: {
@@ -760,10 +631,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-095 Saint Rosward: "[printed text omitted -- pnpm card:text OP13-095]"
-      //
-      // "Only" is a universal -- see `every-character-matches` -- and it is what
-      // the Black deck pays for playing nothing off-type.
       "OP13-095",
       {
         effect: {
@@ -798,13 +665,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-105 Kouzuki Momonosuke: "[printed text omitted -- pnpm card:text OP13-105]"
-      //
-      // Information plus one real decision: which cards go to the bottom. The
-      // look is private (see `look-at`'s `zone`), and every card the player picks
-      // moves to the bottom of the pile in the order they pick them -- which is
-      // how "in any order" is reachable through a choice the engine can offer.
-      // Five is the Life ceiling in this format, so the look sees the whole pile.
       "OP13-105",
       {
         effect: {
@@ -838,11 +698,7 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-108 Jewelry Bonney: "[printed text omitted -- pnpm card:text OP13-108]"
-      //
-      // The opponent's Life-to-hand is the "Then" of the {Egghead} Leader
-      // condition, not a sentence of its own: Bandai's OP-13 Q&A (OP13-108#1)
-      // has no card handed over behind any other Leader.
+      // Per Bandai OP13-108 Q&A (1), opponent Life-to-hand is gated inside the {Egghead} Leader check, not unconditional.
       "OP13-108",
       {
         effect: {
@@ -868,10 +724,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-110 Stussy: "[printed text omitted -- pnpm card:text OP13-110]"
-      //
-      // `hasTrigger` is a printed fact, which is what makes the Yellow Egghead
-      // deck's Trigger-heavy build a resource rather than a coincidence.
       "OP13-110",
       {
         effect: {
@@ -899,8 +751,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-113 Lilith: "[printed text omitted -- pnpm card:text OP13-113]"
-      // Its `[Trigger]` activates the same clause.
       "OP13-113",
       lookAndAdd(4, "op13-lilith-look", {
         hasTrigger: true,
@@ -908,8 +758,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP13-114 S-Snake: "[printed text omitted -- pnpm card:text OP13-114]" The `[When Attacking]` half is the same
-      // program, in `op13-battle.ts`.
       "OP13-114",
       turnLifeFaceUp("op13-snake-cost", {
         kind: "choose",
@@ -930,7 +778,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP13-118 Monkey.D.Luffy: "[printed text omitted -- pnpm card:text OP13-118]"
       "OP13-118",
       {
         effect: {
@@ -953,13 +800,6 @@ export const op13OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-119 Portgas.D.Ace: "[printed text omitted -- pnpm card:text OP13-119]"
-      //
-      // The compensation is the *opponent's* play, off their own hand and onto
-      // their own board -- which is what `play`'s `player` field is for, and why
-      // the choice of card is theirs (`chooser`). "If you do" is what makes it a
-      // consequence rather than a gift: declining the bounce gives them nothing,
-      // and so does a bounce a replacement turned aside.
       "OP13-119",
       {
         effect: {
@@ -993,9 +833,7 @@ export const op13OnPlayMechanics: SetMechanics = {
                       binding: "op13-ace-bounce",
                       to: { player: "owner", zone: "hand" },
                     },
-                    // Only a Character that actually reached the hand earns
-                    // the play: one a replacement kept on the field returned
-                    // nothing (Bandai's OP13-119#2).
+                    // Per Bandai OP13-119 Q&A (2), the opponent's play only triggers if the bounced Character reached hand (not replaced).
                     {
                       kind: "if",
                       condition: {

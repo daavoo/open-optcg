@@ -11,7 +11,6 @@ interface Source {
   contentType: string;
 }
 
-/** One row of `manifest.json`: a source plus what the fetch of it produced. */
 interface ManifestEntry extends Source {
   resolvedUrl: string;
   fetchedAt: string;
@@ -25,17 +24,6 @@ if (!snapshot || !/^\d{4}-\d{2}-\d{2}$/.test(snapshot)) {
     "Usage: pnpm reference:fetch <YYYY-MM-DD> [--only <source id>[,<source id>...]]",
   );
 }
-/**
- * `--only` fetches the named sources into an existing snapshot and merges
- * their entries into its manifest, leaving every other entry as it was.
- *
- * A snapshot is one reading of Bandai's site, and a full refetch re-reads
- * every page: the printed text moves with Bandai's errata, so the audit's
- * `officialTextHash` stamps move with it, and a one-page addition would carry
- * a whole pool's worth of unrelated churn. Adding a source this way keeps the
- * snapshot date honest -- each manifest entry carries its own `fetchedAt` --
- * and keeps the diff to the page that was added.
- */
 const onlyFlag = process.argv.indexOf("--only");
 const only =
   onlyFlag === -1
@@ -85,10 +73,6 @@ const sources: Source[] = [
       contentType: "application/pdf",
     };
   }),
-  // Every card list page: the ST31-36 structure decks the format is built on,
-  // and the booster/extra-booster/premium/promo series carrying identities
-  // used by decks outside it. Bandai's page lists every card in the series,
-  // not just one deck's worth. The list is shared with `pnpm assets:download`.
   ...CARDLIST_SERIES.map(([slug, series]): Source => ({
     id: `bandai-cardlist-${slug}`,
     url: cardlistUrl(series),
@@ -96,13 +80,6 @@ const sources: Source[] = [
     authority: "primary",
     contentType: "text/html",
   })),
-  // Bandai's list of card numbers whose block number has been updated by
-  // ruling rather than by a printing: the Super Parallel Rare identities that
-  // stay Standard-legal regardless of their icon, and the fifteen block-1
-  // cards re-assigned to block 4 through March 2029. `reference:audit` folds
-  // it into `generated-blocks.ts` beside the icons read off the cardlist
-  // pages, because a legality read off the printed icon alone is wrong for
-  // every card on it.
   {
     id: "bandai-block-updates",
     url: `${bandai}/rules/blockicon-card/`,
@@ -181,9 +158,6 @@ for (const source of selected) {
 
 let written = manifest;
 if (only) {
-  // Merge into the manifest already on disk: replace the entries for the
-  // sources fetched this run, keep the rest in their existing order, and
-  // append anything new. A snapshot with no manifest yet has nothing to merge.
   const existing = await readFile(manifestPath, "utf8")
     .then((text) => (JSON.parse(text) as { sources: ManifestEntry[] }).sources)
     .catch(() => [] as ManifestEntry[]);

@@ -1,12 +1,5 @@
 import type { DeckStrategyDossier } from "./types.js";
 
-/**
- * ST-18 is a precon and an old one, and the dossier says so. There is no
- * tournament write-up to cite for a starter deck, and unlike OP09-061 this
- * Leader has no Bandai feature-deck page either -- so both sources below are
- * the product itself: Bandai's card list for the series, and the deck list the
- * same product ships with. Everything here is read off the fifteen cards.
- */
 export const st18Dossier: DeckStrategyDossier = {
   version: 1,
   deckId: "(Purple) Monkey.D.Luffy - Starter Deck 18",

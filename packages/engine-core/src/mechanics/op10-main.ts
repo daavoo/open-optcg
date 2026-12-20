@@ -1,10 +1,3 @@
-/**
- * OP10 `[Main]` Events and `[Activate: Main]` abilities.
- *
- * Two clause tables rather than two files, the split OP14-OP17 use: both are
- * main-phase activations the player goes looking for, and the difference is only
- * whether the source is an Event in hand or a card on the field.
- */
 import {
   SOURCE_BINDING,
   type MechanicEffect,
@@ -18,18 +11,12 @@ import {
 } from "./op10-shared.js";
 import { lookAndAdd, peekLife } from "./shared.js";
 
-/** "Up to 1 of your Leader or Character cards" -- OP10's Red/Purple buff target. */
 const ownLeaderOrCharacter = {
   player: "self",
   zone: "board",
   includeLeader: true,
 } as const;
 
-/**
- * "[printed text omitted -- pnpm card:text <card>]"
- * -- the Green removal template OP10-040 and OP10-041 share, and the second half
- * of OP10-024.
- */
 const koRestedUpToCost = (cost: number, bind: string): MechanicEffect => ({
   kind: "choose",
   selector: {
@@ -45,21 +32,11 @@ const koRestedUpToCost = (cost: number, bind: string): MechanicEffect => ({
   effect: { kind: "knock-out", binding: bind },
 });
 
-/**
- * The `[Main]` programs of the two OP10 Events whose `[Trigger]` reads "[printed text omitted -- pnpm card:text <card>]", so `op10-triggers.ts` can point at the same
- * program rather than restate it. Keyed by card number for the same reason the
- * registry is.
- */
 export const op10EventPrograms: Record<string, MechanicProgram> = {
-  // OP10-059 Fo...llow...Me...and...I...Will...Gui...de...You: "[printed text omitted -- pnpm card:text OP10-059]"
   "OP10-059": lookAndAdd(5, "op10-follow-look", {
     type: "Dressrosa",
     category: "character",
   }),
-  // OP10-060 Barrier-Barrier Pistol: "[printed text omitted -- pnpm card:text OP10-060]"
-  //
-  // Current power, so a body pumped past 6000 for the turn is out of reach --
-  // and the bottom of the deck, which no recursion answers.
   "OP10-060": {
     effect: {
       kind: "choose",
@@ -84,17 +61,7 @@ export const op10EventPrograms: Record<string, MechanicProgram> = {
 export const op10MainMechanics: SetMechanics = {
   activateMain: [
     [
-      // OP10-114 X.Drake: `pnpm card:text OP10-114`.
-      //
-      // Migrated off the hand-written activation register in
-      // `legal-actions/main/activations.ts`.
-      //
-      // The Life comparison is the program's outermost `if`, so a seat that is
-      // ahead on Life is never offered a rest that resolves to nothing --
-      // `bareGateCondition` reads exactly this shape. `canRest` is what keeps a
-      // Character the opponent has protected off the target list, and the rest
-      // is a `rest` node rather than `update` so OP10-036 Perona's refund sees
-      // it.
+      // Keep life-versus as outermost if for bareGateCondition; use rest (not update) so OP10-036 Perona's refund triggers.
       "OP10-114",
       {
         oncePerTurn: false,
@@ -104,14 +71,7 @@ export const op10MainMechanics: SetMechanics = {
             kind: "if",
             condition: { kind: "life-versus", player: "self", operator: "lte" },
             then: {
-              // No `optional` around the body, though the text reads "you
-              // may": the gate has to be the program's outermost node for
-              // `bareGateCondition` to withhold the offer, and
-              // `alreadyOptedIn` unwraps only an `optional` that *is* the whole
-              // program. Wrapping the body would ask "apply?" the instant the
-              // player clicks the activation -- a question with no new
-              // information behind it, and one the branch this replaces never
-              // asked. Clicking the activation is the yes.
+              // Omit optional ("you may") here: alreadyOptedIn only unwraps a top-level optional, so nesting one causes a redundant prompt.
               kind: "sequence",
               effects: [
                 { kind: "rest", binding: SOURCE_BINDING },
@@ -137,12 +97,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-001 Smoker (Leader): "[printed text omitted -- pnpm card:text OP10-001]"
-      //
-      // `restedDon: 1` is what keeps the once-per-turn use from being spent on a
-      // board with nothing rested to set active. Current power, not printed: the
-      // Leader's own `[Opponent's Turn]` aura and any DON!! given both count
-      // toward the 7000, which is what a Punk Hazard board reaches it with.
       "OP10-001",
       {
         oncePerTurn: true,
@@ -167,17 +121,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-022 Trafalgar Law (Leader): "[printed text omitted -- pnpm card:text OP10-022]"
-      //
-      // The gate is one `all-of` so `bareGateCondition` reads all of it: a turn
-      // without the DON!! or without five cost on the board must not spend the
-      // once-per-turn use. `selector-cost-total` is the sum, which no count can
-      // express.
-      //
-      // The Life card is revealed and then *played out of the Life zone* -- so
-      // the second `choose` selects over `zone: "life"` restricted to the card
-      // the reveal bound. A card that is not a cheap Supernova simply stays where
-      // it is, face-up, which is what the printed text leaves behind.
       "OP10-022",
       {
         oncePerTurn: true,
@@ -260,13 +203,7 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-030 Smoker: "[printed text omitted -- pnpm card:text OP10-030]"
-      //
-      // The restriction is the price, and it is written *after* the DON!! is set
-      // active so this use is not blocked by it. `donActivationAllowed` keeps the
-      // activation off the table once the ban is up, which matters because the
-      // ability is not `[Once Per Turn]`: without it a repeatable action that
-      // provably does nothing stays on offer all turn.
+      // Apply the DON!!-activation ban after activating the DON!! so this activation does not block itself.
       "OP10-030",
       {
         oncePerTurn: false,
@@ -288,11 +225,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-016 Monet: "[printed text omitted -- pnpm card:text OP10-016]"
-      //
-      // The debuff is not conditional on the DON!! having moved, so it is
-      // sequenced after rather than nested: a player with no rested DON!! still
-      // rests Monet and still gets the −1000.
       "OP10-016",
       {
         oncePerTurn: false,
@@ -329,11 +261,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-021 Punk Hazard (Stage): "[printed text omitted -- pnpm card:text OP10-021]"
-      //
-      // `restedDon: 1` for the same reason Smoker's activation carries it: with
-      // nothing rested the Stage would rest itself for nothing, and a Stage rests
-      // once.
       "OP10-021",
       {
         oncePerTurn: false,
@@ -365,13 +292,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-026 Kin'emon: "[printed text omitted -- pnpm card:text OP10-026]"
-      //
-      // The 2-cost pair (OP10-026 at 1000 power and OP10-027 at 0) exists to
-      // assemble the 6-cost Kin'emon: each names the other by printed power, so
-      // the two costs cannot be paid with two copies of the same body. Printed
-      // power, hence `minPower`/`maxPower` -- a power *modifier* does not make a
-      // Kin'emon into the other one.
       "OP10-026",
       {
         oncePerTurn: false,
@@ -385,7 +305,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-027 Kin'emon: the mirror, naming the 1000-power printing.
       "OP10-027",
       {
         oncePerTurn: false,
@@ -399,10 +318,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-028 Kouzuki Momonosuke: "[printed text omitted -- pnpm card:text OP10-028]"
-      //
-      // The DON!! is rested rather than returned, so it comes back next Refresh:
-      // a 1-cost body that turns two DON!! and itself into two Akazaya cards.
       "OP10-028",
       {
         oncePerTurn: false,
@@ -432,11 +347,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-075 Foxy: "[printed text omitted -- pnpm card:text OP10-075]"
-      //
-      // The trash is paid before the condition is read, which is what the printed
-      // order says -- a Foxy trashed on a turn the player is ahead on DON!! draws
-      // nothing. That is a real cost of playing it, not a bug.
       "OP10-075",
       {
         oncePerTurn: false,
@@ -467,11 +377,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-082 Kuzan: "[printed text omitted -- pnpm card:text OP10-082]"
-      //
-      // Kuzan is in the trash by the time the recursion runs, so "other than
-      // [Kuzan]" is doing real work: without `excludeName` the card would play
-      // itself back for free. Its "[printed text omitted -- pnpm card:text OP10-082]" half is a static ability, in `static-abilities.ts`.
       "OP10-082",
       {
         oncePerTurn: false,
@@ -509,10 +414,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-083 Kouzuki Momonosuke: "[printed text omitted -- pnpm card:text OP10-083]"
-      //
-      // Cost, not power: −2 cost is what puts a body inside the reach of the
-      // package's own "cost N or less" K.O.s, which is what the clause is for.
       "OP10-083",
       {
         oncePerTurn: false,
@@ -537,11 +438,7 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-086 Shiryu: "[printed text omitted -- pnpm card:text OP10-086]"
-      //
-      // Written as one `all-of` rather than two nested `if`s so `bareGateCondition`
-      // can read the whole gate: a turn where either half is false must not offer
-      // -- and therefore must not spend -- the once-per-turn use.
+      // Keep both gates in one all-of so bareGateCondition sees both; nested ifs would offer and spend once-per-turn when the inner gate is false.
       "OP10-086",
       {
         oncePerTurn: true,
@@ -577,12 +474,7 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-087 Tony Tony.Chopper: "[printed text omitted -- pnpm card:text OP10-087]"
-      //
-      // The card leaves their hand, so they pick it -- `chooser: "opponent"`,
-      // the rule for anything discarded out of a hand. The self-mill hangs off
-      // the same hand-size gate: Bandai's OP10-087#1 ruling is that against a
-      // hand of 4 or fewer the deck is not trashed either.
+      // Bandai OP10-087 ruling 1: self-mill is also gated on opponent having 5+ cards in hand, not unconditional.
       "OP10-087",
       {
         oncePerTurn: false,
@@ -594,7 +486,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-088 Nami: the same cost, for "[printed text omitted -- pnpm card:text OP10-088]"
       "OP10-088",
       {
         oncePerTurn: false,
@@ -606,7 +497,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-091 Brook: the same cost, for "[printed text omitted -- pnpm card:text OP10-091]"
       "OP10-091",
       {
         oncePerTurn: false,
@@ -633,12 +523,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-092 Perona: "[printed text omitted -- pnpm card:text OP10-092]"
-      //
-      // The cost is paid out of the trash, so the deck it refills is the resource
-      // the rest of Thriller Bark spends. "Other than [Perona]" excludes every
-      // Perona on the board, not only this instance -- `excludeName` is the name
-      // filter, which is what the printed bracket means.
       "OP10-092",
       {
         oncePerTurn: true,
@@ -689,11 +573,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-093 Saint Homing: "[printed text omitted -- pnpm card:text OP10-093]"
-      //
-      // +3 cost is protection, not a buff: it lifts a body out of the reach of
-      // "cost N or less" removal, and it lasts through the opponent's next turn
-      // rather than only this one -- `expiresAfterTurns: 1`.
       "OP10-093",
       {
         oncePerTurn: false,
@@ -733,11 +612,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-102 Emporio.Ivankov: "[printed text omitted -- pnpm card:text OP10-102]"
-      //
-      // The Life card is not a cost -- it comes after, and it is mandatory --
-      // which is Yellow's whole shape: the payoff spends Life and the Life is
-      // what the deck's other cards read.
       "OP10-102",
       {
         oncePerTurn: true,
@@ -782,12 +656,6 @@ export const op10MainMechanics: SetMechanics = {
   ],
   eventMain: [
     [
-      // OP10-019 Divine Departure (1): "[printed text omitted -- pnpm card:text OP10-019]"
-      //
-      // `restDon: 5` is declared on the offer rather than left inside the
-      // program: the rest is the whole price of a 1-cost card that answers an
-      // 8000 body, and an Event offered without it would hand the K.O. over for
-      // free. Its `[Counter]` half is in `op10-battle.ts`.
       "OP10-019",
       {
         cost: 1,
@@ -810,7 +678,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-020 Gum-Gum UFO (2): "[printed text omitted -- pnpm card:text OP10-020]"
       "OP10-020",
       {
         cost: 2,
@@ -864,7 +731,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-039 Gum-Gum Dragon Fire Pistol Twister Star (3): "[printed text omitted -- pnpm card:text OP10-039]"
       "OP10-039",
       {
         cost: 3,
@@ -887,9 +753,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-040 The Weak Do Not Have the Right to Choose How They Die (5):
-      // "[printed text omitted -- pnpm card:text OP10-040]" Both halves run the same program; the `[Counter]`
-      // entry is in `op10-battle.ts`.
       "OP10-040",
       {
         cost: 5,
@@ -897,10 +760,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-041 Radio Knife (4): "[printed text omitted -- pnpm card:text OP10-041]"
-      //
-      // The rest feeds the K.O., which is why the two are printed in this order
-      // and why they resolve in it.
       "OP10-041",
       {
         cost: 4,
@@ -928,21 +787,9 @@ export const op10MainMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP10-059", { cost: 1, program: op10EventPrograms["OP10-059"]! }],
+    ["OP10-060", { cost: 5, program: op10EventPrograms["OP10-060"]! }],
     [
-      // OP10-059 Fo...llow...Me...and...I...Will...Gui...de...You (1): "[printed text omitted -- pnpm card:text OP10-059]"
-      "OP10-059",
-      { cost: 1, program: op10EventPrograms["OP10-059"]! },
-    ],
-    [
-      // OP10-060 Barrier-Barrier Pistol (5): "[printed text omitted -- pnpm card:text OP10-060]"
-      //
-      // Current power, so a body pumped past 6000 for the turn is out of reach --
-      // and the bottom of the deck, which no recursion answers.
-      "OP10-060",
-      { cost: 5, program: op10EventPrograms["OP10-060"]! },
-    ],
-    [
-      // OP10-061 Special Long-Range Attack!! Bagworm (3): "[printed text omitted -- pnpm card:text OP10-061]"
       "OP10-061",
       {
         cost: 3,
@@ -974,11 +821,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-078 I Do Not Forgive Those Who Laugh at My Family!!! (1):
-      // "[printed text omitted -- pnpm card:text OP10-078]"
-      //
-      // The exclusion is of its own name: a Counter that only ever finds another
-      // copy of itself is not a Counter.
       "OP10-078",
       {
         cost: 1,
@@ -989,10 +831,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-079 God Thread (5): "[printed text omitted -- pnpm card:text OP10-079]"
-      //
-      // The DON!! comes back after the K.O., which is what makes a 5-cost removal
-      // Event cost 4 on the turn it is played.
       "OP10-079",
       {
         cost: 5,
@@ -1020,8 +858,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-096 There's No Longer Any Need for the Seven Warlords of the
-      // Sea!!! (4): "[printed text omitted -- pnpm card:text OP10-096]"
       "OP10-096",
       {
         cost: 4,
@@ -1044,12 +880,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-097 Gum-Gum Rhino Schneider (1): "[printed text omitted -- pnpm card:text OP10-097]"
-      //
-      // "That card" is the one the buff landed on, so both effects hang off the
-      // same binding. The trash threshold is what the package's own self-mill is
-      // for: ten cards deep, a 1-cost Event turns a Dressrosa body into a card
-      // the opponent cannot trade Life for hand against.
       "OP10-097",
       {
         cost: 1,
@@ -1097,13 +927,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-116 Damned Punk (4): "[printed text omitted -- pnpm card:text OP10-116]"
-      //
-      // Two decisions in the first half -- whose Life, and which end it goes back
-      // to -- so it is a `choice` of a `choice`. Looking is a private reveal (see
-      // `look-at`'s `zone`), and the card is put back rather than taken: what the
-      // clause buys is knowing what the next hit turns over, and being able to
-      // bury a Trigger the opponent was about to get.
       "OP10-116",
       {
         cost: 4,
@@ -1145,11 +968,6 @@ export const op10MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-098 Liberation (6): "[printed text omitted -- pnpm card:text OP10-098]"
-      //
-      // A comeback card, gated on being two bodies behind -- see
-      // `character-count-versus`'s `by`. Two separate "up to 1"s rather than one
-      // choice of two, because the two ceilings differ.
       "OP10-098",
       {
         cost: 6,
@@ -1206,14 +1024,6 @@ export const op10MainMechanics: SetMechanics = {
   ],
 };
 
-/**
- * OP10-026 and OP10-027 Kin'emon: "[printed text omitted -- pnpm card:text OP10-027]"
- *
- * One shape, two printings, differing only in the power of the Kin'emon the cost
- * names. Both moves are nested inside the cost's `choose`, so a trash with no
- * matching Kin'emon in it cannot pay -- and the 6-cost body is never played for
- * free.
- */
 function kinemonAssembly(
   trashPower: number,
   bind: string,

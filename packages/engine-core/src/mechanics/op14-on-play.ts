@@ -1,4 +1,3 @@
-/** OP14 `[On Play]` programs. */
 import { type SetMechanics } from "./registry.js";
 import {
   donMinus,
@@ -15,11 +14,6 @@ import {
 export const op14OnPlayMechanics: SetMechanics = {
   onPlay: [
     [
-      // OP14-013 Monkey.D.Luffy: "[printed text omitted -- pnpm card:text OP14-013]"
-      //
-      // "other than [Monkey.D.Luffy]" is a name exclusion, not a card-number
-      // one: every Luffy in the pool answers to it, which is what stops this
-      // 0-power body from finding a second copy of itself.
       "OP14-013",
       lookAndAdd(5, "op14-luffy013", {
         type: "Supernovas",
@@ -27,8 +21,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP14-014 Eustass"Captain"Kid: "[printed text omitted -- pnpm card:text OP14-014]" [Blocker] is printed, so `hasStaticKeyword`
-      // reads it off the text.
       "OP14-014",
       {
         effect: {
@@ -56,10 +48,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-024 Kin'emon: "[printed text omitted -- pnpm card:text OP14-024]"
-      //
-      // The restriction is unconditional and lands even when there was no
-      // rested DON!! to set: the printed "Then" is a sequence, not a payoff.
       "OP14-024",
       {
         effect: {
@@ -77,7 +65,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-025 Kuro: "[printed text omitted -- pnpm card:text OP14-025]"
       "OP14-025",
       {
         effect: {
@@ -101,10 +88,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-031 Nami: "[printed text omitted -- pnpm card:text OP14-031]"
-      //
-      // The DON!! comes back *after* the turn's attacks, which is why it is
-      // booked rather than paid now -- see `activate-don-at-end-of-turn`.
       "OP14-031",
       {
         effect: {
@@ -130,10 +113,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-033 Perona: "[printed text omitted -- pnpm card:text OP14-033]"
-      //
-      // Green's lock half: a Character that cannot be rested cannot be attacked
-      // into by the Leader's own rest effects, and cannot block.
       "OP14-033",
       {
         effect: {
@@ -157,7 +136,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-039 Coffin Boat (Stage): "[printed text omitted -- pnpm card:text OP14-039]"
       "OP14-039",
       {
         effect: {
@@ -172,9 +150,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-042 Arlong: "[printed text omitted -- pnpm card:text OP14-042]"
-      //
-      // "a card", not a Character: an Event or a Stage at cost 2 is a legal find.
       "OP14-042",
       {
         effect: {
@@ -189,7 +164,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-043 Aladine: "[printed text omitted -- pnpm card:text OP14-043]"
       "OP14-043",
       {
         effect: {
@@ -209,12 +183,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-044 Edward.Newgate: "[printed text omitted -- pnpm card:text OP14-044]"Whitebeard Pirates"[printed text omitted -- pnpm card:text OP14-044]"
-      //
-      // The reveal is public and the card stays on the deck -- it is not drawn,
-      // and the two cards that follow come off the top *over* it. `look-at`
-      // binds it so the condition can name it; `reveal` is what makes the
-      // identity public rather than private to the looker.
       "OP14-044",
       {
         effect: {
@@ -269,9 +237,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-047 Shirahoshi: "[printed text omitted -- pnpm card:text OP14-047]"
-      //
-      // The draw comes first, so the card drawn is a legal thing to play.
       "OP14-047",
       {
         effect: {
@@ -297,10 +262,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-048 Shiryu: "[printed text omitted -- pnpm card:text OP14-048]"
-      //
-      // The whole hand, including anything the bounce did not touch -- an
-      // 8-cost body that costs the rest of the turn's plays.
       "OP14-048",
       {
         effect: {
@@ -338,12 +299,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-049 Jinbe: "[printed text omitted -- pnpm card:text OP14-049]"
-      //
-      // "1 Character", not "1 of your opponent's": either side is a legal
-      // target, which is how this doubles as a way to re-use an [On Play].
-      // Gated on having the DON!! so declining and being unable to pay stay
-      // different things.
       "OP14-049",
       {
         effect: {
@@ -416,7 +371,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-050 Chew: "[printed text omitted -- pnpm card:text OP14-050]"
       "OP14-050",
       {
         effect: {
@@ -431,11 +385,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-052 Hannyabal: "[printed text omitted -- pnpm card:text OP14-052]"
-      //
-      // The payoff is nested inside the cost, so a hand that cannot pay three
-      // never reaches the free play -- and the three trashed cards leave before
-      // the play is chosen, which is what makes this a real price.
       "OP14-052",
       {
         effect: {
@@ -475,8 +424,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-054 Fisher Tiger: "[printed text omitted -- pnpm card:text OP14-054]" Its `[End of Your Turn]` half -- the hand-size
-      // ceiling that pays for this -- is registered separately.
       "OP14-054",
       {
         effect: {
@@ -491,15 +438,10 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-063 Sugar: "[printed text omitted -- pnpm card:text OP14-063]"
       "OP14-063",
       { effect: { kind: "add-don", player: "self", count: 1, rested: false } },
     ],
     [
-      // OP14-069 Donquixote Doflamingo: "[printed text omitted -- pnpm card:text OP14-069]"
-      //
-      // The Leader gate sits inside the first branch only, which is what the
-      // printed bullet says -- the lock half works under any Leader.
       "OP14-069",
       {
         effect: donMinus(3, {
@@ -557,12 +499,10 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-072 Baby 5: "[printed text omitted -- pnpm card:text OP14-072]" Its `[On K.O.]` half is registered separately.
       "OP14-072",
       { effect: { kind: "add-don", player: "self", count: 1, rested: false } },
     ],
     [
-      // OP14-074 Monet: "[printed text omitted -- pnpm card:text OP14-074]"
       "OP14-074",
       {
         effect: {
@@ -576,17 +516,8 @@ export const op14OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP14-081", { effect: { kind: "trash-top", player: "self", count: 3 } }],
     [
-      // OP14-081 Spider Mice: "[printed text omitted -- pnpm card:text OP14-081]" Black's self-mill, which its own trash-count payoffs read back.
-      "OP14-081",
-      { effect: { kind: "trash-top", player: "self", count: 3 } },
-    ],
-    [
-      // OP14-084 Ms. All Sunday: "[printed text omitted -- pnpm card:text OP14-084]"Baroque Works"[printed text omitted -- pnpm card:text OP14-084]"Baroque Works"[printed text omitted -- pnpm card:text OP14-084]"Baroque Works"[printed text omitted -- pnpm card:text OP14-084]"
-      //
-      // Two separate "up to 1"s, resolved one after the other, so the same
-      // Character cannot fill both: the first has left the trash by the time
-      // the second is chosen. "a cost of 1" is exact, not a ceiling.
       "OP14-084",
       {
         effect: {
@@ -634,10 +565,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-087 Miss.Valentine(Mikita): "[printed text omitted -- pnpm card:text OP14-087]"Baroque Works"[printed text omitted -- pnpm card:text OP14-087]"Baroque Works"[printed text omitted -- pnpm card:text OP14-087]"
-      //
-      // Trashing the rest rather than bottoming it is the Black variant, and it
-      // feeds the trash-count payoffs the same way OP14-081 does.
       "OP14-087",
       {
         effect: {
@@ -655,8 +582,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-090 Mr.1(Daz.Bonez): "[printed text omitted -- pnpm card:text OP14-090]" Exact cost 0, which the OP14-079 Leader's
-      // −10 cost is what produces.
       "OP14-090",
       {
         effect: {
@@ -676,7 +601,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-094 Mr.5(Gem): "[printed text omitted -- pnpm card:text OP14-094]"
       "OP14-094",
       {
         effect: {
@@ -704,15 +628,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-103 Gloriosa (Grandma Nyon): "[printed text omitted -- pnpm card:text OP14-103]"
-      //
-      // "top or bottom" is `position: "edge"`, the same two-ended selection
-      // `lifeToHandCost` uses. The card put back goes face-down, as a Life card
-      // dealt at setup does. Written out rather than reusing `lifeToHandCost`
-      // because the payoff has to see the card the cost just added to the hand:
-      // trading a Life card for a Counter and putting the Counter back would be
-      // no trade at all, and nesting the payoff inside the cost's `choose` is
-      // what lets the same hand hold both.
       "OP14-103",
       {
         effect: {
@@ -752,7 +667,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-107 Shakuyaku: "[printed text omitted -- pnpm card:text OP14-107]"
       "OP14-107",
       {
         effect: {
@@ -786,10 +700,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-112 Boa Hancock: "[printed text omitted -- pnpm card:text OP14-112]"
-      //
-      // Both halves sit under the one Leader gate: the printed "Then" continues
-      // the same conditional sentence.
       "OP14-112",
       {
         effect: {
@@ -807,10 +717,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-113 Marguerite: "[printed text omitted -- pnpm card:text OP14-113]"
-      //
-      // The hand discard is mandatory and comes after the search, so the card
-      // just found is a legal thing to throw away.
       "OP14-113",
       {
         effect: {
@@ -836,10 +742,6 @@ export const op14OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-120 Crocodile: "[printed text omitted -- pnpm card:text OP14-120]"
-      //
-      // The draw's gate says "your opponent has", so unlike the shared
-      // `costZeroOrEightPlusBody` it reads one side of the table only.
       "OP14-120",
       {
         effect: {

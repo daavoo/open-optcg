@@ -1,13 +1,3 @@
-/**
- * The Blocker window: rest a [Blocker] to take the attack, or let it through.
- *
- * One of the per-phase offer generators `getLegalActions` dispatches to.
- *
- * Nothing here moves an attack without resting something. A card that changes
- * an attack's target -- ST36-005 Kid, OP16-080 Teach, OP14-060 Doflamingo --
- * does it from the `[On Your Opponent's Attack]` ladder, which runs before this
- * window and spends its own `[Once Per Turn]` budget.
- */
 import {
   actionCardLabel,
   canBlock,
@@ -37,9 +27,6 @@ export function blockActions(
     ];
   }
   return [
-    // A Leader printing [Blocker] (OP05-022) is offered beside the board: the
-    // attack is redirected onto the Leader and the damage, if the block loses,
-    // is Life damage exactly as if the Leader had been attacked.
     ...(canLeaderBlock(state, playerId, db)
       ? [
           {

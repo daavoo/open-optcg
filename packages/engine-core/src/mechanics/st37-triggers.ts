@@ -1,12 +1,8 @@
-/**
- * ST-37 `[Trigger]` programs.
- */
 import { type SetMechanics } from "./registry.js";
 
 export const st37TriggerMechanics: SetMechanics = {
   trigger: [
     [
-      // ST37-015: trash an opposing Character with 5000 power or less.
       "ST37-015",
       {
         effect: {
@@ -29,7 +25,6 @@ export const st37TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // ST37-017: give an opposing Leader or Character -3000 power this turn.
       "ST37-017",
       {
         effect: {

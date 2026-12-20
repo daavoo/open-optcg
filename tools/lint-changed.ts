@@ -1,9 +1,3 @@
-/**
- * `pnpm lint:changed` -- eslint over the TypeScript files this branch touches,
- * for the edit loop. `pnpm lint` over the whole tree is still the gate; this is
- * seconds instead of a minute because the typed-lint project service only has
- * to resolve what changed.
- */
 import { spawnSync } from "node:child_process";
 
 const git = (...args: string[]): string[] => {

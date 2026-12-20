@@ -1,26 +1,3 @@
-/**
- * The asset downloader for a checkout: fetches the printed text and the card
- * art from Bandai's own card list into a folder on disk. This is what the
- * local builds, the tests that quote printed text, the hosted page's CI build
- * and the System-1 research read.
- *
- *   pnpm assets:download [--output=<dir>]     (default: open-optcg-assets/)
- *                        [--set=<code>] [--text-only]
- *
- * writes `<dir>/printed-text.json` (the text of every card the engine knows)
- * and `<dir>/art/<card number>.png` (one image per card). `--set` narrows both
- * to one set's cards, and `--text-only` skips the images.
- *
- * Rerunning it into the same folder fetches only what is missing: an image
- * already on disk is never fetched again, and a folder that already holds
- * everything costs no request at all. Images are written under a temporary
- * name and renamed, so an interrupted run never leaves a half image that a
- * later run would mistake for a finished one.
- *
- * Every request goes through `PoliteFetcher`
- * (`fetch-reference/src/polite-fetcher.ts`), which keeps a full run (about 50
- * list pages and 2,000 images) fast without looking like an attack.
- */
 import { existsSync } from "node:fs";
 import {
   mkdir,
@@ -54,7 +31,6 @@ export { pageImageUrls, PoliteFetcher };
 
 const USER_AGENT =
   "open-optcg-asset-downloader/0.2 (+https://github.com/daavoo/open-optcg)";
-/** The most requests in flight, and so the width of every concurrent loop. */
 const MAX_CONCURRENCY = 8;
 const IMAGE_EXTENSIONS = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 const PARTIAL_SUFFIX = ".part";
@@ -62,12 +38,6 @@ const DEFAULT_FOLDER_NAME = "open-optcg-assets";
 
 type PrintedCard = { name: string; effect: string; trigger: string };
 
-/**
- * Every card a player can put in a deck, which is what the app can show --
- * less the sealed promo Leader, which Bandai lists nowhere (see
- * `packages/cards/src/sealed-promo.ts`), so its text and art have no Bandai
- * source to come from.
- */
 function wantedCards(): string[] {
   return [...cardRegistry.keys()]
     .filter((number) => !number.startsWith("FIX-") && number !== SEALED_LEADER)
@@ -80,7 +50,6 @@ interface CardList {
   failedPages: string[];
 }
 
-/** Reads every card list page: the printed text and the art URL of each card. */
 async function readCardList(
   fetcher: PoliteFetcher,
   wanted: ReadonlySet<string>,
@@ -102,9 +71,7 @@ async function readCardList(
   );
   const text: Record<string, PrintedCard> = {};
   const images = new Map<string, ArtUrl>();
-  // Series order, not arrival order: a card printed in more than one series
-  // keeps the reading of the earlier page, which is the one its set module
-  // was audited from.
+  // Iterate in CARDLIST_SERIES order, not fetch arrival order, so reprinted cards keep the earliest series text and art.
   for (const [slug, series] of CARDLIST_SERIES) {
     const html = pages.get(slug);
     if (html === undefined) continue;
@@ -173,7 +140,6 @@ async function writeAtomically(
   }
 }
 
-/** Card numbers that already have a non-empty image in `<output>/art`. */
 async function existingArt(output: string): Promise<Set<string>> {
   const have = new Set<string>();
   const dir = join(output, "art");
@@ -195,13 +161,10 @@ export interface DownloadReport {
 }
 
 export interface DownloadOptions {
-  /** Only this set's cards, by card-number prefix (`OP18`). */
   set?: string;
-  /** The text pack alone, no images. */
   textOnly?: boolean;
 }
 
-/** Fills `output` with the text pack and every card's art that is missing. */
 export async function downloadAssets(
   output: string,
   log: (line: string) => void = console.log,
@@ -266,10 +229,6 @@ export async function downloadAssets(
   return report;
 }
 
-/**
- * The art URL of a card no list page carries -- a promo or a reprint only
- * Bandai's search finds -- from the search page for its number.
- */
 async function searchImageUrl(
   fetcher: PoliteFetcher,
   card: string,
@@ -283,7 +242,6 @@ async function searchImageUrl(
   return new URL(path, page).href;
 }
 
-/** One line that counts up in a terminal, and sparse lines anywhere else. */
 function progressLine(total: number, concurrency: () => number) {
   const tty = process.stdout.isTTY;
   let count = 0;

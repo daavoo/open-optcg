@@ -1,17 +1,3 @@
-/**
- * The scorer's encoder on WebGPU.
- *
- * The same forward pass as `ScorerModel.score`, with every per-token step --
- * matrix multiplies, layer norms, rotary positions, masked attention, the
- * gated MLP -- recorded into one command buffer, and one readback of the final
- * hidden states per decision. The pooling and the two small output heads stay
- * on the CPU, where they cost microseconds. On the CPU the whole pass takes
- * seconds a decision, nearly all of it matrix multiplies; here it takes
- * milliseconds.
- *
- * Only the handful of WebGPU calls used here are declared, so the package
- * needs no WebGPU type dependency.
- */
 import type { PackedDecision, ScorerModel } from "./model.js";
 
 export interface GpuBuffer {
@@ -83,12 +69,12 @@ const MAP_READ = 0x1;
 
 const MAX_TOKENS = 2048;
 
-const HEADER = /* wgsl */ `
+const HEADER = `
 struct Dims { m: u32, n: u32, k: u32, a: u32, b: u32, c: u32, f0: f32, f1: f32 };
 @group(0) @binding(0) var<uniform> dims: Dims;
 `;
 
-const MATMUL = /* wgsl */ `${HEADER}
+const MATMUL = `${HEADER}
 @group(0) @binding(1) var<storage, read> a: array<f32>;
 @group(0) @binding(2) var<storage, read> w: array<f32>;
 @group(0) @binding(3) var<storage, read_write> out: array<f32>;
@@ -111,8 +97,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>, @builtin(local_invocation_i
   if (row < dims.m && col < dims.n) { out[row * dims.n + col] = sum; }
 }`;
 
-// dims.m rows of width dims.n; dims.a = 1 adds the result onto \`out\` instead.
-const LAYERNORM = /* wgsl */ `${HEADER}
+const LAYERNORM = `${HEADER}
 @group(0) @binding(1) var<storage, read> x: array<f32>;
 @group(0) @binding(2) var<storage, read> weight: array<f32>;
 @group(0) @binding(3) var<storage, read_write> out: array<f32>;
@@ -139,9 +124,7 @@ fn main(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocation_id) l: v
   for (var j = l.x; j < width; j += 64u) { out[base + j] = (x[base + j] - mean) * inv * weight[j]; }
 }`;
 
-// Rotary positions on the q and k thirds of qkv, in place. dims: m tokens,
-// n = hidden, a = heads, b = head dim, f0 = theta.
-const ROPE = /* wgsl */ `${HEADER}
+const ROPE = `${HEADER}
 @group(0) @binding(1) var<storage, read> positions: array<i32>;
 @group(0) @binding(2) var<storage, read_write> qkv: array<f32>;
 @compute @workgroup_size(64)
@@ -162,10 +145,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
   qkv[o + i + half] = x2 * cos(angle) + x1 * sin(angle);
 }`;
 
-// One invocation per (token, head): an online softmax over the keys this
-// token may see. dims: m tokens, n hidden, a heads, b head dim (<= 64),
-// c = 1 on a global layer, f0 = window, f1 = scale.
-const ATTENTION = /* wgsl */ `${HEADER}
+const ATTENTION = `${HEADER}
 @group(0) @binding(1) var<storage, read> qkv: array<f32>;
 @group(0) @binding(2) var<storage, read> positions: array<i32>;
 @group(0) @binding(3) var<storage, read> segments: array<i32>;
@@ -201,7 +181,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
   for (var d = 0u; d < D; d++) { out[o + d] = acc[d] / total; }
 }`;
 
-const ADD = /* wgsl */ `${HEADER}
+const ADD = `${HEADER}
 @group(0) @binding(1) var<storage, read> y: array<f32>;
 @group(0) @binding(2) var<storage, read_write> x: array<f32>;
 @compute @workgroup_size(64)
@@ -209,8 +189,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
   if (g.x < dims.m) { x[g.x] += y[g.x]; }
 }`;
 
-// out[t, j] = gelu(wi[t, j]) * wi[t, I + j]; dims: m tokens, n = I.
-const GATE = /* wgsl */ `${HEADER}
+const GATE = `${HEADER}
 @group(0) @binding(1) var<storage, read> wi: array<f32>;
 @group(0) @binding(2) var<storage, read_write> out: array<f32>;
 fn erf(x: f32) -> f32 {
@@ -239,15 +218,7 @@ interface Gpu {
   }): Promise<GpuAdapter | null>;
 }
 
-/**
- * `buffer.mapAsync(MAP_READ)`, with the queue kept moving until it resolves.
- * Firefox settles a pending map only when it next polls the device, which it
- * does on a submit or else on a timer of about 100 ms -- so a readback that
- * Chrome returns in a millisecond takes a tenth of a second there, and a
- * simulator run pays it four times a batch. An empty submit every
- * millisecond makes Firefox poll, and costs other browsers nothing. Remove
- * once Firefox resolves a map when the GPU finishes the work.
- */
+// Empty queue.submit([]) loop forces Firefox to poll and settle mapAsync immediately instead of waiting ~100ms per readback.
 export async function mapRead(
   device: GpuDevice,
   buffer: GpuBuffer,
@@ -266,16 +237,7 @@ export async function mapRead(
   }
 }
 
-/**
- * A WebGPU device, or null where the platform has none.
- *
- * A fallback adapter counts as none. It is the browser's software renderer
- * (Chrome's SwiftShader, offered when hardware acceleration is off or the GPU
- * is blocklisted), which runs the shaders on the CPU: every simulator worker
- * would then share the CPU through it, and a run is far slower than the same
- * workers scoring with `CompactModel.score` directly. The high-performance preference picks the
- * discrete GPU on a machine with two.
- */
+// Reject software fallback adapters (e.g. SwiftShader); CPU shader emulation across workers is slower than CompactModel.score.
 export async function requestGpuDevice(): Promise<GpuDevice | null> {
   const gpu = (globalThis.navigator as { gpu?: Gpu } | undefined)?.gpu;
   if (!gpu) return null;
@@ -372,7 +334,6 @@ export class GpuEncoder {
     return buffer;
   }
 
-  /** Final hidden states (T × hidden) for a packed decision. */
   async encode(
     decision: PackedDecision,
     embedded: Float32Array,
@@ -439,7 +400,6 @@ export class GpuEncoder {
     };
 
     norm(s.x, "embed_norm", s.h);
-    // `x` is the residual stream from here on.
     encoder.copyBufferToBuffer(s.h, 0, s.x, 0, T * H * 4);
     for (let layer = 0; layer < (debug?.layers ?? c.layers); layer += 1) {
       const p = `layers.${layer}`;

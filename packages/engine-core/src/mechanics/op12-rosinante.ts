@@ -1,10 +1,3 @@
-/**
- * The Purple/Yellow [Trafalgar Law] package around OP12-061 Donquixote
- * Rosinante: the Leader, the Laws that ramp while behind on DON!!, and the
- * Events that name them. The identities come in with their own sets (OP-09,
- * OP-10, OP-12, OP-13, OP-14, EB-03, EB-04, ST-10, ST-18); this module holds
- * their behaviour in one place because the clauses read each other.
- */
 import { SOURCE_BINDING } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { lookAndAdd, trashFromOpponentHandBlind } from "./shared.js";
@@ -12,15 +5,7 @@ import { lookAndAdd, trashFromOpponentHandBlind } from "./shared.js";
 export const op12RosinanteMechanics: SetMechanics = {
   eventMain: [
     [
-      // OP12-077 The "Extinguishes All Sound Created by Your Influence"
-      // Technique: "[printed text omitted -- pnpm card:text OP12-077]"
-      //
-      // Modelled as [Unblockable] for the turn. The two are not the same words --
-      // one switches the keyword off, the other says the attack cannot be blocked
-      // -- but the engine's only consumer of either is the Blocker step, and every
-      // Blocker in the format is a printed keyword rather than a granted one, so
-      // no line of play distinguishes them. If a card ever grants or removes
-      // [Blocker] in response to an attack, this needs its own flag.
+      // Approximated as [Unblockable]; valid while nothing grants/removes [Blocker] mid-attack or checks [Unblockable] specifically.
       "OP12-077",
       {
         cost: 2,
@@ -60,15 +45,6 @@ export const op12RosinanteMechanics: SetMechanics = {
   ],
   counterEvent: [
     [
-      // OP12-115 I Love You!!: "[printed text omitted -- pnpm card:text OP12-115]"
-      //
-      // "[printed text omitted -- pnpm card:text OP12-115]" always covers the battle's target -- an
-      // attack resolves against the Leader or against a blocking Character -- so
-      // unlike the [Enel]-only Counters there is no illegal target to check for.
-      //
-      // The recursion half is what the guide values it for: at 2 Life the deck is
-      // usually buying back a Blocker Law, and the Leader's own protection has
-      // been trading Life for hand all game to get there.
       "OP12-115",
       {
         cost: 1,
@@ -106,11 +82,6 @@ export const op12RosinanteMechanics: SetMechanics = {
   ],
   whenAttacking: [
     [
-      // OP14-061 Vergo: "[printed text omitted -- pnpm card:text OP14-061]"
-      //
-      // The `DON!! −1` is wrapped in `optional` and gated on having a DON!! to
-      // return, because a [When Attacking] fires whether or not its controller
-      // wants to pay: an unconditional `return-don` would tax every Vergo attack.
       "OP14-061",
       {
         effect: {
@@ -153,31 +124,14 @@ export const op12RosinanteMechanics: SetMechanics = {
   ],
   activateMain: [
     [
-      // OP12-061 Donquixote Rosinante, the Leader: "[printed text omitted -- pnpm card:text OP12-061]"
-      //
-      // The one entry in this table sourced from a Leader rather than a board
-      // Character. The offering loop walks the board, so it is never picked up
-      // there; `getLegalActions` looks it up by Leader card number and dispatches
-      // it with the Leader as source.
-      //
-      // `handCardsMatching` is what keeps this off the table with nothing to
-      // discount: the DON!! −1 is real and permanent -- the card goes back to the
-      // DON!! deck -- so an activation with no qualifying Law in hand is a
-      // strictly losing move a rules agent is otherwise free to take, and one an
-      // LLM seat would have to be talked out of in prose. It used to be a
-      // hardcoded branch in `legal-actions/main.ts` saying the same thing, which
-      // left the card offered twice under two once-per-turn keys once the generic
-      // Leader path started reading this table.
+      // handCardsMatching prunes a strictly losing DON!! -1 with no Law to play (intentional restriction beyond printed text).
       "OP12-061",
       {
         oncePerTurn: true,
         requires: {
           fieldDon: 1,
           handCardsMatching: {
-            // `minBaseCost`, not `minCost`: `playCostFromHand` measures the
-            // discount's own "cost of 4 or more" against the printed cost, so a
-            // gate on the effective one would offer the activation for a Law
-            // the discount then declines to reduce.
+            // Must stay minBaseCost (not minCost) to match playCostFromHand's printed-cost check, or the gate offers an undiscountable Law.
             match: {
               category: "character",
               name: "Trafalgar Law",
@@ -204,11 +158,6 @@ export const op12RosinanteMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-065 Sugar: "[printed text omitted -- pnpm card:text OP10-065]"
-      //
-      // The DON!! and Sugar herself are one cost under one "you may", so
-      // activating is the whole of the choice and she must be active to pay
-      // it. That is also what limits it: nothing printed says once per turn.
       "OP10-065",
       {
         oncePerTurn: false,
@@ -227,15 +176,6 @@ export const op12RosinanteMechanics: SetMechanics = {
       },
     ],
     [
-      // EB03-062 Trafalgar Law: "[printed text omitted -- pnpm card:text EB03-062]"
-      //
-      // The cost trashes the Character, so the play that follows always has room
-      // even from a full board -- the guide's line is to attack with the Rush body
-      // first and only then cash it in for OP12-073.
-      //
-      // `name: "Trafalgar Law"` matches EB04-038 Rosinante & Law too, through the
-      // alias clause it prints; that is the deck's best target for this and the
-      // reason `cardNames` exists.
       "EB03-062",
       {
         oncePerTurn: false,
@@ -294,32 +234,14 @@ export const op12RosinanteMechanics: SetMechanics = {
   ],
   onPlay: [
     [
-      // OP09-069 Trafalgar Law: "[printed text omitted -- pnpm card:text OP09-069]"
-      //
-      // "or" is the reason `anyOf` exists: the two types are alternatives, while
-      // the cost floor applies to whichever one is found.
       "OP09-069",
       lookAndAdd(4, "op09-law-looked", {
         anyOf: [{ type: "Straw Hat Crew" }, { type: "Heart Pirates" }],
         minCost: 2,
       }),
     ],
+    ["OP12-108", lookAndAdd(5, "op12-rosi-looked", { name: "Trafalgar Law" })],
     [
-      // OP12-108 Donquixote Rosinante: "[printed text omitted -- pnpm card:text OP12-108]"
-      "OP12-108",
-      lookAndAdd(5, "op12-rosi-looked", { name: "Trafalgar Law" }),
-    ],
-    [
-      // OP12-073 Trafalgar Law: "[printed text omitted -- pnpm card:text OP12-073]"
-      //
-      // The catch-up condition gates both sentences: ahead on DON!!, neither
-      // the DON!! nor the +1000 happens (Bandai's OP12-073#1 ruling).
-      //
-      // The buff is one `select` over a disjunction rather than two selects, so a
-      // Character that is both a [Donquixote Rosinante] and a {Heart Pirates} --
-      // which nothing in this list is today, but the pool allows -- gains +1000
-      // once rather than twice. Law is already on the field when its own [On Play]
-      // runs, so it buffs itself.
       "OP12-073",
       {
         effect: {
@@ -364,11 +286,7 @@ export const op12RosinanteMechanics: SetMechanics = {
       },
     ],
     [
-      // EB04-038 Rosinante & Law: "[printed text omitted -- pnpm card:text EB04-038]"
-      //
-      // "Then" continues the sentence the catch-up clause opens, so the DON!!
-      // arrives only when the field is not ahead: Bandai's OP14-078 and
-      // OP14-112 rulings both gate a "Then," clause on the "If" before it.
+      // "Then" continues the catch-up "If" clause per Bandai OP14-078/OP14-112 rulings, so the DON!! arrives only when not ahead.
       "EB04-038",
       {
         effect: {
@@ -389,14 +307,7 @@ export const op12RosinanteMechanics: SetMechanics = {
       },
     ],
     [
-      // ST10-010 Trafalgar Law: "[printed text omitted -- pnpm card:text ST10-010]"
-      //
-      // Gated before the cost, not after it: the `DON!! −1` is permanent -- the
-      // DON!! goes back to the DON!! deck -- so offering it against a hand already
-      // under seven would offer a strictly losing move.
-      //
-      // Law's controller picks the two, face-down (Bandai's ST10-010#1). The
-      // gate above guarantees there are at least two to take.
+      // Gated before DON!! -1 so paying never yields nothing; controller picks 2 face-down cards from opponent's hand (Bandai ST10-010 Q&A).
       "ST10-010",
       {
         effect: {
@@ -433,12 +344,6 @@ export const op12RosinanteMechanics: SetMechanics = {
   ],
   trigger: [
     [
-      // OP12-112 Baby 5: "[printed text omitted -- pnpm card:text OP12-112]"
-      //
-      // Live under this Leader, which is Purple/Yellow. The guide is blunt that
-      // the deck cannot choose when it happens -- nothing in the list stacks Life
-      // -- so Baby 5 is played as a searchable 2000 Counter that occasionally
-      // refunds two cards.
       "OP12-112",
       {
         effect: {
@@ -448,11 +353,6 @@ export const op12RosinanteMechanics: SetMechanics = {
         },
       },
     ],
-    [
-      // OP12-077 The "Extinguishes All Sound Created by Your Influence"
-      // Technique: "[Trigger] Draw 1 card."
-      "OP12-077",
-      { effect: { kind: "draw", player: "self", count: 1 } },
-    ],
+    ["OP12-077", { effect: { kind: "draw", player: "self", count: 1 } }],
   ],
 };

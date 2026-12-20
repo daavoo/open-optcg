@@ -25,13 +25,10 @@ from .timers import WORKER_TIMES, timed
 ROOT = Path(__file__).resolve().parents[1]
 REPO = Path(__file__).resolve().parents[2]
 SERVER = "ml/bridge/server.ts"
-# Games the engine threw on, one JSON line each with what replays them.
 FAILED = ROOT / "checkpoints" / "failed-games.jsonl"
 
 
-# Must match packages/agents/src/scorer/compact.ts; repeated here so the workers' protocol does not
-# import MLX. The experiment suffix is selected in the parent and inherited by
-# every bridge worker.
+# Must match packages/agents/src/scorer/compact.ts; kept separate so bridge workers do not import MLX.
 FEATURES = frozenset(filter(None, os.environ.get("SYS1_COMPACT_FEATURES", "").split(",")))
 GLOBAL_NUMBERS = 47 + 2 * sum(name in FEATURES for name in ("next-don", "replacements"))
 CARD_WIDTH = 2 + 38 + ("life-order" in FEATURES)
@@ -78,16 +75,10 @@ class Worker:
     def __init__(self, tokens: bool = True):
         env = dict(os.environ)
         if env.get("SYS1_LAST_STEP"):
-            # The workers run from the repo root, not from here.
             env["SYS1_LAST_STEP"] = str(Path(env["SYS1_LAST_STEP"]).resolve())
-        # Every decision in each supported render version, current first: a
-        # policy reads its own (`Policy.tokens_of`).
         env.setdefault("SYS1_RENDERS", ",".join(map(str, SUPPORTED_RENDERS)))
-        # And the small scorer's encoding (packages/agents/src/scorer/compact.ts), which is cheap.
         env.setdefault("SYS1_COMPACT", "1")
         if tokens:
-            # Decisions arrive as token ids (bridge/decision-tokens.ts), exact
-            # against the tokenizer the corpus was made with.
             env["SYS1_TOKENIZER"] = hf_hub_download("jhu-clsp/ettin-encoder-68m", "tokenizer.json")
             env["SYS1_CARDS"] = str(ROOT / "data" / "cards.json")
         self.process = subprocess.Popen(
@@ -98,10 +89,7 @@ class Worker:
             stdout=subprocess.PIPE,
             text=True,
             bufsize=1,
-            # Out of the caller's process group, so a Ctrl-C meant for the
-            # trainer (which may finish its iteration first: compact_ppo) does
-            # not kill the games under it. The server exits when its stdin
-            # closes, which the caller's exit does.
+            # Separate process group so Ctrl-C to the trainer does not kill active workers; workers exit when stdin closes.
             start_new_session=True,
         )
 
@@ -113,7 +101,6 @@ class Worker:
 
     def receive(self) -> dict:
         assert self.process.stdout
-        # `wait` is the worker still playing, plus the pipe; the rest is ours.
         with timed("wait"):
             line = self.process.stdout.readline()
         with timed("json_in"):
@@ -165,7 +152,6 @@ class VectorEnv:
         for game, action in actions.items():
             entry = {"id": game, "action": action}
             if nexts and game in nexts:
-                # Started in the slot if this move ends its game (server.ts `step`).
                 entry["next"] = nexts[game]
             grouped.setdefault(game % len(self.workers), []).append(entry)
         for index, entries in grouped.items():

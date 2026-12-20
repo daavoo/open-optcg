@@ -1,12 +1,3 @@
-/**
- * The human seat: what a person is shown, and how they pick a move.
- *
- * Kept apart from the match loop in `setup-match.ts`, which only has to hand
- * it an observation.
- *
- * Takes an observation and returns one of its own legal actions, or null for
- * "I am done". It knows nothing about where either came from.
- */
 import type { createInterface } from "node:readline/promises";
 import type {
   GameObservation,
@@ -52,9 +43,6 @@ function printHumanObservation(
   for (const line of formatBoard(observation.opponent.board)) console.log(line);
   console.log("Hand:");
   for (const card of observation.self.hand) {
-    // The price the engine will charge, with the printed one in brackets when
-    // the two differ -- a discount a card grants itself is otherwise invisible
-    // until the play the terminal says you cannot afford turns out to be legal.
     const cost =
       card.currentCost === card.cost
         ? `${card.cost}`

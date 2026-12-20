@@ -1,15 +1,8 @@
-/**
- * Turn-scoped restrictions and grants: cannot rest, cannot refresh, granted [Blocker], a power boost.
- *
- * One of the per-kind resolver modules `resolveEffect` dispatches to; see
- * `resolve-effect/index.ts` for the table and the contract they share.
- */
 import { leaderInstanceId } from "../board.js";
 import { applyPowerModifier } from "../effects.js";
 import { type EffectContext } from "./context.js";
 import { type PublicEvent } from "@one-piece-sim/protocol";
 
-/** `grant-prisoner-blocker`. */
 export function resolveGrantPrisonerBlocker({
   state,
   effect,
@@ -21,7 +14,6 @@ export function resolveGrantPrisonerBlocker({
     }
     const player = state.players[effect.playerId];
     if (optionId === leaderInstanceId(effect.playerId)) {
-      // A Leader is in no zone, so its grant lives on the player.
       player.leaderBlockerUntilTurn = state.turn;
     } else {
       const target = player.board.find((card) => card.instanceId === optionId);
@@ -38,7 +30,6 @@ export function resolveGrantPrisonerBlocker({
   return [];
 }
 
-/** `prevent-rest`. */
 export function resolvePreventRest({
   state,
   effect,
@@ -66,7 +57,6 @@ export function resolvePreventRest({
   ];
 }
 
-/** `st34-power-boost`. */
 export function resolveSt34PowerBoost({
   state,
   effect,

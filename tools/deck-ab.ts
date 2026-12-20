@@ -1,34 +1,3 @@
-/**
- * Paired A/B for one deck's policy against the rest of the field.
- *
- * `pnpm heuristic:ab` answers "is this rule good?" by mirror match, which is the
- * right instrument for a *format-wide* rule: both seats pilot the same deck, so
- * the only difference between them is the rule. It is the wrong instrument for a
- * change scoped to one deck, because the mirror only ever exercises that deck
- * against itself -- and a deck's worst matchups are the ones the change is
- * usually for.
- *
- * `pnpm deck:benchmark` plays the right games but has no notion of a control: it
- * measures whatever the code currently does, so comparing two versions means
- * running it twice against two builds and diffing win rates whose seeds happen to
- * line up.
- *
- * This runs both. Every (opponent, seed, seat) triple is played twice -- once
- * with the focus deck's treatment agent and once with its control agent, the
- * opponent's agent being identical in both -- so the pair differs only in the
- * modules under test. Discordant pairs are then counted directly, which is a
- * McNemar test: paired games cancel the seed's share of the variance instead of
- * estimating it, so a two-point change is visible in hundreds of games rather
- * than tens of thousands.
- *
- * Usage:
- *   pnpm deck:ab --deck "(Green) Roronoa Zoro - Starter Deck 32" --disable threat-removal --seeds 120
- *   pnpm deck:ab --deck "(Green) Roronoa Zoro - Starter Deck 32" --disable threat-removal,counter-budget --opponent "(Purple) Charlotte Katakuri - Starter Deck 34" --seeds 300
- *   pnpm deck:ab --deck "(Black/Yellow) Marshall.D.Teach - Official Feature Deck" --disable op16-teach --opponents "(Blue/Yellow) Nami - Official Feature Deck","(Blue) Kuzan - Starter Deck 33"
- *
- * Opponents are played in parallel, one worker per core; `--jobs 1` forces the
- * single-process run. Results do not depend on the split -- see `tools/shard.ts`.
- */
 import { GameService } from "@one-piece-sim/engine-core";
 import {
   FORMAT_DECK_IDS,
@@ -86,11 +55,6 @@ function parse(argv: string[]): Options {
     .split(",")
     .filter(Boolean);
   const formatOnly = flags.has("format");
-  // The field a deck is actually asked to beat is the app's roster, so that is
-  // the default opponent set; `--format` narrows it to the six format decks to
-  // reproduce a number taken before the roster grew. A variant of the focus deck
-  // is always dropped -- same Leader, same policy, so it measures a decklist
-  // change rather than a matchup.
   const field = (formatOnly ? FORMAT_DECK_IDS : SELECTABLE_DECK_IDS).filter(
     (candidate) => candidate !== deck && !isDeckVariantPair(candidate, deck),
   );
@@ -120,14 +84,7 @@ function parse(argv: string[]): Options {
   };
 }
 
-/**
- * One game of focus deck vs opponent, with the focus seat piloted by `focusAgent`.
- *
- * The opponent's agent is rebuilt per game rather than reused, because several
- * registered policies close over per-game state; sharing one across the treatment
- * and control runs of the same seed would leak the first game into the second and
- * quietly destroy the pairing this tool exists to provide.
- */
+// Rebuild opponent agent per game; some policies close over mutable per-game state that would leak across paired runs.
 async function playGame(
   options: Options,
   opponentDeck: string,
@@ -171,14 +128,6 @@ async function playGame(
   return observation.phase === "finished" ? observation.winner : null;
 }
 
-/**
- * McNemar z on the discordant pairs.
- *
- * Only the games the change actually flipped carry information: a seed both
- * versions win says nothing about the change. Testing the two win rates as if
- * they were independent samples would fold every shared seed back into the
- * variance and need roughly an order of magnitude more games for the same power.
- */
 interface Tally {
   games: number;
   treatmentWins: number;
@@ -220,8 +169,6 @@ async function main(): Promise<void> {
   const rows: Array<Record<string, string | number>> = [];
   const overall = emptyTally();
 
-  // One opponent's games are independent of every other's, so the opponent list
-  // is the natural shard unit and the merge is a lookup by opponent name.
   if (options.jobs > 1) {
     const results = await runShards<Array<[string, Tally]>>({
       arguments: stripFlags(process.argv.slice(2), ["jobs", "shard"]),
@@ -264,7 +211,6 @@ async function main(): Promise<void> {
           seat,
           control,
         );
-        // An unfinished game on either side breaks the pair, so drop both.
         if (treatmentWinner === null || controlWinner === null) continue;
         const treatmentWon = treatmentWinner === seat;
         const controlWon = controlWinner === seat;
@@ -273,8 +219,6 @@ async function main(): Promise<void> {
         if (controlWon) tally.controlWins += 1;
         if (treatmentWon && !controlWon) tally.treatmentOnly += 1;
         if (controlWon && !treatmentWon) tally.controlOnly += 1;
-        // Two games per pair, counted so the parent's progress line matches the
-        // games actually played rather than the pairs that survived.
         played += 2;
         reportShardProgress(played);
       }

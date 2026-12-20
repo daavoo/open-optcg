@@ -1,13 +1,3 @@
-/**
- * Prints a card's text from the printed-text cache:
- *
- *   pnpm card:text OP17-042 [OP17-043 ...]
- *
- * The repository commits no printed text -- see docs/asset-packs.md -- so a
- * mechanic's comment names the card and its clause and this is how a reader
- * sees the words it implements. Needs the cache `pnpm reference:audit` writes;
- * says so when it is missing.
- */
 import { requireKnownCard } from "@one-piece-sim/cards";
 import {
   loadPrintedTextCache,

@@ -32,8 +32,6 @@ def annotated(game: dict) -> list[dict]:
     """
     learner = game["spec"]["learner"]
     won = game["winner"] == learner
-    # Both seats' decisions are noted when Python plays both (one model
-    # against another); only the learner's join its lines.
     notes = iter([n for n in game["notes"] if n.get("seat", learner) == learner])
     lines: list[dict] = []
     for action in game["trace"]["actions"]:
@@ -55,8 +53,6 @@ def annotated(game: dict) -> list[dict]:
                 "winProbability": round((note["value"] + 1) / 2, 4),
             }
         lines.append(line)
-    # Each decision's drop: its win probability less the next one's, or less
-    # the result after the last.
     mine = [line for line in lines if "scorer" in line]
     for here, after in zip(mine, mine[1:] + [None]):
         later = after["scorer"]["winProbability"] if after else (1.0 if won else 0.0)
@@ -85,8 +81,7 @@ def write_trace(game: dict, path: Path, checkpoint: str | None) -> list[dict]:
         "events": [],
         "scorer": {"checkpoint": checkpoint, "seat": learner, "won": game["winner"] == learner},
     }
-    # The bridge's games are timed; replayed without the limit, the app plays
-    # the game on past the turn that decided it.
+    # Preserve timeLimit in replay config so the app stops at the same turn limit instead of playing past it
     if "timeLimit" in game["trace"]:
         header["config"]["timeLimit"] = game["trace"]["timeLimit"]
     lines = annotated(game)

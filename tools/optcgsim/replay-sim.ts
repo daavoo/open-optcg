@@ -1,17 +1,3 @@
-/**
- * Replays a recorded sim game through the bridge without the sim.
- *
- *   pnpm optcgsim:replay <game>.sim.jsonl [--until N] [--model path]
- *
- * A `.sim.jsonl` holds every table the sim showed the bridge and the move it
- * was sent back. Fed to the bridge again in order, the same tables get the
- * same answers for as long as the bridge's code has not changed what it says,
- * so the engine's game is rebuilt exactly as it was -- which is what lets a
- * place the two games parted be looked at, or a fix for it tried, in seconds.
- *
- * The replay stops at the first table the bridge now answers differently:
- * the sim's later tables followed from the old answer, not the new one.
- */
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -1,18 +1,3 @@
-/**
- * Installing the bridge into a player's copy of OPTCGSim.
- *
- * What the README makes a person do by hand -- download BepInEx, extract it
- * beside the sim, edit `run_bepinex.sh`, build the plugin, copy the DLL into
- * `BepInEx/plugins/` -- is what this does, in the order the sim needs it:
- *
- *   1. BepInEx 5.4.23.6, extracted into the sim folder (skipped if present).
- *   2. `run_bepinex.sh`'s `executable_name`, set to the sim's own name, and
- *      the script made executable.
- *   3. The plugin DLL for the platform, from the newest `bridge-*` release.
- *
- * Nothing here touches the sim's own files: BepInEx adds files beside them,
- * and removing them is the whole uninstall.
- */
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -36,34 +21,25 @@ import {
   type Platform,
 } from "./platform.js";
 
-/** The tag prefix the bridge's own releases carry. */
 export const BRIDGE_TAG_PREFIX = "bridge-";
 
-/** The plugin's own config, which it creates on first load. */
 const CONFIG_NAME = "dev.open-optcg.optcgsim-bridge.cfg";
 
 export interface InstallOptions {
-  /** The folder holding the sim executable. */
   simDir: string;
   platform?: Platform;
-  /** Pin a release; defaults to the newest `bridge-*`. */
   release?: string;
-  /** A local DLL, for a checkout that has not cut a release yet. */
   pluginDll?: string;
-  /** A DLL shipped inside the launcher's own bundle, used when a release has none. */
   bundledPlugin?: string;
   github?: ReleaseClient;
-  /** Where the install record is written; defaults to the app-support folder. */
   statePath?: string;
   log?: (line: string) => void;
-  /** Report what would happen without writing anything. */
   dryRun?: boolean;
 }
 
 export interface InstallResult {
   simDir: string;
   platform: Platform;
-  /** The `bridge-*` release installed, or `"local"` for a pinned DLL. */
   bridge: string;
   bepinexInstalled: boolean;
   pluginInstalled: boolean;
@@ -88,9 +64,6 @@ export async function installSim(
   if (options.pluginDll) {
     plugin = new Uint8Array(readFileSync(options.pluginDll));
   } else {
-    // The release page is where updates come from, but it is not required to
-    // install: a launcher that shipped with a plugin DLL in its own bundle uses
-    // that, so a player's first run needs no release and no network.
     const release = await findRelease(github, options.release);
     if (release) {
       bridge = release.tag;
@@ -163,7 +136,6 @@ export async function installSim(
   };
 }
 
-/** The release to install from, or undefined when GitHub cannot be reached. */
 async function findRelease(
   github: ReleaseClient,
   tag: string | undefined,
@@ -173,7 +145,6 @@ async function findRelease(
       ? await github.release(tag)
       : await github.newest(BRIDGE_TAG_PREFIX);
   } catch {
-    // Offline, rate-limited or a bad tag: the bundled plugin still installs.
     return undefined;
   }
 }
@@ -200,21 +171,11 @@ async function installBepInEx(options: {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, contents);
   }
-  // macOS keeps BepInEx's doorstop library beside the executable; the
-  // quarantine bit a browser download adds would stop the loader loading it.
   const script = runScript(platform);
   if (script) chmodSync(join(simDir, script), 0o755);
   return true;
 }
 
-/**
- * Points `run_bepinex.sh` at the sim.
- *
- * The script ships with `executable_name=""` and refuses to start until it is
- * filled in. It is edited in place rather than regenerated: BepInEx's own
- * script does more than launch the app, and a later BepInEx update should not
- * be undone by this.
- */
 async function setExecutableName(options: {
   simDir: string;
   platform: Platform;
@@ -256,16 +217,7 @@ async function installPlugin(options: {
   return true;
 }
 
-/**
- * Turns the unattended batch off in the plugin's own config.
- *
- * `Games` under `[AiVsAi]` makes the plugin take the sim's menu over on every
- * launch and start that many AI vs AI games. It is a research switch for
- * collecting games, not a way to play, and a machine that once ran a batch
- * would otherwise never show the menu again -- which reads as the plugin being
- * broken. BepInEx rewrites the file when the sim exits, so this has to run with
- * the sim closed, which is when the launcher runs it.
- */
+// BepInEx rewrites this config on sim exit, so this must run while the sim is closed to prevent [AiVsAi] Games from hijacking launch.
 export function silenceAutoBatch(
   simDir: string,
   log: (line: string) => void,
@@ -283,7 +235,6 @@ export function silenceAutoBatch(
   return true;
 }
 
-/** What the launcher recorded last time, or nothing. */
 export function installedState(path = launcherStatePath()):
   | {
       simDir: string;

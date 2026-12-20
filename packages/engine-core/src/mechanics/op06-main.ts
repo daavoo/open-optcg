@@ -1,16 +1,3 @@
-/**
- * OP06 `[Main]` Events and `[Activate: Main]` programs.
- *
- * Split by timing window like every other whole-set import; see
- * `mechanics/README.md`. Comments paraphrase what each program has to do rather
- * than quoting the card -- printed text is a runtime asset, not repo content
- * (`pnpm card:text OP06-0xx` prints it from the local cache).
- *
- * Three OP06 identities the community decks ship stay in the modules named
- * after those decks rather than here: OP06-022 and OP06-118 (`op06-yamato.ts`)
- * and OP06-058, whose `[Main]` Event was migrated off the hand-written register
- * into this file before the set was imported and stays where it was.
- */
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import {
@@ -35,7 +22,6 @@ import {
   thrillerBarkLeader,
 } from "./op06-shared.js";
 
-/** "Your Leader gains +N power during this turn." */
 const buffOwnLeader = (
   amount: number,
   bind: string,
@@ -54,18 +40,6 @@ const buffOwnLeader = (
   },
 });
 
-/**
- * OP06-095 Shadows Asgard, printed on the `[Main]` and the `[Counter]` alike:
- * one program, registered from both tables.
- *
- * The second buff is paid per Character K.O.'d, which is what `perCards` with
- * `each: 1` says -- the binding the `choose` filled is the count. The first
- * +1000 lands whether or not anything is K.O.'d, so it is sequenced ahead of
- * the choice rather than nested inside it.
- *
- * "Any number" is a `max` the board can never exceed: five Characters is the
- * board limit, so a wider maximum would only add options that cannot be taken.
- */
 const shadowsAsgard: MechanicEffect = {
   kind: "sequence",
   effects: [
@@ -96,15 +70,6 @@ const shadowsAsgard: MechanicEffect = {
   ],
 };
 
-/**
- * "Your Characters with a cost of C or less cannot be K.O.'d in battle during
- * this turn." -- OP06-096, printed on its `[Counter]` and re-run by its own
- * `[Trigger]`.
- *
- * A `select` over the whole board rather than a choice: the clause names every
- * qualifying Character. `battle-ko-immune` and not `ko-immune` -- the sentence
- * names a battle, and an effect's K.O. still kills these bodies.
- */
 export const battleShield: MechanicEffect = {
   kind: "select",
   selector: {
@@ -123,17 +88,6 @@ export const battleShield: MechanicEffect = {
   },
 };
 
-/**
- * OP06-039 You Ain't Even Worth Killing Time!!, printed on the `[Main]` and
- * re-run by its own `[Trigger]`: one program, registered from both tables.
- *
- * The two branches read the same ceiling and differ in what they do with it,
- * which is why the rest half has no `rested` filter and the K.O. half does.
- */
-/**
- * OP06-040 Shark Arrows, printed on the `[Main]` and re-run by its own
- * `[Trigger]`: one program, registered from both tables.
- */
 export const sharkArrows: MechanicEffect = {
   kind: "choose",
   selector: {
@@ -149,17 +103,7 @@ export const sharkArrows: MechanicEffect = {
   effect: { kind: "knock-out", binding: "op06-shark-arrows" },
 };
 
-/**
- * OP06-056 Ama no Murakumo Sword, printed on the `[Main]` and re-run by its own
- * `[Trigger]`: two bodies under the deck, each with its own ceiling.
- *
- * Two `choose` steps rather than one, because the ceilings differ -- and the
- * second excludes the first, since one Character cannot fill both halves of the
- * sentence. "In any order" is about where they land in the deck, which for two
- * cards going under it is not a decision worth asking.
- */
-// Both picks first, then one placement: the two go under the deck together,
-// in the order their owner chooses (Bandai's OP06-056#1).
+// Bandai OP06-056 Q&A 1: pick both targets before placing them under the deck together in the owner's chosen order.
 export const murakumoSword: MechanicEffect = {
   kind: "sequence",
   effects: [
@@ -216,10 +160,6 @@ export const killingTime: MechanicEffect = {
   ],
 };
 
-/**
- * OP06-097 Negative Hollow, printed on the `[Main]` and re-run by its own
- * `[Trigger]`: its user picks the card, face-down.
- */
 export const negativeHollow: MechanicEffect = trashFromOpponentHandBlind(
   1,
   "op06-negative-hollow",
@@ -228,13 +168,6 @@ export const negativeHollow: MechanicEffect = trashFromOpponentHandBlind(
 export const op06MainMechanics: SetMechanics = {
   eventMain: [
     [
-      // OP06-017 Meteor-Strike of Love (2): a Life card for +3000, printed on
-      // the `[Main]` and the `[Counter]` alike.
-      //
-      // Turn-scoped rather than battle-scoped, which is what "during this
-      // turn" says: the same program serves both windows, and on the Counter
-      // side the raised card is the one being attacked, so the battle reads it
-      // through `currentPower` rather than through the battle's own scalar.
       "OP06-017",
       {
         cost: 2,
@@ -266,13 +199,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-018 Gum-Gum King Kong Gatling (2): +3000, and +1000 more while the
-      // opponent is holding something big.
-      //
-      // The second buff is its own choice, so the two can land on different
-      // cards -- which is the printed reading of two "up to 1" sentences, and
-      // occasionally the right play: +3000 on the attacker and +1000 on the
-      // body that has to survive the crack-back.
       "OP06-018",
       {
         cost: 2,
@@ -302,49 +228,16 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-019 Blue Dragon Seal Water Stream (3): removal by power rather
-      // than by cost, which reaches a cheap body the opponent has pumped.
       "OP06-019",
       {
         cost: 3,
         program: { effect: koPowerAtMost(5_000, "op06-water-stream") },
       },
     ],
+    ["OP06-039", { cost: 4, program: { effect: killingTime } }],
+    ["OP06-040", { cost: 2, program: { effect: sharkArrows } }],
+    ["OP06-056", { cost: 2, program: { effect: murakumoSword } }],
     [
-      // OP06-039 You Ain't Even Worth Killing Time!! (4): rest a body, or kill
-      // one that has already attacked. Printed on the `[Main]` and re-run by
-      // its own `[Trigger]`.
-      "OP06-039",
-      { cost: 4, program: { effect: killingTime } },
-    ],
-    [
-      // OP06-040 Shark Arrows (2): two cheap rested bodies at once, which is
-      // what the Fish-Man deck's own rest effects set up. Printed on the
-      // `[Main]` and re-run by its own `[Trigger]`.
-      "OP06-040",
-      { cost: 2, program: { effect: sharkArrows } },
-    ],
-    [
-      // OP06-056 Ama no Murakumo Sword (2): two bodies under the deck, each
-      // with its own ceiling.
-      //
-      // Two `choose` steps rather than one, because the ceilings differ -- and
-      // the second excludes the first, since one Character cannot fill both
-      // halves of the sentence. "In any order" is about where they land in the
-      // deck, which for two cards going under it is not a decision worth
-      // asking.
-      "OP06-056",
-      { cost: 2, program: { effect: murakumoSword } },
-    ],
-    [
-      // OP06-057 But I Will Never Doubt a Woman's Tears!!!! (1): a small buff
-      // and a coin flip on the top card of the deck.
-      //
-      // "A cost of 2" is exact rather than a ceiling, so it is `minCost` and
-      // `maxCost` together. A public `reveal` and not a private look -- the
-      // printed word is what the difference is -- and what is not played goes
-      // to either end of the deck, which is the decision `order-to-bottom`'s
-      // `alternate` asks.
       "OP06-057",
       {
         cost: 1,
@@ -401,17 +294,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-058 Gravity Blade Raging Tiger (7): `pnpm card:text OP06-058`.
-      //
-      // Migrated off the hand-written `[Main]` Event register. The clause names Characters on both
-      // sides of the table, which is what `player: "either"` says, and that is
-      // also why the destination is `"owner"` rather than a fixed seat: a
-      // binding filled from both boards has two owners, and each card goes
-      // under its own deck.
-      //
-      // `maxCost` is the effective cost, which is what the branch this
-      // replaces read -- unlike OP11-061 Culverin beside it, whose own branch
-      // read the printed number.
       "OP06-058",
       {
         cost: 7,
@@ -438,9 +320,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-077 Black Bug (4): the GERMA removal, behind the archetype's own
-      // "behind on DON!!" gate. The `[Trigger]` half is the same clause a
-      // cost lower and without the gate.
       "OP06-077",
       {
         cost: 4,
@@ -454,12 +333,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-078 GERMA 66 (1): the archetype's search, five deep.
-      //
-      // `typeIncluding` and not `type`: the printed clause names a type
-      // *including* "GERMA", which is the one reading that reaches both
-      // {GERMA 66} and {Kingdom of GERMA} -- two of the five bodies the deck
-      // wants are the second.
       "OP06-078",
       {
         cost: 1,
@@ -469,24 +342,10 @@ export const op06MainMechanics: SetMechanics = {
         }),
       },
     ],
+    ["OP06-095", { cost: 2, program: { effect: shadowsAsgard } }],
+    ["OP06-097", { cost: 2, program: { effect: negativeHollow } }],
     [
-      // OP06-095 Shadows Asgard (2): the Leader's own buff, paid for with the
-      // cheap bodies the Thriller Bark deck keeps replaying.
-      "OP06-095",
-      { cost: 2, program: { effect: shadowsAsgard } },
-    ],
-    [
-      // OP06-097 Negative Hollow (2): a discard the opponent chooses.
-      "OP06-097",
-      { cost: 2, program: { effect: negativeHollow } },
-    ],
-    [
-      // OP06-116 Reject (4): removal, or the last point of damage.
-      //
-      // The second branch is Yellow's own shape: it only reaches for the win
-      // while the opponent is on their last Life card, and the Life card it
-      // then adds to the hand is the price. The price sits inside the same
-      // condition: off 1 Life the branch does nothing at all (Q&A OP06-116#1).
+      // Bandai OP06-116 Q&A 1: adding your own Life card to hand is gated on opponent having 1 Life; otherwise the branch does nothing.
       "OP06-116",
       {
         cost: 4,
@@ -528,10 +387,6 @@ export const op06MainMechanics: SetMechanics = {
   ],
   counterEvent: [
     [
-      // OP06-017 Meteor-Strike of Love, the `[Counter]` half of the same
-      // sentence: `power: 0` with an `optional` program is the type's shape for
-      // a payout that depends on an answer rather than on board state -- see
-      // `counterEventPower`, which reports "decided as it resolves" for it.
       "OP06-017",
       {
         cost: 2,
@@ -564,13 +419,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-059 White Snake (2): a small Counter that replaces itself.
-      //
-      // `power: 0` and a turn-scoped `modify-power` rather than the declarative
-      // battle power, because the printed clause says "during this turn" and
-      // names a card the player picks -- which need not be the one being
-      // attacked. The draw is why it is offered at all past the point where a
-      // defense already holds: `hasOtherEffect` is derived true for it.
       "OP06-059",
       {
         cost: 2,
@@ -586,19 +434,8 @@ export const op06MainMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP06-095", { cost: 2, power: 0, program: { effect: shadowsAsgard } }],
     [
-      // OP06-095 Shadows Asgard, the `[Counter]` half: the same program the
-      // `[Main]` table registers, which is what "[Main]/[Counter]" prints.
-      "OP06-095",
-      { cost: 2, power: 0, program: { effect: shadowsAsgard } },
-    ],
-    [
-      // OP06-096 ...Nothing...at All!!! (3): a Life card buys the whole board a
-      // turn of surviving battles.
-      //
-      // Adds no power at all, which is the point: the attack lands and the
-      // Character lives. `power: 0` with an `optional` program is read as
-      // "decided as it resolves" rather than as a promised 0.
       "OP06-096",
       {
         cost: 3,
@@ -631,13 +468,6 @@ export const op06MainMechanics: SetMechanics = {
   ],
   activateMain: [
     [
-      // OP06-011 Tot Musica: rests an [Uta] for +5000, which is the Red deck's
-      // whole reason to run a Leader and a Character of the same name.
-      //
-      // `includeLeader` because the pool prints an Uta Leader and the clause
-      // names "cards" rather than Characters -- resting the Leader is a real
-      // payment, and `rest` writes `leaderRested` for it. `rested: false`, so
-      // an already-rested Uta is not offered as a cost that costs nothing.
       "OP06-011",
       {
         oncePerTurn: true,
@@ -674,13 +504,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-015 Lily Carnation: trades a big body for a mid-sized one out of
-      // the trash, rested.
-      //
-      // The cost reads *current* power, so a body pumped past 6000 by DON!! is
-      // a legal payment; the body it buys back is filtered on printed power,
-      // because that card is still in the trash. The 2000-to-5000 window is
-      // exact on both ends, which is why it is a `minPower` and a `maxPower`.
       "OP06-015",
       {
         oncePerTurn: true,
@@ -729,11 +552,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-016 Raise Max: goes under its owner's deck to shrink something by
-      // 3000, which is a 1-cost body answering a 3000-power attacker.
-      //
-      // Not `[Once Per Turn]`, and it does not need to be: the cost removes the
-      // source from the field, so there is no second offer to withhold.
       "OP06-016",
       {
         oncePerTurn: false,
@@ -756,19 +574,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-020 Hody Jones (Leader): rests itself to rest one of the
-      // opponent's DON!! or a cheap body, and gives up its own Life draws for
-      // the turn.
-      //
-      // `sourceActive` rather than `[Once Per Turn]`: the cost rests the
-      // Leader, which withholds the second offer on its own. The price is the
-      // second sentence and it is real -- this Leader's own deck adds a Life
-      // card to hand on six different clauses, and none of them resolve for
-      // the rest of the turn. See `cannot-life-to-hand`.
-      //
-      // "DON!! cards or Characters" is one selection over two pools, which is
-      // what `rest-opponent-cards` is for; every other rest in the set names
-      // Characters alone.
       "OP06-020",
       {
         oncePerTurn: false,
@@ -800,11 +605,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-021 Perona (Leader): rest a body, or shrink one's cost by 1.
-      //
-      // The cost debuff is what makes the deck's own "cost N or less" removal
-      // reach one step higher, which is why it is printed beside a rest rather
-      // than beside a power debuff.
       "OP06-021",
       {
         oncePerTurn: true,
@@ -828,11 +628,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-034 Hyouzou: rests a body, grows, and pays a Life card for it.
-      //
-      // The +1000 is not conditional on there being anything to rest -- the
-      // printed sentence joins the two with "and" -- so it is sequenced beside
-      // the choice rather than nested inside it.
       "OP06-034",
       {
         oncePerTurn: true,
@@ -854,14 +649,7 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-043 Aramaki: a card from hand and a cheap body under a deck for
-      // +3000, which turns an 8000 Blocker into a body that trades up.
-      //
-      // Both payments are mandatory once the clause is taken, so the `choose`
-      // that names the buried Character is `min: 1`. A cost that cannot be paid
-      // cannot be activated (Q&A OP06-043#1), so the outer `if` withholds the
-      // offer while neither field holds a cheap enough Character -- rather than
-      // taking the hand card and spending the turn's use for nothing.
+      // Bandai OP06-043 Q&A 1: outer guard withholds activation unless a cost 2 or less Character exists to place under deck as cost.
       "OP06-043",
       {
         oncePerTurn: true,
@@ -920,20 +708,11 @@ export const op06MainMechanics: SetMechanics = {
         },
       },
     ],
-    // The four Vinsmoke siblings that trade themselves in for their larger
-    // print. One shape, four names -- see `germaSwapUp`.
     ["OP06-060", germaSwapUp("Vinsmoke Ichiji", 7, "op06-ichiji-swap")],
     ["OP06-064", germaSwapUp("Vinsmoke Niji", 5, "op06-niji-swap")],
     ["OP06-066", germaSwapUp("Vinsmoke Yonji", 4, "op06-yonji-swap")],
     ["OP06-068", germaSwapUp("Vinsmoke Reiju", 4, "op06-reiju-swap")],
     [
-      // OP06-062 Vinsmoke Judge, second clause: DON!! back to rest one of the
-      // opponent's DON!! -- a tempo trade the archetype is happy to make, since
-      // its own payouts read *behind* on DON!!.
-      //
-      // `rest-don` on the opponent rests their active DON!!, which is the pool's
-      // only node for it: `rest-opponent-cards` would offer their Characters
-      // alongside, and this clause names DON!! alone.
       "OP06-062",
       {
         oncePerTurn: true,
@@ -953,11 +732,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-079 Kingdom of GERMA (Stage): a card from hand and its own rest
-      // for a three-deep look at the archetype's bodies.
-      //
-      // `sourceActive` again in place of `[Once Per Turn]`: the Stage rests to
-      // pay, so it cannot be asked twice in a turn.
       "OP06-079",
       {
         oncePerTurn: false,
@@ -984,14 +758,7 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-083 Oars: a 4-cost 7000 body that cannot attack until it eats one
-      // of its own crew.
-      //
-      // `negate` on the source is what lifts the printed ban: the derived
-      // `rules.cannotAttack` flag is read through `characterEffectsSwitchedOff`,
-      // so a negated Oars may swing. Its own instance is a legal payment -- the
-      // clause names {Thriller Bark Pirates} Characters and Oars is one, so the
-      // printed text allows a body to eat itself, pointless as that is.
+      // OP06-083 can intentionally K.O. itself as cost because the printed clause does not specify other Thriller Bark Pirates.
       "OP06-083",
       {
         oncePerTurn: false,
@@ -1026,8 +793,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-098 Thriller Bark (Stage): a rested DON!! and its own rest for a
-      // cheap body out of the trash, rested.
       "OP06-098",
       {
         oncePerTurn: false,
@@ -1069,7 +834,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-102 Kamakiri: a 1-cost Stage under a deck buys removal.
       "OP06-102",
       {
         oncePerTurn: true,
@@ -1082,8 +846,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-111 Braham: the same currency as OP06-102, spent on a rest that
-      // reaches twice as high.
       "OP06-111",
       {
         oncePerTurn: true,
@@ -1096,14 +858,6 @@ export const op06MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP06-117 The Ark Maxim (Stage): rests itself and an [Enel] to sweep
-      // every cheap body off the opposing board.
-      //
-      // Both halves of the cost are mandatory once taken, and the [Enel] is
-      // filtered on `rested: false` for the reason every other rest cost here
-      // is: resting a rested card pays nothing. `sourceActive` withholds the
-      // second offer, which is what makes the printed `[Once Per Turn]` almost
-      // redundant -- almost, because an effect could set the Stage active again.
       "OP06-117",
       {
         oncePerTurn: true,

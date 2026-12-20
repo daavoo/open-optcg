@@ -1,11 +1,3 @@
-/**
- * ST-22 battle-window programs: one `[On Your Opponent's Attack]`, one
- * `[When Attacking]` and one `[Counter]` Event.
- *
- * Comments paraphrase what each program has to do rather than quoting the card
- * -- printed text is a runtime asset, not repo content
- * (`pnpm card:text ST22-0xx` prints it from the local cache).
- */
 import { SOURCE_BINDING } from "../mechanics.js";
 import { drawThenBottom } from "./op05-on-play.js";
 import { type SetMechanics } from "./registry.js";
@@ -14,9 +6,6 @@ import { revealTopWhitebeard } from "./st22-shared.js";
 export const st22BattleMechanics: SetMechanics = {
   onOpponentAttack: [
     [
-      // ST22-002 Izo: the body itself pays for a filter -- a card drawn and one
-      // put under the deck. No `[Once Per Turn]` and none needed: the cost is
-      // the Character, so it is once per copy by construction.
       "ST22-002",
       {
         oncePerTurn: false,
@@ -41,10 +30,6 @@ export const st22BattleMechanics: SetMechanics = {
   ],
   whenAttacking: [
     [
-      // ST22-012 Marco: a hit on the top of the deck is +1000 that outlasts
-      // the attack -- it holds through the opponent's next turn, so the body
-      // that swung defends at 6000. Its K.O. replacement is in
-      // `st22-replacements.ts`.
       "ST22-012",
       {
         effect: revealTopWhitebeard("st22-marco-top", {
@@ -58,12 +43,6 @@ export const st22BattleMechanics: SetMechanics = {
   ],
   counterEvent: [
     [
-      // ST22-016 Take That Back!!: +4000 on a top-of-deck hit.
-      //
-      // `power: 0` with the buff in the program, because the payout hangs on a
-      // card nobody has seen yet -- a fixed number would promise the defender
-      // power a miss will not deliver. Its `[Trigger]` is in
-      // `st22-triggers.ts`.
       "ST22-016",
       {
         cost: 1,

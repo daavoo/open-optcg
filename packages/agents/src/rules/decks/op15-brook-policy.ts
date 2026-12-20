@@ -1,15 +1,3 @@
-/**
- * (Green/Black) Brook's policy, behind the OP15-022 Leader.
- *
- * The Leader moves the deck-out loss to the end of the turn the deck empties,
- * and its [Activate: Main] [Once Per Turn] trashes the top 4 -- setting a
- * Character active on the turn that leaves the deck at 0. Five of the fifty's
- * cards trash off the top of the deck as well, and the trash is what OP15-092
- * Luffy, OP15-086 Nami and OP15-095 Gum-Gum Storm count. The deck therefore
- * spends its own deck as a resource, and the feature page's warning is the
- * whole of this policy: mill for the trash, but keep enough deck to reach the
- * turn that wins, and empty it only on that turn.
- */
 import type { GameObservation } from "@one-piece-sim/protocol";
 import {
   chooseGenericCounter,
@@ -25,11 +13,6 @@ import type { Tactics } from "../tactics.js";
 const BROOK_LEADER = "OP15-022";
 const DOCKING_SIX = "OP15-088";
 
-/**
- * How many cards each self-mill takes off the top of the deck. Sanji's is
- * conditional on a {Straw Hat Crew} Leader, which this deck always has, and
- * Chopper's and Lola's are not optional, so playing the body pays the mill.
- */
 const PLAY_MILL: ReadonlyMap<string, number> = new Map([
   ["OP15-081", 5],
   ["OP15-085", 3],
@@ -38,22 +21,12 @@ const PLAY_MILL: ReadonlyMap<string, number> = new Map([
 const LEADER_MILL = 4;
 const DOCKING_SIX_MILL = 3;
 
-/**
- * The deck to leave behind after any mill that is not the finishing one: one
- * draw a turn for the turns a game still has left once the trash is built.
- */
 const BROOK_DECK_RESERVE = 10;
 
-/** True when a mill of `count` would leave less than the reserve. */
 function millOverdraws(t: Tactics, count: number): boolean {
   return t.observation.self.deckCount - count < BROOK_DECK_RESERVE;
 }
 
-/**
- * The finishing turn: the opponent has no Life left, so the next hit on their
- * Leader wins, and the Leader's set-active on an empty deck is one more hit.
- * The deck-out loss lands at the end of this turn, after that hit.
- */
 function finishingTurn(t: Tactics): boolean {
   return t.observation.opponent.lifeCount === 0;
 }
@@ -96,21 +69,6 @@ const NAMI = "OP15-086";
 const CHOPPER = "OP15-085";
 const BROOK = "OP15-032";
 
-/**
- * What each of the three trash-reaching clauses should take, higher first.
- *
- * - OP15-086 Nami plays a cost-7-or-less {Straw Hat Crew} Character from the
- *   trash with [Rush]: Luffy is the reason the card is in the deck -- 9000
- *   base once the trash holds 10 -- then the 7000 bodies, Pirates Docking Six
- *   first because its own [On Play] plays a Chopper back as well.
- * - OP15-085 Chopper adds a {Straw Hat Crew} Character other than itself from
- *   the trash to hand: the two cards that win, Luffy and the Nami that
- *   replays it, then the bodies in the order Nami would take them.
- * - OP15-088 Pirates Docking Six plays a cost-2-or-less {Straw Hat Crew}
- *   Character from the trash: Chopper, whose [On Play] trashes 3 more and whose
- *   [Activate: Main] fetches Luffy, then Zoro's protection and the Nami that
- *   digs. Sanji last: played from the trash it still trashes 5 off the deck.
- */
 const TRASH_CHOICE: ReadonlyMap<string, ReadonlyMap<string, number>> = new Map([
   [
     NAMI,
@@ -151,11 +109,6 @@ const TRASH_CHOICE: ReadonlyMap<string, ReadonlyMap<string, number>> = new Map([
   ],
 ]);
 
-/**
- * Rank the card a trash-reaching clause takes. Every trash option of those
- * three sources is scored, one above an unlisted card, so the table decides
- * the whole choice rather than handing the unscored cards back to the ladder.
- */
 export function createOp15BrookTrashChoiceModule(): PolicyModule {
   return heuristics("op15-brook-trash-choice", [
     preferAmong("Take the card from the trash this deck wants most.")
@@ -169,12 +122,6 @@ export function createOp15BrookTrashChoiceModule(): PolicyModule {
   ]);
 }
 
-/**
- * The power a set-active has to buy before it is worth a card. OP15-032
- * Brook's [Activate: Main] trashes a 6000 body to set one Character active;
- * that is a second attack only when the Character is one the opponent has to
- * answer, and 7000 is the smallest body in the fifty that is.
- */
 const RESTAND_WORTH = 7000;
 
 function restandTargets(t: Tactics): number {
@@ -186,10 +133,6 @@ function restandTargets(t: Tactics): number {
   ).length;
 }
 
-/**
- * OP15-032 Brook's set-active, and the Leader's on an empty deck: spend it on
- * a rested attacker that is worth a second swing, and on the biggest one.
- */
 export function createOp15BrookRestandModule(): PolicyModule {
   return heuristics("op15-brook-restand", [
     never(
@@ -215,17 +158,6 @@ export function createOp15BrookRestandModule(): PolicyModule {
   ]);
 }
 
-/**
- * The bodies worth a Counter card to keep, which the generic Counter step
- * never defends: with `protectedCards` empty it spends nothing on a Character.
- *
- * OP15-092 Luffy is the finisher every other card in the fifty feeds, and
- * OP15-086 Nami is the 8-cost that plays it back with [Rush]. OP15-088
- * Pirates Docking Six and OP15-087 Nico Robin are the other 7000 bodies, and
- * neither prints a Counter value, so each is a card the hand cannot turn back
- * into defence. A Counter card spent to save any of them goes to the trash,
- * which is where this deck wants its cards anyway.
- */
 const BROOK_PROTECTED_FROM_COUNTER: ReadonlySet<string> = new Set([
   LUFFY,
   NAMI,

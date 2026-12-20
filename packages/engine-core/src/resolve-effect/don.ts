@@ -1,9 +1,3 @@
-/**
- * DON!! moved by an effect rather than by the turn's own attachment.
- *
- * One of the per-kind resolver modules `resolveEffect` dispatches to; see
- * `resolve-effect/index.ts` for the table and the contract they share.
- */
 import {
   donReturnHasChoice,
   donReturnPools,
@@ -13,7 +7,6 @@ import { leaderInstanceId } from "../effects.js";
 import { type EffectContext } from "./context.js";
 import { type PublicEvent } from "@one-piece-sim/protocol";
 
-/** `return-don`. */
 export function resolveReturnDon({
   state,
   effect,
@@ -38,9 +31,6 @@ export function resolveReturnDon({
     pool,
     effect.onFieldAtPayment,
   );
-  // Keep asking while a pick could still move a DON!!. Once none can, the
-  // remaining DON!! are already sitting where they have to have come from and
-  // there is nothing left to decide.
   if (
     origins.length > 0 &&
     donReturnHasChoice(state, effect.playerId, origins, effect.onFieldAtPayment)
@@ -54,7 +44,6 @@ export function resolveReturnDon({
   return [];
 }
 
-/** `give-rested-don`. */
 export function resolveGiveRestedDon({
   state,
   effect,

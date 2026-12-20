@@ -1,9 +1,3 @@
-/**
- * The DSL's read side: resolving a `CardSelector` to the cards it names, and
- * deciding a `MechanicCondition`. Both read the bindings a running program has
- * made so far, which is why they take the execution's bindings rather than a
- * bare state.
- */
 import {
   cardAttributes,
   type CardDatabase,
@@ -60,13 +54,6 @@ import {
 } from "./mechanics.js";
 import { opponentOf } from "./board.js";
 
-/**
- * The attributes a board Character answers to, printed or granted.
- *
- * Attribute is otherwise read straight off the card database; a Character that
- * has been handed one for the turn (OP15-093) needs the board state folded in,
- * and every attribute question about a *board* card should ask here.
- */
 export function boardCardAttributes(
   state: GameState,
   card: BoardCard,
@@ -79,7 +66,6 @@ export function boardCardAttributes(
   return [...cardAttributes(db.require(card.cardNumber)), ...granted];
 }
 
-/** The Character a program's source noted earlier this turn, if it still holds. */
 function rememberedTargetOf(
   state: GameState,
   context: MechanicContext,
@@ -91,7 +77,6 @@ function rememberedTargetOf(
   return noted && noted.turn === state.turn ? noted.instanceId : undefined;
 }
 
-/** The DON!! given to the card a binding names, for a per-DON!! multiplier. */
 export function givenDonOfBinding(
   state: GameState,
   execution: MechanicExecution,
@@ -108,7 +93,6 @@ export function givenDonOfBinding(
   return 0;
 }
 
-/** The printed cost of a binding's first card, wherever it sits; 0 without one. */
 export function printedCostOfBinding(
   state: GameState,
   execution: MechanicExecution,
@@ -122,14 +106,6 @@ export function printedCostOfBinding(
   return db.require(cardNumber).cost ?? 0;
 }
 
-/**
- * Whether a `play` node's target is a Stage rather than a Character.
- *
- * Only OP12-080 Baratie prints a clause that plays one ("[Trigger] Play this
- * card"), and a Stage has its own area: it is bound by neither the
- * five-Character limit nor a "cannot play Character cards" restriction, and
- * playing one over an existing Stage trashes the old one.
- */
 export function stagePlay(
   state: GameState,
   instanceId: string,
@@ -138,9 +114,7 @@ export function stagePlay(
 ): boolean {
   const located = findCardZone(state, instanceId);
   if (!located) {
-    // A Trigger's own card is held outside every zone while its program runs,
-    // which is exactly the case OP12-080 Baratie's "[Trigger] Play this card"
-    // reaches -- so the category comes off the source rather than off a zone.
+    // Resolving Trigger cards sit outside all zones during execution, so check context.source directly.
     return (
       instanceId === context.source.instanceId &&
       db.get(context.source.cardNumber)?.category === "stage"
@@ -152,7 +126,6 @@ export function stagePlay(
   return card !== undefined && db.require(card.cardNumber).category === "stage";
 }
 
-/** Whether `instanceId` is an Event card sitting in a zone. */
 export function eventPlay(
   state: GameState,
   instanceId: string,
@@ -166,18 +139,7 @@ export function eventPlay(
   return card !== undefined && db.require(card.cardNumber).category === "event";
 }
 
-/**
- * Whether `card` has `keyword`, counting printed text, auras and turn-scoped
- * grants -- the same three sources `hasKeyword` in `engine.ts` folds.
- *
- * Duplicated rather than imported because `engine.ts` imports this module, and
- * the halves it needs are reachable from here: `hasStaticKeyword` for printed
- * text and auras, and the `BoardCard` flags for the grants. Keep the two in
- * step -- a keyword that grows a fourth source has to be taught to both.
- *
- * A Leader is not handled: no selector in the pool asks a Leader for a keyword,
- * and a Leader reached through `includeLeader` carries no `BoardCard` flags.
- */
+// Must stay in sync with hasKeyword in engine.ts (duplicated to avoid circular import); Leaders are not handled.
 function cardHasKeyword(
   state: GameState,
   playerId: PlayerId,
@@ -206,13 +168,6 @@ function cardHasKeyword(
   return granted || hasStaticKeyword(state, playerId, board, keyword, db);
 }
 
-/**
- * The card number of a bound instance, wherever on the table it now sits.
- *
- * `sameNameAsBinding` asks about a card the program has already moved -- the
- * cost EB02-039 trashed is in the trash by the time the payoff selects -- so
- * the lookup walks the zones rather than one of them.
- */
 function boundCardNumber(
   state: GameState,
   instanceId: string,
@@ -235,14 +190,7 @@ export function selectCards(
   bindings: Record<string, string[]>,
   db: CardDatabase = defaultCardDatabase,
 ): CardInstance[] {
-  // "1 Character", with no side named: both boards are eligible, and each side
-  // is filtered as its own owner's -- which is what keeps `canBeTargeted`,
-  // `canRest`'s rest-immunity question and `effectiveCost`'s controller-scoped
-  // layers reading each card against the player who actually controls it. The
-  // controller's own cards come first, the order every other selector presents.
   if (selector.player === "either") {
-    // `limit` is dropped from each half and applied to the pair: a cap of one
-    // over "1 Character" means one card in total, not one per side.
     const unlimited = { ...selector };
     delete unlimited.limit;
     const both = [
@@ -273,10 +221,7 @@ export function selectCards(
       return card;
     }),
   );
-  // A resolving [Trigger] card is parked in the trash while its effect is
-  // still asking, but by the rules it gets there only once the effect has
-  // resolved -- so its own effect cannot find it there: OP15-079 Absalom's
-  // Trigger cannot return Absalom (Bandai's OP15-079#2).
+  // Resolving [Trigger] cards are parked in trash early; exclude source until resolution finishes (Bandai OP15-079 Q&A 2).
   if (context.viaTrigger && zones.includes("trash")) {
     cards = cards.filter(
       (card) => card.instanceId !== context.source.instanceId,
@@ -292,8 +237,7 @@ export function selectCards(
     ];
   }
   if (selector.binding !== undefined) {
-    // Before `position`, so "the top card of the ones you looked at" means the
-    // first of them rather than the top of the whole zone.
+    // Must run before position filter so "top/bottom of bound cards" indexes the bound subset, not the whole zone.
     const bound = new Set(bindings[selector.binding] ?? []);
     cards = cards.filter((card) => bound.has(card.instanceId));
   }
@@ -310,10 +254,6 @@ export function selectCards(
   }
   const matches = cards.filter((card) => {
     const definition = db.require(card.cardNumber);
-    // Printed *and* granted attributes, so `attribute` and an `anyOf` branch
-    // that names one cannot disagree about the same card. A board Character can
-    // have been handed an attribute for the turn; a card in hand or deck has
-    // only what it prints.
     const attributes =
       "rested" in card
         ? boardCardAttributes(state, card as BoardCard, db)
@@ -422,10 +362,6 @@ export function selectCards(
           ? ((card as BoardCard).cannotRestUntilTurn ?? -1)
           : -1) < state.turn &&
           !isRested(state, card) &&
-          // "[printed text omitted -- pnpm card:text <card>]"
-          // is continuous rather than a window, so it is asked of the card
-          // itself. Only an opposing effect is barred, which is exactly what a
-          // selector reaching across the table is.
           !(
             selector.player === "opponent" &&
             isRestImmune(state, playerId, card, db)
@@ -487,21 +423,11 @@ export function selectCards(
         .map((instanceId) => ({ instanceId, cardNumber: DON_CARD_NUMBER })),
     );
   }
-  // `limit` used to be applied after an unconditional return, so it silently
-  // did nothing. Every current caller pairs it with an equal `count`, which is
-  // why nothing broke; applying it here makes the selector mean what it says.
   return selector.limit === undefined
     ? matches
     : matches.slice(0, selector.limit);
 }
 
-/**
- * A card's *base* power -- the highest live "base power becomes N" setter, or
- * its printed power -- for a Leader or a board Character.
- *
- * `undefined` for an instance that is on neither, which is what a binding
- * pointing at a card that has since left the field resolves to.
- */
 export function baseCardPower(
   state: GameState,
   instanceId: string,
@@ -532,19 +458,6 @@ export function baseCardPower(
   return undefined;
 }
 
-/**
- * The write half of {@link baseCardPower}: record one more "base power
- * becomes N" on a Leader or a Character.
- *
- * Added beside whatever setters the card already carries rather than over
- * them, because rule 4-9-2-1 applies the highest live one -- a 6000 written
- * over a 7000 leaves the card at 7000, and still applies once that lapses.
- *
- * Returns the card's owner and, when a higher setter (stored or a static
- * `set-base` layer) keeps this one from applying, the base that does -- so the
- * event can say so rather than announce a number the board is not at.
- * `undefined` for an instance on neither side.
- */
 export function addBasePowerSetter(
   state: GameState,
   instanceId: string,
@@ -588,7 +501,6 @@ export function addBasePowerSetter(
     : { owner };
 }
 
-/** {@link addBasePowerSetter} for this turn or this battle, as a swap writes. */
 export function setBaseCardPower(
   state: GameState,
   instanceId: string,
@@ -608,7 +520,6 @@ export function setBaseCardPower(
   );
 }
 
-/** A board card's current power, for the one effect that copies it. */
 export function currentPowerOfBoardCard(
   state: GameState,
   playerId: PlayerId,
@@ -715,16 +626,7 @@ export function conditionMatches(
     const card = state.players[playerId].board.find(
       (candidate) => candidate.instanceId === context.source.instanceId,
     );
-    // A source that is no longer on the board falls back to its own snapshot:
-    // OP14-051 Hatchan prints `[DON!! x2]` on an `[On K.O.]`, and by the time
-    // that clause is dispatched the Character is in the trash and its DON!! has
-    // gone back to the rested pile. The rule reads the state the Character left
-    // in, which is what the K.O. paths preserve by handing over the whole board
-    // entry.
-    // A Leader keeps its DON!! on the player rather than in a board entry, so
-    // neither lookup above can see it: OP10-002 Caesar Clown and OP10-022
-    // Trafalgar Law print `[DON!! xN]` on a Leader's own clause, and without
-    // this the gate answered zero and the clause never fired.
+    // Off-board [On K.O.] sources fall back to their pre-K.O. attachedDon snapshot after DON!! returns to rested.
     const attached =
       context.source.instanceId === `${playerId}-leader`
         ? state.players[playerId].leaderAttachedDon.length
@@ -765,9 +667,6 @@ export function conditionMatches(
     if (!attacker) return false;
     if (!battleTargetMatches(condition.filter, attacker)) return false;
     if (condition.attribute === undefined) return true;
-    // Granted attributes count as well as printed ones, the same reading
-    // `CardSelector.attribute` takes -- a Character handed <Slash> for the turn
-    // is a <Slash> attacker.
     const board = state.players[attack.attackerPlayerId].board.find(
       (card) => card.instanceId === attacker.instanceId,
     );
@@ -780,8 +679,6 @@ export function conditionMatches(
     const top = state.players[resolvePlayer(context, condition.player)].deck[0];
     if (top === undefined) return false;
     const cost = db.require(top.cardNumber).cost;
-    // A card with no printed cost -- a Leader -- answers no band and no
-    // equality, rather than reading as zero.
     if (cost === null) return false;
     if (condition.operator === "lte") return cost <= condition.value;
     if (condition.operator === "gte") return cost >= condition.value;
@@ -835,9 +732,6 @@ export function conditionMatches(
     );
   }
   if (condition.kind === "source-current-power") {
-    // The source is only ever on a board when a clause asks this -- every
-    // printed use is a `[When Attacking]` on a Character -- so a source that
-    // has left the field answers 0 rather than throwing.
     const owner = (["p1", "p2"] as const).find((candidate) =>
       state.players[candidate].board.some(
         (card) => card.instanceId === context.source.instanceId,
@@ -952,55 +846,14 @@ export function conditionMatches(
   return count >= condition.value;
 }
 
-/**
- * The condition gating a program whose entire effect is a bare `if` with
- * nothing unconditional in front of it, or `null` when there is no such gate
- * to pre-check.
- *
- * An `[Activate: Main]` printed as "If [condition], [effect]" with no cost is
- * always legal to declare under the real rules -- the `if` is resolved, not a
- * legality check -- but offering it when the condition is already known false
- * is a repeatable-looking no-op with nothing behind it, the same trap
- * `ActivateMainProgram.requires`'s doc comment names for an unaffordable
- * cost. This only covers the bare-`if` shape deliberately: a program that
- * pays a real cost before its `if` (OP17-063 Kaido's DON!! −1) is left alone,
- * because paying that cost is itself part of what "activating" means, and
- * this project isn't taking a rules opinion on whether that's ever offered.
- */
+// Only gates bare if effects; programs that pay a cost before an if remain legal even when the condition is false.
 export function bareGateCondition(
   program: MechanicProgram,
 ): MechanicCondition | null {
   return program.effect.kind === "if" ? program.effect.condition : null;
 }
 
-/**
- * True when every card selection this program makes would find nothing.
- *
- * The trap this exists to name: an "up to N" clause is legal to activate
- * whatever the board looks like -- 8-4-4-1 lets a player choose 0 -- so the
- * engine offers `[Main]` and `[Activate: Main]` programs whose only effect is
- * a selection even when that selection has no candidates. A pilot that fires
- * the first activation it is offered then pays the cost, trashes the Event and
- * resolves nothing. Five decks each grew their own rule against exactly this:
- * `op13-sabo`'s "K.O. with nothing in range", `op16-enel`'s "Event with
- * nothing on the board to answer", `op17-shanks`'s "no rested Character to
- * freeze", and two in `op12-rosinante`.
- *
- * Unlike {@link bareGateCondition}, the answer is *reported* on the action
- * rather than used to withhold it. A failed bare gate means the program does
- * nothing either way, so not offering it is semantically identical to
- * resolving it. An empty selection is not: the cost is still paid and the
- * Event still leaves the hand, and a player may legally want that. Withholding
- * it would be a rules opinion, so this only tells the caller what it is
- * looking at.
- *
- * Conservative by construction -- it answers `true` only for programs built
- * entirely out of selections, and `false` for anything it cannot fully
- * account for. A program that draws, rests or ramps *and* selects is doing
- * something whatever the board holds; `seq[draw,choose]` and `seq[rest,choose]`
- * are both in the pool and neither is inert. Of the 231 `[Main]` programs in
- * the card pool, 104 are selection-only and so can ever be reported.
- */
+// Diagnostic flag only, never withhold legality: per CR 8-4-4-1 empty or "up to" selections remain legal to activate.
 export function programSelectsNothing(
   state: GameState,
   context: MechanicContext,
@@ -1013,11 +866,6 @@ export function programSelectsNothing(
   return effectSelectsNothing(state, context, program.effect, bindings, db);
 }
 
-/**
- * True when a sequence step only charges the controller or grants something
- * already freely available (e.g. moving an `"active"` DON!! onto a friendly
- * unit). Moving a `"rested"` DON!! is a real payoff and returns false.
- */
 export function stepIsPriceOnly(
   context: MechanicContext,
   effect: MechanicEffect,
@@ -1028,24 +876,13 @@ export function stepIsPriceOnly(
       return effect.player === "self";
     case "attach-don":
     case "give-rested-don":
-      // `give-rested-don` defaults to `"rested"` when the field is absent, so
-      // an omitted `from` is a payoff. `attach-don` always states it.
       return effect.player === "self" && effect.from === "active";
     case "rest":
-      // Only the source, and only when resting it is not itself a trigger:
-      // `whenRestedInvocation` fires the rested card's own program, which would
-      // make this a payoff. Registered through a seam because
-      // `mechanics/index.ts` cannot be imported here -- see
-      // {@link registerWhenRestedCards}.
       return (
         effect.binding === SOURCE_BINDING &&
         !whenRestedCards.has(context.source.cardNumber)
       );
     case "move":
-      // "Trash this Character", and the two neighbouring shapes the census
-      // found: back to the owner's hand, and to the bottom of the owner's deck.
-      // All three take the source off the field and give nothing back; a `move`
-      // of anything *else* is a payoff, which is why the binding is checked.
       return (
         effect.binding === SOURCE_BINDING &&
         (effect.to.player === "self" || effect.to.player === "owner") &&

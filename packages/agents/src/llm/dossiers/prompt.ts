@@ -55,7 +55,6 @@ function promptCard(value: unknown, count?: unknown): string {
     : `<card ${attributes} />`;
 }
 
-/** Renders a `llmMatchContext` object into the prompt's match-context section. */
 export function formatDeckDossierContext(
   context: PromptRecord,
 ): string | undefined {

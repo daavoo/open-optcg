@@ -1,14 +1,3 @@
-/**
- * Tournament builds from the 2026-10-17 pool scan: Limitless (online play and
- * offline majors) and onepiecetopdecks.com, kept where they pass
- * `validateDeck` as Standard. Each is a build of a training list
- * (`ml/bridge/deck-pool-scan.ts`, `ml/bridge/decks.ts`) or a shipped deck, at
- * least 8 cards from every list of its Leader that training already had,
- * picked farthest-first so they spread over what players run.
- *
- * Regenerate rather than hand-edit: the scan and the pick are in
- * ml/checkpoints/pool-scan-2026-10-17 (`pool-scan2.ts`, `rank_pool.py`).
- */
 import type { DeckBuildEntry } from "./deck-builds.js";
 
 export const SCANNED_BUILDS: readonly DeckBuildEntry[] = [

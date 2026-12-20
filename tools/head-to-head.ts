@@ -1,10 +1,3 @@
-/**
- * Plays two decks against each other over paired seats.
- *
- * `deck:benchmark` runs a focus deck against the format six; this answers the
- * narrower question of how two specific decks match up, which is what two meta
- * profiles in the same repository need.
- */
 import { GameService } from "@one-piece-sim/engine-core";
 import { acceptsSimulator } from "@one-piece-sim/agents/local";
 import { createRulesAgent } from "../packages/cli/src/agent-factory.js";

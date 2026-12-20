@@ -1,23 +1,8 @@
-/**
- * OP10 clauses that fire inside a battle: `[When Attacking]`,
- * `[On Your Opponent's Attack]` and the `[Counter]` Events.
- */
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { opponentDiscardsAtFive } from "./op10-shared.js";
 import { lookAndAdd } from "./shared.js";
 
-/**
- * "You may return 1 of your {X} type Characters with a cost of N or more to the
- * owner's hand: <effect>" -- OP10-002 Caesar Clown's Leader clause and OP10-047
- * Koala both pay this way, and it is the Punk Hazard/Revolutionary Army shell's
- * only recurring cost.
- *
- * The payoff is nested inside the cost's `choose` so an empty board cannot buy
- * it, the reason `payFromHand` documents. "To the owner's hand" is the
- * controller's own hand here -- the Character being returned is theirs -- and
- * `player: "owner"` says so without restating which side that is.
- */
 const returnOwnBodyFor = (
   type: string,
   minCost: number,
@@ -50,10 +35,6 @@ const returnOwnBodyFor = (
 export const op10BattleMechanics: SetMechanics = {
   whenAttacking: [
     [
-      // OP10-002 Caesar Clown (Leader): "[printed text omitted -- pnpm card:text OP10-002]"
-      //
-      // `[DON!! x2]` on a *Leader*, so the gate reads the DON!! given to the
-      // Leader rather than to a board entry -- see `source-attached-don`.
       "OP10-002",
       {
         oncePerTurn: false,
@@ -91,12 +72,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-010 Chadros.Higelyges (Brownbeard): "[printed text omitted -- pnpm card:text OP10-010]"
-      //
-      // A payoff for a *small* board, which is unusual enough to be worth
-      // stating: the count is of the player's own Characters at current power,
-      // and this Character counts itself -- a 5000 body that has been pumped past
-      // 6000 is one of the "1 or less" until a second joins it.
       "OP10-010",
       {
         effect: {
@@ -122,11 +97,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-045 Cavendish: "[printed text omitted -- pnpm card:text OP10-045]"
-      //
-      // The trash is the second half of the draw, not a cost, so it is mandatory
-      // and comes after -- and one of the two cards just drawn is a legal
-      // discard.
       "OP10-045",
       {
         oncePerTurn: true,
@@ -153,7 +123,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-047 Koala: "[printed text omitted -- pnpm card:text OP10-047]"
       "OP10-047",
       {
         oncePerTurn: false,
@@ -168,7 +137,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-051 Hack: "[printed text omitted -- pnpm card:text OP10-051]"
       "OP10-051",
       {
         oncePerTurn: false,
@@ -189,11 +157,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-069 Fighting Fish: "[printed text omitted -- pnpm card:text OP10-069]"
-      //
-      // Two DON!! readings in one clause: one given to this Character to switch
-      // the ability on, and one returned from the field to pay it. `donMinus`
-      // covers the second; the first is the `[DON!! x1]` gate around it.
       "OP10-069",
       {
         oncePerTurn: false,
@@ -219,9 +182,7 @@ export const op10BattleMechanics: SetMechanics = {
                   kind: "sequence",
                   effects: [
                     { kind: "return-don", player: "self", count: 1 },
-                    // The `[DON!! x1]` is read again once the DON!! −1 is
-                    // paid: Bandai's OP10-069#1 ruling is that returning the
-                    // one given DON!! leaves nothing to K.O. with.
+                    // Bandai ruling OP10-069 Q&A 1: re-check [DON!! x1] after returning DON!!, because returning the sole given DON!! leaves none to K.O. with.
                     {
                       kind: "if",
                       condition: {
@@ -255,11 +216,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-100 Inazuma: "[printed text omitted -- pnpm card:text OP10-100]"
-      //
-      // A ceiling that is the *sum* of both Life piles, which is Yellow's own
-      // clock: it starts wide and closes as the game goes, so the clause is worth
-      // most early. Its `[Trigger]` is in `op10-triggers.ts`.
       "OP10-100",
       {
         oncePerTurn: false,
@@ -290,11 +246,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-118 Monkey.D.Luffy: "[printed text omitted -- pnpm card:text OP10-118]"
-      //
-      // The cost is deck refill rather than a resource spend, which is what makes
-      // it repeatable in a Black deck that mills itself. Its "[printed text omitted -- pnpm card:text OP10-118]" half is a
-      // static ability.
       "OP10-118",
       {
         oncePerTurn: false,
@@ -326,12 +277,6 @@ export const op10BattleMechanics: SetMechanics = {
   ],
   onBlock: [
     [
-      // OP10-077 Bellamy: "[printed text omitted -- pnpm card:text OP10-077]"
-      //
-      // Two DON!! rested for one added: a net loss of one this turn and a net
-      // gain of one from the next Refresh, paid for by having blocked. `[On
-      // Block]` is its own window -- see `OnBlockProgram` -- because it fires
-      // because this card blocked, not because an attack was declared.
       "OP10-077",
       {
         oncePerTurn: false,
@@ -353,11 +298,6 @@ export const op10BattleMechanics: SetMechanics = {
   ],
   onOpponentAttack: [
     [
-      // OP10-066 Giolla: "[printed text omitted -- pnpm card:text OP10-066]"
-      //
-      // Resting an attacker mid-battle does not stop the attack it has already
-      // declared; what it buys is one fewer attack next turn, which is why this
-      // is a defensive clause on a 2-cost body.
       "OP10-066",
       {
         oncePerTurn: true,
@@ -390,11 +330,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-071 Donquixote Doflamingo: "[printed text omitted -- pnpm card:text OP10-071]"
-      //
-      // A DON!! rested for a DON!! added: net neutral this turn and one ahead
-      // from the next Refresh, which is Purple's whole ramp. Its `[On Play]` half
-      // is in `op10-on-play.ts`.
       "OP10-071",
       {
         oncePerTurn: true,
@@ -416,12 +351,6 @@ export const op10BattleMechanics: SetMechanics = {
   ],
   counterEvent: [
     [
-      // OP10-018 Ten-Layer Igloo (2): "[printed text omitted -- pnpm card:text OP10-018]"
-      //
-      // The +3000 is the battle number the engine holds as a scalar, so it is the
-      // `power` field; the −2000 is turn-scoped and lands on a card, so it is a
-      // `modify-power` in the program. Two different durations in one clause,
-      // which is exactly the split the two fields exist for.
       "OP10-018",
       {
         cost: 2,
@@ -447,21 +376,8 @@ export const op10BattleMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP10-019", { cost: 1, power: 3_000, target: { isLeader: true } }],
     [
-      // OP10-019 Divine Departure (1): "[printed text omitted -- pnpm card:text OP10-019]"
-      //
-      // The Leader alone, so the power is worth nothing while a Character is
-      // blocking -- `target: { isLeader: true }`, which both the offer's forecast
-      // and the resolution read.
-      "OP10-019",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP10-040 The Weak Do Not Have the Right to Choose How They Die (5): the
-      // `[Counter]` half of a `[Main]`/`[Counter]` Event -- "[printed text omitted -- pnpm card:text OP10-040]"
-      //
-      // No Counter power at all: it answers an attack by removing the attacker,
-      // which is only possible because the attacker rested to declare.
       "OP10-040",
       {
         cost: 5,
@@ -485,9 +401,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-078 I Do Not Forgive Those Who Laugh at My Family!!! (1): the
-      // `[Counter]` half of its `[Main]`/`[Counter]` search. No power: it trades a
-      // card in hand for a better one mid-battle rather than defending the hit.
       "OP10-078",
       {
         cost: 1,
@@ -499,11 +412,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-080 Little Black Bears (3): "[printed text omitted -- pnpm card:text OP10-080]"
-      //
-      // Both halves of the draw's gate in one `all-of`: a late-game board and a
-      // hand that has been spent, which is when a 3-cost Counter is worth
-      // replacing itself.
       "OP10-080",
       {
         cost: 3,
@@ -535,10 +443,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-115 Let's Meet Again in the New World (2): "[printed text omitted -- pnpm card:text OP10-115]"
-      //
-      // The card that replaces itself only at 0 Life, which is where Yellow
-      // deliberately plays from.
       "OP10-115",
       {
         cost: 2,
@@ -559,13 +463,6 @@ export const op10BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-117 ROOM (1): "[printed text omitted -- pnpm card:text OP10-117]"
-      //
-      // The condition governs the whole clause, so it gates both halves: the
-      // power through `powerWhen`, which keeps the offer's forecast honest, and
-      // the un-rest through the program's own `if`. Setting a Character active
-      // during the opponent's turn is what makes it a Blocker again for the next
-      // attack, which is the real payoff of a 1-cost Counter.
       "OP10-117",
       {
         cost: 1,

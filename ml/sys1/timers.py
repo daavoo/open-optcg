@@ -13,8 +13,6 @@ import time
 from collections import defaultdict
 from contextlib import contextmanager
 
-# This process's stages, and the workers' own (`server.ts` `SYS1_PROFILE`),
-# which come back on each reply and are summed over the workers.
 TIMES: dict[str, float] = defaultdict(float)
 WORKER_TIMES: dict[str, float] = defaultdict(float)
 

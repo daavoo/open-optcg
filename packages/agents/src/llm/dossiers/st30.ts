@@ -1,12 +1,5 @@
 import type { DeckStrategyDossier } from "./types.js";
 
-/**
- * ST-30 is a precon, so both sources below are the product itself and every
- * line here is read off the seventeen cards. The instruction that matters most
- * -- that "Character with 6000 base power" is this deck's tribe, and that a
- * bigger body is a downgrade -- is a statement about this fifty rather than
- * about the Leader.
- */
 export const st30Dossier: DeckStrategyDossier = {
   version: 1,
   deckId: "(Red/Green) Luffy & Ace - Starter Deck 30",

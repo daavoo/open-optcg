@@ -1,10 +1,3 @@
-/**
- * The twelve program registries, merged from one module per set.
- *
- * Adding a set means adding its module here; adding a card means editing only
- * that set's module. `card-mechanics.ts` reads the maps below and owns the
- * lookup and dispatch on top of them.
- */
 import { formatMechanics } from "./format.js";
 import { op07BattleMechanics } from "./op07-battle.js";
 import { op07MainMechanics } from "./op07-main.js";
@@ -462,22 +455,13 @@ export const triggerPrograms = registries.trigger;
 export const replacementPrograms = registries.replacement;
 export const damageReplacementPrograms = registries.damageReplacement;
 
-// The interpreter offers a registered replacement whenever its own `knock-out`
-// node would remove a Character, and it cannot import this module to find them:
-// every set module here imports `../mechanics.js`, so the edge would close a
-// cycle. Handing the merged registry over once, at init, is the seam.
+// Init-time registration avoids a circular import between set modules (which import mechanics.js) and this registry.
 registerReplacementPrograms(replacementPrograms);
-// Same seam, for the damage replacement the `deal-damage` node offers.
 registerDamageReplacements(damageReplacementPrograms);
-// Same seam, for the two Characters whose text activates an Event out of hand.
 registerEventMainPrograms(eventMainPrograms);
-// Same seam, for OP18-105's activation of another card's [Trigger].
 registerTriggerPrograms(triggerPrograms);
-// Same seam again, for the one fact the inertness walk needs about a card it is
-// only ever handed the *program* of: whether resting it is a price or a payoff.
 registerWhenRestedCards(new Set(whenRestedPrograms.keys()));
-// Same seam for continuous text. Order is the order an observation's static
-// power breakdown lists the auras reaching one card in.
+// Registration order determines the aura order in observe()'s static power breakdown.
 registerStaticAbilities([
   ...op14StaticAbilities,
   ...op10StaticAbilities,
@@ -524,8 +508,7 @@ registerStaticAbilities([
   ...st14StaticAbilities,
   ...st10StaticAbilities,
 ]);
-// Same seam for the signal-driven reactions. Order is the order one player's
-// reactions to the same signal are offered in.
+// Registration order determines the order one player's reactions to the same signal are offered.
 registerReactionRules([
   ...op07ReactionRules,
   ...op12ReactionRules,

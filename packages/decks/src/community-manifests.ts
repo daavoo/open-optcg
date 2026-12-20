@@ -101,7 +101,6 @@ import { st30LuffyAceCdmxManifest } from "./st30-luffy-ace-cdmx-manifest.js";
 import { st37LuffyManifest } from "./st37-luffy-manifest.js";
 import { st38CrocodileManifest } from "./st38-crocodile-manifest.js";
 
-/** Constructed lists beyond the generated format decks: official feature decks and tournament lists. */
 export const tournamentDecks = {
   "(Blue/Yellow) Nami - Official Feature Deck": op16NamiManifest,
   "(Black/Yellow) Marshall.D.Teach - Official Feature Deck": op16TeachManifest,
@@ -235,7 +234,6 @@ export const tournamentDecks = {
     op18SpandamPreviewManifest,
 } as const satisfies Record<string, DeckManifest>;
 
-/** Official starter deck products and Bandai recommended builds. */
 export const starterDecks = {
   "(Purple) Monkey.D.Luffy - Starter Deck 18": st18LuffyManifest,
   "(Blue) Ace & Newgate - Starter Deck 22": st22AceNewgateManifest,

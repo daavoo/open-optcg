@@ -1,8 +1,3 @@
-/* ============================================================================
-   BUTTONS
-   The three shared button grammars -- primary, secondary, text -- and the
-   overrides the menu card's paper puts on them.
-   ========================================================================= */
 .primary,
 .secondary:not(.action-button),
 .text-button {
@@ -26,10 +21,7 @@
     0 4px 0 var(--ember-deep),
     0 10px 22px rgba(0, 0, 0, 0.5);
 }
-/* Hover lifts the button 2px, which moves its edges away from the cursor that
-   caused the lift -- a pointer resting within 2px of an edge un-hovers, drops
-   back onto the button, and jitters forever. This pad keeps the hover area at
-   the un-lifted bounds, so a hover that starts holds. */
+/* Expands hit area so the 2px hover lift cannot move the edge off the cursor and cause hover jitter. */
 .primary::after {
   content: "";
   position: absolute;

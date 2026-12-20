@@ -1,18 +1,5 @@
 import type { DeckStrategyDossier } from "./types.js";
 
-/**
- * ST-26 is a precon, and the dossier says so. There is no tournament write-up
- * to cite for a starter deck and no competitive build to compare it to, so two
- * of the three sources below are the product itself: Bandai's card list for the
- * series, and the deck list the same product ships with.
- *
- * The third is a real piloting guide -- Bandai's own feature-deck page for this
- * Leader, which is not about ST-26 but is about OP09-061 and its DON!!-return
- * package. The two claims it makes about play order are the two this file
- * repeats: return more than one DON!! with Roronoa Zoro so the Leader answers
- * it, and spend the removal Event before the refund has fired rather than
- * after. Everything else here is read off the fifteen cards.
- */
 export const st26Dossier: DeckStrategyDossier = {
   version: 1,
   deckId: "(Purple/Black) Monkey.D.Luffy - Starter Deck 26",

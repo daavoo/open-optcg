@@ -1,17 +1,3 @@
-/**
- * Per-card breakdown of the traced seat's deck across a directory of bridge
- * traces (record_traces.py): how often each card is drawn and used, how it is
- * used (played, Counter, cast, discarded, attacks, blocks), and the win rate
- * with it drawn against without ("impact"). Prints a markdown table.
- *
- *   SYS1_EXTRA_DECKS=/tmp/variants.json pnpm exec tsx \
- *     ml/bridge/card-usage.ts ml/checkpoints/mon-traces
- *
- * Impact is a correlation, not an effect: a card drawn mostly in long games or
- * from behind takes those games' results, a Counter left unused because the
- * game was already won reads as a winner, and it is relative to the list's own
- * average. Use it to find suspects; measure them with list_ab.py.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {

@@ -1,9 +1,3 @@
-/**
- * `play-card`: Pay a card's cost out of hand and put it on the field, then open its `[On Play]`.
- *
- * One of the eleven handlers `applyAction` dispatches to; see
- * `actions/index.ts` for the table and the contract they share.
- */
 import { playCostFromHand } from "../hand-price.js";
 import { createOnPlayEffect, placeCharacter } from "../effects.js";
 import { EngineError } from "../errors.js";

@@ -33,7 +33,6 @@ class Policy:
         if checkpoint:
             config = json.loads((checkpoint / "config.json").read_text())
             model, text = config["model"], config["text"]
-        # A new model reads the current render; a checkpoint, the one it was trained on.
         self.render = int(config.get("render", 1)) if checkpoint else RENDER_VERSION
         if checkpoint:
             check_render(self.render, str(checkpoint), SUPPORTED_RENDERS)
@@ -54,17 +53,10 @@ class Policy:
         )
         self.model.set_dtype(mx.bfloat16)
         if checkpoint:
-            # A checkpoint gaining the features or the critic has none of
-            # their weights; they keep their zero start.
             self.model.load_weights(str(checkpoint / "weights.safetensors"), strict=not adding)
         self.refresh()
-        # A mask over the card table (`ppo.card_keep`): when set, every
-        # decision this policy scores zeroes the learned embedding of the
-        # cards it drops. Only a PPO collector sets it.
         self.card_keep: np.ndarray | None = None
-        # The model's state is a declared input: without it `compile` bakes
-        # the weights in at first trace, and a policy being trained would keep
-        # playing its first version.
+        # inputs=[self.model.state] is required or mx.compile bakes initial weights at first trace and freezes training updates
         self._forward = mx.compile(lambda b, c: self.model(b, c), inputs=[self.model.state])
 
     def refresh(self) -> None:
@@ -104,8 +96,6 @@ class Policy:
         queued before a single evaluation, so the GPU runs them back to back.
         """
         corpus = self.corpus(decisions)
-        # The critic's features, when the decisions carry them; only the value
-        # reads them, so the probabilities are the same either way.
         extras = (
             {"privileged": np.array([d["privileged"] for d in decisions], dtype=np.float32)}
             if self.privileged and decisions and "privileged" in decisions[0]

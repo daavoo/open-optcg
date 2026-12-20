@@ -44,7 +44,6 @@ try:
     games = play(env, specs, pols, concurrent=256)
 finally:
     env.close()
-# A game the engine stopped (an error, a turn cap) comes back without a trace.
 failed = [g for g in games if "trace" not in g]
 for g in failed:
     print(f"no trace: {g['spec'][g['spec']['learner']]} vs {g['spec']}: {g.get('failed') or g.get('error') or sorted(g)}")

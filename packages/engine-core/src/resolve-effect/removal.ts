@@ -1,9 +1,3 @@
-/**
- * K.O., rest and power reduction, including the shared K.O./rest chooser every removal effect funnels through.
- *
- * One of the per-kind resolver modules `resolveEffect` dispatches to; see
- * `resolve-effect/index.ts` for the table and the contract they share.
- */
 import { fieldDonCount, returnDonToDeck } from "../don.js";
 import {
   applyAfterRest,
@@ -32,11 +26,6 @@ import { replacementPrograms } from "../mechanics/index.js";
 import { type EffectContext } from "./context.js";
 import { type PublicEvent } from "@one-piece-sim/protocol";
 
-/**
- * `ko-character`.
- *
- * Also handles `rest-character`: the two share every step but the last, and the shared chooser is where every removal effect's target selection lands.
- */
 export function resolveKoCharacter({
   state,
   effect,
@@ -49,7 +38,6 @@ export function resolveKoCharacter({
     if (effect.kind === "rest-character") {
       return applyAfterRest(state, effect.playerId, effect.afterRest);
     }
-    // Declining a K.O. hands the turn back to whatever was suspended for it.
     if (effect.resumePhase && effect.resumePlayerId) {
       state.phase = effect.resumePhase;
       state.activePlayer = effect.resumePlayerId;
@@ -160,10 +148,6 @@ export function resolveKoCharacter({
     state.activePlayer = effect.targetPlayerId;
     return [];
   }
-  // A replacement registered declaratively in `mechanics/<set>.ts`, rather than
-  // as one of the hand-written branches below. Its cost is one of two shapes,
-  // both of which reuse a pending effect that already knows how to resume the
-  // battle or effect this interrupted.
   if (optionId.startsWith("mechanic:")) {
     const [, threatenedId, protectorId] = optionId.split(":");
     if (!protectorId || !threatenedId) {
@@ -187,15 +171,6 @@ export function resolveKoCharacter({
       entry.cost.kind === "trash-self" ||
       entry.cost.kind === "trash-self-and-draw"
     ) {
-      // "…you may trash this Character instead" (OP15-094 Roronoa Zoro). Paid
-      // here rather than dispatched as a mechanic program like the shapes
-      // below: the program `replacementCostEffect` returns for this cost names
-      // the protector through a binding the caller populates, and this path
-      // dispatches a bare program with no bindings.
-      //
-      // Trashed, not K.O.'d, so nothing keyed on a K.O. fires -- the one thing
-      // that distinguishes this from `ko-self` below. Attached DON!! comes off
-      // the way it does for any card leaving the field.
       const protectorIndex = targetPlayer.board.findIndex(
         (card) => card.instanceId === protector.instanceId,
       );
@@ -206,9 +181,6 @@ export function resolveKoCharacter({
         instanceId: trashed.instanceId,
         cardNumber: trashed.cardNumber,
       });
-      // OP08-045 Thatch pays the same self-trash and draws off it, which is
-      // what makes it the one body in the pool that answering costs the
-      // opponent a card.
       const drawn =
         entry.cost.kind === "trash-self-and-draw"
           ? drawCards(
@@ -225,9 +197,6 @@ export function resolveKoCharacter({
       return drawn;
     }
     if (entry.cost.kind === "ko-self") {
-      // The protector dies through the real removal pipeline, so its own
-      // [On K.O.] fires exactly as it would from any other K.O. -- which is the
-      // whole point for OP16-014 Marco, whose [On K.O.] plays it back.
       const removed = knockOut(
         state,
         effect.targetPlayerId,
@@ -239,9 +208,7 @@ export function resolveKoCharacter({
       const onKo = createOnKoResult(
         state,
         effect.targetPlayerId,
-        // The whole board entry, not a stripped identity: a `[DON!! xN]` gate
-        // on an `[On K.O.]` (OP14-051 Hatchan) reads the DON!! that was given
-        // to the card, and it is only still readable on this object.
+        // Pass whole board entry: [DON!! xN] on [On K.O.] (OP14-051) reads DON!! still attached to this object.
         removed.card,
         effect.resumePlayerId ?? effect.playerId,
         db,
@@ -258,11 +225,6 @@ export function resolveKoCharacter({
       return koEvents;
     }
     if (entry.cost.kind !== "trash-from-hand") {
-      // Every other cost shape -- resting one of your cards, a Leader power
-      // penalty, burying three from the trash -- has no bespoke pending effect
-      // on this older path, so it runs as the mechanic program it already is
-      // and resumes through `pendingEffectResume`, the same seam a
-      // `[When Attacking]` program uses to hand the Block window back.
       const dispatched = dispatchMechanicInvocations(
         state,
         [
@@ -278,12 +240,7 @@ export function resolveKoCharacter({
                 `replacement-${protector.instanceId}`,
               ),
             },
-            // The threatened card, for a cost that acts on *it* rather than on
-            // the protector -- OP05-001 Sabo's −1000 -- and the protector
-            // itself, for a cost that acts on the protector without removing
-            // it (ST30-011 Buggy's rest). Both under the binding names the
-            // `knock-out` node's own offer uses, so `replacementCostEffect`
-            // returns one program for every site that dispatches it.
+            // Bind both protector and threatened card under replacementCostEffect's expected names (e.g. ST30-011 vs OP05-001).
             bindings: {
               [`replacement-${protector.instanceId}`]: [protector.instanceId],
               [`replacement-${protector.instanceId}-threatened`]: [
@@ -328,7 +285,6 @@ export function resolveKoCharacter({
       playerId: effect.targetPlayerId,
       sourceCardNumber: protector.cardNumber,
       sourceInstanceId: protector.instanceId,
-      // Only the cards the printed text allows as payment are offered.
       eligibleInstanceIds: payers.map((card) => card.instanceId),
       remaining: entry.cost.count,
       ...(effect.resumePhase ? { resumePhase: effect.resumePhase } : {}),
@@ -339,8 +295,6 @@ export function resolveKoCharacter({
     state.activePlayer = effect.targetPlayerId;
     return [];
   }
-  // The target's controller, not this player, decides whether a replacement
-  // effect applies. Hand the decision over and come back once it is made.
   const threatened = targetPlayer.board.find(
     (card) => card.instanceId === optionId,
   );
@@ -400,12 +354,7 @@ export function resolveKoCharacter({
     db,
   );
   if (onKo.pending) {
-    // A program's choice carries no way back of its own, unlike the
-    // hand-written [On K.O.] effects, so where play goes after it is set
-    // here: on with the battle a [When Attacking] K.O. was part of, unless
-    // the card it removed was one of the two in it, and otherwise to the
-    // turn player's Main Phase. Without it the opponent answering OP16-110
-    // Vasco Shot's rest was left holding that Main Phase themselves.
+    // Mechanic [On K.O.] choices lack a resume target: restore battle unless a battler was K.O.'d, else turn player's Main Phase.
     const battle = state.activeAttack;
     const battleGoesOn =
       onKo.pending.kind === "mechanic-choice" &&
@@ -422,9 +371,7 @@ export function resolveKoCharacter({
     if (!battleGoesOn) state.activeAttack = null;
     state.pendingEffect = onKo.pending;
     state.phase = "main";
-    // Usually `effect.targetPlayerId` (a self-chooser [On K.O.]), but
-    // OP17-053 Barbell names the opponent instead; `onKo.pending.playerId`
-    // is already resolved to whichever one actually applies.
+    // Use onKo.pending.playerId, not effect.targetPlayerId: cards like OP17-053 let the opponent choose.
     state.activePlayer = onKo.pending.playerId;
   } else if (state.activeAttack?.targetInstanceId === card.instanceId) {
     const attackerPlayerId = state.activeAttack.attackerPlayerId;
@@ -438,7 +385,6 @@ export function resolveKoCharacter({
   return [...removed.events, ...onKo.events];
 }
 
-/** `st34-don-minus-ko`. */
 export function resolveSt34DonMinusKo({
   state,
   effect,
@@ -474,14 +420,7 @@ export function resolveSt34DonMinusKo({
   return events;
 }
 
-/**
- * `set-base-power-zero`: ST34-004 Charlotte Linlin's "base power becomes 0
- * during this turn".
- *
- * A base-power setter, not a minus-printed-power modifier: "base power N or
- * less" filters and a base-power swap read the base, and rule 4-9-2-1 lets a
- * higher setter already on the card (OP16-106 Sanjuan.Wolf's 7000) outrank it.
- */
+// Must use a base-power setter, not minus-power: base-power filters/swaps read it and rule 4-9-2-1 lets higher setters outrank 0.
 export function resolveSetBasePowerZero({
   state,
   effect,
@@ -515,7 +454,6 @@ export function resolveSetBasePowerZero({
   ];
 }
 
-/** `reduce-power`. */
 export function resolveReducePower({
   state,
   effect,

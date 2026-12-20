@@ -1,18 +1,6 @@
 import { createHash } from "node:crypto";
 import { deriveRules, type PrintedText } from "@one-piece-sim/cards";
 
-/**
- * What the audit commits for a card, and what it keeps out.
- *
- * A parsed reference record carries the card's printed text. The repository
- * does not: `toCommittedRecord` replaces `effect` and `trigger` with the rules
- * derived from them and a hash of the words, and `textPackEntry` is where the
- * words go instead -- the gitignored `packages/cards/printed-text.json`, which
- * tests, tools, and `--with-text` builds read.
- *
- * Both halves come from the same parsed record in the same pass, so the hash
- * committed beside the rules is the hash of the text in the cache.
- */
 export interface ParsedCardRecord extends PrintedText {
   cardNumber: string;
   name: string;
@@ -55,7 +43,6 @@ export function textPackEntry(record: ParsedCardRecord) {
   };
 }
 
-/** The file the audit writes the text to; see `packages/cards/src/node.ts`. */
 export function textPackFile(
   source: string,
   cards: Readonly<Record<string, ReturnType<typeof textPackEntry>>>,

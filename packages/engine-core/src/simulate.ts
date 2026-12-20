@@ -7,12 +7,6 @@ import { applyOfferedAction, getLegalActions, observe } from "./engine.js";
 import { findOfferedAction } from "./offered-action.js";
 import type { GameAction, GameState } from "./model.js";
 
-/**
- * Builds the internal `GameAction` for an offered `LegalAction`.
- *
- * This mapping used to exist only inside `GameService.act`; it is shared so
- * that simulation and the live service can never drift apart.
- */
 export function toGameAction(legal: LegalAction, revision: number): GameAction {
   const { actionId } = legal;
   switch (legal.type) {
@@ -92,23 +86,10 @@ export function toGameAction(legal: LegalAction, revision: number): GameAction {
   }
 }
 
-/**
- * Applies one action to a copy of `state` and returns what `viewer` would then
- * see.
- *
- * Hidden information is preserved because the result goes back through
- * `observe`: the caller learns what its own seat would learn (its own draws,
- * its own board), never the opponent's private zones. `applyAction` already
- * clones, so the caller's state is untouched.
- *
- * Returns `undefined` when the action is not currently legal, so a policy can
- * probe freely without guarding every call.
- */
 export function simulateAction(
   state: GameState,
   actionId: string,
   viewer: PlayerId,
-  /** `state`'s legal actions, when the caller already holds them. */
   legalActions: LegalAction[] = getLegalActions(state, state.activePlayer),
 ): GameObservation | undefined {
   const legal = findOfferedAction(legalActions, actionId);
@@ -121,39 +102,18 @@ export function simulateAction(
     );
     return observe(result.state, viewer);
   } catch {
-    // Simulation must never be able to break the caller's turn.
+    // Swallow simulation errors so speculative lookahead never aborts the caller's turn.
     return undefined;
   }
 }
 
-/** A bound one-ply simulator handed to agents that ask for one. */
 export type Simulate = (actionId: string) => GameObservation | undefined;
 
-/**
- * One node in a hypothetical line of play, resumable to any depth. Keeps the
- * hypothetical `GameState` alive behind the observation while preserving hidden
- * information for the simulating seat.
- * private zones, exactly as `simulateAction` does.
- */
 export interface SimulatedLine {
-  /** What the simulating seat would see at this node. */
   readonly observation: GameObservation;
-  /** Seat the line is being evaluated for. */
   readonly viewer: PlayerId;
-  /** Seat whose decision is pending here. */
   readonly decidingPlayer: PlayerId;
-  /** Extend the line. Undefined when the action is not legal at this node. */
   advance(actionId: string): SimulatedLine | undefined;
-  /**
-   * Extend the line by the least committal legal action for whoever is deciding:
-   * `pass` when it is offered, otherwise the first legal action.
-   *
-   * This is how a single-seat planner steps past decisions that are not its own.
-   * A planner cannot know how the opponent will block or Counter, so valuing a
-   * line as "what it forces the opponent to spend" and stepping their decisions
-   * with `pass` is the honest reading: it measures the pressure the line
-   * generates, not whether it connects.
-   */
   advanceDefault(): SimulatedLine | undefined;
 }
 
@@ -191,12 +151,6 @@ function step(state: GameState, actionId: string): GameState | undefined {
   }
 }
 
-/**
- * Starts a resumable line by applying `actionId` to a copy of `state`.
- *
- * Returns `undefined` when the action is not currently legal, so a planner can
- * probe freely without guarding every call.
- */
 export function simulateLine(
   state: GameState,
   actionId: string,
@@ -206,17 +160,10 @@ export function simulateLine(
   return next ? lineFrom(next, viewer) : undefined;
 }
 
-/** A bound multi-ply planner handed to agents that ask for one. */
 export type Plan = (actionId: string) => SimulatedLine | undefined;
 
-/**
- * Agents that can use lookahead. The runner calls `useSimulator` before each
- * decision; agents without the method simply never see one, so this is additive
- * for every existing agent.
- */
 export interface SimulatingAgent {
   useSimulator(simulate: Simulate | undefined): void;
-  /** Optional deeper hook. Agents that only want one ply can omit it. */
   usePlanner?(plan: Plan | undefined): void;
 }
 

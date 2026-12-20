@@ -137,8 +137,6 @@ def analyse(arms: dict[str, list[dict]]) -> dict:
     gain, gain_ci, pairs = paired_difference(first, second)
     starter_rate, starter_ci, starter_n = rate(natural, "starter_won")
     natural_a, natural_a_ci, _ = rate(natural, "a_won")
-    # In the natural arm the roll splits the games; the two rates are not paired
-    # (a different deal each), so this is a check, not the headline.
     natural_first, _, n_first = rate([r for r in natural if r["a_started"] == 1], "a_won")
     natural_second, _, n_second = rate([r for r in natural if r["a_started"] == 0], "a_won")
     per_deck = by_group(first, second, "deck_a", floor=20)
@@ -148,8 +146,6 @@ def analyse(arms: dict[str, list[dict]]) -> dict:
     for row in second:
         row["builder_a"] = builder(row["deck_a"])
     per_builder = by_group(first, second, "builder_a", floor=20)
-    # The choice value: a per-deck choice over always-first is worth the mean
-    # of max(0, second - first) over the decks the per-deck table resolves.
     choice = float(np.mean([max(0.0, r["second"] - r["first"]) for r in per_deck.values()])) if per_deck else 0.0
     wants_second = sorted(
         ({"deck": d, **r} for d, r in per_deck.items() if r["gain"] < -2 * r["se"]),

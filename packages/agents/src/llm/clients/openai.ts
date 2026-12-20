@@ -17,16 +17,6 @@ export interface OpenAiChatClientOptions {
   temperature?: number;
   maxRetries?: number;
   fetch?: typeof globalThis.fetch;
-  /**
-   * Ask for a provider reasoning summary alongside the answer. Off by default.
-   *
-   * The answer carries its own `reasoning` now, which is what the trace viewer
-   * shows, so the summary is redundant where it arrives at all -- and it does
-   * not reliably arrive: gpt-5.6 returned `summary: []` on 21 of 25 calls in a
-   * recorded match even at `detailed`, including one that thought for 1146
-   * tokens. Kept as an opt-in for comparing the provider's account of a
-   * decision against the model's own; `null` is accepted as a spelling of off.
-   */
   reasoningSummary?: "auto" | "concise" | "detailed" | null;
 }
 
@@ -41,36 +31,9 @@ function isTransientOpenAiError(error: unknown): boolean {
   return isTransientTransportError(error);
 }
 
-/**
- * The shape of an action id, enforced by the response schema.
- *
- * The request labels its offers `action-1`, `action-2`, in the order it lists
- * them, and the agent maps the answer back to engine action IDs. So the schema
- * describes a label rather than an engine ID, and the pattern is the same on
- * every call of every game.
- *
- * Constant is the property that matters. This was once an `enum` of the exact
- * legal IDs, which made an illegal choice impossible -- and made every request
- * uncacheable, because the response format is part of the cached prefix and the
- * legal IDs change every decision. Measured against the API, a constant schema
- * reads its whole prefix from cache on the second call while a per-decision
- * enum reads zero, every call, forever; three recorded runs paid full price on
- * 271,000,000 input tokens for it. A label pattern must not drift back into
- * that: it may never be derived from the actions on offer.
- *
- * What a pattern cannot do is tell a well-formed label from an offered one --
- * `action-99` matches when eleven actions are listed. That is what the
- * correction round in `chooseAction` is for; it costs one retry on the rare
- * miss instead of a cache miss on every call.
- */
+// Keep pattern constant across calls (never derive an enum from legal IDs); response format is part of the cached prefix.
 const ACTION_ID_PATTERN = "^action-[0-9]+$";
 
-/**
- * Mark the system message as the cached prefix.
- *
- * A request is two messages and the first never changes during a game, so only
- * the leading item gets an explicit cache breakpoint.
- */
 function cacheBreakpoints(
   items: readonly { role: string; content: string }[],
 ): unknown[] {
@@ -90,10 +53,6 @@ function cacheBreakpoints(
   );
 }
 
-/**
- * The provider request body for one decision, in OpenAI Responses shape.
- * Shared by `OpenAiChatClient` and the gateway client.
- */
 export function responsesRequestBody(
   model: string,
   options: {
@@ -124,8 +83,6 @@ export function responsesRequestBody(
       ? { prompt_cache_options: { mode: "explicit", ttl: "30m" } }
       : {}),
     store: false,
-    // Omitted entirely when neither half is set: an empty `reasoning` object
-    // says nothing the default does not already say.
     ...(request.reasoningEffort || summary
       ? {
           reasoning: {
@@ -143,13 +100,6 @@ export function responsesRequestBody(
         strict: true,
         schema: {
           type: "object",
-          // The plan, then the reasoning, then the actions: a field generated
-          // before the answer is thinking that shapes it, where one generated
-          // after is a justification of a choice already made. So the order is
-          // the order the decision is made in -- the turn, then why this step
-          // of it, then the step. Asked for in the answer rather than taken
-          // from the provider's summary because the summary is not reliably
-          // returned -- see `reasoningSummary`.
           properties: {
             turnPlan: {
               type: "array",
@@ -178,20 +128,11 @@ export function responsesRequestBody(
   return body;
 }
 
-/**
- * A Responses result, in the shape both transports have to be read from.
- *
- * The OpenAI SDK returns this typed; the gateway SDK returns `unknown` because
- * the response event stream has no single generated model. Narrowing here means
- * the gateway path validates what it received instead of casting and finding out
- * at the first property access.
- */
 interface ResponsesResult {
   output_text?: unknown;
   output?: unknown;
 }
 
-/** Read one Responses result into an `LlmChatResponse`. */
 export function readResponsesResult(
   result: unknown,
   request: unknown,

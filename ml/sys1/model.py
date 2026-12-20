@@ -50,7 +50,7 @@ class Config:
 def rope_tables(positions: mx.array, dim: int, theta: float) -> tuple[mx.array, mx.array]:
     """cos/sin for arbitrary per-token positions, shape (B, 1, L, dim)."""
     inv = 1.0 / (theta ** (mx.arange(0, dim, 2, dtype=mx.float32) / dim))
-    freqs = positions[..., None].astype(mx.float32) * inv  # (B, L, dim/2)
+    freqs = positions[..., None].astype(mx.float32) * inv
     emb = mx.concatenate([freqs, freqs], axis=-1)[:, None]
     return mx.cos(emb), mx.sin(emb)
 
@@ -95,7 +95,6 @@ class Layer(nn.Module):
     def __init__(self, config: Config, index: int):
         super().__init__()
         self.is_global = index % config.global_attn_every_n_layers == 0
-        # ModernBERT's first layer reads the embedding norm's output directly.
         self.attn_norm = (
             None if index == 0 else nn.LayerNorm(config.hidden_size, config.norm_eps, bias=False)
         )
@@ -215,7 +214,6 @@ class Scorer(nn.Module):
         self.card_embed.weight = mx.zeros_like(self.card_embed.weight)
         self.card_features = features
         if features is not None:
-            # Row 0 matches no card (`CardFeatures.hot` column 0 is always 0).
             self.feature_embed = nn.Embedding(len(features.vocab) + 1, h)
             self.feature_embed.weight = mx.zeros_like(self.feature_embed.weight)
             self.number_mlp = nn.Sequential(nn.Linear(features.numbers.shape[1], h), nn.GELU(), nn.Linear(h, h))
@@ -225,10 +223,6 @@ class Scorer(nn.Module):
         self.policy = nn.Sequential(nn.Linear(h, h), nn.GELU(), nn.Linear(h, 1))
         self.value = nn.Sequential(nn.Linear(h, h), nn.GELU(), nn.Linear(h, 1))
         if privileged:
-            # The critic's view of the whole state (`bridge/privileged.ts`),
-            # added to the value head's pre-activation. Its last layer starts
-            # at zero, so a checkpoint gaining it values every position as it
-            # did and learns only the correction the hidden zones buy.
             self.critic = nn.Sequential(nn.Linear(h + privileged, h), nn.GELU(), nn.Linear(h, 1))
             last = self.critic.layers[2]
             last.weight = mx.zeros_like(last.weight)
@@ -274,10 +268,6 @@ class Scorer(nn.Module):
         rows = batch["slot_card"]
         learned = self.card_embed(rows)
         if "card_keep" in batch:
-            # PPO with `--id-dropout` only: `card_keep` (B, cards) is 0 for a
-            # card whose learned embedding is zeroed in that decision, so it
-            # is read from its text alone and the text path keeps carrying
-            # the cards the model will meet unseen.
             keep = mx.take_along_axis(batch["card_keep"], rows.astype(mx.int32), axis=1)
             learned = learned * keep[..., None].astype(learned.dtype)
         shared = self.shared_cards()
@@ -286,7 +276,7 @@ class Scorer(nn.Module):
         cards = self.card_proj(card_text[rows]) + learned
         embeds = mx.where((ids == CARD_SLOT)[..., None], cards.astype(embeds.dtype), embeds)
         hidden = self.encoder(embeds, batch["positions"], batch["allowed"])
-        options = batch["pool"].astype(hidden.dtype) @ hidden  # (B, K, H)
+        options = batch["pool"].astype(hidden.dtype) @ hidden
         logits = self.policy(options).squeeze(-1).astype(mx.float32)
         logits = mx.where(batch["option_mask"], logits, -1e9)
         state = (batch["state_pool"].astype(hidden.dtype)[:, None] @ hidden).squeeze(1)
@@ -313,8 +303,7 @@ class MixedPrecision:
         from mlx.utils import tree_map
 
         self.model = model
-        # A dict mutated in place, so `mx.compile(inputs=..., outputs=...)`
-        # sees the new master tree on every call, as it does optimizer.state.
+        # Mutated in place so mx.compile(inputs=..., outputs=...) sees updated master weights on every call.
         self.state = {"master": tree_map(lambda p: p.astype(mx.float32), model.trainable_parameters())}
 
     def apply(self, optimizer, grads) -> None:

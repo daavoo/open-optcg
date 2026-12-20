@@ -1,7 +1,3 @@
-/**
- * The choices a suspended program offers, and resuming it with the one a
- * player picked.
- */
 import {
   type CardDatabase,
   cards as defaultCardDatabase,
@@ -37,14 +33,11 @@ import {
 
 type GiftChoice = Extract<MechanicPendingChoice, { kind: "give-rested-don" }>;
 
-/** The player whose DON!! a gift to `recipient` comes out of. */
 function giftOwner(
   state: GameState,
   pending: GiftChoice,
   recipient: string,
 ): PlayerId {
-  // The recipient's owner pays: under "its owner's" (`eitherOwner`) an
-  // opposing card takes one of the opponent's DON!!, never the chooser's.
   const opponent = opponentOf(pending.playerId);
   return pending.eitherOwner &&
     (recipient === `${opponent}-leader` ||
@@ -55,17 +48,13 @@ function giftOwner(
     : pending.playerId;
 }
 
-/** The piles a gift drains, in the order it drains them. */
 function giftPools(
   state: GameState,
   pending: GiftChoice,
   ownerId: PlayerId,
 ): string[][] {
   const player = state.players[ownerId];
-  // Which pile a "from the cost area" gift drains is the chooser's call
-  // (OP15-023 Q2 and Q3). Out of the opponent's area an active DON!! is the
-  // one that costs them something; out of the chooser's own, a rested one
-  // leaves the active DON!! still able to pay for something.
+  // OP15-023 Q2/Q3 lets the chooser pick active vs rested DON!! from cost area; drain rested first for self, active first for opponent.
   return pending.from === "cost-area"
     ? pending.eitherOwner &&
       ownerId === pending.execution.context.sourcePlayerId
@@ -76,10 +65,6 @@ function giftPools(
       : [player.restedDon];
 }
 
-/**
- * How many DON!! a gift to `recipient` can move: the printed "up to N", or
- * what its pile holds when that is fewer.
- */
 function giftCeiling(
   state: GameState,
   pending: GiftChoice,
@@ -91,15 +76,9 @@ function giftCeiling(
   return Math.min(pending.count, held);
 }
 
-/** The option giving `count` DON!! to `recipient`, short of the most it could. */
 const fewerGiftOption = (recipient: string, count: number): string =>
   `give:${recipient}:${String(count)}`;
 
-/**
- * Reads a `give-rested-don` option: a bare instance id gives as many as the
- * gift can move, and `give:<id>:<n>` gives `n`. Undefined for `skip` and for
- * anything this choice did not offer.
- */
 export function parseGiftOption(
   state: GameState,
   pending: GiftChoice,
@@ -135,24 +114,15 @@ export function getMechanicChoiceOptions(
     return pending.branches.map((branch) => branch.id);
   }
   if (pending.kind === "area-replacement") {
-    // Mandatory: the sixth Character only reaches the field by replacing one
-    // already on it, which is what the imperative path offers too.
     return state.players[pending.playerId].board.map(
       (character) => character.instanceId,
     );
   }
   if (pending.kind === "order-to-bottom") {
-    // No "skip": the cards are going to the bottom either way, and no second
-    // option either -- every other order is this one's permutation, and
-    // `applyAction` takes it from the caller rather than making the engine
-    // list the factorial of it.
+    // Only one canonical order is listed to avoid factorial options; applyAction accepts any permutation from the caller.
     const order = pending.instanceIds.map((_, index) => index);
     if (!pending.alternate) return [formatOrderOption(order)];
-    // With two destinations the engine offers both ends -- all to one, all to
-    // the other -- because neither is the obvious default the
-    // single-destination case has. The cards are never divided between them
-    // (Bandai's OP15-066#1); the order within the end is the permutation the
-    // caller composes.
+    // Bandai OP15-066 ruling 1: cards cannot be split between ends, so only all-at-0 and all-at-N are offered (caller permutes within).
     return [
       formatSplitOrderOption(order, 0),
       formatSplitOrderOption(order, order.length),
@@ -168,10 +138,6 @@ export function getMechanicChoiceOptions(
     ];
   }
   if (pending.kind === "give-rested-don") {
-    // "Up to N" is a count as well as a recipient. Each bare id gives the
-    // most the gift can move and keeps its place at the front, so a caller
-    // that takes the first offer gives what it always gave; every smaller
-    // count follows, largest first, and `skip` is the zero.
     return [
       ...pending.eligibleInstanceIds,
       ...pending.eligibleInstanceIds.flatMap((recipient) => {
@@ -189,17 +155,13 @@ export function getMechanicChoiceOptions(
     ];
   }
   if (pending.kind === "blind-hand-pick") {
-    // Positions, never ids: an instance id in an option is a card the
-    // resolver, the UI and `visibleCardNumbers` would all go and look up.
+    // Hidden-info invariant: emit positional options, never instanceIds, so callers/UI/visibleCardNumbers cannot resolve hand card identity.
     return pending.instanceIds.map((_, index) => faceDownOption(index));
   }
   if (pending.kind === "order-reactions") {
     return orderReactionOptions(pending.reactions);
   }
   if (pending.kind === "return-don-choice") {
-    // Every legal count, smallest first. No "skip": the `optional` wrapping
-    // this is where "you may" is answered, and a player who said yes there is
-    // paying something.
     const available = fieldDonCount(
       state,
       resolvePlayer(pending.execution.context, pending.player),
@@ -230,8 +192,6 @@ export function getMechanicChoiceOptions(
   let options = eligible
     .map((card) => card.instanceId)
     .filter((instanceId) => !pending.selected.includes(instanceId));
-  // Active DON!! are interchangeable, so one of them stands for the rest: the
-  // next pick offers the next one. See `CardSelector.includeActiveDon`.
   const firstDon = options.find(
     (instanceId) => activeDonOwner(state, instanceId) !== undefined,
   );
@@ -248,10 +208,6 @@ export function getMechanicChoiceOptions(
     const selectedCards = eligible.filter((card) =>
       pending.selected.includes(card.instanceId),
     );
-    // An `"either"` selector holds cards from both boards, so each one's cost
-    // has to be read against its own controller: a cost layer is controller-
-    // scoped, and charging the source player's aura to the opponent's card
-    // would let a running total drift from what either player can see.
     const costPlayerOf = (card: CardInstance): PlayerId =>
       pending.selector.player === "either"
         ? (findCardZone(state, card.instanceId)?.playerId ??
@@ -287,9 +243,6 @@ export function getMechanicChoiceOptions(
       });
     }
     if (pending.maxTotalPower !== undefined) {
-      // Same shape as the cost budget above, read against current power. A
-      // Leader can never be in one of these bindings -- every printed clause
-      // with a power budget names Characters -- so the board lookup is enough.
       const powerOf = (card: CardInstance): number =>
         currentPowerOfBoardCard(state, costPlayerOf(card), card.instanceId, db);
       const used = selectedCards.reduce(
@@ -305,8 +258,6 @@ export function getMechanicChoiceOptions(
       });
     }
   }
-  // An `exhaustive` clause is mandatory: while a candidate still fits, stopping
-  // is not one of the player's options.
   const mayStop =
     !pending.exhaustive ||
     options.length === 0 ||
@@ -315,17 +266,6 @@ export function getMechanicChoiceOptions(
   return options;
 }
 
-/**
- * Takes the picks an `exhaustive` clause leaves the player no say in, so a
- * mandatory clause does not ask a question whose answer cannot change the game:
- * a single remaining candidate, and a field of candidates that all fit
- * alongside each other -- OP12-046's "trash 2" against a hand of two trashes
- * the hand, and only the order of naming was ever on offer.
- *
- * Both tests are asked of `getMechanicChoiceOptions` rather than recomputed
- * here, on a copy of the pending choice, so the budget and the name exclusion
- * keep their single definition.
- */
 export function takeForcedChoices(
   state: GameState,
   pending: MechanicPendingChoice,
@@ -368,8 +308,6 @@ export function resolveMechanicChoice(
   db: CardDatabase = defaultCardDatabase,
 ): MechanicResult {
   if (pending.kind === "order-reactions") {
-    // Nothing of this program is left to run: the answer reorders the queue
-    // the pending effect carries, which only its resolver can see.
     throw new Error("ORDER_REACTIONS_RESOLVED_BY_QUEUE");
   }
   if (pending.kind === "optional") {
@@ -393,9 +331,6 @@ export function resolveMechanicChoice(
     ) {
       throw new Error(`INVALID_MECHANIC_OPTION: ${optionId}`);
     }
-    // The payment and the payoff are one step, in that order: the signal the
-    // payment raises is what a watcher like OP09-061's Leader answers, and it
-    // has to be in the stream before the payoff resolves.
     flatten(
       {
         kind: "sequence",
@@ -413,13 +348,9 @@ export function resolveMechanicChoice(
       (candidate) => candidate.id === optionId,
     );
     if (!branch) throw new Error(`INVALID_MECHANIC_OPTION: ${optionId}`);
-    // A `[Once Per Turn]` replacement books its key when the branch is *taken*,
-    // not when it is offered: declining must not spend the turn's use.
+    // Record [Once Per Turn] replacement usage only when taken here, not when offered, so declining does not spend it.
     if (optionId.startsWith("replace:") && pending.chooserPlayerId) {
       const protectorId = optionId.slice("replace:".length);
-      // The protector can be the Leader (EB03-001), whose instance is in no
-      // zone -- so its card number comes off the player rather than off a
-      // board scan, exactly as `eligibleReplacements` offered it.
       const protectorCardNumber =
         protectorId === `${pending.chooserPlayerId}-leader`
           ? state.players[pending.chooserPlayerId].leaderCardNumber
@@ -453,8 +384,7 @@ export function resolveMechanicChoice(
       cardNumber: trashed.cardNumber,
     });
     if (pending.ownTrigger) {
-      // Out of the trash it waited in, so it is played as the Trigger's own
-      // card and not as a card recurred from the trash.
+      // Remove the Trigger card from trash before playing it so it resolves as its own Trigger rather than a trash-recurred play.
       const waiting = player.trash.findIndex(
         (card) => card.instanceId === pending.card.instanceId,
       );
@@ -499,24 +429,15 @@ export function resolveMechanicChoice(
       throw new Error(`INVALID_MECHANIC_OPTION: ${optionId}`);
     }
     const execution = pending.execution;
-    // The whole placement is one `move`, and `move` inserts a binding's cards
-    // in binding order -- so the chosen order is written into the binding and
-    // nothing else has to know about it. Still `move` rather than placing the
-    // cards here: it is the one node that owns ownership, events and
-    // replacement offers.
     const ordered = order.map((index) => pending.instanceIds[index]!);
     const atPrimary = pending.alternate
       ? (parseOrderSplit(optionId, ordered.length) ?? ordered.length)
       : ordered.length;
-    // "Place them at the top or bottom" sends every card to the same end
-    // (Bandai's OP15-066#1): the end is chosen, the cards are not divided.
+    // Bandai OP15-066 ruling 1: all cards go to one end (top or bottom), never split between them.
     if (atPrimary !== 0 && atPrimary !== ordered.length) {
       throw new Error(`INVALID_MECHANIC_OPTION: ${optionId}`);
     }
     execution.bindings[pending.binding] = ordered.slice(0, atPrimary);
-    // Two moves rather than one, so each half lands in its own destination --
-    // and the alternate's half goes first, because `move` places a binding's
-    // cards in binding order and the queue is a stack.
     if (pending.alternate && atPrimary < ordered.length) {
       const rest = `${pending.binding}-alternate`;
       execution.bindings[rest] = ordered.slice(atPrimary);
@@ -537,12 +458,6 @@ export function resolveMechanicChoice(
   }
   if (pending.kind === "rest-opponent-cards") {
     const events: PublicEvent[] = [];
-    // A Character rested here is rested by an effect exactly as one rested by
-    // the `rest` node is, so it raises the same signal. Without it the whole
-    // `whenRested` registry and every `card-rested` ReactionRule -- OP07-031
-    // Bartolomeo's draw, PRB02-006's "rest 1 of your other Characters
-    // instead" -- were blind to the node that rests most of the boards in the
-    // format, and read as clauses that simply never fired.
     const restSignals: MechanicSignal[] = [];
     const target = state.players[pending.targetPlayerId];
     let eligibleInstanceIds = pending.eligibleInstanceIds;
@@ -577,8 +492,6 @@ export function resolveMechanicChoice(
         (candidate) => candidate !== optionId,
       );
     }
-    // "Skip" ends the whole clause rather than one rest of it: the printed
-    // total is "up to", so declining once is declining the rest.
     if (
       optionId !== "skip" &&
       pending.remaining > 1 &&
@@ -647,11 +560,6 @@ export function resolveMechanicChoice(
   if (
     optionId !== "done" &&
     pending.selected.length < pending.max &&
-    // A choice whose only remaining option is "done" is not a choice: every
-    // card the selector still allows has been taken, or a cost budget has no
-    // room left for any of them. Asking again puts a modal with one button in
-    // front of the player and a decision that cannot change the game in the
-    // trace.
     getMechanicChoiceOptions(state, pending, db).some(
       (option) => option !== "done",
     )

@@ -1,16 +1,3 @@
-/**
- * Whether a published bridge release is complete enough to install.
- *
- * A `bridge-*` release is built in two places: CI publishes the launcher and
- * the manifest, and the maintainer uploads the plugin DLLs from a machine with
- * the sim (they cannot be compiled in CI). That split is easy to get half
- * right, and the symptom is a player whose launcher installs a plugin that is
- * not there. This checks the release against its own manifest:
- *
- *   - `launcher.mjs` and `bridge-manifest.json` are present;
- *   - every platform the manifest names has its `OpenOptcgBridge-<platform>.dll`;
- *   - each asset's bytes hash to the sha256 the manifest recorded.
- */
 import { createHash } from "node:crypto";
 import type {
   GithubRelease,
@@ -30,7 +17,6 @@ export interface BridgeManifest {
   launcher: { asset: string; sha256: string };
   plugin: Partial<Record<Platform, { asset: string; sha256: string }>>;
   binary: Partial<Record<Platform, { asset: string; sha256: string }>>;
-  /** The zipped macOS applications; absent on releases built without one. */
   app?: Partial<Record<Platform, { asset: string; sha256: string }>>;
 }
 

@@ -1,8 +1,3 @@
-/**
- * OP-18's Black cards (OP18-080 to OP18-097 and OP18-119 Saint Shamrock):
- * every timed clause, one module for the colour. The Black/Yellow Leader
- * OP18-079 lives with the Yellow cards.
- */
 import {
   SOURCE_BINDING,
   type CardSelector,
@@ -17,7 +12,6 @@ import {
   playThrillerBarkFromTrashRested,
 } from "./shared.js";
 
-/** "{Holy Knights of God} type Character card with a cost of 6 or less from your trash". */
 const holyKnightInTrash: CardSelector = {
   player: "self",
   zone: "trash",
@@ -35,14 +29,6 @@ const playHolyKnightFromTrash = (bind: string): MechanicEffect => ({
   effect: { kind: "play", binding: bind },
 });
 
-/**
- * "You may trash N cards from your hand: play this Character card from your
- * trash" -- the [On K.O.] the Holy Knights print, at one or two cards.
- *
- * The card is in the trash by the time an [On K.O.] dispatches, so
- * `SOURCE_BINDING` finds it there (OP16-014 Marco's shape). Gated on the hand
- * holding the price first, so a player who cannot pay is not asked.
- */
 const replayFromTrash = (
   count: number,
   bind: string,
@@ -69,11 +55,6 @@ const replayFromTrash = (
   },
 });
 
-/**
- * OP18-095's search: [Sleeptids] or a {Holy Knights of God} card, behind a
- * {Celestial Dragons} Leader. Shared by the [Main] and the [Trigger], which
- * activates that same effect.
- */
 const lateSearch: MechanicProgram = {
   effect: {
     kind: "if",
@@ -91,8 +72,6 @@ const lateSearch: MechanicProgram = {
 export const op18BlackMechanics: SetMechanics = {
   onPlay: [
     [
-      // OP18-083 Saint Killingham: [Your Turn] [On Play]. A Character played
-      // on the opponent's turn (a Trigger, a Counter) gets nothing.
       "OP18-083",
       {
         effect: {
@@ -115,15 +94,10 @@ export const op18BlackMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-084 Saint Gunko: look at 4, keep a {Holy Knights of God}, and the
-      // rest go to the trash -- which is where its own [Activate: Main] and
-      // the set's other Holy Knights recur from.
       "OP18-084",
       lookAndAddOrTrash(4, "op18-084-look", { type: "Holy Knights of God" }),
     ],
     [
-      // OP18-088 Saint Sommers: [Your Turn] [On Play], a K.O. by *base* cost
-      // behind 6 DON!! on the field.
       "OP18-088",
       {
         effect: {
@@ -157,10 +131,6 @@ export const op18BlackMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-089 Dorry: one card from hand for one from the opponent's. They
-      // choose which of theirs goes, as any discard from a hand is chosen by
-      // its owner; `exhaustive` so an opponent holding one card still loses
-      // it rather than the clause being skipped.
       "OP18-089",
       {
         effect: {
@@ -197,7 +167,6 @@ export const op18BlackMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-097 Abyss Pentagram (Stage): draw first, then mill 2 -- both mandatory.
       "OP18-097",
       {
         effect: {
@@ -212,8 +181,6 @@ export const op18BlackMechanics: SetMechanics = {
   ],
   whenAttacking: [
     [
-      // OP18-091 Brogy: a card from hand buys back a Character of cost 2 or
-      // less from the trash -- the card just paid may be that Character.
       "OP18-091",
       {
         effect: {
@@ -254,8 +221,6 @@ export const op18BlackMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-082 Catarina Devon: EB04-052 Sanji's clause. The copy is taken
-      // once, as the attack is declared, and lasts the turn.
       "OP18-082",
       {
         effect: {
@@ -274,13 +239,9 @@ export const op18BlackMechanics: SetMechanics = {
     ],
   ],
   onKo: [
-    // OP18-080 Van Augur: the [On K.O.] half; its [Your Turn] watcher is in
-    // `op18-black-reactions.ts`.
     ["OP18-080", { effect: { kind: "draw", player: "self", count: 1 } }],
     [
-      // OP18-082 Catarina Devon: the card is paid before the Leader is
-      // checked, so behind a non-{Blackbeard Pirates} Leader the card is spent
-      // for nothing -- the order the clause prints. It returns rested.
+      // Leader check intentionally runs after paying the trash cost: printed order lets a non-Blackbeard Leader pay and fail.
       "OP18-082",
       replayFromTrash(1, "op18-082-cost", {
         kind: "if",
@@ -294,7 +255,6 @@ export const op18BlackMechanics: SetMechanics = {
     ],
     ["OP18-083", replayFromTrash(2, "op18-083-cost")],
     [
-      // OP18-086 Goldberg: a parting K.O., by current cost.
       "OP18-086",
       {
         effect: {
@@ -317,8 +277,6 @@ export const op18BlackMechanics: SetMechanics = {
   ],
   activateMain: [
     [
-      // OP18-084 Saint Gunko: four DON!! rested for a Holy Knight out of the
-      // trash. No [Once Per Turn]: the DON!! is the only limit.
       "OP18-084",
       {
         oncePerTurn: false,
@@ -335,8 +293,6 @@ export const op18BlackMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-085 Cerberus: bounce itself, then one [Saint Shamrock] gets one
-      // of three keywords for the turn -- the player picks which.
       "OP18-085",
       {
         oncePerTurn: false,
@@ -385,8 +341,6 @@ export const op18BlackMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-119 Saint Shamrock: only the turn it was played -- which
-      // includes the turn its own [On K.O.] brought it back.
       "OP18-119",
       {
         oncePerTurn: true,
@@ -410,9 +364,6 @@ export const op18BlackMechanics: SetMechanics = {
     ],
     ["OP18-095", { cost: 1, program: lateSearch }],
     [
-      // OP18-096 I'll Make the Call: the three rested DON!! are declared on
-      // the offer, so the Event is not offered to a player who cannot rest
-      // them.
       "OP18-096",
       {
         cost: 1,
@@ -423,8 +374,6 @@ export const op18BlackMechanics: SetMechanics = {
   ],
   counterEvent: [
     [
-      // OP18-096: +4000 behind a trash of 10, read before the offer so the
-      // summary never promises power the resolution will not add.
       "OP18-096",
       {
         cost: 1,

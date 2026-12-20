@@ -1,4 +1,3 @@
-/** OP08 `[Main]` programs: Event cards and `[Activate: Main]` abilities. */
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { lifeToHandCost, payFromHand } from "./shared.js";
@@ -13,16 +12,9 @@ import {
   whitebeardLeader,
 } from "./op08-shared.js";
 
-/** `[DON!! x N]` on the card carrying the clause. */
 const givenDon = (value: number) =>
   ({ kind: "source-attached-don", operator: "gte", value }) as const;
 
-/**
- * "Rest up to 1 of your opponent's Characters (with a cost of C or less)."
- *
- * `rested: false` alongside `canRest`, so the offer never points at a body that
- * is already down -- resting a rested Character is not a payout.
- */
 const restOneOpponent = (bind: string, maxCost?: number): MechanicEffect => ({
   kind: "choose",
   selector: {
@@ -39,13 +31,6 @@ const restOneOpponent = (bind: string, maxCost?: number): MechanicEffect => ({
   effect: { kind: "rest", binding: bind },
 });
 
-/**
- * "You may rest N of your Characters: <effect>" -- the Minks package's price,
- * printed on both of its Events.
- *
- * The payoff is nested inside the `choose` for the reason `payFromHand` gives:
- * a board that cannot fill the cost must not reach the effect.
- */
 const restOwnCharacters = (
   count: number,
   bind: string,
@@ -71,10 +56,6 @@ const restOwnCharacters = (
   },
 });
 
-/**
- * "If your Leader has the {Animal Kingdom Pirates} or {Big Mom Pirates} type"
- * -- the Purple package's gate, printed on its two-colour Leaders' payoffs.
- */
 const kingdomOrBigMomLeader = {
   kind: "any-of",
   conditions: [
@@ -87,13 +68,6 @@ const kingdomOrBigMomLeader = {
   ],
 } as const;
 
-/**
- * "You may place 3 cards from your trash at the bottom of your deck in any
- * order: <effect>" -- OP08-094's price, printed on both of its halves.
- *
- * The cards come back into the deck rather than out of the game, so a Black
- * deck that has filled its trash is paying with the resource it has most of.
- */
 export const buryThreeFromTrash = (
   bind: string,
   effect: MechanicEffect,
@@ -119,7 +93,6 @@ export const buryThreeFromTrash = (
   },
 });
 
-/** OP08-019's clause, printed on `[Main]` and `[Counter]` alike. */
 export const munchMunchMutation: MechanicEffect = {
   kind: "sequence",
   effects: [
@@ -140,7 +113,6 @@ export const munchMunchMutation: MechanicEffect = {
   ],
 };
 
-/** OP08-094's clause, printed on `[Main]` and `[Counter]` alike. */
 export const imperialFlame: MechanicEffect = buryThreeFromTrash(
   "op08-imperial-bury",
   koCostAtMost(2, "op08-imperial-ko"),
@@ -149,9 +121,6 @@ export const imperialFlame: MechanicEffect = buryThreeFromTrash(
 export const op08MainMechanics: SetMechanics = {
   eventMain: [
     [
-      // OP08-018 Cloven Rose: three small buffs and one debuff, in the printed
-      // order -- the debuff is read after the buffs, which matters only to a
-      // Character that is on both ends of it and cannot be.
       "OP08-018",
       {
         cost: 2,
@@ -182,14 +151,8 @@ export const op08MainMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP08-019", { cost: 3, program: { effect: munchMunchMutation } }],
     [
-      // OP08-019 Munch-Munch Mutation: the same program on both timings.
-      "OP08-019",
-      { cost: 3, program: { effect: munchMunchMutation } },
-    ],
-    [
-      // OP08-037 Garchu: a Minks body rests to turn one of theirs over, which
-      // is what feeds the set's "7 or more rested cards" clauses.
       "OP08-037",
       {
         cost: 1,
@@ -222,14 +185,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-038 We Would Never Sell a Comrade to an Enemy!!!: two bodies down
-      // for a board that survives every removal Event until their next turn
-      // ends. `ko-immune` is the opponent-effects reading, which is exactly
-      // what the clause names -- a lost fight still kills.
-      //
-      // "None of your Characters" is read at resolution: a Character played
-      // afterwards is not one of them, which is what `select` over the board
-      // says and a player-wide flag would not.
       "OP08-038",
       {
         cost: 1,
@@ -250,8 +205,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-053 Thank You...for Loving Me!!: the Whitebeard search, and the
-      // only one in the set whose leftovers may go back to the *top*.
       "OP08-053",
       {
         cost: 1,
@@ -315,9 +268,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-055 Phoenix Brand: removal that buries rather than K.O.s, so
-      // nothing keyed on a K.O. fires and the card is gone for good. Reaches
-      // either side of the table, like every "1 Character" in this set.
       "OP08-055",
       {
         cost: 4,
@@ -343,9 +293,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-075 Candy Maiden: the price is declared on the entry so the offer
-      // knows it, and the Life cards go face-down afterwards -- information
-      // spent, not Life.
       "OP08-075",
       {
         cost: 1,
@@ -372,9 +319,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-076 It's to Die For...: one DON!! always, a second against a board
-      // with a real body on it. Current power, so a Character pumped past 6000
-      // by its own controller pays for the second half too.
       "OP08-076",
       {
         cost: 3,
@@ -404,8 +348,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-077 Conquest of the Sea: the set's board wipe, priced at six DON!!
-      // and two more off the field.
       "OP08-077",
       {
         cost: 6,
@@ -431,14 +373,8 @@ export const op08MainMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP08-094", { cost: 2, program: { effect: imperialFlame } }],
     [
-      // OP08-094 Imperial Flame: the same program on both timings.
-      "OP08-094",
-      { cost: 2, program: { effect: imperialFlame } },
-    ],
-    [
-      // OP08-095 Iron Body Fang Flash: a buff that holds through the
-      // opponent's turn, bought with a trash the Black deck fills anyway.
       "OP08-095",
       {
         cost: 2,
@@ -474,9 +410,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-097 Heliceratops: the cost debuff and the kill are one sentence,
-      // so the K.O. reads the board *after* the debuff -- which is the only way
-      // anything is ever at cost 0 to be killed by it.
       "OP08-097",
       {
         cost: 3,
@@ -512,8 +445,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-117 Burn Blade: the set's biggest Event removal, paid for with a
-      // Life card that goes to the trash rather than to the hand.
       "OP08-117",
       {
         cost: 5,
@@ -545,15 +476,7 @@ export const op08MainMechanics: SetMechanics = {
   ],
   activateMain: [
     [
-      // OP08-001 Tony Tony.Chopper (Leader): three rested DON!! across three
-      // bodies, one each.
-      //
-      // `attach-don` over a `choose` rather than `give-rested-don`, for the
-      // reason OP06-022 Yamato's Leader gives: the printed text names
-      // Characters only, and `give-rested-don` offers the Leader alongside them
-      // -- which on this Leader is not a hypothetical, because it carries both
-      // of the types its own clause names. `each` is what hands one DON!! to
-      // every card chosen rather than the whole pile to one.
+      // Uses attach-don over choose because give-rested-don also targets the Leader, which carries the named types.
       "OP08-001",
       {
         oncePerTurn: true,
@@ -582,9 +505,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-002 Marco (Leader): a filtered draw and a debuff, for a DON!! on
-      // the Leader. `[DON!! x1]` is read as attached DON!! -- the Leader's own
-      // pile -- not as the field total.
       "OP08-002",
       {
         oncePerTurn: true,
@@ -621,8 +541,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-008 Dalton: [Rush] bought with a Life card that joins the hand,
-      // which is the Drum Kingdom deck's whole exchange rate.
       "OP08-008",
       {
         oncePerTurn: true,
@@ -645,7 +563,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-010 Hiking Bear: buffs an {Animal} body other than itself.
       "OP08-010",
       {
         oncePerTurn: true,
@@ -677,8 +594,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-016 Dr.Hiriluk: a 0-power body that rests to make every Chopper on
-      // the board a real attacker. "All of", so no choice -- `select`.
       "OP08-016",
       {
         oncePerTurn: false,
@@ -722,7 +637,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-021 Carrot (Leader): the rest that starts the Minks lock.
       "OP08-021",
       {
         oncePerTurn: true,
@@ -742,7 +656,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-032 Milky: a 0-power body that turns itself into a DON!!.
       "OP08-032",
       {
         oncePerTurn: false,
@@ -770,8 +683,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-039 Zou: the same DON!! refund off a Stage. Its
-      // `[End of Your Turn]` half is registered below.
       "OP08-039",
       {
         oncePerTurn: false,
@@ -799,9 +710,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-041 Aphelandra: buys itself back to hand to bury a 1-drop. The
-      // return is the cost, so it happens whether or not the Leader gate lets
-      // the second half through -- which is what the printed colon says.
       "OP08-041",
       {
         oncePerTurn: false,
@@ -848,7 +756,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-044 Kingdew: pays in information -- two cards shown, none spent.
       "OP08-044",
       {
         oncePerTurn: true,
@@ -869,8 +776,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-057 King (Leader): two DON!! back for one of two payouts, and the
-      // draw half is gated on a hand this Leader has usually emptied.
       "OP08-057",
       {
         oncePerTurn: true,
@@ -914,9 +819,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-059 Alber: trades itself for the 7-cost King out of hand, once the
-      // board is at ten DON!!. Trashed, not K.O.'d -- nothing keyed on a K.O.
-      // fires.
       "OP08-059",
       {
         oncePerTurn: false,
@@ -961,9 +863,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-062 Charlotte Katakuri: the 2-cost body that becomes the 6-cost
-      // one, priced off the *opponent's* DON!! -- `maxCostFromFieldDon`, which
-      // is the only reading that lets the deck cheat a turn ahead.
       "OP08-062",
       {
         oncePerTurn: false,
@@ -1001,8 +900,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-064 Charlotte Cracker: a DON!! for a free 5-cost body, which is
-      // why Biscuit Warrior is printed without a copy limit.
       "OP08-064",
       {
         oncePerTurn: true,
@@ -1015,9 +912,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-074 Black Maria: five DON!! now against a debt squared up at the
-      // end of the turn -- see `equalize-don-at-end-of-turn` for why the number
-      // cannot be fixed here. The gate is on a *second* copy, not on this one.
       "OP08-074",
       {
         oncePerTurn: true,
@@ -1048,9 +942,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-079 Kaido: only on the turn it lands, which is what makes a
-      // 9-cost body a removal spell rather than a permanent engine. The
-      // opponent's discard is theirs to choose.
       "OP08-079",
       {
         oncePerTurn: true,
@@ -1107,9 +998,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-082 Sasaki: the DON!! rest is the cost and the self-rest is
-      // optional, which is the shape OP10-065 Sugar established -- an active
-      // Sasaki can pay and stay up.
       "OP08-082",
       {
         oncePerTurn: false,
@@ -1134,8 +1022,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-084 Jack: rests for a filtered draw and a kill. Its printed
-      // "+4 cost" is a continuous layer, in `static-abilities.ts`.
       "OP08-084",
       {
         oncePerTurn: false,
@@ -1168,8 +1054,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-087 Scratchmen Apoo: a repeatable cost debuff, which is what makes
-      // the set's "cost N or less" removal reach a size it is not printed for.
       "OP08-087",
       {
         oncePerTurn: true,
@@ -1177,9 +1061,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-101 Charlotte Angel: a Life card spent now for one paid back when
-      // the turn ends -- see `deck-top-to-life-at-end-of-turn`, which is booked
-      // because the card that comes back is whatever is on top by then.
       "OP08-101",
       {
         oncePerTurn: true,
@@ -1222,8 +1103,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-103 Charlotte Custard: the cheapest of the Yellow Life exchanges,
-      // and the buff holds through the opponent's turn.
       "OP08-103",
       {
         oncePerTurn: true,
@@ -1247,8 +1126,6 @@ export const op08MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP08-107 Nitro: "your [Charlotte Pudding] cards" is the Leader as well
-      // as the Characters, which is what `includeLeader` says.
       "OP08-107",
       {
         oncePerTurn: false,
@@ -1287,8 +1164,6 @@ export const op08MainMechanics: SetMechanics = {
   ],
   onEndOfYourTurn: [
     [
-      // OP08-039 Zou: the Stage's other half -- a Minks body back up for the
-      // opponent's turn, which is what makes the deck's rests affordable.
       "OP08-039",
       {
         effect: {

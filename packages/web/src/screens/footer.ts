@@ -1,18 +1,3 @@
-/**
- * The floor of every menu page: where the app came from.
- *
- * Shared rather than owned by the landing page, because it says the same thing
- * wherever it appears -- this is an open-source project -- and a reader who
- * lands deep in the app (a shared sealed link, say) should not have to
- * walk back to the front page to find the repository. The board is the one
- * screen without it: a match in progress is not a page to leave from.
- *
- * The mark alone, with no label and no sentence around it: a GitHub logo in a
- * footer is a convention a reader arrives already knowing, and the words that
- * used to sit beside it only widened the band.
- */
-
-/** The repository this project lives at, for the footer's GitHub link. */
 const GITHUB_URL = "https://github.com/daavoo/open-optcg";
 
 export function render(): string {
@@ -21,14 +6,7 @@ export function render(): string {
       </footer>`;
 }
 
-/**
- * Wires the footer of whichever page is on screen.
- *
- * Bound by attribute rather than by id: every menu screen prints this same
- * markup, and one page's footer is the only one in the document at a time.
- * A button opened in script rather than an `<a href>`: the artifact must
- * contain no external `href` at all, which `tools/build-web.ts` enforces.
- */
+// Uses window.open on a button instead of an external <a href>, because tools/build-web.ts forbids external hrefs in the artifact.
 export function bind(): void {
   document.querySelectorAll<HTMLElement>("[data-github]").forEach((button) => {
     button.addEventListener("click", () => {

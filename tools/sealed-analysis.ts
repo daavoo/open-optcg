@@ -1,18 +1,3 @@
-/**
- * Bulk rules-vs-rules OP17 sealed simulation, aggregated into a per-card
- * pick-rate report: for every card that showed up in an opened pool, how often
- * the auto-builder kept it, and how the seats that kept it fared against the
- * seats that cut it. See `packages/cli/src/sealed-analysis.ts` for the
- * association-not-causation caveat this inherits from `analytics.ts`.
- *
- * `--builder grape` (default `heuristic`) points both seats at
- * `autoBuildSealedDeckGrape` instead of the plain curve-only heuristic.
- *
- * Usage:
- *   pnpm sealed:analysis [--seeds 200] [--seed-prefix sealed-analysis]
- *     [--builder heuristic|grape] [--max-actions 800] [--min-games 3]
- *     [--top 25] [--output report.json] [--json]
- */
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import {

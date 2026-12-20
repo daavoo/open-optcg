@@ -1,9 +1,3 @@
-/**
- * ST-37 `[On Play]` and `[On K.O.]` programs.
- *
- * Comments paraphrase what each program has to do rather than quoting the card
- * -- printed text is a runtime asset, not repo content.
- */
 import { type SetMechanics } from "./registry.js";
 import { powerDebuff } from "./op08-shared.js";
 import { ALABASTA_LEADER } from "./st37-shared.js";
@@ -11,8 +5,6 @@ import { ALABASTA_LEADER } from "./st37-shared.js";
 export const st37OnPlayMechanics: SetMechanics = {
   onPlay: [
     [
-      // ST37-003 Sanji: under an Alabasta Leader, K.O. an opposing Character
-      // with 4000 base power or less.
       "ST37-003",
       {
         effect: {
@@ -34,13 +26,8 @@ export const st37OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["ST37-006", { effect: powerDebuff(3_000, "st37-006-debuff") }],
     [
-      // ST37-006 Portgas.D.Ace: give an opposing Character -3000 this turn.
-      "ST37-006",
-      { effect: powerDebuff(3_000, "st37-006-debuff") },
-    ],
-    [
-      // ST37-010 Koza: draw 1 and trash 1 from hand.
       "ST37-010",
       {
         effect: {
@@ -66,7 +53,6 @@ export const st37OnPlayMechanics: SetMechanics = {
   ],
   onKo: [
     [
-      // ST37-002 Usopp: K.O. an opposing Character with 2000 power or less.
       "ST37-002",
       {
         effect: {
@@ -85,7 +71,6 @@ export const st37OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // ST37-010 Koza: opponent trashes 1 card from hand.
       "ST37-010",
       {
         effect: {
@@ -104,7 +89,6 @@ export const st37OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // ST37-013 Nefeltari Vivi & Karoo: play a cost <= 5 Character from hand.
       "ST37-013",
       {
         effect: {

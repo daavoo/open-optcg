@@ -1,4 +1,3 @@
-/** OP14 `[Main]` programs: Event cards and `[Activate: Main]` abilities. */
 import {
   SOURCE_BINDING,
   type MechanicEffect,
@@ -9,16 +8,7 @@ import { type SetMechanics } from "./registry.js";
 import { lookAndAddOrTrash, lookAndAdd } from "./shared.js";
 import { costZeroOrEightPlusBody } from "./op14-shared.js";
 
-/**
- * "You may rest N of your cards: <effect>."
- *
- * Green's recurring price, printed on OP14-020's Leader, OP14-029, OP14-036,
- * OP14-037 and OP14-038. "Your cards" is the Leader and the Characters, and the
- * payoff is nested inside the cost's `choose` so a board that cannot pay never
- * reaches it. The rest goes through the `rest` node rather than `update`,
- * because that is what the set's own "when this Character becomes rested"
- * clauses are listening for -- paying this price is meant to switch them on.
- */
+// Use the rest node, not update, so "when this Character becomes rested" triggers fire on payment.
 const restOwnCards = (count: number, bind: string, effect: MechanicEffect) => ({
   kind: "optional" as const,
   effect: {
@@ -34,19 +24,11 @@ const restOwnCards = (count: number, bind: string, effect: MechanicEffect) => ({
   },
 });
 
-/**
- * The two Black search Events' `[Main]` programs, exported so their identical
- * `[Trigger]` -- "[printed text omitted -- pnpm card:text <card>]" -- can reference the same
- * program rather than restate it. Keyed by card number for the same reason the
- * registry is.
- */
 export const op14EventPrograms: Record<string, MechanicProgram> = {
-  // OP14-097 "[printed text omitted -- pnpm card:text OP14-097]": "[printed text omitted -- pnpm card:text OP14-097]"
   "OP14-097": lookAndAddOrTrash(3, "op14-pirate-king", {
     type: "Thriller Bark Pirates",
     excludeName: "Hurry Up and Make Me the Pirate King!",
   }),
-  // OP14-099 "Disappointed?": "[printed text omitted -- pnpm card:text OP14-099]"Baroque Works"[printed text omitted -- pnpm card:text OP14-099]"
   "OP14-099": lookAndAddOrTrash(3, "op14-disappointed", {
     typeIncluding: "Baroque Works",
     excludeName: "Disappointed?",
@@ -56,12 +38,6 @@ export const op14EventPrograms: Record<string, MechanicProgram> = {
 export const op14MainMechanics: SetMechanics = {
   eventMain: [
     [
-      // OP14-017 Chambres: "[printed text omitted -- pnpm card:text OP14-017]"
-      //
-      // Mandatory and aimed across the table: this is removal-adjacent rather
-      // than a buff, because it drops the big body to the small one's number
-      // for the turn. `maxPower` is printed power, which is what "base power"
-      // means before anything modifies it.
       "OP14-017",
       {
         cost: 3,
@@ -87,8 +63,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-019 "I Have a Plan to Take Down One of the Four Emperors!!":
-      // "[printed text omitted -- pnpm card:text OP14-019]"
       "OP14-019",
       {
         cost: 1,
@@ -99,7 +73,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-037 For Fun: "[printed text omitted -- pnpm card:text OP14-037]"
       "OP14-037",
       {
         cost: 1,
@@ -122,7 +95,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-038 "I Never Bother to Remember the Faces of Trash": "[printed text omitted -- pnpm card:text OP14-038]"
       "OP14-038",
       {
         cost: 1,
@@ -151,11 +123,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-057 "Don't Worry!! I'm Here!!": "[printed text omitted -- pnpm card:text OP14-057]"
-      //
-      // `includeLeader` with an `anyOf` on the types means the Leader is only
-      // reached when it carries one of them, which is what the printed
-      // "[printed text omitted -- pnpm card:text OP14-057]" says.
       "OP14-057",
       {
         cost: 2,
@@ -181,11 +148,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-058 Ocean Current Shoulder Throw: "[printed text omitted -- pnpm card:text OP14-058]"
-      //
-      // `restDon` pays the three as the Event is played, so the cost is taken
-      // before anything resolves. "with 6000 base power" is exact, not a
-      // ceiling, so the bound is written both ways.
       "OP14-058",
       {
         cost: 2,
@@ -264,12 +226,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-059 "Please Take Me with You!! I Can Be of Great Help to You!!":
-      // "[printed text omitted -- pnpm card:text OP14-059]"
-      //
-      // The hand-size test is read *after* the Event has left the hand to be
-      // played, which is how the printed timing works and what makes a 3-card
-      // hand the real threshold.
       "OP14-059",
       {
         cost: 1,
@@ -297,11 +253,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-076 Ever White: "[printed text omitted -- pnpm card:text OP14-076]"
-      //
-      // Two DON!! rested for one added rested: not ramp, but a way to keep the
-      // DON!! *count* on the field up while spending it, which is what
-      // OP14-068 Trebol and OP14-070 Buffalo read.
       "OP14-076",
       {
         cost: 1,
@@ -320,7 +271,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-096 Ground Death: "[printed text omitted -- pnpm card:text OP14-096]"
       "OP14-096",
       {
         cost: 1,
@@ -348,7 +298,6 @@ export const op14MainMechanics: SetMechanics = {
     ],
     ["OP14-097", { cost: 1, program: op14EventPrograms["OP14-097"]! }],
     [
-      // OP14-098 Crescent Cutlass: "[printed text omitted -- pnpm card:text OP14-098]"Baroque Works"[printed text omitted -- pnpm card:text OP14-098]"
       "OP14-098",
       {
         cost: 1,
@@ -381,13 +330,6 @@ export const op14MainMechanics: SetMechanics = {
   ],
   activateMain: [
     [
-      // OP14-001 Trafalgar Law (Leader): "[printed text omitted -- pnpm card:text OP14-001]"
-      //
-      // The set's signature clause: a 2000-power body that swaps with a 9000 one
-      // attacks as a 9000 and leaves the 9000 as a 2000 that nothing wanted to
-      // attack with anyway. Gated on two eligible bodies so the ability is never
-      // offered as a no-op -- `choose` with `min: 2` over one card resolves to
-      // nothing, and a `[Once Per Turn]` spent on nothing is a real loss.
       "OP14-001",
       {
         oncePerTurn: true,
@@ -427,11 +369,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-005 Killer: "[printed text omitted -- pnpm card:text OP14-005]"
-      //
-      // Rested DON!! is DON!! that has already been spent this turn, so this is
-      // the Red package's way of turning a used DON!! back into power -- which
-      // is what its "5000 power or more" gates are bought with.
       "OP14-005",
       {
         oncePerTurn: true,
@@ -441,12 +378,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-020 Dracule Mihawk (Leader): "[printed text omitted -- pnpm card:text OP14-020]"
-      //
-      // The restriction is inside the conditional sentence: no cost-5 body, no
-      // DON!! and no lock-out. Green's whole plan is to rest its own board for
-      // DON!! and then attack with what is already down, which is why giving up
-      // the turn's plays is a price worth paying.
       "OP14-020",
       {
         oncePerTurn: true,
@@ -477,10 +408,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-029 Tashigi: "[printed text omitted -- pnpm card:text OP14-029]"
-      //
-      // The buff outlasts the turn, which is what makes it a defensive card:
-      // Tashigi is an 8000 body on the turn it is used and on the answer to it.
       "OP14-029",
       {
         oncePerTurn: true,
@@ -495,12 +422,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-040 Jinbe (Leader): "[printed text omitted -- pnpm card:text OP14-040]"
-      //
-      // No `[Once Per Turn]`, so `requires` has to stop it being offered with
-      // nothing behind it -- an activation that changes nothing is a legal
-      // action a rules agent will take forever. The two halves of that are a
-      // card to trash and a rested DON!! to move.
       "OP14-040",
       {
         oncePerTurn: false,
@@ -536,11 +457,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-046 Koala: "[printed text omitted -- pnpm card:text OP14-046]"
-      //
-      // A 0-power body that exists to be spent. The trash comes first, so Koala
-      // is not itself a legal target for the buff -- which matters, because it
-      // has the {Foolshout Island} type and would not have qualified anyway.
       "OP14-046",
       {
         oncePerTurn: false,
@@ -580,12 +496,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-079 Crocodile (Leader): "[printed text omitted -- pnpm card:text OP14-079]"Baroque Works"[printed text omitted -- pnpm card:text OP14-079]"
-      //
-      // −10 cost is what makes "a cost of 0" a real category: the Leader creates
-      // the targets OP14-090 and OP14-094 read. The `if` gate keeps the ability
-      // off the table with no Baroque Works body to spend -- and spending one is
-      // itself a payoff, because the whole package prints an `[On K.O.]`.
       "OP14-079",
       {
         oncePerTurn: true,
@@ -653,10 +563,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-080 Gecko Moria (Leader): "[printed text omitted -- pnpm card:text OP14-080]"
-      //
-      // The Character it eats is the point rather than the price: every Thriller
-      // Bark body in the set prints a Trigger or an [On K.O.] that puts it back.
       "OP14-080",
       {
         oncePerTurn: true,
@@ -716,11 +622,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-083 Ms. Wednesday: "[printed text omitted -- pnpm card:text OP14-083]"
-      //
-      // Exact cost 0, which the OP14-079 Leader manufactures; without it this is
-      // a 1-cost body with nothing to point at, so it is gated rather than
-      // offered as a repeatable no-op.
       "OP14-083",
       {
         oncePerTurn: false,
@@ -770,12 +671,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-105 Gorgon Sisters: "[printed text omitted -- pnpm card:text OP14-105]"
-      //
-      // The cost spends nothing -- the three cards stay in hand and only their
-      // identities become public -- which is what makes this repeatable turn
-      // after turn off the same hand. The DON!! runs out in board order when
-      // there is not enough for everyone, which is what "up to 1 each" means.
       "OP14-105",
       {
         oncePerTurn: true,
@@ -836,7 +731,6 @@ export const op14MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP14-114 Ran: "[printed text omitted -- pnpm card:text OP14-114]"
       "OP14-114",
       {
         oncePerTurn: true,

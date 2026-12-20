@@ -15,49 +15,18 @@ import {
 } from "./types.js";
 
 export interface OtariChatClientOptions {
-  /**
-   * A provider-prefixed model ID, e.g. `openai:gpt-5.6` or
-   * `anthropic:claude-sonnet-4-5`. The gateway routes on the prefix, so the
-   * same client reaches any provider it has a key for.
-   */
   model: string;
-  /** Platform token (`tk_...`). Defaults to `OTARI_AI_TOKEN`. */
   platformToken?: string;
-  /** Gateway root for a self-hosted deployment. Defaults to `GATEWAY_API_BASE`. */
   apiBase?: string;
-  /** Virtual key for a self-hosted gateway. Defaults to `GATEWAY_API_KEY`. */
   apiKey?: string;
   temperature?: number;
   maxRetries?: number;
-  /** See `OpenAiChatClientOptions.reasoningSummary`. */
   reasoningSummary?: "auto" | "concise" | "detailed" | null;
-  /**
-   * Cost-attribution label the gateway records per request.
-   *
-   * The gateway strips it before forwarding upstream and reports it on platform
-   * usage, so spend can be sliced per benchmark run or per match without
-   * standing up OpenTelemetry -- which is the reason to route a playtest through
-   * the gateway rather than straight at a provider.
-   */
   sessionLabel?: string;
-  /** Injected transport. The single seam the tests mock. */
   fetch?: typeof globalThis.fetch;
 }
 
-/**
- * A gateway error worth retrying.
- *
- * The gateway sits between this process and the provider, so it adds its own
- * failure surface: an upstream 5xx it surfaces as `UpstreamProviderError`, its
- * own timeout as `GatewayTimeoutError`. Both are the gateway saying "not now",
- * not "never", so they get the same treatment a provider 5xx already got.
- * `AuthenticationError`, `ModelNotFoundError`, `InsufficientFundsError`, and
- * `UnsupportedCapabilityError` are configuration, and retrying them only makes
- * the run take longer to fail.
- */
 function isTransientOtariError(error: unknown): boolean {
-  // Gateway errors reach here already wrapped by `describeGatewayError`, so that
-  // the retry warning is readable; classify the original underneath it.
   const gateway =
     error instanceof Error && error.cause instanceof OtariError
       ? error.cause
@@ -75,12 +44,6 @@ function isTransientOtariError(error: unknown): boolean {
   return isTransientTransportError(error);
 }
 
-/**
- * Re-throw a gateway error with a message that says what happened: the class,
- * the status, and the gateway's own detail, which the SDK reads out of the
- * error body into `message`. A context-length failure then reads differently
- * from a bad token. The original is kept as `cause` so nothing is lost.
- */
 function describeGatewayError(error: unknown): unknown {
   if (!(error instanceof OtariError)) return error;
   const detail =
@@ -96,13 +59,6 @@ function describeGatewayError(error: unknown): unknown {
   );
 }
 
-/**
- * An `LlmChatClient` that reaches a model through the otari gateway.
- *
- * The gateway exposes the same `/v1/responses` contract, so the request body
- * and result reader are shared directly with `OpenAiChatClient` (including
- * explicit cache breakpoints and the strict `legal_action` JSON schema).
- */
 export class OtariChatClient implements LlmChatClient {
   readonly #client: OtariClient;
   readonly #model: string;
@@ -144,9 +100,7 @@ export class OtariChatClient implements LlmChatClient {
       this.#maxRetries,
       isTransientOtariError,
       async () => {
-        // The gateway SDK takes no per-call signal, so honour the deadline the
-        // caller set by racing it. Without this a hung request would outlive the
-        // turn timeout the web server and the benchmarks rely on.
+        // Gateway SDK takes no per-call AbortSignal; race against the deadline so hung requests cannot outlive turn timeouts.
         const call = this.#client.response(
           gatewayBody as { model: string; input: unknown },
         );
@@ -179,14 +133,7 @@ function raceSignal<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
   ]);
 }
 
-/**
- * Abort rejections must not look transient.
- *
- * `withTransientRetry` walks `cause` for socket codes, and a `DOMException`
- * named `TimeoutError` carries none, so a plain abort reason is already
- * classified correctly -- but a caller-supplied `signal.reason` could be
- * anything, so the abort is wrapped in an error the classifier reads as final.
- */
+// Flatten signal.reason to a string in cause (never pass an Error) so withTransientRetry cannot treat an abort as transient.
 function abortError(signal: AbortSignal): Error {
   const reason: unknown = signal.reason;
   return Object.assign(new Error("LLM_ABORTED"), {

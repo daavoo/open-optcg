@@ -1,9 +1,3 @@
-/**
- * Putting a card onto the field for free, from trash or from hand.
- *
- * One of the per-kind resolver modules `resolveEffect` dispatches to; see
- * `resolve-effect/index.ts` for the table and the contract they share.
- */
 import { returnDonToDeck } from "../don.js";
 import { forgetOncePerTurnUses } from "../model.js";
 import {
@@ -15,7 +9,6 @@ import { type EffectContext } from "./context.js";
 import { returnOwnCharacterToHand } from "./costs.js";
 import { type PublicEvent } from "@one-piece-sim/protocol";
 
-/** `free-play`. */
 export function resolveFreePlay({
   state,
   effect,
@@ -87,7 +80,6 @@ export function resolveFreePlay({
   return events;
 }
 
-/** `free-play-rested`. */
 export function resolveFreePlayRested({
   state,
   effect,
@@ -118,7 +110,6 @@ export function resolveFreePlayRested({
   return placement.events;
 }
 
-/** `return-own-for-free-play`. */
 export function resolveReturnOwnForFreePlay({
   state,
   effect,

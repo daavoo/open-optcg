@@ -1,15 +1,3 @@
-/**
- * Deck analytics — rules agent vs rules agent.
- *
- * One game is one ordered pair: a deck going *first* against a deck going
- * *second*. Turn order is fixed rather than seeded so the first-player effect
- * stays separable from the matchup itself.
- *
- * Raw {@link AnalyticsGame} rows stay inside the process that ran them and are
- * aggregated into an {@link AnalyticsReport} (one record per ordered pair).
- *
- * Everything here is browser-safe and free of DOM access.
- */
 import { RegistryRulesAgent, type Agent } from "@one-piece-sim/agents/local";
 import { GameService } from "@one-piece-sim/engine-core";
 import {
@@ -31,27 +19,14 @@ export interface AnalyticsGame {
   firstDeck: string;
   secondDeck: string;
   seed: string;
-  /** Null when the game hit the action ceiling without a winner. */
   winner: Seat | null;
   reason: GameResultReason | null;
   turns: number;
   actions: number;
-  /** Card numbers each side played, activated, or countered with. */
   cardsUsed: Record<Seat, readonly string[]>;
-  /** The subset of {@link cardsUsed} each side played or activated. */
   cardsPlayed?: Record<Seat, readonly string[]>;
-  /** The subset of {@link cardsUsed} each side used as a Counter. */
   cardsCountered?: Record<Seat, readonly string[]>;
-  /**
-   * Card numbers each side had in hand at one of its own decisions after the
-   * mulligan: every chance it had to play or counter with the card. Absent on
-   * games recorded before it was kept.
-   */
   cardsHeld?: Record<Seat, readonly string[]>;
-  /**
-   * Every action the game took, in order: with the seed, all a replay needs.
-   * Present only when the matchup asked for it ({@link AnalyticsMatchup.recordActions}).
-   */
   actionIds?: readonly string[];
 }
 
@@ -63,32 +38,15 @@ export interface CardImpact {
   gamesUnused: number;
   winsUnused: number;
   winRateUnused: number;
-  /** Win rate with the card used minus win rate without it. */
   delta: number;
-  /**
-   * Games the card was played or activated, and games it was used as a
-   * Counter. One game can hold both, so the two need not sum to gamesUsed.
-   */
   gamesPlayed?: number;
   gamesCountered?: number;
-  /**
-   * The seat's wins among {@link gamesPlayed} and {@link gamesCountered}: a
-   * card that wins when it is countered with and loses when it is cast is
-   * telling the pilot where it belongs.
-   */
   winsPlayed?: number;
   winsCountered?: number;
-  /**
-   * Games a copy sat in hand at one of the seat's decisions, and how many of
-   * those the card was used in. Their ratio is the dead-card signal: drawing
-   * is random, so unlike the win-rate split it does not lean on how the game
-   * went. Absent when any pooled game predates {@link AnalyticsGame.cardsHeld}.
-   */
   gamesHeld?: number;
   gamesUsedWhenHeld?: number;
 }
 
-/** One ordered pair, aggregated. This is what the matrix and detail read. */
 export interface MatchupRecord {
   firstDeck: string;
   secondDeck: string;
@@ -96,24 +54,17 @@ export interface MatchupRecord {
   firstWins: number;
   secondWins: number;
   unfinished: number;
-  /** Share of decided games won by the deck going first, or null with none. */
   firstWinRate: number | null;
   averageTurns: number;
   averageActions: number;
   decidedByLife: number;
   decidedByDeckOut: number;
-  /**
-   * Every card either side used, unfiltered and in card-number order. The
-   * minimum-sample rule belongs to the reader, not to the file, so a report
-   * built at 25 games stays usable if that threshold ever changes.
-   */
   cards: Record<Seat, CardImpact[]>;
 }
 
 export interface AnalyticsReport {
   version: typeof ANALYTICS_REPORT_VERSION;
   createdAt: string;
-  /** Label for the policy stack that produced it, as deck benchmarks use. */
   rulesVersion: string;
   seedPrefix: string;
   seedsPerMatchup: number;
@@ -122,11 +73,6 @@ export interface AnalyticsReport {
   matchups: MatchupRecord[];
 }
 
-/**
- * Diverging scale for win-rate bands: two hues either side of an even matchup,
- * with a near-neutral middle band. Six steps are what a reader can tell apart,
- * and every cell also carries its number.
- */
 export type MatrixBand =
   "cold-3" | "cold-2" | "cold-1" | "warm-1" | "warm-2" | "warm-3" | "empty";
 
@@ -140,15 +86,6 @@ export function winRateBand(winRate: number | null): MatrixBand {
   return "cold-3";
 }
 
-/**
- * The 95% range a win rate's true value plausibly lies in, given `wins` of
- * `decided` games: a Wilson score interval, which stays inside 0-1 and does not
- * collapse to a point at a clean sweep the way the textbook p ± 1.96·SE does.
- *
- * A single run is a sample, and at a hundred games two runs of one matchup
- * routinely land ten points apart; the range is what lets a reader tell a
- * matchup from a lucky run.
- */
 export function winRateRange(
   wins: number,
   decided: number,
@@ -163,24 +100,13 @@ export function winRateRange(
   return { low: Math.max(0, centre - half), high: Math.min(1, centre + half) };
 }
 
-/* ---------------------------------------------------------------------------
-   Playing games
-   ------------------------------------------------------------------------ */
-
 export interface AnalyticsMatchup {
   firstDeck: string;
   secondDeck: string;
   seed: string;
   maxActions?: number;
-  /**
-   * Manifests for deck IDs the shared deck registry does not know, keyed by ID.
-   * This is how a deck built in the editor gets swept without being installed
-   * anywhere.
-   */
   customDecks?: Readonly<Record<string, DeckManifest>>;
-  /** Who plays each deck; a deck without one is played by its rules agent. */
   agents?: Partial<Record<"first" | "second", Agent>>;
-  /** Keep the game's action list, so it can be replayed as a trace later. */
   recordActions?: boolean;
 }
 
@@ -200,7 +126,6 @@ export async function playAnalyticsGame(
   const maxActions = matchup.maxActions ?? DEFAULT_MAX_ACTIONS;
   const custom = matchup.customDecks ?? {};
   const service = new GameService();
-  // p1 always takes the first turn, so the seat is the turn order.
   let observation = service.create({
     p1: resolveDeck(firstDeck, custom[firstDeck]),
     p2: resolveDeck(secondDeck, custom[secondDeck]),
@@ -217,9 +142,6 @@ export async function playAnalyticsGame(
   };
   let actions = 0;
   const actionIds: string[] = [];
-  // The deciding player's own hand, which is all an observation shows: a card
-  // that can be played or countered with is in hand at one of its owner's
-  // decisions, so this sees every chance to use it.
   const held: Record<PlayerId, Set<string>> = { p1: new Set(), p2: new Set() };
   while (observation.phase !== "finished" && actions < maxActions) {
     if (observation.phase !== "mulligan")
@@ -256,11 +178,6 @@ export async function playAnalyticsGame(
   };
 }
 
-/**
- * A custom deck's policy comes from its Leader, exactly as a registered deck's
- * does, so a sweep deck whose Leader has a policy is piloted by it and one
- * whose Leader has none still runs on the generic rules.
- */
 function leaderOf(
   deckId: string,
   custom: Readonly<Record<string, DeckManifest>>,
@@ -285,26 +202,11 @@ function cardsUsed(
   return { p1: [...seen.p1].sort(), p2: [...seen.p2].sort() };
 }
 
-/* ---------------------------------------------------------------------------
-   Sample games
-   ------------------------------------------------------------------------ */
-
-/**
- * One slot of a run's sample: a deck, and the seat it won from. A sample holds
- * at most one game per slot, so a reader gets each deck's win on the play and
- * its win on the draw rather than whichever wins happened to come first.
- */
 export interface SampleSlot {
   deck: string;
   seat: Seat;
 }
 
-/**
- * A won game kept whole, so it can be replayed as a trace. `order` is the
- * game's place in the run -- the same for any split of the run over workers
- * -- and the lowest order wins a slot, so which game a slot holds does not
- * depend on which worker happened to finish first.
- */
 export interface SampleGame {
   firstDeck: string;
   secondDeck: string;
@@ -318,7 +220,6 @@ function sampleSlotKey(slot: SampleSlot): string {
   return `${slot.seat}|${slot.deck}`;
 }
 
-/** The slot a game fills: its winner's deck and seat, or none if undecided. */
 export function sampleSlotOf(game: {
   firstDeck: string;
   secondDeck: string;
@@ -331,10 +232,6 @@ export function sampleSlotOf(game: {
   };
 }
 
-/**
- * The slots a matchup's sample can fill, in the order they are listed: each
- * deck going first, then going second. A mirror has one deck, so two slots.
- */
 export function sampleSlots(self: string, opponent: string): SampleSlot[] {
   const decks = self === opponent ? [self] : [self, opponent];
   return decks.flatMap((deck) =>
@@ -342,11 +239,6 @@ export function sampleSlots(self: string, opponent: string): SampleSlot[] {
   );
 }
 
-/**
- * Offer a won game to the sample, keyed by slot. It is kept when its slot is
- * empty or holds a game later in the run; returns whether it was kept, which
- * is what lets a caller drop the action list of a game that was not.
- */
 export function offerSample(
   samples: Map<string, SampleGame>,
   game: SampleGame,
@@ -360,7 +252,6 @@ export function offerSample(
   return true;
 }
 
-/** The sample laid out by slot: what fills each, and which stayed empty. */
 export function sampleContents(
   samples: readonly SampleGame[],
   self: string,
@@ -380,10 +271,6 @@ export function sampleContents(
   }
   return { filled, missing };
 }
-
-/* ---------------------------------------------------------------------------
-   Games in, report out
-   ------------------------------------------------------------------------ */
 
 export interface SummarizeOptions {
   decks?: readonly string[];
@@ -451,22 +338,12 @@ function summarizeMatchup(
   };
 }
 
-/**
- * Win rate of a seat's games split by whether a card was used, per card.
- *
- * This is an association, not a cause: a card that only comes down in long
- * games inherits whatever long games are worth. It answers "which cards show up
- * in the wins" and needs the sample sizes beside it to mean anything, which is
- * why both buckets are always reported.
- */
 export function cardImpact(
   games: readonly AnalyticsGame[],
   seat: Seat,
 ): CardImpact[] {
   const decided = games.filter((game) => game.winner !== null);
   const tracked = decided.every((game) => game.cardsHeld !== undefined);
-  // A card drawn and never used is the row this most needs to show, so the
-  // list covers every card held as well as every card used.
   const cardNumbers = [
     ...new Set(
       decided.flatMap((game) => [
@@ -521,10 +398,6 @@ export function cardImpact(
   });
 }
 
-/* ---------------------------------------------------------------------------
-   Reading a report
-   ------------------------------------------------------------------------ */
-
 export function matchupRecord(
   report: AnalyticsReport,
   firstDeck: string,
@@ -538,20 +411,6 @@ export function matchupRecord(
   );
 }
 
-/**
- * One matchup read from both sides of the table.
- *
- * The matrix stores ordered pairs because turn order is the axis it reads on,
- * but a reader asking "how does my deck do against theirs" means both orders at
- * once: the games where their deck went first are the same matchup with the
- * seats swapped, so the reverse record's *losses* are this deck's wins. Keeping
- * that arithmetic here rather than in the page means the turn-order split and
- * the combined rate can never drift apart.
- *
- * A mirror has only one record and no meaningful "self", so it collapses to the
- * one thing it can measure: `self` is the deck on the play, and `winRate` is
- * what taking the first turn is worth with the decks held equal.
- */
 export interface HeadToHead {
   selfDeck: string;
   opponentDeck: string;
@@ -560,18 +419,13 @@ export interface HeadToHead {
   selfWins: number;
   opponentWins: number;
   unfinished: number;
-  /** Share of decided games this deck won in either seat, or null with none. */
   winRate: number | null;
-  /** This deck's win rate in the games it took the first turn. */
   onPlay: number | null;
-  /** This deck's win rate in the games it took the second turn. */
   onDraw: number | null;
-  /** `onPlay` minus `onDraw`: what the first turn is worth in this matchup. */
   turnOrderSwing: number | null;
   averageTurns: number;
   decidedByLife: number;
   decidedByDeckOut: number;
-  /** Each side's card impact with both turn orders pooled. */
   cards: { self: CardImpact[]; opponent: CardImpact[] };
 }
 
@@ -634,12 +488,6 @@ export function headToHead(
   };
 }
 
-/**
- * Pool card impact across records that share no games — the two turn orders of
- * one matchup, in practice. The four counts each row carries are additive over
- * disjoint game sets, so the pooled rates are the rates of the pooled games and
- * not an average of two averages.
- */
 export function mergeCardImpact(
   ...lists: ReadonlyArray<readonly CardImpact[]>
 ): CardImpact[] {
@@ -665,8 +513,7 @@ export function mergeCardImpact(
       winsUsed: running.winsUsed + card.winsUsed,
       gamesUnused: running.gamesUnused + card.gamesUnused,
       winsUnused: running.winsUnused + card.winsUnused,
-      // The held and use-split counts are recorded together or not at all,
-      // and a count pooled with one that was never recorded is not a count.
+      // Omit held/use-split counts unless all pooled records tracked them; treating missing as 0 would skew rates.
       ...(gamesHeld === undefined || card.gamesHeld === undefined
         ? {}
         : {
@@ -694,40 +541,20 @@ export function mergeCardImpact(
     .sort((left, right) => left.cardNumber.localeCompare(right.cardNumber));
 }
 
-/**
- * A seat's cards ordered by how often they were used: what the deck actually
- * did, which needs no comparison group and so says something at any sample
- * size.
- */
 export function usageRows(cards: readonly CardImpact[]): CardImpact[] {
   return [...cards].sort((left, right) => right.gamesUsed - left.gamesUsed);
 }
 
-/**
- * Below this many games held, a card's used-when-held rate is not ranked: a
- * card drawn three times and used once is not evidence of a dead slot.
- */
 export const MIN_CARD_HELD_GAMES = 10;
 
-/**
- * A card used in at least this share of the games it was in hand is doing its
- * job, so it is not listed as stuck however it ranks against the rest.
- */
 const MAX_STUCK_USE_RATE = 0.5;
 
-/** How often a card was used of the games it was in hand, or null untracked. */
 export function useWhenHeld(card: CardImpact): number | null {
   if (card.gamesHeld === undefined || card.gamesUsedWhenHeld === undefined)
     return null;
   return rate(card.gamesUsedWhenHeld, card.gamesHeld);
 }
 
-/**
- * The cards that sat in hand: held in enough games, ordered by how rarely they
- * were used when they were. A low rate says the pilot had the card and chose
- * something else -- in this matchup, which is why it is read per matchup and
- * compared across them rather than pooled.
- */
 export function stuckRows(cards: readonly CardImpact[]): CardImpact[] {
   return cards
     .filter(
@@ -759,7 +586,6 @@ function average(values: readonly number[]): number {
   return Number((sum(values) / values.length).toFixed(2));
 }
 
-/** Averages of subsets, re-weighted by how many games each subset held. */
 function weightedAverage(parts: ReadonlyArray<[number, number]>): number {
   const games = sum(parts.map(([, count]) => count));
   if (games === 0) return 0;

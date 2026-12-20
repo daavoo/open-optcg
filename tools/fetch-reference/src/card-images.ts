@@ -1,19 +1,8 @@
-/**
- * Card art URLs in Bandai's card list HTML. Pure string work, so every reader
- * of a page parses it the same way.
- */
-
 export interface ArtUrl {
   url: string;
-  /** The base printing rather than a parallel or reprint (`_p1`, `_r1`). */
   base: boolean;
 }
 
-/**
- * Card art URLs on one list page, by card number. A page lists a card's
- * parallel and reprint art (`OP12-090_r1.png`) beside or instead of the base
- * printing; the base wins where both are there, else the first variant.
- */
 export function pageImageUrls(
   html: string,
   pageUrl: string,
@@ -32,7 +21,6 @@ export function pageImageUrls(
   return into;
 }
 
-/** Every art path for one card on a page, base and variants, in page order. */
 export function officialImageUrls(html: string, cardNumber: string): string[] {
   const escaped = cardNumber.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(

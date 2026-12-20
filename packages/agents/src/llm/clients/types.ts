@@ -3,25 +3,9 @@ export interface LlmChatMessage {
   content: string;
 }
 
-/**
- * How hard the provider thinks before answering.
- *
- * Per-request rather than per-client because the cost is per decision: a
- * Counter step choosing between three cards does not need what a Main Phase
- * with thirty legal actions needs. Omitted leaves the provider default.
- */
 export type ReasoningEffort =
   "none" | "low" | "medium" | "high" | "xhigh" | "max";
 
-/**
- * What `turnPlan` is for, in the words the model reads.
- *
- * Here rather than in one transport because the field is part of the answer's
- * contract, and a description that drifts between transports is a different
- * agent per provider. The doctrine around it -- when to continue a plan and
- * when a revision is earned -- is in the system prompt's Planning Loop, which
- * is the only place long enough to say it.
- */
 export const TURN_PLAN_DESCRIPTION =
   "The steps of your plan for this turn that are still to come, this action's own step first. Empty on the opponent's turn and whenever you are holding to a plan already shown to you unchanged; a non-empty list replaces the plan you were shown.";
 
@@ -51,15 +35,6 @@ const TRANSIENT_SOCKET_CODES = new Set([
   "EAI_AGAIN",
 ]);
 
-/**
- * The SDK retries the request phase, but a socket closing while the response
- * body is being read escapes as a raw `TypeError: terminated` (UND_ERR_SOCKET)
- * that it never retries. Treat those as transient so one blip cannot end a run.
- *
- * Exported because the transport is no longer only the OpenAI SDK: a gateway
- * client raises its own error classes, but the socket underneath fails the same
- * way, so it reuses this cause-walk rather than reimplementing the code list.
- */
 export function isTransientTransportError(error: unknown): boolean {
   for (
     let current: unknown = error, depth = 0;
@@ -80,7 +55,6 @@ export function isTransientTransportError(error: unknown): boolean {
   return false;
 }
 
-/** Transient HTTP status (429 or 5xx) or socket/transport error worth retrying. */
 export function isTransientHttpError(error: unknown): boolean {
   const status = (error as { status?: unknown } | null)?.status;
   if (typeof status === "number" && (status === 429 || status >= 500)) {

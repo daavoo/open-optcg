@@ -1,14 +1,5 @@
 import type { DeckStrategyDossier } from "./types.js";
 
-/**
- * ST-23 is a precon, so there is no tournament write-up to cite: the sources
- * below are the product itself and the published list of its contents, and
- * every line here is read off the fifteen cards.
- *
- * The thing this dossier exists to say is that the deck's power cuts are its
- * attacks. Its bodies are 5000-to-7000 and the Leader it meets is 5000, so a
- * cut timed before the swing is what turns a traded battle into a hit.
- */
 export const st23Dossier: DeckStrategyDossier = {
   version: 1,
   deckId: "(Red) Shanks - Starter Deck 23",

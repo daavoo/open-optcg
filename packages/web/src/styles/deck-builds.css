@@ -1,11 +1,3 @@
-/* ============================================================================
-   DECK BUILDS
-   A Leader's builds inside the deck picker (deck-builds-view.ts): the icon on
-   a tile that opens them, the ranked list of builds, and the chosen build's
-   cards, the ones that differ from the first build first.
-   ========================================================================= */
-
-/* On the card's top-right corner, where a saved deck has its gear. */
 .deck-tile-builds {
   position: absolute;
   top: 0.3rem;
@@ -74,8 +66,6 @@
   line-height: 1.4;
 }
 
-/* The list on the left and the chosen build on the right; each scrolls on its
-   own, so a long list never pushes the cards out of view. */
 .deck-builds-body {
   display: grid;
   grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
@@ -118,8 +108,6 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-/* What the build changes from the first, which can run long: two lines, then
-   the rest is in the row's tooltip. */
 .deck-build-option-name {
   display: -webkit-box;
   overflow: hidden;
@@ -164,8 +152,6 @@
   height: 0.9rem;
 }
 
-/* The cards, left to right: the group that sets this build apart first, then
-   the core it shares with the first build, quieter. */
 .deck-build-cards {
   display: grid;
   gap: 0.8rem;
@@ -238,7 +224,6 @@
   text-decoration: underline;
 }
 
-/* A card's details, raised from a build over the picker's dialog layer. */
 .deck-build-card-detail .card-detail-backdrop {
   z-index: 130;
 }

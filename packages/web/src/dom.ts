@@ -30,9 +30,6 @@ export function downloadBytes(
   URL.revokeObjectURL(url);
 }
 
-// A rerender replaces the search input with a fresh element, so refocusing it
-// alone leaves the caret at position 0 and every keystroke lands at the front.
-// Carry the caret across the swap until the editors render incrementally.
 export function rerenderPreservingCaret(
   id: string,
   input: HTMLInputElement,

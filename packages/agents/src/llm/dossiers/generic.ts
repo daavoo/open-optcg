@@ -1,9 +1,5 @@
 import type { DeckStrategyDossier } from "./types.js";
 
-/**
- * The fallback for a deck with no curated dossier: printed facts and legal
- * actions only, no archetype-specific plan.
- */
 export function genericDossier(deckId: string): DeckStrategyDossier {
   return {
     version: 1,

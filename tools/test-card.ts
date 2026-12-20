@@ -1,12 +1,3 @@
-/**
- * `pnpm test:card ST35` -- run the tests that cover one deck, set or card
- * without waiting for the whole suite.
- *
- * Card tests are named after what they cover (`st35.test.ts`,
- * `op16-enel.test.ts`, `st21-003.test.ts`), so a prefix match on the file name
- * is enough. A card number falls back to its set: `OP17-042` runs `op17*.test.ts`
- * because a single card rarely has a file of its own.
- */
 import { readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -28,7 +19,6 @@ const matched = new Set<string>();
 const unmatched: string[] = [];
 for (const target of targets) {
   const token = target.toLowerCase();
-  // "op17-042" also matches "op17.test.ts" and "op17-clauses.test.ts".
   const set = token.split("-")[0] ?? token;
   const hits = files.filter(
     (name) =>

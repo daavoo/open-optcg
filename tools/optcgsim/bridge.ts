@@ -1,28 +1,3 @@
-/**
- * The bridge the OPTCGSim plugin calls: plain HTTP on the loopback interface,
- * because every Unity build can speak it without a library.
- *
- *   GET  /health  -> {"ok":true,"model":"<checkpoint>","release":"model-vN"}
- *   GET  /decks   -> {"decks":[{"name","lines"}]}: the catalog's decks as
- *                    the sim's deck files, for the plugin to write out
- *   POST /decide  <- TableSnapshot   -> Decision (`decide.ts`); a snapshot of
- *                    a recorded game (`record`) also gets `record`, how its
- *                    record stands (`recorder.ts`)
- *   POST /observe <- TableSnapshot of a recorded game, at a decision of the
- *                    person's: the engine's game follows their move, and no
- *                    move is sent back
- *   POST /finish  <- {"game":"<id>","winner":"p1"|"p2"|null}, when a recorded
- *                    game ends in the sim, or {"game","abandoned":"<why>"}
- *                    when the plugin gives it up -> its record's final standing
- *   POST /check   <- {"decks":{"p1":[card numbers],"p2":[...]}}
- *                 -> {"missing":{"p1":[...],"p2":[...]}}, the cards the engine lacks
- *
- * Binds 127.0.0.1 only: the sim is on this machine, and nothing else should be
- * able to ask it to move.
- *
- * `server.ts` is the command-line entry; the launcher calls this directly, so
- * the model it resolves and the port it picks can be shown in its own window.
- */
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import {
@@ -41,16 +16,11 @@ import {
 } from "../table-bridge/snapshot.js";
 
 export interface BridgeOptions {
-  /** Defaults to 7788, the port the plugin is configured with. */
   port?: number;
-  /** A pinned pack; without it the newest `model-*` release is used. */
   modelPath?: string;
   adapterDir?: string;
-  /** Where recorded games are written. Defaults to `analysis/optcgsim`. */
   recordDir?: string;
-  /** Keep one seat's moves out of the record, as a person's are. */
   blind?: "p1" | "p2";
-  /** Never touch the network; use the model cache as it stands. */
   offline?: boolean;
   cacheDir?: string;
   log?: (line: string) => void;
@@ -59,9 +29,7 @@ export interface BridgeOptions {
 export interface BridgeInfo {
   port: number;
   url: string;
-  /** The checkpoint the pack was exported from. */
   model: string;
-  /** The `model-*` release it came from, or `"local"`. */
   release: string;
 }
 
@@ -70,13 +38,7 @@ export interface Bridge {
   close(): Promise<void>;
 }
 
-/**
- * Resolves the model, starts the server and resolves once it is listening.
- *
- * The model is resolved before the socket opens: a bridge that is listening
- * but cannot play would have the plugin waiting on a decision that never
- * comes, and the launcher has a place to show the error instead.
- */
+// Resolve the model before listening so a listening bridge never stalls the plugin or hides startup errors from the launcher.
 export async function startBridge(
   options: BridgeOptions = {},
 ): Promise<Bridge> {
@@ -189,8 +151,7 @@ export async function startBridge(
           const message =
             error instanceof Error ? error.message : String(error);
           log(`turn ${snapshot.turn} ${snapshot.step.kind}: ${message}`);
-          // A position the engine will not accept is the plugin's cue to hand
-          // the decision back to the person, not a reason to stop the game.
+          // Return HTTP 200 with move.kind='defer' on rejected positions so the plugin hands control to the player instead of aborting.
           reply(200, {
             move: { kind: "defer", reason: message },
             summary: "",
@@ -220,7 +181,6 @@ export async function startBridge(
   };
 }
 
-/** A port already in use is the one failure a launcher has to name clearly. */
 function listen(server: Server, port: number): Promise<void> {
   return new Promise((resolve, reject) => {
     server.once("error", (error: NodeJS.ErrnoException) => {
@@ -240,17 +200,10 @@ function listen(server: Server, port: number): Promise<void> {
   });
 }
 
-/** The development checkout's pack, when the launcher runs from one. */
 function checkoutPack(): string {
   return join(process.cwd(), "packages/web/src/scorer-model.json");
 }
 
-/**
- * What a bridge on `port` says about itself, if one is listening.
- *
- * The health response is the bridge's own, so this is how a launcher tells a
- * bridge it can reuse from an unrelated program that happens to hold the port.
- */
 export async function bridgeHealth(
   port: number,
 ): Promise<{ model: string; release: string } | undefined> {
@@ -276,17 +229,9 @@ export async function bridgeHealth(
 
 export interface EnsuredBridge {
   bridge: Bridge;
-  /** False when the bridge was already running and is only being borrowed. */
   owned: boolean;
 }
 
-/**
- * The bridge to play through, starting one unless the port already has it.
- *
- * The port is asked first, before any model is resolved, so a bridge left over
- * from an earlier run -- or started in a terminal -- is adopted as it stands
- * rather than making the launch fail with a port error and no sim.
- */
 export async function ensureBridge(options: {
   port: number;
   cacheDir: string;
@@ -319,10 +264,6 @@ export async function ensureBridge(options: {
   return { bridge, owned: true };
 }
 
-/**
- * The catalog's decks as the sim's deck files: a name the sim can use as a
- * file name, and its lines, the Leader first.
- */
 function simDecks(): { name: string; lines: string[] }[] {
   const lists = SELECTABLE_DECK_IDS.flatMap((id) => {
     const manifest = deckManifests[id];
@@ -354,13 +295,7 @@ const COLOUR_TAG: Record<string, string> = {
   Yellow: "Y",
 };
 
-/**
- * The sim's deck screen lists a deck by its file name in a fixed-height row,
- * and a name longer than about 26 characters wraps onto the next row. So the
- * lists go in as the Leader's last name, its colours and the app's shelf --
- * "Luffy G/B Feature" -- with a counter for a second list behind one Leader
- * on one shelf, in the order the app shows them.
- */
+// OPTCGSim's deck screen wraps file names longer than ~26 characters onto the next row.
 export function simDeckNames(ids: readonly string[]): Map<string, string> {
   const names = new Map<string, string>();
   const seen = new Map<string, number>();

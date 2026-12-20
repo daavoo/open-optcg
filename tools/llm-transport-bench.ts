@@ -1,27 +1,3 @@
-/**
- * Times the LLM transports against each other on real decision prompts.
- *
- * The two paths do not send the same request even when handed the same
- * `LlmChatRequest`, and the differences are all latency-relevant: the Responses
- * transport forwards the agent's per-decision `reasoningEffort` and marks a
- * cache breakpoint on the system message, while the Gemini transport forwards
- * neither. This measures what those differences cost, one arm per combination,
- * against prompts captured from a recorded match by `pnpm llm:fixture`.
- *
- * Arms that are not the shipped code -- a thinking level Gemini is never asked
- * for today -- are produced by wrapping the client's injected `fetch` and
- * editing the body on its way out, rather than by editing the client. The point
- * is to find out whether the change is worth making before making it, and a
- * wrapper cannot accidentally leave the measurement in the shipped path.
- *
- * Every call is reported, because the first call of an arm is a cold cache and
- * an average over a cold call and two warm ones hides exactly the thing the
- * cache arms exist to show.
- *
- * Usage:
- *   pnpm llm:bench --fixture=llm-prompt-fixture.json --repeat=2
- *   pnpm llm:bench --arms=gemini,gemini-low --repeat=3
- */
 import { readFileSync } from "node:fs";
 import { OpenAiChatClient } from "@one-piece-sim/agents/llm";
 import { GeminiChatClient } from "@one-piece-sim/agents/gemini";
@@ -58,19 +34,7 @@ interface Fixture {
 }
 const fixture = JSON.parse(readFileSync(fixtureFile, "utf8")) as Fixture;
 
-/**
- * A `fetch` that edits the generation request before it goes out.
- *
- * The Gemini client has no way to ask for a thinking level -- that is the gap
- * being measured -- so the arm that would exist after the fix is built here.
- *
- * Only `:generateContent` is touched. The client posts to `/cachedContents`
- * too, and that endpoint has no `generationConfig` field: patching it blindly
- * makes every cache creation a 400, which the client absorbs as "caching
- * unavailable" and reports nowhere the summary can see. The first run of this
- * harness did exactly that, and the arm meant to test both changes together
- * silently tested only one of them.
- */
+// Patch only :generateContent; /cachedContents rejects generationConfig with 400 and the client silently disables caching.
 function patchingFetch(
   patch: (body: Record<string, unknown>) => void,
 ): typeof globalThis.fetch {
@@ -97,7 +61,6 @@ function geminiThinking(
   };
 }
 
-/** Tokens read off whichever provider's usage block the response carries. */
 interface Usage {
   input: number;
   cached: number;
@@ -217,22 +180,8 @@ interface Row extends Usage {
 }
 const rows: Row[] = [];
 
-/**
- * One client per arm, held for the whole run, as a game holds one: an explicit
- * cache is created on the first call and reused, which is the behaviour under
- * test.
- */
 const clients = new Map(selected.map((arm) => [arm.name, arm.client()]));
 
-/**
- * Every call, arms interleaved rather than run one arm at a time.
- *
- * Provider latency drifts with load over the minutes a run takes, so an arm
- * measured start to finish is partly measuring when it was scheduled. The first
- * run of this harness put two accidentally identical configurations 4.7s apart
- * in the mean that way. Interleaving spreads that drift across every arm
- * instead of concentrating it in whichever went last.
- */
 const schedule: {
   arm: Arm;
   run: number;

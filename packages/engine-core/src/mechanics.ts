@@ -150,10 +150,6 @@ export function zoneCards(
   playerId: PlayerId,
   zone: CardZone,
 ): CardInstance[] {
-  // A Stage is a single optional field, not an array zone -- OP17-018/116's
-  // "[printed text omitted -- pnpm card:text OP17-018]" is the first clause to select
-  // over it, so it reads as a zone holding 0 or 1 cards rather than growing
-  // its own selector shape.
   if (zone === "stage") {
     const stage = state.players[playerId].stage;
     return stage ? [stage] : [];
@@ -161,28 +157,14 @@ export function zoneCards(
   return state.players[playerId][zone];
 }
 
-/**
- * The prefix an `order-to-bottom` option carries its payload behind.
- *
- * That payload is a list of indices into the node's own cards rather than a
- * list of instance ids: the ids are private to the player holding the
- * decision, and an index list is short enough that a caller composing its own
- * order writes one by hand.
- */
+// Uses card indices rather than instance IDs so hidden card IDs never leak to options.
 const ORDER_OPTION_PREFIX = "order:";
 
-/** The `order-to-bottom` option that places the node's cards in `order`. */
 export function formatOrderOption(order: readonly number[]): string {
   return `${ORDER_OPTION_PREFIX}${order.join(",")}`;
 }
 
-/**
- * The last turn a grant lasting `afterTurns` turns is live, counted from its
- * controller's turn. "Until the end of your opponent's next turn" resolved on
- * the opponent's own turn means that turn (Bandai's ST21-015#2), so a grant
- * made off-turn ends one turn sooner than one made on the controller's turn.
- * "During this turn" (0) is this turn either way.
- */
+// Bandai ST21-015 Q&A 2: 'opponent's next turn' resolved off-turn means that current turn, so off-turn grants expire 1 turn sooner.
 function ownTurnExpiry(
   state: GameState,
   execution: MechanicExecution,
@@ -193,17 +175,7 @@ function ownTurnExpiry(
   return state.turn + afterTurns - (offTurn ? 1 : 0);
 }
 
-/**
- * The same option with a split point: the first `atPrimary` cards of `order`
- * go to the node's own destination and the rest to its `alternate`. The rules
- * only allow the two ends -- 0 or every card -- because a "top or bottom"
- * placement never divides its cards (Bandai's OP15-066#1).
- *
- * Written as one payload rather than as a second action because the end and
- * the order are one decision -- EB03-023 Kaya's five cards are ordered *and*
- * sent to one end in the same breath -- and because an option id is the only
- * thing a caller can compose by hand.
- */
+// Bandai OP15-066 Q&A 1: 'top or bottom' placement never splits cards, so atPrimary is only 0 or order.length (in one option id).
 export function formatSplitOrderOption(
   order: readonly number[],
   atPrimary: number,
@@ -211,7 +183,6 @@ export function formatSplitOrderOption(
   return `${formatOrderOption(order)}|${atPrimary}`;
 }
 
-/** The split point an option names, or `undefined` when it carries none. */
 export function parseOrderSplit(
   optionId: string,
   count: number,
@@ -233,9 +204,7 @@ export function parseOrderOption(
   const body = separator === -1 ? optionId : optionId.slice(0, separator);
   const parts = body.slice(ORDER_OPTION_PREFIX.length).split(",");
   if (parts.length !== count) return undefined;
-  // Digits only, rather than `Number` alone: `Number("")` is 0 and
-  // `Number(" 1")` is 1, so a malformed list would otherwise coerce into a
-  // valid-looking permutation instead of being rejected.
+  // Guard against Number('') === 0 and Number(' 1') === 1 coercing malformed option strings into valid permutations.
   if (!parts.every((part) => /^\d+$/.test(part))) return undefined;
   const order = parts.map((part) => Number(part));
   if (order.some((index) => index >= count)) return undefined;
@@ -243,18 +212,13 @@ export function parseOrderOption(
   return order;
 }
 
-/**
- * The `blind-hand-pick` option for the card at `index` of the node's drawn
- * order. A position rather than an id, for the reason the order options above
- * carry indices: the id belongs to the hand's owner, not to the picker.
- */
+// Uses index rather than instance ID so the hidden card ID does not leak to the picker.
 const FACE_DOWN_OPTION_PREFIX = "face-down:";
 
 export function faceDownOption(index: number): string {
   return `${FACE_DOWN_OPTION_PREFIX}${index}`;
 }
 
-/** The position a `face-down:` option names, if it is one of `count`. */
 export function parseFaceDownOption(
   optionId: string,
   count: number,
@@ -266,13 +230,6 @@ export function parseFaceDownOption(
   return index < count ? index : undefined;
 }
 
-/**
- * The card number behind an instance id, wherever it currently sits.
- *
- * `order-to-bottom` needs identities rather than instances -- it skips the
- * prompt while every unplaced card is the same card -- and its binding names
- * cards in a deck, which no selector is being evaluated against at that point.
- */
 export function findInstanceCardNumber(
   state: GameState,
   instanceId: string,
@@ -296,11 +253,6 @@ export function findInstanceCardNumber(
   return undefined;
 }
 
-/**
- * The `[Main]` Event registry, injected at startup for the same reason the
- * replacement one is: the set modules import this file, so importing
- * `mechanics/index.ts` back would close a cycle through every set.
- */
 let eventMainRegistry: ReadonlyMap<
   string,
   {
@@ -311,10 +263,6 @@ let eventMainRegistry: ReadonlyMap<
   }
 > = new Map();
 
-/**
- * The `[Trigger]` registry, injected at startup through the same seam as the
- * `[Main]` Event one, for `activate-trigger`.
- */
 let triggerProgramRegistry: ReadonlyMap<string, MechanicProgram> = new Map();
 
 export function registerTriggerPrograms(
@@ -337,16 +285,6 @@ export function registerEventMainPrograms(
   eventMainRegistry = registry;
 }
 
-/**
- * Every zone a card can be taken out of, in search order.
- *
- * `stage` is last and is the one that is not an array on the state: it is a
- * single optional field, which is why `removeCard` cannot splice it and needs a
- * branch of its own. It belongs in the list all the same -- OP16-021 Moby Dick's
- * "[printed text omitted -- pnpm card:text OP16-021]" moves `SOURCE_BINDING` out of it,
- * and without the entry that move threw `MISSING_MECHANIC_CARD` rather than
- * trashing anything.
- */
 export const REMOVABLE_ZONES = [
   "deck",
   "hand",
@@ -356,7 +294,6 @@ export const REMOVABLE_ZONES = [
   "stage",
 ] as const;
 
-/** Locates a card without removing it. Undefined when it is in no zone. */
 export function findCardZone(
   state: GameState,
   instanceId: string,
@@ -375,10 +312,6 @@ export function findCardZone(
   return undefined;
 }
 
-/**
- * The card a `move` is the effect of: the card its `sourceBinding` names where
- * it has one, else the program's own source. See `sourceBinding`.
- */
 function moveSource(
   state: GameState,
   execution: MechanicExecution,
@@ -414,7 +347,6 @@ function moveSource(
   };
 }
 
-/** Whether `effect` plays the cards `bind` names, alone or inside a sequence. */
 function playsBinding(effect: MechanicEffect, bind: string): boolean {
   if (effect.kind === "play") return effect.binding === bind;
   if (effect.kind === "sequence") {
@@ -423,12 +355,6 @@ function playsBinding(effect: MechanicEffect, bind: string): boolean {
   return false;
 }
 
-/**
- * A choice's candidates less the hand cards whose own text bars an effect
- * from playing them (OP12-036). Asked by the `choose` node and by the options
- * it then offers, so a card the `play` node would refuse is never a pick: an
- * "up to" choice left with nothing is declined rather than asked.
- */
 export function effectPlayableCandidates<T extends CardInstance>(
   state: GameState,
   candidates: T[],
@@ -442,24 +368,6 @@ export function effectPlayableCandidates<T extends CardInstance>(
   );
 }
 
-/**
- * The candidates a `choose` may actually offer.
- *
- * A negated card keeps no effect of its own, and the negation can outlast the
- * window its source acts in: OP09-093 Marshall.D.Teach switches an opponent's
- * Character off until the end of their *next* turn, and the same body comes
- * back that turn through OP16-116 Zehahahahaha! -- played with the others, it
- * has to be able to switch off a second Character. `already: "negated"` is the
- * clause saying it wants one that is still running its own text, which is
- * every other negation in the pool: a card that is already off has nothing
- * left for a second clause to switch off, and offering it spends the pick on
- * nothing the player can see.
- *
- * Read off the flag and nothing else. The same helper serves the suspended
- * `cards` choice, which is a different kind of node and is not assignable to
- * `choose`; the flag is carried over onto both so the two agree, and the module
- * that sets it is the one that knows its effect negates.
- */
 export function choiceCandidates<T extends { instanceId: string }>(
   state: GameState,
   effect: { already?: "negated" },
@@ -491,9 +399,6 @@ function removeCard(
 ): { card: CardInstance; playerId: PlayerId; zone: CardZone } {
   for (const playerId of ["p1", "p2"] as const) {
     for (const zone of REMOVABLE_ZONES) {
-      // `zoneCards` synthesises a fresh array for the Stage, so splicing it
-      // would drop the card into the void and leave the Stage in play. Clear
-      // the field instead.
       if (zone === "stage") {
         const stage = state.players[playerId].stage;
         if (!stage || stage.instanceId !== instanceId) continue;
@@ -528,7 +433,6 @@ function insertCard(
   else cards.push(card);
 }
 
-/** Which end of `deck` or `life` a card currently sits at, if it is in one. */
 function orderedZonePositionOf(
   state: GameState,
   instanceId: string,
@@ -543,16 +447,6 @@ function orderedZonePositionOf(
   return undefined;
 }
 
-/**
- * The `position` a move step reports, which end of *which* zone depending on
- * the move.
- *
- * A card landing in Life or a deck is described by where it lands ("on the
- * bottom of the deck"); a card leaving one is described by where it came from
- * ("the top Life card"). Reporting the destination end for a Life-to-hand move
- * is how the log came to claim EB03-053 Nami took the *bottom* Life card when
- * the effect names the top. Moves between unordered zones report nothing.
- */
 function movePosition(
   from: CardZone,
   to: CardZone,
@@ -560,8 +454,7 @@ function movePosition(
   originPosition: "top" | "bottom" | undefined,
 ): { position?: "top" | "bottom" } {
   if (to === "life" || to === "deck") {
-    // `insertCard` treats everything that is not "top" as the bottom, and
-    // "edge" is a selector-only position, so the step reports the same.
+    // insertCard treats any position other than "top" (including "edge") as "bottom", so the reported step position matches.
     return { position: toPosition === "top" ? "top" : "bottom" };
   }
   if ((from === "life" || from === "deck") && originPosition) {
@@ -582,11 +475,7 @@ function visibilityOf(
   identityVisibleTo?: PlayerId;
 } {
   const { instanceId: cardInstanceId, cardNumber } = card;
-  // A card that was face-up in a public zone stays public knowledge when it
-  // leaves for a hidden one: both players watched OP17-046 Gloriosa send a
-  // named Character to the bottom of a deck, and redacting the step left the
-  // log saying only that "a card" went there. Only a card that was already
-  // hidden -- in a deck, a hand, or face-down Life -- is redacted on arrival.
+  // Only redact cards entering hidden zones if they came from hidden zones; cards moved from public zones stay public knowledge.
   const wasHidden = from === "deck" || from === "hand" || from === "life";
   if (wasHidden && (zone === "deck" || (zone === "life" && faceUp !== true))) {
     return { cardInstanceId: null, cardNumber: null };
@@ -606,19 +495,11 @@ export function flatten(effect: MechanicEffect, queue: MechanicEffect[]): void {
   else queue.unshift(effect);
 }
 
-/**
- * How a `play` node's play happened, for the `card-played` signal.
- *
- * The category of the card whose effect is doing the playing, which is what
- * OP12-081 Koala's Leader asks about. A play out of hand raises its signal
- * elsewhere and carries no source.
- */
 function playSource(
   context: MechanicContext,
   db: CardDatabase,
 ): { bySourceCategory?: string } {
-  // A play by a [Trigger] is not a play by a Character's effect, even when the
-  // Trigger is printed on a Character card (Bandai's OP12-081#1 ruling).
+  // Bandai OP12-081 ruling 1: a play via [Trigger] is not a play by a Character effect even when printed on a Character.
   if (context.viaTrigger) return {};
   const category = db.get(context.source.cardNumber)?.category;
   return category === undefined ? {} : { bySourceCategory: category };
@@ -685,11 +566,6 @@ export function playOntoBoard(
   };
   return {
     events: [
-      // Where the card came from, which `card-played` alone does not say. A
-      // Character recurred out of trash and one cast from hand were
-      // indistinguishable in the log, to the opponent and to the analytics.
-      // Hand is the default a play already implies, so only the other origins
-      // are worth a step of their own.
       ...(from === "hand"
         ? []
         : [
@@ -806,7 +682,6 @@ export function continueExecution(
           playerId,
           cardNumber: card.cardNumber,
           sourceCardNumber: execution.context.source.cardNumber,
-          // A look, not a reveal: only the player looking learns the cards.
           visibleTo: execution.context.sourcePlayerId,
         })),
       );
@@ -814,12 +689,7 @@ export function continueExecution(
     }
     if (effect.kind === "deal-damage") {
       const targetPlayerId = resolvePlayer(execution.context, effect.player);
-      // "If you would take damage, you may trash this Character instead"
-      // (EB05-052 Gloriosa) answers an effect's damage too (Bandai's
-      // EB05-052#3), so the damaged player is asked before a Life card moves:
-      // one branch per protector, and one that takes the damage. The trash is
-      // the protector's own effect, so it skips the removal replacements a
-      // move made by the damage's source would otherwise offer.
+      // Bandai EB05-052 ruling 3: damage-replacement protectors also intercept effect damage; protector self-trash skips removal replacements.
       const protectors =
         effect.skipReplacements === true
           ? []
@@ -858,8 +728,6 @@ export function continueExecution(
         continue;
       }
       events.push(...dealDamage(state, targetPlayerId));
-      // A card leaving Life is what OP11-041 Nami's Leader reacts to, whether it
-      // left to battle damage or to an effect.
       const damaged = state.pendingTrigger?.card;
       if (damaged) {
         signals.push({
@@ -893,19 +761,10 @@ export function continueExecution(
       if (eligible.length < effect.min) continue;
       if (
         eligible.length === 0 ||
-        // An "up to" choice whose only outcome is a play the player cannot make
-        // is the same as declining it, so it is not offered. The `play` node
-        // below is what enforces the restriction; this only keeps a decision
-        // that cannot change the game out of the trace, where "Choose Dorry"
-        // followed by nothing reads exactly like the unbounded chain
-        // OP17-085/092's restriction exists to stop.
         (effect.min === 0 &&
           effect.effect.kind === "play" &&
           (state.players[execution.context.sourcePlayerId]
             .cannotPlayCharactersUntilTurn ?? -1) >= state.turn &&
-          // A cost floor on the ban leaves cheaper plays legal, and the ban
-          // names Characters, so a Stage is never barred by it: either way the
-          // choice is still worth offering. See `cannotPlayCharactersMinCost`.
           eligible.every(
             (card) =>
               db.require(card.cardNumber).category !== "stage" &&
@@ -942,18 +801,11 @@ export function continueExecution(
         effect: effect.effect,
       };
       takeForcedChoices(state, pending, db);
-      // A cost budget can rule out every eligible card -- Loki's "total cost of
-      // 4 or less" against a board of 5-cost Characters -- which leaves "choose
-      // no more cards" as the only option. That is not a decision, so it is
-      // resolved here instead of being asked.
       if (
         !getMechanicChoiceOptions(state, pending, db).some(
           (option) => option !== "done",
         )
       ) {
-        // `takeForcedChoices` may already have made every pick an `exhaustive`
-        // clause left the player no say in, so what resolves here is whatever
-        // it took -- empty for the "no candidate fits" case this started as.
         execution.bindings[effect.bind] = [...pending.selected];
         flatten(effect.effect, execution.queue);
         continue;
@@ -961,10 +813,6 @@ export function continueExecution(
       return { pending, events, signals };
     }
     if (effect.kind === "draw") {
-      // "[printed text omitted -- pnpm card:text <card>]"
-      // (OP12-099 Kalgara). The turn's own draw is a rule rather than an
-      // effect, so only this node is barred -- and only for the player whose
-      // own effect it is, which is what "your own" says.
       if (
         resolvePlayer(execution.context, effect.player) ===
           execution.context.sourcePlayerId &&
@@ -998,19 +846,7 @@ export function continueExecution(
       const playerId = resolvePlayer(execution.context, effect.player);
       const player = state.players[playerId];
       const expiresAtTurn = state.turn + effect.expiresAfterTurns;
-      // Replaced rather than appended when the same card books it twice: the
-      // printed clause is a permission for the window, and two permissions for
-      // one window are one. Appending would also double the offer the defender
-      // sees for a single K.O.
-      //
-      // No step of its own. Every other effect on this list is reported because
-      // nothing else would show it, and this one is shown twice over already:
-      // the Event's own `event-activated` says it was played, and the
-      // protection itself arrives as a replacement offer the defender answers.
-      //
-      // The Characters covered are the ones on the field now (see
-      // `installedReplacements`), so a second copy adds the bodies that have
-      // arrived since rather than replacing the first copy's list.
+      // Replace an active entry from the same cardNumber so a second cast updates covered Characters without doubling replacement offers.
       const earlier = (player.installedReplacements ?? []).find(
         (entry) =>
           entry.cardNumber === effect.cardNumber &&
@@ -1047,9 +883,6 @@ export function continueExecution(
       const trashed = player.deck.splice(0, effect.count);
       player.trash.push(...trashed);
       for (const card of trashed) {
-        // One signal per card, because a `card-moved` signal is what an
-        // [On K.O.]-style watcher and the trash-count payoffs are written
-        // against; a single "milled 5" event would be invisible to them.
         signals.push({
           kind: "card-moved",
           card: { instanceId: card.instanceId, cardNumber: card.cardNumber },
@@ -1060,8 +893,6 @@ export function continueExecution(
         events.push({
           type: "card-moved",
           playerId,
-          // The trash is a public zone, so a milled card is public knowledge
-          // the moment it lands -- unlike a look, which stays private.
           cardInstanceId: card.instanceId,
           cardNumber: card.cardNumber,
           from: "deck",
@@ -1075,11 +906,6 @@ export function continueExecution(
     if (effect.kind === "attach-don") {
       const playerId = resolvePlayer(execution.context, effect.player);
       const player = state.players[playerId];
-      // A "given" source is not a pile of its own: the DON!! is spread over the
-      // Leader's stack and every Character's, so it is gathered into a holding
-      // array here and the rest of the node treats that array as the pile. The
-      // target is excluded while gathering, because moving DON!! from a card to
-      // itself changes nothing.
       const givenPool: string[] = [];
       if (effect.from === "given") {
         if (effect.target !== "leader" && effect.target.each) {
@@ -1089,10 +915,7 @@ export function continueExecution(
           effect.target === "leader"
             ? `${playerId}-leader`
             : (execution.bindings[effect.target.binding]?.[0] ?? "");
-        // Nothing is gathered for a target that is not on the field: the "put
-        // it back" path below unshifts into `sourceZone`, which for this source
-        // is a holding array nobody reads again, and DON!! that went into it
-        // would leave the game.
+        // Skip gathering if target is off-field; putDonBack writes to local givenPool, which would otherwise delete taken DON!! from the game.
         if (
           excluded !== `${playerId}-leader` &&
           !player.board.some((card) => card.instanceId === excluded)
@@ -1113,9 +936,6 @@ export function continueExecution(
           take(player.leaderAttachedDon);
         }
       }
-      // The piles this node may draw from, in the order it drains them. Only
-      // `"cost-area"` has two, and active comes first there; see the node's own
-      // documentation for why that order is the one the card wants.
       const sourcePiles =
         effect.from === "given"
           ? [givenPool]
@@ -1124,8 +944,6 @@ export function continueExecution(
             : effect.from === "rested"
               ? [player.restedDon]
               : [player.activeDon, player.restedDon];
-      // Which pile each card came out of, so the two put-back paths below
-      // restore it rather than making a rested DON!! active.
       const cameFrom = new Map<string, string[]>();
       const takeDon = (count: number): string[] => {
         const taken: string[] = [];
@@ -1152,9 +970,6 @@ export function continueExecution(
           count: moved.length,
         });
       } else if (effect.target.each) {
-        // `moved` was taken for one card; put it back and pay per target
-        // instead, so a binding of four Characters is not handed one card's
-        // worth of DON!! between them.
         putDonBack(moved);
         for (const instanceId of execution.bindings[effect.target.binding] ??
           []) {
@@ -1178,10 +993,6 @@ export function continueExecution(
         }
       } else {
         const targetId = execution.bindings[effect.target.binding]?.[0];
-        // A selector with `includeLeader` binds the Leader by its instance id,
-        // and the Leader's DON!! is a pile of its own rather than a board
-        // entry's -- "give 1 active DON!! card to 1 of your [Silvers
-        // Rayleigh]" names the OP12-001 Leader as often as a Character.
         const target = player.board.find(
           (card) => card.instanceId === targetId,
         );
@@ -1242,10 +1053,6 @@ export function continueExecution(
         continue;
       }
       const instanceIds = execution.bindings[effect.binding] ?? [];
-      // `byOwner`: each owner orders their own cards, the turn player first.
-      // Cards of two owners become two placements, one per owner, queued so
-      // the turn player's runs first; each is then this node again with one
-      // owner, which the rest of this branch answers.
       const ownerOf = (instanceId: string): PlayerId =>
         effect.byOwner
           ? (findCardZone(state, instanceId)?.playerId ??
@@ -1271,12 +1078,6 @@ export function continueExecution(
           to: effect.to,
         });
       };
-      // One card has no order to decide -- but it still has an *end* to decide
-      // when there are two destinations, and that is the whole of EB02-053
-      // Myskina Olga's clause: one Life card, left on top or put underneath.
-      // So the same `alternate` guard the identity test below carries applies
-      // here too; without it a single-card split was buried with no prompt, and
-      // half the printed sentence went missing.
       if (instanceIds.length <= 1 && !effect.alternate) {
         placeAll();
         continue;
@@ -1290,10 +1091,6 @@ export function continueExecution(
           (instanceId) => findInstanceCardNumber(state, instanceId) ?? "",
         ),
       );
-      // One identity means every order produces the same deck, so there is
-      // nothing to decide. See the node's own comment. A node with two
-      // destinations is asked anyway: which end the cards go to is a decision
-      // even when they are indistinguishable from each other.
       if (identities.size <= 1 && !effect.alternate) {
         placeAll();
         continue;
@@ -1317,9 +1114,6 @@ export function continueExecution(
     if (effect.kind === "rest-opponent-cards") {
       const targetPlayerId = resolvePlayer(execution.context, effect.player);
       const target = state.players[targetPlayerId];
-      // The same eligibility `rest-opponent-card` applies for OP12-037: a body
-      // already rested has nothing to give, and one held active by a
-      // "cannot be rested" clause is not a legal target for one.
       const eligible = effect.match
         ? new Set(
             selectCards(
@@ -1343,9 +1137,6 @@ export function continueExecution(
             (eligible === undefined || eligible.has(card.instanceId)),
         )
         .map((card) => card.instanceId);
-      // "Up to": nothing to rest in either pool is not a failure, it is the
-      // clause doing nothing. Falling through keeps the printed "Then, ..."
-      // running, which is the whole reason this node exists.
       if (eligibleInstanceIds.length === 0 && target.activeDon.length === 0) {
         continue;
       }
@@ -1364,9 +1155,6 @@ export function continueExecution(
     if (effect.kind === "give-rested-don") {
       const playerId = resolvePlayer(execution.context, effect.player);
       const from = effect.from ?? "rested";
-      // "From the cost area" is satisfied by either pile, so the gate asks
-      // whether the area holds anything at all rather than whether one half
-      // does.
       const available = (ownerId: PlayerId): number => {
         const owner = state.players[ownerId];
         return from === "cost-area"
@@ -1389,8 +1177,6 @@ export function continueExecution(
           )) &&
         (effect.typeIncluding === undefined ||
           hasCardTypeIncluding(cardNumber, effect.typeIncluding));
-      // `player`'s cards first: it is the side each of these cards was written
-      // for, so a pilot that takes the first offer keeps doing so.
       const owners: PlayerId[] = effect.eitherOwner
         ? [playerId, opponentOf(playerId)]
         : [playerId];
@@ -1447,10 +1233,6 @@ export function continueExecution(
     }
     if (effect.kind === "return-don-choice") {
       const playerId = resolvePlayer(execution.context, effect.player);
-      // Below the printed floor the clause simply does not happen. It cannot be
-      // an error and it must not run the payoff for free: the `optional` above
-      // has already been answered "apply", and this is where the payment turns
-      // out to be unaffordable.
       if (fieldDonCount(state, playerId) < effect.min) continue;
       return {
         pending: {
@@ -1513,7 +1295,6 @@ export function continueExecution(
     if (effect.kind === "return-given-don") {
       const player =
         state.players[resolvePlayer(execution.context, effect.player)];
-      // One DON!! off each card the player picked, when the program asked.
       if (effect.binding !== undefined) {
         const playerId = resolvePlayer(execution.context, effect.player);
         for (const holder of execution.bindings[effect.binding] ?? []) {
@@ -1526,8 +1307,6 @@ export function continueExecution(
         }
         continue;
       }
-      // Otherwise Characters first, then the Leader, which keeps the Leader's
-      // attack intact.
       let remaining = effect.count;
       const take = (pile: string[]) => {
         const moved = pile.splice(0, Math.min(remaining, pile.length));
@@ -1544,11 +1323,6 @@ export function continueExecution(
     if (effect.kind === "activate-don") {
       const playerId = resolvePlayer(execution.context, effect.player);
       const player = state.players[playerId];
-      // "[printed text omitted -- pnpm card:text <card>]" -- OP10-030 Smoker. The restriction is on the player, and
-      // this node is the only way a Character effect sets DON!! active in the
-      // declarative path, so the guard belongs here rather than at each caller.
-      // A Leader's or an Event's activation is untouched, which is what the
-      // clause names.
       const fromCharacter =
         db.get(execution.context.source.cardNumber)?.category === "character";
       if (
@@ -1557,13 +1331,8 @@ export function continueExecution(
       ) {
         continue;
       }
-      // "Up to": take what is there rather than failing on a short pool.
       const activated = player.restedDon.splice(0, effect.count);
       player.activeDon.push(...activated);
-      // Reported because this node is the payoff of every declarative "set N
-      // DON!! as active", and it moved the DON!! in silence: OP14-020 Dracule
-      // Mihawk's Leader rested a card, locked the turn's plays and stood three
-      // DON!! back up, and only the first two of those had a step anywhere.
       if (activated.length > 0) {
         events.push({
           type: "don-activated",
@@ -1633,10 +1402,7 @@ export function continueExecution(
           delete target.cannotPlayCharactersMinCost;
         }
       }
-      // Announced, because a flag on a player is the one kind of effect
-      // nothing on the board can show. `triggerProgramCanAct` also dry-runs a
-      // Trigger and offers it only if it produced an event, so a `[Trigger]`
-      // whose whole clause is a restriction was judged inert.
+      // triggerProgramCanAct dry-runs Triggers and requires an emitted event to offer a restriction-only Trigger.
       events.push({
         type: "player-restricted",
         playerId: targetPlayerId,
@@ -1662,8 +1428,6 @@ export function continueExecution(
     if (effect.kind === "hold-don-from-refresh") {
       const target =
         state.players[resolvePlayer(execution.context, effect.player)];
-      // "Up to N": never more than there is rested to hold back, so the count
-      // cannot promise a refresh penalty the DON!! pool will not deliver.
       target.donHeldFromRefresh = Math.min(
         effect.count,
         target.restedDon.length,
@@ -1687,9 +1451,6 @@ export function continueExecution(
       const moved = player.donDeck.splice(0, effect.count);
       if (effect.rested) player.restedDon.push(...moved);
       else player.activeDon.push(...moved);
-      // Only when DON!! actually moved: an empty DON!! deck makes this a
-      // no-op, and `triggerProgramCanAct` reads the emitted events to decide
-      // whether a Trigger is worth offering at all.
       if (moved.length > 0) {
         events.push({
           type: "don-added",
@@ -1710,10 +1471,6 @@ export function continueExecution(
         !participant ||
         !battleTargetMatches(effect.target, participant)
       ) {
-        // The printed text is "up to 1", so a battle whose card the buff cannot
-        // reach resolves to nothing rather than failing. Anything that offered
-        // the program is expected to have said so first -- see
-        // `pendingDefenseBoost` in `engine.ts`.
         continue;
       }
       const amount =
@@ -1740,14 +1497,6 @@ export function continueExecution(
     if (effect.kind === "copy-power") {
       const sourceId = (execution.bindings[effect.from] ?? [])[0];
       if (sourceId === undefined) continue;
-      // The copied-from card may be a Leader: EB04-052 Sanji's "[printed text omitted -- pnpm card:text EB04-052]" is the first clause in the pool to
-      // read a power off one. A Leader sits in no zone, so the board scan below
-      // cannot find it -- `{ zone: [], includeLeader: true }` binds it under
-      // the `<player>-leader` pseudo-id `resolveSelector` mints, and
-      // `currentPower` is the one reader that already understands that id.
-      // `copy-power` takes current power, so this picks up the Leader's own
-      // static layers and its modifiers -- pumping a Leader hands the number
-      // straight to the Sanji pointed at it.
       const sourceLeaderPlayerId = (["p1", "p2"] as const).find(
         (candidate) => sourceId === `${candidate}-leader`,
       );
@@ -1759,19 +1508,7 @@ export function continueExecution(
           ),
         );
       if (!sourceOwner) continue;
-      // `baseCardPower` answers for a Leader and a Character alike, and reads
-      // an override an earlier "becomes" clause wrote -- which is the base
-      // power, so a swap copies what the board says rather than the printed
-      // figure.
-      //
-      // A given DON!! grants its +1000 during its owner's turn only (CR
-      // 6-5-5-2) while the DON!! *card* lingers under the card until their next
-      // Refresh (CR 6-2-3), so "current power" is not the same number on both
-      // turns. Sanji attacking a Leader that still carries the two DON!! it was
-      // given on its own last turn copies 5000, not 7000 -- `donPowerApplies`
-      // is the same gate a battle prices a defender with, and reading
-      // `currentPower`'s `includeAttachedDon: true` default here is what made
-      // this clause copy a number nothing on the board would defend with.
+      // CR 6-5-5-2 and 6-2-3: attached DON!! stays until Refresh but only grants +1000 on owner's turn, so pass donPowerApplies.
       const copied = effect.base
         ? (baseCardPower(state, sourceId, db) ?? 0)
         : currentPower(
@@ -1807,12 +1544,6 @@ export function continueExecution(
     if (effect.kind === "set-base-power") {
       const expiresAtTurn = state.turn + effect.expiresAfterTurns;
       for (const instanceId of execution.bindings[effect.binding] ?? []) {
-        // "up to 1 of your **Leader** or Character cards' base power becomes
-        // 7000" -- OP16-106 Sanjuan.Wolf lets the chosen card be the Leader,
-        // which `set-leader-base-power` cannot express: that one names a player,
-        // and this one has to honour whichever card the choice bound. The same
-        // setters either way, so rule 4-9-2-1 weighs it against the Leader's
-        // other "becomes" clauses.
         const written = addBasePowerSetter(
           state,
           instanceId,
@@ -1820,11 +1551,6 @@ export function continueExecution(
           db,
         );
         if (!written) continue;
-        // Said out loud, for the reason the Leader-side node says it: a
-        // "becomes N" that writes only state leaves the board at a number no
-        // event in the stream accounts for, and every reader of that stream --
-        // the app's battle panel, an agent replaying its own turn -- is left to
-        // infer it from a `battle-resolved` several revisions later.
         events.push({
           type: "base-power-set",
           playerId: written.owner,
@@ -1887,9 +1613,6 @@ export function continueExecution(
           bind: "trash-hand-down-to",
           min: excess,
           max: excess,
-          // Cards leaving a hand are chosen by that hand's owner: OP05-058 is
-          // the first printing that trims the *opponent's* hand this way, and
-          // without this the source player would be picking their discards.
           ...(effect.player === "opponent"
             ? { chooser: "opponent" as const }
             : {}),
@@ -1918,8 +1641,6 @@ export function continueExecution(
         effect.second === undefined
           ? execution.bindings[effect.first]?.[1]
           : execution.bindings[effect.second]?.[0];
-      // "Select 2 …" with only one eligible card selects nothing, and the
-      // clause then has nothing to swap -- the same reading an "up to" gets.
       if (!first || !second || first === second) continue;
       const firstBase = baseCardPower(state, first, db);
       const secondBase = baseCardPower(state, second, db);
@@ -1955,8 +1676,6 @@ export function continueExecution(
       const ownerId = resolvePlayer(execution.context, effect.player);
       const top = state.players[ownerId].deck[0];
       if (top) {
-        // Public, unlike `look-at`: both players learn the card, and both learn
-        // it *is* the top card -- which is what a guess needs to be a fair bet.
         recordDeckTopKnowledge(
           state,
           execution.context.sourcePlayerId,
@@ -1973,9 +1692,6 @@ export function continueExecution(
       continue;
     }
     if (effect.kind === "disable-blockers") {
-      // No battle means nothing to switch off. The clause only fires from a
-      // `[When Attacking]` window, so this is the "the attack has already
-      // ended" case rather than a card played in the Main Phase.
       if (state.activeAttack) state.activeAttack.blockersDisabled = true;
       continue;
     }
@@ -2005,9 +1721,6 @@ export function continueExecution(
     const instanceIds = execution.bindings[effect.binding] ?? [];
     if (effect.kind === "reveal") {
       for (const instanceId of instanceIds) {
-        // Any zone, not just hand: OP15-065 Goro reveals the top card of its own
-        // deck, and the card stays where it is either way -- a reveal moves
-        // nothing, it only makes an identity public.
         const located = findCardZone(state, instanceId);
         if (!located) continue;
         const owner = located.playerId;
@@ -2030,15 +1743,6 @@ export function continueExecution(
         effect.player ?? "self",
       );
       const player = state.players[playerId];
-      // "[printed text omitted -- pnpm card:text <card>]" (OP17-085
-      // Dorry, OP17-092 Brogy) binds every play, not only the main-phase action
-      // `legal-actions/main.ts` gates -- an effect-driven play is still a play.
-      // Without this, the two giants play each other without bound: Dorry's
-      // [On Play] plays Brogy, Brogy's plays a Dorry, and with a full Character
-      // area the copy trashed to make room is a legal target again, so the pool
-      // never drains. The ban names Characters, so a Stage is exempt, as it is
-      // from the main-phase gate: OP13-118 Luffy's lock must not stop the
-      // OP18-021 Franky Leader playing a 5-cost Stage.
       if (
         (player.cannotPlayCharactersUntilTurn ?? -1) >= state.turn &&
         instanceIds.every((instanceId) => {
@@ -2056,21 +1760,8 @@ export function continueExecution(
         continue;
       }
       for (const instanceId of instanceIds) {
-        // The `choose` that bound it already left such a card out; this holds
-        // for a `play` reached through any other binding.
         if (effectPlayBarredFromHand(state, instanceId, db)) continue;
-        // An Event is activated, never played, so a `play` that lands on one
-        // leaves it where it is. OP07-097 Vegapunk's selector admits any
-        // {Egghead} card -- the deck runs two {Egghead} Events -- and its
-        // "play it" branch put the Event on the board as a Character; the
-        // other branch, face-up on Life, is the one an Event can take.
         if (eventPlay(state, instanceId, db)) continue;
-        // A Stage is played into the Stage area, not the Character area: it is
-        // subject to neither the five-Character limit nor the Character ban
-        // above. It is still a play: the `card-played` signal is what runs the
-        // Stage's own `[On Play]` (OP18-075 Thousand Sunny's draw, when the
-        // OP18-021 Franky Leader plays it) and what the play watchers read,
-        // exactly as `playOntoBoard` raises it for a Character.
         if (stagePlay(state, instanceId, execution.context, db)) {
           const previous = player.stage;
           if (previous) {
@@ -2079,8 +1770,7 @@ export function continueExecution(
               cardNumber: previous.cardNumber,
             });
           }
-          // A Trigger's card is in no zone, so there is nothing to remove: its
-          // identity comes off the source the same way `stagePlay` read it.
+          // A Trigger's own card sits outside all zones during resolution, so fall back to execution.context.source when !located.
           const located = findCardZone(state, instanceId);
           const card = located
             ? removeCard(state, instanceId).card
@@ -2094,8 +1784,6 @@ export function continueExecution(
             cardNumber: card.cardNumber,
             rested: effect.rested ?? false,
           };
-          // Where the card came from, as `playOntoBoard` reports it: hand is
-          // what a play already implies, so only another origin gets a step.
           if (located && located.zone !== "hand") {
             events.push({
               type: "card-moved",
@@ -2123,9 +1811,6 @@ export function continueExecution(
         }
         if (player.board.length >= 5) {
           const located = findCardZone(state, instanceId);
-          // A Trigger's own card is held outside every zone while its program
-          // runs; `resolve-trigger` trashes a Trigger card that is in no zone
-          // once the program stops, which is where this one waits.
           const ownTrigger =
             !located && instanceId === execution.context.source.instanceId;
           if (!located && !ownTrigger) break;
@@ -2153,8 +1838,6 @@ export function continueExecution(
           state,
           playerId,
           instanceId,
-          // "Your Character cards are played rested" reaches an effect-driven
-          // play too; `placeCharacter` applies the same rule on the other path.
           (effect.rested ?? false) ||
             charactersArriveRested(state, playerId, db),
           execution.context,
@@ -2167,15 +1850,6 @@ export function continueExecution(
     if (effect.kind === "move") {
       const destination = effect.to.player;
       const mover = moveSource(state, execution, effect.sourceBinding);
-      // "You cannot add Life cards to your hand using your own effects during
-      // this turn" -- the OP06-020 Hody Jones Leader's own price, which reaches
-      // every clause that would move one, not just the ones printed alongside
-      // it. Gated here for the same reason `cannot-draw-by-effect` is gated in
-      // the `draw` node: this is the one place a declarative clause does it.
-      //
-      // Only the restricted player's *own* effect, and only their own Life:
-      // an opponent's clause that hands them a Life card is not "using your own
-      // effects", which is what the printed sentence says.
       if (effect.to.zone === "hand") {
         const moverId = execution.context.sourcePlayerId;
         const barred =
@@ -2193,16 +1867,6 @@ export function continueExecution(
         }
       }
       for (const [index, instanceId] of instanceIds.entries()) {
-        // "…and add this card to your hand" -- OP07-102 Jinbe and OP07-103
-        // Tony Tony.Chopper, whose `[Trigger]`s put themselves in the hand
-        // instead of the trash.
-        //
-        // A Trigger's own card is held outside every zone while its program
-        // runs (see `resolveBattle`), so `removeCard` below has nothing to
-        // find and would throw. The `play` node already carries the same
-        // fallback for the same reason: the identity comes off the execution's
-        // source, and `applyResolveTrigger` skips its usual trip to the trash
-        // once the card has landed somewhere.
         if (
           instanceId === execution.context.source.instanceId &&
           findCardZone(state, instanceId) === undefined
@@ -2233,17 +1897,6 @@ export function continueExecution(
           });
           continue;
         }
-        // "If <a Character> would be removed from the field by your opponent's
-        // effect, you may <pay> instead." Ten cards across OP10-OP13 print that
-        // wider reading, and a `move` off the board is exactly what it covers
-        // that a K.O. does not: a bounce to hand, a bury to the deck, a card
-        // pushed into Life. The prompt is built the same way the `knock-out`
-        // node's is, and for the same reason -- every such removal in the
-        // declarative path goes through this node.
-        //
-        // Only a Character leaving its *owner's* board to somebody else's effect
-        // qualifies: a player moving their own card is not a removal the clause
-        // answers, and a card in hand or deck is not on the field at all.
         if (!effect.skipReplacements) {
           const boardOwner = (["p1", "p2"] as const).find((candidate) =>
             state.players[candidate].board.some(
@@ -2255,15 +1908,6 @@ export function continueExecution(
                 (card) => card.instanceId === instanceId,
               )
             : undefined;
-          // A continuous "cannot be removed from the field" immunity, read the
-          // same way the `knock-out` node reads its own -- and for the same
-          // reason: a move that cannot land is skipped rather than suppressed
-          // later, so no replacement is offered for it either.
-          //
-          // The `knock-out` node has always asked; this one never did, so every
-          // "cannot be removed from the field" clause in the pool answered a
-          // K.O. and let a bounce or a bury through. P-104 Shanks is the card
-          // that surfaced it.
           if (
             boardOwner &&
             threatened &&
@@ -2296,9 +1940,6 @@ export function continueExecution(
                 )
               : [];
           if (boardOwner && threatened && eligible.length > 0) {
-            // The rest of this node's targets ride on each branch, the same
-            // shape `knock-out` uses: one accepted replacement saves every
-            // other target it protects.
             const remaining = instanceIds.slice(index + 1);
             const thenRest = (
               effectNow: MechanicEffect,
@@ -2324,10 +1965,6 @@ export function continueExecution(
             };
             const moveBind = `${effect.binding}-move-${instanceId}`;
             execution.bindings[moveBind] = [instanceId];
-            // What declining every offer at this target removes: the threatened
-            // card and every other target those protectors cover. A protector
-            // that only covers a later target was not offered here, so it is
-            // not declined and still gets its own offer.
             const declinedNames = boardCardNames(
               state,
               boardOwner,
@@ -2386,10 +2023,7 @@ export function continueExecution(
                       db,
                       "off-field",
                     );
-                    // The threatened card, for an "instead" that acts on it
-                    // (OP11-101), with every card the same answer spares: a
-                    // penalty paid on the threatened card lands on each of
-                    // them (OP05-001#3).
+                    // Bandai OP05-001 Q&A 3: when one replacement saves multiple targets, a penalty on "that Character" applies to all covered cards.
                     execution.bindings[`${bind}-threatened`] = [
                       instanceId,
                       ...covered,
@@ -2415,20 +2049,12 @@ export function continueExecution(
             };
           }
         }
-        // Which end of an ordered zone the card sat at, read before the removal
-        // that would otherwise lose it.
         const originPosition = orderedZonePositionOf(state, instanceId);
         const {
           card,
           playerId: ownerId,
           zone: from,
         } = removeCard(state, instanceId);
-        // Per card, not per node: an `"either"` selector can hand this binding
-        // one card from each side, and "the owner's hand" is a different hand
-        // for each of them.
-        // ST13-003's Leader sends its controller's face-up Life cards to the
-        // bottom of the deck instead of the hand, an effect's "add to hand"
-        // included (Bandai's ST13-003#2 and #3).
         const banked =
           from === "life" &&
           effect.to.zone === "hand" &&
@@ -2444,12 +2070,7 @@ export function continueExecution(
         const moved = {
           instanceId: card.instanceId,
           cardNumber: card.cardNumber,
-          // Face-down is the absence of the flag, the same representation
-          // `addToLife` documents: writing `faceUp: false` would make a card put
-          // into Life by an effect hash differently from one dealt at setup.
-          // A card only rearranged within Life keeps its face unless the
-          // clause says otherwise: Bandai's OP10-116#2 ruling has a face-up
-          // Life card looked at and put back stay face-up.
+          // Omit faceUp when false so state hashes match setup; life-to-life preserves faceUp when undefined (OP10-116 Q&A 2).
           ...(effect.faceUp === true ||
           (effect.faceUp === undefined &&
             from === "life" &&
@@ -2467,10 +2088,6 @@ export function continueExecution(
             : {}),
         };
         insertCard(state, playerId, toZone, moved, toPosition ?? "bottom");
-        // "[printed text omitted -- pnpm card:text <card>]" -- OP14-045,
-        // OP14-049 and OP14-056. Every hand trash in the declarative path is
-        // this node, whether it is the owner's own cost or an opponent's
-        // discard, and the printed clause draws no distinction between them.
         if (from === "hand" && toZone === "trash") {
           state.handTrashedByEffectOnTurn = {
             ...state.handTrashedByEffectOnTurn,
@@ -2496,13 +2113,6 @@ export function continueExecution(
           ...(effect.faceUp === undefined ? {} : { faceUp: effect.faceUp }),
           sourceCardNumber: mover.cardNumber,
         });
-        // A search that prints "reveal up to 1 X and add it to your hand"
-        // (Sugar OP10-065, Law OP09-069, Rosinante OP12-108) makes the added
-        // card public knowledge, and `look-at` only ever emitted the private
-        // look steps. The move to hand is the reveal: emit the public event
-        // here so the opponent learns which card joined the hand. A "look at
-        // ... add" with no reveal stays private -- `visibilityOf` redacts the
-        // `card-moved` identity and no public event is added.
         if (
           from === "deck" &&
           toZone === "hand" &&
@@ -2520,12 +2130,6 @@ export function continueExecution(
     }
     if (effect.kind === "restrict") {
       for (const instanceId of instanceIds) {
-        // A Leader has no `BoardCard` to write the flag onto, so its own hold
-        // lives on the player -- the same split `rest` and `update` already
-        // make for `leaderRested`. Only `cannot-refresh` names a Leader in the
-        // pool: OP07-059 Foxy's Leader selects "your opponent's rested Leader
-        // and up to 1 Character card", and a Leader that comes back active
-        // anyway is the whole of what that clause buys.
         const leaderPlayerId = (["p1", "p2"] as const).find(
           (candidate) => instanceId === `${candidate}-leader`,
         );
@@ -2537,9 +2141,6 @@ export function continueExecution(
             throw new Error(`LEADER_RESTRICTION_UNSUPPORTED: ${instanceId}`);
           }
           const expiresAtTurn = state.turn + effect.expiresAfterTurns;
-          // OP06-023 Arlong names "your opponent's rested Leader" and stops it
-          // attacking, which is the second Leader-scoped restriction in the
-          // pool and needs its own field for the same reason the first did.
           if (effect.restriction === "cannot-attack") {
             state.players[leaderPlayerId].leaderCannotAttackUntilTurn =
               expiresAtTurn;
@@ -2579,9 +2180,6 @@ export function continueExecution(
           throw new Error(`MISSING_MECHANIC_CARD: ${instanceId}`);
         }
         const expiresAtTurn = state.turn + effect.expiresAfterTurns;
-        // Each restriction is invisible on the board -- the Character keeps its
-        // printed text, its power and, for `cannot-refresh`, the ordinary look
-        // of a Character rested this turn. The step is the only record of it.
         if (effect.restriction === "cannot-attack") {
           target.cannotAttackUntilTurn = expiresAtTurn;
           target.cannotAttackSourceCardNumber =
@@ -2622,15 +2220,10 @@ export function continueExecution(
         } else if (effect.restriction === "cannot-block") {
           target.blockerDisabledUntilTurn = expiresAtTurn;
         } else if (effect.restriction === "battle-ko-immune") {
-          // No event either: nothing has been prevented until a battle is
-          // actually lost, and `resolveBattle` reads it back off the card then.
           target.battleKoImmuneUntilTurn = expiresAtTurn;
         } else if (effect.restriction === "ko-immune") {
-          // No event: nothing has been prevented yet, and the protection is
-          // read back off the card when a K.O. is attempted.
           target.koImmuneToOpponentEffectsUntilTurn = expiresAtTurn;
         } else if (effect.restriction === "effect-ko-immune") {
-          // No event, for the reason `ko-immune` above gives.
           target.koImmuneToEffectsUntilTurn = expiresAtTurn;
         } else {
           target.cannotRefreshUntilTurn = expiresAtTurn;
@@ -2648,9 +2241,6 @@ export function continueExecution(
     }
     if (effect.kind === "rest") {
       for (const instanceId of instanceIds) {
-        // A DON!! chosen as one of "your cards" (`includeActiveDon`): it rests
-        // where it lies, in the cost area, and -- like every DON!! movement
-        // -- raises no event of its own.
         const donOwner = activeDonOwner(state, instanceId);
         if (donOwner) {
           const player = state.players[donOwner];
@@ -2658,8 +2248,6 @@ export function continueExecution(
           player.restedDon.push(instanceId);
           continue;
         }
-        // A Leader has no BoardCard, so "[printed text omitted -- pnpm card:text <card>]" (OP17-033) needs its own branch -- the same
-        // shape granted keywords already use to find a Leader instance id.
         const leaderPlayerId = (["p1", "p2"] as const).find(
           (playerId) => instanceId === `${playerId}-leader`,
         );
@@ -2667,9 +2255,6 @@ export function continueExecution(
           state.players[leaderPlayerId].leaderRested = true;
           continue;
         }
-        // The Stage is searched alongside the boards because a Stage can be the
-        // thing that rests: OP17-057 Fullalead pays for its own ability by
-        // resting itself, and its instance is in `stage`, not in `board`.
         const ownerId = (["p1", "p2"] as const).find(
           (candidate) =>
             state.players[candidate].board.some(
@@ -2687,10 +2272,7 @@ export function continueExecution(
         if (!ownerId || !target) {
           throw new Error(`MISSING_MECHANIC_CARD: ${instanceId}`);
         }
-        // A Character under a "cannot be rested" effect stays active whoever's
-        // effect asks: Bandai's Q&A (EB02-011#4) rules that the restriction
-        // holds against the effects of either player's other cards. Nothing
-        // happened, so nothing is reported.
+        // Bandai Q&A EB02-011 (ruling 4): cannot-be-rested holds against either player's card effects, so skip regardless of source.
         if (
           ((target as Partial<BoardCard>).cannotRestUntilTurn ?? -1) >=
           state.turn
@@ -2698,10 +2280,6 @@ export function continueExecution(
           continue;
         }
         target.rested = true;
-        // `character-rested` is what OP10-036 Perona's DON!! refund watches for,
-        // and a Stage is not a Character: reporting one as rested would pay that
-        // out for a card that never was on the board. The Stage's own rested
-        // flag is in the observation either way.
         if (state.players[ownerId].stage?.instanceId !== instanceId) {
           events.push({
             type: "character-rested",
@@ -2766,10 +2344,6 @@ export function continueExecution(
       const playerId = execution.context.sourcePlayerId;
       const player = state.players[playerId];
       if (effect.action === "bury") {
-        // Through the `move` node rather than a direct splice, because the
-        // bury removes a Character from the field and a removal replacement
-        // that names no source answers it -- EB04-044 Koby played by OP11-092
-        // Helmeppo can trash a card to stay.
         player.endOfTurnPrograms = [
           ...(player.endOfTurnPrograms ?? []),
           {
@@ -2800,17 +2374,6 @@ export function continueExecution(
     }
     if (effect.kind === "grant-keyword") {
       for (const instanceId of instanceIds) {
-        // A Leader has no BoardCard to write the flag on, so it keeps its
-        // granted keywords on the player -- see `leaderUnblockableUntilTurn`.
-        // Three change what the Leader does: [Unblockable] (OP17-115),
-        // [Double Attack] (OP15-056, OP16-003) and [Banish] (ST28-002).
-        // [Rush] can reach a Leader too -- OP15-111 Mont Blanc Noland gives it
-        // to "1 of your [Kalgara] cards", and OP08-098 is a [Kalgara] Leader --
-        // and the Leader gains it, but [Rush] only lifts the bar on attacking
-        // the turn a card is played, which a Leader never is, so there is no
-        // flag to keep. [Blocker] has no Leader representation and is never
-        // given to one in the printed pool; one reaching here would be
-        // silently dropped, so it throws instead.
         const leaderPlayerId = (["p1", "p2"] as const).find(
           (playerId) => instanceId === `${playerId}-leader`,
         );
@@ -2849,15 +2412,7 @@ export function continueExecution(
           ...state.players.p1.board,
           ...state.players.p2.board,
         ].find((card) => card.instanceId === instanceId);
-        // The card can have left the field between this program's own steps:
-        // OP17-110 Perospero's `[On Play]` plays a Character and then grants
-        // itself [Rush], and when the play lands on a full board the
-        // replacement choice it suspends on may name Perospero as the body to
-        // give up. A keyword granted to a card no longer on the field does
-        // nothing -- there is no card for it to be on -- so the step is
-        // skipped rather than failing the action, which is what made every
-        // pilot that answered the choice by anything but the first offer
-        // crash the match.
+        // Target may leave the board during an earlier step (e.g. full-board replacement); skip rather than throwing.
         if (!target) continue;
         const expiresAtTurn = ownTurnExpiry(
           state,
@@ -2897,8 +2452,6 @@ export function continueExecution(
       if (eventId === undefined) continue;
       const playerId = execution.context.sourcePlayerId;
       const player = state.players[playerId];
-      // Hand first, then trash: the two zones a printed clause reaches for an
-      // Event in, and an instance is only ever in one of them.
       const zone = (["hand", "trash"] as const).find((candidate) =>
         player[candidate].some((card) => card.instanceId === eventId),
       );
@@ -2917,7 +2470,6 @@ export function continueExecution(
         ...(effect.mainOnly === true ? { mainOnly: true as const } : {}),
       });
       if (!entry) continue;
-      // The Event's own printed costs still apply; only its cost line is waived.
       if (entry.donMinus) {
         returnDonToDeck(state, playerId, entry.donMinus, eventCard, events);
       }
@@ -2944,8 +2496,6 @@ export function continueExecution(
         ? triggerProgramRegistry.get(card.cardNumber)
         : undefined;
       if (!card || !program) continue;
-      // Activating a Trigger is what the "when a [Trigger] activates"
-      // watchers answer, wherever the Trigger came from.
       signals.push({ kind: "trigger-activated", playerId });
       const nested = executeMechanicProgram(
         state,
@@ -2971,10 +2521,6 @@ export function continueExecution(
     if (effect.kind === "redirect-attack") {
       const attack = state.activeAttack;
       const target = instanceIds[0];
-      // Re-naming the card already under attack changes nothing, so it reports
-      // nothing: `excludeAttackTarget` keeps it off the menu, and this is the
-      // floor under that. A redirect is not a block -- nothing rests and the
-      // new target may be a Leader -- so it carries its own event.
       if (
         attack &&
         target !== undefined &&
@@ -3011,10 +2557,6 @@ export function continueExecution(
     }
     if (effect.kind === "negate") {
       for (const instanceId of instanceIds) {
-        // A Leader is a legal target: OP09-093 Marshall.D.Teach negates "[printed text omitted -- pnpm card:text OP09-093]". It sits in no zone, so it is found by its
-        // synthetic instance id and its card number read off the player rather
-        // than off a `CardInstance`. `leaderEffectsNegated` is what reads the
-        // result back.
         const leaderPlayerId = (["p1", "p2"] as const).find(
           (candidate) => instanceId === `${candidate}-leader`,
         );
@@ -3104,13 +2646,6 @@ export function continueExecution(
           target.powerModifiers.push(modifier);
           owner = onP1 ? "p1" : "p2";
         }
-        // The step the legacy imperative resolvers have always reported and
-        // this path never did: the modifier was written and nothing was said,
-        // so a buff or a debuff that decided a battle was missing from the
-        // trace, from the match history and from what an agent is told
-        // happened -- and an automatic clause whose whole payload is a power
-        // change never raised `ability-triggered` either, since that marker is
-        // gated on the clause producing an event.
         events.push({
           type: "power-changed",
           playerId: owner,
@@ -3144,10 +2679,6 @@ export function continueExecution(
     }
     if (effect.kind === "update") {
       for (const instanceId of instanceIds) {
-        // A Leader has no card instance to update, so its rested flag lives on
-        // the player. "[printed text omitted -- pnpm card:text <card>]" (OP15-033) is
-        // the first clause to name one here; `rest` already carries the mirror
-        // branch for the same reason.
         const leaderPlayerId = (["p1", "p2"] as const).find(
           (candidate) => instanceId === `${candidate}-leader`,
         );
@@ -3167,8 +2698,6 @@ export function continueExecution(
         ].find((card) => card.instanceId === instanceId);
         if (!target) throw new Error(`MISSING_MECHANIC_CARD: ${instanceId}`);
         if (effect.faceUp !== undefined) {
-          // Life is the only zone where face-up is a visible state change worth
-          // a step, and `flipLife` is what knows how to report it.
           const owner = (["p1", "p2"] as const).find((candidate) =>
             state.players[candidate].life.some(
               (card) => card.instanceId === instanceId,
@@ -3189,11 +2718,6 @@ export function continueExecution(
           }
         }
         if (effect.rested !== undefined && "rested" in target) {
-          // Resting a Character that was active is the same event whichever
-          // node spells it, so this one answers to what `rest` answers to:
-          // a "cannot be rested" effect holds (Bandai's EB02-011#4), and the
-          // rest is reported and signalled -- what PRB02-009 Mr.3's "rested
-          // by your opponent's effect" and OP10-036 Perona's refund wait for.
           const boardOwner = (["p1", "p2"] as const).find((candidate) =>
             state.players[candidate].board.some(
               (card) => card.instanceId === instanceId,
@@ -3234,19 +2758,7 @@ export function continueExecution(
       }
       continue;
     }
-    // One effect K.O.ing several Characters K.O.s them at once, so a protector
-    // that is itself among the targets can still pay for another of them:
-    // Bandai's OP10-032#2 ruling lets an active Tashigi rest to save a green
-    // Character K.O.'d alongside it, and Tashigi is still K.O.'d. Taken in
-    // chosen order, a protector picked first would be gone before the other
-    // target was asked about, so the targets with a replacement on offer are
-    // asked about before the ones without; each group keeps its chosen order.
-    // For the same reason, a replacement is payable for one target only if it
-    // was payable before any of them left: the first Character into the trash
-    // does not count toward a trash-sized cost for the second (Bandai's
-    // OP11-001#3, Koby's three trash cards). Each target's protectors are read
-    // once, on the node's first pass, and the leftover node a replacement
-    // prompt queues inherits that reading.
+    // Simultaneous K.O. (OP10-032 Q&A 2, OP11-001 Q&A 3): snapshot protectors once up front and ask protected targets first.
     if (!effect.remainder && !effect.skipReplacements) {
       for (const instanceId of instanceIds) {
         const ownerId = (["p1", "p2"] as const).find((candidate) =>
@@ -3308,11 +2820,6 @@ export function continueExecution(
         ),
       );
       if (ownerId) {
-        // Removal immunity, read with the source card in hand: OP14-003
-        // Capone"Gang"Bege turns aside a small Character's effect and nothing
-        // else, and the OP14-079 Crocodile Leader turns aside its own
-        // controller's. A K.O. that cannot land is skipped rather than
-        // suppressed later, so no replacement is offered for it either.
         const immuneTarget = state.players[ownerId].board.find(
           (card) => card.instanceId === instanceId,
         );
@@ -3331,11 +2838,6 @@ export function continueExecution(
         ) {
           continue;
         }
-        // "If <a Character> would be K.O.'d, you may <pay> instead." The offer
-        // belongs here rather than only on the engine's older `ko-character`
-        // pending effect: every K.O. an OP15 or OP16 card deals goes through
-        // this node, and a replacement that only answered the legacy path would
-        // be printed text the modern cards silently ignore.
         const threatened = state.players[ownerId].board.find(
           (card) => card.instanceId === instanceId,
         );
@@ -3358,11 +2860,6 @@ export function continueExecution(
                   !excluded.includes(protector.instanceId),
               );
         if (eligible.length > 0 && threatened) {
-          // The rest of this node's targets ride on each branch, because
-          // answering the prompt returns through the queue rather than back
-          // into this loop -- and because what is left of them depends on the
-          // answer: one accepted replacement saves every other target it
-          // protects (see `replacementCoveredTargets`).
           const remaining = koOrder.slice(index + 1);
           const thenRest = (
             effectNow: MechanicEffect,
@@ -3389,10 +2886,6 @@ export function continueExecution(
           };
           const koBind = `${effect.binding}-ko-${instanceId}`;
           execution.bindings[koBind] = [instanceId];
-          // What declining every offer at this target K.O.s: the threatened
-          // card and every other target those protectors cover. A protector
-          // that only covers a later target was not offered here, so it is not
-          // declined and still gets its own offer.
           const declinedNames = boardCardNames(
             state,
             ownerId,
@@ -3414,7 +2907,6 @@ export function continueExecution(
             ],
             db,
           );
-          // A prevention (OP10-118) leaves its controller no K.O. to pick.
           const prevented = eligible.some(({ entry }) => entry.mandatory);
           return {
             pending: {
@@ -3457,10 +2949,7 @@ export function continueExecution(
                     db,
                     "ko",
                   );
-                  // The threatened card, for an "instead" that acts on it
-                  // (OP11-101), with every card the same answer spares: a
-                  // penalty paid on the threatened card lands on each of them
-                  // (OP05-001#3).
+                  // OP05-001 Q&A 3: bind all targets spared by this replacement so an "instead" penalty applies to each of them.
                   execution.bindings[`${bind}-threatened`] = [
                     instanceId,
                     ...covered,
@@ -3494,9 +2983,6 @@ export function continueExecution(
         if (!removed) throw new Error(`MISSING_MECHANIC_CARD: ${instanceId}`);
         signals.push({
           kind: "card-moved",
-          // The whole board entry: a `[DON!! xN]` gate on the dead card's own
-          // `[On K.O.]` reads the DON!! it was carrying, which only survives
-          // here. See `source-attached-don`.
           card: removed.card,
           ownerId,
           from: "board",
@@ -3508,18 +2994,11 @@ export function continueExecution(
         events.push(...removed.events);
         continue;
       }
-      // "[printed text omitted -- pnpm card:text <card>]" (OP17-018/116) -- the only
-      // Stage removal in the format. A Stage carries no attached DON!!, is
-      // never subject to the 5-Character replacement limit, and nothing here
-      // has an `[On K.O.]` keyed off a Stage, so this is a direct move to
-      // trash rather than a call into `knockOut`, which is written for
-      // Characters specifically.
       const stageOwnerId = (["p1", "p2"] as const).find(
         (candidate) =>
           state.players[candidate].stage?.instanceId === instanceId,
       );
       if (!stageOwnerId) {
-        // Gone since the node was queued: nothing is left to K.O.
         if (effect.remainder) continue;
         throw new Error(`INVALID_KO_SOURCE_ZONE: ${instanceId}`);
       }
@@ -3538,10 +3017,7 @@ export function continueExecution(
         to: "trash",
         ko: true,
       });
-      // Reuses `character-ko` rather than adding a new protocol event kind
-      // for the format's one Stage removal: every consumer of the event
-      // (logs, hashing, the browser UI) only reads it for "a card was
-      // removed by an effect", which this still is.
+      // Protocol invariant: Stage K.O. intentionally emits character-ko rather than adding a separate event type.
       events.push({
         type: "character-ko",
         playerId: stageOwnerId,
@@ -3556,13 +3032,8 @@ export function continueExecution(
 
 export const SOURCE_BINDING = "source";
 
-/** The cards an `at-end-of-turn` bury is owed by, in its booked step. */
 const END_OF_TURN_OWED_BINDING = "end-of-turn-owed";
 
-/**
- * The binding a `knock-out` node keeps each target's eligible protectors
- * under, read before any of its targets is removed.
- */
 const koProtectorsKey = (instanceId: string): string =>
   `knock-out-protectors:${instanceId}`;
 
@@ -3571,7 +3042,6 @@ export function executeMechanicProgram(
   context: MechanicContext,
   program: MechanicProgram,
   db: CardDatabase = defaultCardDatabase,
-  /** Bindings the program starts with; see `MechanicProgramInvocation.bindings`. */
   initialBindings: Record<string, string[]> = {},
 ): MechanicResult {
   const queue: MechanicEffect[] = [];
@@ -3590,14 +3060,6 @@ export function executeMechanicProgram(
   );
 }
 
-/**
- * One `reaction:<instanceId>` per distinct card among `reactions`, in queue
- * order.
- *
- * Per card rather than per copy: two copies of one card run the same clause,
- * so which of them goes first is not a decision. The id names the first copy,
- * which is the one `pickOrderedReaction` resolves.
- */
 export function orderReactionOptions(
   reactions: readonly MechanicInvocation[],
 ): string[] {
@@ -3612,10 +3074,6 @@ export function orderReactionOptions(
   return options;
 }
 
-/**
- * Splits `reactions` into the one `optionId` names and the rest, in order.
- * Throws on an id `orderReactionOptions` would not have offered.
- */
 export function pickOrderedReaction(
   reactions: readonly MechanicInvocation[],
   optionId: string,

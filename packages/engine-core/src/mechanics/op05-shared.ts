@@ -1,10 +1,3 @@
-/**
- * OP05 program fragments more than one of its cards prints.
- *
- * Comments paraphrase what each fragment has to do rather than quoting the
- * card -- printed text is a runtime asset, not repo content
- * (`pnpm card:text OP05-0xx` prints it from the local cache).
- */
 import {
   SOURCE_BINDING,
   type CardSelector,
@@ -12,32 +5,24 @@ import {
   type MechanicEffect,
 } from "../mechanics.js";
 
-/** "If your Leader has the {Revolutionary Army} type" -- Red's gate. */
 export const revolutionaryArmyLeader: MechanicCondition = {
   kind: "leader-has-type",
   player: "self",
   type: "Revolutionary Army",
 };
 
-/**
- * "If this Character has 7000 power or more" -- the gate the Red Revolutionary
- * Army package hangs its `[When Attacking]` payoffs on. Current power, so the
- * DON!! given to the attacker for the turn is what pays it.
- */
 export const sourceAtLeast7000: MechanicCondition = {
   kind: "source-current-power",
   operator: "gte",
   value: 7_000,
 };
 
-/** "[DON!! x1]" as a gate on a `[When Attacking]` program firing at all. */
 export const sourceHasDon: MechanicCondition = {
   kind: "source-attached-don",
   operator: "gte",
   value: 1,
 };
 
-/** "If you have 8 or more DON!! cards on your field" -- Purple's payoff gate. */
 export const eightFieldDon: MechanicCondition = {
   kind: "field-don",
   player: "self",
@@ -45,27 +30,17 @@ export const eightFieldDon: MechanicCondition = {
   value: 8,
 };
 
-/**
- * "If your opponent has more DON!! cards on their field than you" -- the
- * OP05 Heart Pirates pair's behind-only gate. Strict: the tie is the common
- * board state and the clause is written to sit it out.
- */
 export const donBehindStrict: MechanicCondition = {
   kind: "field-don-versus",
   player: "self",
   operator: "lt",
 };
 
-/** "If your Leader is multicolored" -- printed on eight OP05 cards. */
 export const multicoloredLeader: MechanicCondition = {
   kind: "leader-multicolored",
   player: "self",
 };
 
-/**
- * "Give up to 1 of your opponent's Leader or Character cards −N power during
- * this turn." -- the Leader is a legal target, unlike `powerDebuff`.
- */
 export const debuffLeaderOrCharacter = (
   amount: number,
   bind: string,
@@ -83,19 +58,8 @@ export const debuffLeaderOrCharacter = (
   },
 });
 
-/**
- * "K.O. up to 1 of your opponent's Characters with N power or less" -- Red's
- * removal, read as *current* power so the set's own −N debuffs bring a body
- * inside it.
- */
 export { koPowerAtMost, koRestedCostAtMost } from "./shared.js";
 
-/**
- * "K.O. up to 1 of your opponent's Characters with a cost equal to or less than
- * the number of your opponent's Life cards" -- the Yellow Sky Island package's
- * removal, printed on four OP05 cards. A live ceiling, which is what
- * `maxCostFromZoneCount` exists for.
- */
 export const koCostAtMostOpponentLife = (bind: string): MechanicEffect => ({
   kind: "choose",
   selector: {
@@ -110,14 +74,6 @@ export const koCostAtMostOpponentLife = (bind: string): MechanicEffect => ({
   effect: { kind: "knock-out", binding: bind },
 });
 
-/**
- * "Return up to 1 Character with a cost of C or less to the owner's hand."
- *
- * `player: "either"` because the printed clause names no side -- OP05-049,
- * OP05-057's Trigger and OP05-059 all read "1 Character", which reaches the
- * controller's own board too; the destination is the *owner's* hand for the
- * same reason.
- */
 export const bounceEitherCostAtMost = (
   maxCost: number,
   bind: string,
@@ -134,26 +90,13 @@ export const bounceEitherCostAtMost = (
   },
 });
 
-/**
- * "Play up to 1 {Revolutionary Army} type Character card with 5000 power or
- * less from your hand" -- printed on OP05-018's both halves and, with an
- * `excludeName`, on OP05-004.
- */
 export const revolutionaryArmyBody: Omit<CardSelector, "player" | "zone"> = {
   category: "character",
   type: "Revolutionary Army",
   maxPower: 5_000,
 };
 
-/**
- * "You may trash 1 card from your hand: If your Leader is multicolored, play
- * this card." -- OP05-016 Morley and OP05-017 Lindbergh's Triggers.
- *
- * The gate is read *first*: the printed order lets a player pay for nothing
- * behind a mono-colour Leader, but that is a choice no player makes, and the
- * outermost `if` is what keeps the Trigger from being offered at all where it
- * cannot land -- see `triggerProgramCanAct`.
- */
+// Outermost if reverses printed order intentionally so triggerProgramCanAct does not offer the Trigger under a mono-color Leader.
 export const trashToPlaySelfBehindMulticolor = (
   bind: string,
 ): MechanicEffect => ({
@@ -182,16 +125,6 @@ export const trashToPlaySelfBehindMulticolor = (
   },
 });
 
-/**
- * "Place up to 1 of your opponent's Characters with a cost of C or less at the
- * top or bottom of their Life cards face-up" -- OP05-096's third branch and
- * OP05-111 Hotori.
- *
- * The end is the controller's choice, so the placement is a `choice` of two
- * moves after the target is picked. Face-up, which is what makes it a real
- * removal: the card comes back to the opponent's hand only as damage, and
- * everybody knows which card it is.
- */
 export const opponentCharacterToLife = (
   maxCost: number,
   bind: string,
@@ -233,13 +166,6 @@ export const opponentCharacterToLife = (
   },
 });
 
-/**
- * "You may rest this Character and place 2 cards from your trash at the bottom
- * of your deck in any order: <effect>" -- OP05-082 Shirahoshi and OP05-088
- * Mansherry's price, Black's second currency spent alongside the body's own
- * rest. Gated on the two trash cards so an activation that cannot pay is not
- * offered; the offer already gates the rest through `sourceActive`.
- */
 export const restAndBuryTwoFromTrash = (
   bind: string,
   effect: MechanicEffect,
@@ -278,10 +204,6 @@ export const restAndBuryTwoFromTrash = (
   },
 });
 
-/**
- * "Add up to 1 black Character card with a cost of L to H from your trash to
- * your hand" -- OP05-088, OP05-089 and OP05-091's recursion, at three ranges.
- */
 export const blackCharacterFromTrash = (
   minCost: number,
   maxCost: number,

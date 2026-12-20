@@ -1,28 +1,8 @@
-/**
- * The card list pages the reference snapshot reads, by series id.
- *
- * Shared between the snapshot fetch (`pnpm reference:fetch`), which stores the
- * pages for the audit, and the asset downloader (`pnpm assets:download`),
- * which reads the same pages straight into a text pack. One list, so a set
- * added for one is added for the other.
- */
 export const BANDAI = "https://en.onepiece-cardgame.com";
 
 export const CARDLIST_SERIES = [
-  // ST-01 for ST01-011 Brook alone: a block-1 starter, but that card was
-  // reprinted in block 4 and current Sabo lists run it.
   ["st01", "569001"],
   ["st10", "569010"],
-  // ST-11 through ST-20, added for the seven starters whose identities were in
-  // the pool only as the block icon a *reprint* elsewhere carries. Bandai
-  // numbers a starter's series page 5690NN for ST-NN, which is what makes the
-  // whole run addable at once.
-  //
-  // ST-13's page is fetched here but read by no `setSeries` entry yet: its
-  // cards are built on an economy of face-up Life cards the mechanic DSL has
-  // nothing for, so the product is its own piece of work rather than part of a
-  // card import. Fetching it now means that work needs no second network run,
-  // and the snapshot already carries the page.
   ["st11", "569011"],
   ["st12", "569012"],
   ["st13", "569013"],
@@ -53,10 +33,6 @@ export const CARDLIST_SERIES = [
   ["st38", "569038"],
   ["op01", "569101"],
   ["op02", "569102"],
-  // OP-04 is block 1 and rotated, but three of its cards stay Standard-legal
-  // (two re-blocked to 4, one Super Parallel `X`) and the OP-10 Usopp feature
-  // deck plays all three. Only those identities are audited, through the
-  // community pass; the page is fetched whole because Bandai serves it whole.
   ["op04", "569104"],
   ["op05", "569105"],
   ["op06", "569106"],
@@ -78,8 +54,6 @@ export const CARDLIST_SERIES = [
   ["eb05", "569205"],
   ["prb02", "569302"],
   ["promo", "569901"],
-  // "Other Product Card": promos Bandai printed in products outside the
-  // promotion list, P-093 Trafalgar Law among them.
   ["other", "569801"],
 ] as const;
 

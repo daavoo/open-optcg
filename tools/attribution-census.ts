@@ -1,27 +1,3 @@
-/**
- * Which policy module decides each deck's decisions, across a benchmark field.
- *
- * `pnpm deck:benchmark` reports who wins. This reports who is *playing*: for
- * every deck in the field, the share of its decisions decided by its own policy,
- * by a shared archetype layer, by the format fundamentals, or by nothing at all
- * -- the fallthrough to `chooseGenericRules`. A deck near the bottom of
- * `deck:benchmark` with a high generic share is not badly tuned, it is unpiloted, and
- * those are different pieces of work.
- *
- * See `packages/cli/src/attribution-census.ts` for what the shapes in this data
- * mean and for the three findings in this repository's history that are visible
- * in it.
- *
- * Usage:
- *   pnpm census                                  # all-vs-all, 10 seeds
- *   pnpm census --seeds 50 --jobs 8
- *   pnpm census --format --seeds 100             # the six format decks only
- *   pnpm census --deck ST33                      # one deck against the format six
- *   pnpm census --json --output analysis/census.json
- *
- * Decks are played in parallel, one worker per core. A shard aggregates its own
- * counters and the parent adds them, so `--jobs` does not change the numbers.
- */
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import {
@@ -72,18 +48,12 @@ async function main(): Promise<void> {
     ? requireDeck(String(flags.get("deck")))
     : undefined;
   const mode = focusDeck ? "one-vs-all" : "all-vs-all";
-  // The seed prefix defaults to the benchmark's own, so a census plays exactly
-  // the games a `deck:benchmark` run of the same shape played. That is what lets
-  // a win rate and an attribution share be read side by side.
   const decks = flags.has("format")
     ? defaultBenchmarkDecks("one-vs-all")
     : defaultBenchmarkDecks(mode, focusDeck);
   const pairs = benchmarkPairs(mode, decks, focusDeck);
   const totalGames = pairs.length * seedsPerMatchup * 2;
   const shard = parseShard(flags.get("shard"));
-  // What this process plays, which is the whole field unless it is one shard of
-  // a matrix run. `totalGames` stays the field's, because the report is about
-  // the field.
   const ownGames = shardGroups(pairs, shard).length * seedsPerMatchup * 2;
   const jobs = resolveJobs(flags.get("jobs"), shardGroups(pairs, shard).length);
 
@@ -159,14 +129,6 @@ async function runLocal(options: {
   return census;
 }
 
-/**
- * Forks one worker per job and adds their counters.
- *
- * A `BenchmarkDecisionObserver` is a closure and cannot cross the IPC boundary,
- * so each worker runs its own census over its own shard of the pairs and reports
- * the counters. Addition is associative, so the merged result is identical to a
- * single-process run -- `test/attribution-census.test.ts` pins that.
- */
 async function runSharded(
   jobs: number,
   arguments_: readonly string[],
@@ -233,17 +195,9 @@ function render(
     }),
   );
 
-  // Where a deck's decisions actually live, biggest first. A rule is worth
-  // (how often the decision occurs) x (how much a better answer is worth), and
-  // only the first factor is knowable before the rule is written. Shown for the
-  // focus deck, or for the least-piloted deck when the run had no focus, which
-  // is the one an audit is most likely to be about.
   const focus =
     report.decks.find((deck) => deck.deck === focusDeck) ?? report.decks[0];
   if (focus) {
-    // `games` counts the whole run. That is this deck's game count only when it
-    // played every game, which is what `one-vs-all` means; in `all-vs-all` the
-    // per-game column would be wrong, so it is left out rather than guessed.
     const perGame =
       report.configuration.mode === "one-vs-all" && games > 0
         ? games
@@ -296,7 +250,6 @@ function percent(fraction: number): string {
   return `${(fraction * 100).toFixed(1)}%`;
 }
 
-/** The deck id less its provenance suffix, so a table fits a terminal. */
 function shortName(deck: string): string {
   return deck.split(" - ")[0] ?? deck;
 }

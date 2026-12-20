@@ -1,9 +1,3 @@
-/**
- * EB-05 `[On Play]` programs.
- *
- * Printed text for any card here is `pnpm card:text <CARD>`; the repo carries
- * the derived rules and not the words.
- */
 import { type MechanicProgram } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import {
@@ -19,28 +13,13 @@ import {
   revealFromHand,
 } from "./eb05-shared.js";
 
-/**
- * EB05-050 Atlas's `[On Play]`, which its `[Trigger]` in `eb05-triggers.ts`
- * activates as printed.
- *
- * `attribute` reads the printed icon of a card still in the deck, so a
- * multi-attribute card with <Wisdom> among its icons qualifies.
- */
 export const atlasSearch: MechanicProgram = lookAndAdd(4, "eb05-050-look", {
   attribute: "Wisdom",
 });
 
 export const eb05OnPlayMechanics: SetMechanics = {
   onPlay: [
-    // -- Red and Green: EB05-001 to EB05-020, and EB05-061 --
     [
-      // EB05-001 Jewelry Bonney. Printed text: `pnpm card:text EB05-001`.
-      //
-      // One gate over both halves: the draw and the free plays are a single
-      // sentence behind the {Supernovas} Leader, so a Bonney behind another
-      // Leader is a 5-cost 7000 and nothing else. The draw comes first, so the
-      // two cards it finds are candidates for the plays. `maxPower` is printed
-      // power, which is what a card in hand has.
       "EB05-001",
       {
         effect: {
@@ -73,12 +52,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-002 Doll. Printed text: `pnpm card:text EB05-002`.
-      //
-      // The OP10 "look 5, add up to 2" search for {Navy} at cost 2 or more,
-      // then a trash that is not optional: once the search has resolved the
-      // hand always holds a card unless it was empty to begin with, and which
-      // card goes is the player's decision -- a `choose` with `min: 1`.
       "EB05-002",
       {
         effect: {
@@ -103,10 +76,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-004 Baby 5. Printed text: `pnpm card:text EB05-004`.
-      //
-      // The two Events are shown, not spent, so a hand of Events pays this
-      // every time a copy lands. Its `[On K.O.]` is in `eb05-triggers.ts`.
       "EB05-004",
       {
         effect: {
@@ -120,13 +89,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-005 Belo Betty. Printed text: `pnpm card:text EB05-005`.
-      //
-      // Both facts at once -- the {Revolutionary Army} type *and* a printed
-      // [Trigger] -- so the selector's two conjunctive fields rather than the
-      // OP05-002 Leader's `anyOf`. Belo Betty herself prints no [Trigger] and
-      // so is never one of the three. Its `[Activate: Main]` is in
-      // `eb05-main.ts`.
       "EB05-005",
       {
         effect: {
@@ -151,12 +113,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-007 Monet. Printed text: `pnpm card:text EB05-007`.
-      //
-      // "A total of 3" is one pool: an Event and a {Punk Hazard} Character
-      // both count toward the same three, so the selector is a disjunction and
-      // a card that is both is still one card. Its `[End of Your Turn]` is in
-      // `eb05-triggers.ts`.
       "EB05-007",
       {
         effect: {
@@ -171,14 +127,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-011 Otohime. Printed text: `pnpm card:text EB05-011`.
-      //
-      // The price is turning the top Life card face-down, which only a
-      // face-up top card can pay (Bandai's EB05-011#1): a Life card is
-      // face-down unless something like the OP11-022 Shirahoshi Leader turned
-      // it over. Both halves of the gate are the program's outermost
-      // condition, so a Leader of another name, or a face-down top card, asks
-      // nothing at all.
       "EB05-011",
       {
         effect: {
@@ -221,19 +169,8 @@ export const eb05OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["EB05-012", { effect: restCostAtMost(6, "eb05-012-rest") }],
     [
-      // EB05-012 Camie. Printed text: `pnpm card:text EB05-012`.
-      "EB05-012",
-      { effect: restCostAtMost(6, "eb05-012-rest") },
-    ],
-    [
-      // EB05-014 Shirahoshi. Printed text: `pnpm card:text EB05-014`.
-      //
-      // "Up to a total of 2" across a name and a type, so one `choose` over a
-      // disjunction rather than two searches: two [Megalo], two {Neptunian}
-      // or one of each (Bandai's EB05-014#1). Unlike the bottom-of-deck
-      // searches, everything not taken is trashed. Its `[Activate: Main]` is
-      // in `eb05-main.ts`.
       "EB05-014",
       {
         effect: {
@@ -282,12 +219,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-016 Nico Robin. Printed text: `pnpm card:text EB05-016`.
-      //
-      // `[Your Turn]` on an `[On Play]`: a Robin that reaches the field on the
-      // opponent's turn -- off EB05-004 Baby 5's `[On K.O.]`, say -- plays
-      // nothing. `turn-player` is the gate, outermost so the clause is never
-      // offered there. Its `[Trigger]` is in `eb05-triggers.ts`.
       "EB05-016",
       {
         effect: {
@@ -301,11 +232,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-018 Rebecca. Printed text: `pnpm card:text EB05-018`.
-      //
-      // Only a rested Character can be held down, and `cannot-refresh` for
-      // one turn is the opponent's next Refresh Phase -- the same reading
-      // OP15-025 Kuro's lock has.
       "EB05-018",
       {
         effect: {
@@ -330,10 +256,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-061 Nami. Printed text: `pnpm card:text EB05-061`.
-      //
-      // Effective cost, as every "cost of N or less" on a card in hand reads.
-      // Its replacement is in `eb05-replacements.ts`.
       "EB05-061",
       {
         effect: playCharacterFromHand(
@@ -342,17 +264,8 @@ export const eb05OnPlayMechanics: SetMechanics = {
         ),
       },
     ],
-    // -- Blue and Purple: EB05-021 to EB05-040 --
     [
-      // EB05-021 Alvida. Printed text: `pnpm card:text EB05-021`.
-      //
-      // Three steps in printed order, and the lock is last on purpose: the
-      // free play happens first, so the ban cannot stop it, and the ban is
-      // written before any [On Play] of the played card resolves -- that
-      // card's own clause waits for this program to finish, which is Bandai's
-      // EB05-021#1 ruling (ST25-003's free play finds the ban already up).
-      // `maxCost` rather than the printed cost, because a discount the board
-      // is applying is real and the free play is the payoff.
+      // Lock goes after the free play so it allows the play itself yet blocks follow-up [On Play] plays queued behind it (EB05-021 ruling 1).
       "EB05-021",
       {
         effect: {
@@ -384,11 +297,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-023 Osome. Printed text: `pnpm card:text EB05-023`.
-      //
-      // The two Events are a cost, so the draw is nested inside the cost's
-      // `choose` (`payFromHand`): a hand with one Event cannot pay, and the
-      // draw is then unreachable rather than free.
       "EB05-023",
       {
         effect: {
@@ -402,22 +310,8 @@ export const eb05OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["EB05-025", lookAndAdd(3, "eb05-025-look", { type: "Impel Down" })],
     [
-      // EB05-025 Domino. Printed text: `pnpm card:text EB05-025`.
-      //
-      // The house look-three shape. The same program is the card's
-      // `[Trigger]` in `eb05-triggers.ts`, which prints only "activate this
-      // card's [On Play]".
-      "EB05-025",
-      lookAndAdd(3, "eb05-025-look", { type: "Impel Down" }),
-    ],
-    [
-      // EB05-027 Hibari. Printed text: `pnpm card:text EB05-027`.
-      //
-      // The refill is mandatory and comes first, then the bury. The bury
-      // names no side, so `player: "either"` and `to.player: "owner"`: a
-      // small Character of this player's own is a legal answer, and it goes
-      // under its owner's deck rather than this player's.
       "EB05-027",
       {
         effect: {
@@ -446,12 +340,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-028 Boa Hancock. Printed text: `pnpm card:text EB05-028`.
-      //
-      // The opponent trashes, so the opponent picks (`chooser`) -- Bandai's
-      // EB05-028#1 ruling, and the rule for anything leaving a hand. Exactly
-      // four: the gate guarantees nine cards behind the pick, so `min` and
-      // `max` agree.
       "EB05-028",
       {
         effect: {
@@ -480,12 +368,7 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-031 Vinsmoke Reiju. Printed text: `pnpm card:text EB05-031`.
-      //
-      // `DON!! −1` is the cost and the Leader gate is read after it, in
-      // printed order: a Purple deck can want the return for its own sake,
-      // so paying under the wrong Leader is a legal (if empty) line. The mill
-      // is mandatory once the gate holds.
+      // Leader gate intentionally sits inside donMinus (printed order): returning a DON!! under another Leader is still a legal line.
       "EB05-031",
       {
         effect: donMinus(1, {
@@ -500,13 +383,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-033 Nico Robin. Printed text: `pnpm card:text EB05-033`.
-      //
-      // One condition over the whole clause, "Then" sentence included --
-      // Bandai's EB05-033#1 ruling: a failed gate adds no DON!! either.
-      // `field-don-versus` with `by: 6` is "at least 6 fewer than the
-      // opponent". The DON!! go in rested and "up to 4" is however many the
-      // DON!! deck still holds.
       "EB05-033",
       {
         effect: {
@@ -538,11 +414,7 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-034 Sugar. Printed text: `pnpm card:text EB05-034`.
-      //
-      // The DON!! count is read inside `donMinus`, after the two DON!! have
-      // gone back -- Bandai's EB05-034#1 ruling: seven or eight on the field
-      // before paying is six or fewer after, and the debuff does not happen.
+      // Field DON!! count intentionally evaluates inside donMinus after returning 2 DON!!, so 7-8 before paying fails the check (EB05-034 ruling 1).
       "EB05-034",
       {
         effect: donMinus(2, {
@@ -574,12 +446,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-035 Speed. Printed text: `pnpm card:text EB05-035`.
-      //
-      // Both halves sit behind the one `DON!! −1`: the dig finds up to two
-      // {SMILE} cards, and the play that follows reads the hand the dig
-      // produced, so a card found here can be played in the same clause.
-      // `maxPower` is base power, which is what a card in hand has.
       "EB05-035",
       {
         effect: donMinus(1, {
@@ -605,10 +471,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-036 Tsuru. Printed text: `pnpm card:text EB05-036`.
-      //
-      // Both payouts behind the {Navy} gate; the DON!! comes in rested, so it
-      // is ramp for next turn and not a play this turn.
       "EB05-036",
       {
         effect: {
@@ -625,16 +487,10 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-037 Black Maria. Printed text: `pnpm card:text EB05-037`.
       "EB05-037",
       lookAndAdd(3, "eb05-037-look", { type: "Animal Kingdom Pirates" }),
     ],
     [
-      // EB05-038 Russian. Printed text: `pnpm card:text EB05-038`.
-      //
-      // "Your [Senor Pink] cards" reaches the Leader as well as the board, so
-      // `includeLeader`; `name` reads the derived identity, so an alias
-      // answers too.
       "EB05-038",
       {
         effect: {
@@ -657,23 +513,8 @@ export const eb05OnPlayMechanics: SetMechanics = {
         },
       },
     ],
-    // -- Black and Yellow: EB05-041 to EB05-060 --
+    ["EB05-042", { effect: drawAndDiscard(2, 2, "eb05-042-trash") }],
     [
-      // EB05-042 Shinobu. Printed text: `pnpm card:text EB05-042`.
-      //
-      // Mandatory on both halves: the trash is a `choose` with `min` equal to
-      // `max`, so which two cards go is the decision and how many is not.
-      "EB05-042",
-      { effect: drawAndDiscard(2, 2, "eb05-042-trash") },
-    ],
-    [
-      // EB05-044 Ms. Father's Day. Printed text: `pnpm card:text EB05-044`.
-      //
-      // Two gates joined in one `all-of`, so a board that fails either never
-      // reaches the debuff. The Leader half is the substring reading of
-      // "Baroque Works" -- {Former Baroque Works} answers it too. The board
-      // half is effective cost, so a Character the opponent's own effects
-      // pushed down to 0 switches the clause on.
       "EB05-044",
       {
         effect: {
@@ -711,11 +552,7 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-045 Ms. Monday. Printed text: `pnpm card:text EB05-045`.
-      //
-      // No `excludeSource`: she may K.O. herself (Bandai's EB05-045#1), which
-      // is how her own `[On K.O.]` search is bought. `min: 0` is the printed
-      // "up to" -- K.O.ing nothing is legal too (EB05-045#2).
+      // Omits excludeSource intentionally: EB05-045 may K.O. herself (Bandai ruling EB05-045#1).
       "EB05-045",
       {
         effect: {
@@ -734,13 +571,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-047 Ripley. Printed text: `pnpm card:text EB05-047`.
-      //
-      // The play is nested inside the paid trash, so a player with no other
-      // card in hand is never handed the recursion for free. The trash is
-      // read after the cost is paid, so a cost-2 Character trashed to pay it
-      // is itself a legal pick. Printed cost, because a card in the trash has
-      // nothing to modify it.
       "EB05-047",
       {
         effect: {
@@ -766,15 +596,8 @@ export const eb05OnPlayMechanics: SetMechanics = {
         },
       },
     ],
-    // EB05-050 Atlas. Printed text: `pnpm card:text EB05-050`.
     ["EB05-050", atlasSearch],
     [
-      // EB05-051 Ahiru. Printed text: `pnpm card:text EB05-051`.
-      //
-      // The ceiling is the two Life piles summed and read when the clause
-      // resolves -- `maxCostFromZoneCount` over `"either"` -- so it shrinks as
-      // the game does. Effective cost, and `canRest` keeps a protected
-      // Character off the list.
       "EB05-051",
       {
         effect: {
@@ -794,12 +617,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-055 Nami. Printed text: `pnpm card:text EB05-055`.
-      //
-      // `[Your Turn]` is the outer gate, which is what keeps her own
-      // `[Trigger]` play -- on the opponent's turn -- from also banking a Life
-      // card. The Leader gate reads attributes, so a Leader printing <Wisdom>
-      // among several icons answers it.
       "EB05-055",
       {
         effect: {
@@ -820,11 +637,6 @@ export const eb05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // EB05-056 Nico Olvia. Printed text: `pnpm card:text EB05-056`.
-      //
-      // The Leader gate sits inside the paid trash: the card goes whether or
-      // not the draw follows, so behind any other Leader the cost buys
-      // nothing. `hasTrigger` is the printed filter on the card paid.
       "EB05-056",
       {
         effect: {

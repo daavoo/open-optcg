@@ -1,21 +1,8 @@
-/**
- * The deck each lobby seat was last set to, remembered across visits, so a
- * returning player finds the matchup they left rather than the two starter
- * decks.
- *
- * `Storage` is a parameter, as in match-resume.ts, so the module runs and is
- * tested without a browser; every access is guarded for the same reason.
- */
 import type { PlayerId } from "@one-piece-sim/protocol";
 import type { StorageLike } from "./match-resume.js";
 
 export const SETUP_DECKS_KEY = "open-optcg.setup-decks";
 
-/**
- * The remembered picks, each seat falling back to `defaults` when nothing is
- * stored or the stored id fails `exists` -- a deleted save, or a list dropped
- * from the build since the last visit.
- */
 export function rememberedSetupDecks(
   storage: Pick<StorageLike, "getItem">,
   defaults: Record<PlayerId, string>,
@@ -32,7 +19,7 @@ export function rememberedSetupDecks(
       if (typeof id === "string" && exists(id)) decks[seat] = id;
     }
   } catch {
-    // Unreadable or blocked storage: start from the defaults.
+    // Storage unreadable or blocked.
   }
   return decks;
 }
@@ -47,6 +34,6 @@ export function rememberSetupDecks(
       JSON.stringify({ p1: decks.p1, p2: decks.p2 }),
     );
   } catch {
-    // Storage full or blocked -- the picks still hold for this session.
+    // Storage full or blocked.
   }
 }

@@ -1,56 +1,28 @@
-/**
- * Reviewing a replayed game for misplays, and saving what the reviewer said.
- *
- * A trace written by the System-1 trainer (`ml/sys1/traces.py`)
- * carries, on every decision its model made, the probability the model gave
- * each option it was offered and its estimate of its own chance to win. The
- * replay shows those beside the move, and whoever is watching can flag a
- * move as a misplay and name the one it should have been. The flags download
- * as one file, self-contained: the match's config, rules stamp and whole
- * action list travel with them, so the trainer rebuilds each flagged position
- * from the file alone.
- *
- * Any decision can be flagged, not only annotated ones: a trace downloaded
- * from a match against the in-browser model carries no annotations, and its
- * misplays are just as real.
- */
 import type { RulesStamp } from "@one-piece-sim/engine-core";
 import type { PlayerId } from "@one-piece-sim/protocol";
 import type { MatchConfig } from "./controller.js";
 
 export interface ScorerOption {
   actionId: string;
-  /** The probability the model gave this option. */
   p: number;
 }
 
 export interface ScorerNote {
   options: readonly ScorerOption[];
-  /** The model's estimate, before this move, that its seat wins. */
   winProbability: number;
-  /**
-   * How far that estimate fell by its next decision, or against the result
-   * after its last: large where the model's own judgement says the game
-   * turned.
-   */
   drop: number;
 }
 
 export interface ScorerReview {
-  /** The checkpoint that played, as the trainer named it. */
   checkpoint: string | null;
   seat: PlayerId | null;
-  /** One entry per action in the file, null where the model did not decide. */
   notes: readonly (ScorerNote | null)[];
 }
 
 export interface ReviewFlag {
-  /** Which action of the file, from 0: the position is the one before it. */
   actionIndex: number;
   player: PlayerId;
-  /** The move that was made. */
   actionId: string;
-  /** The move the reviewer would have made, or null when they only know it was wrong. */
   preferred: string | null;
   note: string;
 }
@@ -77,11 +49,7 @@ function note(value: unknown): ScorerNote | null {
   return { options, winProbability, drop };
 }
 
-/**
- * The model's annotations in an exported trace, aligned with its actions;
- * null for a trace with none. Decision lines are counted exactly as
- * `parseExportedMatch` counts them, so entry `i` belongs to action `i`.
- */
+// Must count decision lines identically to parseExportedMatch so entry i aligns with action i.
 export function parseScorerReview(text: string): ScorerReview | null {
   const lines = text
     .split("\n")
@@ -119,7 +87,6 @@ export function parseScorerReview(text: string): ScorerReview | null {
   };
 }
 
-/** The flags as a JSONL file: one header line, then one line per flag. */
 export function feedbackJsonl(input: {
   config: MatchConfig;
   rules?: RulesStamp;
@@ -143,7 +110,6 @@ export function feedbackJsonl(input: {
   return `${[header, ...flags].map((line) => JSON.stringify(line)).join("\n")}\n`;
 }
 
-/** Adds a flag, or replaces the one already on the same action. */
 export function withFlag(
   flags: readonly ReviewFlag[],
   flag: ReviewFlag,

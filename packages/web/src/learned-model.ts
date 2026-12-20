@@ -1,35 +1,13 @@
-/**
- * The learned model, fetched by the page rather than carried in it.
- *
- * The hosted page is built with `--external-model`: the pack is published
- * beside it as `learned-model.json`, and the page asks for it once it has
- * drawn, so the first screen does not wait on twelve megabytes it may never
- * use. The text is kept in the browser's Cache Storage under the build's
- * content hash, so later visits read it from disk without asking the network,
- * and a page built with a new model fetches the new file and drops the old.
- * The workers get the text by message (`learned-model-source.ts`).
- *
- * A default build inlines the pack instead and never comes here:
- * `__LEARNED_MODEL__` is null.
- */
-
-/** Where the model is and which build of it; null when it is inlined or absent. */
 declare const __LEARNED_MODEL__: { url: string; version: string } | null;
 
 const CACHE_NAME = "open-optcg-learned-model";
 
 let loading: Promise<string | null> | null = null;
 
-/** Whether this page fetches the model rather than carrying it. */
 export function learnedModelIsFetched(): boolean {
   return __LEARNED_MODEL__ !== null;
 }
 
-/**
- * The model file's text, from the cache or the network, fetched once per page
- * however many workers ask; null where the page carries none or it could not
- * be had.
- */
 export function learnedModelText(): Promise<string | null> {
   loading ??= load();
   return loading;
@@ -57,7 +35,6 @@ async function load(): Promise<string | null> {
   }
 }
 
-/** Cache Storage, or null where the browser offers none (an insecure page). */
 async function openCache(): Promise<Cache | null> {
   try {
     return await caches.open(CACHE_NAME);
@@ -72,11 +49,10 @@ async function dropOlderVersions(cache: Cache, current: URL): Promise<void> {
       if (request.url !== current.href) await cache.delete(request);
     }
   } catch {
-    // An old copy left behind costs space, not correctness.
+    // Old cache entries cost space, not correctness.
   }
 }
 
-/** Posts the model to a worker once it is in hand; a no-op where it is inlined. */
 export function sendLearnedModel(worker: Worker): void {
   if (!learnedModelIsFetched()) return;
   void learnedModelText().then((text) => {

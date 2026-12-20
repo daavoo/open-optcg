@@ -1,22 +1,4 @@
 import { erf } from "./compact-model.js";
-/**
- * The System-1 scorer's forward pass, in plain TypeScript.
- *
- * A ModernBERT-style encoder (ml/sys1/model.py) reads one packed
- * decision -- `[CLS] state [SEP]` then each legal action's tokens -- and
- * returns a probability per action and a value for the seat to move. Written
- * out rather than run on a tensor library so the single-file app needs no
- * runtime: the model is a handful of matrix multiplies, layer norms and one
- * masked attention per layer.
- *
- * Two structural facts keep it cheap. Each action's tokens attend only to the
- * state and to themselves, and the state attends only to itself, so the state
- * is encoded once however many actions there are; and attention visits only
- * the keys a query may see, rather than masking a full square.
- *
- * Matrix multiplies go through `MatmulBackend`, so a GPU implementation can
- * replace the CPU loop without touching the rest.
- */
 
 export interface ScorerConfig {
   hidden: number;
@@ -40,7 +22,6 @@ export interface Tensor {
 }
 
 export interface MatmulBackend {
-  /** out (M×N) = a (M×K) · w (K×N) [+ bias]. `w` is identified by `key`. */
   matmul(
     a: Float32Array,
     m: number,
@@ -76,7 +57,6 @@ export class CpuMatmul implements MatmulBackend {
   }
 }
 
-/** A packed decision, as `data.collate` builds it on the Python side. */
 export interface PackedDecision {
   ids: Int32Array;
   positions: Int32Array;
@@ -85,7 +65,6 @@ export interface PackedDecision {
   /** Card-table row for each card-slot token, -1 elsewhere. */
   cardRows: Int32Array;
   stateLength: number;
-  /** [start, end) token range per action. */
   actions: Array<[number, number]>;
 }
 
@@ -139,7 +118,6 @@ export class ScorerModel {
     this.#cardRows = new Map(cards.map((card, row) => [card, row]));
   }
 
-  /** Run the encoder on a GPU backend from now on (see `gpu.ts`). */
   useGpu(encoder: {
     encode(d: PackedDecision, x: Float32Array): Promise<Float32Array>;
   }): void {
@@ -150,7 +128,6 @@ export class ScorerModel {
     return this.#cardRows.get(cardNumber) ?? -1;
   }
 
-  /** A weight by name, for a backend that uploads the model elsewhere. */
   tensor(name: string): Tensor {
     return this.#t(name);
   }
@@ -176,7 +153,6 @@ export class ScorerModel {
     );
   }
 
-  /** Probabilities over the decision's actions, and the value in [-1, 1]. */
   async score(
     decision: PackedDecision,
   ): Promise<{ probs: number[]; value: number }> {
@@ -201,7 +177,6 @@ export class ScorerModel {
     }
     x = layerNorm(x, T, H, this.#t("embed_norm").data, c.normEps);
 
-    // RoPE tables for each token's own position.
     const half = D / 2;
     const cos = new Float32Array(T * half);
     const sin = new Float32Array(T * half);
@@ -214,8 +189,6 @@ export class ScorerModel {
       }
     }
 
-    // Which keys each token may see: the state for everyone, plus its own
-    // action's tokens for an action token.
     const S = decision.stateLength;
     const ownRange = (t: number): [number, number] => {
       const segment = decision.segments[t]!;
@@ -231,7 +204,6 @@ export class ScorerModel {
           ? x
           : layerNorm(x, T, H, this.#t(`${p}.attn_norm`).data, c.normEps);
       const qkv = await this.#linear(h, T, `${p}.wqkv`);
-      // Rotate q and k in place.
       for (let t = 0; t < T; t += 1) {
         for (const part of [0, 1]) {
           for (let head = 0; head < c.heads; head += 1) {
@@ -249,7 +221,6 @@ export class ScorerModel {
       }
       const attended = new Float32Array(T * H);
       const scale = 1 / Math.sqrt(D);
-      // Keys laid out per head, contiguous per token, for the dot products.
       const keysByHead = new Float32Array(c.heads * T * D);
       const valuesByHead = new Float32Array(c.heads * T * D);
       for (let t = 0; t < T; t += 1) {
@@ -264,8 +235,6 @@ export class ScorerModel {
       }
       const visible = new Int32Array(T);
       for (let t = 0; t < T; t += 1) {
-        // The keys this query may see: the state, then its own action's
-        // tokens, less anything outside the window on a local layer.
         const [ownStart, ownEnd] = ownRange(t);
         const pos = decision.positions[t]!;
         let count = 0;
@@ -322,7 +291,6 @@ export class ScorerModel {
     return this.#heads(x, decision);
   }
 
-  /** The pooled policy and value heads over the final hidden states. */
   async #heads(
     x: Float32Array,
     decision: PackedDecision,

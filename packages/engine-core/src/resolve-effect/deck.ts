@@ -1,9 +1,3 @@
-/**
- * Searches, look-at-top and bottom-of-deck placement.
- *
- * One of the per-kind resolver modules `resolveEffect` dispatches to; see
- * `resolve-effect/index.ts` for the table and the contract they share.
- */
 import { drawCards } from "../effects.js";
 import { searchRevealIsPublic } from "../queries.js";
 import { leaderEffectsNegated } from "../static-abilities.js";
@@ -11,7 +5,6 @@ import { type EffectContext } from "./context.js";
 import { markHandTrashedByEffect } from "./discards.js";
 import { type PublicEvent } from "@one-piece-sim/protocol";
 
-/** `navy-search`. */
 export function resolveNavySearch({
   state,
   effect,
@@ -60,9 +53,6 @@ export function resolveNavySearch({
       playerId: effect.playerId,
       cardNumber: selected.cardNumber,
       sourceCardNumber: effect.sourceCardNumber,
-      // Sengoku OP12-047 prints "reveal up to 2", which is public. A future
-      // navy-style search without "reveal" would be a private look instead;
-      // the printed text decides, not the effect kind.
       ...(searchRevealIsPublic(effect.sourceCardNumber, db)
         ? {}
         : { visibleTo: effect.playerId }),
@@ -71,7 +61,6 @@ export function resolveNavySearch({
   ];
 }
 
-/** `search-top-five`. */
 export function resolveSearchTopFive({
   state,
   effect,
@@ -115,8 +104,6 @@ export function resolveSearchTopFive({
       };
     }
   }
-  // OP15-118 Enel ends with "trash 1 card from your hand", chained here so the
-  // search machinery stays shared rather than copied.
   if (effect.thenTrash && player.hand.length > 0) {
     state.pendingEffect = {
       kind: "navy-discard",
@@ -140,11 +127,6 @@ export function resolveSearchTopFive({
           playerId: effect.playerId,
           cardNumber: selected.cardNumber,
           sourceCardNumber: effect.sourceCardNumber,
-          // The printed text decides publicity: most searches print "reveal
-          // up to 1 X and add it to your hand" and stay public; OP15-118
-          // Enel prints only "Look at 5 cards ... and add up to 1 card to
-          // your hand", so its search is a private look and the event must
-          // not reach the opponent's log.
           ...(searchRevealIsPublic(effect.sourceCardNumber, db)
             ? {}
             : { visibleTo: effect.playerId }),
@@ -153,7 +135,6 @@ export function resolveSearchTopFive({
     : [];
 }
 
-/** `draw-trash`. */
 export function resolveDrawTrash({
   state,
   effect,
@@ -184,11 +165,6 @@ export function resolveDrawTrash({
   return events;
 }
 
-/**
- * `bottom-deck-character`.
- *
- * Also handles `prevent-attack`.
- */
 export function resolveBottomDeckCharacter({
   state,
   effect,
@@ -254,9 +230,6 @@ export function resolveBottomDeckCharacter({
       ]
     : [
         {
-          // The character leaves the board, so the opponent needs a step
-          // saying which one went where; without it the removal reads as
-          // silent (no opponent notice modal appears for the resolution).
           type: "card-moved",
           playerId: ownerId,
           cardInstanceId: target.instanceId,

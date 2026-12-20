@@ -1,11 +1,3 @@
-/**
- * The System-1 scorer as a seat: an `Agent` over the in-browser model.
- *
- * Renders the decision exactly as the training corpus was rendered
- * (`render.ts`), packs it the way `data.collate` does, and takes the action
- * the model gives the highest probability. Decisions with one legal action
- * never reach the model.
- */
 import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
 import type { Agent } from "@one-piece-sim/protocol";
 import type { PackedDecision, ScorerModel } from "./model.js";
@@ -18,15 +10,11 @@ export class ScorerAgent implements Agent {
   readonly #model: ScorerModel;
   readonly #render: number;
   readonly #tokenizer: Tokenizer;
-  /** The model's last value estimate for its own seat, in [-1, 1]. */
   lastValue: number | undefined;
   lastProbabilities: number[] | undefined;
 
   constructor(pack: ScorerPack | { model: ScorerModel; tokenizer: Tokenizer }) {
     const loaded = "model" in pack ? pack : loadScorer(pack);
-    // A model reads only the text it was trained on; one exported from an
-    // older render would score every decision, just wrongly. Each supported
-    // version is rendered on request, so the pack's own is the one written.
     const render = loaded.model.config.render ?? 1;
     if (!SUPPORTED_RENDER_VERSIONS.includes(render))
       throw new Error(
@@ -37,10 +25,6 @@ export class ScorerAgent implements Agent {
     this.#tokenizer = loaded.tokenizer;
   }
 
-  /**
-   * The decision as the model reads it, and the legal action behind each of
-   * its options: dominated actions (`dominance.ts`) are dropped first.
-   */
   pack(observation: GameObservation): {
     decision: PackedDecision;
     offered: LegalAction[];

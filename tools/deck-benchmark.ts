@@ -73,12 +73,8 @@ async function runCommand(arguments_: string[]): Promise<void> {
     opponents && focusDeck
       ? [focusDeck, ...opponents.filter((deck) => deck !== focusDeck)]
       : defaultBenchmarkDecks(mode, focusDeck, field);
-  // Derived, not a constant: `15` was hardcoded here for the six-deck field and
-  // silently under-reported the moment the roster grew.
   const pairs = benchmarkPairs(mode, decks, focusDeck);
   const shard = parseShard(optionalFlagString(options, "shard"));
-  // This process's share, not the field's: as one shard of a matrix run the
-  // progress line should count the games this machine actually plays.
   const totalGames = shardGroups(pairs, shard).length * seedsPerMatchup * 2;
   const jobs = resolveJobs(
     optionalFlagString(options, "jobs"),
@@ -112,11 +108,6 @@ async function runCommand(arguments_: string[]): Promise<void> {
   if (report.summary.incomplete > 0) process.exitCode = 1;
 }
 
-/**
- * Progress printer. A forked worker reports its own count up its IPC channel and
- * prints nothing, so four workers do not interleave four carriage returns on one
- * line. A top-level `--shard` run has no parent to report to, so it prints.
- */
 function shardAwareProgress(
   totalGames: number,
 ): (completed: number, total: number) => void {
@@ -134,14 +125,6 @@ function shardAwareProgress(
   };
 }
 
-/**
- * Runs the benchmark across `jobs` worker processes and reassembles one report.
- *
- * The result is identical to a single-process run, not merely equivalent: every
- * game is a pure function of its decks, seed and seat, and `mergeShardedReports`
- * restores canonical matchup order before the summary is recomputed. The one
- * observable difference is `createdAt`, which the parent stamps.
- */
 async function runSharded(
   common: Omit<Parameters<typeof runBenchmark>[0], "onProgress" | "shard">,
   pairs: readonly [BenchmarkDeckId, BenchmarkDeckId][],
@@ -150,8 +133,6 @@ async function runSharded(
   totalGames: number,
   shard: Shard | undefined,
 ): Promise<BenchmarkReport> {
-  // The worker re-parses the run's own flags, so pass them through minus the
-  // ones the parent owns: how the run is split, and where the report is written.
   const reports = await runShards<BenchmarkReport>({
     arguments: ["run", ...stripFlags(arguments_, ["jobs", "shard", "output"])],
     jobs,
@@ -217,8 +198,6 @@ async function outputReport(
   jsonWithoutOutput: boolean,
 ): Promise<void> {
   if (isShardWorker()) {
-    // Its rows go to the parent, which merges them and owns all of this run's
-    // output; anything written here would be a second report.
     reportShardResult(report);
     return;
   }

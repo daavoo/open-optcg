@@ -1,31 +1,3 @@
-/**
- * Mechanic conditions, in words.
- *
- * The DSL's conditions are data, so a condition that is *not* met can say what
- * it is waiting for rather than merely withholding whatever it gates. That is
- * the whole reason this file exists: `bareGateCondition` withholds an
- * `[Activate: Main]` offer whose gate fails, correctly -- taking it would
- * resolve nothing -- but a withheld offer is indistinguishable from an ability
- * the card does not have. A recorded game turned on exactly that gap: ST21-001
- * Monkey.D.Luffy's Leader gift is gated on `[DON!! x1]`, its holder had 7
- * rested DON!! and a Stage able to give one to the Leader, and the observation
- * said nothing about the ability at all, so the line that switched the Leader
- * gift on -- and through it a 9000-power [Rush] attacker -- was never
- * considered.
- *
- * Two questions, both answered off the condition tree:
- *
- * - {@link describeMechanicCondition} renders it. Deliberately terse and
- *   uniform: this ends up under a card in an observation next to `5000 power`,
- *   not in a rules document.
- * - {@link conditionFixedForGame} answers whether it could ever change. A gate
- *   on the Leader's own type or name is settled the moment decks are chosen, so
- *   reporting it every turn to a deck that will never satisfy it is noise, and
- *   telling a deck that *does* satisfy it costs a line for nothing.
- *
- * Unhandled kinds return `null` rather than a guess: the caller says "its
- * printed condition is not met" and the reader has the card's text.
- */
 import type { CardSelector, MechanicCondition } from "./mechanics.js";
 
 function comparison(operator: string, value: number, noun: string): string {
@@ -42,14 +14,6 @@ const ZONE_NOUNS: Record<string, string> = {
   board: "Characters",
 };
 
-/**
- * The part of a selector that reads as a noun phrase.
- *
- * Only the filters gate conditions actually use are spelled out; anything else
- * falls back to the bare category, because a half-rendered selector that drops
- * a `minGivenDon` would name a wider set of cards than the gate accepts and
- * read as a promise the engine does not keep.
- */
 function describeSelector(selector: Omit<CardSelector, "player">): string {
   const noun = selector.category === "character" ? "Characters" : "cards";
   const filters: string[] = [];
@@ -94,9 +58,6 @@ function side(player: string, possessive: string, other: string): string {
   return player === "opponent" ? other : possessive;
 }
 
-/**
- * One condition in words, or `null` when this file cannot say it exactly.
- */
 export function describeMechanicCondition(
   condition: MechanicCondition,
 ): string | null {
@@ -157,13 +118,6 @@ export function describeMechanicCondition(
   }
 }
 
-/**
- * Whether this condition's answer is settled for the whole game.
- *
- * A Leader's identity, type, attribute and colours are chosen before the first
- * turn and cannot change, so nothing a player does moves such a gate. Every
- * other kind can turn on within a game, which is what makes it worth reporting.
- */
 export function conditionFixedForGame(condition: MechanicCondition): boolean {
   switch (condition.kind) {
     case "leader-has-type":

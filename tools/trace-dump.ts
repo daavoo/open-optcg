@@ -1,34 +1,3 @@
-/**
- * Writes diagnostics JSONL for games a benchmark report already scored.
- *
- * The gap this closes: `pnpm deck:benchmark` plays thousands of games and
- * records, per game, who won and in how many turns -- and nothing about how the
- * seat played. `pnpm trace:audit` answers exactly that question ("which
- * recurring habit separates a strong pilot from a weak one") and reads v2
- * diagnostics JSONL, which only the web app and `pnpm matchup:llm` produce. So
- * the two ends of the only causal chain a policy audit has -- habit and result
- * -- could not be joined, and every claim about *how* a deck loses its worst
- * matchup rested on reading one game by hand with `pnpm trace:match`.
- *
- * A report row is enough to replay its game exactly: the benchmark is
- * seed-deterministic, and the row carries the seed, both decks and the seat
- * order. This selects rows, replays them through the benchmark's own
- * `playGame`, and writes one trace per game.
- *
- * It replays through that function rather than a loop of its own on purpose. A
- * trace of a slightly different game is worse than no trace, and the ways to
- * drift are not hypothetical: the create call, whether an agent gets a
- * simulator, the action cap. One loop, used by both, cannot drift. The tool
- * asserts the replayed winner and turn count against the row it came from, so a
- * drift that does appear is reported rather than analysed.
- *
- * Usage:
- *   pnpm trace:dump --report analysis/op16-baseline.json \
- *     --deck "(Green/Blue) Monkey.D.Luffy - Official Feature Deck" \
- *     --result lost --opponent "(Red) Monkey.D.Luffy - Starter Deck 31" \
- *     --limit 40 --out analysis/op16-losses
- *   pnpm trace:audit analysis/op16-losses/*.jsonl
- */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { rulesStamp } from "@one-piece-sim/engine-core";
@@ -64,7 +33,6 @@ if (result !== "all" && result !== "won" && result !== "lost") {
   throw new Error(`INVALID_RESULT: ${result}; use won, lost or all`);
 }
 
-/** The fields of a report row this tool reads. */
 interface ReportGame {
   seed: string;
   p1Deck: string;
@@ -126,10 +94,6 @@ for (const [index, row] of selected.entries()) {
       },
     },
   );
-  // The replay is only worth reading if it is the game the row scored. The
-  // benchmark is seed-deterministic, so a mismatch means something moved
-  // underneath the report -- the engine, an agent, a registration -- and the
-  // right response is to say so, not to analyse a different game.
   if (played.winnerDeck !== row.winnerDeck || played.turns !== row.turns) {
     drifted += 1;
     console.log(
@@ -159,8 +123,6 @@ for (const [index, row] of selected.entries()) {
         actions: checkpoints.map((checkpoint) => checkpoint.actionId),
         initialEvents,
         checkpoints,
-        // Same stamp the app and `matchup:llm` write, so a stale trace reports
-        // itself as stale instead of failing mid-replay.
         rules: rulesStamp(),
       },
       llmRecords: [],

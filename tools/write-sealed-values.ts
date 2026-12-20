@@ -1,12 +1,3 @@
-/**
- * Writes an expansion's sealed card-value table
- * (`packages/decks/src/sealed-values-<set>.ts`) from a card-value fit's
- * `card-values.json`: see `packages/decks/src/sealed-values.ts` for what a
- * value is and how it was measured.
- *
- *   pnpm exec tsx tools/write-sealed-values.ts --expansion OP18 \
- *     --values ml/checkpoints/op18b-cardstats/card-values.json --model op18b
- */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 

@@ -1,25 +1,3 @@
-/**
- * Builds the bridge's release assets and puts them on the release page.
- *
- *   pnpm bridge:release --tag bridge-v1
- *                       [--plugin macos=tools/optcgsim/plugin/bin/Release/netstandard2.1/OpenOptcgBridge.dll]
- *                       [--model model-v12] [--out dist/bridge] [--no-publish]
- *
- * The launcher is bundled into one ESM file (`launcher.mjs`) so a player needs
- * no Node, no pnpm and no checkout: the page it serves and the bridge it starts
- * are both inside it, and the model is fetched from the newest `model-*`
- * release at run time rather than carried in the bundle.
- *
- * The plugin DLL cannot be built here. It is compiled against the player's own
- * OPTCGSim and BepInEx assemblies (`OpenOptcgBridge.csproj`), none of which are
- * in this repository or redistributable, so the release takes the DLL from a
- * build the maintainer made on a machine with the sim and names the platform
- * it is for. A tag whose assets are already on GitHub is topped up rather than
- * refused, so the DLLs can be added after CI has published the launcher.
- *
- * The manifest names the `model-*` release the build was checked against, so a
- * support thread can tell which weights a `bridge-*` tag shipped beside.
- */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -55,8 +33,6 @@ if (!tag || !tag.startsWith("bridge-")) {
 const outDir = resolve(flag("out") ?? "dist/bridge");
 const publish = !args.includes("--no-publish");
 
-// The launcher, in one file. Node built-ins stay external; every workspace
-// package is inlined.
 mkdirSync(outDir, { recursive: true });
 const launcherPath = join(outDir, "launcher.mjs");
 await build({
@@ -71,8 +47,6 @@ await build({
 });
 console.log(`launcher: ${launcherPath} (${sha256(launcherPath)})`);
 
-// The plugin DLLs, by platform: `--plugin <platform>=<path>`, or the host's
-// build output when nothing is named.
 const plugins = new Map<Platform, string>();
 for (const entry of all("plugin")) {
   const [platform, path] = entry.split("=");
@@ -95,8 +69,6 @@ if (plugins.size === 0) {
   );
 }
 
-// The single-file launchers, by platform: `--binary <platform>=<path>`, or the
-// host's own build output when nothing is named.
 const binaries = new Map<Platform, string>();
 for (const entry of all("binary")) {
   const [platform, path] = entry.split("=");
@@ -116,9 +88,6 @@ if (binaries.size === 0) {
   if (existsSync(built)) binaries.set(platformOf(), built);
 }
 
-// The macOS application bundles: `--app macos=<path to .app.zip>`, or the
-// host's own `pnpm bridge:app` output. The zip is what the release carries,
-// because a `.app` is a folder.
 const apps = new Map<Platform, string>();
 for (const entry of all("app")) {
   const [platform, path] = entry.split("=");
@@ -141,7 +110,6 @@ const model = flag("model") ?? (await newestModelTag());
 const manifest = {
   tag,
   builtAt: new Date().toISOString(),
-  /** The model the build was checked with; null when nothing was published. */
   model,
   launcher: { asset: basename(launcherPath), sha256: sha256(launcherPath) },
   plugin: Object.fromEntries(
@@ -172,8 +140,6 @@ if (!publish) {
   process.exit(0);
 }
 
-// Copy the DLLs under the name the installer looks for, so the release's asset
-// names are the contract and the build path never leaks into it.
 const assets = [launcherPath, manifestPath];
 for (const [platform, path] of plugins) {
   const target = join(outDir, pluginAsset(platform));
@@ -192,7 +158,6 @@ for (const [platform, path] of apps) {
 }
 publishRelease(tag, assets, manifest);
 
-/** Creates the release, or tops up one that already exists. */
 function publishRelease(
   releaseTag: string,
   files: string[],

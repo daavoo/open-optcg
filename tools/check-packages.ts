@@ -1,17 +1,3 @@
-/**
- * Install the published packages the way a stranger would, and run their READMEs.
- *
- *   pnpm packages:check             # build, pack, install, typecheck, run
- *   pnpm packages:check --offline   # skip the model README, which downloads
- *                                   # the newest model-* release (~12 MB)
- *
- * Builds both packages and packs them with `pnpm pack`, which resolves the
- * `workspace:` ranges -- these are the tarballs the publish workflow uploads.
- * Installs them into an empty project outside the workspace, and takes the
- * first `ts` code block of each README as that project's source. A README example that does not typecheck against the
- * published declarations, or does not finish a game, fails the check -- the
- * same thing that would happen to someone copying it.
- */
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -86,9 +72,6 @@ for (const [pkg, runs] of [
   examples.push({ file, runs });
 }
 
-// The integration guide's blocks are fragments of someone else's app -- a
-// server, a client, a worker -- so they are typechecked, not run. Each is its
-// own module, the way a reader would paste it.
 const guide = await readFile(
   join(root, "packages/open-optcg/INTEGRATING.md"),
   "utf8",

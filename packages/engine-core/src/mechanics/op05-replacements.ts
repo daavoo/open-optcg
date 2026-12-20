@@ -1,26 +1,8 @@
-/**
- * The four replacements OP05 prints.
- *
- * Kept together for the reason `op13-replacements.ts` groups by the rule: the
- * four differ in what they protect and what they pay, and reading them side by
- * side is what makes the prices comparable. Two shapes are new to the registry
- * here -- a penalty paid *by the threatened card* (OP05-001) and a Life card
- * trashed (OP05-100) -- and none of the four is scoped to "by your opponent's
- * effect", so all four answer battle destruction too.
- *
- * Comments paraphrase what each entry has to do rather than quoting the card --
- * printed text is a runtime asset, not repo content (`pnpm card:text OP05-0xx`
- * prints it from the local cache).
- */
 import { type SetMechanics } from "./registry.js";
 
 export const op05ReplacementMechanics: SetMechanics = {
   replacement: [
     [
-      // OP05-001 Sabo (Leader): with a DON!! given to it, on the opponent's
-      // turn, once, a Character of 5000 or more shrinks by 1000 instead of
-      // dying. Current power -- a body that has been debuffed under 5000 is
-      // outside the clause, which is what the opponent's −N Events are for.
       "OP05-001",
       {
         opponentEffectOnly: false,
@@ -33,11 +15,7 @@ export const op05ReplacementMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-030 Donquixote Rosinante: on the opponent's turn, a rested
-      // Character is saved by trashing this one -- itself included: a rested
-      // Rosinante that would be K.O.'d may be trashed instead, which is then
-      // no K.O. (OP05-030#1, #3 in Bandai's Q&A). Its [Blocker] is printed
-      // text.
+      // May trash itself to replace its own K.O., which then does not count as a K.O. (Bandai Q&A OP05-030 Q1, Q3).
       "OP05-030",
       {
         opponentEffectOnly: false,
@@ -49,10 +27,6 @@ export const op05ReplacementMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-032 Pica: once a turn, another Character of cost 3 or more rests
-      // instead of Pica dying -- and Pica's own `[End of Your Turn]` stands it
-      // back up, so the deck's biggest Blocker is very hard to remove. "Other
-      // than [Pica]" is a name, so a second copy cannot pay for the first.
       "OP05-032",
       {
         opponentEffectOnly: false,
@@ -66,10 +40,6 @@ export const op05ReplacementMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-100 Enel: once a turn, the top card of its controller's Life is
-      // trashed instead of Enel leaving the field -- a K.O., a bounce, a bury,
-      // anything -- unless a [Monkey.D.Luffy] Character is on either board,
-      // which switches the clause off entirely. Its [Rush] is printed text.
       "OP05-100",
       {
         opponentEffectOnly: false,

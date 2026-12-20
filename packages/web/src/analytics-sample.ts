@@ -1,16 +1,3 @@
-/**
- * A finished matchup run's sample games, packaged as one download.
- *
- * Each game is the trace the board's own "Download trace" writes -- the v2
- * diagnostics JSONL -- rebuilt by replaying the game's seed and action list
- * through the same controller a loaded trace runs on. So every file in the
- * download is one the lobby's trace loader reads back, to watch or to play on.
- *
- * The files go in a zip because the loader takes one match per file and a
- * browser asked to save four files from one click blocks or prompts for all
- * but the first. The zip also carries a manifest naming the slot each file
- * fills and the slots no game filled.
- */
 import { strToU8, zipSync } from "fflate";
 import type { DeckManifest } from "@one-piece-sim/decks";
 import {
@@ -27,9 +14,7 @@ export interface SampleDownloadInput {
   opponent: string;
   samples: readonly SampleGame[];
   pilot: AnalyticsPilot;
-  /** Manifests for any deck the registry does not know, keyed by its ID. */
   customDecks: Readonly<Record<string, DeckManifest>>;
-  /** A deck's short name, for file names and the manifest. */
   name(deck: string): string;
   exportedAt: string;
 }
@@ -37,12 +22,10 @@ export interface SampleDownloadInput {
 export interface SampleDownload {
   filename: string;
   bytes: Uint8Array<ArrayBuffer>;
-  /** The traces in the zip, in slot order. */
   files: string[];
   missing: SampleSlot[];
 }
 
-/** "won going first" / "won going second": the slot in words. */
 export function slotPhrase(seat: SampleSlot["seat"]): string {
   return seat === "first" ? "won going first" : "won going second";
 }
@@ -101,19 +84,13 @@ export function buildSampleDownload(
       : `${slug(input.name(input.self))}-vs-${slug(input.name(input.opponent))}`;
   return {
     filename: `open-optcg-sample-${pair}.zip`,
-    // Copied into a fresh buffer: fflate's result is typed as possibly shared
-    // memory, which a Blob does not accept.
+    // Copy into a fresh Uint8Array<ArrayBuffer> because fflate returns Uint8Array<ArrayBufferLike>, which Blob rejects.
     bytes: new Uint8Array(zipSync(entries)),
     files,
     missing,
   };
 }
 
-/**
- * The match a sample game was, as a trace's config names it: the deck going
- * first is p1 and starts, exactly as `playAnalyticsGame` sets it up, so the
- * seed deals the same game and the action list replays it.
- */
 function sampleConfig(
   game: SampleGame,
   input: SampleDownloadInput,

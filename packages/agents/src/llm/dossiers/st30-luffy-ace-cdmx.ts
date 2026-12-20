@@ -1,10 +1,5 @@
 import type { DeckStrategyDossier } from "./types.js";
 
-/**
- * The CDMX Regional 2nd-place Luffy & Ace list, under the ST-30 starter's
- * Leader. The Leader lines are the same two clauses `st30.ts` reads, applied
- * to a {Straw Hat Crew} shell rather than the precon's 6000-power tribe.
- */
 export const st30LuffyAceCdmxDossier: DeckStrategyDossier = {
   version: 1,
   deckId: "(Red/Green) Luffy & Ace - 2nd Place CDMX Regional 2026-09-19",

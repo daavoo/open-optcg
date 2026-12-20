@@ -1,20 +1,3 @@
-/**
- * Download the published learned model into `packages/web/src/`, where
- * `pnpm web:build` inlines it.
- *
- * The model is a release asset, not a committed file: a ~12 MB pack would weigh
- * down every clone and every commit that retrains it. The newest release whose
- * tag starts with `model-` is the published one; it carries `scorer-model.json`
- * and any deck adapters over it as `scorer-adapter-<deck>.json`, and may carry
- * `deck-standings.json` (`ml/sys1/deck_standings.py`), the model's win rate
- * with each shipped deck, which orders the deck picker's Community shelf.
- *
- *   pnpm model:fetch            # the newest model-* release
- *   pnpm model:fetch model-v6   # a named one
- *
- * Reads the public GitHub API, so no account is needed; `GITHUB_TOKEN`, when
- * set (CI), only lifts the anonymous rate limit.
- */
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -58,8 +41,7 @@ const release = wanted
   ? await getJson<Release>(
       `https://api.github.com/repos/${REPO}/releases/tags/${wanted}`,
     )
-  : // Newest first, which is the order the API lists them in.
-    (
+  : (
       await getJson<Release[]>(
         `https://api.github.com/repos/${REPO}/releases?per_page=100`,
       )
@@ -94,9 +76,7 @@ for (const asset of release.assets) {
   );
 }
 
-// Standings belong to the model they were measured with, so a release without
-// them clears any left by an earlier fetch rather than ordering the shelf by
-// another model's games.
+// Clear stale deck-standings.json when a release omits it so standings match the fetched model.
 const standings = release.assets.find((a) => a.name === "deck-standings.json");
 const standingsPath = join(webRoot, "deck-standings.json");
 if (standings) {

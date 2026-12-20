@@ -18,14 +18,8 @@ import { createMulliganModule } from "../mulligan.js";
 import type { PolicyModule } from "../policy-module.js";
 
 const ST36_LEADER = "OP10-099";
-/** OP10-114 X.Drake: the Main ability that rests an opposing Character. */
 const DRAKE = "OP10-114";
-/**
- * ST36-005 Kid: turns a Life card face-up to feed the Leader, and turns one
- * back face-down to move an attack.
- */
 const KID_ORIENTATION = "ST36-005";
-/** The name both halves of the redirect read: the Leader prints it too. */
 const KID_NAME = 'Eustass"Captain"Kid';
 
 type EffectAction = Extract<LegalAction, { type: "resolve-effect" }>;
@@ -77,8 +71,7 @@ function chooseEffect(
   const nonSkip = nonSkipEffects(effects);
   const kind = effects[0]?.effectKind;
 
-  // Every `choose` in the mechanic DSL reports `mechanic-choice`, so the
-  // redirect is told from Kid's other clause by the battle it is answering.
+  // Mechanic DSL choose steps all report effectKind "mechanic-choice"; redirect is distinguished by activeBattle.
   const redirect = chooseRedirect(observation, effects);
   if (redirect) return redirect;
 
@@ -228,30 +221,17 @@ function chooseTrigger(
   );
 }
 
-/** A card the redirect could name, scored by `redirectTargetValue`. */
 interface RedirectTarget {
   instanceId: string;
   currentPower: number;
   isLeader: boolean;
 }
 
-/**
- * What an attack landing on one of your own cards rather than another is worth,
- * on a scale of bodies kept.
- *
- * A card the attack cannot beat leads it: the attack is simply spent. Below
- * that, a Life card is cheaper than a Character -- it comes back to hand as
- * damage, and this Leader's `[End of Your Turn]` turns the stack face-up again
- * -- but it is not free, because the face-up Life card is what Kid's own
- * `[Activate: Main]` reads for DON!! and what this very redirect spends. Last
- * is a body that dies, and the Leader when the hit would take the game.
- */
 function redirectTargetValue(
   target: RedirectTarget,
   battle: NonNullable<GameObservation["activeBattle"]>,
   observation: GameObservation,
 ): number {
-  // The attacker wins ties, so surviving needs strictly more power.
   if (target.currentPower > battle.attackPower) return 6;
   if (target.isLeader) {
     return observation.self.lifeCount <= battle.lifeCost ? -1 : 3;
@@ -259,15 +239,6 @@ function redirectTargetValue(
   return 1;
 }
 
-/**
- * The cards the clause could name, read off the observation.
- *
- * Off the observation rather than off the legal actions, because when the
- * pay/skip question is asked the only actions on the table are "apply" and
- * "skip". The printed gate -- a [Eustass"Captain"Kid] with 5000 base power or
- * more -- is applied here so the estimate is made of the same cards the engine
- * will go on to offer.
- */
 function redirectCandidates(observation: GameObservation): RedirectTarget[] {
   const leader = observation.self.leader;
   return [
@@ -290,19 +261,6 @@ function redirectCandidates(observation: GameObservation): RedirectTarget[] {
   ];
 }
 
-/**
- * ST36-005's `[On Your Opponent's Attack]`: whether to move the attack, which
- * Life card pays, and where it lands.
- *
- * All three arrive as `resolve-effect` with `sourceCardNumber` ST36-005 during
- * a battle, and they are one judgement rather than three: the pay/skip question
- * is asked two decisions before any target is offered, so it has to estimate
- * what the redirect is for. Left to the "take the first non-skip option"
- * fallback below, the seat turns a Life card face-down on every attack and
- * points the result at whatever the engine offered first -- and with two copies
- * of Kid on the board, each of them moves the attack once, the second putting
- * it back on the card the first moved it off.
- */
 function chooseRedirect(
   observation: GameObservation,
   effects: EffectAction[],
@@ -314,12 +272,9 @@ function chooseRedirect(
   );
   if (offers.length === 0) return undefined;
 
-  // Step 1: move it at all?
   const confirm = offers.find((action) => action.option.kind === "confirm");
   const skip = offers.find((action) => action.option.kind === "skip");
   if (confirm && skip) {
-    // An attack that already fails needs no answer, and moving it onto the
-    // Leader would hand it a target it can beat.
     const connects =
       battle.attackPower >= battle.targetPower + battle.counterPower;
     const candidates = redirectCandidates(observation);
@@ -347,9 +302,6 @@ function chooseRedirect(
   const cards = offers.filter((action) => action.option.kind === "card");
   if (cards.length === 0) return undefined;
 
-  // Step 2: which Life card pays. The top one, which is the card the Leader's
-  // `[End of Your Turn]` and Kid's `[Activate: Main]` turn face-up again; the
-  // bottom of the stack is refreshed by neither.
   const life = cards.filter(
     (action) => action.option.kind === "card" && action.option.zone === "life",
   );
@@ -361,7 +313,6 @@ function chooseRedirect(
     );
   }
 
-  // Step 3: where it lands, on the scale step 1 decided with.
   const target = [...cards].sort((left, right) => {
     const score = (action: EffectAction) =>
       action.option.kind === "card"
@@ -449,7 +400,6 @@ function chooseAttack(
   return decision(attacks[0]!, "Use the remaining viable ST36 attack.");
 }
 
-/** The opening hand: search, filtering, or the Kid/Bonney curve. */
 export function createSt36MulliganModule(): PolicyModule {
   return createMulliganModule({
     id: "st36-mulligan",
@@ -490,12 +440,6 @@ export function createSt36RulesPolicy(): RulesPolicy {
     const faceUpLife = observation.self.life.filter(
       (card) => card.faceUp,
     ).length;
-    // Which Life card the cost turns is a choice inside the activation now --
-    // ST36-005 moved onto the mechanic DSL with the rest of the activation
-    // register -- so the offer no longer carries a `position`. The clause
-    // reaches the top and the bottom card and offers them in that order, and
-    // the top is the one this rule wants: it is the card the redirect's own
-    // cost turns back face-down.
     const kidOrientation = actions.find(
       (action) =>
         action.type === "activate-main" &&

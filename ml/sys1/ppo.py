@@ -41,7 +41,7 @@ from .matchups import Pairings, matchup_matrix
 from .model import MixedPrecision
 from .policy import Policy
 
-# The length of `bridge/privileged.ts`'s vector (`PRIVILEGED_FEATURES` there).
+# Must match PRIVILEGED_FEATURES length in bridge/privileged.ts
 PRIVILEGED_FEATURES = 68
 
 
@@ -89,7 +89,6 @@ def feedback_losses(model, batch, card_text, beta: float, coef: float):
     weight = batch["weight"]
     total = mx.maximum(weight.sum(), 1.0)
     loss = coef * (per_flag * weight).sum() / total
-    # How many preferred moves the policy now ranks above the flagged one.
     agree = ((good > bad) * has_good * weight).sum() / mx.maximum((has_good * weight).sum(), 1.0)
     return loss, (loss, agree)
 
@@ -154,8 +153,7 @@ def make_accumulating_step(model, optimizer, loss_fn, precision: MixedPrecision)
     """
     grad_fn = nn.value_and_grad(model, loss_fn)
 
-    # value_and_grad swaps parameters into the model while it traces, so the
-    # model's state is an output as well as an input.
+    # outputs=[model.state] is required because nn.value_and_grad swaps parameters into model during tracing
     @partial(mx.compile, inputs=[model.state], outputs=[model.state])
     def gradient(batch, card_text):
         (loss, stats), grads = grad_fn(model, batch, card_text)
@@ -194,7 +192,7 @@ def noise_stats(sq_sum: float, weight: float, count: int, mean_sq: float) -> tup
 
 
 def set_learning_rate(optimizer, lr: float) -> None:
-    # A MultiOptimizer's last member is the one holding the shared `--lr`.
+    # MultiOptimizer assumes the shared --lr optimizer is last in optimizer.optimizers
     target = optimizer.optimizers[-1] if hasattr(optimizer, "optimizers") else optimizer
     target.learning_rate = lr
 
@@ -220,11 +218,8 @@ class Pool:
         self.seed = seed
         self.rng = rng
         self.self_play = self_play
-        # None leaves the pairing to the bridge: two distinct decks, uniformly.
         self.pairings = pairings
         self.generation = [0] * concurrent
-        # slot -> (learner seat, snapshot index or None for the rules agent,
-        # the game's importance weight towards uniform distinct pairings)
         self.seating: dict[int, tuple[str, int | None, float]] = {}
         self.steps: dict[int, list[dict]] = {}
         self.started = 0
@@ -234,9 +229,6 @@ class Pool:
 
     @staticmethod
     def _no_results() -> dict:
-        # `uniform_*` sum the rules-agent games' importance weights (`w`, `ww`
-        # its square, `won` over the wins): the win rate over uniform distinct
-        # pairings, whatever the sampler drew.
         return {
             "won": 0, "lost": 0, "truncated": 0, "failed": 0, "self_won": 0, "self_lost": 0, "games": 0,
             "uniform_w": 0.0, "uniform_ww": 0.0, "uniform_won": 0.0,
@@ -285,8 +277,6 @@ class Pool:
                 self.finished += 1
                 ended.append(slot)
                 if "failed" in result:
-                    # The engine threw (see env.FAILED): the game has no
-                    # result to learn from, so its decisions are dropped.
                     self.results["failed"] += 1
                     continue
                 if not steps:
@@ -304,7 +294,6 @@ class Pool:
                         self.results["uniform_won"] += weight * (reward > 0)
                 steps[-1]["reward"] = reward
                 finished.append(steps)
-            # A replacement can end before its first real decision; settle it too.
             pending = self._launch(ended, snapshots)
         return finished
 
@@ -381,8 +370,6 @@ def collector_main(args: dict, queue, ready, stop) -> None:
         [Policy(init, card_features=args["card_features"], privileged=privileged)] if args["self_play"] > 0 else []
     )
     if privileged:
-        # The workers inherit it: each decision then carries the critic's
-        # whole-state features beside its tokens.
         os.environ["SYS1_PRIVILEGED"] = "1"
     env = VectorEnv(args["workers"])
     rng = np.random.default_rng(args["seed"])
@@ -429,7 +416,6 @@ def collector_main(args: dict, queue, ready, stop) -> None:
                     records.append(record)
             results = pool.take_results()
             recorded += len(batch)
-            # Every game started is recorded once it ends or is still in the pool.
             results["started"], results["recorded"], results["in_flight"] = (
                 pool.started, pool.finished, pool.in_flight()
             )
@@ -481,8 +467,6 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=12, help="Node processes for rollouts")
     parser.add_argument("--eval-workers", type=int, default=6)
     parser.add_argument("--epochs", type=int, default=1)
-    # Large minibatches and a small step: each update then covers most of the
-    # batch before the KL guard stops it, rather than a few small minibatches.
     parser.add_argument("--budget", type=int, default=65536, help="padded tokens per minibatch")
     parser.add_argument("--lr", type=float, default=5e-6)
     parser.add_argument(
@@ -565,19 +549,12 @@ def main() -> None:
     )
     args = parser.parse_args()
     deck_filter = DeckFilter.from_files(None, args.exclude_decks)
-    # With the collector and the evaluation games beside it, an uncapped cache
-    # pushes the trainer into swap on a 48 GB machine.
     mx.set_cache_limit(int(args.cache_gb * (1 << 30)))
 
     privileged = PRIVILEGED_FEATURES if args.privileged else 0
     policy = Policy(Path(args.init), card_features=args.card_features, privileged=privileged)
     model = policy.model
     optimizer = optim.AdamW(learning_rate=args.lr, weight_decay=0.0)
-    # Tables that start at zero on a checkpoint gaining them barely move at
-    # PPO's learning rate in a run, so each gets its own and the rest of the
-    # model keeps `--lr`: the structured card features (`--feature-lr`), and
-    # the critic (`--critic-lr`), which only the value loss reaches -- a
-    # larger step there moves the value estimate, never the policy.
     own: list[tuple[float, tuple[str, ...]]] = []
     if args.feature_lr and policy.feature_vocab is not None:
         own.append((args.feature_lr, ("feature_embed", "number_mlp")))
@@ -617,9 +594,7 @@ def main() -> None:
     history: list[dict] = []
 
     def publish(version: int) -> None:
-        # The collector loads whenever it sees a new version, including while
-        # the next one is being written, so each version has its own file,
-        # complete before the version number that names it is replaced.
+        # Write weights-{version} before atomically replacing version; collector reads concurrently so a shared filename would race
         model.save_weights(str(out / f"weights-{version}.safetensors"))
         (out / "version.tmp").write_text(str(version))
         os.replace(out / "version.tmp", out / "version")
@@ -652,13 +627,9 @@ def main() -> None:
     collector.start()
 
     eval_env = VectorEnv(args.eval_workers)
-    # The starting point is the first best: a run that never beats it hands
-    # on what it started from, not its last iterate.
     best_policy = Policy(Path(args.init), card_features=args.card_features, privileged=privileged)
     best_iteration = 0
     start = play_vs_rules(policy, eval_env, args.eval_games, seed="eval-0", deck_filter=deck_filter)["win_rate"]
-    # The stop rule reads the rollouts: per iteration, the rules-agent games'
-    # summed importance weights, their squares, and the weighted wins.
     rollouts: list[tuple[float, float, float]] = []
 
     def save(directory: Path) -> None:
@@ -685,8 +656,7 @@ def main() -> None:
                         raise SystemExit(f"the rollout collector died (exit code {collector.exitcode})")
             t1 = time.perf_counter()
 
-            # Advantages use every decision's value, stale or not: the later
-            # decisions of a trajectory are what carry its result back.
+            # Run GAE over all records before staleness filtering so later decisions propagate terminal rewards back
             adv, returns = gae(records, args.lam)
             behind = (iteration - 1) - np.array([r["version"] for r in records])
             keep = np.flatnonzero(behind <= args.max_staleness)
@@ -719,8 +689,6 @@ def main() -> None:
                 for group, rows in token_budget_batches(corpus, indices, args.budget, rng):
                     batch = collate(corpus, group, rows, extras)
                     if args.id_dropout > 0:
-                        # Each decision under the mask it was played with;
-                        # padding rows take the first row's.
                         masks = [keeps[trained[i]["version"]] for i in group]
                         masks += [masks[0]] * (batch["chosen"].shape[0] - len(masks))
                         batch["card_keep"] = mx.array(np.stack(masks))
@@ -729,10 +697,6 @@ def main() -> None:
                     values = np.array([s.item() for s in stats])
                     stats_sum += values
                     n_steps += 1
-                    # The KL against the rollout policy is measured on
-                    # minibatches the step has not yet trained on, so it runs
-                    # ahead of the true drift; a short running mean keeps one
-                    # noisy batch from ending the update.
                     recent = (recent + [values[3]])[-8:]
                     if len(recent) >= 4 and np.mean(recent) > args.target_kl:
                         stopped = True
@@ -742,10 +706,6 @@ def main() -> None:
             if accumulating is not None:
                 gradient, apply = accumulating
                 for epoch in range(args.epochs):
-                    # One step per `--accumulate` decisions: minibatch
-                    # gradients are summed, each weighted by its decisions,
-                    # and the mean is stepped. The KL guard reads each step's
-                    # minibatches, measured before the step moves the policy.
                     pending, weight, sq_sum, count, kl = None, 0.0, 0.0, 0, []
                     batches = list(token_budget_batches(corpus, indices, args.budget, rng))
                     for position, (group, rows) in enumerate(batches):
@@ -771,15 +731,11 @@ def main() -> None:
                         if weight < args.accumulate and not last:
                             continue
                         if last and weight < args.accumulate / 2 and optimizer_steps > 0:
-                            # A short remainder would be a noisy step; it waits
-                            # for the next epoch's shuffle instead.
                             break
                         mean = tree_map(lambda g: g / weight, pending)
                         mean_sq = policy_sq_norm(mean).item()
                         estimate = noise_stats(sq_sum, weight, count, mean_sq)
                         if estimate and epoch == 0:
-                            # Later epochs revisit decisions the policy has
-                            # already stepped on, so only the first is read.
                             noise.append(estimate)
                         if np.mean(kl) > args.target_kl:
                             stopped = True
@@ -792,10 +748,6 @@ def main() -> None:
                         break
             feedback_stats = None
             if feedback:
-                # Every flag, every update: a few hundred of them against
-                # ~25,000 rollout decisions, so each is revisited rather than
-                # sampled. The agreement is read before each step, so it is
-                # the policy's standing on the flags as the update found it.
                 sums, count = np.zeros(2), 0
                 for group, rows in token_budget_batches(
                     feedback["corpus"], feedback["indices"], args.budget, rng
@@ -845,7 +797,6 @@ def main() -> None:
                 ),
                 **(
                     {
-                        # Ratio of means: each step's estimate alone is noisy.
                         "noise_trace": float(np.mean([n[0] for n in noise])),
                         "noise_g2": float(np.mean([n[1] for n in noise])),
                         "noise_scale": float(np.mean([n[0] for n in noise]) / np.mean([n[1] for n in noise]))
@@ -867,13 +818,7 @@ def main() -> None:
                 trend = rollout_gain(rollouts, args.plateau_window)
                 if trend:
                     entry["rollout_gain"], entry["rollout_gain_se"] = trend
-                    # One-sided 95%: stop only once even the optimistic end of
-                    # the gain is below `min_gain`.
                     plateau = trend[0] + 1.645 * trend[1] < args.min_gain
-                # The candidate and the best play the same fresh games: seeds
-                # no earlier evaluation used, so no checkpoint is promoted on
-                # the luck of a draw it has already been measured on, and a
-                # game the decks decide cancels between the two.
                 seed = f"eval-{iteration}"
                 evaluation = play_vs_rules(policy, eval_env, args.eval_games, seed=seed, deck_filter=deck_filter)
                 reference = play_vs_rules(best_policy, eval_env, args.eval_games, seed=seed, deck_filter=deck_filter)
@@ -882,16 +827,8 @@ def main() -> None:
                 entry["eval_ci95"] = evaluation["ci95"]
                 entry["best_eval_win_rate"] = reference["win_rate"]
                 entry["paired_gain"], entry["paired_gain_se"] = gain, gain_se
-                # The rollouts sample and the evaluation plays greedily; the
-                # gap is logged so a drift between them is visible.
                 recent = rollout_rate(rollouts[-args.eval_every :])
                 entry["sample_gap"] = evaluation["win_rate"] - recent[0]
-                # A checkpoint that beats the best on the same games replaces
-                # it, unless it clearly loses to it head to head: that is a
-                # policy gaining on the rules agents by exploiting them. Head
-                # to head is a veto, not a bar to clear, because 25 iterations
-                # of real progress win only a few points more than half their
-                # games against the checkpoint before.
                 entry["promoted"] = False
                 if gain > 0:
                     duel = head_to_head(
@@ -906,9 +843,6 @@ def main() -> None:
             print(json.dumps(entry), flush=True)
             (out / "config.json").write_text(json.dumps({**config, "init": args.init, "ppo": history}))
             if "eval_win_rate" in entry:
-                # Every evaluated checkpoint is kept, promoted or not: for
-                # `sys1.ladder`, and so two runs can be compared at the same
-                # iteration whatever either did.
                 save(out / f"iter-{iteration:04d}")
                 if entry["promoted"]:
                     best_iteration = iteration
@@ -923,7 +857,7 @@ def main() -> None:
                     break
     finally:
         stop.set()
-        # Unblock a collector waiting to put its last batch.
+        # Drain queue while collector is alive so a full queue.put does not deadlock shutdown before stop is checked
         while collector.is_alive():
             try:
                 queue.get(timeout=1)

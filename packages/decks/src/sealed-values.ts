@@ -1,19 +1,3 @@
-/**
- * The sealed auto-builder that reads measured card values: keep the pool's
- * forty highest-valued copies.
- *
- * A value is win-rate points per copy against the average card in a sealed
- * deck, as the learned model plays the set: the coefficient of a ridge
- * logistic regression of the winner on the two decks' card counts, over
- * model-against-itself games between random, GRAPE-built and mixed 40-card
- * decks from freshly opened pools. Random decks are what make it a value and
- * not a taste: whether a card is in one is close to chance, so its
- * coefficient is not borrowed from the builder that kept it. The fit is
- * additive, so the forty best copies are also the forty that maximise it.
- *
- * The values belong to one model on one set and are refit when either
- * changes. An expansion without a table is built by GRAPE, as before.
- */
 import {
   autoBuildSealedDeckGrape,
   playablePoolCards,
@@ -24,7 +8,6 @@ import {
 } from "./sealed.js";
 import { OP18_CARD_VALUES } from "./sealed-values-op18.js";
 
-/** Expansion -> card number -> win-rate points per copy. */
 export const SEALED_CARD_VALUES: Readonly<
   Record<string, Readonly<Record<string, number>>>
 > = {
@@ -35,12 +18,6 @@ export function hasSealedCardValues(expansion: string): boolean {
   return expansion in SEALED_CARD_VALUES;
 }
 
-/**
- * Every playable copy in the pool, best first by measured value, ties to the
- * lower card number. A card the table does not list counts as average, which
- * is what a value of 0 means. `score` is the negated value, lower being
- * better as in the other rankings.
- */
 export function rankSealedPoolCandidatesValue(
   pool: SealedPool,
 ): RankedSealedCandidate[] {
@@ -56,8 +33,6 @@ export function rankSealedPoolCandidatesValue(
   );
 }
 
-/** The deck the app builds for a pool: by value where the set has a table,
-    by GRAPE where it does not. */
 export function autoBuildSealedDeckBest(pool: SealedPool): SealedDeck {
   if (!hasSealedCardValues(pool.expansion))
     return autoBuildSealedDeckGrape(pool);

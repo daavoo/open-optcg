@@ -1,22 +1,3 @@
-/**
- * Captures the exact requests an LLM seat would send at real decisions, so a
- * transport can be measured against the prompt it actually serves.
- *
- * A latency comparison is only worth reading if both transports are asked the
- * same question, and the question has to be a real one: the system prompt is a
- * whole dossier and deck list, and the user message is a whole board. Hand
- * writing either would measure a prompt shape the agent never sends.
- *
- * So this replays a recorded match the way `trace:shadow` does and, at each
- * decision of `--seat`, lets `LlmAgent` build its request and captures it
- * instead of sending it. No API call is made; the recording client throws a
- * sentinel once it has the request, which also stops the agent's correction
- * round from asking a second question about an answer that never came.
- *
- * Usage:
- *   pnpm llm:fixture --file=open-optcg-trace.jsonl --seat=p2 --count=3
- *   pnpm llm:fixture --file=open-optcg-trace.jsonl --seat=p2 --from-turn=14
- */
 import { readFileSync, writeFileSync } from "node:fs";
 import { GameService } from "@one-piece-sim/engine-core";
 import { resolveMatchDecks } from "@one-piece-sim/decks";
@@ -32,15 +13,7 @@ const file = flagString(flags, "file", "");
 const seat = flagString(flags, "seat", "p2") as PlayerId;
 const count = Number(flagString(flags, "count", "3"));
 const out = flagString(flags, "out", "llm-prompt-fixture.json");
-/** Skip the opening turns: they are small boards with few legal actions. */
 const minOptions = Number(flagString(flags, "min-options", "8"));
-/**
- * Skip everything before this turn, for looking at a position by name.
- *
- * A prompt bug is usually reported as "turn 14", and without this the only
- * knobs were `--count` and `--min-options`: reaching a late decision meant
- * capturing every earlier one that happened to be as wide.
- */
 const fromTurn = Number(flagString(flags, "from-turn", "0"));
 
 const CAPTURED = "PROMPT_FIXTURE_CAPTURED";

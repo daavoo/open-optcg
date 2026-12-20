@@ -1,12 +1,3 @@
-/**
- * OP05 battle-window clauses: `[Counter]` Events, `[When Attacking]`,
- * `[On Your Opponent's Attack]` and `[On Block]`.
- *
- * Split by timing window like every other whole-set import; see
- * `mechanics/README.md`. Comments paraphrase what each program has to do rather
- * than quoting the card -- printed text is a runtime asset, not repo content
- * (`pnpm card:text OP05-0xx` prints it from the local cache).
- */
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { donMinus, payFromHand, trashForBattlePower } from "./shared.js";
@@ -30,12 +21,6 @@ import {
 } from "./op05-shared.js";
 import { lookAndAdd } from "./shared.js";
 
-/**
- * OP05-099 Amazon's dilemma for the attacker: trash the top of their Life, or
- * take −2000 on one of their cards. The *opponent* picks the branch, and a
- * player with no Life left has no first branch to pick -- the debuff simply
- * lands, which is what "if they do not" means when they cannot.
- */
 const amazonDilemma: MechanicEffect = {
   kind: "if",
   condition: {
@@ -77,9 +62,6 @@ const amazonDilemma: MechanicEffect = {
 export const op05BattleMechanics: SetMechanics = {
   counterEvent: [
     [
-      // OP05-018 Emporio Energy Hormone (3): +3000, then a small Revolutionary
-      // Army body out of hand -- on the opponent's turn, so it arrives as a
-      // Blocker or a body for the next attack.
       "OP05-018",
       {
         cost: 3,
@@ -90,10 +72,7 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-037 Because the Side of Justice Will Be Whichever Side Wins!! (0):
-      // a hand card for +3000. The trash may be declined, and then nothing
-      // gains power, so the power is inside the paid program, not on the entry.
-      // `trashFromHand` keeps the offer to a hand that can pay.
+      // Keep power boost inside the paid branch so declining the hand trash grants no power.
       "OP05-037",
       {
         cost: 0,
@@ -103,9 +82,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-038 Charlestone (2): +4000, then a hand card may buy three DON!!
-      // back active -- on the opponent's turn, which is what makes it a Counter
-      // the Green deck can afford after blocking.
       "OP05-038",
       {
         cost: 2,
@@ -124,7 +100,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-039 Stick-Stickem Meteora (2): +4000, then a rested cost-3 K.O.
       "OP05-039",
       {
         cost: 2,
@@ -133,7 +108,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-095 Dragon Claw (2): +4000, and at fifteen trash a cost-4 K.O.
       "OP05-095",
       {
         cost: 2,
@@ -154,9 +128,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-114 El Thor (1): +2000, and +2000 more once the opponent is down
-      // to two Life. The second half is the same battle scalar again, so it is
-      // a `battle-power` in the program and the forecast resolves the gate.
       "OP05-114",
       {
         cost: 1,
@@ -179,9 +150,6 @@ export const op05BattleMechanics: SetMechanics = {
   ],
   whenAttacking: [
     [
-      // OP05-005 Karasu: at 7000 or more, −1000 across the table, Leader
-      // included -- the same clause its `[On Play]` prints behind a different
-      // gate.
       "OP05-005",
       {
         effect: {
@@ -192,7 +160,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-014 Pell: with a DON!! on it, −2000 on one Character.
       "OP05-014",
       {
         effect: {
@@ -203,9 +170,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-016 Morley: at 7000 or more, no Blockers this battle. Battle-scoped,
-      // so it lives on the attack rather than on the cards -- see
-      // `disable-blockers`.
       "OP05-016",
       {
         effect: {
@@ -216,7 +180,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-017 Lindbergh: at 7000 or more, a K.O. at 3000 current power.
       "OP05-017",
       {
         effect: {
@@ -227,7 +190,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-023 Vergo: with a DON!! on it, a rested cost-3 K.O.
       "OP05-023",
       {
         effect: {
@@ -238,9 +200,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-026 Sarquiss: with a DON!! on it, once a turn, another Character of
-      // cost 3 or more rests so that this one stands back up mid-attack. Nested:
-      // no body to rest, no stand.
       "OP05-026",
       {
         oncePerTurn: true,
@@ -278,9 +237,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-031 Buffalo: once a turn, with two or more rested Characters, one
-      // rested 1-cost stands up. Cost exactly 1: `minCost` and `maxCost`
-      // together are how the pool writes an exact figure.
       "OP05-031",
       {
         oncePerTurn: true,
@@ -317,11 +273,8 @@ export const op05BattleMechanics: SetMechanics = {
         },
       },
     ],
-    // OP05-041 Sakazuki (Leader): −1 cost on one Character each attack, which
-    // is what puts Blue's cost-based bounces and buries one step further.
     ["OP05-041", { effect: costDebuff(1, "op05-sakazuki-debuff") }],
     [
-      // OP05-048 Bastille: with a DON!! on it, a cost-2 bury on either side.
       "OP05-048",
       {
         effect: {
@@ -332,7 +285,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-049 Haccha: with a DON!! on it, a cost-3 bounce on either side.
       "OP05-049",
       {
         effect: {
@@ -343,9 +295,7 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-061 Uso-Hachi: with a DON!! on it and eight on the field, a cost-4
-      // rest. One `all-of` rather than two `if`s, so the offer gate reads the
-      // whole condition.
+      // Keep as single all-of inside one if (not nested ifs) so the offer gate evaluates both conditions.
       "OP05-061",
       {
         effect: {
@@ -359,8 +309,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-067 Zoro-Juurou: at three Life or less, an active DON!! from the
-      // DON!! deck on every attack.
       "OP05-067",
       {
         effect: {
@@ -371,8 +319,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-069 Trafalgar Law: behind on DON!!, a five-deep dig for a Heart
-      // Pirates card.
       "OP05-069",
       {
         effect: {
@@ -384,7 +330,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-071 Bepo: behind on DON!!, −2000 on one Character.
       "OP05-071",
       {
         effect: {
@@ -395,20 +340,12 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-080 Elizabello II: once a turn, twenty trash cards shuffled back
-      // into the deck buy [Double Attack] and +10000 for the battle. The
-      // keyword is granted for the turn, which is the same battle: a Character
-      // attacks once. Which twenty is the player's, so it is a `choose`; the
-      // shuffle afterwards is what keeps the order they went back in from
-      // mattering.
       "OP05-080",
       {
         oncePerTurn: true,
         program: {
           effect: {
-            // The outer gate keeps the "you may" off a trash that cannot pay:
-            // an `optional` is offered whatever its inner `choose` can find,
-            // and taking it would spend the `[Once Per Turn]` on nothing.
+            // Outer gate keeps optional from firing when trash has <20 cards, which would waste Once Per Turn on nothing.
             kind: "if",
             condition: {
               kind: "zone-count",
@@ -450,12 +387,7 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-087 Hakuba: with a DON!! on it, one of the controller's other
-      // Characters dies for −5 cost on an opposing one -- the Black deck's own
-      // bodies are the fuel. Nested: nothing to K.O., no debuff. The K.O. is
-      // the cost, so a Character that cannot be K.O.'d, or that a replacement
-      // keeps on the field, pays nothing and buys nothing (Bandai's OP05-087#1
-      // and #2): the debuff waits for the chosen card to reach the trash.
+      // Bandai OP05-087 rulings 1 & 2: K.O. is cost, so debuff applies only if chosen card reaches trash (not prevented or replaced).
       "OP05-087",
       {
         effect: {
@@ -499,8 +431,6 @@ export const op05BattleMechanics: SetMechanics = {
   ],
   onOpponentAttack: [
     [
-      // OP05-029 Donquixote Doflamingo: once a turn, a DON!! rested for a cost-6
-      // rest on the attacker's side -- Green's answer to a second attacker.
       "OP05-029",
       {
         oncePerTurn: true,
@@ -520,9 +450,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-075 Mr.1(Daz.Bonez): once a turn, `DON!! −1` for a Baroque Works
-      // body of cost 3 or less out of hand, mid-attack -- a Blocker arriving
-      // exactly when it is needed.
       "OP05-075",
       {
         oncePerTurn: true,
@@ -539,8 +466,6 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-099 Amazon: rests itself to put the attacker to a choice -- their
-      // top Life card, or −2000 on one of their cards.
       "OP05-099",
       {
         oncePerTurn: false,
@@ -562,8 +487,6 @@ export const op05BattleMechanics: SetMechanics = {
   ],
   onBlock: [
     [
-      // OP05-036 Monet: a cost-4 rest when it blocks, which stops the second
-      // attack the block just absorbed the first of.
       "OP05-036",
       {
         oncePerTurn: false,
@@ -571,10 +494,7 @@ export const op05BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-047 Basil Hawkins: with three or fewer in hand when it blocks, a
-      // card and +1000 for the battle. The hand gate covers both halves --
-      // at four or more neither happens (Bandai's OP05-047#1) -- and is read
-      // once, on the block, not again in the Counter Step (OP05-047#2).
+      // Bandai OP05-047 rulings 1 & 2: <=3 hand gate covers both draw and +1000, evaluated once on block (not re-checked in Counter Step).
       "OP05-047",
       {
         oncePerTurn: false,

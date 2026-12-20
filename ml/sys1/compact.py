@@ -38,109 +38,51 @@ import os
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
-# Must match packages/agents/src/scorer/compact.ts. Each experiment is an independent, explicitly
-# selected suffix of version 8; no feature is enabled in the app by default.
+# Feature flags, COMPACT_VERSION, and zone counts must stay in sync with packages/agents/src/scorer/compact.ts.
 FEATURES = frozenset(filter(None, os.environ.get("SYS1_COMPACT_FEATURES", "").split(",")))
 COMPACT_VERSION = 9
 V6_ZONES = 28
 ZONES = V6_ZONES + (2 if "life-order" in FEATURES else 0)
-# Version 2 appends zones after every version-1 token (packages/agents/src/scorer/compact.ts), so
-# a model trained on the first 16 reads a version-2 decision with the rest
-# dropped: `CompactPolicy` does that for an older checkpoint.
 V1_ZONES = 16
-# Version 3 appends four more: my-played, my-activated, my-attacker and
-# my-don-returned, what the seat did so far this turn.
 V2_ZONES = 24
-# Where a version-2 start's zone table gets a version-3 zone's first row: the
-# opponent-side zone counting the same kind of thing (op-played,
-# op-activated, op-attacker), and none for my-don-returned (`load_widened`).
 V3_ZONE_INIT = (13, 21, 18, None)
-# my-unseen and op-unseen: each is summed into one token before the blocks
-# rather than read as a token a card -- ~30 tokens a decision that would
-# otherwise more than double what a forward pass costs.
 POOLED_ZONES = (16, 17)
 
-# What a player cannot see but can infer, from the bridge's privileged vector
-# (bridge/privileged.ts: [turn, my turn, me x 33, op x 33]; a side's first 21
-# are its hand, Life and top-5-of-deck summaries, 7 numbers each): the
-# opponent's hand and Life, and my own Life and deck top. An auxiliary head
-# predicts them (`compact_ppo --aux-hidden`); nothing that plays reads it.
+# Wire layout from bridge/privileged.ts: op hand/Life (35..48) and my Life/top5 (9..22); aux head only, never read in play.
 HIDDEN_INDICES = (*range(35, 49), *range(9, 23))
 AUX_DIM = len(HIDDEN_INDICES)
 TYPES = 11
-# Version 8 adds "face-down" (a card picked by position); an older checkpoint
-# reads it as "other" (`known_options`).
 KINDS = 13
 V7_KINDS = 12
 KIND_MODE, KIND_OTHER, KIND_FACE_DOWN = 7, 11, 12
-CARD_INDEX = 2  # [row, zone]
-# Version 5 appends one flag per keyword a card's own text can switch on
-# (`conditionalKeywords`) and a hand card's Counter change after every
-# version-4 card number: an older checkpoint reads a version-5 decision with
-# them dropped (`CompactPolicy`), and starts a version-5 run with zero weight
-# on them (`load_widened`).
+CARD_INDEX = 2
 V4_CARD_NUMBERS = 20
 V5_CARD_NUMBERS = V4_CARD_NUMBERS + 6 + 1
-# Version 6 appends one flag, 1 on the face-up Life token whose number is the
-# top card of that side's Life (the next one damage takes). It marks a token
-# version 5 already wrote, so dropping it is the version-5 decision, tokens
-# and order included.
 V6_CARD_NUMBERS = V5_CARD_NUMBERS + 1
-# Version 8 appends every token's printed cost, power and Counter and its
-# category (leader, character, event, stage), and fills a board Character's
-# attack lock, negation and cost change (columns 5-7) whether or not it is
-# summoning sick (column 4); earlier versions left them 0 on any that was not,
-# and `known_cards` clears them again for an older checkpoint.
-# It also appends the turns left on a board card's rest lock and refresh lock.
 V8_CARD_NUMBERS = V6_CARD_NUMBERS + 3 + 4 + 2
-# Version 9 appends a flag for whether the card's printed rules include an `[On K.O.]` clause.
 CARD_ON_KO_COLUMN = V8_CARD_NUMBERS
 V9_CARD_NUMBERS = CARD_ON_KO_COLUMN + 1
 BOARD_ZONES = (2, 5)
 BOARD_FIELD_COLUMNS = (5, 6, 7)
 SICK_COLUMN = 4
 CARD_NUMBERS = V9_CARD_NUMBERS + ("life-order" in FEATURES)
-# Version 5 also fills a Stage's rested and dormant flags (card number columns
-# 3 and 9, where `inPlay` puts them), which every earlier version left 0: an
-# older checkpoint has them cleared again (`known_cards`), so it reads a Stage
-# as it was trained to. A run widened from one sees them.
 STAGE_ZONES = (3, 6)
 STAGE_COLUMNS = (3, 9)
-OPTION_INDEX = 5  # [type, kind, ptr1, ptr2, row]
-# Version 4 appends what an optional costs, by amount (DON!! returned, hand
-# cards trashed, DON!! rested), and one flag per payoff kind it buys
-# (protocol `PAYOFF_KINDS`), after every version-3 option number: an older
-# checkpoint reads a version-4 decision with them dropped (`CompactPolicy`),
-# and starts a version-4 run with zero weight on them (`load_widened`).
+OPTION_INDEX = 5
 V3_OPTION_NUMBERS = 28
 PAYOFF_KINDS = 16
 V4_OPTION_NUMBERS = V3_OPTION_NUMBERS + 3 + PAYOFF_KINDS
-# Version 8 appends a mode's action as eight signed hash bits and points a
-# per-card mode at its card; `known_options` takes the pointer away again, and
-# names a face-down pick "other" with no numbers, for an older checkpoint.
 V8_OPTION_NUMBERS = V4_OPTION_NUMBERS + 8
-# Version 9 appends +1 / -1 for `resolve-trigger` activate vs skip.
 OPTION_TRIGGER_COLUMN = V8_OPTION_NUMBERS
 V9_OPTION_NUMBERS = OPTION_TRIGGER_COLUMN + 1
 OPTION_NUMBERS = V9_OPTION_NUMBERS
-# An option number that is a card row (a searched card's), not a quantity.
 OPTION_ROW_COLUMN = 22
-# Version 5 appends the time limit (timed, called, turns left after the call,
-# turns until it is called) and, per side, DON!! held through the next
-# Refresh, extra turns owed and On Play negated.
 V6_GLOBAL_NUMBERS = 45
-# Version 9 appends 1 / max(1, deckCount) for self and opponent.
 V9_GLOBAL_NUMBERS = V6_GLOBAL_NUMBERS + 2
 GLOBAL_NUMBERS = V9_GLOBAL_NUMBERS + 2 * sum(name in FEATURES for name in ("next-don", "replacements"))
 V4_GLOBAL_NUMBERS = 35
-# Version 3 appends each Leader's base power and whether its once-per-turn
-# reaction is spent after every version-2 global number, so an older
-# checkpoint reads a version-3 decision with them dropped (`CompactPolicy`),
-# and starts a version-3 run with zero weight on them (`load_widened`).
 V2_GLOBAL_NUMBERS = 31
 
-# Steps of 8: a padded token costs as much as a real one, and most decisions
-# hold ~24 cards and ~8 options. More shapes only means more compiled traces.
 CARD_BUCKETS = tuple(range(8, 129, 8))
 OPTION_BUCKETS = tuple(range(8, 129, 8))
 
@@ -159,16 +101,16 @@ class CompactCorpus:
     distribution when the corpus was distilled, `chosen` the move to learn
     otherwise."""
 
-    glob: np.ndarray  # (n, GLOBAL_NUMBERS) float16
-    card_idx: np.ndarray  # (C, 2) int16
-    card_num: np.ndarray  # (C, CARD_NUMBERS) float16
-    option_idx: np.ndarray  # (O, 6) int16: type, kind, ptr1, ptr2, row, searched row
-    option_num: np.ndarray  # (O, OPTION_NUMBERS) float16
+    glob: np.ndarray
+    card_idx: np.ndarray
+    card_num: np.ndarray
+    option_idx: np.ndarray
+    option_num: np.ndarray
     card_start: np.ndarray
     option_start: np.ndarray
-    probs: np.ndarray  # (O,) float32
-    outcome: np.ndarray  # (n,) float32
-    game: np.ndarray  # (n,) int64
+    probs: np.ndarray
+    outcome: np.ndarray
+    game: np.ndarray
 
     def __len__(self) -> int:
         return len(self.glob)
@@ -322,8 +264,7 @@ def collate(
         s_rows = np.where(option_idx[..., 5] < 0, unk, option_idx[..., 5])
         all_rows = np.concatenate([c_rows.ravel(), o_rows.ravel(), s_rows.ravel()])
         uniq, inv = np.unique(all_rows, return_inverse=True)
-        # Bucket U to a multiple of 64 so compiled training sees a small set of
-        # unique-card batch shapes instead of recompiling every micro-batch.
+        # Bucket U to a multiple of 64 so MLX compiled training avoids recompiling on every micro-batch shape.
         U_real = len(uniq)
         U_pad = ((U_real + 63) // 64) * 64
         uniq_padded = np.full(U_pad, unk, dtype=np.int32)
@@ -436,23 +377,9 @@ class CompactScorer(nn.Module):
         super().__init__()
         self.compute = compute
         self.text_encoder = text_encoder
-        # The "who is winning" head reads the global token through a stopped
-        # gradient when set, so its loss cannot shape the shared blocks.
-        # Distillation sets it: every decision of a game shares one outcome,
-        # so a value loss that reaches the blocks teaches them to recognise
-        # the training games rather than to read a position.
         object.__setattr__(self, "detach_value", False)
-        # `card_vectors` (cards + 1, D): a frozen pretrained text model's
-        # vector per card (`card_vectors.py`), the last row the unknown card.
-        # A card's embedding is then a trained projection of it, with no
-        # per-card table; export bakes the projection into one.
         object.__setattr__(self, "card_vectors", None if card_vectors is None else mx.array(card_vectors))
         self.card_vec_proj = Linear(card_vectors.shape[1], d) if card_vectors is not None else None
-        # When `text_encoder` is present, card identity comes solely from the
-        # text encoder (no learned per-card ID table to memorise). Rollouts and
-        # evaluation read from `_card_cache`, refreshed once per iteration;
-        # training micro-batches run `text_encoder` live on deduplicated unique
-        # cards for exact policy gradients.
         self.card = None if text_encoder is not None or card_vectors is not None else nn.Embedding(cards + 1, d)
         object.__setattr__(self, "_card_cache", None)
         object.__setattr__(self, "card_facts", None)
@@ -765,7 +692,6 @@ def load_widened(model: "CompactScorer", path: Path, strict: bool = True) -> Non
             weights[key] = mx.concatenate([have, mx.zeros((have.shape[0], want[1] - have.shape[1]), dtype=have.dtype)], axis=1)
     kinds, want_kinds = weights["kind.weight"], model.kind.weight.shape[0]
     if kinds.shape[0] < want_kinds:
-        # A face-down pick was "other" to the older model: start it there.
         weights["kind.weight"] = mx.concatenate([kinds, mx.repeat(kinds[KIND_OTHER : KIND_OTHER + 1], want_kinds - kinds.shape[0], axis=0)])
     table = weights["zone.weight"]
     rows = model.zone.weight.shape[0]
@@ -774,8 +700,6 @@ def load_widened(model: "CompactScorer", path: Path, strict: bool = True) -> Non
         extra.extend(mx.zeros_like(table[0]) for _ in range(rows - table.shape[0] - len(extra)))
         weights["zone.weight"] = mx.concatenate([table, mx.stack(extra)], axis=0)
     if model.card is None:
-        # When moving from a per-card ID table checkpoint into a text-encoder
-        # or card-vector run, drop the memorised `card.weight` table.
         weights.pop("card.weight", None)
     model.load_weights(list(weights.items()), strict=strict)
 
@@ -789,7 +713,7 @@ def known_zones(decisions: list[dict], zones: int) -> list[dict]:
     for d in decisions:
         cards = card_rows(d)
         options = np.asarray(d["compact"]["options"], dtype=np.float32).copy()
-        # Before version 2 "no searched card" was row 0, not -1.
+        # V1 checkpoints encode "no searched card" as row 0, not -1.
         if zones <= V1_ZONES:
             searched = options[:, OPTION_INDEX + OPTION_ROW_COLUMN]
             searched[searched < 0] = 0
@@ -822,9 +746,6 @@ def legacy_card_table(checkpoint: Path, config: dict) -> np.ndarray | None:
     max_len = int(meta.get("max_len") or (ids.shape[1] if ids is not None else 64))
     if ids is None:
         ids, _ = encode_card_table(DATA / "cards.json", max_len=max_len)
-    # v37-v41 kept the encoder's vectors as a matrix beside the weights: the
-    # module was built from a fixed seed and never trained. A checkpoint that
-    # trained the encoder instead carries its weights.
     matrix = checkpoint / "card_text.npy"
     if matrix.exists():
         vectors = np.load(matrix).astype(np.float32)
@@ -851,8 +772,6 @@ class CompactPolicy:
         self.card_nums = cards_of(config)
         text_encoder = None
         self.card_ids: mx.array | None = None
-        # A checkpoint from before the end-to-end encoder is read as the table
-        # it played: its learned rows plus its projection of the text.
         baked = legacy_card_table(checkpoint, config) if config.get("text_encoder") else None
         if config.get("text_encoder") and baked is None:
             from .card_text_encoder import CardTextEncoder, encode_card_table
@@ -860,8 +779,6 @@ class CompactPolicy:
             meta = config["text_encoder"]
             ids_path = checkpoint / "card_text_ids.npy"
             ids = np.load(ids_path).astype(np.int32) if ids_path.exists() else None
-            # An older checkpoint records no `max_len`; its token ids are the
-            # authority on the length the encoder was built for.
             max_len = int(meta.get("max_len") or (ids.shape[1] if ids is not None else 64))
             text_encoder = CardTextEncoder(
                 vocab=meta["vocab"],
@@ -892,8 +809,6 @@ class CompactPolicy:
             add_lora(self.model, config["lora"]["rank"], config["lora"]["alpha"])
         weights = dict(mx.load(str(checkpoint / "weights.safetensors")))
         if baked is not None:
-            # The training-only heads have no counterpart here, and the table
-            # is the sum computed above rather than the rows in the file.
             for name in [k for k in weights if k.split(".")[0] in ("card_proj", "card_aux", "text_encoder")]:
                 weights.pop(name)
             weights["card.weight"] = mx.array(baked)
@@ -1012,8 +927,7 @@ def distill_loss(model, batch, value_coef: float, card_facts_coef: float = 0.0):
 
 
 def train(args) -> None:
-    # Every batch shape leaves buffers in MLX's cache; uncapped it grew past
-    # 40 GB over a v2 distillation and the machine swapped.
+    # Cap MLX's buffer cache at 8 GiB so varying batch shapes do not exhaust memory and swap over long runs.
     mx.set_cache_limit(8 << 30)
     shards = sorted(Path(args.data).glob("shard-*.npz"))
     corpus = CompactCorpus.load(shards)
@@ -1026,8 +940,6 @@ def train(args) -> None:
 
     cards = len(json.loads((DATA / "cards.json").read_text()))
     compute = getattr(mx, args.compute)
-    # A fixed seed makes the student's initial weights, and so a run and its
-    # resumption, reproducible.
     mx.random.seed(0)
     text_encoder = None
     text_meta = None
@@ -1086,15 +998,11 @@ def train(args) -> None:
     if args.card_init:
         if model.card is None:
             raise SystemExit("--card-init is incompatible with --text-encoder")
-        # A compact checkpoint's own card table: what it learned of every card.
         source = dict(mx.load(str(Path(args.card_init) / "weights.safetensors")))["card.weight"]
         target = model.card.weight.shape
         if source.shape[0] != target[0] or source.shape[1] > target[1]:
             raise SystemExit(f"--card-init's card table is {source.shape}, this model's {target}")
         if source.shape[1] < target[1]:
-            # A wider student keeps the narrower table in its leading columns
-            # and starts the rest at its own initialisation, scaled down so
-            # the copied columns dominate each card's first vector.
             rest = model.card.weight[:, source.shape[1] :] * 0.1
             source = mx.concatenate([source.astype(rest.dtype), rest], axis=1)
         model.card.weight = source
@@ -1117,8 +1025,7 @@ def train(args) -> None:
         [args.warmup],
     )
     optimizer = optim.AdamW(learning_rate=schedule, weight_decay=0.01)
-    # A resumed run loads its optimizer state before the step is compiled:
-    # the compiled step captures `optimizer.state` as it is defined.
+    # Load resumed optimizer state before compiling the step, because compilation captures optimizer.state at definition time.
     resume_dir = Path(args.out) / "resume"
     start, order, cursor, resumed = 1, None, 0, None
     if (resume_dir / "state.json").exists():
@@ -1175,11 +1082,6 @@ def train(args) -> None:
             cfg["card_vectors"] = vectors_meta
         (out / "config.json").write_text(json.dumps(cfg))
 
-    # Everything a stopped run needs to continue as if it had not stopped:
-    # the weights, the optimizer's moments and step (which also places the
-    # learning-rate schedule), the shuffled order and the position in it, and
-    # the generator that draws the next order. Written every
-    # `--resume-every` steps and when the process is asked to stop.
     def save_resume(i: int, order: np.ndarray, cursor: int) -> None:
         resume_dir.mkdir(parents=True, exist_ok=True)
         model.save_weights(str(resume_dir / "weights.safetensors"))

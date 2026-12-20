@@ -1,33 +1,3 @@
-/**
- * Asks, of one recorded decision: would any other legal action have won?
- *
- * Every other instrument in this repository is correlational. `pnpm trace:audit`
- * says a seat attacks 0.35 times a turn in the games it loses and 0.62 in the
- * ones it wins, and cannot say which way the arrow points -- a deck that is
- * losing has fewer bodies to attack with, so the habit is as plausibly a symptom
- * as a cause. `pnpm deck:ab` is causal but only about a whole rule over
- * thousands of games; it cannot say which decision the rule got wrong.
- *
- * This is the missing middle. The engine is deterministic and both seats are
- * rules agents, so a rollout needs no sampling: apply the alternative, finish
- * the game once, and the winner is the answer. A decision where no alternative
- * wins was not the mistake, whatever it looked like; a decision where several
- * do is where a rule is worth writing.
- *
- * What it does not claim: that a winning alternative is a rule. The opponent is
- * a fixed policy, so an alternative can win by walking into a line this
- * particular opponent misplays. Read the winning actions for a *pattern* across
- * several games -- that is what makes it a hypothesis worth measuring with
- * `deck:ab` -- rather than shipping the single action it names.
- *
- * Usage:
- *   pnpm trace:regret --p1 "(Green/Blue) Monkey.D.Luffy - Official Feature Deck" \
- *     --p2 "(Red) Monkey.D.Luffy - Starter Deck 31" \
- *     --seed "rules-benchmark-...-0" --turn 8
- *   pnpm trace:regret --report analysis/op16-baseline.json \
- *     --deck "(Green/Blue) Monkey.D.Luffy - Official Feature Deck" --result lost \
- *     --games 3 --last-turns 2
- */
 import { readFileSync } from "node:fs";
 import { GameService } from "@one-piece-sim/engine-core";
 import { resolveDeck } from "@one-piece-sim/decks";
@@ -49,11 +19,9 @@ interface Target {
   p1Deck: string;
   p2Deck: string;
   seed: string;
-  /** The seat to examine; defaults to the one that lost. */
   seat?: PlayerId;
 }
 
-/** The games to examine, from a report or from explicit flags. */
 function targets(): Target[] {
   const reportPath = optionalFlagString(flags, "report");
   if (!reportPath) {
@@ -125,7 +93,6 @@ function agentsFor(
   };
 }
 
-/** Replays `prefix` by action id, which needs no agents at all. */
 function replay(
   target: Target,
   prefix: readonly string[],
@@ -142,7 +109,6 @@ function replay(
   return { service: game.service, observation };
 }
 
-/** Plays the game as recorded, keeping the action list and each decision's seat. */
 async function record(target: Target): Promise<{
   actions: string[];
   seats: PlayerId[];
@@ -176,7 +142,6 @@ async function record(target: Target): Promise<{
   return { actions, seats, turns, winner };
 }
 
-/** Finishes the game from `observation`, and says who won. */
 async function rollout(
   target: Target,
   service: GameService,
@@ -185,8 +150,7 @@ async function rollout(
   const finished = await playOut({
     service,
     observation,
-    // Fresh agents: a rules agent carries per-decision state, and reusing the
-    // ones that played the recorded line would carry it into the branch.
+    // Create fresh agents per rollout because rules agents retain per-decision state across calls.
     agents: agentsFor(target),
     maxActions,
   });
@@ -234,9 +198,6 @@ for (const target of targets()) {
     const chosenLabel =
       at.observation.legalActions.find((action) => action.actionId === chosen)
         ?.summary ?? chosen;
-    // "Regret" only means anything when the game was actually lost: in a game
-    // the seat won, alternatives that also win are the ordinary case and
-    // labelling them regret would read as a fault in a winning line.
     const lostIt = recorded.winner !== seatDeck;
     const verdict =
       wins.length === 0

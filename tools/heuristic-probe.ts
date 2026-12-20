@@ -1,50 +1,3 @@
-/**
- * Measures one candidate rule at the decision it changes, not at the win rate.
- *
- * The instrument this replaces is `pnpm deck:ab`, which plays every game twice
- * and reports the focus deck's win rate. That answers "what does shipping this
- * do to the field" and answers it honestly -- but it is the wrong shape for the
- * question a reported misplay actually asks, for two reasons.
- *
- * **The signal is diluted by every game the rule never touches.** The engine is
- * seed-deterministic, so a game where the rule never fires replays identically
- * in both arms: same actions, same winner. Those games cannot carry information
- * about the rule, yet they sit in the denominator of the reported delta. A rule
- * that fires in 7% of games and is badly wrong when it does reads as a rounding
- * error field-wide. `block-cheaper-defence` measured -0.6pt over 4680 games and
- * **-8.2pt over the 328 it actually changed**; the second number is the one
- * that says what the rule is worth.
- *
- * **A whole-game delta cannot attribute.** A rule that fires six times in a
- * game is scored on the sum of all six, so a good decision and a bad one cancel
- * and the report cannot tell a rule that is wrong from one that is right and
- * badly gated.
- *
- * So this forks at the **first** decision where the rule disagrees with the
- * agent that lacks it. Up to that point both branches are the same game, which
- * is what makes them a matched pair; after it, *both* branches are played by
- * the control agent, so the only difference in the whole comparison is that one
- * decision. Each game contributes one clean sample, and the aggregate is a
- * per-decision win rate rather than a per-game one.
- *
- * It also prints the denominator a win rate never shows: how many decisions of
- * that kind arose, and how many of those the rule actually spoke at. A rule can
- * be silent because it is wrong, because its gate never opens, or because the
- * engine offers the action in a shape it does not match, and those need
- * different fixes. See `docs/measuring-heuristics.md`.
- *
- * What it does not answer: whether the rule is right against a *human*. Both
- * branches are played out by the same fixed policies, so a decision that only
- * pays against an opponent who punishes it correctly is scored by an opponent
- * who may not. That is a property of every instrument here, and it is why a
- * reported misplay should also be pinned as a
- * policy test asserting the action -- the test records the human judgement, and
- * this records what the field does with it.
- *
- * Usage:
- *   pnpm heuristic:probe --deck <ID> --module <module-id> --seeds 30
- *   pnpm heuristic:probe --deck <ID> --module <id> --opponents A,B --seeds 100
- */
 import { GameService } from "@one-piece-sim/engine-core";
 import {
   isDeckVariantPair,
@@ -99,7 +52,6 @@ function parse(argv: string[]): Options {
   };
 }
 
-/** Two agents for one seat: the deck's policy with and without the candidate. */
 function seatAgents(
   deck: string,
   module: string,
@@ -126,9 +78,7 @@ function attach(
 }
 
 interface Fork {
-  /** Actions applied before the disagreement, replayed to rebuild the position. */
   prefix: string[];
-  /** What each arm wanted at the decision they disagreed on. */
   controlAction: string;
   treatmentAction: string;
   turn: number;
@@ -136,24 +86,13 @@ interface Fork {
 }
 
 interface Probe {
-  /** Decisions the focus seat faced with something to decide. */
   decisions: number;
-  /** ...of those, ones of the same phase+type as the first disagreement. */
   sameKind: number;
-  /** Decisions where the candidate chose differently from the control. */
   disagreements: number;
   fork: Fork | undefined;
   controlWinner: PlayerId | null;
 }
 
-/**
- * Plays one game with the control agent, asking the candidate at every decision.
- *
- * Both agents see the identical observation, and the policy is deterministic, so
- * a difference in their answers is caused by the candidate module and nothing
- * else. Only the *first* difference is kept: it is the only one whose position
- * both arms reached the same way.
- */
 async function probeGame(
   options: Options,
   opponent: string,
@@ -188,8 +127,6 @@ async function probeGame(
     const agent = agents[seat];
     attach(service, agent, observation);
     const action = await agent.chooseAction(observation);
-    // Only the focus seat's decisions are the candidate's to speak at, and a
-    // decision offering one action is the engine's, not the policy's.
     if (seat === focusSeat && observation.legalActions.length > 1) {
       probe.decisions += 1;
       attach(service, focus.treatment, observation);
@@ -221,15 +158,6 @@ async function probeGame(
   return probe;
 }
 
-/**
- * Replays the prefix, takes the candidate's action, then finishes the game with
- * the control agent in both seats' policies.
- *
- * The rest of the game is played by the *control* agent on purpose. Letting the
- * candidate keep deciding would measure the rule over the remainder of the game
- * and put us back where `deck:ab` already is; this way the branches differ by
- * exactly one action.
- */
 async function playFork(
   options: Options,
   opponent: string,
@@ -280,7 +208,6 @@ async function playFork(
   return observation.phase === "finished" ? observation.winner : null;
 }
 
-/** Exact two-sided binomial on the discordant forks -- no normal approximation. */
 function exactP(lower: number, total: number): number {
   if (total === 0) return 1;
   let cumulative = 0;

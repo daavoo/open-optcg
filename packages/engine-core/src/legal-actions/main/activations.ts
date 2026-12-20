@@ -1,17 +1,3 @@
-/**
- * `[Activate: Main]` and `[Main]` abilities on the board, the Stage and the
- * Leader.
- *
- * One function, and it is generic: any source with a program in the mechanic
- * table, gated on its `requires` and on the program's own top-level condition.
- * Adding a card here means adding it to `mechanics/<set>.ts` and nothing else.
- *
- * It had a second half until this file's last card-number branch went -- a run
- * of hand-written offers, one per card, that `actions/activate-main.ts` matched
- * with a branch each. The pair is what the mechanic DSL replaced, and the last
- * sixteen cards on it moved together with the `[Main]` Event register that was
- * its sibling.
- */
 import { getActivateMainProgram } from "../../card-mechanics.js";
 import { activateMainAvailable } from "../../ability-availability.js";
 import { costOfProgram, donAddedByProgram } from "../action-costs.js";
@@ -38,10 +24,6 @@ export function mechanicActivationOffers(
 ): LegalAction[] {
   const player = state.players[playerId];
   const actions: LegalAction[] = [];
-  // Board Characters -- and the Stage -- with an `[Activate: Main]` program in
-  // the mechanic table. OP09-099 Fullalead is the first Stage in the pool to
-  // print one; a Stage is otherwise an ordinary activation source, and its
-  // `rested` flag is the same field a Character's is.
   for (const source of [
     ...player.board,
     ...(player.stage ? [player.stage] : []),
@@ -92,16 +74,6 @@ export function mechanicActivationOffers(
       ),
     });
   }
-  // A Leader with an `[Activate: Main]` program in the mechanic table.
-  //
-  // The board loop above never reaches a Leader -- it is in no zone -- so this
-  // block repeats it for the one source that has none, sharing the board loop's
-  // reading of `requires` and the same `mechanic-main:` optionId prefix;
-  // `leaderInstanceId` is what makes one prefix cover both a board Character and
-  // a Leader. Whatever a Leader activation needs past `requires` belongs in
-  // `requires`, not in a hardcoded branch of its own: OP12-061 Donquixote
-  // Rosinante had one, and so was offered twice a turn under two different
-  // once-per-turn keys, the generic copy missing the gate the branch carried.
   {
     const leaderActivation = getActivateMainProgram(player.leaderCardNumber);
     if (leaderActivation) {
@@ -162,10 +134,6 @@ export function mechanicActivationOffers(
       }
     }
   }
-  // OP15-058 Enel Leader: active from the controller's own second turn
-  // (`state.turn >= 3`). Both "add up to" and "give up to" clauses allow 0, so
-  // an empty board still offers the activation whenever the DON!! deck is
-  // non-empty; resting field DON!! only matters when there is a body to give to.
   const enelBoardless = player.board.length === 0;
   if (
     player.leaderCardNumber === "OP15-058" &&
@@ -200,10 +168,6 @@ export function mechanicActivationOffers(
         sourceInstanceId: leaderInstanceId(playerId),
         targetInstanceId: target.instanceId,
         ramps: { active: 1, rested: 4 },
-        // The gift itself, so a policy prices it off the action instead of
-        // re-deriving "4" from the summary or from `ramps` -- which counts what
-        // the DON!! deck adds and is a different number from what is handed
-        // over. See `LegalAction.donGift` on the `activate-main` variant.
         donGift: { count: 4, from: "rested" },
         summary: `Add DON!! from the DON!! deck and give up to 4 rested DON!! to ${actionCardLabel(state, playerId, target.instanceId, true, db)} (${attackTiming}; given DON!! returns at your next Refresh)`,
       });

@@ -1,12 +1,3 @@
-/**
- * The launcher: a local page that installs the bridge and plays the sim.
- *
- * It is one small HTTP server on 127.0.0.1. The page (`ui.ts`) is served from
- * it, the buttons call its API, and "Play" starts the bridge in-process on the
- * port the plugin expects and then starts the sim through BepInEx's own script.
- * Keeping the bridge in the same process means the model it resolved and the
- * port it bound are what the page shows, and stopping the launcher stops both.
- */
 import { existsSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { ensureBridge, type Bridge } from "../bridge.js";
@@ -34,25 +25,17 @@ import {
 } from "./platform.js";
 import { launcherPage } from "./ui.js";
 
-/** The launcher's page; the bridge takes the port above it. */
 export const LAUNCHER_PORT = 7787;
 
 export interface LauncherOptions {
-  /** The sim folder; defaults to the recorded one, then a search. */
   simDir?: string;
-  /** The launcher page's port. */
   port?: number;
-  /** The bridge's port, which the plugin is configured with. */
   bridgePort?: number;
   platform?: Platform;
   github?: ReleaseClient;
-  /** Where the install record lives; defaults to the app-support folder. */
   statePath?: string;
-  /** How the sim is started; injectable so a test does not open one. */
   launchSim?: (simDir: string, platform: Platform) => void;
-  /** Where downloaded models live; defaults to the app-support folder. */
   cacheDir?: string;
-  /** Called for every line the page's log shows. */
   log?: (line: string) => void;
 }
 
@@ -81,11 +64,8 @@ export async function startLauncher(
 
   let simDir = resolveSimDir(options.simDir, platform, options.statePath);
   let bridge: Bridge | undefined;
-  // False when the bridge on the port was started by something else -- a
-  // leftover from a terminal, say -- and this launcher is only borrowing it.
   let bridgeOwned = true;
 
-  /** The bridge to play through, adopting one already on the port. */
   async function bridgeForPlay(): Promise<Bridge> {
     if (bridge) return bridge;
     const ensured = await ensureBridge({ port: bridgePort, cacheDir, log });
@@ -101,15 +81,12 @@ export async function startLauncher(
       source: releaseSourceOf(github),
       offline: false,
     });
-    // One release listing per run (the client caches it), so polling the
-    // status does not spend the anonymous rate limit.
     const latestBridge = await latestBridgeTag(github);
     return {
       simDir,
       platform,
       installed: recorded !== undefined,
       bridge: recorded?.bridge ?? null,
-      /** The newest `bridge-*` release, so the page can offer an update. */
       latestBridge,
       updateAvailable:
         recorded !== undefined &&
@@ -117,7 +94,6 @@ export async function startLauncher(
         recorded.bridge !== latestBridge,
       bridgeRunning: bridge !== undefined,
       bridgeUrl: bridge?.info.url ?? null,
-      /** False when the bridge was already running and this launcher borrows it. */
       bridgeOwned,
       model: bridge
         ? { release: bridge.info.release, model: bridge.info.model }
@@ -199,8 +175,6 @@ export async function startLauncher(
         const wanted = text(body.simDir) || simDir;
         if (!wanted) throw new Error("no sim folder to install into");
         simDir = wanted;
-        // A macOS `.app` carries its plugin, so a download installs with no
-        // release and no network.
         const bundled = bundledPluginPath();
         const result: InstallResult = await installSim({
           simDir: wanted,
@@ -236,8 +210,6 @@ export async function startLauncher(
         return { stopped: true };
       }
       if (path === "/api/quit") {
-        // The page is the only window a `.app` has, so it needs a way out:
-        // closing the bridge and the server leaves nothing to quit from.
         await bridge?.close();
         bridge = undefined;
         log("quitting");
@@ -251,8 +223,6 @@ export async function startLauncher(
   await new Promise<void>((resolve) =>
     server.listen(port, "127.0.0.1", resolve),
   );
-  // `port: 0` asks the OS for one, which is what a test does; the URL has to
-  // carry the port that was actually bound, not the one that was asked for.
   const address = server.address();
   const bound =
     typeof address === "object" && address !== null ? address.port : port;
@@ -302,7 +272,6 @@ function parse(chunks: Buffer[]): Record<string, unknown> {
   }
 }
 
-/** A JSON body's field as text; anything that is not a string is empty. */
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }

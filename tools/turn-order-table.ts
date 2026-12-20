@@ -1,20 +1,3 @@
-/**
- * The per-Leader turn-order record behind `turnOrderChoice`.
- *
- *   pnpm turn-order:table <report.json>          # a `pnpm deck:benchmark` report
- *   pnpm turn-order:table <leader-seat.json>     # a `sys1.leader_seat` report
- *
- * Rewrites `packages/agents/src/rules/turn-order-table.ts`. Both reports carry
- * what the split needs: the starting seat is drawn from the seed and both seat
- * orders of a pairing play the same seed, so every deck starts exactly once per
- * pairing per repetition -- a Leader's first and second games are the same
- * field and the same pilot, and the only thing that moves between them is the
- * seat. The first is the rules agents, the second the learned model; the table's
- * header says which one it came from.
- *
- * `--check` writes nothing and fails when the table on disk is not what the
- * report would write, so a stale table is visible without rewriting it.
- */
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { format, resolveConfig } from "prettier";
 import { requireSupportedDeck } from "@one-piece-sim/decks";
@@ -60,7 +43,6 @@ interface LeaderSeatReport {
 }
 
 interface Source {
-  /** What the header calls the pilot and the run. */
   label: string;
   measured: string;
   games: number;

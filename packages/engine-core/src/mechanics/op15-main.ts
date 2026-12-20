@@ -1,4 +1,3 @@
-/** OP15 `[Activate: Main]` programs and `[Main]` Events. */
 import {
   SOURCE_BINDING,
   type MechanicCondition,
@@ -8,11 +7,6 @@ import { type SetMechanics } from "./registry.js";
 import { embarrassingLock, impactDialKo } from "./op15-shared.js";
 import { haveNamed, lookAndAdd, trashForBattlePower } from "./shared.js";
 
-/**
- * OP15-021 "Just Watch Me, Ace!!!": "[printed text omitted -- pnpm card:text OP15-021]"
- *
- * One printed clause on two timings, so one program registered twice.
- */
 const aceDebuff: MechanicProgram = {
   effect: {
     kind: "choose",
@@ -29,17 +23,7 @@ const aceDebuff: MechanicProgram = {
   },
 };
 
-/**
- * The price OP15-003 Alvida, OP15-017 Morgan and OP15-023 Arlong print:
- * moving one of the opponent's rested DON!! onto one of the opponent's
- * Characters. It needs both an opposing Character and an opposing rested
- * DON!!, and Bandai rules the ability unusable without either (OP15-003 Q4).
- *
- * The outermost condition, so `bareGateCondition` withholds the offer rather
- * than letting the payoff run with the price unpaid. That is also why the
- * printed "you may" is not an `optional` around the body: activating is the
- * yes, and an `optional` under the gate would ask a second time.
- */
+// Must stay outermost for bareGateCondition (OP15-003 Q4); do not wrap body in optional or alreadyOptedIn breaks.
 const OPPONENT_CAN_PAY_DON_PRICE: MechanicCondition = {
   kind: "all-of",
   conditions: [
@@ -57,16 +41,6 @@ const OPPONENT_CAN_PAY_DON_PRICE: MechanicCondition = {
 export const op15MainMechanics: SetMechanics = {
   activateMain: [
     [
-      // OP15-032 Brook: `pnpm card:text OP15-032`.
-      //
-      // Migrated off the hand-written activation register. The {Straw Hat Crew}
-      // Leader gate is outermost, so a Leader outside the type is not offered a
-      // Character to trash for nothing; the register checked the same thing
-      // before building its per-target actions.
-      //
-      // "A base cost of 8 or less", so `maxBaseCost` -- the register read the
-      // printed cost off the card database too. `rested: true` is the printed
-      // "set ... as active": there is nothing to set active otherwise.
       "OP15-032",
       {
         oncePerTurn: false,
@@ -79,14 +53,7 @@ export const op15MainMechanics: SetMechanics = {
               type: "Straw Hat Crew",
             },
             then: {
-              // No `optional` around the body, though the text reads "you
-              // may": the gate has to be the program's outermost node for
-              // `bareGateCondition` to withhold the offer, and
-              // `alreadyOptedIn` unwraps only an `optional` that *is* the whole
-              // program. Wrapping the body would ask "apply?" the instant the
-              // player clicks the activation -- a question with no new
-              // information behind it, and one the branch this replaces never
-              // asked. Clicking the activation is the yes.
+              // Do not wrap in optional: alreadyOptedIn only unwraps root-level optional, and bareGateCondition needs this if at root.
               kind: "sequence",
               effects: [
                 {
@@ -119,13 +86,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-008 Krieg: "[printed text omitted -- pnpm card:text OP15-008]"
-      //
-      // "That Character" is the one its own `[On Play]` pushed DON!! onto, which
-      // is why that clause notes it -- `remembered` is the selector that reads
-      // the note back. The debuff is board-wide and scales with the DON!! on the
-      // marked Character alone, which `perGivenDonOf` expresses: three DON!!
-      // there is −3000 across their whole board.
       "OP15-008",
       {
         oncePerTurn: true,
@@ -166,14 +126,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-010 Nezumi: "[printed text omitted -- pnpm card:text OP15-010]"
-      //
-      // "Its owner's" is the owner of the rested DON!!, which may be either
-      // player (OP15-010 Q1): your own spent DON!! onto your own board, where
-      // it still adds power, or one of the opponent's onto theirs, which is
-      // what the East Blue cards that read given DON!! on opposing Characters
-      // want. `eitherOwner` is that choice; the gate withholds the activation
-      // when neither cost area holds a rested DON!! to move.
       "OP15-010",
       {
         oncePerTurn: true,
@@ -208,10 +160,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-001 Krieg (Leader): "[printed text omitted -- pnpm card:text OP15-001]"
-      //
-      // The payoff half of the Leader whose static aura shrinks the same board;
-      // both halves read the DON!! the deck has pushed across.
       "OP15-001",
       {
         oncePerTurn: true,
@@ -234,12 +182,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-093 The Risky Brothers: "[printed text omitted -- pnpm card:text OP15-093]"
-      //
-      // The Character trashes itself first, so it is one of the 15. Both grants
-      // land on the same chosen Luffy: [Rush: Character] lets it attack a
-      // Character the turn it landed, and the attribute is what the Black
-      // {Land of Wano} shell's <Slash> clauses read.
       "OP15-093",
       {
         oncePerTurn: false,
@@ -301,12 +243,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-002 Lucy (Leader): "[printed text omitted -- pnpm card:text OP15-002]"
-      //
-      // The reward for the Dressrosa Event shell actually spending its Events,
-      // which is also what its battle clause below trashes them for. Its
-      // `[When Attacking]`/`[On Your Opponent's Attack]` half is in
-      // `op15-battle.ts`.
       "OP15-002",
       {
         oncePerTurn: true,
@@ -324,21 +260,9 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-039 Rebecca (Leader): "[printed text omitted -- pnpm card:text OP15-039]"
-      //
-      // A Leader that develops instead of attacking -- the printed "cannot
-      // attack" is enforced in `canAttack`, which reads it off the text. Resting
-      // it costs nothing while it never attacks, so the real price is the
-      // Character returned to hand, and the bounce is what makes the free
-      // cost-3 play a trade rather than a gift. "A cost of 3" is exact.
       "OP15-039",
       {
         oncePerTurn: false,
-        // Not printed [Once Per Turn], so the cost is the only limit on it: a
-        // rested Leader cannot pay "rest this Leader", and with no {Dressrosa}
-        // Character on the board there is nothing to return. Without both gates
-        // the activation stays on offer after it has been paid, and a rules
-        // agent bounces and replays the same body until the game's action cap.
         requires: { sourceActive: true },
         program: {
           effect: {
@@ -354,9 +278,7 @@ export const op15MainMechanics: SetMechanics = {
               operator: "gte",
               value: 1,
             },
-            // No `optional` for the printed "You may": activating is the yes.
-            // `alreadyOptedIn` strips an `optional` only when it is the whole
-            // program, so one under this gate would ask a second time.
+            // Do not wrap in optional: alreadyOptedIn only unwraps root-level optional, and bareGateCondition needs this if at root.
             then: {
               kind: "sequence",
               effects: [
@@ -418,8 +340,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-003 Alvida: the same "[printed text omitted -- pnpm card:text OP15-003]" that OP15-017 Morgan prints, on a body whose K.O.
-      // replacement is registered in `op16-replacements.ts`.
       "OP15-003",
       {
         oncePerTurn: true,
@@ -461,14 +381,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-017 Morgan: "[printed text omitted -- pnpm card:text OP15-017]"
-      //
-      // Both halves move *rested* DON!! onto a board: the cost buries one of
-      // the opponent's on a Character of theirs, and the payoff gives a rested
-      // DON!! of either player to a card of its owner's (OP15-017 Q1, Q3).
-      // The price is the opponent's DON!!, which `requires` cannot gate, so
-      // the outermost `if` withholds the activation when it cannot be paid --
-      // without it the payoff ran on its own (OP15-017 Q4).
       "OP15-017",
       {
         oncePerTurn: true,
@@ -510,14 +422,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-023 Arlong: "[printed text omitted -- pnpm card:text OP15-023]"
-      //
-      // The cost buries one of the opponent's rested DON!! on a Character of
-      // theirs; the payoff gives a DON!! out of either player's cost area,
-      // active or rested, to a card of its owner's (OP15-023 Q1, Q2, Q4) --
-      // out of the opponent's area an active one first, which is the one that
-      // costs them tempo, and their cards are the ones listed first. Gated
-      // like OP15-017 Morgan (OP15-023 Q5).
       "OP15-023",
       {
         oncePerTurn: true,
@@ -560,13 +464,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-099 Urouge: "[printed text omitted -- pnpm card:text OP15-099]" Its `[On Play]` half is in
-      // `op15-on-play.ts`.
-      //
-      // Turning a Life card face-down is not a cost a player can always pay: it
-      // needs a *face-up* one, which only an effect puts there. `faceUp: true`
-      // on the selector is that gate, and `update` is what flips it back --
-      // `flipLife` reports the change so the opponent sees the card go dark.
       "OP15-099",
       {
         oncePerTurn: false,
@@ -606,12 +503,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-022 Brook (Leader): "[printed text omitted -- pnpm card:text OP15-022]"
-      //
-      // The payoff for the rule its other half rewrites: a Leader that mills
-      // itself out on purpose and gets an extra attack for arriving at zero. It
-      // loses at the end of that turn -- see `survivesEmptyDeck` in `engine.ts`
-      // -- so this is a one-turn burst, not an engine.
       "OP15-022",
       {
         oncePerTurn: true,
@@ -653,9 +544,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-026 Jango: "[printed text omitted -- pnpm card:text OP15-026]" Its `[On Play]` search is in `op15-on-play.ts`.
-      //
-      // No `[Once Per Turn]` and none needed: the cost removes the source.
       "OP15-026",
       {
         oncePerTurn: false,
@@ -696,12 +584,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-041 Orlumbus: "[printed text omitted -- pnpm card:text OP15-041]" Its `[On K.O.]` draw is in
-      // `op15-triggers.ts`.
-      //
-      // Orlumbus is itself an eligible cost -- the printed text says "1 of your
-      // Characters" with no exclusion -- and paying with it is simply bad, not
-      // illegal, so the selector does not exclude the source.
       "OP15-041",
       {
         oncePerTurn: true,
@@ -749,15 +631,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-064 Kotori: "[printed text omitted -- pnpm card:text OP15-064]"
-      //
-      // Half of the Skypiea priest trio, each of which checks for the other two
-      // by name. `selector-count` at `gte: 1` per name is the check: the two
-      // conditions are separate because one Character cannot be both, and
-      // `anyOf` would let a pair of Satori satisfy it.
-      //
-      // The DON!! −2 and the rest are both costs and both come before the
-      // condition, which is what the printed comma and colon say.
       "OP15-064",
       {
         oncePerTurn: false,
@@ -799,8 +672,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-072 Hotori: "[printed text omitted -- pnpm card:text OP15-072]" Kotori's twin, one
-      // name swapped and a debuff instead of a rest.
       "OP15-072",
       {
         oncePerTurn: false,
@@ -845,11 +716,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-083 Spoil: "[printed text omitted -- pnpm card:text OP15-083]"
-      //
-      // The trash is the cost and it is paid first, so Spoil itself is one of
-      // the 15 -- the printed order is "trash this Character: if you have 15".
-      // No `[Once Per Turn]`, and none is needed: the cost removes the source.
       "OP15-083",
       {
         oncePerTurn: false,
@@ -887,12 +753,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-085 Tony Tony.Chopper: "[printed text omitted -- pnpm card:text OP15-085]"
-      //
-      // Chopper trashes itself first, so it is in the trash when the search
-      // runs -- which is exactly why the printed text excludes its own name.
-      // No `sourceActive`: the cost trashes Chopper rather than resting it, so
-      // a Chopper that has already attacked can still pay it.
       "OP15-085",
       {
         oncePerTurn: false,
@@ -942,11 +802,6 @@ export const op15MainMechanics: SetMechanics = {
   ],
   eventMain: [
     [
-      // OP15-019 Barrier Bulls: "[printed text omitted -- pnpm card:text OP15-019]"
-      //
-      // `expiresAfterTurns: 1` is that window, and it is the whole point of the
-      // card: a +1000 that survives into the opponent's turn is defence, not a
-      // push. `{ zone: [], includeLeader: true }` names the Leader alone.
       "OP15-019",
       {
         cost: 3,
@@ -973,13 +828,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-020 Fire Fist: "[printed text omitted -- pnpm card:text OP15-020]"
-      //
-      // Three clauses, and the third is what makes the second more than a
-      // one-turn tempo play: −8000 that survives into the opponent's turn puts
-      // most bodies at or below 0, and `maxCurrentPower: 0` is the K.O. that
-      // collects them. `trashFromHand` declares the optional cost so the offer
-      // can tell whether it is payable at all.
       "OP15-020",
       {
         cost: 7,
@@ -1022,8 +870,7 @@ export const op15MainMechanics: SetMechanics = {
                   kind: "sequence",
                   effects: [
                     {
-                      // "As much as possible" (OP15-020#1): one card in hand is
-                      // still trashed, but the K.O. needs both.
+                      // Bandai OP15-020 Q1: with 1 card in hand it is still trashed, but the K.O. requires both.
                       kind: "if",
                       condition: {
                         kind: "selector-count",
@@ -1086,18 +933,8 @@ export const op15MainMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP15-021", { cost: 4, program: aceDebuff }],
     [
-      // OP15-021 "Just Watch Me, Ace!!!": "[printed text omitted -- pnpm card:text OP15-021]" Its printed
-      // "[printed text omitted -- pnpm card:text OP15-021]" is a static cost layer.
-      "OP15-021",
-      { cost: 4, program: aceDebuff },
-    ],
-    [
-      // OP15-056 "Would You Let Me Eat the Flame-Flame Fruit?": "[printed text omitted -- pnpm card:text OP15-056]"
-      //
-      // The Leader must actually be named [Lucy] -- OP15-002 -- so under any
-      // other Leader this is a 7-cost draw two. Both halves land on the Leader,
-      // which `{ zone: [], includeLeader: true }` is the handle for.
       "OP15-056",
       {
         cost: 7,
@@ -1143,7 +980,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-095 Gum-Gum Storm: "[printed text omitted -- pnpm card:text OP15-095]"
       "OP15-095",
       {
         cost: 1,
@@ -1181,12 +1017,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-116 Gum-Gum Golden Rifle: "[printed text omitted -- pnpm card:text OP15-116]"
-      //
-      // A Life swap that costs a card: the Life card trashed is known, the one
-      // banked is not, and the hand discard is what pays for the look. Every
-      // step sits inside the Leader check, which is where the printed sentence
-      // puts them.
       "OP15-116",
       {
         cost: 1,
@@ -1247,11 +1077,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-037 "[printed text omitted -- pnpm card:text OP15-037]":
-      // "[printed text omitted -- pnpm card:text OP15-037]"
-      //
-      // The self-exclusion is printed because the Event is itself {East Blue}:
-      // without it the card would search up copies of itself.
       "OP15-037",
       {
         cost: 1,
@@ -1262,11 +1087,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-038 "It's an Order! Do Not Defy Me!!!": "[printed text omitted -- pnpm card:text OP15-038]"
-      //
-      // Three filters on one Character, and the DON!! one is what the rest of
-      // the Green/East Blue package exists to satisfy. Its `[Counter]` half is
-      // registered below.
       "OP15-038",
       {
         cost: 1,
@@ -1295,17 +1115,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-054 "And No One Else Can Have It! It's Our Memento of Him":
-      // "[printed text omitted -- pnpm card:text OP15-054]"
-      //
-      // The Leader check gates the whole card, branches included -- under any
-      // other Leader the Event is spent for nothing, which is what the printed
-      // "If ... choose one" says.
-      //
-      // The second branch returns *any* Stage, either player's, so it is two
-      // selectors' worth of candidates offered as one choice; written as a
-      // `choice` of its own would be wrong, because the printed text is one
-      // "up to 1 Stage".
       "OP15-054",
       {
         cost: 4,
@@ -1400,10 +1209,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-055 "Go Ahead and Use 'Em, Mr. Luffy!!!": "[printed text omitted -- pnpm card:text OP15-055]"
-      //
-      // A real either/or, which is what `choice` is for: chaining two
-      // `optional`s would let a player take both halves.
       "OP15-055",
       {
         cost: 3,
@@ -1444,11 +1249,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-096 "Swallow Bond en Avant": "[printed text omitted -- pnpm card:text OP15-096]"
-      //
-      // A 0-cost Event whose only cost is the rested DON!!, declared as
-      // `restDon` so the offer can check it is payable. Black pays a DON!! to
-      // dig its own graveyard, which is the resource its payoffs read.
       "OP15-096",
       {
         cost: 0,
@@ -1466,18 +1266,8 @@ export const op15MainMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP15-097", { cost: 1, program: embarrassingLock }],
     [
-      // OP15-097 "I Find It Embarrassing as a Human Being", shared with its
-      // `[Trigger]` in `op15-triggers.ts`.
-      "OP15-097",
-      { cost: 1, program: embarrassingLock },
-    ],
-    [
-      // OP15-115 Impact Dial: "[printed text omitted -- pnpm card:text OP15-115]"
-      //
-      // The Life card is not a cost -- it comes after the K.O. and is
-      // mandatory -- so this is a `sequence`, not `lifeToHandCost`. Yellow
-      // spending Life to turn on its own behind-only payoffs.
       "OP15-115",
       {
         cost: 2,
@@ -1504,10 +1294,6 @@ export const op15MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP15-117 "Heso!!": "[printed text omitted -- pnpm card:text OP15-117]"
-      //
-      // `give-rested-don`'s `type` filter restricts both halves of the printed
-      // "Leader or Character", which is exactly what it was added for.
       "OP15-117",
       {
         cost: 1,
@@ -1529,19 +1315,9 @@ export const op15MainMechanics: SetMechanics = {
     ],
   ],
   counterEvent: [
+    ["OP15-021", { cost: 4, power: 0, program: aceDebuff }],
     [
-      // OP15-021 "Just Watch Me, Ace!!!": the same debuff on the `[Counter]`
-      // side. `power: 0` because it adds no Counter power at all -- what it does
-      // is shrink the attacker, which the program half does.
-      "OP15-021",
-      { cost: 4, power: 0, program: aceDebuff },
-    ],
-    [
-      // OP15-095 Gum-Gum Storm: "[printed text omitted -- pnpm card:text OP15-095]"
-      //
-      // `power: 0` with the whole buff in the program, because the printed
-      // clause is conditional: a fixed `power` would promise the defender 4000
-      // in the offer summary that a shallow trash will not deliver.
+      // power: 0 keeps the conditional +4000 in program so the counter offer summary does not advertise it unconditionally.
       "OP15-095",
       {
         cost: 1,
@@ -1561,27 +1337,10 @@ export const op15MainMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP15-116", { cost: 1, power: 4000, target: { isLeader: true } }],
+    ["OP15-038", { cost: 1, power: 4000, target: { name: "Krieg" } }],
     [
-      // OP15-116 Gum-Gum Golden Rifle: "[printed text omitted -- pnpm card:text OP15-116]" Unconditional, so it is a plain `power` with the
-      // Leader filter -- against a blocking Character it correctly adds nothing.
-      "OP15-116",
-      { cost: 1, power: 4000, target: { isLeader: true } },
-    ],
-    [
-      // OP15-038 "It's an Order! Do Not Defy Me!!!": "[printed text omitted -- pnpm card:text OP15-038]"
-      //
-      // The name filter is what makes it a Krieg card rather than a generic
-      // Counter: against a battle whose defender is not a [Krieg], the offer and
-      // the resolution both read 0, so nothing promises power it will not add.
-      "OP15-038",
-      { cost: 1, power: 4000, target: { name: "Krieg" } },
-    ],
-    [
-      // OP15-096 "Swallow Bond en Avant": "[printed text omitted -- pnpm card:text OP15-096]"
-      //
-      // `power: 0` because the buff is conditional on a cost the player may
-      // decline -- the offer must not promise power the resolution will not
-      // add, so all of it lands in the program.
+      // power: 0 keeps the cost-gated buff in program so the counter offer summary does not advertise it when the cost is declined.
       "OP15-096",
       {
         cost: 0,

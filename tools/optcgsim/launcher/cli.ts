@@ -1,21 +1,3 @@
-/**
- * The launcher's command line.
- *
- *   bridge            set up if needed, start the bridge, start the sim
- *   bridge play       the same (this is what a double-clicked app runs)
- *   bridge page       the local control page at http://127.0.0.1:7787
- *   bridge install    put BepInEx and the plugin beside the sim, and stop
- *   bridge status     what is installed, and where
- *
- * `play` is the default with no arguments because that is what the app is for:
- * a player double-clicks it and gets the sim, not a web page. The page is
- * still there for the times a person has to decide something -- no sim found,
- * a folder to change -- and it is what `bridge page` opens.
- *
- * The body is one async function rather than top-level awaits, because the
- * single-file binary (`launcher/sea.ts`) embeds this in Node's
- * CommonJS-only SEA runtime, where a top-level await is a syntax error.
- */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { ensureBridge } from "../bridge.js";
@@ -41,8 +23,6 @@ function log(line: string): void {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  // No arguments is the app being opened: play. A bare flag is aimed at the
-  // page, whose flags these are, so it lands there rather than on a command.
   const command =
     args[0] === undefined ? "play" : args[0].startsWith("-") ? "page" : args[0];
   const flag = (name: string): string | undefined => {
@@ -54,7 +34,6 @@ async function main(): Promise<void> {
   const platform = platformOf();
   const bridgePort = Number(flag("bridge-port") ?? 7788);
 
-  /** Serves the control page and opens the browser at it. */
   async function page(): Promise<void> {
     const launcher = await startLauncher({
       ...(flag("sim-dir") ? { simDir: flag("sim-dir")! } : {}),
@@ -64,8 +43,6 @@ async function main(): Promise<void> {
     });
     console.log(`open ${launcher.url}`);
     if (!has("no-open")) open(launcher.url);
-    // The launcher owns the bridge; keep this process alive until it is
-    // killed. A `.app` gets SIGTERM when it is quit, a terminal Ctrl-C SIGINT.
     const stop = (): void => {
       void launcher.close().then(() => process.exit(0));
     };
@@ -85,7 +62,6 @@ async function main(): Promise<void> {
     }
     const plugin = flag("plugin");
     const release = flag("release");
-    // A macOS `.app` carries its plugin, so this works with no release at all.
     const bundled = bundledPluginPath();
     const result = await installSim({
       simDir,
@@ -135,7 +111,6 @@ async function main(): Promise<void> {
         log,
       });
     }
-    // A batch setting left over from a research run would take the menu over.
     silenceAutoBatch(simDir, log);
     const ensured = await ensureBridge({
       port: bridgePort,
@@ -168,7 +143,6 @@ async function main(): Promise<void> {
   process.exit(1);
 }
 
-/** Opens a URL in the platform's browser, best-effort. */
 function open(url: string): void {
   const [command, ...rest] =
     process.platform === "darwin"
@@ -179,7 +153,7 @@ function open(url: string): void {
   try {
     spawn(command, rest, { detached: true, stdio: "ignore" }).unref();
   } catch {
-    // A machine with no browser still has the URL on stdout.
+    // URL is already printed to stdout.
   }
 }
 

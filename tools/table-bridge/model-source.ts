@@ -1,24 +1,3 @@
-/**
- * Where the bridge's weights come from.
- *
- * The learned model is a release asset, not a file in the repository: it is
- * retrained far more often than the engine changes, and a ~12 MB pack would
- * weigh down every clone and every commit that touches it. `pnpm model:fetch`
- * and the hosted page read the newest `model-*` GitHub release the same way;
- * this is the bridge's version of that, plus a disk cache so a launch is not a
- * twelve-megabyte download and an offline launch still works.
- *
- * Resolution order, first hit wins:
- *
- *   1. `--model <path>` (and `--adapters <dir>`): a pinned or local pack.
- *   2. The newest `model-*` release, from the cache or downloaded into it.
- *   3. The newest `model-*` tag already in the cache, when GitHub cannot be
- *      reached (or `--offline` was asked for).
- *   4. `packages/web/src/scorer-model.json`, when the checkout has one.
- *
- * A release that carries no `scorer-model.json`, or a pack built for an
- * encoding this build cannot read, is refused rather than played badly.
- */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -32,7 +11,6 @@ import type { ModelLocation } from "./model-types.js";
 
 export type { ModelLocation };
 
-/** The tag prefix every published model release carries (`ml/README.md`). */
 export const MODEL_TAG_PREFIX = "model-";
 const PACK_ASSET = "scorer-model.json";
 const ADAPTER_ASSET = /^scorer-adapter-.+\.json$/;
@@ -47,43 +25,21 @@ export interface ReleaseInfo {
   assets: ReleaseAsset[];
 }
 
-/**
- * The GitHub releases the bridge reads. Injectable so the resolution tests
- * need no network, and so a mirror or a local folder can stand in later.
- */
 export interface ReleaseSource {
-  /** The newest non-draft release whose tag starts with `prefix`, or none. */
   newest(prefix: string): Promise<ReleaseInfo | undefined>;
-  /** An asset's bytes. */
   download(url: string): Promise<Uint8Array>;
 }
 
 export interface ResolveModelOptions {
-  /** `--model`: a pack file to use instead of the newest release. */
   modelPath?: string;
-  /** `--adapters`: the directory of adapters that goes with `modelPath`. */
   adapterDir?: string;
-  /** Where downloaded releases are kept (one folder per tag). */
   cacheDir: string;
-  /** Defaults to the public GitHub API for this repository. */
   source?: ReleaseSource;
-  /** Skip the network; use only what the cache already holds. */
   offline?: boolean;
-  /**
-   * A pack to fall back on when nothing is cached, so a development checkout
-   * keeps working with no release and no network. Defaults to
-   * `packages/web/src/scorer-model.json`.
-   */
   fallbackPath?: string;
   log?: (line: string) => void;
 }
 
-/**
- * The model the bridge should play, and which release it came from.
- *
- * Never returns without weights: a caller that gets here either has a pack or
- * an error naming what to fix.
- */
 export async function resolveModel(
   options: ResolveModelOptions,
 ): Promise<ModelLocation> {
@@ -141,10 +97,6 @@ export async function resolveModel(
   );
 }
 
-/**
- * What the launcher shows about the model without downloading it: the newest
- * published `model-*` tag and the newest one already on disk.
- */
 export async function modelStatus(options: {
   cacheDir: string;
   source?: ReleaseSource;
@@ -160,21 +112,19 @@ export async function modelStatus(options: {
           )
         )?.tag ?? null;
     } catch {
-      // Offline or rate-limited: the cached tag is still worth showing.
+      // Offline or rate-limited.
     }
   }
   const cached = (await newestCachedRelease(options.cacheDir))?.release ?? null;
   return { published, cached };
 }
 
-/** The public GitHub releases, read without an account (a token only lifts the rate limit). */
 function githubReleaseSource(
   repository = process.env.GITHUB_REPOSITORY ?? "daavoo/open-optcg",
 ): ReleaseSource {
   return releaseSourceOf(new Github(repository));
 }
 
-/** The model source's view of a shared releases client. */
 export function releaseSourceOf(github: ReleaseClient): ReleaseSource {
   return {
     async newest(prefix) {
@@ -193,7 +143,6 @@ export function releaseSourceOf(github: ReleaseClient): ReleaseSource {
   };
 }
 
-/** Writes a release's pack and adapters into `<cacheDir>/<tag>/` and reads them back. */
 async function downloadRelease(
   cacheDir: string,
   release: ReleaseInfo,
@@ -207,8 +156,7 @@ async function downloadRelease(
   const adapters = release.assets.filter((asset) =>
     ADAPTER_ASSET.test(asset.name),
   );
-  // The pack last: a half-written cache is a folder with no pack, which
-  // `readCache` refuses and the next launch downloads again.
+  // Write the pack last so an interrupted download leaves no pack file, which readCache rejects and re-downloads.
   for (const asset of adapters) {
     await writeFile(
       join(directory, asset.name),
@@ -222,7 +170,6 @@ async function downloadRelease(
   };
 }
 
-/** A tag's cached pack and adapters, or undefined when the folder holds no pack. */
 async function readCache(
   cacheDir: string,
   tag: string,
@@ -233,19 +180,10 @@ async function readCache(
   try {
     return { ...readModelFiles(pack, directory), release: tag };
   } catch {
-    // A pack this build cannot read is worse than a fetch: drop it and let the
-    // caller fall through to the network or a newer cached tag.
     return undefined;
   }
 }
 
-/**
- * The newest tag the cache holds, by release-tag order.
- *
- * Tags are `model-v<run>`, optionally with the training method after it
- * (`model-v53-ppo`), and runs only grow, so the run number is the order; a
- * tag without one sorts below every one with it.
- */
 async function newestCachedRelease(
   cacheDir: string,
 ): Promise<ModelLocation | undefined> {
@@ -268,7 +206,6 @@ function runNumber(tag: string): number {
   return match ? Number(match[1]) : -1;
 }
 
-/** Reads a pack and its adapters off disk, refusing a text-scorer pack. */
 export function readModelFiles(
   modelPath: string,
   adapterDir: string | undefined,
@@ -289,8 +226,6 @@ export function readModelFiles(
               readFileSync(join(adapterDir, file), "utf8"),
             ) as CompactAdapter,
         )
-        // An adapter is a low-rank update over one base pack: over any other it
-        // is meaningless, and `adapterFor` would silently ignore it anyway.
         .filter((adapter) => adapter.base === compact.source)
     : [];
   return { pack: compact, adapters };

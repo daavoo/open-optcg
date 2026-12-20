@@ -1,24 +1,3 @@
-/**
- * Human-vs-rules-agent playtest of a sealed matchup, from the terminal.
- *
- * `--set=<code>` picks the expansion, defaulting to the newest.
- *
- * Opens two independently-seeded pools -- one per seat -- auto-builds a legal
- * 40-card deck from each with `autoBuildSealedDeck`, and plays a real game
- * with the human at P1 and the rules agent at P2 under the Rainbow Luffy
- * wildcard Leader both seats share in sealed. The engine, sealed core, and
- * agent all already existed (browser sealed mode uses the same three), so
- * this script is wiring, not new capability.
- *
- * Each pool escalates its pack count past the seeded 6 (matching
- * `openSealedPool` in `packages/web/src/sealed-mode.ts`) only if OP17 card
- * coverage ever regresses below the 40-playable-card floor; with all 119
- * cards implemented this never needs to fire, so it is inlined here rather
- * than imported across the cli/web package boundary for one small function.
- *
- * Usage:
- *   tsx packages/cli/src/play-sealed.ts [seed] [--trace path]
- */
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import {
@@ -90,19 +69,9 @@ function parseArguments(arguments_: string[]): {
       seed = argument;
     }
   }
-  // Validated here rather than at the first draw, so a typo costs a message
-  // instead of an empty pool.
   return { seed, expansion: requireSealedExpansion(expansion).code, tracePath };
 }
 
-/**
- * Deck-bottom ordering prompt in the terminal: one action answered with the
- * cards' numbers.
- *
- * The action already carries the reveal order, so an empty answer is a real
- * answer -- it takes the offer as it stands -- and anything that is not a
- * permutation is re-asked rather than sent to the engine to be refused.
- */
 async function chooseOrder(
   action: Extract<LegalAction, { type: "resolve-effect" }>,
   prompt: ReturnType<typeof createInterface>,

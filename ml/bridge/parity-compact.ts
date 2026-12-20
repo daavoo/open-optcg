@@ -1,17 +1,3 @@
-/**
- * The in-browser small scorer (`compact-model.ts`) against the MLX model it was
- * exported from, on the samples `sys1.export_compact --parity` wrote.
- *
- *   pnpm exec tsx ml/bridge/parity-compact.ts \
- *     ml/checkpoints/compact-scorer-model.json ml/checkpoints/compact-parity.json
- *
- * With a third argument, a deck adapter (`sys1.export_adapter`) applied over
- * the pack, against the samples that export wrote.
- *
- * Loads the pack the way the app does and scores each sample's decision;
- * reports the largest probability and value gaps and how often the two pick
- * the same option. Exits non-zero past the tolerance.
- */
 import { readFileSync } from "node:fs";
 import {
   loadCompact,
@@ -54,5 +40,4 @@ const perDecision = (performance.now() - started) / samples.length;
 console.log(
   `${agree}/${samples.length} same top option; worst probability gap ${worstProb.toFixed(4)}, worst value gap ${worstValue.toFixed(4)}; ${perDecision.toFixed(1)} ms a decision`,
 );
-// Float16 weights against MLX's float32: a few thousandths is the expected noise.
 if (worstProb > 0.02 || worstValue > 0.02) process.exit(1);

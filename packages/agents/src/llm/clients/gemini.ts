@@ -7,76 +7,17 @@ import {
   type ReasoningEffort,
 } from "./types.js";
 
-/**
- * The native Gemini transport, for `generateContent` and explicit caching.
- *
- * Gemini is reachable through its OpenAI-compatible endpoint with no new code,
- * and that path already gets *implicit* caching -- automatic, prefix-based, on
- * by default for 2.5 and newer. What it cannot do is name a cache: explicit
- * `CachedContent` is not exposed there, and the docs are explicit that it needs
- * `generateContent`. This transport exists for that difference.
- *
- * Explicit caching is off by default because each decision already sends the
- * static system instruction as a prefix that Gemini caches implicitly.
- *
- * Two shapes differ from the OpenAI contract and are converted here rather than
- * anywhere the agent can see:
- *
- * - Roles. Gemini has `user` and `model`, no `assistant` and no `system` turn;
- *   the system prompt is a separate `systemInstruction` field, which is also
- *   what makes it cacheable on its own.
- * - The response schema. `responseSchema` takes an OpenAPI subset that has
- *   `enum` but no `pattern`, so the action ID is constrained to a string and
- *   the shape is left to the prompt's own output contract and the agent's
- *   correction round. Listing the legal IDs in an enum would constrain it
- *   properly and change the request on every decision -- which is precisely
- *   what cost 271,000,000 uncached input tokens on the OpenAI path.
- */
 export interface GeminiChatClientOptions {
-  /** A bare model ID, e.g. `gemini-3.7-flash`. */
   model: string;
   apiKey?: string;
-  /** Defaults to Google's public endpoint. */
   baseURL?: string;
   temperature?: number;
   maxRetries?: number;
-  /**
-   * Thinking budget in tokens, passed through as `thinkingConfig`.
-   *
-   * A hand override, and it beats the per-request thinking level; omitted
-   * leaves the level, or the model's default when there is no level either.
-   * The model treats it as a hint rather than a cap -- 512 measured 218
-   * thinking tokens and 4096 measured 881, while `-1` asks for as much as the
-   * model wants and measured 2122.
-   */
   thinkingBudget?: number;
-  /**
-   * Whether to ask for thought summaries, as `thinkingConfig.includeThoughts`.
-   *
-   * Spelled like the Responses option so one `createChatClient` argument means
-   * the same thing on every transport, though Gemini has no verbosity levels to
-   * choose between: any setting but `null` is on. On by default, matching the
-   * Responses default -- the model is thinking either way, and this is the only
-   * part of it that ever comes back.
-   *
-   * Costs output tokens, which are what decide latency, so a batch run that
-   * nobody will read passes `null`.
-   */
   reasoningSummary?: "auto" | "concise" | "detailed" | null;
-  /**
-   * Upload the system instruction once and reference it by name.
-   *
-   * Off by default: naming a cache suppresses the implicit caching that covers
-   * the whole conversation, and that costs more than the named cache saves --
-   * see the measurement above. A cache below the model's minimum token count is
-   * refused by the API, so a failure here falls back to sending the instruction
-   * inline -- implicit caching still applies to it -- rather than failing the
-   * run.
-   */
+  // Off by default because Gemini named CachedContent disables whole-conversation implicit prefix caching.
   explicitCache?: boolean;
-  /** Cache lifetime. Long enough for a game, short enough not to hoard storage. */
   cacheTtlSeconds?: number;
-  /** Injected transport. The single seam the tests mock. */
   fetch?: typeof globalThis.fetch;
 }
 
@@ -85,7 +26,6 @@ const DEFAULT_CACHE_TTL_SECONDS = 1800;
 
 interface GeminiPart {
   text: string;
-  /** Set on the parts that are the model's thinking rather than its answer. */
   thought?: boolean;
 }
 interface GeminiContent {
@@ -93,12 +33,9 @@ interface GeminiContent {
   parts: GeminiPart[];
 }
 
-/** The answer's shape. `pattern` is not in Gemini's schema subset; see above. */
+// Gemini's responseSchema rejects regex pattern; omitting enum keeps the request static for prefix caching.
 const RESPONSE_SCHEMA = {
   type: "object",
-  // Plan, reasoning, then the actions, the same as every other transport: the
-  // answer's own account of the decision is the one the trace viewer shows,
-  // and thought parts are opt-in beside it. See `responsesRequestBody`.
   properties: {
     turnPlan: { type: "array", items: { type: "string" } },
     reasoning: { type: "string" },
@@ -107,7 +44,6 @@ const RESPONSE_SCHEMA = {
   required: ["turnPlan", "reasoning", "actionIds"],
 } as const;
 
-/** Convert chat messages into Gemini's separate system instruction and contents. */
 export function toGeminiRequest(request: LlmChatRequest): {
   systemInstruction?: { parts: GeminiPart[] };
   contents: GeminiContent[];
@@ -137,9 +73,7 @@ export class GeminiChatClient implements LlmChatClient {
   readonly #fetch: typeof globalThis.fetch;
   readonly #maxRetries: number;
   readonly #baseURL: string;
-  /** The named cache for this client's system instruction, once created. */
   #cacheName: string | undefined;
-  /** Set when the API refuses to cache, so a run stops asking every call. */
   #cacheUnavailable = false;
 
   constructor(options: GeminiChatClientOptions) {
@@ -149,7 +83,6 @@ export class GeminiChatClient implements LlmChatClient {
     this.#baseURL = (options.baseURL ?? DEFAULT_BASE_URL).replace(/\/$/, "");
   }
 
-  /** The cache this client is using, for a caller that wants to log it. */
   get cacheName(): string | undefined {
     return this.#cacheName;
   }
@@ -162,8 +95,7 @@ export class GeminiChatClient implements LlmChatClient {
         : undefined;
     const body: Record<string, unknown> = {
       contents,
-      // The instruction lives in the cache or in the request, never both: the
-      // API rejects a request that sets it alongside `cachedContent`.
+      // Never send both cachedContent and systemInstruction; Gemini rejects requests that include both.
       ...(cacheName
         ? { cachedContent: cacheName }
         : systemInstruction
@@ -195,14 +127,6 @@ export class GeminiChatClient implements LlmChatClient {
     return (this.#options.explicitCache ?? false) && !this.#cacheUnavailable;
   }
 
-  /**
-   * The cache name for this system instruction, creating it on first use.
-   *
-   * A cache is tied to the model and the content, and this client is fixed to
-   * both, so one name serves every call it will ever make. A rejected creation
-   * is remembered rather than retried: the usual cause is an instruction below
-   * the model's minimum cacheable size, which will not change mid-run.
-   */
   async #ensureCache(
     systemInstruction: { parts: GeminiPart[] },
     signal: AbortSignal | undefined,
@@ -234,7 +158,6 @@ export class GeminiChatClient implements LlmChatClient {
     }
   }
 
-  /** Releases the named cache. Caches also expire on their own TTL. */
   async deleteCache(): Promise<void> {
     if (!this.#cacheName) return;
     const name = this.#cacheName;
@@ -279,21 +202,7 @@ export class GeminiChatClient implements LlmChatClient {
   }
 }
 
-/**
- * How hard to think, in the three levels this API names.
- *
- * The agent decides per decision -- a Counter step with three options does not
- * need what a Main Phase with thirty does -- and every other transport forwards
- * that. This one used to drop it, so Gemini ran at its own default on every
- * call. Measured with `pnpm llm:bench` on `gemini-3.7-flash`, that default is
- * `high`, and leaving it there was the larger half of why a Gemini decision
- * took 15.3s against the Responses path's 8.8s.
- *
- * Only `low` and `medium` are mapped down. `none` has no spelling here -- the
- * API rejects `none` and `minimal` on this model -- so it maps to `low` rather
- * than silently becoming the default, which is the one outcome the caller
- * certainly did not ask for.
- */
+// Gemini rejects "none" and "minimal" thinking levels on this model, so map none to "low" instead of omitting it.
 const THINKING_LEVELS: Record<ReasoningEffort, "low" | "medium" | "high"> = {
   none: "low",
   low: "low",
@@ -303,20 +212,7 @@ const THINKING_LEVELS: Record<ReasoningEffort, "low" | "medium" | "high"> = {
   max: "high",
 };
 
-/**
- * `thinkingConfig`, or nothing when no part of it is set.
- *
- * An empty `thinkingConfig` is not the same as an absent one to the API, and
- * every part has to stay omittable: an absent one leaves the model's default,
- * which is what a caller that says nothing should get.
- *
- * `thinkingBudget` wins over the request's level when both are set, because it
- * is only ever set by hand -- `GEMINI_THINKING_BUDGET` -- and an override that
- * loses to a default is not an override. The two are separate knobs on this
- * model rather than two spellings of one: a budget is a token count the model
- * treats as a hint, measured at 218 thinking tokens for 512 and 881 for 4096
- * on a real decision, against 284 for `thinkingLevel: low`.
- */
+// Omit thinkingConfig when empty (differs from absent in Gemini API); explicit thinkingBudget overrides effort.
 function thinkingConfig(
   options: GeminiChatClientOptions,
   effort: ReasoningEffort | undefined,
@@ -338,10 +234,6 @@ function readGeminiResult(result: unknown, body: unknown): LlmChatResponse {
     result as { candidates?: { content?: { parts?: GeminiPart[] } }[] } | null
   )?.candidates?.[0];
   const parts = candidate?.content?.parts ?? [];
-  // Thoughts arrive as parts of the same message, flagged rather than
-  // separated. Joining every part -- which is what this did before thoughts
-  // were asked for -- would paste the thinking in front of the JSON answer and
-  // fail the parse.
   const content = parts
     .filter((part) => !part.thought)
     .map((part) => part.text)

@@ -1,18 +1,3 @@
-/**
- * The launcher as a macOS application: `pnpm bridge:app`.
- *
- *   pnpm bridge:app [--out dist/bridge] [--version 0.2.0]
- *
- * A `.app` is a folder LaunchServices knows how to open, so a player
- * double-clicks it instead of running a terminal command. It wraps the SEA
- * binary (`launcher/sea.ts`) with an `Info.plist` and an icon; the executable
- * runs `launch`, which serves the page and opens the browser.
- *
- * macOS only: the format is macOS's, and the icon is built with `iconutil`.
- * The app is signed ad hoc, which is enough to run it on the machine that
- * built it; distributing it to another Mac needs a Developer ID signature and
- * notarisation, which is a release-credentials problem, not a build one.
- */
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
@@ -63,8 +48,6 @@ chmodSync(executable, 0o755);
 writeFileSync(join(contents, "Info.plist"), plist(version));
 await makeIcon(resources);
 
-// The plugin travels inside the app, so a download installs with no release
-// and no network; the release page is then only about updates.
 const plugin = resolve(
   flag("plugin") ??
     "tools/optcgsim/plugin/bin/Release/netstandard2.1/OpenOptcgBridge.dll",
@@ -78,13 +61,10 @@ if (existsSync(plugin)) {
   );
 }
 
-// The inner binary is already signed ad hoc; signing the bundle last covers
-// the plist and the icon too, which is what LaunchServices checks.
+// Sign the .app bundle last so the ad-hoc signature covers Info.plist and the icon for LaunchServices, not just the inner binary.
 execFileSync("codesign", ["--force", "--sign", "-", app], { stdio: "inherit" });
 
-// Zipped here rather than in the release tool so the tool stays able to run
-// anywhere: `ditto` preserves the executable bit and the bundle's extended
-// attributes, which is what makes the unzipped app run.
+// Use ditto so the zip preserves executable bits and extended attributes required for the unzipped .app to run.
 const zip = join(outDir, "open-optcg-bridge-macos.app.zip");
 rmSync(zip, { force: true });
 execFileSync(
@@ -119,17 +99,7 @@ function plist(appVersion: string): string {
 `;
 }
 
-/**
- * The icon, drawn rather than committed.
- *
- * `iconutil` wants one PNG per slot of an `.iconset`; the artwork is an SVG so
- * the whole thing is one readable source rather than a binary blob, and a
- * changed mark needs no image editor.
- */
 async function makeIcon(directory: string): Promise<void> {
-  // Two cards on the table, the top one gold. The artwork is an SVG so it is
-  // one readable source rather than a binary blob, and a changed mark needs
-  // no image editor.
   const artwork =
     Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <rect width="1024" height="1024" rx="228" fill="#141312"/>

@@ -1,9 +1,3 @@
-/**
- * `attach-don`: Give one active DON!! to the Leader or a Character.
- *
- * One of the eleven handlers `applyAction` dispatches to; see
- * `actions/index.ts` for the table and the contract they share.
- */
 import { attachDon } from "../pending.js";
 import { type ActionContext } from "./context.js";
 

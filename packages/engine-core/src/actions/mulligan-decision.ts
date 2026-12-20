@@ -1,9 +1,3 @@
-/**
- * `mulligan-decision`: Keep or reshuffle the opening hand. Both seats decide before Life is dealt.
- *
- * One of the eleven handlers `applyAction` dispatches to; see
- * `actions/index.ts` for the table and the contract they share.
- */
 import { opponentOf } from "../board.js";
 import { shuffleCards } from "../recorded-shuffle.js";
 import { type ActionContext } from "./context.js";
@@ -35,13 +29,8 @@ export function applyMulliganDecision({
     state.activePlayer = nextPlayerId;
   } else {
     for (const setupPlayer of Object.values(state.players)) {
-      // Starting Life is normally five, but a Leader prints its own value --
-      // OP11-041 Nami and OP16-022 Luffy both run four -- so it is read off
-      // the Leader rather than hardcoded, the same as DON!! deck size above.
       const lifeCount = db.facts(setupPlayer.leaderCardNumber).cost;
-      // Dealt one at a time off the top of the deck, each on top of the last,
-      // so the deck's top card ends at the bottom of Life (Bandai's rules Q&A,
-      // Basic Rules 2). `life[0]` is the top card.
+      // Life is dealt one-by-one onto the top of the stack, reversing the spliced cards so life[0] is the top (Bandai Basic Rules Q&A 2).
       setupPlayer.life.push(...setupPlayer.deck.splice(0, lifeCount).reverse());
     }
     state.phase = "main";

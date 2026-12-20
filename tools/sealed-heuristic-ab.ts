@@ -1,25 +1,3 @@
-/**
- * Direct A/B for a `SEALED-LUFFY` gameplay policy module, over random OP17
- * pools rather than a fixed deck manifest.
- *
- * `pnpm heuristic:ab` cancels first-player advantage by playing each seed
- * twice with the treatment on the opposite seat. Sealed has no shared deck to
- * hold fixed while doing that -- each seat opens its own pool -- so this tool
- * cancels *pool* asymmetry the same way instead: for each seed it opens two
- * pools (`${seed}:p1` / `${seed}:p2`, same escalation ladder `play-sealed.ts`
- * and `sealed-analysis.ts` use) and plays the pair twice, swapping which pool
- * the treatment seat pilots. A pool that happens to be stronger contributes
- * equally to both games in the pair, so it cancels out of the treatment's win
- * rate the same way first-player advantage cancels in the fixed-deck tool.
- *
- * Results this tool produced are recorded in
- * `packages/agents/src/rules/registry.ts`'s comment above the `"SEALED-LUFFY"`
- * band, and in the docstring of whichever module each one settled into.
- *
- * Usage:
- *   pnpm sealed:heuristic:ab --module sealed-board-presence --seeds 200
- *   pnpm sealed:heuristic:ab --module sealed-board-presence --seeds 200 --max-actions 1000
- */
 import { GameService } from "@one-piece-sim/engine-core";
 import {
   acceptsSimulator,
@@ -78,12 +56,6 @@ interface OpenedPool {
   packsOpened: number;
 }
 
-/**
- * Plays one game with the treatment agent piloting `treatmentPool` and the
- * control agent piloting `controlPool`, and reports whether the treatment
- * seat won. Which engine seat (`p1`/`p2`) carries which pool is fixed by the
- * caller so the pair below can swap it.
- */
 async function playGame(
   gameSeed: string,
   treatmentPool: OpenedPool,
@@ -144,7 +116,6 @@ async function playGame(
   return observation.winner === treatmentSeat ? "treatment" : "control";
 }
 
-/** Two-sided z-test of an observed win rate against a 50% null. */
 async function main(): Promise<void> {
   const options = parse(process.argv.slice(2));
   const label = options.modules.join("+");
@@ -158,9 +129,6 @@ async function main(): Promise<void> {
     const poolA = openSeatPool(`${seed}:p1`);
     const poolB = openSeatPool(`${seed}:p2`);
 
-    // Paired assignment: the treatment pilots pool A in one game and pool B in
-    // the other, so a pool that is simply stronger contributes to both games
-    // in the pair and cancels out of the treatment's win rate.
     for (const [treatmentPool, controlPool, treatmentSeat] of [
       [poolA, poolB, "p1"],
       [poolB, poolA, "p2"],
@@ -175,9 +143,7 @@ async function main(): Promise<void> {
           options,
         );
       } catch (error) {
-        // A known pre-existing engine bug (MISSING_CARD) throws on rare
-        // seeds instead of finishing; see `sealed-analysis.ts`'s
-        // `SealedAnalysisFailure`. Skip it rather than losing the whole run.
+        // Skip rare seeds that hit pre-existing MISSING_CARD throws instead of aborting the whole run.
         failed += 1;
         process.stderr.write(
           `  ${seed}-${treatmentSeat}: ${(error as Error).message}\n`,

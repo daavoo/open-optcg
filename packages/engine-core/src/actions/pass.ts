@@ -1,9 +1,3 @@
-/**
- * `pass`: end the Block step, the Counter step, or the turn.
- *
- * One of the eleven handlers `applyAction` dispatches to; see
- * `actions/index.ts` for the table and the contract they share.
- */
 import { resolveBattle } from "../battle.js";
 import { endTurn } from "../turn.js";
 import type { ActionContext } from "./context.js";

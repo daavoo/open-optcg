@@ -266,17 +266,6 @@ const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
     op18SpandamPreviewDossier,
 };
 
-/**
- * The deck IDs with a curated strategy dossier. The LLM seat only pilots decks
- * on this list: a deck without a dossier has no archetype profile to ground
- * the opponent's side of the match context on, so the UI never offers one to
- * it.
- *
- * Every shipped deck now carries one, so in practice this excludes only the
- * decks a player builds and saves themselves -- which is still the point of
- * the gate, since nothing can write a dossier for a deck that did not exist
- * when the app was built.
- */
 export const DOSSIER_DECK_IDS: ReadonlySet<string> = new Set(
   Object.keys(dossiers),
 );
@@ -285,45 +274,18 @@ export function deckStrategyDossier(deckId: string): DeckStrategyDossier {
   return dossiers[deckId] ?? genericDossier(deckId);
 }
 
-/**
- * The dossier decks built around one Leader.
- *
- * A deck the player built has no dossier of its own and never can -- nothing
- * could write one for a list that did not exist when the app was built -- but
- * a home-brew ST31 is still piloted by ST31's plan. So a custom list borrows
- * the dossier of a shipped deck, and this is how the app proposes which one:
- * the shipped decks that play the same Leader, most-recently-registered last,
- * for a caller to default to the first of and let the player override.
- */
 export function dossierDeckIdsForLeader(leader: string): readonly string[] {
   return Object.keys(dossiers).filter(
     (deckId) => deckManifests[deckId]?.leader === leader,
   );
 }
 
-/**
- * The seat's own deck: exact list, printed Leader text, and its curated plan.
- *
- * `counterplay` is lifted out of `strategy` and renamed. The field is written as
- * "how to beat this deck", so serialized under its own name inside the seat's own
- * strategy it read as instructions: the ST31 seat was being told to "remove or
- * rest Sanji" -- its own Sanji -- with nothing marking which side of the table
- * the advice belonged to. The same array is legitimately served to the *other*
- * seat as `opponentScouting.counterplay`. Keeping it here under an explicit name
- * preserves what it is good for -- knowing which of your own pieces the opponent
- * is trying to answer -- without the ambiguity.
- */
 export function deckDossierPrompt(
   deckId: string,
   manifest: DeckManifest,
 ): object {
   const { counterplay, ...strategy } = deckStrategyDossier(deckId);
   return {
-    // Which constructed format the list is built for. Stated because the
-    // dossier otherwise reads as "this is a tournament deck" for every list,
-    // and one of them is an Extra Regulation list that could not be entered in
-    // a Standard event. It changes no rule and no legal action -- rotation is
-    // a deck-construction constraint, and the deck is already built.
     format: formatLine(manifest),
     strategy,
     howOpponentsBeatThisDeck: counterplay,
@@ -337,13 +299,6 @@ export function deckDossierPrompt(
   };
 }
 
-/**
- * A card as the prompt describes it: the record without its derived `rules`
- * block, which is the engine's reading and not something a model reasons from,
- * plus the printed text when the process holds it -- from the record itself or
- * from a text pack the player loaded. Without a pack the model plays from
- * names and stats, and the settings panel says so before the match.
- */
 function cardForPrompt(
   cardNumber: string,
 ): Omit<CardDefinition, "rules"> & { effect?: string; trigger?: string } {
@@ -355,7 +310,6 @@ function cardForPrompt(
   return text ? { ...card, ...text } : card;
 }
 
-/** How a dossier says which format its list is for. */
 function formatLine(manifest: DeckManifest): string {
   return deckFormat(manifest) === "extra"
     ? "Extra Regulation. This list contains printings that have rotated out of Standard, so it is legal only in Extra."

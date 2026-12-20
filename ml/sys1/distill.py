@@ -51,8 +51,6 @@ def main() -> None:
     parser.add_argument("teacher", help="the checkpoint whose games are recorded")
     parser.add_argument("out")
     parser.add_argument("--games", type=int, default=30000)
-    # Decisions are held as Python token lists until their shard is written,
-    # so shards are kept small.
     parser.add_argument("--shards", type=int, default=60)
     parser.add_argument("--self-play", type=float, default=0.3, help="share of games the teacher plays both seats")
     parser.add_argument("--workers", type=int, default=12)
@@ -71,9 +69,6 @@ def main() -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     if is_compact(Path(args.teacher)):
-        # A small scorer teaching a small scorer: the corpus is the current
-        # compact encoding, and a teacher trained on an earlier one reads it
-        # with the zones it never saw dropped (`CompactPolicy`).
         if not args.compact:
             raise SystemExit("a compact teacher records only --compact corpora")
         teacher = CompactPolicy(Path(args.teacher))
@@ -82,7 +77,6 @@ def main() -> None:
     else:
         teacher = Policy(Path(args.teacher))
     if args.compact and not is_compact(Path(args.teacher)):
-        # The teacher reads its own render; nobody reads the others.
         os.environ["SYS1_RENDERS"] = str(teacher.render)
         os.environ["SYS1_COMPACT"] = "1"
     env = VectorEnv(args.workers)
@@ -91,7 +85,6 @@ def main() -> None:
     per_shard = -(-args.games // args.shards)
 
     started = 0
-    # slot -> the seats the teacher plays, and its decisions so far
     seats: dict[int, set[str]] = {}
     steps: dict[int, list[dict]] = {}
     game_ids: dict[int, int] = {}
@@ -166,8 +159,6 @@ def main() -> None:
                         "game": game_ids[r["id"]],
                     }
                 )
-        # A decision for a seat the teacher does not play cannot be open here:
-        # the bridge plays the rules agent's seat itself.
         open_ = settle(env.step(actions)) if actions else []
         while len(finished) and kept >= per_shard * (shard + 1):
             save_shard(finished, out, shard, args.compact)

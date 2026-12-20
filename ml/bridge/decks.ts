@@ -1,13 +1,3 @@
-/**
- * The decks System-1 trains and evaluates on: the selectable catalog, plus
- * lists that exist only here.
- *
- * A deck added to `@one-piece-sim/decks` is a deck the app offers, and a list
- * a maintainer wants the model to have played is not necessarily one a player
- * should be shown. These manifests live beside the bridge instead, and every
- * bridge tool that draws or resolves a deck goes through this module, so the
- * catalog stays the app's and the pool stays the trainer's.
- */
 import { readFileSync } from "node:fs";
 import type { Agent } from "@one-piece-sim/agents/local";
 import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
@@ -26,11 +16,6 @@ import { createRulesAgent } from "../../packages/cli/src/agent-factory.js";
 import { SCANNED_LISTS, SCANNED_VARIANTS } from "./deck-pool-scan.js";
 import { DECK_VARIANTS, POOLED_BUILD_IDS, variantId } from "./deck-variants.js";
 
-/**
- * The builds with this label (`@one-piece-sim/decks`), as training-only decks
- * under their build ids: they join the pool rather than being drawn as
- * variants, so the model plays the meta it will meet.
- */
 function poolBuilds(label: string): Record<string, DeckManifest> {
   return Object.fromEntries(
     CURATED_BUILDS.filter(
@@ -52,9 +37,6 @@ function poolBuilds(label: string): Record<string, DeckManifest> {
 }
 
 const LISTS: Record<string, DeckManifest> = {
-  // Red ST21-001 Luffy, supplied by the maintainer on 28 Sep 2026 and revised
-  // on 13 Oct 2026 (the 28 Sep list and the Buggy build are variants). Same
-  // Leader as ST-31, so `st31-policy.ts` pilots it.
   daavoo: {
     id: "daavoo",
     leader: "ST21-001",
@@ -75,9 +57,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST31-005": 4,
     },
   },
-  // Purple/Black OP09-061 Luffy, supplied by the maintainer on 28 Sep 2026 and
-  // revised on 5 and 9 Oct 2026. Same Leader as ST-26, so
-  // `st26-luffy-policy.ts` pilots it.
   mon: {
     id: "mon",
     leader: "OP09-061",
@@ -98,12 +77,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST26-005": 4,
     },
   },
-  // Purple OP15-058 Enel, the Europe Championship 26-27 S1 winner ("Frle",
-  // Utrecht, 6 Sep 2026, read off onepiecetopdecks.com's OP-17 `deckgen`
-  // record and checked against Bandai's decklist graphic). It was the
-  // Leader's Community list until the Store Battle build the model wins more
-  // with replaced it there; it stays here under its old id because the meta
-  // field (`meta-decks.txt`), checkpoints and its variants name it.
   "(Purple) Enel - 1st Place EU Championship 26-27 S1": {
     id: "(Purple) Enel - 1st Place EU Championship 26-27 S1",
     format: "standard",
@@ -128,11 +101,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST10-010": 3,
     },
   },
-  // Yellow OP07-097 Vegapunk, 1st (3-0) for "RyByte" at a Store Battle at Sci
-  // Fi Factory (US) on 3 Aug 2025, off onepiecetopdecks.com's EB-02 page. It
-  // was the Leader's Community list until the 2026-06-19 Store Battle build
-  // replaced it there; it stays here under its old id because checkpoints and
-  // its variants name it.
   "(Yellow) Vegapunk - 1st Place Store Battle": {
     id: "(Yellow) Vegapunk - 1st Place Store Battle",
     format: "standard",
@@ -157,12 +125,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST13-011": 1,
     },
   },
-  // Yellow OP05-098 Enel built for the OP-17 field, supplied as a card list by
-  // the maintainer on 28 Sep 2026 without an event or pilot. It was the
-  // Leader's Community list until the TCG Match Making OP17.5 #3 build the
-  // model wins more with replaced it there; it stays here under its old id
-  // because the meta field (`meta-decks.txt`), checkpoints and its variants
-  // name it.
   "(Yellow) Enel - Open OPTCG": {
     id: "(Yellow) Enel - Open OPTCG",
     format: "standard",
@@ -184,14 +146,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP06-117": 2,
     },
   },
-  // Blue/Purple OP06-042 Vinsmoke Reiju, 1st (4-0) for "TheKlet_OPTCG" at a
-  // Store Battle at goodgames (Australia) on 9 Jun 2025, off
-  // onepiecetopdecks.com's EB-02 page. It was the Leader's Community list until
-  // the 2025-09-27 Regional build the model wins more with replaced it there;
-  // it stays here under its old id because checkpoints and its variants name
-  // it. The event list's one OP06-047 Charlotte Pudding is on Bandai's banned
-  // list, and a training list is held to Standard, so its slot is a third
-  // OP06-063 Vinsmoke Sora.
   "(Blue/Purple) Vinsmoke Reiju - 1st Place Store Battle": {
     id: "(Blue/Purple) Vinsmoke Reiju - 1st Place Store Battle",
     format: "standard",
@@ -215,12 +169,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP06-079": 4,
     },
   },
-  // Red/Black OP13-004 Sabo in front of the OP-17 Elbaph shell, built from the
-  // top-placing gumgum.gg list of 26 Aug 2026 with its Block 1 red splash
-  // swapped for OP17-082 Sanji and OP17-091 Brook. It was the Leader's
-  // Community list until the PlayTCG EGB 2026-09-20 build the model wins more
-  // with replaced it there; it stays here under its old id because the meta
-  // field (`meta-decks.txt`), checkpoints and its variants name it.
   "(Red/Black) Sabo - OP17 Elbaph List": {
     id: "(Red/Black) Sabo - OP17 Elbaph List",
     format: "standard",
@@ -242,11 +190,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP17-098": 4,
     },
   },
-  // Purple OP15-058 Enel, 1st (6-0) for "Bloodya" at a Store Battle in
-  // Argentina on 11 Apr 2026, off onepiecetopdecks.com's OP-15/EB-04 page. It
-  // was the Leader's Community list until the 2026-08-25 ChinoizeCup build the
-  // model wins more with replaced it there; it stays here under its old id
-  // because checkpoints name it.
   "(Purple) Enel - 1st Place Store Battle 2026-04-11": {
     id: "(Purple) Enel - 1st Place Store Battle 2026-04-11",
     format: "standard",
@@ -269,12 +212,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP15-118": 4,
     },
   },
-  // Red/Green OP13-001 Monkey.D.Luffy, the Straw Hat DON!!-refresh list that
-  // won the Malmo Regional (1st, 13-1, 22 Aug 2026), read off the `deckgen`
-  // link on onepiecetopdecks.com's English OP-16 page. It was the Leader's
-  // Community list until the maintainer chose the Miracle Luffy EB05 build for
-  // the shelf; it stays here under its old id because the meta field
-  // (`meta-decks.txt`), checkpoints and its variants name it.
   "(Red/Green) Monkey.D.Luffy - Open OPTCG": {
     id: "(Red/Green) Monkey.D.Luffy - Open OPTCG",
     format: "standard",
@@ -298,11 +235,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST31-005": 4,
     },
   },
-  // Green/Yellow EB05-010 Nico Robin, the <Wisdom> midrange build from Car D.
-  // Kaizoku's "EB05 Robin Swings A LOT" (12 Oct 2026), also hosted as
-  // OPDeckGuide's Nico Robin EB05 guide. It was the Leader's Community list
-  // until the TCG Match Making EB05 #6 build replaced it there; it stays here
-  // under its old id because checkpoints and its variants name it.
   "(Green/Yellow) Nico Robin - EB05 Wisdom List": {
     id: "(Green/Yellow) Nico Robin - EB05 Wisdom List",
     format: "standard",
@@ -323,11 +255,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP17-109": 4,
     },
   },
-  // Red/Black OP13-004 Sabo, 1st for "Manny Walia" at PlayTCG's EGB event in
-  // North America on 20 Sep 2026, off onepiecetopdecks.com's OP-17 page. It
-  // was the Leader's Community list until the TCG Match Making EB05 #8 build
-  // replaced it there; it stays here under its old id because checkpoints
-  // name it.
   "(Red/Black) Sabo - 1st Place PlayTCG EGB 2026-09-20": {
     id: "(Red/Black) Sabo - 1st Place PlayTCG EGB 2026-09-20",
     format: "standard",
@@ -352,11 +279,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST01-011": 3,
     },
   },
-  // Purple OP05-060 Monkey.D.Luffy, 1st (5-0) for "Desaparecido" at a Store
-  // Battle in Italy on 1 Jul 2025, off onepiecetopdecks.com's EB-02 page. It
-  // was the Leader's Community list until the 2026-09-10 Store Battle build
-  // replaced it there; it stays here under its old id because checkpoints
-  // name it.
   "(Purple) Monkey.D.Luffy - 1st Place Store Battle 2025-07-01": {
     id: "(Purple) Monkey.D.Luffy - 1st Place Store Battle 2025-07-01",
     format: "standard",
@@ -380,11 +302,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST26-002": 1,
     },
   },
-  // Red/Green ST30-001 Luffy & Ace, the Straw Hat rush build supplied as a
-  // card list by the maintainer on 26 Sep 2026 without an event or pilot. It
-  // was the Leader's one Community list until the 2026-09-19 CDMX Regional
-  // build took the shelf; it stays here under its old id because the meta
-  // field (`meta-decks.txt`), checkpoints and its variants name it.
   "(Red/Green) Luffy & Ace - Open OPTCG": {
     id: "(Red/Green) Luffy & Ace - Open OPTCG",
     format: "standard",
@@ -408,11 +325,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST21-017": 1,
     },
   },
-  // Blue OP17-039 Rocks.D.Xebec, supplied as a card list by the maintainer on
-  // 28 Sep 2026 without an event or pilot. It was the Leader's Community list
-  // until the TCG Match Making EB05 2026-11-12 #1 build replaced it there; it
-  // stays here under its old id because the meta field (`meta-decks.txt`),
-  // checkpoints and its variants name it.
   "(Blue) Rocks.D.Xebec - Open OPTCG": {
     id: "(Blue) Rocks.D.Xebec - Open OPTCG",
     format: "standard",
@@ -434,12 +346,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP17-056": 4,
     },
   },
-  // Red/Green OP13-001 Monkey.D.Luffy, the "Miracle Luffy" Land of Wano build
-  // from OPTCG Web Sim's Miracle Luffy EB05 Guide
-  // (https://optcgwebsim.com/learn/miracle-luffy-eb05-guide/, retrieved 7 Nov
-  // 2026). It was the Leader's Community list until the TCG Match Making EB05
-  // 2026-11-12 #2 build replaced it there; it stays here under its old id
-  // because checkpoints name it.
   "(Red/Green) Monkey.D.Luffy - Miracle Luffy EB05": {
     id: "(Red/Green) Monkey.D.Luffy - Miracle Luffy EB05",
     format: "standard",
@@ -461,11 +367,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST32-002": 4,
     },
   },
-  // Blue OP09-042 Buggy, 12th of 128 (5-2) for "Tsaams" at ChinoizeCup #124 on
-  // 19 Oct 2026, off Limitless TCG's standings for the event. It was the
-  // Leader's Community list until the TCG Match Making EB05 2026-11-12 #3 build
-  // replaced it there; it stays here under its old id because checkpoints and
-  // its variants name it.
   "(Blue) Buggy - 12th Place ChinoizeCup #124": {
     id: "(Blue) Buggy - 12th Place ChinoizeCup #124",
     format: "standard",
@@ -488,10 +389,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP06-058": 2,
     },
   },
-  // Green/Yellow EB05-010 Nico Robin, ranked 6th in TCG Match Making's EB05
-  // Weekly Power Rankings of 5 Nov 2026. It was the Leader's Community list
-  // until the 2026-11-12 ranking's #4 build replaced it there; it stays here
-  // under its old id because checkpoints name it.
   "(Green/Yellow) Nico Robin - TCG Match Making EB05 #6": {
     id: "(Green/Yellow) Nico Robin - TCG Match Making EB05 #6",
     format: "standard",
@@ -513,12 +410,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP17-114": 4,
     },
   },
-  // Purple OP17-058 Kaido, the 4-0 Standard Battle win for "Angelito_1023" at
-  // Sci-Fi Factory (USA, 20 Sep 2026), off onepiecetopdecks.com's OP-17 page,
-  // chosen as the list nearest the field's average count for every identity. It
-  // was the Leader's Community list until the TCG Match Making EB05 2026-11-12
-  // #5 build replaced it there; it stays here under its old id because the meta
-  // field (`meta-decks.txt`), checkpoints and its variants name it.
   "(Purple) Kaido - Open OPTCG": {
     id: "(Purple) Kaido - Open OPTCG",
     format: "standard",
@@ -543,10 +434,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP17-076": 1,
     },
   },
-  // Yellow OP05-098 Enel, ranked 3rd in TCG Match Making's OP17.5 Weekly Power
-  // Rankings of 22 Oct 2026. It was the Leader's Community list until the TCG
-  // Match Making EB05 2026-11-12 #6 build replaced it there; it stays here
-  // under its old id because checkpoints name it.
   "(Yellow) Enel - TCG Match Making OP17.5 #3": {
     id: "(Yellow) Enel - TCG Match Making OP17.5 #3",
     format: "standard",
@@ -567,11 +454,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP17-114": 4,
     },
   },
-  // Red OP14-001 Trafalgar Law, 9th of 120 for "FenoHS" at ChinoizeCup #125 on
-  // 20 Oct 2026, off Limitless TCG's standings for the event. It was the
-  // Leader's Community list until the TCG Match Making EB05 2026-11-12 #8 build
-  // replaced it there; it stays here under its old id because checkpoints and
-  // its variants name it.
   "(Red) Trafalgar Law - 9th Place ChinoizeCup #125": {
     id: "(Red) Trafalgar Law - 9th Place ChinoizeCup #125",
     format: "standard",
@@ -594,10 +476,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP14-019": 4,
     },
   },
-  // Red/Black OP13-004 Sabo, ranked 8th in TCG Match Making's EB05 Weekly Power
-  // Rankings of 5 Nov 2026. It was the Leader's Community list until the
-  // 2026-11-12 ranking's #10 build replaced it there; it stays here under its
-  // old id because checkpoints name it.
   "(Red/Black) Sabo - TCG Match Making EB05 #8": {
     id: "(Red/Black) Sabo - TCG Match Making EB05 #8",
     format: "standard",
@@ -621,14 +499,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST01-011": 3,
     },
   },
-  // Purple/Yellow OP12-061 Donquixote Rosinante, 2nd of 120 (6-1) for
-  // FlyestRaven at [EB05] ChinoizeCup #125 on 20 Oct 2026, an online event that
-  // allowed EB-05 ahead of its release, off Limitless TCG's standings
-  // (https://play.limitlesstcg.com/tournament/6ad092328a8383117e3ec30c/standings).
-  // It is the Leader's best-measured build of the pool it was measured in,
-  // but the TCG Match Making EB05 2026-11-12 #9 list holds the Leader's
-  // Community slot; this one stays here under its ChinoizeCup id because its
-  // variants name it.
   "(Purple/Yellow) Donquixote Rosinante - 2nd Place ChinoizeCup #125": {
     id: "(Purple/Yellow) Donquixote Rosinante - 2nd Place ChinoizeCup #125",
     format: "standard",
@@ -652,11 +522,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST10-010": 3,
     },
   },
-  // Red/Black OP11-001 Koby, 2nd (9-3) for "Tridtigger" at a Bandai Regional
-  // Final in Indonesia on 22 Aug 2026, off onepiecetopdecks.com's Japan OP-17
-  // page. It was the Leader's Community list until the Wolverhampton Regional
-  // top-16 build replaced it there; it stays here under its old id because
-  // checkpoints and its variants name it.
   "(Red/Black) Koby - 2nd Place Indonesia Regional Final": {
     id: "(Red/Black) Koby - 2nd Place Indonesia Regional Final",
     format: "standard",
@@ -680,11 +545,6 @@ const LISTS: Record<string, DeckManifest> = {
       "PRB02-001": 1,
     },
   },
-  // Red OP16-001 Portgas.D.Ace, the Whitebeard Pirates build supplied as a
-  // card list by the maintainer on 28 Sep 2026 without an event or pilot. It
-  // was the Leader's Community list until the FlameFlame build replaced it
-  // there; it stays here under its old id because the meta field,
-  // checkpoints and its variants name it.
   "(Red) Portgas.D.Ace - Open OPTCG": {
     id: "(Red) Portgas.D.Ace - Open OPTCG",
     format: "standard",
@@ -707,13 +567,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP17-017": 3,
     },
   },
-  // Green/Purple OP18-021 Franky, the "Straw Hat package" build content
-  // creator Sunny_OPTCG tested in a YouTube video on 16 Sep 2026
-  // (https://www.youtube.com/watch?v=VBPnhuFmRE8), before most of OP-18's
-  // support for this Leader was revealed: ST-18 purple Straw Hats, EB02-041
-  // Merry Go and OP05-040 Birdcage around four OP18-078 Mini-Merry. It was the
-  // Leader's Community list until the Open OPTCG build replaced it there; it
-  // stays here under its old id because checkpoints name it.
   "(Green/Purple) Franky - Sunny_OPTCG OP-18 Pre-release": {
     id: "(Green/Purple) Franky - Sunny_OPTCG OP-18 Pre-release",
     format: "standard",
@@ -735,13 +588,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST18-005": 4,
     },
   },
-  // Green OP18-022 Monkey.D.Luffy, not a person's build: the "control" list
-  // OPTCG Deck Explorer's automated deck builder made from the OP-18 cards
-  // revealed by 14 Nov 2026 (https://optcgdeckexplorer.com/, NEWLISTS entry
-  // "OP18-022"; https://optcgdeckexplorer.com/guides/OP18-022/), a DON!!-ramp
-  // midrange deck without the Leader's OP-18 restand package. It was the
-  // Leader's Community list until the DuelVoyager weekly list replaced it
-  // there; it stays here under its old id because checkpoints name it.
   "(Green) Monkey.D.Luffy - OPTCG Deck Explorer OP-18 Pre-release": {
     id: "(Green) Monkey.D.Luffy - OPTCG Deck Explorer OP-18 Pre-release",
     format: "standard",
@@ -764,12 +610,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST30-012": 4,
     },
   },
-  // Blue OP18-041 Ms. All Sunday, the pre-release {Baroque Works} build Card
-  // Kaizoku published on 10 Nov 2026 through its deck builder, whose URL
-  // encodes the list (https://www.cardkaizoku.com/deckbuilder?deck=1xOP18-041%7C4xOP09-056%7C4xOP16-056%7C4xOP18-044%7C4xOP18-046%7C2xOP18-047%7C4xOP18-048%7C4xOP18-049%7C4xOP18-050%7C4xOP18-051%7C4xOP18-052%7C4xOP18-053%7C4xOP18-054%7C4xOP18-059&rotation=1&game=onepiece).
-  // It was the Leader's Community list until the ChinoizeCup #136 list
-  // replaced it there; it stays here under its old id because checkpoints
-  // name it.
   "(Blue) Ms. All Sunday - Card Kaizoku OP-18 Pre-release": {
     id: "(Blue) Ms. All Sunday - Card Kaizoku OP-18 Pre-release",
     format: "standard",
@@ -790,11 +630,6 @@ const LISTS: Record<string, DeckManifest> = {
       "OP18-059": 4,
     },
   },
-  // Yellow OP10-099 Eustass"Captain"Kid, the list pilot "Ssjrose" registered
-  // for [OP17] ChinoizeCup #104 on 1 Sep 2026 (dropped at 0-2, so no placing),
-  // off Limitless TCG's standings for the event. It was the Leader's Community
-  // list until the ChinoizeCup #94 winner replaced it there; it stays here
-  // under its old id because checkpoints name it.
   "(Yellow) Eustass Kid - ChinoizeCup #104": {
     id: "(Yellow) Eustass Kid - ChinoizeCup #104",
     format: "standard",
@@ -815,10 +650,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST36-005": 4,
     },
   },
-  // Red OP14-001 Trafalgar Law, ranked 8th in TCG Match Making's EB05 Weekly
-  // Power Rankings of 12 Nov 2026. It was the Leader's Community list until
-  // Kuranoo Narumi's TCGplayer EB-05 list replaced it there; it stays here
-  // under its old id because the top-ten meta field and checkpoints name it.
   "(Red) Trafalgar Law - TCG Match Making EB05 2026-11-12 #8": {
     id: "(Red) Trafalgar Law - TCG Match Making EB05 2026-11-12 #8",
     format: "standard",
@@ -845,10 +676,6 @@ const LISTS: Record<string, DeckManifest> = {
       "PRB02-003": 2,
     },
   },
-  // Red OP09-001 Shanks, 1st for Gustavo Mejía at a Store Battle in Panama on
-  // 29 Jun 2026, off onepiecetopdecks.com's OP-16 page. It was the Leader's
-  // Community list until the 13 Jun 2026 Store Battle winner replaced it
-  // there; it stays here under its old id because checkpoints name it.
   "(Red) Shanks - 1st Place Store Battle 2026-06-29": {
     id: "(Red) Shanks - 1st Place Store Battle 2026-06-29",
     format: "standard",
@@ -871,11 +698,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST23-002": 4,
     },
   },
-  // Black OP17-079 Monkey.D.Luffy, the Elbaph giants build supplied as a card
-  // list by the maintainer on 26 Sep 2026 without an event or pilot. It was
-  // the Leader's Community list until the maintainer's build of 23 Nov 2026
-  // replaced it there; it stays here under its old id because the meta field
-  // (`meta-decks.txt`), checkpoints and its variants name it.
   "(Black) Monkey.D.Luffy - Open OPTCG": {
     id: "(Black) Monkey.D.Luffy - Open OPTCG",
     format: "standard",
@@ -898,12 +720,6 @@ const LISTS: Record<string, DeckManifest> = {
       "ST14-017": 3,
     },
   },
-  // Green OP18-022 Monkey.D.Luffy, the reset build BerryTCG shared on
-  // DuelVoyager as the 2nd-place list of a DuelVoyager online weekly on 3 Nov
-  // 2026 (https://www.duelvoyager.com/deck/view/nw5aki09O9IE). It was the
-  // Leader's Community list until the ChinoizeCup #136 list replaced it
-  // there; it stays here under its old id because checkpoints and its
-  // variants name it.
   "(Green) Monkey.D.Luffy - 2nd Place DuelVoyager Weekly 2026-11-03": {
     id: "(Green) Monkey.D.Luffy - 2nd Place DuelVoyager Weekly 2026-11-03",
     format: "standard",
@@ -924,17 +740,7 @@ const LISTS: Record<string, DeckManifest> = {
       "OP18-118": 4,
     },
   },
-  // The ten lists in TCG Match Making's OP18 Weekly Power Rankings of 26
-  // Nov 2026, published on Patreon: each the best build of one Leader. Nine
-  // are entered as `<its shipped list> ~ TCGMM OP18 Nov 26`, so `best_variants`
-  // plays each against the shipped list it would replace on the same games and
-  // a build that clears 2 SE can become that Leader's Community list. They are
-  // in the pool so the model plays the meta it will meet. The tenth, ST10-002
-  // Luffy, is below.
   ...poolBuilds("TCGMM OP18 Nov 26"),
-  // Red/Purple ST10-002 Monkey.D.Luffy, 4th in the same ranking. The app
-  // offers no list for this Leader, so this one is not a `~` variant of
-  // anything: it is trained on, but shipping it needs a shelf of its own.
   "tcgmm-st10-luffy-nov26": {
     id: "tcgmm-st10-luffy-nov26",
     format: "standard",
@@ -956,24 +762,10 @@ const LISTS: Record<string, DeckManifest> = {
       "ST31-005": 4,
     },
   },
-  // The ten lists in TCG Match Making's OP18 Weekly Power Rankings of 3
-  // Dec 2026, published on Patreon. They join the November lists in the pool and
-  // in `best_variants`; ST10-002 is measured against its November training-only
-  // list because the app has no shipped list for that Leader.
   ...poolBuilds("TCGMM OP18 Dec 03"),
-  // Green/Purple OP18-021 Franky, the maintainer's build of 30 Nov 2026. Its
-  // id is its base's plus " ~ ", so `best_variants` plays it against the shipped
-  // Open OPTCG list on the same games, and it becomes that Leader's
-  // Community list if it clears 2 SE.
   ...poolBuilds("maintainer's build 2"),
 };
 
-/**
- * Scratch lists for one run -- a list A/B's variants -- from the JSON file
- * `SYS1_EXTRA_DECKS` names ({id: {id, leader, cards}}). The bridge workers
- * inherit the variable, so every tool that resolves a deck sees them, and a
- * variant never has to be written into this file and taken out again.
- */
 const extra = process.env.SYS1_EXTRA_DECKS;
 const TRAINING_ONLY_DECKS: Record<string, DeckManifest> = {
   ...LISTS,
@@ -983,18 +775,12 @@ const TRAINING_ONLY_DECKS: Record<string, DeckManifest> = {
     : {}),
 };
 
-/**
- * `SYS1_EXTRA_DECKS_ONLY=1` makes the extra decks the whole pool: a run in a
- * format of its own -- sealed, where both seats are 40-card decks under the
- * sealed Leader -- must never be paired against a constructed list.
- */
 const extraOnly = Boolean(extra) && process.env.SYS1_EXTRA_DECKS_ONLY === "1";
 
 export const TRAINING_DECK_IDS: readonly string[] = extraOnly
   ? Object.keys(JSON.parse(readFileSync(extra!, "utf8")) as object)
   : [...SELECTABLE_DECK_IDS, ...Object.keys(TRAINING_ONLY_DECKS)];
 
-/** Each variant (`deck-variants.ts`) as a manifest under its base's Leader, by id. */
 const VARIANTS: Record<string, { base: string; manifest: DeckManifest }> = {};
 for (const variant of [...DECK_VARIANTS, ...SCANNED_VARIANTS]) {
   const id = variantId(variant);
@@ -1009,19 +795,16 @@ for (const variant of [...DECK_VARIANTS, ...SCANNED_VARIANTS]) {
   };
 }
 
-/** Variant ids by base deck, for training to draw from (`--variant-share`). */
 export const TRAINING_DECK_VARIANTS: Readonly<Record<string, string[]>> =
   Object.entries(VARIANTS).reduce<Record<string, string[]>>(
     (out, [id, { base }]) => ({ ...out, [base]: [...(out[base] ?? []), id] }),
     {},
   );
 
-/** The training deck a deck id belongs to: itself, or a variant's base. */
 export function trainingBase(deckId: string): string {
   return VARIANTS[deckId]?.base ?? deckId;
 }
 
-/** A deck's list, from the catalog, the training-only lists or the variants. */
 export function trainingManifest(deckId: string): DeckManifest | undefined {
   return (
     VARIANTS[deckId]?.manifest ??
@@ -1037,7 +820,6 @@ export function resolveTrainingDeck(deckId: string): ResolvedDeck {
   );
 }
 
-/** A variant is piloted by its base deck's rules agent. */
 export function createTrainingRulesAgent(deckId: string): Agent {
   const base = trainingBase(deckId);
   const manifest = TRAINING_ONLY_DECKS[base];
@@ -1046,7 +828,6 @@ export function createTrainingRulesAgent(deckId: string): Agent {
     : createRulesAgent(base);
 }
 
-/** A training-only list is somebody's build, so it plays in "featured". */
 export function trainingDeckDivision(deckId: string): DeckDivision {
   const base = trainingBase(deckId);
   return TRAINING_ONLY_DECKS[base] ? "featured" : deckDivision(base);

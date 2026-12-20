@@ -1,32 +1,13 @@
-/**
- * Building the launcher as one executable.
- *
- * Bundles `cli.ts` into one CommonJS file and embeds it in a copy of the
- * running Node binary with Node's single-executable-application support, so a
- * player runs one file with no Node, no pnpm and no checkout. The bundle is
- * CommonJS because SEA's runtime only evaluates a CommonJS main.
- *
- * The output is for the machine that builds it: a SEA binary carries the Node
- * runtime it was copied from, so a macOS build does not run on Windows.
- * `bridge-release.ts` therefore takes one binary per platform from whoever
- * built it, the same way it takes the plugin DLL.
- *
- * macOS refuses to run a modified binary, so its code signature is stripped
- * before the blob is injected and re-signed ad hoc afterwards.
- */
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { build } from "esbuild";
 
 export interface SeaBinary {
-  /** The executable, named for the host platform. */
   path: string;
-  /** The CommonJS bundle that was embedded. */
   bundle: string;
 }
 
-/** Builds the SEA binary for the host platform into `outDir`. */
 export async function buildSeaBinary(
   outDir: string,
   log: (line: string) => void = () => {},
@@ -88,7 +69,6 @@ export async function buildSeaBinary(
     try {
       execFileSync(command, commandArgs, { stdio: "inherit" });
     } catch (error) {
-      // A half-injected binary is worse than none: it exists and does not run.
       rmSync(path, { force: true });
       throw new Error(
         `${command} ${commandArgs[0]} failed: ${error instanceof Error ? error.message : String(error)}`,

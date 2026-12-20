@@ -1,14 +1,3 @@
-/**
- * (Red) Trafalgar Law's policy, behind the OP14-001 Leader.
- *
- * The Leader's [Activate: Main] swaps the base power of two of your
- * {Supernovas} or {Heart Pirates} Characters for the turn, once a turn. Every
- * Character in this fifty has one of the two types, so the swap is always
- * offered with two bodies out. It is only worth making when it adds an
- * attack: a small body that can still attack takes a big body's base while the
- * big one cannot swing anyway -- played this turn without [Rush], or already
- * rested from its own attack.
- */
 import type { GameObservation } from "@one-piece-sim/protocol";
 import { optionCard } from "../generic-policy.js";
 import { heuristics, never, prefer, WEIGHT } from "../heuristics.js";
@@ -22,36 +11,16 @@ const RUSH_LAW = "OP14-009";
 
 type BoardCard = GameObservation["self"]["board"][number];
 
-/**
- * The power a Leader is usually defended at. A swap that leaves the attacker
- * below it lends power no attack on a Leader can use.
- */
 const LEADER_LINE = 5000;
 
-/**
- * Urouge's and Cavendish's printed gate: at 5000 power or more, Urouge's
- * attack draws and K.O.s, and Cavendish gains [Rush].
- */
 const PAYOFF_LINE = 5000;
 
 interface Swap {
-  /** The body that attacks with the borrowed base power. */
   ready: string;
-  /** The body lending it, whose own attack is spent or not open this turn. */
   idle: string;
   gain: number;
 }
 
-/**
- * The swap that adds the most to this turn's attacks, if any does.
- *
- * `power` is the printed, and so base, power: the Leader's swap is once a turn
- * and is the only thing in the deck that moves base power on its own turn, so
- * at the decision the two are the same. The swap lasts "during this turn", so
- * the idle body's lower base costs nothing on the opponent's turn -- the only
- * price is the attack the ready body would have made at its own power, which
- * `gain` already nets out.
- */
 function bestSwap(board: readonly BoardCard[]): Swap | undefined {
   let best: Swap | undefined;
   for (const idle of board) {
@@ -59,8 +28,6 @@ function bestSwap(board: readonly BoardCard[]): Swap | undefined {
     for (const ready of board) {
       if (ready.instanceId === idle.instanceId || ready.rested) continue;
       const borrowed = ready.currentPower - ready.power + idle.power;
-      // A Cavendish played this turn cannot attack at its own 2000; lent 5000
-      // or more it gains [Rush], so the whole borrowed power is new.
       const rushes =
         ready.cardNumber === CAVENDISH &&
         ready.summoningSick === true &&
@@ -83,11 +50,6 @@ function bestSwap(board: readonly BoardCard[]): Swap | undefined {
   return best;
 }
 
-/**
- * The fifty's Characters of cost 2 or less: the first swap partners, and
- * what OP14-014 Kid and OP14-010 Hawkins put out. The generic keep counts
- * OP14-018 too, a [Counter] Event that plays no body.
- */
 const CHEAP_BODIES = new Set([
   "OP14-003",
   "OP14-005",
@@ -109,16 +71,6 @@ export function createOp14LawMulliganModule(): PolicyModule {
   });
 }
 
-/**
- * The Leader's swap, and which two bodies it swaps.
- *
- * Offered whenever two Characters are out, and the ladder took it at the
- * first chance on whichever two bodies were offered first -- most often two
- * that could both still attack, which moves power between two attacks
- * without adding any, or away from the one about to swing. Gated here on a
- * swap that lends an idle body's base to one that can still attack, and
- * aimed at the pair that adds the most.
- */
 export function createOp14LawSwapModule(): PolicyModule {
   return heuristics("op14-law-swap", [
     never(
@@ -150,14 +102,6 @@ export function createOp14LawSwapModule(): PolicyModule {
   ]);
 }
 
-/**
- * OP14-009 Law's [On Your Opponent's Attack] trashes two cards from hand to
- * swap his 10000 base onto the Leader for one battle. The Life card that
- * attack would take goes to hand, so above one Life the swap pays two cards
- * to refuse one; at one Life or none it refuses the hit that ends the game or
- * leaves the next one lethal. The Character it swaps with is any of yours,
- * so the one lent is the largest base on the board, not Law by default.
- */
 export function createOp14LawGuardModule(): PolicyModule {
   return heuristics("op14-law-guard", [
     never("Do not trash two cards for Law's swap above one Life.")

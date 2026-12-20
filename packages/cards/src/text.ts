@@ -1,29 +1,14 @@
-/**
- * Printed card text as a runtime asset.
- *
- * The text a card prints is Bandai's copyright, so the repository commits only
- * what the rules derive from it (`CardRules`) and the published app ships no
- * text at all. Whoever holds the text -- a test run with the reference cache
- * on disk, a `--with-text` build, or a tool that just fetched Bandai's card
- * list -- registers it here, and every reader asks this module rather than the
- * card record.
- *
- * A loaded text cache takes precedence over any inline `effect`/`trigger`.
- */
 export interface PrintedText {
   effect: string;
   trigger: string;
 }
 
-/** The shape of the text cache on disk, and of the text half of an asset pack. */
 export interface PrintedTextPack {
   version: 1;
-  /** Where the text was read from, for the reader's information only. */
   source?: string;
   cards: Readonly<Record<string, PrintedText & { name?: string }>>;
 }
 
-/** Parses a pack from JSON text, rejecting anything that is not one. */
 export function parsePrintedTextPack(json: string): PrintedTextPack {
   const parsed: unknown = JSON.parse(json);
   if (
@@ -41,7 +26,6 @@ export function parsePrintedTextPack(json: string): PrintedTextPack {
 const loaded = new Map<string, PrintedText>();
 const listeners = new Set<() => void>();
 
-/** Registers text for many cards at once; later loads override earlier ones. */
 export function loadPrintedText(
   entries:
     | Readonly<Record<string, Partial<PrintedText> & { name?: string }>>
@@ -61,33 +45,23 @@ export function loadPrintedText(
   return count;
 }
 
-/** The text a load registered for `cardNumber`, if any. */
 export function loadedPrintedText(cardNumber: string): PrintedText | undefined {
   return loaded.get(cardNumber);
 }
 
-/** How many cards have text registered. */
 export function loadedPrintedTextCount(): number {
   return loaded.size;
 }
 
-/**
- * Every text this process holds, in the shape {@link loadPrintedText} takes.
- *
- * For handing the text across a realm boundary, where the other side has its
- * own empty copy of this module, and for a test to restore what it replaced.
- */
 export function loadedPrintedTextPack(): Record<string, PrintedText> {
   return Object.fromEntries(loaded);
 }
 
-/** Forgets every loaded text; for tests and for unloading a pack. */
 export function clearPrintedText(): void {
   loaded.clear();
   for (const listener of listeners) listener();
 }
 
-/** Called after every load or clear, so a UI can re-render its text. */
 export function onPrintedTextChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

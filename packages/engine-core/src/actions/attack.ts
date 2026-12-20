@@ -1,9 +1,3 @@
-/**
- * `attack`: Declare an attack: open the battle, then the reaction and Block windows.
- *
- * One of the eleven handlers `applyAction` dispatches to; see
- * `actions/index.ts` for the table and the contract they share.
- */
 import {
   dispatchMechanicInvocations,
   whenRestedInvocation,
@@ -39,13 +33,6 @@ export function applyAttack({
   } else if (attackingCharacter) {
     attackingCharacter.rested = true;
   }
-  // A negated card still attacks -- attacking is not an ability -- but none of
-  // the attack-time clauses below are its to use any more. Dropping the
-  // reference is how every branch in the chain honours that at once. A Leader is
-  // negated under its own synthetic instance id (OP09-093 Marshall.D.Teach is
-  // the only card in the format that does it), so the same read answers both
-  // seats: OP17-039/099 are the two Leaders that print a `[When Attacking]` to
-  // lose.
   const attackerCard: CardInstance | undefined = effectsNegated(
     state,
     offered.attackerInstanceId,
@@ -57,10 +44,7 @@ export function applyAttack({
           cardNumber: state.players[activePlayer].leaderCardNumber,
         }
       : attackingCharacter;
-  // The declared power is read only after `state.activeAttack` is live: a
-  // "while attacking" static ability (e.g. OP16-055) reads `state.activeAttack`
-  // to know it is the one attacking, and evaluating the power before this
-  // assignment would run it against the pre-declaration (null) value instead.
+  // Assign state.activeAttack before reading declared power so 'while attacking' statics see the live attack.
   state.activeAttack = {
     attackerPlayerId: activePlayer,
     defenderPlayerId,
@@ -85,18 +69,6 @@ export function applyAttack({
       : attackerCard?.cardNumber === "OP14-015"
         ? { amount: -1000, expiresAtTurn: state.turn }
         : null;
-  // OP08-043 Edward.Newgate's toll: "…none of the selected Characters can
-  // attack unless your opponent trashes N cards from their hand whenever they
-  // attack". `canAttack` has already refused the declaration if the hand is too
-  // small, so the price is payable by the time this runs and the only question
-  // left is which cards go.
-  //
-  // Charged in the same window a `[When Attacking]` clause resolves in, and
-  // queued *ahead* of it so the cost is paid before the attacker's own text
-  // pays out. The six card-number branches below it are not composed with the
-  // toll -- they are the imperative attack-time tail in
-  // `LEGACY_IMPERATIVE_CARDS`, and a taxed attacker that is also one of them
-  // skips its own clause. That retires when those cards move onto the registry.
   const taxedAttacker =
     attackingCharacter &&
     (attackingCharacter.attackTaxUntilTurn ?? -1) >= state.turn
@@ -209,19 +181,12 @@ export function applyAttack({
     attackerCard &&
     eligibleWhenAttackingProgram(state, activePlayer, attackerCard)
   ) {
-    // [When Attacking] programs resolve before the Block window, like the
-    // hardcoded attack-time effects beside them.
     const { program, oncePerTurnKey } = eligibleWhenAttackingProgram(
       state,
       activePlayer,
       attackerCard,
     )!;
-    // A clause whose outermost condition fails as the attack is declared --
-    // a `[DON!! xN]` short of its DON!! -- never took effect, so it has no
-    // `[Once Per Turn]` use to spend: a later attack the same turn that meets
-    // it (the OP18-022 Leader, stood back up by Chimney) is still answered.
-    // Read before dispatch, because a clause that does fire can change what
-    // the condition reads.
+    // Check outer gate failure before dispatch (firing mutates state); a failed gate must not spend [Once Per Turn].
     const effect = program.program.effect;
     const gateFailed =
       effect.kind === "if" &&
@@ -256,32 +221,18 @@ export function applyAttack({
       };
       state.phase = "main";
       state.activePlayer = activePlayer;
-      // The first question may be the defender's: P-048 Arlong
-      // has them choose the card from their own hand (Bandai's P-048#1).
       handOverPendingEffect(state);
       if (program.oncePerTurn && !declinedBySkip(program.program.effect)) {
-        // Only a "you may" clause can be declined: anything else has been
-        // used once it is dispatched, and "skip" there answers an inner
-        // "up to N" with none while the rest resolves (OP18-029 Chopper
-        // restands either way).
+        // Only leading 'you may' defers OPT; 'skip' on a mandatory effect answers an inner 'up to' while the rest still resolves.
         state.oncePerTurn.push(oncePerTurnKey);
       } else if (program.oncePerTurn) {
-        // A dual-timed card (OP17-048/058 print both this and `[On Your
-        // Opponent's Attack]`) shares its budget with that table's own
-        // `onOpponentAttackPending` -- the resolve-effect handler that
-        // marks the key on "not skip" does not care which table dispatched
-        // it. Spent on the answer that takes the offer, never the decline,
-        // the same rule as that table.
+        // Reuses onOpponentAttackPending so resolve-effect marks the shared [Once Per Turn] key only if the player accepts, not on decline.
         state.activeAttack.onOpponentAttackPending = {
           sourceInstanceId: attackerCard.instanceId,
           oncePerTurnKey,
         };
       }
     } else if (program.oncePerTurn && !gateFailed) {
-      // A program that resolved without asking anything has been used --
-      // the same rule `offerOnOpponentAttackEffect` follows, since
-      // `requires` (and `handCardsMatching`) already guarantee this dispatch
-      // did something rather than silently no-op.
       state.oncePerTurn.push(oncePerTurnKey);
     }
   } else if (
@@ -289,12 +240,6 @@ export function applyAttack({
     attackerCard &&
     whenRestedInvocation(state, activePlayer, attackingCharacter)
   ) {
-    // "[printed text omitted -- pnpm card:text <card>]" -- OP14's Green
-    // package. Declaring an attack is the commonest way a Character becomes
-    // rested and the only one outside the `rest` node's own signal, so it is
-    // dispatched here, in the same window and with the same resume plumbing
-    // `[When Attacking]` above uses. Every clause in the registry is
-    // `[Your Turn]`-gated or narrower, which `whenRestedInvocation` reads.
     const dispatched = dispatchMechanicInvocations(
       state,
       [whenRestedInvocation(state, activePlayer, attackingCharacter)!],
@@ -322,9 +267,7 @@ export function applyAttack({
     const eligibleInstanceIds = state.players[defenderPlayerId].board
       .filter((card) => (db.require(card.cardNumber).power ?? 99_999) <= 2000)
       .map((card) => card.instanceId);
-    // Offered with nothing to K.O. as well: "up to 1" lets the cost be paid
-    // for no Character, and a returned DON!! is itself an event other cards
-    // answer (ST34-001 Katakuri adds two).
+    // Open even with 0 KO targets: 'up to 1' allows paying the DON!!-1 cost for no Character so DON!!-returned watchers still fire.
     state.pendingEffect = {
       kind: "st34-don-minus-ko",
       playerId: activePlayer,
@@ -399,10 +342,6 @@ export function applyAttack({
   }
 }
 
-/**
- * Whether the first question `effect` asks is a "you may" whose "skip" leaves
- * the whole clause unresolved, so its `[Once Per Turn]` use is still unspent.
- */
 function declinedBySkip(effect: MechanicEffect): boolean {
   if (effect.kind === "optional") return true;
   if (effect.kind === "if")

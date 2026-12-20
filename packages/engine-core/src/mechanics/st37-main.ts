@@ -1,9 +1,3 @@
-/**
- * ST-37 `[Activate: Main]` and `[Main]` Event programs.
- *
- * Comments paraphrase what each program has to do rather than quoting the card
- * -- printed text is a runtime asset, not repo content.
- */
 import { SOURCE_BINDING } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { payFromHand } from "./shared.js";
@@ -13,8 +7,6 @@ import { ALABASTA_LEADER, ONLY_ALABASTA_CHARACTERS } from "./st37-shared.js";
 export const st37MainMechanics: SetMechanics = {
   activateMain: [
     [
-      // ST37-005 Nami: trash self to give an opposing Character -2000 under an
-      // Alabasta Leader.
       "ST37-005",
       {
         oncePerTurn: false,
@@ -38,8 +30,6 @@ export const st37MainMechanics: SetMechanics = {
       },
     ],
     [
-      // ST37-007 Monkey.D.Luffy: trash 1 from hand to negate an opposing
-      // Character with 10000 power or less for this turn.
       "ST37-007",
       {
         oncePerTurn: true,
@@ -72,8 +62,6 @@ export const st37MainMechanics: SetMechanics = {
       },
     ],
     [
-      // ST37-013 Nefeltari Vivi & Karoo: trash 1 from hand to give 1 rested
-      // DON!!, then force opponent with 5+ hand to trash 1.
       "ST37-013",
       {
         oncePerTurn: true,
@@ -119,8 +107,6 @@ export const st37MainMechanics: SetMechanics = {
   ],
   eventMain: [
     [
-      // ST37-016: under an Alabasta Leader, K.O. an opposing Character with
-      // 3000 base power or less.
       "ST37-016",
       {
         cost: 1,
@@ -146,8 +132,6 @@ export const st37MainMechanics: SetMechanics = {
       },
     ],
     [
-      // ST37-017: while all own Characters are Alabasta, trash an opposing
-      // Character with 10000 base power or less.
       "ST37-017",
       {
         cost: 6,

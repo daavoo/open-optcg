@@ -67,7 +67,6 @@ import {
 import type { Seat } from "../analytics.js";
 import type { HeadlessTable } from "../swiss-tables.js";
 
-/** What the lobby's Start leads to: one match, or a Swiss pod. */
 export type SealedFormat = "single" | "swiss";
 
 export interface SealedRun {
@@ -77,36 +76,23 @@ export interface SealedRun {
   readonly opponentSeed: string;
   readonly opponentPool: SealedPool;
   readonly opponentPacksOpened: number;
-  /** The player's deck in progress: card number to copy count. */
   deck: Record<string, number>;
   opponentController: Exclude<ControllerKind, "human">;
 }
 
-/** The sealed builder's state, reset each time a sealed run begins. */
 export interface SealedState {
   run: SealedRun | null;
-  /**
-   * The expansion the lobby is set to. Outlives a run, the way the 1v1 lobby's
-   * deck picks do, so coming back from a match reopens on the same boosters.
-   */
   expansion: string;
-  /** What the available pool is narrowed by: the two search boxes, the
-      colours and the cost bounds. */
   filter: CatalogFilter;
   sort: CatalogSortKey;
   message: string;
   catalogScrollTop: number;
   format: SealedFormat;
-  /** How many rounds a Swiss event entered from this run will last. */
   swissBots: number;
-  /** The Swiss event the run's deck is entered in, once it has started. */
   event: SwissEvent | null;
-  /** The person's table whose match is on the board, until it is recorded. */
   playingTable: SwissTable | null;
 }
 
-/** The pieces this screen shares with the rest of the app: the shared
-    dialogs, and navigation and match-launch it does not own. */
 export interface SealedContext {
   renderCardDetailDialog(): string;
   bindCardDetailDialog(rerender: () => void): void;
@@ -119,15 +105,9 @@ export interface SealedContext {
   applyTheme(): void;
   beginMatch(config: MatchConfig): void;
   randomSeed(): string;
-  /** Whether the System-1 scorer can pilot a seat; see `setup.ts`. */
   scorerAvailable(): boolean;
-  /** Re-renders whichever sealed view (lobby or builder) is on screen. */
   rerender(): void;
   goHome(): void;
-  /**
-   * Plays AI-against-AI tables off the main thread, resolving each table's
-   * winning seat (null at the action ceiling); see `swiss-tables.ts`.
-   */
   playTables(
     tables: readonly HeadlessTable[],
     seedPrefix: string,
@@ -150,16 +130,6 @@ export function emptyState(): SealedState {
   };
 }
 
-/**
- * The lobby's pick, falling back to the newest when the stored code names an
- * expansion this build no longer ships.
- *
- * Every build offers every expansion, the sealed-only demo included. That cut
- * used to be narrowed to one, because it base64'd its card art into a single
- * HTML file at roughly 20 MB a set; it now serves art beside the page like the
- * hosted build does (`artBesidePage` in `tools/build-web.ts`), so there is no
- * page-weight reason left to show a reader less than the app has.
- */
 function currentExpansion(state: SealedState): SealedExpansion {
   return (
     SEALED_EXPANSIONS.find((expansion) => expansion.code === state.expansion) ??
@@ -167,21 +137,10 @@ function currentExpansion(state: SealedState): SealedExpansion {
   );
 }
 
-/**
- * The art key a booster pack's photo is stored under.
- *
- * A pseudo card number, so the pack photo rides the card-art path already in
- * place -- fetched into gitignored `local-art/` by `tools/download-deck-art.ts`,
- * inlined or copied beside the page by `tools/build-web.ts` -- rather than
- * needing a second one. `-PACK` cannot collide with a real card: every printed
- * number ends in three digits.
- */
 function packArtKey(expansion: SealedExpansion): string {
   return `${expansion.code}-PACK`;
 }
 
-/** The pack itself: the official photo where the build has it, the drawn pack
-    in `styles/sealed.css` where it doesn't. */
 function packImage(expansion: SealedExpansion): string {
   const art = assetUrl(packArtKey(expansion));
   return `<span class="booster-pack ${art ? "has-art" : ""}"${art ? ` style="--booster-art:url('${art}')"` : ""} aria-hidden="true">
@@ -189,15 +148,6 @@ function packImage(expansion: SealedExpansion): string {
   </span>`;
 }
 
-/**
- * Product code, what a run of it costs, and whether it is the newest, as the
- * pills that ride under an expansion's title in the picker's tiles.
- *
- * They are a comparison aid, so they live where expansions are compared. On
- * the chosen card there is one expansion and nothing to weigh it against: the
- * pack art prints the set code, and the button under it already says how many
- * packs are about to be opened.
- */
 function tags(expansion: SealedExpansion, latest: boolean): string {
   return `<span class="booster-tags">
     <span class="booster-tag code">${escapeHtml(expansion.productCode)}</span>
@@ -206,11 +156,6 @@ function tags(expansion: SealedExpansion, latest: boolean): string {
   </span>`;
 }
 
-/**
- * The chosen expansion, as one card that is entirely the button that changes
- * it: the screen chooses one opaque thing before a single primary action, so
- * the choice and the control that changes it are the same surface.
- */
 function boosterChoice(expansion: SealedExpansion): string {
   return `<button class="booster-choice" type="button" data-open-booster-picker aria-haspopup="dialog">
     <span class="booster-choice-head">
@@ -223,8 +168,6 @@ function boosterChoice(expansion: SealedExpansion): string {
   </button>`;
 }
 
-/** The grid the expansion is picked from: every booster sealed supports, as the
-    pack it is sold in. Same modal the 1v1 lobby picks a deck in. */
 function boosterPickerDialog(state: SealedState): string {
   const selected = currentExpansion(state).code;
   const tiles = SEALED_EXPANSIONS.map(
@@ -250,8 +193,6 @@ function boosterPickerDialog(state: SealedState): string {
   </div>`;
 }
 
-/** One match against one AI, or a Swiss event: the choice the lobby makes
-    before any pack is opened, since it decides what Start leads to. */
 function formatChoice(format: SealedFormat): string {
   const option = (value: SealedFormat, title: string, detail: string) =>
     `<label class="sealed-format-option${format === value ? " picked" : ""}">
@@ -314,9 +255,6 @@ export function bindLobby(state: SealedState, ctx: SealedContext): void {
     .forEach((tile) => {
       tile.addEventListener("click", () => {
         state.expansion = tile.dataset.pickExpansion!;
-        // Picking an expansion changes the choice card's title, pills, pack and
-        // brief, which is most of the screen -- cheaper to redraw it than to
-        // patch it.
         toggleAppDialog("booster-picker", false);
         ctx.rerender();
       });
@@ -339,15 +277,6 @@ export function bindLobby(state: SealedState, ctx: SealedContext): void {
   bindAppDialogDismissal();
 }
 
-/**
- * The strongest pilot this build can actually offer, which is the same
- * reasoning the 1v1 lobby's default follows: the learned model where the build
- * carries one, the heuristic agent otherwise.
- *
- * Exported because a run started while the capability probe was still in
- * flight has to be re-answered when it lands, and the answer must not drift
- * from the one a fresh run gets.
- */
 function strongestPilot(
   ctx: Pick<SealedContext, "scorerAvailable">,
 ): Exclude<ControllerKind, "human"> {
@@ -363,9 +292,6 @@ export function beginRun(
   message = "",
 ): void {
   const opponentSeed = ctx.randomSeed();
-  // The AI opens the player's expansion, not the lobby's: an imported list can
-  // be filed under a set the lobby is not currently showing, and a sealed match
-  // is two pools from the same boosters or it is not sealed.
   const { pool: opponentPool, packsOpened: opponentPacksOpened } =
     openSealedPool(opponentSeed, pool.expansion);
   state.run = {
@@ -396,13 +322,6 @@ function startRun(state: SealedState, ctx: SealedContext): void {
   beginRun(state, ctx, pool, packsOpened, {});
 }
 
-/**
- * "Import a deck" bypasses booster opening entirely: the imported list
- * becomes both the deck and the pool it was drawn from (see
- * `poolFromDeckList`), so `validateSealedDeck` only ever rejects it for the
- * ordinary reasons -- wrong card count, an unknown or unimplemented card --
- * never for exceeding what was opened.
- */
 function startRunFromImport(
   state: SealedState,
   ctx: SealedContext,
@@ -413,9 +332,6 @@ function startRunFromImport(
       `A sealed deck list must include exactly "1x ${SEALED_LEADER}" as its Leader.`,
     );
   }
-  // Filed under the expansion the list is mostly from rather than the lobby's
-  // pick, since the list is its own pool and the lobby's boosters had no part
-  // in it. That is also what the AI's pool is then opened from.
   const expansion = expansionOfDeckList(parsed.cards);
   const pool = poolFromDeckList(parsed.cards, expansion);
   const validation = validateSealedDeck({ cards: parsed.cards }, pool);
@@ -424,9 +340,6 @@ function startRunFromImport(
   beginRun(state, ctx, pool, 0, { ...parsed.cards }, "Deck list imported.");
 }
 
-/** Corrects a run's opponent controller if it names one this build can't
-    offer -- called before every render, since a learned model fetched after
-    the page drew can fail to arrive after the run began. */
 export function normalizeOpponentController(
   state: SealedState,
   ctx: SealedContext,
@@ -436,12 +349,6 @@ export function normalizeOpponentController(
     state.run.opponentController = "rules";
 }
 
-/**
- * Replaces the deck with the one the AI builds from this pool: the same
- * `autoBuildSealedDeckBest` that builds the opponent's, so on a set with a
- * measured card-value table (OP-18) it keeps the forty copies the learned
- * model's self-play rates highest, and elsewhere it is GRAPE.
- */
 export function autoBuildDeck(state: SealedState): void {
   if (!state.run) return;
   state.run.deck = { ...autoBuildSealedDeckBest(state.run.pool).cards };
@@ -463,8 +370,6 @@ export function renderBuilder(state: SealedState, ctx: SealedContext): string {
   const deckCards = poolCards.filter(
     (card) => (run.deck[card.cardNumber] ?? 0) > 0,
   );
-  // The pool shows every card opened, in the deck or not, so a card stays
-  // where it was found while copies move in and out of the deck above it.
   const availableCards = poolCards.filter((card) =>
     matchesCatalogFilter(card, state.filter),
   );
@@ -605,9 +510,6 @@ function launchMatch(
   ctx.beginMatch(config);
 }
 
-/* --- The Swiss event ------------------------------------------------------- */
-
-/** Enters the built deck in a new event and opens its first round. */
 function enterEvent(state: SealedState, ctx: SealedContext): void {
   if (!state.run) return;
   const run = state.run;
@@ -623,12 +525,6 @@ function enterEvent(state: SealedState, ctx: SealedContext): void {
   ctx.rerender();
 }
 
-/**
- * Plays the current round's AI-against-AI tables and records them as they
- * come in. Under the learned model when it is the opponent; the rules agents
- * stand in when the model cannot be run in the worker, so a round is never
- * left unplayed.
- */
 function playAiTables(state: SealedState, ctx: SealedContext): void {
   const event = state.event;
   if (!event) return;
@@ -652,8 +548,7 @@ function playAiTables(state: SealedState, ctx: SealedContext): void {
         winner === "first" ? table.a : winner === "second" ? table.b : -1,
       );
     });
-    // The person may be mid-match: the board is theirs until they leave it,
-    // and the event screen picks the results up then.
+    // Skip rerender while a human match is on the board; results show once they return.
     if (!state.playingTable) ctx.rerender();
   };
   ctx
@@ -670,7 +565,6 @@ function playAiTables(state: SealedState, ctx: SealedContext): void {
     });
 }
 
-/** Records one table and, when that pairs a new round, starts its AI tables. */
 function settle(
   state: SealedState,
   ctx: SealedContext,
@@ -681,7 +575,6 @@ function settle(
   if (recordResult(state.event, table, winner)) playAiTables(state, ctx);
 }
 
-/** Puts the person's table of the current round on the board. */
 function playRound(state: SealedState, ctx: SealedContext): void {
   const event = state.event;
   if (!event || eventComplete(event)) return;
@@ -696,19 +589,10 @@ function playRound(state: SealedState, ctx: SealedContext): void {
   );
 }
 
-/**
- * Whether a Swiss round's match is the one on the board, so leaving it goes
- * back to the event rather than home.
- */
 export function playingEventRound(state: SealedState): boolean {
   return state.event !== null && state.playingTable !== null;
 }
 
-/**
- * Records the person's match: a win when their seat (p1) won it, a loss
- * otherwise -- leaving a round's match before it ends concedes it, as at a
- * table.
- */
 export function finishRound(
   state: SealedState,
   ctx: SealedContext,

@@ -1,16 +1,3 @@
-/**
- * A bridge trace (`sys1.traces.write_trace`) as a readable game log: replays
- * its action ids through the engine and prints, turn by turn, each side's
- * Life, hand, DON!! and board, every action by its offer summary, the public
- * events it caused, and -- for the scorer's own decisions -- the win
- * probability it saw and the options it weighed. A trace carries opaque
- * action ids only; this is what makes one reviewable without the app.
- *
- *   pnpm exec tsx ml/bridge/trace-text.ts <trace.jsonl | dir> [out-dir]
- *
- * With a directory, every `.jsonl` in it is rendered, to `out-dir` (default:
- * beside each trace, `.txt`).
- */
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import {

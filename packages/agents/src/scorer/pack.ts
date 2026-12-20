@@ -1,10 +1,3 @@
-/**
- * The model pack: everything the in-browser scorer needs, in one JSON value.
- *
- * Written by `ml/sys1/export_compact.py` (`CompactPack`). Weights travel as one
- * base64 blob of little-endian float16, which is half the size of float32 and
- * decodes in a few milliseconds; each tensor names its offset and shape in it.
- */
 import {
   ScorerModel,
   type MatmulBackend,
@@ -17,15 +10,12 @@ import { CompactModel, type CompactConfig } from "./compact-model.js";
 
 export interface ScorerPack {
   version: number;
-  /** The checkpoint this was exported from, for display and bug reports. */
   source: string;
-  /** Whether the checkpoint read printed card text in training, and so may not be published. */
   trainedOnPrintedText?: boolean;
   config: ScorerConfig;
   cards: string[];
   tokenizer: TokenizerTables;
   tensors: Record<string, { offset: number; shape: number[] }>;
-  /** base64 float16, little-endian. */
   data: string;
 }
 
@@ -45,7 +35,6 @@ function decodeBase64(text: string): Uint8Array {
   return bytes;
 }
 
-/** The packed float16 tensors, each decoded to float32. */
 function decodeTensors(
   data: string,
   entries: Record<string, { offset: number; shape: number[] }>,
@@ -68,20 +57,13 @@ function decodeTensors(
   return tensors;
 }
 
-/**
- * The small scorer's pack (`ml/sys1/export_compact.py`): the
- * same float16 blob, a `kind` that tells it from the text scorer's, and no
- * tokenizer -- the compact encoding has no text.
- */
 export interface CompactPack {
   kind: "compact";
   version: number;
-  /** `COMPACT_VERSION` of the encoding the model was trained on (`compact.ts`). */
   compactVersion: number;
   source: string;
   trainedOnPrintedText?: boolean;
   config: CompactConfig;
-  /** Card numbers in row order: `cards.json` sorted by number. */
   cards: string[];
   tensors: Record<string, { offset: number; shape: number[] }>;
   data: string;
@@ -93,41 +75,20 @@ export function isCompactPack(
   return "kind" in pack;
 }
 
-/**
- * A deck adapter (`ml/sys1/export_adapter.py`): a low-rank
- * update of a base pack's blocks and heads, trained piloting one deck. Each
- * adapted layer `<layer>` carries `<layer>.a` (in, rank) and `<layer>.b`
- * (rank, out), already scaled, and plays as `<layer>.w + a @ b`.
- *
- * It may also carry its own card-table rows for the cards it pilots
- * (`cardRows`, in the order of its `card.rows` tensor): the low-rank update
- * leaves the table frozen, and a card only its deck plays is barely trained
- * in the base. They replace the base's rows only in the model this adapter
- * makes, so a seat without it reads every card as the base does.
- */
 export interface CompactAdapter {
   kind: "compact-adapter";
   version: number;
-  /** The list it was trained piloting: its Leader picks the seats it plays (`adapterFor`). */
   deck: { id: string; leader: string; cards: Record<string, number> };
-  /**
-   * `"list"` plays only a seat with exactly `deck`'s cards; absent, any seat
-   * with its Leader. A list-scoped adapter is for a build whose Leader also
-   * fronts other lists the adapter was never measured piloting.
-   */
   scope?: "list";
-  /** The base pack's `source`: the adapter is meaningless over any other. */
   base: string;
   source: string;
   trainedOnPrintedText?: boolean;
   rank: number;
-  /** Card numbers whose rows `card.rows` holds, in order. */
   cardRows?: string[];
   tensors: Record<string, { offset: number; shape: number[] }>;
   data: string;
 }
 
-/** Cards two lists share, counting copies. */
 function sharedCards(
   left: Record<string, number>,
   right: Record<string, number>,
@@ -138,21 +99,12 @@ function sharedCards(
   return shared;
 }
 
-/** Cards in a list, counting copies. */
 function listSize(cards: Record<string, number>): number {
   let size = 0;
   for (const count of Object.values(cards)) size += count;
   return size;
 }
 
-/**
- * The adapter for a seat's deck: any adapter trained under the same Leader.
- * An adapter learns how to play a Leader's engine more than one exact list,
- * and a player's own build of that Leader can differ in many slots, so the
- * Leader alone decides -- unless the adapter is scoped to its own list, when
- * the seat must play exactly that list. Where two adapters qualify, the one
- * whose list has the most cards in common with the seat's wins.
- */
 export function adapterFor(
   adapters: readonly CompactAdapter[],
   deck: { leader: string; cards: Record<string, number> },
@@ -217,15 +169,12 @@ function applyAdapter(
   }
 }
 
-/** The pack's model, with `adapter`'s update applied when one is given. */
 export function loadCompact(
   pack: CompactPack,
   adapter?: CompactAdapter,
 ): CompactModel {
   if (pack.version !== 1) throw new Error("COMPACT_PACK_VERSION");
-  // Every version since 1 only appends -- zones in 2, zones and global numbers
-  // in 3, option numbers in 4, card numbers in 5 and 6 -- so an older model
-  // reads a newer decision with those dropped (`CompactModel`'s `#known`).
+  // Older compactVersions are accepted because new versions only append fields, which older models drop via #known.
   if (
     !Number.isInteger(pack.compactVersion) ||
     pack.compactVersion < 1 ||

@@ -1,25 +1,3 @@
-/**
- * Add the learned model's win rate with each build of a Leader to a
- * `deck-standings.json`, as its `builds` map (`packages/web/src/deck-standings.ts`),
- * which the deck picker sorts a Leader's builds by.
- *
- *   pnpm standings:builds best-variants.json [piloting.json ...] \
- *     [--standings packages/web/src/deck-standings.json] [--out FILE]
- *
- * Reads two report shapes, told apart by what their rows carry:
- *
- * - `ml/sys1/best_variants.py`'s report: `decks[].builds[]` rows with `build`,
- *   `win_rate`, `games`; a shipped base appears under its own id. Its `field`
- *   becomes `buildField`.
- * - A piloting comparison (`decks[]` rows with `deck`, `games` and a
- *   `candidate` win rate): the rate of the candidate checkpoint -- the deck's
- *   adapter, which is what the app pilots that Leader with.
- *
- * Later reports win where two rate the same build, so list the general report
- * first and a Leader's adapter report after it. The file is rewritten in
- * place unless `--out` names another; the maintainer then uploads it to the
- * model release in place of the old asset.
- */
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import type { DeckStanding } from "../packages/web/src/deck-standings.js";
@@ -29,7 +7,6 @@ export interface BuildRates {
   field?: string[];
 }
 
-/** The build rates a report carries, in either shape the header names. */
 export function readBuildRates(report: unknown): BuildRates {
   const decks = (report as { decks?: unknown }).decks;
   if (!Array.isArray(decks)) throw new Error("report has no `decks` array");
@@ -62,11 +39,6 @@ export function readBuildRates(report: unknown): BuildRates {
     : { rates };
 }
 
-/**
- * `standings` with its `builds` replaced by the rates of `reports`, the later
- * report winning a build two of them rate. Everything else in the file is
- * kept as it was.
- */
 export function mergeBuildRates(
   standings: Record<string, unknown>,
   reports: readonly BuildRates[],

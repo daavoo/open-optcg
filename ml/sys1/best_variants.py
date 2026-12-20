@@ -139,16 +139,12 @@ def summarise(
                 entry.update(diff=diff, diff_se=se, diff_pairs=n)
             builds.append(entry)
         best = max(builds, key=lambda b: (b["diff"], b["shipped"]))
-        # Only a base the app offers has a shelf to move. A variant of a
-        # training-only list still plays the games -- it is how the model
-        # learns the list -- but a win there is not a promotion.
         shippable = base in shippable_bases
         decks.append({
             "base": base,
             "builds": sorted(builds, key=lambda b: -b["diff"]),
             "best": best["build"],
             "shippable": shippable,
-            # A finite SE needs two pairs; with fewer, nothing is clear.
             "clear": shippable and not best["shipped"] and best["diff"] > 2 * best["diff_se"],
         })
     return decks, truncated
@@ -157,7 +153,6 @@ def summarise(
 def markdown(result: dict) -> str:
     decks = result["decks"]
     clear = [d for d in decks if d["clear"]]
-    # Cleared on a base the app does not offer: a real result, nothing to ship.
     held = [d for d in decks if not d["shippable"] and d["builds"][0]["diff"] > 2 * d["builds"][0]["diff_se"]
             and not d["builds"][0]["shipped"]]
     lines = [
@@ -219,11 +214,6 @@ def main() -> None:
     env = VectorEnv(args.workers)
     deck_ids, _ = catalog(env)
     variants = {base: v for base, v in deck_variants(env).items() if v}
-    # Scratch variants: a deck whose id is "<base> ~ <label>" is another build
-    # of <base> (the maintainer's lists, the TCG Match Making rankings), and
-    # the base is its shipped list. They are training-only ids, so the app's
-    # catalog does not carry them; this is how a new list is measured against
-    # the shipped one before it becomes a Community list.
     orphans = []
     for deck in deck_ids:
         if " ~ " in deck:
@@ -246,8 +236,6 @@ def main() -> None:
             raise SystemExit(f"not selectable decks: {sorted(unknown)}")
     field = {base: [d for d in pool if d != base] for base in base_decks}
     if orphans:
-        # A tree whose deck catalog predates the base measures nothing for
-        # these, silently: say so, because the run reads as complete.
         print(f"{len(orphans)} variants of a base this tree does not have, not measured: "
               f"{', '.join(sorted(orphans))}", flush=True)
     specs = plan(base_decks, variants, field, args.games, args.seed)

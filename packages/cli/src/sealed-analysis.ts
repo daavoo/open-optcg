@@ -1,23 +1,3 @@
-/**
- * Sealed pick-rate analysis — rules agent vs rules agent over random OP17 pools.
- *
- * Each game opens two independently-seeded pools (one per seat, following
- * `play-sealed.ts`'s `${seed}:p1`/`${seed}:p2` convention and the same pack-count
- * escalation ladder), auto-builds a 40-card deck from each with the configured
- * `deckBuilder` (default `autoBuildSealedDeck`; see {@link DECK_BUILDERS} for
- * `autoBuildSealedDeckGrape`), and plays a full rules-vs-rules game under the
- * shared Rainbow Luffy Leader both sealed seats use. The point isn't the win
- * itself — it's recording, per card, whether it was in the opened pool,
- * whether the auto-builder kept it, and whether that seat won, so a human who
- * just opened a real booster can ask "is this card usually worth keeping."
- *
- * That question is answered as an association, not a pick order, the same
- * caveat `packages/web/src/analytics.ts`'s `cardImpact` documents: a card that
- * only survives the auto-builder's curve heuristic in decks that were already
- * strong inherits whatever those decks were worth. `impactRows`/`usageRows`
- * mirror that module's shape for the same reason. Read it as full-pool
- * coverage bought cheaply, not as a causal per-card estimate.
- */
 import {
   acceptsSimulator,
   RegistryRulesAgent,
@@ -49,10 +29,8 @@ import type {
   PublicEvent,
 } from "@one-piece-sim/protocol";
 
-/** Below this a bucket's win rate is noise, so the impact split leaves it out. */
 export const MIN_CARD_SAMPLE_GAMES = 3;
 
-/** Which auto-builder's kept/cut split this run measures. Both seats always use the same one. */
 export type SealedDeckBuilder = (pool: SealedPool) => SealedDeck;
 
 export const DECK_BUILDERS: Readonly<Record<string, SealedDeckBuilder>> = {
@@ -75,7 +53,6 @@ export interface OpenedSeatPool {
   packsOpened: number;
 }
 
-/** Same escalation ladder `play-sealed.ts` uses, so both tools open identical pools for the same seed. */
 export function openSeatPool(
   seed: string,
   expansion: string = DEFAULT_SEALED_EXPANSION,
@@ -106,20 +83,11 @@ export interface SealedAnalysisGame {
   turns: number;
   actions: number;
   completed: boolean;
-  /** Card number -> copies opened in that seat's pool. */
   pool: Record<PlayerId, Record<string, number>>;
-  /** Card number -> copies in the 40-card deck the auto-builder kept. */
   deck: Record<PlayerId, Record<string, number>>;
-  /** Card number -> in-game usage, only present for cards actually played. */
   usage: Record<PlayerId, Record<string, CardUsage>>;
 }
 
-/**
- * A seed whose game threw instead of finishing, kept separate from
- * {@link SealedAnalysisGame} rather than folded into `completed: false` — an
- * action-ceiling stalemate is expected noise the summary already accounts for,
- * while a thrown error is an engine bug a bulk run should surface, not swallow.
- */
 export interface SealedAnalysisFailure {
   seed: string;
   message: string;
@@ -134,7 +102,6 @@ export interface RunSealedAnalysisOptions {
   seeds: number;
   seedPrefix?: string;
   maxActions?: number;
-  /** Which builder both seats use. Default `autoBuildSealedDeck`, unchanged from before this option existed. */
   deckBuilder?: SealedDeckBuilder;
   onProgress?: (completed: number, total: number) => void;
 }
@@ -286,16 +253,10 @@ function findCardNumber(
     .find((card) => card.instanceId === instanceId)?.cardNumber;
 }
 
-/* ---------------------------------------------------------------------------
-   Games in, per-card pick-rate report out
-   ------------------------------------------------------------------------ */
-
 export interface CardPickStatistics {
   cardNumber: string;
-  /** Games where this seat's pool opened at least one copy. */
   poolGames: number;
   averageCopiesInPool: number;
-  /** Of those, games where the auto-builder kept it in the 40. */
   deckGames: number;
   pickRate: number;
   deckGamesDecided: number;
@@ -304,7 +265,6 @@ export interface CardPickStatistics {
   cutGamesDecided: number;
   winsCut: number;
   winRateCut: number;
-  /** Win rate kept minus win rate cut. An association, not a pick order. */
   delta: number;
   plays: number;
   activations: number;
@@ -410,7 +370,6 @@ function addUsage(total: CardUsage, extra: CardUsage | undefined): CardUsage {
   };
 }
 
-/** Rows worth showing as a pick signal: both buckets deep enough, biggest split first. */
 export function impactRows(
   cards: readonly CardPickStatistics[],
   minimumGames: number = MIN_CARD_SAMPLE_GAMES,
@@ -424,13 +383,6 @@ export function impactRows(
     .sort((left, right) => right.delta - left.delta);
 }
 
-/**
- * The same rows without the split, ordered by how often the card was kept.
- *
- * A card the auto-builder always keeps (or always cuts) has no comparison
- * group, so {@link impactRows} drops it correctly — there is nothing to compare
- * against. This is what a small run falls back to so it still says something.
- */
 export function usageRows(
   cards: readonly CardPickStatistics[],
 ): CardPickStatistics[] {

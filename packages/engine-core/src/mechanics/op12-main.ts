@@ -1,6 +1,3 @@
-/**
- * OP12 `[Main]` Events and `[Activate: Main]` abilities.
- */
 import {
   SOURCE_BINDING,
   type MechanicEffect,
@@ -11,18 +8,13 @@ import { revealTwoEvents } from "./op12-shared.js";
 import { giveDonToRayleigh } from "./shared.js";
 import { lookAndAdd, lookAndAddOrTrash } from "./shared.js";
 
-/** "Give up to 2 rested DON!! cards to your Leader or 1 of your Characters." */
 const giveTwoRestedDon: MechanicEffect = {
   kind: "give-rested-don",
   player: "self",
   count: 2,
 };
 
-/**
- * The `[Main]` programs of the OP12 Events whose `[Trigger]` reads "[printed text omitted -- pnpm card:text <card>]".
- */
 export const op12EventPrograms: Record<string, MechanicProgram> = {
-  // OP12-097 "Captains Assembled": "[printed text omitted -- pnpm card:text OP12-097]"
   "OP12-097": lookAndAddOrTrash(3, "op12-captains-look", {
     type: "Revolutionary Army",
     excludeName: "Captains Assembled",
@@ -32,23 +24,7 @@ export const op12EventPrograms: Record<string, MechanicProgram> = {
 export const op12MainMechanics: SetMechanics = {
   activateMain: [
     [
-      // OP12-020 Roronoa Zoro (Leader): `pnpm card:text OP12-020`.
-      //
-      // Migrated off the hand-written activation register, and off two
-      // once-per-turn keys of its own. The `[DON!! x3]` is
-      // `source-attached-don` -- which reads a Leader's pile, not a board
-      // entry -- and "if this Leader battles your opponent's Character during
-      // this turn" is `leader-battled-character`, the note `resolveBattle`
-      // leaves for any Leader that does.
-      //
-      // `sourceRested` is the gate the register carried and the text does not:
-      // setting an active Leader active does nothing, and taking the offer
-      // would still spend the turn's use *and* the attack restriction the
-      // clause charges for.
-      //
-      // That restriction is a `restrict-player` rather than a `restrict` on the
-      // Leader: `restrict` writes its flag onto a `BoardCard`, and a Leader has
-      // none.
+      // sourceRested is unprinted: prevents wasting Once Per Turn and applying the attack restriction when already active.
       "OP12-020",
       {
         oncePerTurn: true,
@@ -95,18 +71,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-026 Kuina: `pnpm card:text OP12-026`.
-      //
-      // Migrated off the hand-written activation register.
-      //
-      // Two readings the branch this replaces had drifted on: the rest names a
-      // *base* cost of 4 or less, where the branch filtered on the effective
-      // one, and the DON!! goes to a "[Roronoa Zoro] Leader", where the branch
-      // paid whatever Leader was there. Both are now what the card prints.
-      //
-      // `attach-don` at the Leader rather than `give-rested-don`: the text
-      // names one recipient, and `give-rested-don` would offer the board as
-      // well.
       "OP12-026",
       {
         oncePerTurn: false,
@@ -155,16 +119,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-028 Kouzuki Hiyori: `pnpm card:text OP12-028`.
-      //
-      // Migrated off the hand-written activation register. The Leader gate is
-      // outermost, which is both what the sentence says and what withholds the
-      // offer: without [Roronoa Zoro] the whole clause resolves to nothing, and
-      // a rest of the Character and a DON!! would be spent on it.
-      //
-      // The search's disjunction is the printed one -- a <Slash> card or a
-      // green Event -- where the branch this replaces hardcoded the single
-      // green Event the deck happens to run (OP12-039).
       "OP12-028",
       {
         oncePerTurn: false,
@@ -178,14 +132,7 @@ export const op12MainMechanics: SetMechanics = {
               name: "Roronoa Zoro",
             },
             then: {
-              // No `optional` around the body, though the text reads "you
-              // may": the gate has to be the program's outermost node for
-              // `bareGateCondition` to withhold the offer, and
-              // `alreadyOptedIn` unwraps only an `optional` that *is* the whole
-              // program. Wrapping the body would ask "apply?" the instant the
-              // player clicks the activation -- a question with no new
-              // information behind it, and one the branch this replaces never
-              // asked. Clicking the activation is the yes.
+              // Omit optional on then: bareGateCondition needs the outer if at root, and clicking Activate is already the opt-in.
               kind: "sequence",
               effects: [
                 { kind: "rest-don", player: "self", count: 1 },
@@ -203,17 +150,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-046 Zephyr(Navy): `pnpm card:text OP12-046`.
-      //
-      // Migrated off the hand-written activation register, which offered one
-      // action per legal target and so put the choice in the `optionId`. It is
-      // a `choose` now, and the trash happens first -- the card is paying for
-      // itself, and once it is in the trash it cannot be the Character it
-      // returns.
-      //
-      // The outermost `if` is what the register's per-target loop did
-      // implicitly: with nothing in range there was no action at all, and the
-      // Character was never trashed for a bounce that could not happen.
       "OP12-046",
       {
         oncePerTurn: false,
@@ -233,14 +169,7 @@ export const op12MainMechanics: SetMechanics = {
               value: 1,
             },
             then: {
-              // No `optional` around the body, though the text reads "you
-              // may": the gate has to be the program's outermost node for
-              // `bareGateCondition` to withhold the offer, and
-              // `alreadyOptedIn` unwraps only an `optional` that *is* the whole
-              // program. Wrapping the body would ask "apply?" the instant the
-              // player clicks the activation -- a question with no new
-              // information behind it, and one the branch this replaces never
-              // asked. Clicking the activation is the yes.
+              // Omit optional on then: bareGateCondition needs the outer if at root, and clicking Activate is already the opt-in.
               kind: "sequence",
               effects: [
                 {
@@ -272,11 +201,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-001 Silvers Rayleigh (Leader): "[printed text omitted -- pnpm card:text OP12-001]"
-      //
-      // The deckbuilding restriction printed above it is enforced by
-      // `validateDeck` through `deckCostLimit`, not here: it is a rule about a
-      // deck list rather than about a game.
       "OP12-001",
       {
         oncePerTurn: true,
@@ -304,7 +228,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-004 Kouzuki Oden: "[printed text omitted -- pnpm card:text OP12-004]"
       "OP12-004",
       {
         oncePerTurn: true,
@@ -320,7 +243,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-013 Hatchan: "[printed text omitted -- pnpm card:text OP12-013]"
       "OP12-013",
       {
         oncePerTurn: false,
@@ -339,8 +261,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-014 Boa Hancock: "[printed text omitted -- pnpm card:text OP12-014]" Its
-      // `[On Play]` search is in `op12-on-play.ts`.
       "OP12-014",
       {
         oncePerTurn: false,
@@ -364,11 +284,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-022 Inuarashi: "[printed text omitted -- pnpm card:text OP12-022]"
-      //
-      // A 6-cost body that rests itself to keep an attacker down for two turns
-      // rather than one -- see `cannot-refresh`, and OP11-028's own note on why
-      // the window is `expiresAfterTurns: 1`.
       "OP12-022",
       {
         oncePerTurn: false,
@@ -406,11 +321,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-041 Sanji (Leader): "[printed text omitted -- pnpm card:text OP12-041]"
-      //
-      // The Event's own printed cost is not paid -- one DON!! buys the whole card
-      // -- which is what `activate-event` is for. Its `[When Attacking]` half is
-      // in `op12-battle.ts`.
       "OP12-041",
       {
         oncePerTurn: true,
@@ -449,8 +359,7 @@ export const op12MainMechanics: SetMechanics = {
                       category: "event",
                       type: "Straw Hat Crew",
                       maxBaseCost: 3,
-                      // Only an Event with a `[Main]` has anything to
-                      // activate here (Bandai's OP12-041#5 ruling).
+                      // Bandai OP12-041 ruling 5: only Events with a [Main] clause are legal targets.
                       hasClause: "[Main]",
                     },
                     bind: "op12-sanji-event",
@@ -469,7 +378,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-044 Sakazuki: "[printed text omitted -- pnpm card:text OP12-044]"
       "OP12-044",
       {
         oncePerTurn: true,
@@ -500,7 +408,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-051 Hina: "[printed text omitted -- pnpm card:text OP12-051]"
       "OP12-051",
       {
         oncePerTurn: false,
@@ -549,10 +456,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-080 Baratie (Stage): "[printed text omitted -- pnpm card:text OP12-080]"
-      //
-      // The Stage buries *itself*, which is why its own `[Trigger]` plays it back:
-      // the two halves are a loop. Its Trigger is in `op12-triggers.ts`.
       "OP12-080",
       {
         oncePerTurn: false,
@@ -585,11 +488,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-091 Poker: "[printed text omitted -- pnpm card:text OP12-091]"
-      //
-      // A trash of fewer than 3 cannot pay, so the count is the program's
-      // outermost `if`: that withholds the offer rather than spending the
-      // `[Once Per Turn]` on a cost nobody can pay.
       "OP12-091",
       {
         oncePerTurn: true,
@@ -646,13 +544,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-101 Jewelry Bonney: "[printed text omitted -- pnpm card:text OP12-101]"
-      //
-      // The Leader alone, and only a {Supernovas} one -- `zone: []` with
-      // `includeLeader` and a type filter. The buff outlives the turn, so it is
-      // defence rather than reach. The Leader's type is also the outermost
-      // `if`, so the activation is not offered where resting Bonney buys
-      // nothing.
       "OP12-101",
       {
         oncePerTurn: false,
@@ -698,11 +589,6 @@ export const op12MainMechanics: SetMechanics = {
   ],
   eventMain: [
     [
-      // OP12-016 "To Never Doubt--That Is Power!" (0): "[printed text omitted -- pnpm card:text OP12-016]"
-      //
-      // "[printed text omitted -- pnpm card:text OP12-016]" is
-      // [Unblockable] spelled out -- activating a Blocker is the only way to
-      // block -- so it is granted as the keyword, on the card the DON!! went to.
       "OP12-016",
       {
         cost: 0,
@@ -717,7 +603,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-017 "Color of Observation Haki" (0): "[printed text omitted -- pnpm card:text OP12-017]"
       "OP12-017",
       {
         cost: 0,
@@ -726,8 +611,7 @@ export const op12MainMechanics: SetMechanics = {
             1,
             "op12-observation",
             lookAndAdd(4, "op12-observation-look", {
-              // "red" reads on both halves: a green Character of cost 3 or
-              // more is not on offer (Bandai's OP12-017#4 ruling).
+              // Bandai OP12-017 ruling 4: "red" applies to both halves of the disjunction.
               anyOf: [
                 { color: "Red", category: "event" },
                 { color: "Red", category: "character", minCost: 3 },
@@ -738,7 +622,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-019 "Color of Arms Haki" (0): "[printed text omitted -- pnpm card:text OP12-019]"
       "OP12-019",
       {
         cost: 0,
@@ -760,11 +643,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-038 Two-Sword Style Rashomon (1): "[printed text omitted -- pnpm card:text OP12-038]"
-      //
-      // Two K.O.s for one card, which is why the DON!! price is steep for a 1-cost
-      // Event: `restDon` is declared on the offer so a player who cannot pay is
-      // never handed the removal for free.
       "OP12-038",
       {
         cost: 1,
@@ -788,13 +666,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-037 Demon Aura Nine Sword Style Asura (1): `pnpm card:text OP12-037`.
-      //
-      // Migrated off the hand-written `[Main]` Event register. `rest-opponent-cards` is the node
-      // this card's imperative `rest-opponent-card` pending effect was the
-      // model for, so the offer it raises -- every unrested, restable
-      // Character plus one interchangeable "a DON!!" option -- is the same
-      // decision the branch used to build by hand.
       "OP12-037",
       {
         cost: 1,
@@ -805,17 +676,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-039 Luffy Is the Man Who Will Become the King of Pirates!!! (3): `pnpm card:text OP12-039`.
-      //
-      // `{ zone: [], includeLeader: true }` is the idiom for text that names
-      // only the Leader, and `update` is what reaches `leaderRested` -- where a
-      // Leader keeps the flag a board Character keeps on itself.
-      //
-      // The clause names a "[Roronoa Zoro] Leader", and the branch this
-      // replaces set *any* Leader active: it was only ever reachable in a Zoro
-      // list, so the gate cost nothing there and was simply dropped. As the
-      // program's outermost `if` it is also what withholds the offer, so no
-      // other Leader is handed an Event that would trash for nothing.
       "OP12-039",
       {
         cost: 3,
@@ -843,12 +703,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-058 "I Will Make Whitebeard the King of the Pirates" (9): "[printed text omitted -- pnpm card:text OP12-058]"Whitebeard Pirates"[printed text omitted -- pnpm card:text OP12-058]"Whitebeard Pirates"[printed text omitted -- pnpm card:text OP12-058]"
-      //
-      // A 9-cost Event that plays a 9-cost body off the top of the deck -- and
-      // the reveal happens whether or not it hits, which is what makes it a
-      // gamble rather than a search. The play selects over the *deck* restricted
-      // to the card the reveal bound.
       "OP12-058",
       {
         cost: 9,
@@ -903,8 +757,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-059 Concasser (1): "[printed text omitted -- pnpm card:text OP12-059]"
-      // Its `[Counter]` half is in `op12-battle.ts`.
       "OP12-059",
       {
         cost: 1,
@@ -922,11 +774,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-060 Boeuf Burst (3): "[printed text omitted -- pnpm card:text OP12-060]"
-      //
-      // The printed bullet list is exactly a `choice`: two different things, one
-      // of which is taken. The hand ceiling is inside its own branch, so choosing
-      // the draw with a full hand gets nothing -- which is what the text says.
       "OP12-060",
       {
         cost: 3,
@@ -980,10 +827,7 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-078 Brochette Blow (3): "[printed text omitted -- pnpm card:text OP12-078]"
-      //
-      // The catch-up condition gates both sentences: ahead on DON!!, neither
-      // the draw nor the −3000 happens (Bandai's OP12-078#1 ruling).
+      // Bandai OP12-078 ruling 1: the DON!! catch-up condition gates both the draw and the -3000.
       "OP12-078",
       {
         cost: 3,
@@ -1023,9 +867,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-079 "Luffy Is the Man Who Will Be King of the Pirates!!!" (1): "[printed text omitted -- pnpm card:text OP12-079]"
-      //
-      // No filter on what may be added, unlike every other search in the set.
       "OP12-079",
       {
         cost: 1,
@@ -1043,11 +884,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-096 Ursa Shock (4): "[printed text omitted -- pnpm card:text OP12-096]"
-      //
-      // One K.O. at one of two ceilings, so it is an `if`/`else` rather than two
-      // choices: the wider reading replaces the narrower one rather than adding to
-      // it.
       "OP12-096",
       {
         cost: 4,
@@ -1071,17 +907,8 @@ export const op12MainMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP12-097", { cost: 1, program: op12EventPrograms["OP12-097"]! }],
     [
-      // OP12-097 "Captains Assembled" (1), whose `[Trigger]` activates the same
-      // clause.
-      "OP12-097",
-      { cost: 1, program: op12EventPrograms["OP12-097"]! },
-    ],
-    [
-      // OP12-116 "We'll Ring the Bell Waiting for You!!" (3): "[printed text omitted -- pnpm card:text OP12-116]"
-      //
-      // "A total of up to 2" across both halves of the disjunction, which is what
-      // one `choose` with `max: 2` over an `anyOf` selector says.
       "OP12-116",
       {
         cost: 3,
@@ -1099,12 +926,6 @@ export const op12MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP12-117 Slam Gibson (1): "[printed text omitted -- pnpm card:text OP12-117]"
-      //
-      // Face-*down*, unlike OP11-116's face-up version: the Character becomes a
-      // Life card whose identity nobody knows, so a Trigger on it is a surprise
-      // for whoever attacks into it. Either board, so pointing it at your own body
-      // buys Life.
       "OP12-117",
       {
         cost: 1,
@@ -1159,7 +980,6 @@ export const op12MainMechanics: SetMechanics = {
   ],
 };
 
-/** "K.O. up to 1 of your opponent's Characters with a cost of N or less." */
 function koOpponentUpToCost(cost: number, bind: string): MechanicEffect {
   return {
     kind: "choose",

@@ -112,7 +112,7 @@ def main() -> None:
         if r:
             wins[i, j] += r["wins"]
             wins[j, i] += r["losses"]
-    # Half a win each way per pair played keeps a clean sweep finite.
+    # Half-win pseudo-count per played pair keeps Bradley-Terry ratings finite on clean sweeps.
     played = (wins + wins.T) > 0
     ratings, errors = fit(names, wins + 0.5 * played, 0)
     order = np.argsort(-ratings)

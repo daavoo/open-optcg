@@ -4,10 +4,6 @@ import {
   type DeckManifest,
 } from "@one-piece-sim/decks";
 
-/**
- * Parse `--key=value`, `--key value` (when the next token does not start with
- * `--`), and boolean `--flag` arguments into a Map.
- */
 export function parseFlags(
   argv: readonly string[],
 ): Map<string, string | boolean> {
@@ -66,14 +62,12 @@ export function manifestFor(
   return custom ?? deckManifests[deckId]!;
 }
 
-/** McNemar's paired z-statistic over discordant outcomes. */
 export function mcNemarZ(aOnly: number, bOnly: number): number {
   const discordant = aOnly + bOnly;
   if (discordant === 0) return 0;
   return (aOnly - bOnly) / Math.sqrt(discordant);
 }
 
-/** Two-sided z-test of an observed win rate against a 50% null. */
 export function zAgainstEven(wins: number, games: number): number {
   if (games === 0) return 0;
   return (wins - games / 2) / Math.sqrt(games * 0.25);

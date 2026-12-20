@@ -1,4 +1,3 @@
-/** OP17 `[Main]` programs: Event cards and `[Activate: Main]` abilities. */
 import { SOURCE_BINDING, restableCards } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { elbaphGiantOut, lifeToHandCost, lookAndAdd } from "./shared.js";
@@ -6,12 +5,6 @@ import { elbaphGiantOut, lifeToHandCost, lookAndAdd } from "./shared.js";
 export const op17MainMechanics: SetMechanics = {
   eventMain: [
     [
-      // OP17-097 "I'll Feed on This Rage and Use It to Bring the World to Ruin!!!":
-      // "[printed text omitted -- pnpm card:text OP17-097]"
-      //
-      // Every Character, not a choice, so `select` with `count: "all"`. Lowering
-      // cost is what makes the opponent's board reachable by "cost N or less"
-      // removal, which is the point of the card.
       "OP17-097",
       {
         cost: 1,
@@ -36,11 +29,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-098 Gum-Gum Kong Pistol: "[printed text omitted -- pnpm card:text OP17-098]"
-      //
-      // `restDon` pays the six as part of playing the Event, so the cost is taken
-      // before the condition is read -- which is how a printed "you may <cost>:"
-      // resolves. The Elbaph gate is shared with the rest of that package.
       "OP17-098",
       {
         cost: 1,
@@ -67,14 +55,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-078 Drunken Dragon Bagua: "[printed text omitted -- pnpm card:text OP17-078]"
-      //
-      // Purple's ramp shape: three DON!! now, paid for with two cards and two
-      // DON!! that were already on the field. The costs are taken as the Event is
-      // played -- `restDon` for the DON!! and a mandatory `choose` for the hand --
-      // and the Leader gate is read afterwards, which is how a printed
-      // "you may <cost>:" resolves. `trashFromHand` is what keeps the offer honest
-      // about the second cost.
       "OP17-078",
       {
         cost: 2,
@@ -116,14 +96,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-115 "There's Still A Code Of Honour? You Clowns!": "[printed text omitted -- pnpm card:text OP17-115]"
-      //
-      // The first card in the pool to grant a keyword to a Leader, which is why
-      // `grant-keyword` and `hasKeyword` learned to find one -- a Leader is in no
-      // zone and has no BoardCard to hold the flag. Selecting rather than choosing:
-      // there is one Leader, so there is nothing to decide, and under any other
-      // Leader the selector is empty and the Event resolves for nothing, which is
-      // what its printed text says happens.
       "OP17-115",
       {
         cost: 1,
@@ -150,7 +122,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-019 "I Don't have Time to Chat with Snot-Nosed Brats": "[printed text omitted -- pnpm card:text OP17-019]"Whitebeard Pirates"[printed text omitted -- pnpm card:text OP17-019]"
       "OP17-019",
       {
         cost: 1,
@@ -160,8 +131,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-037 "Are You That Afraid of the New Era?!!": "[printed text omitted -- pnpm card:text OP17-037]" Its `[Counter]` half is
-      // in `counterEventPrograms`, above.
       "OP17-037",
       {
         cost: 1,
@@ -171,20 +140,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-038 "I Think He's Seen An Ugly Future": "[printed text omitted -- pnpm card:text OP17-038]" Its `[Counter]`
-      // half is in `counterEventPrograms`, below.
-      //
-      // "4 of your cards" is the same unqualified phrase OP17-037's Counter
-      // prints for its own rest cost ("1 of your cards"), which that card's
-      // registration reads as the Leader-and-board pool rather than DON!! --
-      // the format spells out "DON!! cards" whenever it means the DON!! pool
-      // (OP17-036/055/056 all do), so unqualified "cards" here is read the same
-      // way for consistency. Wrapped in an `if` on `selector-count` rather than
-      // an `EventMainProgram.restDon`-style pre-gate (no such field exists for
-      // a board/Leader pool): with fewer than 4 eligible cards the whole clause
-      // is unreachable and the Main step is offered no `optional`, matching how
-      // OP17-090's failed-condition K.O. offers nothing rather than a costed
-      // step nobody can pay.
       "OP17-038",
       {
         cost: 0,
@@ -232,8 +187,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-077 Kundali Dragon Swarm: "[printed text omitted -- pnpm card:text OP17-077]" The same shape OP17-078 already established, down to
-      // the 3 DON!!. Its `[Counter]` half is in `counterEventPrograms`, above.
       "OP17-077",
       {
         cost: 1,
@@ -275,7 +228,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-036 "Withdraw Now And Allow Me To Save Face": "[printed text omitted -- pnpm card:text OP17-036]"
       "OP17-036",
       {
         cost: 1,
@@ -312,19 +264,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-055 "There's No Authority in the World That Lasts Forever!!!":
-      // "[printed text omitted -- pnpm card:text OP17-055]"
-      //
-      // `includeLeader`, because a bare bracketed name reaches whichever cards
-      // carry it and OP17-039 is itself named Rocks.D.Xebec. OP17-036's
-      // "[printed text omitted -- pnpm card:text OP17-036]" is the same construction and is
-      // read the same way -- see its Leader test in `test/op17.test.ts` -- and
-      // reading this one narrowly would have made the clause nearly dead,
-      // since the only Character of the name costs 10.
-      //
-      // The Leader keeps a granted keyword on the player rather than on a
-      // BoardCard it does not have; `grant-keyword` in `mechanics.ts` handles
-      // that, and [Unblockable] is one of the two keywords it can hold.
       "OP17-055",
       {
         cost: 0,
@@ -352,7 +291,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-056 "Rocks Pirates": "[printed text omitted -- pnpm card:text OP17-056]"
       "OP17-056",
       {
         cost: 0,
@@ -379,10 +317,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-018 "The Power to Destroy the World": "[printed text omitted -- pnpm card:text OP17-018]" Its
-      // `[Counter]` half is in `counterEventPrograms`/`counterEventPower`
-      // (engine.ts), the same shape OP17-096 established for a board-state
-      // condition the declarative table cannot carry.
       "OP17-018",
       {
         cost: 1,
@@ -400,8 +334,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-116 Fulgora: the same "[Main]" template as OP17-018, over
-      // {@link CardZone}'s new "stage" selector.
       "OP17-116",
       {
         cost: 1,
@@ -421,16 +353,7 @@ export const op17MainMechanics: SetMechanics = {
   ],
   activateMain: [
     [
-      // OP17-020 Shanks, the Leader: "[printed text omitted -- pnpm card:text OP17-020]"
-      //
-      // "[printed text omitted -- pnpm card:text OP17-020]" is
-      // `restrict: "cannot-refresh"` at `expiresAfterTurns: 1`, the same clause
-      // OP15-077 Lightning Dragon already prints. The cost is an alternative
-      // between two payments, so it is a `choice` of which one to pay -- but
-      // unlike a selection `choice`, an unpayable branch cannot simply resolve
-      // to nothing on its own: `rest-don` happily rests zero DON!! for a player
-      // with none active. Each branch's own `if` gate is what keeps picking an
-      // unaffordable branch from paying nothing and still landing the effect.
+      // Keep each branch's if-gate: rest-don rests 0 when none are active, so an ungated choice branch would pay nothing and still resolve.
       "OP17-020",
       {
         oncePerTurn: true,
@@ -533,9 +456,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-044 Captain John: "[printed text omitted -- pnpm card:text OP17-044]" Its taunt clause ("[printed text omitted -- pnpm card:text OP17-044]") is the attack-target filter in `engine.ts`'s `mainActions`,
-      // alongside the existing OP12-020 Zoro restriction it is modelled on --
-      // unlike Zoro's, this one also removes the Leader as a legal target.
       "OP17-044",
       {
         oncePerTurn: false,
@@ -567,15 +487,7 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-010 Fossa: "[printed text omitted -- pnpm card:text OP17-010]"
-      //
-      // Two conditions, both counts over the board, so both are `selector-count`.
-      // The self-count is `eq 0` with `excludeSource`, which is what "no *other*
-      // [Fossa]" means. It reads the Leader too and names no category: Bandai's
-      // OP-17 Q&A has a Leader treated as having all card names count as
-      // another [Fossa], and `name` answers through `hasCardName`, which is
-      // what honours that Leader. "[printed text omitted -- pnpm card:text OP17-010]" is one
-      // turn beyond this one, hence `expiresAfterTurns: 1`.
+      // Bandai OP-17 Q&A: omit category so a Leader treated as having all card names counts as another [Fossa].
       "OP17-010",
       {
         oncePerTurn: true,
@@ -630,11 +542,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-030 Monkey D. Luffy: "[printed text omitted -- pnpm card:text OP17-030]"
-      //
-      // Its [On Play] half is registered separately in `onPlayPrograms`.
-      // `requires` keeps the activation off the list when there is no rested DON!!
-      // to set active, so a repeatable-looking no-op is never offered.
       "OP17-030",
       {
         oncePerTurn: true,
@@ -654,7 +561,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-053 Barbell: "[printed text omitted -- pnpm card:text OP17-053]"
       "OP17-053",
       {
         oncePerTurn: true,
@@ -690,10 +596,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-101 Caribou: "[printed text omitted -- pnpm card:text OP17-101]"
-      //
-      // `lifeToHandCost` is the shared shape for paying with a Life card; the
-      // text names the top card, so the bottom one is not a way to pay.
       "OP17-101",
       {
         oncePerTurn: true,
@@ -720,16 +622,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-034 Rockstar: "[printed text omitted -- pnpm card:text OP17-034]"
-      //
-      // The opening condition gates both sentences. `leader-power` reads the
-      // opponent's Leader on Rockstar's own turn, so DON!! given to it does not
-      // count (it adds power only on its owner's turn) and neither does any of
-      // that player's `[Your Turn]` text.
-      //
-      // The second sentence is gated again on your own Leader's type, and sets a
-      // base power rather than adding to one: two of this set's cards printing the
-      // clause in a turn leave the Leader at the later number.
       "OP17-034",
       {
         oncePerTurn: true,
@@ -767,20 +659,7 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-063 Kaido: "[printed text omitted -- pnpm card:text OP17-063]"
-      //
-      // The DON!! is an unconditional payment -- there is no "you may" in front
-      // of it -- so it is a plain `return-don`, not `donMinus`'s optional-cost
-      // wrapper; whether the rest of the sentence does anything is gated
-      // separately by `source-played-this-turn`, the new condition this card
-      // needed. Its own "+1000 Counter" static clause is `handCounterPower` in
-      // `static-abilities.ts`, read at the Counter step.
-      //
-      // `fieldDon`, not `activeDon`: `returnDonToDeck` pays `DON!! -1` from
-      // rested DON!! first, and "if this Character was played on this turn"
-      // means the only turn the K.O. can ever fire is the turn a cost-10 body
-      // emptied the cost area. Gating on active DON!! made the clause
-      // unreachable in the position it is printed for.
+      // Gate on fieldDon (not activeDon): DON!! -1 returns rested DON!! first, and a 10-cost play leaves DON!! rested.
       "OP17-063",
       {
         oncePerTurn: true,
@@ -823,13 +702,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-025 Building Snake: "[printed text omitted -- pnpm card:text OP17-025]"
-      //
-      // Not `give-rested-don`: that node's `type` filter matches printed types,
-      // and "Shanks" is a name, so it would never recognise the Leader it is
-      // meant for. The clause only ever moves DON!! to the Leader, never to a
-      // Character, so a plain conditional `attach-don` says exactly what is
-      // printed.
       "OP17-025",
       {
         oncePerTurn: true,
@@ -853,10 +725,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-054 Miss Buckingham Stussy: "[printed text omitted -- pnpm card:text OP17-054]"
-      //
-      // Not `[Once Per Turn]` -- resting the Character itself is the real limit,
-      // as `requires.activeDon` is for the DON!! half.
       "OP17-054",
       {
         oncePerTurn: false,
@@ -889,7 +757,6 @@ export const op17MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-061 Lead Performers: "[printed text omitted -- pnpm card:text OP17-061]"
       "OP17-061",
       {
         oncePerTurn: false,

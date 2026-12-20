@@ -1,7 +1,3 @@
-/**
- * The ST31-ST36 format pool -- cards that come straight out of the generated
- * card list rather than out of a hand-written set module.
- */
 import { type MechanicProgram } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 
@@ -78,8 +74,6 @@ export const formatMechanics: SetMechanics = {
       },
     ],
     [
-      // EB04-026 Bluegrass: [On Play] place up to 1 of your opponent's Characters
-      // [printed text omitted -- pnpm card:text EB04-026]
       "EB04-026",
       {
         effect: {
@@ -104,9 +98,7 @@ export const formatMechanics: SetMechanics = {
   ],
   trigger: [
     [
-      // ST36-003 Scratchmen Apoo: the draw always happens; only the base
-      // power waits on a {Supernovas} Leader (Bandai's ST36-003#1). A base
-      // power setter, so it meets OP17's setters under rule 4-9-2-1.
+      // Bandai ST36-003 Q&A 1: Leader gate applies only to base power (not draw); uses base-power setter per CR 4-9-2-1.
       "ST36-003",
       {
         effect: {

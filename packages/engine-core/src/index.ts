@@ -1,11 +1,3 @@
-/**
- * The rules kernel's public surface, grouped by concern. Add an export only when
- * a consumer outside this package genuinely needs it.
- */
-
-// --- Core state and transitions ---------------------------------------------
-// The engine proper: build a game, ask what is legal, apply one action, and
-// project the result down to what a single player is allowed to see.
 export { EngineError } from "./errors.js";
 export {
   applyAction,
@@ -22,10 +14,6 @@ export {
   couldAttackThisTurn,
   hasKeyword,
 } from "./board.js";
-// Re-exported from `protocol` because it is part of `createGame`'s signature:
-// a caller building a game should not have to know which package the shape of a
-// deck is declared in. Ids are turned into one of these by `resolveDeck` in
-// `@one-piece-sim/decks`.
 export type { ResolvedDeck } from "@one-piece-sim/protocol";
 export type {
   ActiveAttack,
@@ -35,14 +23,8 @@ export type {
   RngState,
 } from "./model.js";
 
-// --- Session façade ----------------------------------------------------------
-// `GameService` owns game ids, revisions and callbacks. Prefer it over calling
-// `applyAction` directly unless you are writing a simulation.
 export { GameService, type SavedGame } from "./service.js";
 
-// --- Derived rules queries ---------------------------------------------------
-// Continuous rules -- what a card costs and how strong it is right now, after
-// every modifier and static ability has been folded in.
 export {
   battleAttackPower,
   currentPower,
@@ -51,17 +33,9 @@ export {
   recordDeckTopKnowledge,
   searchRevealIsPublic,
 } from "./queries.js";
-// `playCostFromHand` is the one place a hand price is decided, and the only
-// way a test can assert a printed "give this card in your hand -N cost" clause
-// without paying for the play: the price is not on the card and the summary
-// only shows it once the play is legal.
 export { fieldDonCount, returnDonToDeck } from "./don.js";
 export { playCostFromHand } from "./hand-price.js";
 
-// --- Effects and the mechanic DSL --------------------------------------------
-// The declarative path for card behaviour. `mechanics.ts` is the language,
-// `card-mechanics.ts` the registry of programs written in it, and `effects.ts`
-// the runtime that schedules them against the game's timing windows.
 export {
   createOnKoEffect,
   createOnKoResult,
@@ -94,9 +68,6 @@ export {
   onOpponentAttackCards,
   selfWhenRestedCards,
 } from "./card-mechanics.js";
-// The per-set registry modules and their merge. Exported so a test -- or a third
-// party adding a set -- can build a registry of its own rather than reaching
-// into `src/mechanics/`.
 export {
   mergeSetMechanics,
   type MergedMechanics,
@@ -106,11 +77,6 @@ export { leaderEffectsNegated, STATIC_ABILITIES } from "./static-abilities.js";
 export { damageReplacementCards } from "./damage-replacement.js";
 export { knockOut, replacementOptionsFor } from "./removal.js";
 
-// --- Determinism -------------------------------------------------------------
-// Serialized randomness, canonical encoding and hashing. These are what make a
-// game reproducible from its seed and comparable across runs.
-// Engine events as prose, shared by the app's history modal and the LLM's
-// request. See `event-text.ts` for why it lives here.
 export {
   cardLabel,
   collectCardInstances,
@@ -126,8 +92,6 @@ export {
 } from "./event-text.js";
 export { canonicalJson, hashState } from "./canonical.js";
 export { cloneGameData } from "./clone.js";
-// What rules a recording was made under, so a stale trace reports itself as
-// stale rather than as an illegal action halfway through.
 export {
   RULES_VERSION,
   describeStampMismatch,
@@ -136,15 +100,8 @@ export {
 } from "./provenance.js";
 export { nextInt, seedRng, sha256Hex } from "@one-piece-sim/protocol";
 
-// `findOfferedAction` is how an `actionId` becomes the offer it names -- the
-// lookup every seat's `act` does -- and `reorderAction` composes the one action
-// whose payload the caller writes rather than picks.
 export { findOfferedAction, reorderAction } from "./offered-action.js";
 
-// --- Replay and simulation ---------------------------------------------------
-// Re-running recorded games, and looking one or more plies ahead from a live
-// position. `toGameAction` is shared so simulation and the live service can
-// never disagree about what an offered action means.
 export {
   replayActions,
   type ReplayCheckpoint,
@@ -162,6 +119,4 @@ export {
 } from "./simulate.js";
 export { walkLegalActions } from "./random-walk.js";
 
-// --- Consistency checks ------------------------------------------------------
-// Card and DON!! conservation. Cheap enough to run inside tests and tools.
 export { GameInvariantError, assertGameStateInvariants } from "./invariants.js";

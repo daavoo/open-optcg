@@ -1,19 +1,3 @@
-/**
- * Which printed clause of which card has a scenario test, and which does not.
- *
- * This is the repo's evidence gate. Tests declare what they exercise with
- * `covers()` from `test/support`, and the required set is derived from the
- * printed text, so a card that enters the format through `pnpm reference:audit`
- * arrives with its clauses already demanded and no test to satisfy them. Every
- * requirement here is checked against a file on disk, which is why this
- * replaced the old certification matrix's derived `<deck>:<card>:positive`
- * evidence ids -- those were claims no file had to honour.
- *
- * Static on purpose. Vitest runs files in separate workers, so a runtime
- * registry could only ever see the clauses of the files that happened to run;
- * reading the annotations off disk sees all of them, and `--check` can fail a
- * card whose test file was deleted.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -32,15 +16,11 @@ export interface ClauseRequirement {
   cardNumber: string;
   name: string;
   clause: ClauseId;
-  /** Every deck that ships the card, so a gap says whose deck it holds back. */
   deckIds: readonly string[];
-  /** Test files whose `covers()` annotations claim this clause. */
   coveredBy: readonly string[];
-  /** An accepted gap carries the reason it is accepted. */
   acceptedGap?: string;
 }
 
-/** `covers("OP17-084", "[On Play]", "static")` in any test file. */
 const COVERS_CALL =
   /\bcovers\(\s*("(?:[^"\\]|\\.)*"(?:\s*,\s*"(?:[^"\\]|\\.)*")*)\s*,?\s*\)/gs;
 
@@ -52,7 +32,6 @@ function testFiles(dir: string = TEST_DIR): string[] {
   });
 }
 
-/** Card number -> clause ids -> the test files annotating them. */
 function annotatedCoverage(): Map<string, Map<string, string[]>> {
   const coverage = new Map<string, Map<string, string[]>>();
   for (const file of testFiles()) {
@@ -74,20 +53,6 @@ function annotatedCoverage(): Map<string, Map<string, string[]>> {
   return coverage;
 }
 
-/**
- * Every card that ships in a deck this repo claims to play, with its decks.
- *
- * Derived from `SELECTABLE_DECK_IDS` -- the field a game can actually be set up
- * from -- rather than from `deckCardRows`. The provenance table answers a
- * different question ("where did this printed text come from"), and only
- * format and community decks have rows in it: the hand-built decks in
- * `packages/decks/src/index.ts` contribute none. That is not a small hole. The
- * Green/Blue Impel Down Luffy feature deck is selectable in the app, has its own
- * rules policy and its own LLM dossier, and every one of its fifty cards sat
- * outside this gate -- including OP16-034's `[DON!! x1]` power clause, which the
- * deck's whole plan is built on and which had no test at all while
- * `--check` reported zero gaps.
- */
 function coveredIdentities(): Map<string, string[]> {
   const identities = new Map<string, string[]>();
   for (const deckId of SELECTABLE_DECK_IDS) {
@@ -125,7 +90,6 @@ export function clauseCoverage(): ClauseRequirement[] {
     );
 }
 
-/** Clauses with no test and no accepted reason for having none. */
 export function clauseCoverageErrors(
   requirements: readonly ClauseRequirement[] = clauseCoverage(),
 ): string[] {
@@ -140,9 +104,6 @@ export function clauseCoverageErrors(
         `${requirement.cardNumber} ${requirement.name}: ${requirement.clause} has no covers() annotation (${requirement.deckIds.join(", ")})`,
     );
 
-  // A stale accepted gap is a lie in the other direction: the ledger says the
-  // clause is untested when a test now covers it, so the next reader trusts a
-  // list that has already rotted.
   for (const requirement of requirements) {
     if (
       requirement.acceptedGap !== undefined &&
@@ -154,8 +115,6 @@ export function clauseCoverageErrors(
     }
   }
 
-  // An annotation for a clause the card does not print means the test is
-  // asserting on text that moved or never existed.
   const required = new Set(
     requirements.map(
       (requirement) => `${requirement.cardNumber}:${requirement.clause}`,

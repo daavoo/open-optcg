@@ -120,31 +120,6 @@ function chooseExactCostPlay(
     )[0];
 }
 
-/**
- * Whether this body still has an attack for the gift to pay off.
- *
- * `chooseRushFeed` answers the same question by reading the `attack` actions
- * out of `legalActions`, because it runs at the activation. This runs one
- * decision later, inside the `choose` the activation opens, where every legal
- * action is a `resolve-effect` and the attacks are not on offer -- so the
- * eligibility the engine would have stated has to be rebuilt from the board.
- *
- * The approximation it replaces was `!card.rested`, which reads an unavailable
- * body as an attacker three different ways, and cost a whole attack in a
- * recorded match: ST32-002 Kouzuki Oden had barred ST21-015 Zoro from resting,
- * so Zoro had no attack at all, and the ranking below still handed it the
- * Leader's two DON!! for crossing a power threshold it could not swing at --
- * while Brook, the turn's one real attacker, went unfed and did not attack.
- *
- * Summoning sickness is the one bar the gift itself can lift: ST31-001 Sanji
- * and ST21-015 Zoro both print `[DON!! x2] This Character gains [Rush]`, so a
- * body played this turn is an attacker exactly when the DON!! landing on it
- * reaches its own `[DON!! xN]` requirement. That is read off `donRequirement`
- * and the printed `[Rush]` token rather than a card list, so a later
- * conditional-Rush body is covered on import. ST31-004 Luffy's Rush counts the
- * *field's* given DON!! rather than its own and so prints no `[DON!! xN]`; the
- * Leader rung above is what completes that total.
- */
 function canAttackWithGift(
   observation: GameObservation,
   card: GameObservation["self"]["board"][number],
@@ -152,9 +127,6 @@ function canAttackWithGift(
 ): boolean {
   if (card.rested) return false;
   if ((card.cannotAttackUntilTurn ?? -1) >= observation.turn) return false;
-  // Attacking rests the attacker, so a body that cannot be rested cannot
-  // attack -- the observation says so outright and nothing else on the board
-  // distinguishes it from an available one.
   if ((card.cannotRestUntilTurn ?? -1) >= observation.turn) return false;
   if (card.summoningSick !== true) return true;
   const facts = observation.cardFacts[card.cardNumber];
@@ -165,20 +137,6 @@ function canAttackWithGift(
   );
 }
 
-/**
- * Where a rested-DON!! gift lands.
- *
- * The ST21-001 Leader and ST31-005 Thousand Sunny both print "give up to N
- * rested DON!! cards to 1 of your <cards>". Both clauses are written in the
- * mechanic DSL, so the recipient is a `choose` the activation opens rather than
- * part of the activation itself -- which is why this ranking runs at the
- * recipient decision rather than inside `chooseRushFeed` or `chooseActivation`.
- *
- * The order is the deck's: a just-played Sanji that Rush is waiting on, then
- * the Leader while it has no DON!! (which is what turns its own ability on and
- * what ST31-004's field-wide total counts), then an attacker the gift pushes
- * over a real power threshold, then simple card value.
- */
 function chooseDonGiftTarget(
   observation: GameObservation,
   effects: EffectAction[],
@@ -228,10 +186,6 @@ function chooseDonGiftTarget(
     );
   }
 
-  // The gift is the whole of the clause, so its size is known: the Leader
-  // hands over two and the Stage one. A threshold the gift does not cross buys
-  // nothing this turn, which is what separates a useful recipient from a
-  // parking space.
   const amount = sourceCardNumber === ST31_LEADER ? 2 : 1;
   const legalAttackers = new Set(
     observation.self.board
@@ -250,7 +204,6 @@ function chooseDonGiftTarget(
   const ranked = candidates
     .map((action) => {
       const target = board.get(action.optionId);
-      // The Leader, whose own rung is above: it is never the ranked pick.
       if (!target) return { action, score: -1, attacks: false };
       const attacks = legalAttackers.has(target.instanceId);
       const resulting = target.currentPower + amount * 1_000;
@@ -260,12 +213,6 @@ function chooseDonGiftTarget(
               target.currentPower < threshold && resulting >= threshold,
           ).length
         : 0;
-      // A body with an attack outranks every body without one, whatever the
-      // thresholds say. Below that line the tiers still order themselves, so a
-      // turn where nothing can attack keeps the old ranking by card value
-      // rather than falling to hand order: given DON!! stays on the card
-      // through the opponent's turn, and both ST31-003 Brook's [Opponent's
-      // Turn] Blocker and ST31-004's Rush read the field's total.
       return {
         action,
         score:
@@ -298,9 +245,6 @@ function chooseEffect(
   const donGift = chooseDonGiftTarget(observation, effects);
   if (donGift) return donGift;
   const nonSkip = nonSkipEffects(effects);
-  // The deck's own declared priority wins over raw card value: at r5 of the
-  // Nami match the rules took ST31-004 Luffy (card value 95) over the Zoro
-  // this list puts first, and the LLM took Zoro.
   const searchPriority = [
     "Roronoa Zoro",
     "Monkey.D.Luffy",
@@ -312,11 +256,6 @@ function chooseEffect(
   ];
   if (effects.some(isSearchResult)) {
     for (const name of searchPriority) {
-      // Several ST31 cards share a name -- ST23-004 and ST31-004 are both
-      // "Monkey.D.Luffy" -- and the name is not the whole priority: within a
-      // name, the deck wants the impactful copy (the 7-cost Rush Luffy, value
-      // 95, over the cheap 2000-power one). Sort the same-name candidates by
-      // card value so the name loop and the value fallback agree.
       const sameName = bestSearchResult(
         effects,
         cardValue,
@@ -342,11 +281,6 @@ function chooseEffect(
   }
 
   if (effects[0]?.effectKind === "bad-manners-counter") {
-    // Bad Manners' [Counter] text costs a card from hand. A cost is paid with
-    // the least valuable card, not the most: at r127 of the ST31-vs-Nami match
-    // the rules trashed the 7-cost Luffy to pay it, while the LLM trashed a
-    // redundant Thousand Sunny. The free-play branch below sorts the other way
-    // and must not be reached for a cost.
     const cost = [...nonSkip]
       .filter(
         (action) =>
@@ -383,8 +317,6 @@ function chooseEffect(
   if (freePlay)
     return decision(freePlay, "Free-play the highest-cost ST31 target.");
 
-  // Kept at this rung so ST31's ladder order is unchanged; the rule itself now
-  // lives in `generic-policy.ts`, which is what gives it to the other decks too.
   const powerTarget = chooseStrongestOpponentTarget(nonSkip);
   if (powerTarget) return powerTarget;
 
@@ -421,7 +353,6 @@ function chooseEffect(
   );
 }
 
-/** Complete ST31-004's field-wide three-given-DON!! Rush condition. */
 function chooseRushFeed(
   observation: GameObservation,
   actions: readonly LegalAction[],
@@ -442,9 +373,6 @@ function chooseRushFeed(
   const activations = actions.filter(
     (action): action is ActivationAction => action.type === "activate-main",
   );
-  // The recipient is no longer part of the offer -- both DON!! gifts moved onto
-  // the mechanic DSL, where the activation opens the choice. `chooseDonGiftTarget`
-  // is the other half of every rule below, and holds the same ranking.
   const sunny = activations.find(
     (action) => action.sourceCardNumber === "ST31-005",
   );
@@ -510,9 +438,6 @@ function chooseActivation(
       !card.rested &&
       card.attachedDon < 2,
   );
-  // The Leader's gift is one offer now; which Character it lands on is
-  // `chooseDonGiftTarget`'s decision, and Sanji is the first thing it looks
-  // for. Reaching the activation at all is what this is still for.
   const sanjiActivation = sanji
     ? activations.find((action) => action.sourceCardNumber === ST31_LEADER)
     : undefined;
@@ -612,10 +537,6 @@ function chooseAttack(
   return characterTarget;
 }
 
-/**
- * The opening hand: a searcher, or a Straw Hat with something cheap to chain
- * into that is not one of the two Events the curve cannot use on turn one.
- */
 export function createSt31MulliganModule(): PolicyModule {
   return createMulliganModule({
     id: "st31-mulligan",
@@ -654,20 +575,6 @@ export function chooseSt31Rules(
   const block = chooseGenericBlock(observation, actions);
   if (block) return block;
   if (observation.phase === "counter") {
-    // Neither of `chooseGenericCounter`'s opt-outs is set, and both cost cards
-    // here:
-    //
-    //  - `economicalCharacterDefense: false` removes the cap on saving a
-    //    protected Character, so any demand becomes payable -- five cards for a
-    //    *rested* body against an 11000 attacker, which does not even deny the
-    //    follow-up attack when the attacker's restand is earned on declaration.
-    //  - `efficientCombination: false` replaces `bestCounterCombination` with
-    //    the counters sorted ascending, spending 1000s before 2000s. Since the
-    //    policy re-enters once per card, that is the line that needs the *most*
-    //    cards for a given demand -- the opposite of what the flag's name
-    //    suggests.
-    //
-    // The defaults are what every other deck uses.
     return chooseGenericCounter(observation, actions, {
       protectedCards: PROTECTED_CHARACTERS,
     });
@@ -681,10 +588,6 @@ export function chooseSt31Rules(
       action.targetInstanceId === leaderId &&
       observation.self.leader.attachedDon === 0,
   );
-  // Sunny's gift no longer names its recipient on the offer, so this is "Sunny
-  // can pay" rather than "Sunny is paying the Leader"; `chooseDonGiftTarget`
-  // sends it to the Leader while the Leader has none, which is the same board
-  // this branch is about.
   const sunnyLeaderActivation = actions.find(
     (action) =>
       action.type === "activate-main" && action.sourceCardNumber === "ST31-005",
@@ -740,12 +643,6 @@ export function chooseSt31Rules(
 
   const activation = chooseActivation(observation, actions);
   if (activation) {
-    // Both halves of the old explanation described a choice this decision no
-    // longer makes. Since the gift moved onto the mechanic DSL the activation
-    // names no recipient and no amount -- it hands over what the rested pile
-    // holds, up to two -- so `activationTarget` was always undefined here and
-    // the "minimum" branch always won. Who receives it is the `choose` that
-    // follows, and `chooseDonGiftTarget` explains that decision there.
     return decision(
       activation,
       activation.sourceCardNumber === ST31_LEADER

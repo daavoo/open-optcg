@@ -1,22 +1,3 @@
-/**
- * Writes sealed decks for training, as a `SYS1_EXTRA_DECKS` file.
- *
- *   pnpm exec tsx ml/bridge/sealed-decks.ts --expansion OP18 --pools 400 \
- *     --seed train --out ml/checkpoints/op18-sealed-train.json
- *
- * Every pool is six packs of one expansion, opened exactly as the app opens
- * them, and each pool yields three 40-card decks under the sealed Leader:
- *
- * - `grape`: the app's auto-builder, the deck a sensible player brings;
- * - `random`: forty cards drawn from the pool without a plan, the deck a
- *   learner has to be able to pilot when the builder's taste is not there;
- * - `mixed`: the builder's best thirty plus ten drawn from the rest, so the
- *   pool covers the space between the two.
- *
- * A pilot never sees the build it is facing, and pre-release decks are as
- * uneven as these three, so all three go into one pool. Seeds are derived from
- * `--seed`, so a held-out evaluation pool is the same command with another seed.
- */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import {
@@ -45,10 +26,8 @@ const expansion = arg("expansion", "OP18");
 const pools = Number(arg("pools", "400"));
 const seed = arg("seed", "train");
 const out = arg("out");
-/** How many of the builder's picks a `mixed` deck keeps. */
 const MIXED_KEEP = 30;
 
-/** The pool's playable cards as one list, a copy per entry. */
 function poolCards(pool: SealedPool): string[] {
   return [...playablePoolCards(pool)].flatMap(([cardNumber, count]) =>
     Array.from({ length: count }, () => cardNumber),

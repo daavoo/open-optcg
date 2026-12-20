@@ -1,12 +1,3 @@
-/**
- * Where each shipped deck's printed text came from, and whether the deck is a
- * legal 50 behind one Leader.
- *
- * `--check` fails on a bad row; without it the rows are dumped as JSON. This
- * does not check test coverage -- `pnpm coverage:clauses --check` does, from
- * the printed text and the `covers()` annotations, which is the only form of
- * evidence that has to exist to pass.
- */
 import {
   communityDeckCardRows,
   deckCardRows,

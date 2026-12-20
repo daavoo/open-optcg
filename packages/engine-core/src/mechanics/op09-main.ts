@@ -1,14 +1,8 @@
-/** OP09 `[Main]` programs: Event cards and `[Activate: Main]` abilities. */
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { donMinus, lookAndAdd, payFromHand } from "./shared.js";
 import { twoRestedCharacters } from "./op09-shared.js";
 
-/**
- * "If your Leader has the {Red-Haired Pirates} type, give up to 1 of your
- * opponent's Characters −N power during this turn" -- the debuff three Red
- * cards share, differing only in the number and in what pays for it.
- */
 const redHairedDebuff = (amount: number, bind: string): MechanicEffect => ({
   kind: "if",
   condition: {
@@ -31,7 +25,6 @@ const redHairedDebuff = (amount: number, bind: string): MechanicEffect => ({
   },
 });
 
-/** "If your Leader has the {Blackbeard Pirates} type, <effect>." */
 const ifBlackbeardLeader = (effect: MechanicEffect): MechanicEffect => ({
   kind: "if",
   condition: {
@@ -42,7 +35,6 @@ const ifBlackbeardLeader = (effect: MechanicEffect): MechanicEffect => ({
   then: effect,
 });
 
-/** "Give up to 1 of your opponent's Characters −N cost during this turn." */
 const costDebuff = (amount: number, bind: string): MechanicEffect => ({
   kind: "choose",
   selector: { player: "opponent", zone: "board", category: "character" },
@@ -60,9 +52,6 @@ const costDebuff = (amount: number, bind: string): MechanicEffect => ({
 export const op09MainMechanics: SetMechanics = {
   eventMain: [
     [
-      // OP09-018 Get Out of Here!: two K.O.s sharing one power budget, which is
-      // what `maxTotalPower` is for -- a pair of 2000s is legal and a single
-      // 5000 is not, and neither `maxCurrentPower` nor `max` alone can say it.
       "OP09-018",
       {
         cost: 3,
@@ -84,9 +73,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-019 Nobody Hurts a Friend of Mine!!!!: the debuff, then a draw
-      // that reads the board *after* it -- a Character pushed under 5000 by
-      // this card's own first half no longer pays for the second.
       "OP09-019",
       {
         cost: 2,
@@ -116,7 +102,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-020 Come On!! We'll Fight You!!: the Red-Haired search.
       "OP09-020",
       {
         cost: 1,
@@ -127,7 +112,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-040 Thunder Lance Flip Caliber Phoenix Shot: ODYSSEY removal.
       "OP09-040",
       {
         cost: 3,
@@ -153,8 +137,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-057 Cross Guild: the archetype's one-cost search. Its Trigger
-      // re-runs this same program; see `op09-triggers.ts`.
       "OP09-057",
       {
         cost: 1,
@@ -164,10 +146,7 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-058 Special Muggy Ball: the Buggy bounce. Bandai's OP09-058
-      // ruling has the opponent pick which of their own Characters goes back,
-      // so the choice is theirs -- and it is 1, not up to 1, because a pick
-      // the opponent could decline would never be made.
+      // Bandai OP09-058 ruling: the opponent chooses which Character returns, and min must be 1 (not up to 1) so they cannot decline.
       "OP09-058",
       {
         cost: 2,
@@ -194,7 +173,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-077 Gum-Gum Lightning: Purple pays for its removal in DON!!.
       "OP09-077",
       {
         cost: 2,
@@ -216,8 +194,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-079 Gum-Gum Jump Rope: the draw is inside the DON!! payment, so
-      // declining the cost declines the whole clause.
       "OP09-079",
       {
         cost: 2,
@@ -247,11 +223,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-098 Black Hole: negate first, then K.O. only if *that* Character
-      // is cheap enough. "That Character" is the same binding, and the cost
-      // question is asked with a `selector-count` over it -- a binding filtered
-      // by `maxCost` counts 0 when the card is too expensive, which is the
-      // printed conditional.
       "OP09-098",
       {
         cost: 4,
@@ -299,8 +270,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-115 Ice Block Partisan: removal aimed at the Trigger bodies Yellow
-      // and Purple recur out of Life.
       "OP09-115",
       {
         cost: 1,
@@ -323,8 +292,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-117 Dereshi!: the Ohara draw spell -- two Trigger cards out of the
-      // top five, which is what feeds the Robin Leader's own attack cost.
       "OP09-117",
       {
         cost: 3,
@@ -339,8 +306,6 @@ export const op09MainMechanics: SetMechanics = {
   ],
   activateMain: [
     [
-      // OP09-008 Building Snake: the body itself is the price, and it goes to
-      // the bottom of the deck rather than to the trash.
       "OP09-008",
       {
         oncePerTurn: false,
@@ -379,7 +344,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-011 Hongo: rests itself for the Red-Haired debuff.
       "OP09-011",
       {
         oncePerTurn: false,
@@ -399,7 +363,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-021 Red Force: the same debuff off a Stage, one step smaller.
       "OP09-021",
       {
         oncePerTurn: false,
@@ -419,9 +382,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-022 Lim (Leader): rests three DON!! for a rested DON!! back and a
-      // free ODYSSEY body. Its "your Characters are played rested" half is a
-      // static rule, in `static-abilities.ts`.
       "OP09-022",
       {
         oncePerTurn: true,
@@ -452,8 +412,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-042 Buggy (Leader): five rested DON!! and a card for any Cross
-      // Guild body, at any cost -- the deck's whole engine.
       "OP09-042",
       {
         oncePerTurn: false,
@@ -487,8 +445,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-060 Emptee Bluffs Island: two cards to the bottom of the deck buy
-      // two fresh ones, so the Stage filters rather than refills.
       "OP09-060",
       {
         oncePerTurn: false,
@@ -532,9 +488,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-081 Marshall.D.Teach (Leader): switches the opponent's [On Play]
-      // effects off into their own turn. Its own half -- this Leader's side
-      // never gets an [On Play] either -- is a static rule.
       "OP09-081",
       {
         oncePerTurn: false,
@@ -558,8 +511,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-083 Van Augur: a cost debuff is removal in Black, which pairs it
-      // with the K.O.-by-cost clauses the rest of the set prints.
       "OP09-083",
       {
         oncePerTurn: false,
@@ -579,9 +530,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-084 Catarina Devon: three keywords, one of them -- a `choice` is
-      // the only node that offers alternatives without letting a player take
-      // both.
       "OP09-084",
       {
         oncePerTurn: true,
@@ -625,8 +573,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-089 Stronger: trashes itself and a card for a draw and a cost
-      // debuff. Both costs are paid before the Leader gate is read.
       "OP09-089",
       {
         oncePerTurn: false,
@@ -661,7 +607,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-090 Doc Q: the cheapest repeatable removal in the set.
       "OP09-090",
       {
         oncePerTurn: false,
@@ -693,8 +638,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-092 Marshall.D.Teach: pays out only from three cards behind, which
-      // is what `hand-count-versus`'s margin exists for.
       "OP09-092",
       {
         oncePerTurn: false,
@@ -740,8 +683,6 @@ export const op09MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-095 Laffitte: a DON!! and the body itself buy the deepest
-      // Blackbeard search in the set.
       "OP09-095",
       {
         oncePerTurn: false,

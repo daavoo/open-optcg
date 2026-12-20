@@ -1,11 +1,3 @@
-/**
- * ST-38 `[Activate: Main]` and `[Main]` Event programs.
- *
- * Split by timing window like every other whole-product import; see
- * `mechanics/README.md`. Comments paraphrase what each program has to do
- * rather than quoting the card -- printed text is a runtime asset, not repo
- * content (`pnpm card:text ST38-0xx` prints it from the local cache).
- */
 import { SOURCE_BINDING } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { BAROQUE_LEADER, st38PoisonEffect } from "./st38-shared.js";
@@ -13,8 +5,6 @@ import { BAROQUE_LEADER, st38PoisonEffect } from "./st38-shared.js";
 export const st38MainMechanics: SetMechanics = {
   activateMain: [
     [
-      // ST38-001 Mr.0(Crocodile): K.O. an own base-cost 3+ Baroque Works body
-      // to draw 1 card, triggering its `[On K.O.]` effect.
       "ST38-001",
       {
         oncePerTurn: true,
@@ -43,8 +33,6 @@ export const st38MainMechanics: SetMechanics = {
       },
     ],
     [
-      // ST38-012: bottom-deck 2 Baroque Works cards from trash in any order for
-      // +2000 power through the opponent's next End Phase.
       "ST38-012",
       {
         oncePerTurn: true,
@@ -82,8 +70,6 @@ export const st38MainMechanics: SetMechanics = {
   ],
   eventMain: [
     [
-      // ST38-015: under a Baroque Works Leader, bounce or bottom-deck any
-      // cost <= 2 Character on either side.
       "ST38-015",
       {
         cost: 1,
@@ -131,8 +117,6 @@ export const st38MainMechanics: SetMechanics = {
       },
     ],
     [
-      // ST38-016: rest 1 additional active DON!! to recover a Baroque Works
-      // card from trash to hand.
       "ST38-016",
       {
         cost: 1,
@@ -158,8 +142,6 @@ export const st38MainMechanics: SetMechanics = {
       },
     ],
     [
-      // ST38-017: K.O. opponent cost <= 5 Character, then K.O. own Baroque
-      // Works Character.
       "ST38-017",
       {
         cost: 5,

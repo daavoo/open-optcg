@@ -1,14 +1,3 @@
-/**
- * Replays a game the engine threw on, from `checkpoints/failed-games.jsonl`
- * (written by `sys1/env.py` whenever the bridge reports `failed`), and
- * prints the last few decisions before the throw.
- *
- *   pnpm exec tsx ml/bridge/replay-failed.ts \
- *     ml/checkpoints/failed-games.jsonl [line] [decisions]
- *
- * A failed game carries its spec and every action id taken, and the engine
- * is deterministic from those, so this reaches the same state the rollout did.
- */
 import { readFileSync } from "node:fs";
 import {
   applyAction,
@@ -26,7 +15,6 @@ interface FailedGame {
     p1: string;
     p2: string;
     seed: string;
-    /** Absent from a record written before the bridge played under one. */
     timeLimit?: TimeLimit;
   };
   taken: string[];

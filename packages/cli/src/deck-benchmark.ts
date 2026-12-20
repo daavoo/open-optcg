@@ -24,17 +24,6 @@ import type {
 } from "@one-piece-sim/protocol";
 
 export const BENCHMARK_SCHEMA_VERSION = 2;
-/**
- * Decks a benchmark run may include: every deck a 1v1 game can be set up with.
- *
- * This used to be the six format decks plus a hand-picked three, which meant the
- * benchmark's field and the app's field were different sets and a deck could be
- * playable for months without ever being measured -- the OP14 and OP17
- * tournament lists were in exactly that state, and `registry.ts` records a
- * rejected heuristic whose own trace came from a deck the instrument could not
- * see. Deriving it from `SELECTABLE_DECK_IDS` makes "shipped in the app" and
- * "benchmarked" the same claim.
- */
 export const BENCHMARK_DECK_IDS = SELECTABLE_DECK_IDS;
 export type BenchmarkDeckId = (typeof BENCHMARK_DECK_IDS)[number];
 
@@ -48,13 +37,6 @@ export interface CardGameMetrics {
   blocks: number;
 }
 
-/**
- * One decision a rules agent made, as the attribution census reads them.
- *
- * `moduleId` is `undefined` exactly when no registered module decided and the
- * agent fell through to `chooseGenericRules` -- which is the signal the census
- * exists to count, so it is carried as-is rather than defaulted to a label here.
- */
 export interface BenchmarkDecision {
   deck: BenchmarkDeckId;
   opponentDeck: BenchmarkDeckId;
@@ -62,24 +44,10 @@ export interface BenchmarkDecision {
   phase: string;
   actionType: string;
   moduleId: string | undefined;
-  /** Modules that narrowed the candidates without owning the choice. */
   narrowedBy: readonly string[];
-  /** Legal actions offered. See {@link PlayedDecision.candidates}. */
   candidates: number;
 }
 
-/**
- * Observer for every decision of a benchmark run.
- *
- * A hook rather than a field on `BenchmarkGame`: a 2100-game run makes roughly
- * 380,000 decisions, so a report that carried them would be two orders of
- * magnitude larger than the one anybody reads. The census aggregates as they
- * arrive and keeps counters.
- *
- * Cannot cross a shard boundary -- a callback is not IPC-serializable -- so a
- * caller that passes one gets the single-process path. `tools/attribution-census.ts`
- * shards by calling `runBenchmark` once per worker and merging the counters.
- */
 export type BenchmarkDecisionObserver = (decision: BenchmarkDecision) => void;
 
 export interface BenchmarkGame {
@@ -94,13 +62,6 @@ export interface BenchmarkGame {
   actions: number;
   completed: boolean;
   stateHash: string;
-  /**
-   * Hash of the ordered engine event stream for the whole game. Unlike
-   * `stateHash` this ignores the shape of `GameState`, so a refactor that adds
-   * or renames state fields leaves it untouched while any change to what
-   * actually happened in the game changes it. Use it to tell a behaviour-
-   * preserving refactor apart from a behaviour change.
-   */
   eventHash: string;
   cardMetrics: Record<PlayerId, Record<string, CardGameMetrics>>;
 }
@@ -184,27 +145,14 @@ export interface BenchmarkReport {
 
 export interface RunBenchmarkOptions {
   mode: "one-vs-all" | "all-vs-all";
-  /** Called for every decision, in play order. See {@link BenchmarkDecisionObserver}. */
   onDecision?: BenchmarkDecisionObserver;
   focusDeck?: BenchmarkDeckId;
   decks?: readonly BenchmarkDeckId[];
-  /** Opponent field for `one-vs-all`; ignored when `decks` is given. */
   field?: BenchmarkField;
   seedsPerMatchup: number;
   seedPrefix: string;
   rulesVersion: string;
   maxActions?: number;
-  /**
-   * Play only the matchups at positions `index, index + count, ...` of the pair
-   * list, for running one slice of a benchmark in its own process.
-   *
-   * Every game is a pure function of (decks, seed, seat) -- the engine RNG is
-   * seeded and nothing reads the clock -- so a slice's rows are identical to the
-   * rows the same games produce in a whole-field run. That is what makes
-   * {@link mergeShardedReports} exact rather than approximate, and it is why the
-   * unit of a shard is a whole matchup: a pair's two seats share a seed, and
-   * keeping them together keeps a shard's rows in the order the merge expects.
-   */
   shard?: { index: number; count: number };
   onProgress?: (completed: number, total: number) => void;
 }
@@ -220,10 +168,6 @@ export interface BenchmarkFilter {
 export async function runBenchmark(
   options: RunBenchmarkOptions,
 ): Promise<BenchmarkReport> {
-  // `one-vs-all` plays the whole app roster unless `--field format` asks for
-  // the six starter decks; `all-vs-all` is the field-wide sweep. Either way a
-  // variant of the focus deck is dropped, because playing a deck against a
-  // variant of itself compares a deck with itself. See `BenchmarkField`.
   const decks = [
     ...(options.decks ??
       defaultBenchmarkDecks(options.mode, options.focusDeck, options.field)),
@@ -274,13 +218,6 @@ export async function runBenchmark(
   };
 }
 
-/**
- * The name a deck contributes to a seed string.
- *
- * A variant seeds as the deck it varies, so its matchups play the same
- * shuffles as the deck it varies and the two are directly comparable -- that
- * comparison is the whole point of shipping the variant.
- */
 function seedDeckId(deck: BenchmarkDeckId): string {
   return DECK_VARIANT_OF[deck] ?? deck;
 }
@@ -339,13 +276,6 @@ export function summarizeGames(
   };
 }
 
-/**
- * The matchups a run plays, in the order it plays them.
- *
- * Exported so a caller that splits a run across processes can compute the same
- * ordering the shards were cut from, which is what {@link mergeShardedReports}
- * reassembles against.
- */
 export function benchmarkPairs(
   mode: RunBenchmarkOptions["mode"],
   decks: readonly BenchmarkDeckId[],
@@ -354,13 +284,6 @@ export function benchmarkPairs(
   return buildPairs(mode, decks, focusDeck);
 }
 
-/**
- * The decks a run plays when the caller names none, for the given mode.
- *
- * Shard workers are handed an explicit deck list so that the parent's field and
- * the children's fields cannot drift apart between processes; this is how the
- * parent works out what to hand them.
- */
 export function defaultBenchmarkDecks(
   mode: RunBenchmarkOptions["mode"],
   focusDeck?: BenchmarkDeckId,
@@ -377,35 +300,8 @@ export function defaultBenchmarkDecks(
   ];
 }
 
-/**
- * Which opponents a `one-vs-all` run plays.
- *
- * `roster` is every deck the app ships, and is the default because it is the
- * field a deck is actually asked to beat. `format` is the six starter decks,
- * kept because several measurements in this repository's comments were taken
- * against them and are only reproducible against them.
- *
- * The default used to be `format`, justified in a comment as comparability with
- * baselines in `analysis/` -- which is gitignored, and which
- * `.claude/skills/audit-deck-policy` records as never committed. That cost more
- * than it bought: OP-14 Green Mihawk reads 68.9% against the six and 53.9%
- * against the roster, and the two matchups it loses worst -- OP-17 Ace and
- * OP-17 Sabo Elbaph -- are not in the six at all, so the instrument every deck
- * audit ran could not see the games the deck was losing.
- */
 export type BenchmarkField = "format" | "roster";
 
-/**
- * Reassembles sharded reports into the report a single-process run would have
- * produced, byte for byte.
- *
- * The ordering is recovered from the pair list rather than from the shards: for
- * each matchup in canonical order, take that matchup's rows from whichever shard
- * played it, in that shard's own order (which is seed order, then seat). A row
- * carries both deck ids, so "that matchup's rows" needs no extra bookkeeping in
- * the wire format, and a shard that silently played the wrong pairs shows up as a
- * game-count mismatch instead of a reordered report.
- */
 export function mergeShardedReports(
   reports: readonly BenchmarkReport[],
   pairs: readonly [BenchmarkDeckId, BenchmarkDeckId][],
@@ -457,9 +353,6 @@ function buildPairs(
   const pairs: Array<[BenchmarkDeckId, BenchmarkDeckId]> = [];
   for (let left = 0; left < decks.length; left += 1) {
     for (let right = left + 1; right < decks.length; right += 1) {
-      // A deck and its own variant share a Leader, and so a policy: the pair
-      // measures a decklist change, not a matchup, and averaging it into either
-      // deck's win rate makes the weakest-deck ranking read the wrong thing.
       if (isDeckVariantPair(decks[left]!, decks[right]!)) continue;
       pairs.push([decks[left]!, decks[right]!]);
     }
@@ -467,14 +360,7 @@ function buildPairs(
   return pairs;
 }
 
-/**
- * One decision of a benchmark game, in the shape a diagnostics trace needs.
- *
- * Structural on purpose: `TraceCheckpoint` is declared in `packages/web`, and
- * this package must not import from there (the browser-boundary job exists to
- * keep that direction one-way). The fields are the same ones, so a caller in
- * `tools/` can pass a sink that collects straight into a `MatchTrace`.
- */
+// Structural match to TraceCheckpoint in packages/web; cli cannot import web, and tools/ callers pass this into MatchTrace.
 export interface BenchmarkCheckpoint {
   revision: number;
   actionId: string;
@@ -484,60 +370,20 @@ export interface BenchmarkCheckpoint {
   events: readonly PublicEvent[];
 }
 
-/**
- * Where a caller collects the game as it is played, for a replayable trace.
- *
- * `pnpm trace:dump` exists because the report this benchmark writes says *who
- * won* 3600 times and nothing about *how*, while `pnpm trace:audit` -- the
- * instrument that answers "how" -- reads diagnostics JSONL, which nothing here
- * produced. The join was the missing piece, not either end of it.
- *
- * The sink hangs off this loop rather than off a re-simulation in the tool,
- * because a trace of a *slightly different* game is worse than no trace: the
- * agents, the simulator wiring and the create call all have to match the run
- * that produced the row being explained, and the cheapest way to guarantee that
- * is to have one loop.
- */
 export interface BenchmarkTraceSink {
-  /** The events the engine emitted while creating the game, before any action. */
   onCreate(initialEvents: readonly PublicEvent[]): void;
   onCheckpoint(checkpoint: BenchmarkCheckpoint): void;
 }
 
-/** One decision as `playOut` reports it, before a caller adds deck labels. */
 export interface PlayedDecision {
   seat: PlayerId;
   phase: GameObservation["phase"];
   actionType: LegalAction["type"];
   moduleId: string | undefined;
   narrowedBy: readonly string[];
-  /**
-   * Legal actions the engine offered at this decision.
-   *
-   * One means there was nothing to decide, and counting those as decisions
-   * makes a coverage figure describe the engine rather than the policy: an
-   * OP-14 Mihawk census read its block phase as 99.4% unpiloted over 1693
-   * decisions, of which 1622 offered only `pass`. Every attack against a seat
-   * raises a block decision whether or not it holds a [Blocker].
-   */
   candidates: number;
 }
 
-/**
- * Drives two agents from an observation to the end of the game.
- *
- * Extracted from `playGame` so that a caller holding a *mid-game* state can
- * finish it the same way a benchmark game is finished. `pnpm trace:regret`
- * needs exactly that: to answer "would another action here have won this game"
- * it applies the alternative and plays the rest out, and a rollout played by a
- * loop that differs from the benchmark's -- a missing simulator, a different
- * action cap -- answers a question about a different agent.
- *
- * Behaviour-preserving by construction: `playGame` now calls this and does
- * nothing else in the loop. The check is that a `pnpm trace:dump` replay still
- * reproduces the winner and turn count of the report row it came from, which is
- * a full-game state-hash comparison in all but name.
- */
 export async function playOut(input: {
   service: GameService;
   observation: GameObservation;
@@ -557,9 +403,6 @@ export async function playOut(input: {
     }
     const action = await agent.chooseAction(observation);
     if (onDecision) {
-      // `lastDecision` is on `ComposedRulesAgent`, which every `createRulesAgent`
-      // result is, but the `Agent` interface does not declare it -- the same
-      // narrowing `tools/compare-llm-vs-rules.ts` does for the same reason.
       const decided = (
         agent as {
           lastDecision?: { moduleId?: string; narrowedBy?: readonly string[] };
@@ -577,9 +420,6 @@ export async function playOut(input: {
     const before = observation;
     const seen = before.publicEvents.length;
     observation = service.act(before.gameId, before.revision, action.actionId);
-    // Deltas rather than the cumulative log, for the reason `TraceCheckpoint`
-    // documents: `publicEvents` is cumulative, so cloning all of it per action
-    // makes the trace quadratic.
     traceSink?.onCheckpoint({
       revision: observation.revision,
       actionId: action.actionId,

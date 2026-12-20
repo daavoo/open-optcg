@@ -1,15 +1,3 @@
-/**
- * OP-18's Green cards, OP18-021 through OP18-040 and OP18-118: the Water Seven
- * Luffy and Franky packages.
- *
- * One module for every timing window, because the colour's clauses lean on one
- * another -- most of them exist to set the Green Luffy Leader active again --
- * and reading them side by side is what shows the package. Continuous text is
- * in `op18-green-static.ts`.
- *
- * Comments paraphrase the clause rather than quoting it -- printed text is a
- * runtime asset (`pnpm card:text OP18-0xx` prints it from the local cache).
- */
 import {
   SOURCE_BINDING,
   restableCards,
@@ -19,17 +7,12 @@ import {
 import { type SetMechanics } from "./registry.js";
 import { lookAndAdd, restCostAtMost } from "./shared.js";
 
-/**
- * The Leader as a one-card selection. Selected with `select`, not `choose`:
- * "set your Leader as active" names one card and asks nothing.
- */
 const OWN_LEADER: CardSelector = {
   player: "self",
   zone: [],
   includeLeader: true,
 };
 
-/** "Set your Leader as active", optionally only a Leader of one name. */
 const setLeaderActive = (bind: string, name?: string): MechanicEffect => ({
   kind: "select",
   selector: name === undefined ? OWN_LEADER : { ...OWN_LEADER, name },
@@ -38,7 +21,6 @@ const setLeaderActive = (bind: string, name?: string): MechanicEffect => ({
   effect: { kind: "update", binding: bind, rested: false },
 });
 
-/** "You may trash this Character: <effect>" -- the End of Your Turn price. */
 const trashSelfFor = (effect: MechanicEffect): MechanicEffect => ({
   kind: "optional",
   effect: {
@@ -54,11 +36,6 @@ const trashSelfFor = (effect: MechanicEffect): MechanicEffect => ({
   },
 });
 
-/**
- * "Set up to 1 of your {Water Seven} type cards as active" -- the Leader, a
- * Character or the Stage. Only a rested one is offered: setting an active card
- * active changes nothing.
- */
 const waterSevenActive = (bind: string): MechanicEffect => ({
   kind: "choose",
   selector: {
@@ -74,11 +51,6 @@ const waterSevenActive = (bind: string): MechanicEffect => ({
   effect: { kind: "update", binding: bind, rested: false },
 });
 
-/**
- * "Up to 1 of your opponent's Characters [with a cost of N or less] cannot be
- * rested until the end of your opponent's next End Phase." Written on the
- * controller's own turn, so one turn on is the opponent's whole next turn.
- */
 const cannotBeRested = (bind: string, maxCost?: number): MechanicEffect => ({
   kind: "choose",
   selector: {
@@ -98,15 +70,7 @@ const cannotBeRested = (bind: string, maxCost?: number): MechanicEffect => ({
   },
 });
 
-/**
- * OP18-032 Buggy: up to 1 of the opponent's rested Characters with 8000 power
- * or less does not become active in the opponent's next Refresh Phase.
- *
- * The [On K.O.] half can resolve on either player's turn. On its controller's
- * turn the opponent's next Refresh is one turn on; on the opponent's own turn
- * that Refresh has already happened, and the next one is two turns on -- a
- * single `expiresAfterTurns` would hold the Character through nothing.
- */
+// On K.O. can fire on either turn: opponent's next Refresh is 1 turn away on your turn, but 2 turns away on theirs.
 const buggyLock = (bind: string): MechanicEffect => {
   const lock = (expiresAfterTurns: number): MechanicEffect => ({
     kind: "choose",
@@ -135,10 +99,7 @@ const buggyLock = (bind: string): MechanicEffect => {
   };
 };
 
-/**
- * "This card will not become active in your next Refresh Phase", written on
- * its controller's own turn: the next own Refresh is two turns on.
- */
+// expiresAfterTurns counts player turns (half-turns), so the controller's next Refresh Phase is 2 turns away.
 const holdThroughOwnRefresh: MechanicEffect = {
   kind: "restrict",
   binding: SOURCE_BINDING,
@@ -149,11 +110,6 @@ const holdThroughOwnRefresh: MechanicEffect = {
 export const op18GreenMechanics: SetMechanics = {
   activateMain: [
     [
-      // OP18-021 Franky, the Leader: once per turn, DON!! −1 plays up to 1
-      // Stage with a cost of 5 or less from hand.
-      //
-      // Gated on a Stage to play as well as on the DON!!: with none in hand
-      // the activation can only return a DON!! for nothing.
       "OP18-021",
       {
         oncePerTurn: true,
@@ -188,15 +144,7 @@ export const op18GreenMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-028 Chimney: rest 1 of your [Gonbe] and this Character to set a
-      // [Monkey.D.Luffy] Leader active.
-      //
-      // Both rests are the price, so the activation needs an active Gonbe and
-      // an active Chimney, neither under a "cannot be rested" effect -- a rest
-      // that changes nothing pays nothing. The top-level `if` is what the
-      // offer gate reads. A
-      // Leader of any other name still lets the price be paid -- the clause
-      // then does nothing, which is the printed outcome.
+      // Top-level if feeds the offer gate (restable Gonbe and Chimney); omits Luffy Leader check since the cost is still payable.
       "OP18-028",
       {
         oncePerTurn: false,
@@ -244,14 +192,6 @@ export const op18GreenMechanics: SetMechanics = {
   ],
   whenAttacking: [
     [
-      // OP18-022 Monkey.D.Luffy, the Leader: with 3 DON!! given, once per
-      // turn, it may restand as it attacks -- and if it does, it skips its own
-      // next Refresh Phase.
-      //
-      // The restand is a second Leader attack this turn bought with the next
-      // turn's first one; the rest of the Green package (Kokoro, Gonbe,
-      // Chimney, OP18-036) exists to set the Leader active again at the end of
-      // the turn, which the skipped Refresh cannot undo.
       "OP18-022",
       {
         oncePerTurn: true,
@@ -278,8 +218,6 @@ export const op18GreenMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-029 Tony Tony.Chopper: once per turn, give up to 3 rested DON!!
-      // to the Leader and restand; then it skips its own next Refresh Phase.
       "OP18-029",
       {
         oncePerTurn: true,
@@ -303,8 +241,6 @@ export const op18GreenMechanics: SetMechanics = {
   ],
   onPlay: [
     [
-      // OP18-023 Gaimon: up to 1 {East Blue} Leader or Character gains
-      // [Banish] for the rest of the turn.
       "OP18-023",
       {
         effect: {
@@ -328,9 +264,6 @@ export const op18GreenMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-027 Zoro & Sogeking: set up to 2 DON!! active, then up to 1
-      // opposing Character with a cost of 6 or less cannot be rested through
-      // the opponent's next turn.
       "OP18-027",
       {
         effect: {
@@ -342,20 +275,8 @@ export const op18GreenMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP18-032", { effect: buggyLock("op18-buggy-lock") }],
     [
-      // OP18-032 Buggy, [On Play] half; the [On K.O.] half is below.
-      "OP18-032",
-      { effect: buggyLock("op18-buggy-lock") },
-    ],
-    [
-      // OP18-034 Franky: play up to 1 {The Franky Family} or {Straw Hat Crew}
-      // card with a cost of 5 or less from hand, then with a 5-cost-or-more
-      // Stage out, rest up to 1 opposing Character with a cost of 6 or less.
-      //
-      // "Card" reaches Stages as well as Characters -- the Japanese text names
-      // no category -- and an Event is never played, so those are the two.
-      // The Stage check follows the play, so a 5-cost Stage played by the
-      // first half turns the second half on.
       "OP18-034",
       {
         effect: {
@@ -395,9 +316,6 @@ export const op18GreenMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-118 Monkey.D.Luffy: set up to 3 DON!! active, then up to 1
-      // opposing Character cannot be rested through the opponent's next turn.
-      // Its [End of Your Turn] half is below.
       "OP18-118",
       {
         effect: {
@@ -411,14 +329,8 @@ export const op18GreenMechanics: SetMechanics = {
     ],
   ],
   onKo: [
+    ["OP18-032", { effect: buggyLock("op18-buggy-ko-lock") }],
     [
-      // OP18-032 Buggy, [On K.O.] half -- see `buggyLock` for the turn split.
-      "OP18-032",
-      { effect: buggyLock("op18-buggy-ko-lock") },
-    ],
-    [
-      // OP18-037 Yokozuna: rest up to 1 of the opponent's cards -- the
-      // Leader, a Character, the Stage or a DON!!.
       "OP18-037",
       {
         effect: {
@@ -434,13 +346,10 @@ export const op18GreenMechanics: SetMechanics = {
   ],
   onEndOfYourTurn: [
     [
-      // OP18-024 Kokoro: may trash itself to set the Leader active.
       "OP18-024",
       { effect: trashSelfFor(setLeaderActive("op18-kokoro-leader")) },
     ],
     [
-      // OP18-025 Gonbe: if it is rested, set the Leader active. Free, so it
-      // is mandatory; Chimney's activation is the usual way it gets rested.
       "OP18-025",
       {
         effect: {
@@ -457,8 +366,6 @@ export const op18GreenMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-031 Nico Robin: set up to 1 {Water Seven} card and up to 1 DON!!
-      // active. Its replacement half is in `replacement`, below.
       "OP18-031",
       {
         effect: {
@@ -471,8 +378,6 @@ export const op18GreenMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-033 Banban: may trash itself to set up to 1 of its controller's
-      // Characters active. Trashed first, so it is never its own target.
       "OP18-033",
       {
         effect: trashSelfFor({
@@ -495,8 +400,6 @@ export const op18GreenMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-036 Monkey.D.Luffy: may trash itself to draw 1 and set the
-      // Leader active.
       "OP18-036",
       {
         effect: trashSelfFor({
@@ -508,16 +411,10 @@ export const op18GreenMechanics: SetMechanics = {
         }),
       },
     ],
-    [
-      // OP18-118 Monkey.D.Luffy: set up to 1 {Water Seven} card active.
-      "OP18-118",
-      { effect: waterSevenActive("op18-luffy118-active") },
-    ],
+    ["OP18-118", { effect: waterSevenActive("op18-luffy118-active") }],
   ],
   eventMain: [
     [
-      // OP18-038 Shoot Down That Flag.: look at 5, reveal up to 1 [Sogeking] or
-      // {Straw Hat Crew} card and add it to hand, the rest to the bottom.
       "OP18-038",
       {
         cost: 1,
@@ -527,8 +424,6 @@ export const op18GreenMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-040 Diable Jambe Flambé Shot: K.O. up to 1 rested opposing
-      // Character with a cost of 7 or less.
       "OP18-040",
       {
         cost: 4,
@@ -553,12 +448,7 @@ export const op18GreenMechanics: SetMechanics = {
   ],
   counterEvent: [
     [
-      // OP18-039 Gum-Gum Giant Axe: +2000 to a [Monkey.D.Luffy] for the
-      // battle, then draw 1 if the Leader is active.
-      //
-      // The draw is not conditioned on the power landing: it reads only the
-      // Leader's state, which on the defender's turn is active unless OP18-022
-      // spent its Refresh.
+      // Draw depends only on Leader active state, not on the +2000 landing on a [Monkey.D.Luffy].
       "OP18-039",
       {
         cost: 1,
@@ -581,26 +471,12 @@ export const op18GreenMechanics: SetMechanics = {
     ],
   ],
   trigger: [
-    [
-      // OP18-038's [Trigger]: draw 1.
-      "OP18-038",
-      { effect: { kind: "draw", player: "self", count: 1 } },
-    ],
-    [
-      // OP18-040's [Trigger]: rest up to 1 opposing Character with a cost of 7
-      // or less.
-      "OP18-040",
-      { effect: restCostAtMost(7, "op18-flambe-trigger-rest") },
-    ],
+    ["OP18-038", { effect: { kind: "draw", player: "self", count: 1 } }],
+    ["OP18-040", { effect: restCostAtMost(7, "op18-flambe-trigger-rest") }],
   ],
   replacement: [
     [
-      // OP18-026 Sanji: when a {Straw Hat Crew} Character would leave the
-      // field by the opponent's effect, it may be trashed instead.
-      //
-      // No "other than this Character" in the Japanese text, so Sanji covers
-      // itself too -- trashing it in place of a bounce or a bury is a real
-      // choice for a deck that wants it in the trash rather than in hand.
+      // No 'other than this Character' in printed text, so Sanji's replacement covers itself too.
       "OP18-026",
       {
         opponentEffectOnly: true,
@@ -612,9 +488,6 @@ export const op18GreenMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-031 Nico Robin: on the opponent's turn, when any of its
-      // controller's Characters would leave the field by the opponent's
-      // effect, it may rest instead. Only an active Robin can pay.
       "OP18-031",
       {
         opponentEffectOnly: true,

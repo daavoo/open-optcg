@@ -37,8 +37,6 @@ def matchup_matrix(corpus: Path) -> dict[tuple[str, str], tuple[int, int]]:
     for shard in sorted(corpus.glob("*.jsonl.gz")):
         with gzip.open(shard, "rt") as handle:
             for line in handle:
-                # Each line carries every decision of the game; only its
-                # header is needed, which precedes them.
                 match = HEADER.search(line, 0, 2000)
                 if not match or match.group(3) == "null":
                     continue
@@ -67,8 +65,6 @@ class Pairings:
         if matrix is None or floor >= 1.0:
             self.weights = uniform
         else:
-            # A pair missing from the corpus, or seen a handful of times,
-            # reads as even: the smoothing pulls it towards 0.5.
             p = np.array([(matrix.get(pair, (0, 0))[0] + 2) / (matrix.get(pair, (0, 0))[1] + 4) for pair in self.pairs])
             variance = p * (1 - p)
             self.weights = floor * uniform + (1 - floor) * variance / variance.sum()

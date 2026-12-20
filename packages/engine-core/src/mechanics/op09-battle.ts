@@ -1,13 +1,8 @@
-/**
- * OP09 battle-window programs: `[Counter]` Events,
- * `[On Your Opponent's Attack]` and `[When Attacking]`.
- */
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { donMinusOrMore, lookAndAdd, payFromHand } from "./shared.js";
 import { threeRestedCharacters, twoRestedCharacters } from "./op09-shared.js";
 
-/** "Give up to 1 of your opponent's Characters −N power during this turn." */
 const debuffOneCharacter = (amount: number, bind: string): MechanicEffect => ({
   kind: "choose",
   selector: { player: "opponent", zone: "board", category: "character" },
@@ -22,17 +17,12 @@ const debuffOneCharacter = (amount: number, bind: string): MechanicEffect => ({
   },
 });
 
-/** `[DON!! x N]` on the card carrying the clause. */
 const givenDon = (value: number) =>
   ({ kind: "source-attached-don", operator: "gte", value }) as const;
 
 export const op09BattleMechanics: SetMechanics = {
   counterEvent: [
     [
-      // OP09-039 Gum-Gum Cuatro Jet Cross Shock Bazooka: the buff lasts the
-      // *turn*, not the battle, and it may land on a card the attack is not
-      // pointed at -- so it is a `modify-power` on a chosen card rather than
-      // the battle scalar `power` would add. Both gates are read first.
       "OP09-039",
       {
         cost: 1,
@@ -65,9 +55,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-041 Soul Franky Swing Arm Boxing Solid: a battle-scoped buff --
-      // the engine's Counter scalar -- and then the ODYSSEY refresh, which is
-      // what makes a rested board attack again.
       "OP09-041",
       {
         cost: 1,
@@ -104,9 +91,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-059 Murder at the Steam Bath: the mill is paid in the player's own
-      // deck, one card for each one trashed from hand -- Blue's price for the
-      // biggest Counter in the set.
       "OP09-059",
       {
         cost: 2,
@@ -126,10 +110,6 @@ export const op09BattleMechanics: SetMechanics = {
                   binding: "op09-steam-bath-trash",
                   to: { player: "self", zone: "trash" },
                 },
-                // One `trash-top` per card trashed: the binding's size is the
-                // count, and the node takes a constant, so the sequence is
-                // written out to the printed maximum and each step only runs
-                // while the matching card was actually spent.
                 {
                   kind: "if",
                   condition: {
@@ -165,9 +145,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-078 Gum-Gum Giant: the Robin deck's Counter. `powerWhen` keeps the
-      // forecast honest -- off a non-Straw Hat Leader the Event adds nothing,
-      // and the defender can see that before paying for it.
       "OP09-078",
       {
         cost: 1,
@@ -198,9 +175,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-097 Black Vortex: no Counter power at all -- it answers an attack
-      // by switching the attacker's text off and taking 4000 off it, which is
-      // the same thing from the other end.
       "OP09-097",
       {
         cost: 2,
@@ -236,17 +210,10 @@ export const op09BattleMechanics: SetMechanics = {
         },
       },
     ],
-    [
-      // OP09-116 Never Underestimate the Power of Miracles!!: the plain
-      // battle-scoped Counter its Trigger half is written around.
-      "OP09-116",
-      { cost: 1, power: 2000 },
-    ],
+    ["OP09-116", { cost: 1, power: 2000 }],
   ],
   onOpponentAttack: [
     [
-      // OP09-001 Shanks (Leader): a free debuff every turn the opponent
-      // attacks, which is what makes the Leader a 5000 that answers 6000s.
       "OP09-001",
       {
         oncePerTurn: true,
@@ -275,8 +242,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-023 Adio: a rested DON!! buys 2000 in the battle, which is the
-      // ODYSSEY answer to a Counter-light hand.
       "OP09-023",
       {
         oncePerTurn: true,
@@ -296,8 +261,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-032 Donquixote Rosinante: stands itself back up, so one body
-      // blocks twice a turn.
       "OP09-032",
       {
         oncePerTurn: true,
@@ -315,14 +278,8 @@ export const op09BattleMechanics: SetMechanics = {
     ],
   ],
   whenAttacking: [
+    ["OP09-003", { effect: debuffOneCharacter(2000, "op09-shachi-debuff") }],
     [
-      // OP09-003 Shachi & Penguin: the debuff clears a blocker out of the way
-      // before the attack resolves.
-      "OP09-003",
-      { effect: debuffOneCharacter(2000, "op09-shachi-debuff") },
-    ],
-    [
-      // OP09-010 Bonk Punch: its own [On Play] is in `op09-on-play.ts`.
       "OP09-010",
       {
         effect: {
@@ -338,8 +295,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-013 Yasopp: the second half of a card whose [On Play] buys the
-      // Leader a turn of armour.
       "OP09-013",
       {
         effect: {
@@ -350,7 +305,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-027 Sabo: ODYSSEY draws off a board it has already spent.
       "OP09-027",
       {
         oncePerTurn: true,
@@ -364,7 +318,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-044 Izo: a search on the attack, paid for with a card.
       "OP09-044",
       {
         effect: {
@@ -393,7 +346,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-050 Nami: digs for the Blue Events the deck answers attacks with.
       "OP09-050",
       lookAndAdd(5, "op09-nami-looked", {
         category: "event",
@@ -401,11 +353,6 @@ export const op09BattleMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP09-062 Nico Robin (Leader): a Trigger card out of hand buys a rested
-      // DON!!, which is the deck's whole ramp. The offer is gated on the hand
-      // actually holding one -- a hand-size floor would offer a cost that
-      // cannot be paid. Its [Banish] half is printed text, read by
-      // `resolveBattle`.
       "OP09-062",
       {
         oncePerTurn: false,
@@ -426,8 +373,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-073 Brook: two debuffs for one DON!! returned, which is Purple's
-      // trade of ramp for removal.
       "OP09-073",
       {
         effect: donMinusOrMore(1, {
@@ -450,8 +395,6 @@ export const op09BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP09-088 Shiryu: two cards for two cards, which in Black is a profit --
-      // the trash is a resource the rest of the set reads back.
       "OP09-088",
       {
         oncePerTurn: false,

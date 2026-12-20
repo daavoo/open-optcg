@@ -1,10 +1,3 @@
-/* ============================================================================
-   MAT SKINS
-   A skin is three values — tint, deep, glow — fed to one layer recipe, and a
-   flag: the deck's own colour, for the edge of anything that belongs to that
-   seat. Your half comes from [data-theme], theirs from [data-opp-theme]; both
-   are set from the decks in play, and the picker overrides yours.
-   ========================================================================= */
 html[data-theme="red"] {
   --mat-self-tint: #8f2f2c;
   --mat-self-deep: #3a1210;
@@ -146,14 +139,6 @@ html[data-opp-theme-dual="true"] {
   );
 }
 
-/* A deck may lay its own art over its half, instead of the layer recipe above
-   painting the whole half. The mat under it goes plain -- see table.css -- so
-   the art is the only thing on the colour, and both halves place it from the
-   same corner: the far half's whole scatter is turned through 180 degrees, the
-   way the mat opposite you at a table is your mat turned around.
-
-   Add a Leader by dropping sprite-<key>.webp into packages/web/src/assets/,
-   pairing the key here, and naming it in LEADER_MATS in main.ts. */
 html[data-self-mat="ST31"] {
   --mat-self-sprites: var(--art-sprite-st31) left bottom / 18rem no-repeat;
 }

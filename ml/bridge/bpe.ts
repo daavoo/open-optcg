@@ -1,17 +1,3 @@
-/**
- * Ettin's tokenizer, exactly, for Node: byte-level BPE with the real merges.
- *
- * The training corpus is tokenised by the reference implementation
- * (`tokenizers`, from Python), so tokens produced here for live games must be
- * the same ids for the same text. Unlike the browser seat's table-driven tokenizer
- * (`packages/agents/src/scorer/tokenizer.ts`), nothing falls back: every word
- * goes through the merges, as the reference does.
- *
- * The pipeline, as the reference runs it: added tokens (runs of spaces and a
- * few placeholders) are split out of the text first; each remaining piece is
- * NFC-normalised, split by the GPT-2 pattern, mapped byte-to-unicode, and
- * merged by rank.
- */
 import { readFileSync } from "node:fs";
 
 const SPLIT =
@@ -58,7 +44,6 @@ export class BpeTokenizer {
     this.#ranks = new Map(
       json.model.merges.map((merge, rank) => [merge, rank]),
     );
-    // Non-special added tokens are matched in the raw text, longest first.
     const added = json.added_tokens.filter((token) => !token.special);
     this.#addedIds = new Map(added.map((token) => [token.content, token.id]));
     const escaped = added
@@ -119,7 +104,6 @@ export class BpeTokenizer {
     }
   }
 
-  /** Token ids for `text`, with no special tokens added. */
   encode(text: string): number[] {
     const out: number[] = [];
     if (!this.#added) {

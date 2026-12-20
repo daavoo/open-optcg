@@ -1,19 +1,3 @@
-/**
- * Writes `packages/agents/src/scorer/leader-priors.ts`: per Leader, the
- * expected copies of each card in a list fronted by it. The compact encoder
- * reads it for the opponent's unseen cards (`leaderPrior`), so the app,
- * training and evaluation all expect the same list.
- *
- *   pnpm exec tsx ml/bridge/leader-priors.ts [scan directory]
- *
- * Lists come from two pools: the active pool (the deck catalog plus every
- * training list and variant in `decks.ts`) and the historical tournament pool
- * scan (Limitless online/offline and onepiecetopdecks.com lists passing
- * `validateDeck`). When a Leader appears in both pools, each pool's mean is
- * weighted equally so large historical scans from an older set cannot drown out
- * current-set cards in the active pool below `FLOOR`. Card numbers and counts
- * only: public decklists, no printed text.
- */
 import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { deckManifests } from "@one-piece-sim/decks";
@@ -25,8 +9,6 @@ import {
 
 const scan = process.argv[2] ?? "ml/checkpoints/pool-scan-2026-10-17";
 const OUT = "packages/agents/src/scorer/leader-priors.ts";
-/** Below a quarter of a copy is noise from averaging lists that differ; the
-    encoder drops it too (`unseen` in compact.ts). */
 const FLOOR = 0.25;
 
 const lists = new Map<

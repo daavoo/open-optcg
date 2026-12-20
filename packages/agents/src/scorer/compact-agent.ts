@@ -1,11 +1,3 @@
-/**
- * The small scorer as a seat: an `Agent` over `CompactModel`.
- *
- * Prunes the provably dominated actions as training did (`dominance.ts`),
- * encodes the decision exactly as the training games were encoded
- * (`compact.ts`), and takes the action the model gives the highest
- * probability. Decisions with one legal action never reach the model.
- */
 import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
 import type { Agent } from "@one-piece-sim/protocol";
 import {
@@ -20,16 +12,12 @@ import { loadCompact, type CompactPack } from "./pack.js";
 
 export class CompactScorerAgent implements Agent {
   readonly #model: CompactModel;
-  /** Scores through a batcher (and its GPU) when given one, else the model directly. */
   readonly #batcher: CompactBatcher | undefined;
-  /** The model's last value estimate for its own seat, in [-1, 1]. */
   lastValue: number | undefined;
   lastProbabilities: number[] | undefined;
 
   readonly #context: CompactContext;
 
-  /** `context.ownDeck` is the seat's own list, which the model reads the
-      cards it has yet to draw from; a seat without it plays without them. */
   constructor(
     pack: CompactPack | CompactModel | CompactBatcher,
     context: CompactContext = {},
@@ -41,7 +29,6 @@ export class CompactScorerAgent implements Agent {
     this.#context = context;
   }
 
-  /** The same model as a seat that knows its own deck list. */
   withDeck(ownDeck: Record<string, number>): CompactScorerAgent {
     return new CompactScorerAgent(this.#batcher ?? this.#model, { ownDeck });
   }

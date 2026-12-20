@@ -1,13 +1,3 @@
-/**
- * Writes the registered card pool's functional facts -- name, category, stats,
- * colours, types, keywords -- as JSON, keyed by card number.
- *
- * The Python side builds each card's input text from these plus, when the
- * player has one, the printed text in their local asset pack. Printed text is
- * deliberately not written here: this file is derived from the repo alone.
- *
- *   pnpm exec tsx ml/bridge/cards.ts ml/data/cards.json
- */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { cardFacts, cardRegistry } from "@one-piece-sim/cards";

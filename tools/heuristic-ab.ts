@@ -1,28 +1,3 @@
-/**
- * Direct A/B for a format-wide heuristic.
- *
- * `pnpm deck:benchmark` measures decks against each other, which is the right
- * tool for a change that affects one deck. It is the wrong tool for a rule that
- * applies to every deck: both seats get the rule, both play better, and the win
- * rates move together so the delta reads as zero. Change 3 in
- * `analysis/rules-api-2026-08-07.md` looked exactly like that -- 31% of games
- * changed and no deck moved -- which says nothing about whether the rule is good.
- *
- * This runs mirror matches instead. Both seats pilot the same deck with the same
- * policy stack, except that one seat has the named modules switched off. Seats are
- * paired: every seed is played once with the rule on P1 and once with it on P2, so
- * first-player advantage cancels exactly. The rule-enabled side's win rate is then
- * a direct measurement against a 50% null.
- *
- * Usage:
- *   pnpm heuristic:ab --module don-reservation --seeds 200
- *   pnpm heuristic:ab --module don-reservation --deck "(Red) Monkey.D.Luffy - Starter Deck 31" --seeds 400
- *   pnpm heuristic:ab --module free-block --deck "(Black) Monkey.D.Luffy - Official Feature Deck" --seeds 300
- *   pnpm heuristic:ab --module free-block --format --seeds 100
- *
- * Decks are played in parallel, one worker per core; `--jobs 1` forces the
- * single-process run. Results do not depend on the split -- see `tools/shard.ts`.
- */
 import { GameService } from "@one-piece-sim/engine-core";
 import {
   FORMAT_DECK_IDS,
@@ -60,7 +35,6 @@ interface Options {
   decks: string[];
   seeds: number;
   maxActions: number;
-  /** Extra agent options applied to the treatment seat only. */
   enable: RegistryAgentOptions;
   jobs: number;
   shard: Shard | undefined;
@@ -97,17 +71,6 @@ function parse(argv: string[]): Options {
   };
 }
 
-/**
- * Any selectable deck, not just the six-deck format.
- *
- * An unqualified run now sweeps the whole app roster, because a rule registered
- * for `EVERY_DECK` is claimed over every deck a game can be set up with and
- * measuring it over six of sixteen was how `free-block` came to be registered
- * format-wide on evidence that said nothing about the ten decks it also steers.
- * `--format` restores the six-deck field, which is the field every measurement
- * already recorded in `registry.ts` was taken against, so an old number can
- * still be reproduced exactly.
- */
 function requireDeck(value: string): string {
   const deck = SELECTABLE_DECK_IDS.find((candidate) => candidate === value);
   if (!deck) {
@@ -118,20 +81,6 @@ function requireDeck(value: string): string {
   return deck;
 }
 
-/**
- * The two sides of the comparison.
- *
- * `treatment` is always the seat with the thing under test switched on. How the
- * control is built depends on which kind of thing that is:
- *
- *  - A module registered by default (`--module <id>`) is *removed* from the
- *    control, so treatment = as-shipped and control = as-shipped minus the rule.
- *  - An opt-in module (`--don-sequence`, `--don-lookahead`) is simply *absent*
- *    from the control, so treatment = as-shipped plus the rule.
- *
- * Getting this backwards would make both seats identical and every result read as
- * exactly 50%.
- */
 function agentPair(options: Options): {
   treatment: RegistryAgentOptions;
   control: RegistryAgentOptions;
@@ -220,8 +169,6 @@ async function main(): Promise<void> {
   let totalWins = 0;
   let totalGames = 0;
 
-  // Each deck's mirror matches are independent, so the deck list is the shard
-  // unit and merging is a lookup by deck id.
   if (options.jobs > 1) {
     const results = await runShards<Array<[string, DeckTally]>>({
       arguments: stripFlags(process.argv.slice(2), ["jobs", "shard"]),
@@ -244,8 +191,6 @@ async function main(): Promise<void> {
       let wins = 0;
       let games = 0;
       for (let index = 0; index < options.seeds; index += 1) {
-        // Paired seats: the same seed is played with the treatment on each side,
-        // so any first-player advantage cancels rather than being estimated.
         for (const seat of ["p1", "p2"] as const) {
           const seed = `heuristic-ab-${deck}-${index}`;
           const winner = await playGame(deck, seed, seat, options);

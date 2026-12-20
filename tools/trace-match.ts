@@ -1,15 +1,3 @@
-/**
- * Plays one match and prints the decision-by-decision trace for review.
- *
- * `pnpm deck:benchmark` answers "who wins"; this answers "why", which is what a
- * new deck needs before its win rate means anything. A 100% matchup is far more
- * likely to be an implementation flaw than a real matchup, and the only way to
- * tell is to read what actually happened.
- *
- * Usage:
- *   pnpm trace:match --p1 "(Blue/Yellow) Nami - Official Feature Deck" --p2 "(Green) Roronoa Zoro - Starter Deck 32" --seed s-0
- *   pnpm trace:match --p1 "(Blue/Yellow) Nami - Official Feature Deck" --p2 "(Green) Roronoa Zoro - Starter Deck 32" --seed s-0 --events-only
- */
 import { createRulesAgent } from "../packages/cli/src/agent-factory.js";
 import { GameService } from "@one-piece-sim/engine-core";
 import { acceptsSimulator } from "@one-piece-sim/agents/local";

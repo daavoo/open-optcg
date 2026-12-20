@@ -46,9 +46,7 @@ for (const entry of browserEntries) {
   ) {
     throw new Error(`${entry} did not produce a browser bundle`);
   }
-  // A bare `process.env` read resolves no module, so the input check above
-  // cannot see it, yet it throws as the page or a worker loads the bundle.
-  // Running the module bodies with only the globals a browser has catches it.
+  // Execute in a browser-global sandbox because bare process.env reads pass input checks yet throw at browser load time.
   try {
     runInNewContext(result.outputFiles[0]!.text, {
       console,
@@ -68,14 +66,6 @@ for (const entry of browserEntries) {
   console.log(`Browser export valid: ${entry}`);
 }
 
-/**
- * Entry points that must stay out of the browser bundle.
- *
- * Each one reaches a provider directly, so resolving any of them in the browser
- * would ship an API key holder to the client -- the web build talks to the
- * server's `/complete` proxy instead. `chat-client` is here because it imports
- * both transports to choose between them.
- */
 const serverOnlyEntries = [
   "@one-piece-sim/agents/llm",
   "@one-piece-sim/agents/otari",

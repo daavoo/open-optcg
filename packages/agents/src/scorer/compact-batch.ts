@@ -1,15 +1,3 @@
-/**
- * Decisions from many games scored together.
- *
- * A seat asks for one decision and awaits it; the batcher holds each request
- * until the current task has run its course -- every game that was resumed
- * has reached its next decision by then -- and scores all of them in one pass
- * (`CompactModel.scoreMany`), on the GPU when there is one. One game alone
- * makes batches of one, which is just a decision scored a task later.
- *
- * A GPU that fails mid-run (a lost device, a driver error) is dropped and the
- * rest of the run scores on the CPU, so a run never dies of it.
- */
 import type { CompactDecision } from "./compact.js";
 import type { CompactGpu } from "./compact-gpu.js";
 import type { CompactModel, CompactScore } from "./compact-model.js";
@@ -31,7 +19,6 @@ export class CompactBatcher {
     this.#gpu = gpu;
   }
 
-  /** Whether batches still go to the GPU. */
   get onGpu(): boolean {
     return this.#gpu !== null;
   }

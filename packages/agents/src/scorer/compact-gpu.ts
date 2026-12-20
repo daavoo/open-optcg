@@ -1,18 +1,3 @@
-/**
- * The small scorer on WebGPU, for many decisions at once.
- *
- * `CompactModel.scoreMany` runs its forward pass as four stages of stacked
- * work -- input projections, pointer projections, the transformer blocks, the
- * heads -- and hands each stage here as one request list (`run`): every
- * matrix multiply, layer norm, attention and GELU in it is recorded into one
- * command buffer, with one readback of every output at the end. Attention
- * stays within a decision: each token carries the span of its own decision's
- * tokens. What is left on the CPU is gathers and sums between stages.
- *
- * One decision gains little here -- four round trips cost about what the CPU
- * spends -- but a batch of dozens, which the simulator's concurrent games
- * make, costs barely more than one.
- */
 import type { CompactModel, CompactRequest } from "./compact-model.js";
 import {
   mapRead,
@@ -27,16 +12,14 @@ const COPY_DST = 0x8;
 const COPY_SRC = 0x4;
 const UNIFORM = 0x40;
 const MAP_READ = 0x1;
-/** One workgroup per row in the layer norm, and a dispatch is capped here. */
 const MAX_ROWS = 65535;
 
-const HEADER = /* wgsl */ `
+const HEADER = `
 struct Dims { m: u32, n: u32, k: u32, a: u32, b: u32, c: u32, f0: f32, f1: f32 };
 @group(0) @binding(0) var<uniform> dims: Dims;
 `;
 
-// out (m×n) = a (m×k) · w (k×n) + bias, added onto out when dims.a is 1.
-const MATMUL = /* wgsl */ `${HEADER}
+const MATMUL = `${HEADER}
 @group(0) @binding(1) var<storage, read> a: array<f32>;
 @group(0) @binding(2) var<storage, read> w: array<f32>;
 @group(0) @binding(3) var<storage, read> bias: array<f32>;
@@ -64,8 +47,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>, @builtin(local_invocation_i
   }
 }`;
 
-// One workgroup per row of width dims.n; dims.f0 is epsilon.
-const LAYERNORM = /* wgsl */ `${HEADER}
+const LAYERNORM = `${HEADER}
 @group(0) @binding(1) var<storage, read> x: array<f32>;
 @group(0) @binding(2) var<storage, read> gain: array<f32>;
 @group(0) @binding(3) var<storage, read> beta: array<f32>;
@@ -98,7 +80,7 @@ fn main(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocation_id) l: v
 }`;
 
 // Exact GELU through Abramowitz & Stegun 7.1.26, as compact-model.ts computes it.
-const GELU = /* wgsl */ `${HEADER}
+const GELU = `${HEADER}
 @group(0) @binding(1) var<storage, read_write> x: array<f32>;
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) g: vec3<u32>) {
@@ -111,10 +93,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
   x[i] = 0.5 * v * (1.0 + sign(z) * y);
 }`;
 
-// One thread per (token, head), over the keys of its own decision; qkv's
-// columns are [q | k | v], each [head][head dim]. dims: m tokens, n width,
-// a heads, b head dim (at most 64), f0 the score scale.
-const ATTENTION = /* wgsl */ `${HEADER}
+const ATTENTION = `${HEADER}
 @group(0) @binding(1) var<storage, read> qkv: array<f32>;
 @group(0) @binding(2) var<storage, read> spans: array<i32>;
 @group(0) @binding(3) var<storage, read_write> out: array<f32>;
@@ -206,7 +185,6 @@ export class CompactGpu {
     if (old)
       for (const buffer of [old.x, old.h, old.qkv, old.att, old.ff, old.spans])
         buffer.destroy();
-    // Room to grow, so a slightly larger batch does not reallocate.
     const capacity = Math.max(256, Math.ceil(rows * 1.5));
     const d = this.#model.config.d;
     const bytes = (width: number) => capacity * width * 4;
@@ -222,7 +200,6 @@ export class CompactGpu {
     return this.#scratch;
   }
 
-  /** One stage of `CompactModel.scoreMany`'s work, outputs in request order. */
   run(stage: CompactRequest[]): Promise<Float32Array[]> {
     const run = this.#last.then(() => this.#run(stage));
     this.#last = run.catch(() => undefined);
@@ -266,8 +243,6 @@ export class CompactGpu {
       pass.dispatchWorkgroups(groups[0], groups[1] ?? 1);
       pass.end();
     };
-    // A 1-D dispatch of `count` threads in workgroups of 64, folded into a
-    // second dimension past the per-dimension limit.
     const flat = (count: number): [number, number] => {
       const groups = Math.ceil(count / 64);
       return groups <= 65535 ? [groups, 1] : [65535, Math.ceil(groups / 65535)];
@@ -342,7 +317,6 @@ export class CompactGpu {
     });
   }
 
-  /** The blocks and the final norm over stacked tokens, into the scratch buffers. */
   #recordBlocks(
     input: Float32Array,
     spans: Int32Array,

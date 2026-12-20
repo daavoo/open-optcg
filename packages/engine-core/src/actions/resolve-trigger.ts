@@ -1,9 +1,3 @@
-/**
- * `resolve-trigger`: Answer a `[Trigger]` offer on a Life card an attack just took.
- *
- * One of the eleven handlers `applyAction` dispatches to; see
- * `actions/index.ts` for the table and the contract they share.
- */
 import {
   applyMechanicReactions,
   getMechanicSignalInvocations,
@@ -31,10 +25,6 @@ export function applyResolveTrigger({
   const trigger = state.pendingTrigger;
   const attack = state.activeAttack;
   if (!trigger) throw new Error("NO_PENDING_TRIGGER");
-  // Where the Trigger hands control back, and who its effects treat as the
-  // opponent. Battle damage reads both off the attack; damage dealt by an
-  // effect -- EB03-055 Nico Robin's [On K.O.] -- recorded the phase and player
-  // it interrupted instead, because there may be no battle at all.
   const resume =
     trigger.resume ??
     (attack
@@ -42,26 +32,11 @@ export function applyResolveTrigger({
       : undefined);
   if (!resume) throw new Error("NO_PENDING_TRIGGER");
   const opposingPlayerId = resume.playerId;
-  // `pendingEffectResume` has no Counter step; nothing that deals damage by
-  // effect today interrupts one, so Main is the honest fallback.
   const effectResumePhase = resume.phase === "counter" ? "main" : resume.phase;
   const player = state.players[trigger.playerId];
-  // "When a [Trigger] activates" -- OP13-106 Conney, OP05-109 Pagaya. Raised
-  // for every answer but `skip`, which is not an activation at all: the card
-  // simply joins the hand. Both settle before the battle the Trigger was
-  // revealed in resumes, so a Blocker granted by one is live for it.
-  //
-  // A declarative Trigger takes the watchers as continuations of its own
-  // program, because a watcher can stop to ask something (Pagaya chooses two
-  // cards to trash) and only that queue can hold the question. The imperative
-  // Triggers below still run the watchers here for their events alone, which
-  // is what every watcher before Pagaya needed.
   let reactions: readonly MechanicInvocation[] = [];
   if (offered.optionId !== "skip") {
-    // Activating is what turns the Life card face-up. Until this point the
-    // damaged player alone knew which card it was (the window opened with a
-    // `card-revealed` marked `visibleTo` them), so this is the first step that
-    // names it to the opponent.
+    // Activating reveals the Trigger card publicly; the prior card-revealed when the window opened was visibleTo the damaged player only.
     events.push({
       type: "card-revealed",
       playerId: trigger.playerId,
@@ -81,16 +56,12 @@ export function applyResolveTrigger({
     }
   }
   if (offered.optionId === "skip") {
-    // A declined Trigger is ordinary damage, so it lands the same way the
-    // no-Trigger path in `resolveBattle` does -- redacted into the hand, or on
-    // the bottom of the deck under ST13-003's Leader.
     events.push(
       ...bankDamagedLifeCard(state, trigger.playerId, trigger.card, db),
     );
     resumeAfterTrigger(state);
   } else if (getTriggerMechanicProgram(trigger.card.cardNumber)) {
-    // The damage's Life watchers join the Trigger's queue, unless a second
-    // [Double Attack] point is still owed: they wait for that too (OP05-098#4).
+    // Withhold pendingDamageReactions while pendingBattleDamage still owes a second Double Attack damage point (Bandai Q&A OP05-098#4).
     const held = state.pendingBattleDamage
       ? []
       : (state.pendingDamageReactions ?? []);
@@ -103,16 +74,6 @@ export function applyResolveTrigger({
       reactions,
       held,
     );
-    // A Trigger that reads "play this card" puts itself on the board, so the
-    // usual trip to the trash would duplicate it. OP12-080 Baratie is a *Stage*
-    // and lands in the Stage area instead, which is the same question asked of
-    // the other zone.
-    // A Trigger that puts its own card somewhere has already accounted for it,
-    // so the usual trip to the trash would duplicate it: "play this card" lands
-    // on the board, OP12-080 Baratie is a *Stage* and lands in the Stage area,
-    // and OP07-102/OP07-103 read "add this card to your hand". The question is
-    // the same one in all three cases -- is the card in a zone yet -- so it is
-    // asked of every zone rather than of the two that happened to come first.
     const relocated = [
       ...player.board,
       ...player.hand,
@@ -131,9 +92,6 @@ export function applyResolveTrigger({
     if (!trigger.resume) state.activeAttack = null;
     state.pendingTrigger = null;
     state.phase = resume.phase;
-    // The Trigger's first decision may belong to its owner's opponent: OP17-117
-    // Maser Saber asks them whether to trash 3 cards (Bandai's OP-17 Q&A,
-    // OP17-117#1), so control goes to whoever the pending effect names.
     state.activePlayer = triggered.pending?.playerId ?? trigger.playerId;
     state.pendingEffect = triggered.pending;
     if (triggered.pending) {
@@ -167,9 +125,6 @@ export function applyResolveTrigger({
     if (trigger.card.cardNumber === "OP02-068") owner.hand.push(moved);
     else owner.deck.push(moved);
     player.trash.push(trigger.card);
-    // The Character leaves the board, so the opponent needs a step saying
-    // which one went where; without it the Trigger's removal reads as
-    // silent (the history shows nothing and the card just vanishes).
     events.push({
       type: "card-moved",
       playerId: ownerId,
@@ -262,15 +217,7 @@ export function applyResolveTrigger({
   } else if (trigger.card.cardNumber === "OP12-113") {
     const koTargetId =
       offered.optionId === "activate" ? undefined : offered.optionId;
-    // "your opponent's Characters" is read from the Trigger's controller, not
-    // from whoever the turn returns to. Those are the same player when the
-    // Trigger fires from a Life card the attacker just took, and they are not
-    // when it fires inside another effect's resolution: `trigger.resume` then
-    // carries the controller's own seat, and resolving the K.O. against
-    // `opposingPlayerId` looked for the chosen Character on the controller's
-    // own board and threw `MISSING_EFFECT_TARGET` on a target the offer had
-    // just listed. `legal-actions/trigger.ts` builds the offer from this same
-    // expression, so the two cannot disagree again.
+    // Use opponentOf(trigger.playerId), not opposingPlayerId: effect-damage triggers set resume.playerId to the controller, not the attacker.
     const opponentId = opponentOf(trigger.playerId);
     const opponent = state.players[opponentId];
     const koTarget = koTargetId
@@ -283,9 +230,6 @@ export function applyResolveTrigger({
       instanceId: trigger.card.instanceId,
       cardNumber: trigger.card.cardNumber,
     });
-    // This Trigger is the opponent's effect, so Koushirou, Ivankov and Dragon
-    // may replace the K.O. Hand the choice to the target's controller through
-    // the normal pending-effect path instead of removing the card outright.
     const replacements = koTarget && [
       ...replacementOptionsFor(
         state,
@@ -305,12 +249,7 @@ export function applyResolveTrigger({
       ),
     ];
     if (koTarget && replacements && replacements.length > 0) {
-      // Priority follows the same convention as every other `ko-character`
-      // effect: the source keeps priority through the choice and the turn
-      // returns to the attacker afterwards. Note this means the source, not
-      // the target's controller, currently picks whether a replacement is
-      // used -- a pre-existing engine-wide issue that predates this path and
-      // is tracked separately, not something this Trigger introduces.
+      // Keep activePlayer on trigger.playerId to match all other ko-character replacement paths (do not switch to target's controller here).
       if (!trigger.resume) state.activeAttack = null;
       state.pendingTrigger = null;
       state.phase = resume.phase;
@@ -323,8 +262,6 @@ export function applyResolveTrigger({
         sourceInstanceId: trigger.card.instanceId,
         eligibleInstanceIds: [koTarget.instanceId],
         resumePhase: "main",
-        // Where play returns, which is not the same question as whose
-        // Character is being K.O.'d -- see the comment on `opponentId`.
         resumePlayerId: opposingPlayerId,
       };
     } else {

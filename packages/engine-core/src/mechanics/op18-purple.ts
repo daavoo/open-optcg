@@ -1,18 +1,3 @@
-/**
- * OP-18's Purple cards, OP18-060 to OP18-078: the timed clauses and the
- * removal replacements. The continuous text is in `op18-purple-static.ts` and
- * the Leader's untimed watcher in `op18-purple-reactions.ts`.
- *
- * Every comment here names what a clause does in the engine's terms rather
- * than quoting it; read the card itself with `pnpm card:text <card>`.
- *
- * The colour has two packages. The Celestial Dragons Leader recurs bodies out
- * of the trash and refunds DON!! for them; the Water Seven / Straw Hat half
- * runs four 5-cost Stages that each draw and ramp on arrival, and Franky
- * Family Characters that spend those Stages -- K.O. one of cost 5 or less --
- * as the price of their own abilities, which is what makes the Stage's arrival
- * value repeatable.
- */
 import {
   SOURCE_BINDING,
   type MechanicCondition,
@@ -22,14 +7,12 @@ import {
 import { type SetMechanics } from "./registry.js";
 import { donMinus } from "./shared.js";
 
-/** "1 of your Stages with a cost of 5 or less" -- the Franky Family's fuel. */
 const OWN_STAGE_UP_TO_FIVE = {
   player: "self" as const,
   zone: "stage" as const,
   maxCost: 5,
 };
 
-/** The player has a Stage the Franky Family cost can be paid with. */
 const haveStageUpToFive: MechanicCondition = {
   kind: "selector-count",
   player: "self",
@@ -38,14 +21,6 @@ const haveStageUpToFive: MechanicCondition = {
   value: 1,
 };
 
-/**
- * "K.O. 1 of your Stages with a cost of 5 or less: <effect>".
- *
- * The payoff nests inside the cost's `choose`, so a Stage that has left by the
- * time the clause resolves means no payoff -- the same reason `payFromHand`
- * nests. The K.O. is a real one: a Stage K.O.'d by its controller's own effect
- * still goes through the removal path.
- */
 const koOwnStage = (bind: string, effect: MechanicEffect): MechanicEffect => ({
   kind: "choose",
   selector: OWN_STAGE_UP_TO_FIVE,
@@ -58,11 +33,6 @@ const koOwnStage = (bind: string, effect: MechanicEffect): MechanicEffect => ({
   },
 });
 
-/**
- * The `[On Play]` all four OP-18 Purple Stages print: draw 1, then up to 1
- * DON!! from the DON!! deck, rested. "Up to", so an empty DON!! deck still
- * draws and adds nothing.
- */
 const stageArrival: MechanicProgram = {
   effect: {
     kind: "sequence",
@@ -73,7 +43,6 @@ const stageArrival: MechanicProgram = {
   },
 };
 
-/** "Add up to 2 Stage cards from your trash to your hand." */
 const stagesFromTrash = (bind: string): MechanicEffect => ({
   kind: "choose",
   selector: { player: "self", zone: "trash", category: "stage" },
@@ -86,10 +55,6 @@ const stagesFromTrash = (bind: string): MechanicEffect => ({
 export const op18PurpleMechanics: SetMechanics = {
   onPlay: [
     [
-      // OP18-061 Iceburg: a look-5 that keeps up to two cards, each either a
-      // Stage or a {Water Seven} card, and bottoms the rest in the player's
-      // order. "A total of 2" is one choice over the disjunction, not one of
-      // each.
       "OP18-061",
       {
         effect: {
@@ -129,9 +94,6 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-063 Kiwi & Mozu: a Stage K.O.'d for one rested DON!!. Gated on
-      // having a Stage to pay with, so a player without one is not asked a
-      // question whose only answer is "no".
       "OP18-063",
       {
         effect: {
@@ -150,11 +112,6 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-064 Saint Killingham: `[Your Turn]` on the `[On Play]`, so a copy
-      // played on the opponent's turn -- off its own `[On K.O.]` below, the
-      // likeliest way -- locks nothing. Two independent "up to 1" picks, both
-      // on the opponent's side and both on *base* power (`maxPower`), the
-      // second excluding the first so one body cannot answer both.
       "OP18-064",
       {
         effect: {
@@ -206,9 +163,6 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-065 Saint Gunko: DON!! −1 for a {Celestial Dragons} Character of
-      // 6000 power or less out of the trash -- which is itself a play from the
-      // trash, so the OP18-060 Leader's draw answers it.
       "OP18-065",
       {
         effect: donMinus(1, {
@@ -228,9 +182,6 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-067 Charlotte Smoothie: a {Big Mom Pirates} card from hand for
-      // two draws. Gated on holding one, so a hand of nothing that can pay is
-      // not prompted.
       "OP18-067",
       {
         effect: {
@@ -271,8 +222,6 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-068 Senor Pink: DON!! −1 to stop one opposing Character of cost 7
-      // or less being rested through the opponent's next End Phase.
       "OP18-068",
       {
         effect: donMinus(1, {
@@ -296,11 +245,7 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-070 Tom: two costs, DON!! −1 *and* a card from hand, behind one
-      // "you may". Both are gated before the prompt, because `donMinus` alone
-      // would take the DON!! from a player with an empty hand and then find
-      // nothing to trash. The search nests inside the trash for the same
-      // reason `payFromHand` nests.
+      // Gate both DON!! -1 and hand trash upfront so donMinus cannot fire with an empty hand.
       "OP18-070",
       {
         effect: {
@@ -360,21 +305,12 @@ export const op18PurpleMechanics: SetMechanics = {
   ],
   onKo: [
     [
-      // OP18-064 Saint Killingham: DON!! −1 to play itself straight back out
-      // of the trash. On either turn -- the `[Your Turn]` is printed on the
-      // `[On Play]` only -- and the return is a play from the trash, so the
-      // OP18-060 Leader's watcher answers it.
       "OP18-064",
       { effect: donMinus(1, { kind: "play", binding: SOURCE_BINDING }) },
     ],
   ],
   activateMain: [
     [
-      // OP18-060 Saint Gunko (Leader): a card from hand for one *active* DON!!
-      // out of the DON!! deck, while a Character of 8000 base power or more is
-      // on the board. The gate is outermost so the activation is not offered
-      // without one; trashing a card cannot change the board it reads, so
-      // checking it before the cost is the same answer as after.
       "OP18-060",
       {
         oncePerTurn: true,
@@ -416,8 +352,6 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-066 Zambai: a Stage K.O.'d for [Rush] this turn. Not once per
-      // turn; the Stage is the limit.
       "OP18-066",
       {
         oncePerTurn: false,
@@ -436,10 +370,6 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-072 The Franky Family: a Stage K.O.'d for −3000 on the turn this
-      // Character arrived. Both gates outermost, for the reason the Leader's
-      // above gives: the K.O. cannot change either answer, and an activation
-      // that could only spend a Stage for nothing should not be on offer.
       "OP18-072",
       {
         oncePerTurn: true,
@@ -475,10 +405,6 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-075 Thousand Sunny: DON!! −2 and the Stage rested, to stand up a
-      // rested {Straw Hat Crew} Character of 7000 current power or less. Only a
-      // rested one is offered: setting an active Character active changes
-      // nothing.
       "OP18-075",
       {
         oncePerTurn: false,
@@ -514,8 +440,6 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-077 White Hobby Horse: the Stage rested for [Rush: Character] on
-      // one {Straw Hat Crew} Character this turn.
       "OP18-077",
       {
         oncePerTurn: false,
@@ -549,10 +473,7 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-078 Mini-Merry: the Stage rested for one rested DON!! each on up
-      // to four of the Leader and Characters. No `category` on the selector:
-      // it would drop the Leader `includeLeader` adds, and the board holds
-      // nothing but Characters anyway. Withheld with no rested DON!! to give.
+      // Omit category on the selector: setting category: 'character' would drop the Leader despite includeLeader.
       "OP18-078",
       {
         oncePerTurn: false,
@@ -588,10 +509,6 @@ export const op18PurpleMechanics: SetMechanics = {
   ],
   onOpponentAttack: [
     [
-      // OP18-076 Shark Submerge 3: the Stage rested for +1000 this turn on the
-      // Leader -- only while its power is 5000 or less -- and on up to two
-      // Characters. The Leader half is not a choice: a Leader that qualifies
-      // gets it.
       "OP18-076",
       {
         oncePerTurn: false,
@@ -646,8 +563,6 @@ export const op18PurpleMechanics: SetMechanics = {
   ],
   counterEvent: [
     [
-      // OP18-074: +4000 to the battle while a Stage of cost 5 or more is out.
-      // `powerWhen`, so the offer's forecast reads nothing without one.
       "OP18-074",
       {
         cost: 1,
@@ -663,13 +578,10 @@ export const op18PurpleMechanics: SetMechanics = {
     ],
   ],
   trigger: [
-    // OP18-074: DON!! −1 for up to two Stages back out of the trash.
     ["OP18-074", { effect: donMinus(1, stagesFromTrash("op18-074-add")) }],
   ],
   replacement: [
     [
-      // OP18-068 Senor Pink: once per turn, its own K.O. -- by any cause, the
-      // text names none -- answered with one DON!! returned.
       "OP18-068",
       {
         opponentEffectOnly: false,
@@ -679,9 +591,6 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-069 Sodomu & Gomora: any {The Franky Family} Character's K.O.,
-      // itself included, answered with one DON!! returned *and* this Character
-      // rested. Not once per turn; being rested is the limit.
       "OP18-069",
       {
         opponentEffectOnly: false,
@@ -692,9 +601,6 @@ export const op18PurpleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-071 Trebol: a {Donquixote Pirates} Character leaving the field to
-      // the opponent's effect, answered with one DON!! returned, once per
-      // turn.
       "OP18-071",
       {
         opponentEffectOnly: true,

@@ -8,14 +8,11 @@ import {
 } from "@one-piece-sim/decks";
 import { escapeHtml } from "./card-text.js";
 
-/** A deck the user saved from the deck editor, keyed by its `CUSTOM-` id. */
 export interface SavedDeck {
   name: string;
   deck: DeckManifest;
 }
 
-/** Whose deck colours a mat half or a chip: the leader's own, falling back to
-    a second colour or "red" if it names none. */
 export function leaderColors(deck: DeckManifest): [string, string] {
   const colors = requireKnownCard(deck.leader).colors?.map((color) =>
     color.toLowerCase(),
@@ -30,8 +27,6 @@ export function deckManifestFor(
   return savedDecks[deck]?.deck ?? findDeckManifest(deck);
 }
 
-/** Prose name for a deck: a saved one by what the user called it, a shipped
-    one by its Leader and colours ({@link deckDisplayName}). */
 export function deckLabel(
   deck: string,
   savedDecks: Record<string, SavedDeck>,
@@ -51,10 +46,6 @@ export function deckLeaderName(
   return manifest ? requireKnownCard(manifest.leader).name : "—";
 }
 
-/** The Leader under the name: its number and colours, which a custom deck has
-    no other way to state, plus
-    the constructed format the list is built for -- a shipped list is not
-    necessarily tournament-legal today, and this is where it says so. */
 export function deckLeaderLine(
   deck: string,
   savedDecks: Record<string, SavedDeck>,
@@ -74,15 +65,6 @@ export function deckAccent(
   return manifest ? leaderColors(manifest)[0] : "neutral";
 }
 
-/**
- * A name short enough for a chip or a headline: a saved deck by what the user
- * called it, a starter deck by its product number, anything else by its Leader.
- *
- * A column has room for one word; the chip already carries the colour, and the
- * full name is its tooltip. A starter's number is shorter than its Leader and
- * is what tells the Luffy starters apart, and unlike a list's origin it does
- * not change: the product is the list.
- */
 export function deckShortName(
   deck: string,
   savedDecks: Record<string, SavedDeck>,

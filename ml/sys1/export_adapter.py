@@ -54,7 +54,6 @@ def main() -> None:
     if not config.get("lora"):
         raise SystemExit(f"{checkpoint} has no adapter: it was not trained with compact_ppo --lora")
     base = json.loads(Path(args.base).read_text())
-    # A continued adapter's start is the earlier adapter; `base` names the pack under both.
     over = config["lora"].get("base", config["init"])
     ml_dir = ROOT / "ml"
     base_src = str(base.get("source", ""))
@@ -72,8 +71,6 @@ def main() -> None:
         tensors[f"{name}.b"] = (m.lora_scale * np.array(m.lora_b)).T
     card_rows = config.get("trained_cards") or []
     if card_rows:
-        # Row order is the base pack's card list (`cards.json` sorted), which
-        # the checkpoint's table shares.
         table = np.array(policy.model.card.weight.astype(mx.float32))
         if table.shape[0] != len(base["cards"]) + 1:
             raise SystemExit(f"the checkpoint's card table has {table.shape[0]} rows; {args.base} has {len(base['cards'])} cards")

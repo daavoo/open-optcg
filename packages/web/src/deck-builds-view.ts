@@ -16,54 +16,21 @@ import {
 import { renderCardDetailDialog } from "./dialogs.js";
 import { hydrateIcons, icon } from "./icons.js";
 
-/**
- * A Leader's builds in the deck picker: every list the app knows under that
- * Leader -- its shipped lists and the builds in `@one-piece-sim/decks`
- * (`DECK_BUILDS`) -- best first, and the cards that set the chosen one apart
- * from the best.
- *
- * The player sees the order, not the figures behind it. The rates are the
- * learned model's against one fixed field, which is a fair way to rank one
- * Leader's lists against each other and a misleading number to read as how
- * good a deck is.
- */
-
-/** One row of a Leader's build list. */
 export interface BuildOption {
-  /** A shipped deck id or a build id: either deals as the seat's deck. */
   id: string;
-  /** Where the list came from, for a build. */
   source?: string;
-  /** The first web address in {@link source}, linked from the detail. */
   sourceUrl?: string;
-  /** What the list is ranked by; never shown. */
   rate?: DeckStanding;
 }
 
-/** How many lists a Leader offers: a short choice between its best builds,
-    not every list anyone has played with it. A list past the cut still
-    deals from a saved selection, a trace or a replay; it is only not
-    offered. */
 export const BUILDS_PER_LEADER = 5;
 
-/** A list's cards, ignoring how many of each: two lists with the same key are
-    the same build at different counts. */
 function cardSetKey(id: string): string {
   return Object.keys(findDeckManifest(id)?.cards ?? {})
     .sort()
     .join(",");
 }
 
-/**
- * Every list under `leader`, best model win rate first
- * ({@link DeckStandings.builds}), keeping only the first of the lists that
- * play the same cards: a list that differs from a better one only in its
- * counts is not a different build to a player choosing between them. Only
- * the first {@link BUILDS_PER_LEADER} are offered. Lists
- * without a rate follow in the order they would otherwise read: the
- * recommended list, the other shipped lists, then the builds in their data
- * order -- so no rates at all leaves exactly that order.
- */
 export function leaderBuildOptions(
   leader: string,
   standings: DeckStandings | null = builtInDeckStandings(),
@@ -107,7 +74,6 @@ export function leaderBuildOptions(
     .slice(0, BUILDS_PER_LEADER);
 }
 
-/** The list a Leader's tile deals: the first of {@link leaderBuildOptions}. */
 export function defaultDeckFor(
   leader: string,
   standings: DeckStandings | null = builtInDeckStandings(),
@@ -115,30 +81,19 @@ export function defaultDeckFor(
   return leaderBuildOptions(leader, standings)[0]?.id;
 }
 
-/** One card of a build, as the detail draws it beside the reference list. */
 export interface BuildCardRow {
   cardNumber: string;
-  /** Copies in the build; 0 for a card only the reference list plays. */
   count: number;
-  /** Copies in the reference list. */
   reference: number;
-  /** Whether the build plays it differently from the reference list:
-      a card it adds, plays more or fewer of, or drops. */
   differs: boolean;
 }
 
-/** Cost, then card number: the order the deck editor's catalog reads in. */
 function byCost(left: string, right: string): number {
   const cost = (cardNumber: string): number =>
     requireKnownCard(cardNumber).cost ?? Number.POSITIVE_INFINITY;
   return cost(left) - cost(right) || left.localeCompare(right);
 }
 
-/**
- * A build's cards against a reference list: the cards it plays differently
- * first -- added, changed count, and dropped (count 0) -- then the cards both
- * play the same, each group by cost.
- */
 export function buildCardRows(
   cards: Readonly<Record<string, number>>,
   reference: Readonly<Record<string, number>>,
@@ -163,12 +118,6 @@ export function buildCardRows(
   return [...group(true), ...group(false)];
 }
 
-/**
- * What a row in the list says about its build, in place of a title: the cards
- * it plays that the first build does not, and the ones it leaves out. Every
- * build after the first has at least one of either, since
- * {@link leaderBuildOptions} keeps one list per set of cards.
- */
 export function buildSummary(
   cards: Readonly<Record<string, number>>,
   reference: Readonly<Record<string, number>>,
@@ -209,8 +158,6 @@ function cardTile(row: BuildCardRow, compared: boolean): string {
     </li>`;
 }
 
-/** The chosen list's cards and the buttons that play it or open a copy of it
-    in the deck editor. */
 function renderBuildDetail(option: BuildOption, referenceId: string): string {
   const manifest = findDeckManifest(option.id);
   const reference = findDeckManifest(referenceId);
@@ -222,9 +169,7 @@ function renderBuildDetail(option: BuildOption, referenceId: string): string {
   );
   const differing = rows.filter((row) => row.differs);
   const shared = rows.filter((row) => !row.differs);
-  // Where the list was read from, as a link and nothing more: a button opened
-  // in script, as the footer's is, since the artifact holds no external
-  // `href` (`tools/build-web.ts`).
+  // Must be a button, not <a href>: tools/build-web.ts forbids external href attributes in the built artifact.
   const source = option.sourceUrl
     ? `<small>From <button class="text-button deck-build-source" type="button" data-open-source="${escapeHtml(option.sourceUrl)}" title="${escapeHtml(option.sourceUrl)}">${escapeHtml(new URL(option.sourceUrl).hostname.replace(/^www\./, ""))}</button></small>`
     : "";
@@ -242,12 +187,6 @@ function renderBuildDetail(option: BuildOption, referenceId: string): string {
     <div class="deck-build-cards">${groups}</div>`;
 }
 
-/**
- * The builds view for `leader`, with `selectedId` (a list of that Leader)
- * shown in the detail, or the first build when it is not one of them. The
- * list is buttons, one pressed; the detail is re-rendered in place when
- * another is pressed.
- */
 export function renderDeckBuilds(
   leader: string,
   selectedId: string,
@@ -285,10 +224,6 @@ export function renderDeckBuilds(
     </div>`;
 }
 
-/**
- * Wire a rendered builds view: a pressed build fills the detail, the arrow
- * keys walk the list, and the exits are handed back to the caller.
- */
 export function bindDeckBuilds(
   view: HTMLElement,
   leader: string,
@@ -365,12 +300,7 @@ export function bindDeckBuilds(
   bindActions();
 }
 
-/**
- * The card-detail popup over the picker, for a card in a build. The setup
- * screen does not re-render to raise a popup the way the editor and the game
- * do, since that would close the picker it is raised from; this one is added
- * beside it and removed again, and focus goes back to the card it came from.
- */
+// Appended beside the picker because re-rendering the setup screen closes the picker; restores focus on close.
 function showCardDetail(cardNumber: string, from: HTMLElement): void {
   const host = document.createElement("div");
   host.className = "deck-build-card-detail";

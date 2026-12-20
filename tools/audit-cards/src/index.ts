@@ -39,26 +39,10 @@ const root = join(process.cwd(), "fixtures", "reference", snapshot);
 const sha256 = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
-/**
- * Every block icon in the snapshot, per card number, across every cardlist page
- * fetched -- not only the pages one deck's pass happens to read.
- *
- * Standard legality is a property of an identity's *printings*: a card is legal
- * if any one of them sits in a legal block. So the union has to be taken over
- * as many products as the snapshot carries, and it is only ever as complete as
- * that. A card printed in a legal block on a page `tools/fetch-reference` does
- * not fetch will read as rotated out here, which is why the consumer treats an
- * identity with no record as unknown rather than as illegal.
- */
 const bandaiRoot = join(root, "bandai");
 const cardlistFiles = (await readdir(bandaiRoot))
   .filter((file) => file.startsWith("cardlist-") && file.endsWith(".html"))
   .sort();
-// Bandai's block-number updates are folded in as icons too: a card the page
-// assigns to block 4 is read as if it had a block-4 printing, and the "generally
-// permitted" Super Parallel Rares as if they carried `X`. Without this page
-// OP01-055 reads as block 1 on every printing and so as rotated out, while
-// Bandai's own ruling keeps it Standard-legal through March 2029.
 const blockPrintings = foldBlockPrintings([
   ...(await Promise.all(
     cardlistFiles.map(async (file) =>
@@ -80,12 +64,6 @@ const egmanByNumber = new Map(egmanCards.map((card) => [card.card_code, card]));
 const decks = [];
 const officialByNumber = new Map<string, OfficialCard>();
 
-/**
- * The published id for each structure deck, keyed by its number. Distinct
- * from the `ST${number}` label below: that label is egman's own deck-list
- * key and has to stay exactly what egman calls it, while this is the id the
- * rest of the repo (registries, dossiers, the deck select) keys off of.
- */
 const STRUCTURE_DECK_IDS: Record<number, string> = {
   31: "(Red) Monkey.D.Luffy - Starter Deck 31",
   32: "(Green) Roronoa Zoro - Starter Deck 32",
@@ -185,28 +163,10 @@ const cards = [...officialByNumber.values()].sort((left, right) =>
 );
 const comparisons = cards.map(compareToSecondary);
 
-// Community-list decks (e.g. a tournament decklist sourced from a
-// third-party site rather than one of Bandai's own structure decks) aren't
-// shaped like the ST31-36 loop above: there is no official "deck" resource
-// to validate against, only individual card identities. Each identity is
-// still checked against the same primary (Bandai cardlist) and secondary
-// (egman) sources, but the result is exported per-card rather than folded
-// into formatCardRecords/formatDeckManifests, so a hand-authored deck file
-// (e.g. op16-nami.ts) keeps its own effect/trigger text as the source of
-// truth and only takes its officialTextHash/sourceMatch stamp from here.
 const communityDecks: Array<{
   id: string;
   cardlistFiles: string[];
   cardNumbers: string[];
-  /**
-   * Identities Bandai's English cardlist does not carry, stamped from the
-   * secondary source alone and reported with `sourceMatch: false`.
-   *
-   * `validateDeckCardRows` fails any row whose source text is not matched, so
-   * a secondary-only identity has to be named in `SECONDARY_SOURCE_ONLY` too.
-   * Listing it here rather than silently falling back keeps the hole visible
-   * in `card-audit.json`. None at present.
-   */
   secondaryOnly?: string[];
 }> = [
   {
@@ -243,12 +203,6 @@ const communityDecks: Array<{
     ],
   },
   {
-    // OP16-TEACH-ZAGREB. The Leader and its OP-16 Blackbeard package are
-    // stamped by the set-level pass below, OP15-113 and EB04-058 by
-    // OP16-NAMI-6738 and OP12-112 by OP12-ROSINANTE-AYASHIZO, so these are the
-    // five identities nothing else in the repo carries -- the contents of
-    // `cards/src/op16-teach.ts`. EB04-059 sits on the OP15 page rather than the
-    // OP14 one; both carry EB-04, and only one has to be read.
     id: "(Black/Yellow) Marshall.D.Teach - Official Feature Deck",
     cardlistFiles: ["cardlist-op09.html", "cardlist-op15-eb04.html"],
     cardNumbers: ["OP09-086", "OP09-093", "OP09-096", "OP09-099", "EB04-059"],
@@ -280,21 +234,11 @@ const communityDecks: Array<{
       "OP05-077",
     ],
   },
-  // The OP-17 meta lists. Almost pure OP17, which the set-level pass below
-  // already stamps, so each entry carries only the identities that reach
-  // outside the set. OP17-LUFFY-ELBAPH has none and so has no entry.
-  // OP13-SABO-ELBAPH has no entry, for the same reason OP17-LUFFY-ELBAPH has
-  // none: every identity it plays is stamped elsewhere. Its Leader and its
-  // OP04-016 by the ST31-36 format pass, its OP15 and OP17 slots by the
-  // set-level pass below.
   {
     id: "(Green) Shanks - Official Feature Deck",
     cardlistFiles: ["cardlist-op13.html", "cardlist-st16.html"],
     cardNumbers: ["OP13-031", "ST16-004"],
   },
-  // OP16-ACE-WBP, the OP-17 Red Ace list. Its OP16 and OP17 slots are stamped
-  // by the set-level pass below, so these are the two identities nothing else
-  // in the repo carries: the contents of `cards/src/op16-ace.ts`.
   {
     id: "(Red) Portgas.D.Ace - Official Feature Deck",
     cardlistFiles: ["cardlist-op13.html"],
@@ -305,32 +249,11 @@ const communityDecks: Array<{
     cardlistFiles: ["cardlist-op08.html"],
     cardNumbers: ["OP08-051"],
   },
-  // OP17-KAIDO-AKP, the OP-17 Purple Kaido ramp list. Its OP17 slots are
-  // stamped by the set-level pass below, so these are the four identities
-  // nothing else in the repo carries: the contents of
-  // `cards/src/op17-kaido.ts`. EB-04 is listed on the OP14 page rather than a
-  // page of its own, the same way OP16-TEACH-ZAGREB reaches EB04-059 through
-  // the OP15 one.
-  //
-  // EB04-030 and OP07-077 are still listed although the deck no longer plays
-  // them -- Bandai's feature list cut both. The same reason OP01-055 stays in
-  // the Mihawk entry below: a hand-authored definition takes its
-  // `officialTextHash` from this pass and nowhere else, so dropping it here
-  // would leave the card unstamped rather than tidy.
   {
     id: "(Purple) Kaido - Official Feature Deck",
     cardlistFiles: ["cardlist-op07.html", "cardlist-op14-eb04.html"],
     cardNumbers: ["EB04-030", "EB04-031", "EB04-032", "OP07-077"],
   },
-  // The off-set identities of the OP-14 Green Mihawk list. The list itself is
-  // no longer shipped -- Bandai banned its Leader, OP14-020, from 12 Oct 2026
-  // -- but its cards stay in the registry, and a hand-authored identity takes
-  // its `officialTextHash` from this pass and nowhere else, so dropping the
-  // entry would leave the definitions unstamped rather than tidy. Its OP14
-  // slots and its Leader are stamped by the set-level pass below, its ST32 and
-  // OP12-023 slots by the ST31-36 loop above, and OP07-026 and OP13-031 by
-  // their set passes. OP01 and ST24 were added to `tools/fetch-reference` for
-  // OP01-055 and ST24-004.
   {
     id: "OP-14 Green Mihawk off-set singles (list retired)",
     cardlistFiles: [
@@ -353,7 +276,6 @@ const communityDecks: Array<{
       "ST24-004",
     ],
   },
-  // Singles pulled from cardlist files for off-set slots in shipped decks.
   {
     id: "Hand-authored singles",
     cardlistFiles: [
@@ -398,18 +320,7 @@ const communityDecks: Array<{
       "ST29-010",
     ],
   },
-  // OP06-YAMATO, Bandai's own (Green/Yellow) Yamato feature deck
-  // (`/feature/deck/deck_075.php`). Its OP06-104 Kikunojo is stamped by the
-  // Nami entry above and its OP10-109 Basil Hawkins by the OP10 set pass
-  // below, so these thirteen are the identities nothing else in the repo
-  // carries: the contents of `cards/src/op06-yamato.ts`.
-  //
-  // ST-28 (569028) was added to `tools/fetch-reference` for this deck -- it is
-  // the product the list is sold as, and none of its five exclusives were in
-  // the snapshot. OP08-023 and PRB02-016 sit on the PRB-02 page as well as
-  // OP-08's, and PRB-02 is listed *last* on purpose: later files win, and it
-  // is the page that spells OP06-118's DON!!-resting costs out instead of
-  // printing them as cost icons. See the header of `cards/src/op06-yamato.ts`.
+  // Keep cardlist-prb02.html last: later files win, and only PRB-02 spells out OP06-118's DON!!-resting cost instead of using icons
   {
     id: "(Green/Yellow) Yamato - Official Feature Deck",
     cardlistFiles: [
@@ -434,15 +345,6 @@ const communityDecks: Array<{
       "ST28-005",
     ],
   },
-  // ST-18, Bandai's (Purple) Monkey.D.Luffy starter deck -- the Land of Wano
-  // list whose Leader is the OP05-060 reprint rather than an ST18 print, which
-  // is why the product has only five numbered exclusives. Like ST-26 it is not
-  // part of the format the ST31-36 loop above generates, so it comes through
-  // here: the Leader and the eight OP-05 reprints it plays are stamped by the
-  // OP-05 set pass below, leaving the six identities nothing else in the repo
-  // carries -- the five ST-18 exclusives and P-041, the 10-cost Luffy the
-  // product ships as its promo and whose only printed set is this one.
-  //
   {
     id: "(Purple) Monkey.D.Luffy - Starter Deck 18",
     cardlistFiles: ["cardlist-st18.html"],
@@ -455,29 +357,16 @@ const communityDecks: Array<{
       "P-041",
     ],
   },
-  // ST-23, Bandai's (Red) Shanks starter deck. Its Leader OP09-001 and its nine
-  // OP-09 slots are stamped by the OP-09 set pass below, and ST23-004 arrived
-  // with the ST-31 list, leaving the four identities nothing else carries.
   {
     id: "(Red) Shanks - Starter Deck 23",
     cardlistFiles: ["cardlist-st23.html"],
     cardNumbers: ["ST23-001", "ST23-002", "ST23-003", "ST23-005"],
   },
-  // ST01-011 Brook: a block-1 starter card reprinted in block 4, so
-  // Standard-legal, and played by the current Sabo (OP13-004) field. No
-  // shipped deck runs it yet; it is in the pool for the training variants.
   {
     id: "ST01-011 Brook (block-4 reprint)",
     cardlistFiles: ["cardlist-st01.html"],
     cardNumbers: ["ST01-011"],
   },
-  // Block-1 identities that a later printing keeps Standard-legal, played by
-  // current tournament lists. No shipped deck runs them; they are in the pool
-  // for the training variants. ST02-007, OP03-008, OP03-048, OP03-097 and
-  // ST06-008 were reprinted in block 4 on the PRB-02 page, which is the one
-  // read for them. OP02-013 carries a Super Parallel `X` print, which never
-  // rotates; its OP-02 page is read rather than the OP-08 one, whose print of
-  // it is that Super Parallel.
   {
     id: "Block-4 and X reprints",
     cardlistFiles: ["cardlist-op02.html", "cardlist-prb02.html"],
@@ -490,15 +379,6 @@ const communityDecks: Array<{
       "ST06-008",
     ],
   },
-  // ST-26, Bandai's (Purple/Black) Monkey.D.Luffy starter deck. Unlike ST31-36
-  // it is not part of the format the ST31-36 loop above generates, so it comes
-  // through here: its Leader OP09-061 and its five OP09 slots are stamped by
-  // the OP-09 set pass below, leaving the nine identities nothing else in the
-  // repo carries -- three OP-05 Straw Hats, ST14-010 Brook, and the five ST-26
-  // exclusives.
-  //
-  // ST-14 (569014) and ST-26 (569026) were added to `tools/fetch-reference`
-  // for it.
   {
     id: "(Purple/Black) Monkey.D.Luffy - Starter Deck 26",
     cardlistFiles: [
@@ -518,40 +398,16 @@ const communityDecks: Array<{
       "ST26-005",
     ],
   },
-  // ST-27, Bandai's (Black) Marshall.D.Teach starter deck, played as the
-  // recommended list Bandai publishes for it -- the starter plus the two
-  // PRB-02 singles and the EB-01 reprint that list adds. Like ST-26 it is not
-  // part of the format the ST31-36 loop above generates, so it comes through
-  // here: its Leader OP09-081 and its seven OP09 slots are stamped by the
-  // OP-09 set pass below, leaving the five identities nothing else in the repo
-  // carries -- the two ST-27 exclusives the list plays, the two PRB-02 singles
-  // and EB01-048 Laboon, whose only printing on Bandai's English cardlist is
-  // the PRB-02 reprint page.
-  //
-  // ST-27 (569027) was added to `tools/fetch-reference` for it; the PRB-02
-  // page was already fetched for the Nami feature deck.
   {
     id: "(Black) Marshall.D.Teach - Starter Deck 27",
     cardlistFiles: ["cardlist-prb02.html", "cardlist-st27.html"],
     cardNumbers: ["EB01-048", "PRB02-014", "PRB02-015", "ST27-003", "ST27-005"],
   },
-  // EB02-010, Bandai's (Green/Purple) Monkey.D.Luffy feature deck
-  // (`/feature/deck/deck_062.php`). Every other identity in the fifty is
-  // stamped by the EB-02 and OP-05 set passes or the ST-18 entry above; OP03-072
-  // Gum-Gum Jet Gatling is the one left, and its only printing on Bandai's
-  // English cardlist outside the unfetched OP-03 page is the PRB-02 reprint.
   {
     id: "(Green/Purple) Monkey.D.Luffy - Official Feature Deck",
     cardlistFiles: ["cardlist-prb02.html"],
     cardNumbers: ["OP03-072"],
   },
-  // Bandai's (Blue/Black) Usopp feature deck (deck_058). Its Leader and every
-  // OP-10 slot are stamped by the OP-10 set pass; these are the three OP-04
-  // identities that are still Standard-legal -- OP04-077 and OP04-096
-  // re-blocked to 4, OP04-083 a generally permitted Super Parallel `X`. The
-  // list's four block-1 identities are replaced in the manifest, not imported.
-  //
-  // OP-04 (569104) was added to `tools/fetch-reference` for it.
   {
     id: "(Blue/Black) Usopp - Official Feature Deck",
     cardlistFiles: ["cardlist-op04.html"],
@@ -560,10 +416,6 @@ const communityDecks: Array<{
 ];
 
 const textPack: Record<string, ReturnType<typeof textPackEntry>> = {};
-// Every card a community deck plays that no set module carries becomes a
-// generated record here, stats and rules alike, read from Bandai's page: the
-// hand-authored card files this pass used to stamp are gone, and this is what
-// replaced them. Ordered by card number at write time.
 const communityRecords = new Map<
   string,
   { card: OfficialCard; sourceMatch: boolean }
@@ -628,31 +480,6 @@ for (const deck of communityDecks) {
   }
 }
 
-/**
- * Set-level pass: a whole booster series whose cards are played outside any
- * deck manifest.
- *
- * These sets exist in this project as whole pools rather than as registered
- * 50-card decks, so neither the ST31-36 loop (which validates a Bandai
- * structure-deck resource) nor the community-deck pass (which walks one deck's
- * card numbers) fits them. What they need is the whole series: every card in
- * the set, with its printed rarity, because a booster pack is defined by its
- * rarity slots and because a card outside any manifest still has to be
- * playable.
- *
- * Bandai listed OP18 on 2026-11-13 (series 569118), a week before release.
- *
- * Bandai listed OP17 on 2026-08-21 (series 569117). Until then the set had no
- * primary record at all and its 119 identities were a hand-corrected import
- * from the secondary source; this pass is what replaced them. OP15 and OP16
- * followed the same route in reverse: both sets were already in the pool as
- * the handful of identities three community decks happened to play, and this
- * pass is what imports the other ~200.
- *
- * `prefix` matters for OP14 and OP15: Bandai lists both on the same page as
- * EB04 (series 569114 and 569115), and only the OP14-/OP15- numbers belong to
- * those series.
- */
 const setSeries = [
   {
     id: "OP05",
@@ -768,10 +595,6 @@ const setSeries = [
   },
   {
     id: "EB04",
-    // Bandai gives the extra booster no series page of its own: its 61 cards
-    // are split across the OP14 and OP15 list pages, 31 on one and 30 on the
-    // other, which is why this entry reads two files where every other set
-    // reads one.
     files: ["cardlist-op14-eb04.html", "cardlist-op15-eb04.html"],
     prefix: "EB04-",
     expected: 61,
@@ -779,8 +602,6 @@ const setSeries = [
     binding: "eb04CardRecords",
   },
   {
-    // EB-05 has a series page of its own (569205) and 61 cards on it, every
-    // one numbered EB05-: the page carries no reprints for the prefix to drop.
     id: "EB05",
     files: ["cardlist-eb05.html"],
     prefix: "EB05-",
@@ -789,8 +610,6 @@ const setSeries = [
     binding: "eb05CardRecords",
   },
   {
-    // EB-03 does have a series page of its own (569203), so it reads one file
-    // like the eight main sets and unlike its neighbour above.
     id: "EB03",
     files: ["cardlist-eb03.html"],
     prefix: "EB03-",
@@ -799,7 +618,6 @@ const setSeries = [
     binding: "eb03CardRecords",
   },
   {
-    // EB-02 has its own series page too (569202), and 61 cards on it.
     id: "EB02",
     files: ["cardlist-eb02.html"],
     prefix: "EB02-",
@@ -808,8 +626,6 @@ const setSeries = [
     binding: "eb02CardRecords",
   },
   {
-    // EB-01 has its own series page (569201) and 61 cards on it. Every one is
-    // block 2, so the whole set is Standard-legal under the current floor.
     id: "EB01",
     files: ["cardlist-eb01.html"],
     prefix: "EB01-",
@@ -818,8 +634,6 @@ const setSeries = [
     binding: "eb01CardRecords",
   },
   {
-    // The premium booster is small: 18 cards on series page 569302, which the
-    // snapshot already carried for the identities single decks play.
     id: "PRB02",
     files: ["cardlist-prb02.html"],
     prefix: "PRB02-",
@@ -828,10 +642,6 @@ const setSeries = [
     binding: "prb02CardRecords",
   },
   {
-    // ST-10 is an Ultra Deck rather than a starter: 17 cards, and three of
-    // them are Leaders, which is why its rarity make-up is its own. Its page
-    // also lists two OP01 reprints, which the `prefix` filter drops -- the
-    // OP01 identities belong to that set's own import, not to this one.
     id: "ST10",
     files: ["cardlist-st10.html"],
     prefix: "ST10-",
@@ -840,8 +650,6 @@ const setSeries = [
     binding: "st10CardRecords",
   },
   {
-    // ST-14 is a standard 17-card starter: one Leader, fourteen commons and
-    // two SRs, the make-up every starter below shares.
     id: "ST14",
     files: ["cardlist-st14.html"],
     prefix: "ST14-",
@@ -850,7 +658,6 @@ const setSeries = [
     binding: "st14CardRecords",
   },
   {
-    // ST-29 is a standard 17-card starter, on its own series page.
     id: "ST29",
     files: ["cardlist-st29.html"],
     prefix: "ST29-",
@@ -859,7 +666,6 @@ const setSeries = [
     binding: "st29CardRecords",
   },
   {
-    // ST-30 is a standard 17-card starter, on its own series page.
     id: "ST30",
     files: ["cardlist-st30.html"],
     prefix: "ST30-",
@@ -868,7 +674,6 @@ const setSeries = [
     binding: "st30CardRecords",
   },
   {
-    // ST-37 is a standard 17-card starter, on its own series page.
     id: "ST37",
     files: ["cardlist-st37.html"],
     prefix: "ST37-",
@@ -877,7 +682,6 @@ const setSeries = [
     binding: "st37CardRecords",
   },
   {
-    // ST-38 is a standard 17-card starter, on its own series page.
     id: "ST38",
     files: ["cardlist-st38.html"],
     prefix: "ST38-",
@@ -886,7 +690,6 @@ const setSeries = [
     binding: "st38CardRecords",
   },
   {
-    // ST-21 is a standard 17-card starter, on its own series page.
     id: "ST21",
     files: ["cardlist-st21.html"],
     prefix: "ST21-",
@@ -895,8 +698,6 @@ const setSeries = [
     binding: "st21CardRecords",
   },
   {
-    // ST-22 is a standard 17-card starter, on its own series page, and every
-    // card on it is its own: nothing else in the pool reprints one.
     id: "ST22",
     files: ["cardlist-st22.html"],
     prefix: "ST22-",
@@ -905,9 +706,6 @@ const setSeries = [
     binding: "st22CardRecords",
   },
   {
-    // ST-16 is a five-card Ultra Deck supplement rather than a starter: its
-    // page carries the ST-11 deck it extends and six promos besides, which the
-    // `prefix` filter drops.
     id: "ST16",
     files: ["cardlist-st16.html"],
     prefix: "ST16-",
@@ -916,8 +714,6 @@ const setSeries = [
     binding: "st16CardRecords",
   },
   {
-    // ST-24 is a five-card supplement; its page carries nine OP07 reprints and
-    // an EB01 one besides, which the `prefix` filter drops.
     id: "ST24",
     files: ["cardlist-st24.html"],
     prefix: "ST24-",
@@ -926,9 +722,6 @@ const setSeries = [
     binding: "st24CardRecords",
   },
   {
-    // ST-25 is a five-card supplement; its page carries the OP09 and PRB02
-    // reprints Bandai's Blue Buggy list plays beside it, which the `prefix`
-    // filter drops.
     id: "ST25",
     files: ["cardlist-st25.html"],
     prefix: "ST25-",
@@ -937,8 +730,6 @@ const setSeries = [
     binding: "st25CardRecords",
   },
   {
-    // ST-27 is a five-card supplement; its page carries nine OP09 reprints and
-    // an OP10 one besides, which the `prefix` filter drops.
     id: "ST27",
     files: ["cardlist-st27.html"],
     prefix: "ST27-",
@@ -947,23 +738,7 @@ const setSeries = [
     binding: "st27CardRecords",
   },
   {
-    // The promo "set" is not a set: 98 `P-` identities across every block,
-    // printed in event packs, tournament kits and magazine inserts rather than
-    // in a product of their own. Bandai lists them on one page (series 569901),
-    // which also carries the reprints those packs shipped alongside -- 133
-    // cards from thirty other products -- and the `prefix` filter drops those.
-    //
-    // Rarity `P` is theirs alone: a promo has no booster slot to fill, so the
-    // rarity is a provenance stamp rather than a pull frequency. The one `L`
-    // on the page is the promo Leader.
     id: "P",
-    // Four pages, because Bandai lists some promos only beside the product
-    // they shipped with: five `P-` identities are printed on the PRB-02 page
-    // and on no other, P-084 Buggy at rarity `P` on the ST-25 page (its OP-17
-    // print is the `SP CARD` collector treatment), and P-093 Trafalgar Law on
-    // the "Other Product Card" page (series 569801) beside four more promos
-    // printed nowhere else (P-072, P-152, P-153, P-154). The `prefix` filter
-    // drops each page's own numbers, which belong to their series' entries.
     files: [
       "cardlist-promo.html",
       "cardlist-prb02.html",
@@ -976,9 +751,6 @@ const setSeries = [
     binding: "pCardRecords",
   },
   {
-    // ST-11 is a five-card Ultra Deck supplement, not a starter: one Leader
-    // and four cards, on a page that also carries the OP02 reprints the box
-    // shipped alongside them.
     id: "ST11",
     files: ["cardlist-st11.html"],
     prefix: "ST11-",
@@ -987,7 +759,6 @@ const setSeries = [
     binding: "st11CardRecords",
   },
   {
-    // ST-12 is a standard 17-card starter, on its own series page.
     id: "ST12",
     files: ["cardlist-st12.html"],
     prefix: "ST12-",
@@ -996,9 +767,6 @@ const setSeries = [
     binding: "st12CardRecords",
   },
   {
-    // ST-13 is an Ultra Deck: 19 cards and three Leaders, so neither the
-    // starter make-up nor ST-10's -- it prints an R, which no other ST
-    // product in the table does.
     id: "ST13",
     files: ["cardlist-st13.html"],
     prefix: "ST13-",
@@ -1007,8 +775,6 @@ const setSeries = [
     binding: "st13CardRecords",
   },
   {
-    // ST-15 is a five-card supplement; its page carries the OP02 and OP03
-    // reprints the box shipped alongside them.
     id: "ST15",
     files: ["cardlist-st15.html"],
     prefix: "ST15-",
@@ -1017,8 +783,6 @@ const setSeries = [
     binding: "st15CardRecords",
   },
   {
-    // ST-17 is a five-card supplement; its page also carries OP01, OP02,
-    // ST-03 and one promo reprint.
     id: "ST17",
     files: ["cardlist-st17.html"],
     prefix: "ST17-",
@@ -1027,8 +791,6 @@ const setSeries = [
     binding: "st17CardRecords",
   },
   {
-    // ST-19 is a five-card supplement; its page also carries OP02 and OP03
-    // reprints.
     id: "ST19",
     files: ["cardlist-st19.html"],
     prefix: "ST19-",
@@ -1037,8 +799,6 @@ const setSeries = [
     binding: "st19CardRecords",
   },
   {
-    // ST-20 is a five-card supplement; its page also carries OP03 and ST-07
-    // reprints.
     id: "ST20",
     files: ["cardlist-st20.html"],
     prefix: "ST20-",
@@ -1048,20 +808,10 @@ const setSeries = [
   },
 ] as const;
 
-/**
- * The rarities a card is printed at. `TR` and the like are alt-art reprints.
- *
- * `P` is the promo rarity, and it is the odd one: every other entry names a
- * booster slot, and a promo has none -- it comes in an event pack, a
- * tournament kit or a magazine. It is in the set all the same because it is
- * the *base* print of those identities, which is what this set answers, and
- * dropping it would leave 98 cards with no printable rarity at all.
- */
 const CARD_RARITIES = new Set(["C", "UC", "R", "SR", "SEC", "L", "P"]);
 
 const setCards: Array<OfficialCard & { rarity: string }> = [];
 const setComparisons: ReturnType<typeof compareToSecondary>[] = [];
-/** Each series' own records, so every set writes its own generated module. */
 const setCardsBySeries = new Map<
   string,
   Array<OfficialCard & { rarity: string }>
@@ -1069,11 +819,6 @@ const setCardsBySeries = new Map<
 for (const series of setSeries) {
   const seriesCards: Array<OfficialCard & { rarity: string }> = [];
   setCardsBySeries.set(series.id, seriesCards);
-  // A card with alt-art prints appears once per print, so dedupe by number.
-  // The prints differ only in rarity -- an alt art is the same card -- and the
-  // base print is the one whose rarity is a printable rarity rather than a
-  // collector treatment like `TR`. Everything else must agree, or the page is
-  // saying two different things about one card and the run stops.
   const byNumber = new Map<string, OfficialCard & { rarity: string }>();
   const pages = await Promise.all(
     series.files.map((file) => readFile(join(root, "bandai", file), "utf8")),
@@ -1109,10 +854,6 @@ for (const series of setSeries) {
   }
 }
 
-// The committed record carries what the rules derive from the text and a hash
-// of the text; the text itself goes to the gitignored pack written below. The
-// two are produced from the same parsed record, so the hash beside the rules
-// is the hash of the words in the pack.
 const parsedRecord = (
   card: OfficialCard,
   sourceMatch: boolean,
@@ -1146,8 +887,7 @@ const generatedSetCards = (
   records: readonly (OfficialCard & { rarity: string })[],
 ) => records.map((card) => commit(parsedRecord(card, true, card.rarity)));
 
-// Format records first and set records after: a card on both pages keeps the
-// set page's text in the pack, matching the registry, where a set record wins.
+// Commit format records before set records so set-page text overwrites format-page text in the pack, matching the registry.
 const generatedCards = cards.map((card) =>
   commit(
     parsedRecord(
@@ -1195,16 +935,9 @@ await writeFile(
 );
 const generatedCommunityCards = [...communityRecords.entries()]
   .sort(([left], [right]) => left.localeCompare(right))
-  // No rarity: only a whole-set import stamps one, because a booster slot is
-  // filled from a set's records and a deck's single is not a set.
-  // A community deck's page can print a card the set import already carries
-  // in different words (OP10-065 Sugar, see packages/cards/src/index.ts); the
-  // set record wins in the registry, so its text wins in the pack.
   .map(([, { card, sourceMatch }]) =>
     commit(parsedRecord(card, sourceMatch), { keepExistingText: true }),
   );
-// Last, after every pass has committed its records, so the pack holds every
-// card's words.
 await writeFile(
   join(process.cwd(), "packages", "cards", "printed-text.json"),
   textPackFile(`Bandai card list, reference snapshot ${snapshot}`, textPack),
@@ -1213,8 +946,6 @@ await writeFile(
   join(process.cwd(), "packages", "cards", "src", "generated-community.ts"),
   `// Generated by pnpm reference:audit. Do not edit.\nexport const communityCardRecords = ${JSON.stringify(generatedCommunityCards, null, 2)} as const;\n`,
 );
-// The report is the only file in its directory, and it is not committed, so a
-// fresh checkout has no directory to write it into.
 await mkdir(join(process.cwd(), "docs", "rules-map"), { recursive: true });
 await writeFile(
   join(process.cwd(), "docs", "rules-map", "card-audit.json"),

@@ -3,86 +3,31 @@ import { bindAppDialogDismissal } from "../dialogs.js";
 import { icon } from "../icons.js";
 import * as footer from "./footer.js";
 
-/**
- * One way to play, as the landing page offers it.
- *
- * A list rather than hardcoded markup because 1v1 is the staple and
- * everything beside it is a format that comes and goes -- sealed today, a
- * limited-time event later. Adding one should mean adding an entry
- * here and a screen for it, not editing this page's HTML.
- */
 export interface HomeMode {
   id: string;
-  /** Lucide icon name. */
   icon: string;
   title: string;
   blurb: string;
-  /**
-   * Whether this mode ships a painted card of its own.
-   *
-   * The image is a *whole card* -- frame, effect box, type line and name band
-   * all in the painting -- so the page shows it and draws nothing of its own.
-   * Without one the mode falls back to a card composed here out of the icon,
-   * the blurb and the title.
-   *
-   * The file is not named here: it is `mode-<id>.<ext>` in
-   * packages/web/src/assets/, inlined into `--art-mode-<id>` by the build (see
-   * docs/art-anchors.md).
-   */
+  // When true, expects packages/web/src/assets/mode-<id>.<ext>, inlined as --art-mode-<id> by the build.
   art?: boolean;
   open(): void;
 }
 
 export interface HomeContext {
   modes: readonly HomeMode[];
-  /**
-   * The match a reload interrupted, if one is remembered (see
-   * ../match-resume.ts): how far in it was and who was playing, as words the
-   * banner can print. Null when there is nothing to pick up.
-   */
   resumable: () => {
     turn: number;
     p1Deck: string;
     p2Deck: string;
   } | null;
-  /** Put the remembered match back on the board. */
   resume: () => void;
-  /** Why the last resume did not work, or null. Shown where the offer was. */
   resumeNotice: () => string | null;
 }
 
-/**
- * The match whose resume offer the player has already waved away, as the words
- * the modal would print for it.
- *
- * Module state rather than the host's, because it is nothing the app has to
- * remember across a reload: the offer is a modal now, and one that came back
- * the moment its host screen re-rendered -- which the lobby does on every deck
- * pick -- could not be dismissed at all. Dismissing hides the question, it does
- * not throw the match away; a reload asks again.
- *
- * Keyed by the match rather than a bare flag so that walking out of a *second*
- * match still gets offered its way back. The turn is deliberately not part of
- * the key: the same match a turn later is the same question.
- */
 let dismissedResume: string | null = null;
 
-/** The key of the offer currently on screen, so dismissing can name it. */
 let currentResume: string | null = null;
 
-/**
- * The offer to pick a match back up, as the one thing on the page that asks a
- * question.
- *
- * A modal rather than a banner above the decks: a match already under way is
- * not a fourth control on the lobby, it is a fork -- go back to the board, or
- * set a new match up -- and standing it in the layout meant the lobby opened
- * with a wide dark plate over its two Leaders that nothing could clear. Here it
- * is answered once, either way, and the page behind it is the page.
- *
- * The notice takes the same place when the offer could not be kept: the same
- * modal with nothing to press but Close.
- */
 function renderResume(ctx: HomeContext): string {
   const notice = ctx.resumeNotice();
   const match = notice ? null : ctx.resumable();
@@ -114,33 +59,10 @@ function renderResume(ctx: HomeContext): string {
   </div>`;
 }
 
-/**
- * One mode, either as the card it was painted as or as a card composed here.
- *
- * A painted mode is *only* its painting: the image already carries the cost
- * bubble, art, effect box, type line and name band, so drawing any of them in
- * HTML would print them twice. All the button adds is the white trim and the
- * shadow that lift the card off the backdrop.
- *
- * The image is an `<img>` rather than a painted background because a
- * background has to be given a shape, and any shape but the file's own crops
- * or letterboxes it. The `src` is filled in by `bind()` -- see `paintCards()`
- * -- because the URL lives in a CSS custom property, which is the one place
- * both the build and a runtime art import can put it.
- *
- * A mode with no painting keeps a card composed of what this page knows: the
- * icon, the effect text and the name band. That is what an art-less build and
- * a mode whose painting has not been drawn yet get.
- */
 function renderMode(mode: HomeMode): string {
-  // The anchor name is built from the id, so it is spelled out here rather
-  // than interpolated blind: anything but a plain slug would be naming an
-  // arbitrary CSS property.
   const anchor = /^[a-z0-9-]+$/.test(mode.id) ? `--art-mode-${mode.id}` : "";
   const open = `<button class="home-mode" type="button" data-home-mode="${escapeHtml(mode.id)}"`;
   if (mode.art && anchor)
-    // The alt text is the whole accessible name of the button: everything the
-    // reader sees is inside the painting.
     return `${open} data-mode-art="${anchor}">
     <img class="home-mode-card" alt="${escapeHtml(mode.title)}" />
   </button>`;
@@ -167,15 +89,6 @@ function renderSurfaces(): string {
   </section>`;
 }
 
-/**
- * What the landing page shows around the lobby: the match to pick back up,
- * and the two places to play against the AI.
- *
- * The lobby is the landing page now -- 1v1 is the one mode that ships -- so
- * these pieces are printed onto it rather than onto a page of their own. The
- * mode fan below stays as code for the formats that are not shipped yet;
- * `#modes` opens it.
- */
 export function renderLanding(ctx: HomeContext): {
   above: string;
   below: string;
@@ -203,15 +116,6 @@ export function render(ctx: HomeContext): string {
     </main>`;
 }
 
-/**
- * Points each painted mode card at its image.
- *
- * The URL only exists as a CSS custom property -- the build inlines one, a
- * runtime art import sets one on `:root` -- so it is read back from the
- * computed style and copied into the `<img>`. An anchor still holding `none`
- * leaves the card unpainted, which the composed fallback covers: the button
- * swaps itself back to text rather than showing a broken image.
- */
 function paintCards(ctx: HomeContext): void {
   const styles = getComputedStyle(document.documentElement);
   document
@@ -234,11 +138,9 @@ function paintCards(ctx: HomeContext): void {
     });
 }
 
-/** Wire the landing pieces, wherever a screen printed them. */
 export function bindLanding(ctx: HomeContext): void {
   bindResumeOffer(ctx);
-  // External URLs open in script rather than `<a href>` because the web build
-  // rejects external `href` attributes in the bundled HTML.
+  // External URLs open via script because the web build rejects external href attributes in the bundled HTML.
   document
     .querySelectorAll<HTMLElement>("[data-external-url]")
     .forEach((button) => {
@@ -249,7 +151,6 @@ export function bindLanding(ctx: HomeContext): void {
     });
 }
 
-/** Wire the resume offer, wherever a screen printed it. */
 function bindResumeOffer(ctx: HomeContext): void {
   document
     .querySelector<HTMLElement>("[data-home-resume]")
@@ -258,34 +159,21 @@ function bindResumeOffer(ctx: HomeContext): void {
     });
   const backdrop = document.querySelector<HTMLElement>("#resume-dialog");
   if (!backdrop) return;
-  // Both hosts of this modal, not just the lobby: the mode fan behind `#modes`
-  // prints the landing pieces too, and it wires no dialogs of its own. The
-  // helper's listeners are named module functions, so calling it again here is
-  // not a second copy.
+  // Mode fan host wires no dialogs; helper uses named listeners so calling it here is idempotent.
   bindAppDialogDismissal();
-  // The shared dialog dismissal (dialogs.ts) hides the element; this is what
-  // makes the answer stick, so the host's next re-render does not print the
-  // question again. A click on the backdrop counts as one of the two Close
-  // buttons, and so does Escape -- the three ways every dialog in this app
-  // closes.
   backdrop.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
     if (target === backdrop || target?.closest("[data-dismiss-resume]"))
       dismissedResume = currentResume;
   });
   document.addEventListener("keydown", dismissResumeOnEscape);
-  // The modal is printed already open, so nothing has moved focus into it.
-  // Resume rather than the first button in the markup: it is what the modal is
-  // for, and a dialog that opens on its own Close button reads as one already
-  // being dismissed. `preventScroll` for the reason toggleAppDialog gives --
-  // the lobby is its own scroller and would come back scrolled somewhere else.
   const first =
     backdrop.querySelector<HTMLElement>("[data-home-resume]") ??
     backdrop.querySelector<HTMLElement>("button");
   first?.focus({ preventScroll: true });
 }
 
-/** Named, so re-binding the landing pieces cannot stack up a second copy. */
+// Named function reference so document.addEventListener deduplicates across re-renders.
 function dismissResumeOnEscape(event: KeyboardEvent): void {
   if (event.key === "Escape") dismissedResume = currentResume;
 }

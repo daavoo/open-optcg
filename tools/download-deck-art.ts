@@ -25,52 +25,17 @@ import {
 
 const BANDAI_CARD_LIST = "https://en.onepiece-cardgame.com/cardlist/";
 const SEALED_LEADER_PSEUDO_DECK = "SEALED";
-/**
- * The `BOOSTERS` pseudo-deck: one official pack photo per sealed expansion,
- * from `SEALED_EXPANSIONS[].packImageUrl`.
- *
- * Not cards, but stored exactly like them -- under the pseudo card number
- * `<CODE>-PACK`, in a flat folder `readCardArtDir` walks -- so the sealed lobby
- * reads a pack photo through the same `assetUrl` path a card face comes down,
- * and `--no-art` falls back to the drawn pack in `styles/cards.css`. A real card
- * number always ends in three digits, so the suffix cannot collide.
- */
 const BOOSTERS_PSEUDO_DECK = "BOOSTERS";
 const ALL_OUTPUT_DIR = "all";
-/**
- * The format converted art is stored in. The single-file build inlines every
- * card image as a base64 `data:` URL, so the artifact *is* the art, and the
- * format halves it: the sealed demo went from 40.5 MB to 20.1 MB, the full app
- * from 93.4 MB to 46.1 MB. `build-web.ts` already knew `image/webp`, so storing
- * WebP needed no build change.
- */
 const CONVERTED_EXTENSION = ".webp";
-/**
- * Quality for the WebP encode. 80 is indistinguishable from the PNG source at
- * the two sizes the app renders a card at (the board thumbnail and the
- * inspector's full-card view), where artefacts would show in the card text
- * before the artwork. Raise it, or fetch with `--raw`, if that stops holding.
- */
 const CONVERTED_QUALITY = 80;
-/**
- * sharp's default encoder effort is 4; 6 buys about 10% more compression for
- * more CPU. Worth it here because encoding happens once per card, at fetch
- * time, and the converted file is what gets cached.
- */
 const CONVERTED_EFFORT = 6;
 
 interface Options {
   deckIds: readonly string[];
-  /** `--all`: download every supported card into one flat folder. */
   all: boolean;
   output: string;
   force: boolean;
-  /**
-   * `--raw`: store the fetched format instead of converting to WebP, for
-   * diffing art quality against the source. Pair it with `--output=` -- a raw
-   * file lands next to the converted one rather than replacing it, and which of
-   * the two a build picks up is then down to readdir order.
-   */
   raw: boolean;
 }
 
@@ -81,7 +46,6 @@ interface DownloadRecord {
   file: string;
   sha256: string;
   bytes: number;
-  /** Size of the fetched source, when it was converted before being written. */
   sourceBytes?: number;
 }
 
@@ -122,12 +86,6 @@ export function parseOptions(args: readonly string[]): Options {
   };
 }
 
-/**
- * Every card a player can put in a deck: everything in the registry,
- * excluding the fixture identities. This is the same predicate the deck editor
- * uses for its catalog (`supportedCards` in `packages/web/src/deck-editor.ts`),
- * so `--all` downloads art for exactly the cards a custom deck can contain.
- */
 export function supportedCardNumbers(): string[] {
   return [...cardRegistry.values()]
     .filter((card) => !card.cardNumber.startsWith("FIX-"))
@@ -135,10 +93,6 @@ export function supportedCardNumbers(): string[] {
     .sort((left, right) => left.localeCompare(right));
 }
 
-/**
- * Every supported card of one sealed expansion, for the per-expansion
- * pseudo-decks -- `pnpm art -- OP16` and the sealed-only web build.
- */
 function expansionCardNumbers(expansion: string): string[] {
   const prefix = sealedSetPrefix(expansion);
   return supportedCardNumbers().filter((cardNumber) =>
@@ -180,12 +134,6 @@ async function existingRecord(
   }
 }
 
-/**
- * Shared decks (for example two lists on the same Leader) contain the same
- * card numbers, so `--all` would fetch one card several times. The first deck
- * that needs a card registers its destination; later decks get that path back
- * and copy it instead of downloading again.
- */
 export function dedupeAcrossDecks(
   reused: Map<string, string>,
   cardNumber: string,
@@ -210,10 +158,6 @@ function effectiveConcurrency(): number {
   return Number.isFinite(parsed) && parsed >= 1 ? parsed : DEFAULT_CONCURRENCY;
 }
 
-/**
- * Runs `worker` over `items` with at most `limit` workers in flight, while
- * preserving the input order in the returned results.
- */
 async function mapWithConcurrency<T, R>(
   items: readonly T[],
   limit: number,
@@ -234,27 +178,12 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
-/**
- * The file extension a card's art is saved under: WebP for a converted fetch,
- * otherwise the source format -- Bandai's cardlist serves PNG, and only the
- * sealed Leader's retailer photo is a JPEG. Every reader of `local-art/`
- * (`buildLocalCardArt` in `build-web.ts`) keys off the filename's card number
- * and reads its actual extension, so all three coexist in the same flat
- * folder without collision.
- */
 export function artExtension(cardNumber: string, raw = false): string {
   if (!raw) return CONVERTED_EXTENSION;
   return cardNumber === SEALED_LEADER ? ".jpg" : ".png";
 }
 
-/**
- * Re-encode fetched art as WebP. Done at fetch time, with the converted file
- * cached in place of the original, so a rebuild pays nothing: the fetch
- * already skips whatever `local-art/` holds.
- */
-// Imported on first use rather than at the top: sharp is a native module, and
-// a run that stores the fetched format (`raw`) never converts, so it need not
-// load it.
+// Lazy-load native sharp so --raw runs do not load it.
 async function sharp(bytes: Buffer) {
   const { default: sharpModule } = await import("sharp");
   return sharpModule(bytes);
@@ -266,22 +195,7 @@ export async function convertArt(bytes: Buffer): Promise<Buffer> {
     .toBuffer();
 }
 
-/**
- * Re-encode a booster pack photo, trimming the transparent margin first.
- *
- * Bandai centres the pack on a near-square canvas, so a `contain` fit in the
- * lobby would letterbox it to about half the width it is given. Trimmed, the
- * stored image is the pack and nothing else, and every expansion's comes out at
- * the same ~3:5 -- which is the aspect ratio `.booster-pack` is declared at.
- *
- * The threshold is what makes that ratio hold across expansions rather than
- * just within one: OP17's photo carries a soft drop shadow the older sets'
- * don't, and trimming only fully-transparent pixels leaves it in, landing that
- * pack at 0.65 against everyone else's 0.60 -- visibly smaller in the picker's
- * grid, since a wider image fits its box by width. 40 clears the shadow without
- * reaching the pack: measured, the older three are byte-identical at every
- * threshold from 0 to 40.
- */
+// Threshold 40 strips OP17's soft drop shadow so all pack photos trim to the same 3:5 ratio.
 async function convertBoosterPackArt(bytes: Buffer): Promise<Buffer> {
   return (await sharp(bytes))
     .trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 40 })
@@ -289,15 +203,7 @@ async function convertBoosterPackArt(bytes: Buffer): Promise<Buffer> {
     .toBuffer();
 }
 
-/**
- * Two format switches have happened: OP17 art came from a JPEG gallery before
- * Bandai listed the set, and every card was stored as PNG/JPEG before the
- * WebP conversion. A working copy (or a restored CI art cache) from either era
- * still holds the old file next to the new one, and `readCardArtDir` would key
- * both to the same card number -- with which one wins decided by readdir
- * order. Drop the superseded files once the new one is in place; removable
- * once no working copy predates the WebP switch.
- */
+// Remove stale .png/.jpg files after WebP write so readCardArtDir doesn't pick them by readdir order.
 async function removeSupersededArt(destination: string): Promise<void> {
   const superseded = destination.endsWith(CONVERTED_EXTENSION)
     ? [".png", ".jpg"]
@@ -387,7 +293,6 @@ interface DownloadManifest {
   source: string;
   notice: string;
   downloads: DownloadRecord[];
-  /** Card numbers that could not be downloaded, when the run tolerated gaps. */
   failed?: readonly string[];
 }
 
@@ -412,10 +317,6 @@ async function downloadDeckArt(
   const cardNumbers = [...new Set([deck.leader, ...Object.keys(deck.cards)])];
   await mkdir(options.output, { recursive: true });
 
-  // Cards within a deck are independent (two network fetches each), so fetch
-  // them concurrently. Decks stay sequential so the `reused` map keeps
-  // working: cards shared with an earlier deck are copied from disk, not
-  // re-downloaded. Tune in-flight requests with ART_DOWNLOAD_CONCURRENCY.
   const downloads = await mapWithConcurrency(
     cardNumbers,
     effectiveConcurrency(),
@@ -435,20 +336,6 @@ async function downloadDeckArt(
   );
 }
 
-/**
- * `--all`: download every supported card into one flat folder.
- *
- * A deck folder only ever contains its own cards, so a custom deck built from
- * the editor's full catalog (`supportedCards`) had no art for anything outside
- * the registered manifests. The flat folder is keyed by card number instead,
- * which is exactly how `buildLocalCardArt` (build-web.ts) and the runtime
- * asset loader read it.
- *
- * Best-effort per card: a promo or identity Bandai's English cardlist does not
- * carry is skipped with a warning and listed in the manifest rather than
- * aborting the whole run -- the deck mode still throws, because a deck needs
- * every one of its cards.
- */
 async function downloadAllSupportedCards(
   options: Options,
   reused: Map<string, string>,
@@ -505,14 +392,6 @@ async function downloadAllSupportedCards(
   );
 }
 
-/**
- * A sealed expansion's pseudo-deck: every card of one set. Not a real deck
- * manifest -- a booster set only exists as a sealed pool, never a 50-card
- * constructed deck -- so this bypasses `requireSupportedDeck` and downloads by
- * card set instead of by deck.
- * Best-effort per card, matching `downloadAllSupportedCards`: one card
- * missing from the gallery should not abort the other 118.
- */
 async function downloadExpansionArt(
   options: DeckDownloadOptions,
 ): Promise<void> {
@@ -557,16 +436,6 @@ async function downloadExpansionArt(
   );
 }
 
-/**
- * The `BOOSTERS` pseudo-deck: one official English pack photo per sealed
- * expansion -- see {@link BOOSTERS_PSEUDO_DECK} for why they are stored as
- * pseudo card numbers.
- *
- * Best-effort per expansion: Bandai has reorganised these product pages twice
- * already (the OP17 photo sits under the set's own page, the OP16 one under a
- * hashed upload path), so a moved URL should cost that expansion its photo --
- * the lobby draws a pack instead -- rather than fail the whole web build.
- */
 async function downloadBoosterPackArt(
   options: DeckDownloadOptions,
 ): Promise<void> {
@@ -609,14 +478,11 @@ async function downloadBoosterPackArt(
   );
 }
 
-/** One expansion's pack photo, under the pseudo card number `<CODE>-PACK`. */
 async function downloadBoosterPack(
   options: DeckDownloadOptions,
   expansion: SealedExpansion,
 ): Promise<DownloadRecord> {
   const key = `${expansion.code}-PACK`;
-  // Always WebP: Bandai serves these as WebP already, and re-encoding at the
-  // shared quality keeps a pack photo the same size whichever page it came off.
   const file = `${key}${CONVERTED_EXTENSION}`;
   const destination = join(options.output, file);
   if (!options.force) {
@@ -648,11 +514,6 @@ async function downloadBoosterPack(
   };
 }
 
-/**
- * The `SEALED` pseudo-deck: the single sealed-format Leader card, from a
- * retailer product photo rather than Bandai's cardlist (which does not
- * carry it at all -- see `SEALED_LEADER_IMAGE_URL`).
- */
 async function downloadSealedLeaderArt(
   options: DeckDownloadOptions,
 ): Promise<void> {

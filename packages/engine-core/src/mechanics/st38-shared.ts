@@ -1,6 +1,3 @@
-/**
- * Shared fragments for ST-38 (Baroque Works).
- */
 import type { MechanicCondition, MechanicEffect } from "../mechanics.js";
 
 export const BAROQUE_LEADER: MechanicCondition = {
@@ -9,11 +6,6 @@ export const BAROQUE_LEADER: MechanicCondition = {
   text: "Baroque Works",
 };
 
-/**
- * Shared `[Main]` / `[Trigger]` program for ST38-017: K.O. an opposing
- * Character with cost 5 or less, then K.O. one of your own `{Baroque Works}`
- * Characters.
- */
 export const st38PoisonEffect: MechanicEffect = {
   kind: "sequence",
   effects: [

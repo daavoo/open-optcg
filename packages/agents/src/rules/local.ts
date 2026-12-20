@@ -92,18 +92,7 @@ abstract class ComposedRulesAgent implements Agent, SimulatingAgent {
   }
 }
 
-/**
- * Agent whose behaviour comes entirely from the policy registry. Adding a
- * matchup means adding one `registerPolicy` entry, not editing this class.
- */
 export interface RegistryAgentOptions {
-  /**
-   * Registered module ids to leave out of this agent.
-   *
-   * An entry also matches as a prefix before a `#`, so `strategy:red-aggro`
-   * disables every rule compiled from that profile layer while
-   * `strategy:red-aggro#prefer-rush` disables just the one.
-   */
   disableModules?: readonly string[];
 }
 
@@ -113,10 +102,6 @@ export class RegistryRulesAgent extends ComposedRulesAgent {
   constructor(leaderCardNumber: string, options: RegistryAgentOptions = {}) {
     super();
     const disabled = new Set(options.disableModules ?? []);
-    // Matched as a prefix as well as exactly, so one `--disable` entry can name a
-    // whole strategy layer (`strategy:red-aggro`) or a single rule inside it
-    // (`strategy:aggro#press-leader`). Every other module id has no `#`, so this
-    // is inert for them.
     const isDisabled = (id: string): boolean =>
       disabled.has(id) ||
       [...disabled].some((entry) => id.startsWith(`${entry}#`));

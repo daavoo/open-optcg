@@ -1,18 +1,3 @@
-/**
- * Unified Match Replay Harvester.
- *
- * Scans recorded match wire logs (human-vs-human spectator replays or
- * single-seat POV logs) and emits four training & benchmark artifacts into
- * `--out` (gitignored):
- *
- *   1. `human-decklists.json`      — deduplicated player decklists + 50-card padded builds
- *   2. `midgame-starts.jsonl`      — verified Main Phase `TableSnapshot`s (Turns 5..15, 2x oversampled on inflection turns)
- *   3. `human-teacher-compact.npz` — `CompactCorpus` of winning-player decisions (`known_hand_ratio >= 0.80`)
- *   4. `human-next-turn-labels.npz`— turn `T` decisions paired with actual opponent `T+1` plays & attacks
- *
- * Usage:
- *   pnpm exec tsx ml/bridge/harvest-match-replays.ts --in analysis/matches --out ml/data/match-harvest [--seats auto|both|opponent] [--turns 5..15]
- */
 import {
   existsSync,
   mkdirSync,
@@ -162,7 +147,6 @@ function normalizeCode(raw: string | undefined): string | undefined {
   }
 }
 
-/** Collect all catalog + training 50-card builds grouped by Leader. */
 function buildLeaderCatalog(): Map<string, Record<string, number>[]> {
   const byLeader = new Map<string, Record<string, number>[]>();
   const seen = new Set<string>();
@@ -194,10 +178,6 @@ function buildLeaderCatalog(): Map<string, Record<string, number>[]> {
   return byLeader;
 }
 
-/**
- * Pad a player's seen card counts to an exact 50-card decklist (Leader excluded)
- * using the closest catalog build for `leader`, falling back to `LEADER_PRIORS`.
- */
 export function padDeckTo50(
   leader: string,
   seenCounts: Readonly<Record<string, number>>,
@@ -216,7 +196,6 @@ export function padDeckTo50(
     total += add;
   }
 
-  // Pick the catalog build for this leader with highest overlap with `counts`.
   const builds = catalogByLeader.get(leader) ?? [];
   let bestBuild: Record<string, number> | undefined;
   let bestOverlap = -1;
@@ -232,7 +211,6 @@ export function padDeckTo50(
   }
 
   if (bestBuild && total < 50) {
-    // Fill deficits from the closest catalog build first.
     const entries = Object.entries(bestBuild).sort((a, b) => b[1] - a[1]);
     for (const [code, target] of entries) {
       if (total >= 50) break;
@@ -245,7 +223,6 @@ export function padDeckTo50(
     }
   }
 
-  // Fallback to LEADER_PRIORS sorted by expected copy count.
   if (total < 50) {
     const prior = LEADER_PRIORS[leader];
     if (prior) {
@@ -272,7 +249,6 @@ export function padDeckTo50(
     }
   }
 
-  // Last-resort fill from any legal same-color cards in cardRegistry if still < 50.
   if (total < 50 && cardRegistry.has(leader)) {
     const leaderColors = new Set(cardFacts(leader).colors);
     for (const code of cardRegistry.keys()) {
@@ -299,11 +275,6 @@ export function padDeckTo50(
   return out.slice(0, 50);
 }
 
-/**
- * Pass 1 (end-to-start scan): collect `instanceId -> cardNumber` from every
- * frame where `code !== "hidden" && code !== "DON"`, plus wire events and
- * optional `.replay.json`.
- */
 export function extractKnownCodes(
   frames: readonly WireStateFrame[],
   replay?: ReplayPayload | null,
@@ -345,11 +316,6 @@ export function extractKnownCodes(
   return known;
 }
 
-/**
- * Pass 2 helper: return a shallow-cloned `OplayView` where ONLY `targetSeat`'s
- * current `hand` cards have `"hidden"` replaced by `knownCodes.get(id)`.
- * Never reveals `deck`, `life`, or the opponent's `hand`.
- */
 export function backfillHandOnlyView(
   view: OplayView,
   targetSeat: OplaySeat,
@@ -385,7 +351,6 @@ export function backfillHandOnlyView(
   const knownHandRatio = knownCount / handIds.length;
 
   if (fillUnknownRemainder && unknownHandIds.length > 0) {
-    // Count already-visible cards for `targetSeat` so fallback picks stay within the 50-card pool.
     const usedCounts = new Map<string, number>();
     const bump = (code: string | undefined) => {
       if (!code || code === "hidden" || code === "DON") return;
@@ -409,8 +374,6 @@ export function backfillHandOnlyView(
         remaining.push(code);
       }
     }
-    // Deterministically permute remaining unseen cards so unrevealed hand slots
-    // draw uniformly rather than defaulting to lexicographically earliest codes.
     let rng = seedRng(
       `hand-fill-${view.turnNumber}-${targetSeat}-${handIds.join(",")}`,
     );
@@ -437,12 +400,6 @@ export function backfillHandOnlyView(
   };
 }
 
-/**
- * Compute retrospective opponent-turn summaries from OPlayTCG wire `state` frames
- * relative to `selfSeat` (summarizing every turn played by `1 - selfSeat`).
- * Produces the 12-dim `opp_threat` vector, `playedRows`, and `attacksByUnit`
- * expected by `ml/sys1/opp_pred.py`.
- */
 export function summarizeOppTurns(
   frames: readonly WireStateFrame[],
   selfSeat: OplaySeat,
@@ -603,8 +560,6 @@ export function summarizeOppTurns(
       }
     }
 
-    // Check board state diffs during opponent's turn for non-KO removals (bounce/bottom-deck/trash)
-    // and granted Blockers.
     if (view.turnPlayer === oppSeat && view.turnNumber > 0) {
       const acc = ensureAcc(view.turnNumber, view);
       const curOurChars = new Set(view.players[selfKey].characters);
@@ -647,7 +602,7 @@ export function summarizeOppTurns(
       Math.min(1, acc.attacksAtLeader / 6.0),
       Math.min(1, acc.selfLifeLost / 5.0),
       acc.selfLostGame ? 1.0 : 0.0,
-      1.0, // has_next_opp_turn
+      1.0,
     ];
     out.set(turn, {
       turn,
@@ -660,10 +615,6 @@ export function summarizeOppTurns(
   return out;
 }
 
-/**
- * Match a player's OPlayTCG transition (`nextEvents` from `prevView` to `nextView`)
- * to an index in `offered` (`LegalAction[]`). Returns `-1` when no exact match is found.
- */
 export function matchEventToAction(
   prevView: OplayView,
   nextView: OplayView,
@@ -764,7 +715,6 @@ export function matchEventToAction(
     }
   }
 
-  // Pass in block or counter step when battle moved on without declaring blocker/counter.
   if (prevView.battle?.step === "block" && nextView.battle?.step !== "block") {
     return offered.findIndex((a) => a.type === "pass");
   }
@@ -972,7 +922,6 @@ function runHarvester(
       const { matchId, observerSeat, winner, frames, decisionValuesByTurn } =
         parsed;
 
-      // Optional `.replay.json` sidecar captured at match end.
       const replayPath = filePath.replace(/\.jsonl$/, ".replay.json");
       let replayPayload: ReplayPayload | null = null;
       if (existsSync(replayPath)) {
@@ -985,7 +934,6 @@ function runHarvester(
         }
       }
 
-      // Pass 1: end-to-start known instanceId map.
       const knownCodes = extractKnownCodes(frames, replayPayload);
       const firstView = frames[0]!.view;
       const leaderIds: Record<OplaySeat, string> = {
@@ -998,7 +946,6 @@ function runHarvester(
       };
       if (!leaders[0] || !leaders[1]) continue;
 
-      // Reconstruct seen card pools for both seats (excluding Leaders and DON).
       const replayCounts: Record<OplaySeat, Record<string, number> | null> = {
         0: parseReplayDeck(replayPayload, 0),
         1: parseReplayDeck(replayPayload, 1),
@@ -1016,7 +963,6 @@ function runHarvester(
         }
       }
 
-      // Optional known deck name from sidecar training-compact.jsonl for observerSeat.
       let observerDeckName: string | undefined;
       if (observerSeat !== null) {
         for (const f of frames) {
@@ -1053,14 +999,11 @@ function runHarvester(
             : padDeckTo50(leaders[1], finalCounts[1], catalogByLeader),
       };
 
-      // In two-player / spectator replays (`observerSeat === null`) or `--seats both`,
-      // harvest decklists and winning-player decisions across both seats.
       const harvestSeats: OplaySeat[] =
         seatsMode === "both" || observerSeat === null
           ? [0, 1]
           : [observerSeat === 0 ? 1 : 0];
 
-      // Output 1: Deduplicated player decklists.
       for (const s of harvestSeats) {
         const sortedCounts = Object.fromEntries(
           Object.entries(finalCounts[s]).sort(([a], [b]) => a.localeCompare(b)),
@@ -1093,7 +1036,6 @@ function runHarvester(
         }
       }
 
-      // Compute mean value per turn when value estimates are recorded (for valueDrop >= 0.35 detection).
       const turnMeanValue = new Map<number, number>();
       for (const f of frames) {
         const tc = compactMap.get(`${matchId}#${f.seq}`);
@@ -1107,7 +1049,6 @@ function runHarvester(
         turnMeanValue.set(t, vals.reduce((a, b) => a + b, 0) / vals.length);
       }
 
-      // Precompute opponent turn summaries for both perspectives.
       const oppSummariesBySeat: Record<
         OplaySeat,
         Map<number, OppTurnSummary>
@@ -1119,7 +1060,6 @@ function runHarvester(
       const gameCrc =
         crc32(Buffer.from(`oplaytcg-replay-${matchId || file}`)) & 0x7fffffff;
 
-      // Pass 2: start-to-end scan.
       const capturedMidgameTurns = new Set<number>();
       const endTurn = frames[frames.length - 1]!.view.turnNumber;
       const observerLost = observerSeat !== null && winner !== observerSeat;
@@ -1129,7 +1069,6 @@ function runHarvester(
         const view = frame.view;
         const turn = view.turnNumber;
 
-        // --- Output 2: midgame-starts.jsonl (Main Phase start, `--turns`, 5..15 by default) ---
         if (
           turn >= midgameTurns.min &&
           turn <= midgameTurns.max &&
@@ -1190,8 +1129,6 @@ function runHarvester(
                     runDir: basename(runDir),
                     file,
                     turn,
-                    // A start this close to the end carries the decision that
-                    // settled the game a few steps from its outcome.
                     endTurn,
                     turnsToEnd: endTurn - turn,
                     p1Leader: leaders[0],
@@ -1214,7 +1151,6 @@ function runHarvester(
           }
         }
 
-        // --- Output 3: human-teacher-compact.npz (winning-player decisions) ---
         if (harvestSeats.includes(winner) && i + 1 < frames.length) {
           const dec = openDecision(view);
           if (dec && dec.player === winner && dec.kind !== "mulligan") {
@@ -1282,13 +1218,12 @@ function runHarvester(
                   }
                 }
               } catch {
-                // Skip decisions that cannot be cleanly imported.
+                // Skip records that cannot be cleanly imported.
               }
             }
           }
         }
 
-        // --- Output 4: human-next-turn-labels.npz (turn T decision + opponent T+1) ---
         if (view.phase !== "mulligan") {
           const activeSeat = view.turnPlayer;
           const oppSeat: OplaySeat = activeSeat === 0 ? 1 : 0;
@@ -1353,8 +1288,6 @@ function runHarvester(
             i + 1 < frames.length &&
             openDecision(view)?.player === activeSeat
           ) {
-            // Two-player / spectator replay without sidecar training-compact.jsonl:
-            // encode the active player's decision directly when >= 80% of hand is known.
             const bf = backfillHandOnlyView(
               view,
               activeSeat,
@@ -1414,7 +1347,7 @@ function runHarvester(
                   }
                 }
               } catch {
-                // Skip frames that cannot be cleanly imported.
+                // Skip records that cannot be cleanly imported.
               }
             }
           }
@@ -1423,7 +1356,6 @@ function runHarvester(
     }
   }
 
-  // Write Output 1: human-decklists.json
   const decklists = [...decklistMap.values()].sort(
     (a, b) => b.knownCards - a.knownCards || b.games - a.games,
   );
@@ -1442,14 +1374,12 @@ function runHarvester(
     )}\n`,
   );
 
-  // Write Output 2: midgame-starts.jsonl
   const midgamePath = join(outDir, "midgame-starts.jsonl");
   writeFileSync(
     midgamePath,
     midgameLines.length > 0 ? `${midgameLines.join("\n")}\n` : "",
   );
 
-  // Write temp JSONLs and pack Outputs 3 & 4 into `.npz` via `sys1.pack_harvest`.
   const teacherJsonl = join(outDir, ".tmp-human-teacher.jsonl");
   const nextTurnJsonl = join(outDir, ".tmp-human-next-turn.jsonl");
   const teacherNpz = join(outDir, "human-teacher-compact.npz");
@@ -1496,7 +1426,6 @@ function runHarvester(
   );
 }
 
-// CLI entrypoint (skip when imported by tests).
 const isMain =
   process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename);
 if (isMain) {

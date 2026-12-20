@@ -1,13 +1,3 @@
-/**
- * The GitHub releases the bridge installs from: the project's own
- * (`bridge-*` for the plugin and the server, `model-*` for the weights) and
- * BepInEx's, which every BepInEx plugin is loaded by.
- *
- * One client, so the token handling and the rate-limit story live in one
- * place. Reading public releases needs no account; `GITHUB_TOKEN`, when set,
- * only lifts the anonymous rate limit (60 requests an hour), which a launcher
- * checking for updates on every start can otherwise reach.
- */
 export interface GithubAsset {
   name: string;
   url: string;
@@ -38,10 +28,6 @@ interface ApiRelease {
   assets: ApiAsset[];
 }
 
-/**
- * The slice of the releases API the installer and the launcher use, so a test
- * can stand in for GitHub without a network.
- */
 export interface ReleaseClient {
   releases(): Promise<GithubRelease[]>;
   newest(prefix: string): Promise<GithubRelease | undefined>;
@@ -63,13 +49,11 @@ export class Github implements ReleaseClient {
     };
   }
 
-  /** Every published release, newest first. One request, reused per run. */
   async releases(): Promise<GithubRelease[]> {
     this.#cache ??= this.#list();
     return this.#cache;
   }
 
-  /** The newest published release whose tag starts with `prefix`. */
   async newest(prefix: string): Promise<GithubRelease | undefined> {
     return (await this.releases()).find((release) =>
       release.tag.startsWith(prefix),
@@ -86,7 +70,6 @@ export class Github implements ReleaseClient {
     return toRelease((await response.json()) as ApiRelease);
   }
 
-  /** An asset's bytes. */
   async download(url: string): Promise<Uint8Array> {
     const response = await fetch(url, { headers: this.#headers });
     if (!response.ok) throw await httpError(response);

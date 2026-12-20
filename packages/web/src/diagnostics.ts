@@ -2,33 +2,12 @@ import type { RulesStamp } from "@one-piece-sim/engine-core";
 import type { PlayerId, PublicEvent } from "@one-piece-sim/protocol";
 import type { MatchConfig, MatchTrace, SavedMatch } from "./controller.js";
 
-/**
- * The single exported artefact for a match: engine trace and LLM calls joined.
- *
- * There used to be two downloads -- a trace and an "LLM diagnostics" file that
- * embedded a byte-identical copy of that same trace -- and reading them meant
- * cross-referencing `llmCalls[i].actionId` against `trace.actions[j]`, then
- * hand-diffing cumulative event arrays to discover what an action actually did.
- * The v2 format is JSONL: one header line carrying everything constant for the
- * match, then one line per decision holding the state, the events that decision
- * produced, and the model exchange that produced it. One line is one complete
- * decision, which is the unit anybody debugging a bad turn actually wants.
- */
 const DIAGNOSTICS_VERSION = 2;
 
 export interface DiagnosticsLlmHeader {
   model?: string;
-  /** Sent once as the first system message; identical for every later call. */
   systemPrompt?: string;
-  /** The structured-output schema, re-echoed by the provider on every call. */
   responseSchema?: unknown;
-  /**
-   * Card text for everything either player has seen.
-   *
-   * Repeated verbatim inside every observation -- 275KB of a 459KB payload in
-   * the export that motivated this format -- so it is hoisted here and stripped
-   * from the per-decision observations.
-   */
   cardFacts?: unknown;
 }
 
@@ -37,9 +16,7 @@ export interface DiagnosticsHeader {
   version: number;
   exportedAt: string;
   config: MatchConfig;
-  /** The rules the game was played under, so a stale trace says so on load. */
   rules?: RulesStamp;
-  /** Setup events, which belong to no action. See `MatchTrace.initialEvents`. */
   events: readonly PublicEvent[];
   llm?: DiagnosticsLlmHeader;
 }
@@ -48,16 +25,12 @@ export interface DiagnosticsLlmCall {
   timestamp: string;
   model?: string;
   responseId?: string;
-  /** The observation, parsed. It arrives as a JSON string nested in the request. */
   observation?: unknown;
   chosen?: readonly string[];
-  /** What the model wrote in its answer, ahead of the actions it named. */
   reasoning?: string;
   plan?: readonly string[];
-  /** The provider's own thinking summary, when it returned one. */
   reasoningSummary?: string;
   usage?: unknown;
-  /** Present only when the exchange did not match the expected shape. */
   rawRequest?: unknown;
   rawResponse?: unknown;
 }
@@ -69,12 +42,7 @@ export interface DiagnosticsDecision {
   turn: number;
   player: PlayerId;
   stateHash: string;
-  /** Only what this action added to the public log. */
   events: readonly PublicEvent[];
-  /**
-   * Derived triage labels, so a bad turn can be found by grep rather than by
-   * reading the match. See {@link decisionFlags} for what each one means.
-   */
   flags?: readonly string[];
   llm?: DiagnosticsLlmCall;
 }
@@ -93,7 +61,6 @@ export interface DiagnosticsLlmError {
 export type DiagnosticsLine =
   DiagnosticsHeader | DiagnosticsDecision | DiagnosticsLlmError;
 
-/** What the web app records for one model call, before this module reshapes it. */
 export interface RawLlmRecord {
   timestamp: string;
   turn: number;
@@ -103,13 +70,7 @@ export interface RawLlmRecord {
   reasoning?: string;
   rawExchange?: { request: unknown; response: unknown };
   payloadSource?: "exact" | "normalized";
-  /**
-   * The 1-based index of the action this call was deciding: the key the match
-   * history joins a call onto the step it produced. A failed call carries the
-   * index it was asked about, so it is read next to the move that was made
-   * instead. Absent only on a trace exported before the two were shown
-   * together.
-   */
+  // 1-based index of the action being decided; failed calls carry the index they were asked about.
   actionCount?: number;
 }
 
@@ -129,7 +90,6 @@ export interface ParsedExchange {
   reasoning?: string;
   plan?: readonly string[];
   usage?: unknown;
-  /** True when every field above was read successfully. */
   recognised: boolean;
 }
 
@@ -141,10 +101,6 @@ export function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-/**
- * The text of one request message, which is either a bare string or the array
- * form the provider requires when a prompt-cache breakpoint is attached.
- */
 function messageText(content: unknown): string | undefined {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return undefined;
@@ -154,16 +110,6 @@ function messageText(content: unknown): string | undefined {
   return parts.length > 0 ? parts.join("") : undefined;
 }
 
-/**
- * The five things a decision's exchange carries, whichever API produced it.
- *
- * Three transports now reach the same agent -- OpenAI Responses, an
- * OpenAI-compatible `/chat/completions` proxy, and Gemini's `generateContent`
- * -- and every one of them spells these differently. Reading only the Responses
- * spelling did not fail loudly; it returned `recognised: false`, and a run's
- * traces silently lost the observation, the chosen action, the reasoning and
- * the token usage that every analysis of a match reads.
- */
 interface ExchangeFields {
   systemPrompt?: string | undefined;
   observationText?: string | undefined;
@@ -173,7 +119,6 @@ interface ExchangeFields {
   responseId?: string | undefined;
 }
 
-/** OpenAI Responses: `input` blocks in, `output_text` out. */
 function responsesFields(
   request: Record<string, unknown>,
   response: Record<string, unknown>,
@@ -206,7 +151,6 @@ function responsesFields(
   };
 }
 
-/** Chat Completions: `messages` in, `choices[0].message.content` out. */
 function chatCompletionsFields(
   request: Record<string, unknown>,
   response: Record<string, unknown>,
@@ -248,13 +192,6 @@ function chatCompletionsFields(
   };
 }
 
-/**
- * Gemini `generateContent`: `contents` in, `candidates[].content.parts` out.
- *
- * The system prompt is its own field rather than a turn, and when it has been
- * uploaded as an explicit cache it is not in the request at all -- the request
- * names the cache instead, which is what the debug view shows in its place.
- */
 function geminiFields(
   request: Record<string, unknown>,
   response: Record<string, unknown>,
@@ -304,7 +241,6 @@ function geminiFields(
   };
 }
 
-/** The transport a recorded request came from, by the field only it sends. */
 function exchangeFields(
   request: Record<string, unknown>,
   response: Record<string, unknown>,
@@ -371,14 +307,7 @@ function parseDecisionJson(outputText: string | undefined): {
   const chosen = Array.isArray(parsed["actionIds"])
     ? parsed["actionIds"].filter((id): id is string => typeof id === "string")
     : undefined;
-  // `turnPlan` is the field the answer carries: the steps of the turn still to
-  // come, which the request reads back to the seat on its own later decisions.
-  // `plan` is the same thing under an older name, still read so an older trace
-  // shows its plan too.
   const plan = asStepList(parsed["turnPlan"]) ?? asStepList(parsed["plan"]);
-  // One `reasoning` field now. A trace from when it was a `turnPlan` beside a
-  // one-sentence `rationale` still reads, joined plan-first: the plan is what
-  // the sentence was written to serve.
   const reasoning =
     asString(parsed["reasoning"]) ??
     joinLegacyReasoning(
@@ -392,7 +321,6 @@ function parseDecisionJson(outputText: string | undefined): {
   };
 }
 
-/** A list of plan steps, with anything that is not a step dropped. */
 export function asStepList(value: unknown): readonly string[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const steps = value.filter(
@@ -408,7 +336,6 @@ export function joinLegacyReasoning(
   return kept.length > 0 ? kept.join("\n\n") : undefined;
 }
 
-/** Strips the observation fields hoisted into the header. */
 function trimObservation(
   observation: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -441,14 +368,6 @@ function legalAction(
   );
 }
 
-/**
- * Cheap labels for the mistakes that are expensive to find by reading.
- *
- * `attack-no-shortfall` and `attacked-with-blocker` between them describe the
- * decision this format was built to surface: a 6000 Blocker declared into a
- * 7000 Leader at 1 Life, which cost the defender nothing and rested the only
- * body that could have blocked on the following turn.
- */
 export function decisionFlags(
   actionId: string,
   observation: Record<string, unknown> | undefined,
@@ -512,10 +431,6 @@ export interface BuildDiagnosticsInput {
   exportedAt: string;
 }
 
-/**
- * Serialises the match as JSONL: one header line, then one line per decision,
- * with any failed model call emitted in place as its own line.
- */
 export function buildDiagnosticsJsonl(input: BuildDiagnosticsInput): string {
   const parsed = new Map<RawLlmRecord, ParsedExchange>();
   for (const record of input.llmRecords) {
@@ -548,8 +463,6 @@ export function buildDiagnosticsJsonl(input: BuildDiagnosticsInput): string {
   }
   if (Object.keys(llmHeader).length > 0) header.llm = llmHeader;
 
-  // Errors carry no action ID, so they are keyed by turn and player and flushed
-  // before the next decision that turn -- which is where they happened.
   const errors = input.llmRecords.filter((record) => record.error);
   const byActionId = new Map<string, RawLlmRecord>();
   for (const record of input.llmRecords) {
@@ -656,13 +569,6 @@ function toErrorLine(record: RawLlmRecord): DiagnosticsLlmError {
   };
 }
 
-/**
- * Recovers a replayable match from an exported trace.
- *
- * Accepts the v2 JSONL export, the v1 `{trace, llmCalls}` diagnostics object,
- * and a bare `MatchTrace` object. A bare save -- config and actions with no
- * event history -- is rejected, because loading a match requires a trace.
- */
 export function parseExportedMatch(text: string): SavedMatch {
   const lines = text
     .split("\n")
@@ -670,8 +576,6 @@ export function parseExportedMatch(text: string): SavedMatch {
     .filter(Boolean);
   if (lines.length === 0) throw new Error("UNRECOGNISED_MATCH_FILE");
 
-  // A v2 export is identified by its header line, not by line count: a match
-  // exported after a single action is one header plus one decision.
   let head: unknown;
   try {
     head = JSON.parse(lines[0]!);
@@ -705,13 +609,6 @@ export function parseExportedMatch(text: string): SavedMatch {
   };
 }
 
-/**
- * Loads a replay and the model exchanges embedded in a diagnostics JSONL file.
- *
- * Version 2 traces written before raw payload retention are reconstructed from
- * their normalized observation and response fields. The caller labels those
- * records so they cannot be mistaken for exact provider payloads.
- */
 export function inspectExportedMatch(text: string): InspectedMatch {
   const match = parseExportedMatch(text);
   const lines = text
@@ -731,17 +628,7 @@ export function inspectExportedMatch(text: string): InspectedMatch {
   }
   const llmHeader = isRecord(header["llm"]) ? header["llm"] : undefined;
   const llmRecords: RawLlmRecord[] = [];
-  // Decision lines are written in checkpoint order, so counting them recovers
-  // the action index each call belongs to -- which is what lets the history
-  // show a call under the step it chose. A failed call is written before the
-  // decision of its turn, so it belongs to the action still to come.
-  //
-  // Every decision counts, not only the ones a model chose. Counting just the
-  // calls put each one under the step whose index matched its *position among
-  // the calls*: in any trace with a second seat that is not a model -- a human
-  // game, an LLM against a rules agent -- that is a step from much earlier in
-  // the match, and it read as the model explaining somebody else's move. Only
-  // a trace where every action was a model call was ever joined correctly.
+  // Each decision line increments the action index for all seats; failed LLM calls precede their decision line and use the upcoming index.
   let decisions = 0;
 
   for (const source of lines.slice(1)) {
@@ -850,10 +737,7 @@ function normalizedExchange(
         ? {}
         : { reasoning: call["reasoning"] }),
       ...(call["turnPlan"] === undefined ? {} : { turnPlan: call["turnPlan"] }),
-      // The plan a call stated, under the key the answer itself uses, so a
-      // reloaded trace without exact payloads still shows it in the history.
-      // Last of the two: a legacy `turnPlan` was one string folded into the
-      // reasoning, and this is the list, so the list wins where both appear.
+      // Spread `plan` after `turnPlan` so the newer list format overrides legacy `turnPlan` when both exist.
       ...(call["plan"] === undefined ? {} : { turnPlan: call["plan"] }),
       ...(call["rationale"] === undefined
         ? {}
@@ -868,9 +752,6 @@ function normalizedExchange(
 
 function legacyMatch(value: unknown): SavedMatch {
   if (!isRecord(value)) throw new Error("UNRECOGNISED_MATCH_FILE");
-  // A match is only loadable from a trace: either the v1 `{trace, ...}`
-  // wrapper or a bare `MatchTrace` carrying its event history. A bare save has
-  // no checkpoints, so it is rejected rather than silently treated as a trace.
   const source = isRecord(value["trace"]) ? value["trace"] : value;
   if (
     !isRecord(source["config"]) ||

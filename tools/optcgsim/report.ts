@@ -1,18 +1,7 @@
-/**
- * What a directory of recorded OPTCGSim games (`recorder.ts`) says about
- * where this engine and the sim disagree.
- *
- *   pnpm optcgsim:report [analysis/optcgsim]
- *
- * One line per game, then every place a game's two copies parted, grouped by
- * the card whose play or effect was the last thing both agreed on -- the
- * place to start reading the play-by-play from.
- */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 interface Play {
-  /** `play`, `divergence`, or the game's last line. */
   kind: string;
   actions?: string[];
 }
@@ -52,7 +41,6 @@ const games = lines(indexPath) as Game[];
 const short = (deck: string): string =>
   deck.replace(/ - (Official Feature Deck|Starter Deck \d+)$/, "").slice(0, 32);
 
-/** The last card named by a play before the game's `afterPlay`-th. */
 function cardBefore(game: string, afterPlay: number): string {
   const path = join(directory, `${game}.plays.jsonl`);
   if (!existsSync(path)) return "?";

@@ -1,18 +1,9 @@
-/**
- * A rendered decision as the token ids and card rows the Python corpus holds.
- *
- * The same split `sys1/data.py:tokenize_texts` makes: each `[[CARD]]`
- * placeholder is one CARD_SLOT token carrying that card's row -- its index in
- * the sorted card table -- and every other piece of text is tokenised exactly
- * (`bpe.ts`). Row 0 marks a token that is not a card.
- */
 import { readFileSync } from "node:fs";
 import { BpeTokenizer } from "./bpe.js";
 
 const CARD_SLOT = 50300;
 const PLACEHOLDER = /\[\[([^\]]+)\]\]/g;
 
-/** ids, then card rows, one entry per token. */
 export type TokenizedText = [number[], number[]];
 
 export class DecisionTokenizer {
@@ -20,7 +11,6 @@ export class DecisionTokenizer {
   readonly #rows: Map<string, number>;
   readonly #cache = new Map<string, TokenizedText>();
 
-  /** Card number to its row in `cards.json` sorted by number, as `data.py` indexes it. */
   get rows(): Map<string, number> {
     return this.#rows;
   }
@@ -55,7 +45,6 @@ export class DecisionTokenizer {
     }
     plain(text.slice(cursor));
     const tokenized: TokenizedText = [ids, rows];
-    // Action lines repeat across decisions; states rarely do.
     if (this.#cache.size < 200_000) this.#cache.set(text, tokenized);
     return tokenized;
   }

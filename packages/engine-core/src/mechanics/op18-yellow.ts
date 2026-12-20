@@ -1,13 +1,3 @@
-/**
- * OP18's Yellow cards, OP18-098 to OP18-117, and the Black/Yellow OP18-079
- * Spandam Leader they are built around.
- *
- * Comments paraphrase; printed text is `pnpm card:text OP18-0NN`.
- *
- * The CP package is a face-up Life economy: bodies go from the hand into Life
- * face-up, and almost every card's [Trigger] is gated on a Leader whose type
- * includes "CP" -- {CP9}, {CP7}, {CP6} and {CP0} all qualify.
- */
 import {
   SOURCE_BINDING,
   type CardSelector,
@@ -25,7 +15,6 @@ import {
 } from "./shared.js";
 import { restBackIntoLife } from "./st13-shared.js";
 
-/** "If your Leader has a type including "CP"" -- every CP Trigger's gate. */
 const cpLeader: MechanicCondition = {
   kind: "leader-type-including",
   player: "self",
@@ -40,17 +29,6 @@ const cpTrigger = (effect: MechanicEffect): MechanicProgram => ({
   effect: { kind: "if", condition: cpLeader, then: effect },
 });
 
-/**
- * "Add up to 1 CP card from your hand to the top or bottom of your Life cards
- * face-up" -- OP18-099, OP18-100 and OP18-101.
- *
- * The end is the player's choice, so it is a `choice` of two moves after the
- * card is picked. Face-up is the point: the card's own [Trigger] is now public,
- * and it is what OP18-105 and the Leader's Life gain are feeding.
- *
- * The end is asked only once a card is bound: a `choose` that finds nothing,
- * or is declined, still runs its body with an empty binding.
- */
 const cpHandToLifeFaceUp = (bind: string): MechanicEffect => ({
   kind: "choose",
   selector: { ...cpCard, player: "self", zone: "hand" },
@@ -96,13 +74,6 @@ const cpLifeEnd = (bind: string): MechanicEffect => ({
   ],
 });
 
-/**
- * "Place up to 1 Character with a cost of N or less at the bottom of the
- * owner's deck."
- *
- * Either side's Character: the cards name no owner for the target (OP18-099,
- * 103, 107, 113, 114, 115).
- */
 const anyCharacterToDeckBottom = (
   maxCost: number,
   bind: string,
@@ -119,7 +90,6 @@ const anyCharacterToDeckBottom = (
   },
 });
 
-/** "Trash up to 1 card from the top of your opponent's Life cards." */
 const trashOpponentTopLife = (bind: string): MechanicEffect => ({
   kind: "choose",
   selector: { player: "opponent", zone: "life", position: "top" },
@@ -133,10 +103,6 @@ const trashOpponentTopLife = (bind: string): MechanicEffect => ({
   },
 });
 
-/**
- * "Add up to 1 card from the top of your deck to the top of your Life cards."
- * A `choose` over the one top card, so the "up to" can keep Life where it is.
- */
 const deckTopToLife = (bind: string): MechanicEffect => ({
   kind: "choose",
   selector: { player: "self", zone: "deck", position: "top" },
@@ -157,10 +123,6 @@ const opponentCharacter = (maxCost?: number): CardSelector => ({
   ...(maxCost === undefined ? {} : { maxCost }),
 });
 
-/**
- * One printed "K.O. or rest" (OP18-101, OP18-109): a `choice` of two branches over the
- * same ceiling, asked only when there is a Character to aim it at.
- */
 const koOrRestCostAtMost = (maxCost: number, bind: string): MechanicEffect => ({
   kind: "if",
   condition: {
@@ -187,7 +149,6 @@ const koOrRestCostAtMost = (maxCost: number, bind: string): MechanicEffect => ({
   },
 });
 
-/** The removal half OP18-099, OP18-103 and OP18-113 share. */
 const drawAndBottomEight = (bind: string): MechanicProgram =>
   cpTrigger({
     kind: "sequence",
@@ -197,12 +158,6 @@ const drawAndBottomEight = (bind: string): MechanicProgram =>
 export const op18YellowMechanics: SetMechanics = {
   activateMain: [
     [
-      // OP18-079 Spandam (Leader): two DON!!, the Leader itself and a CP card
-      // from hand buy one card off the deck onto Life. Not [Once Per Turn];
-      // resting the Leader is what holds it to once.
-      //
-      // No `optional`: activating is the yes, and the `requires` gate keeps
-      // the offer to a player who can pay all three parts.
       "OP18-079",
       {
         oncePerTurn: false,
@@ -229,8 +184,6 @@ export const op18YellowMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-108 Funkfreed: rests itself for +1000 on a Spandam -- the Leader
-      // or OP18-105 on the board.
       "OP18-108",
       {
         oncePerTurn: false,
@@ -265,11 +218,8 @@ export const op18YellowMechanics: SetMechanics = {
     ],
   ],
   onPlay: [
-    // OP18-099 Kaku.
     ["OP18-099", { effect: cpHandToLifeFaceUp("op18-099-life") }],
     [
-      // OP18-100 Kalifa: the draw comes first, so the card drawn can be the
-      // one placed.
       "OP18-100",
       {
         effect: {
@@ -279,7 +229,6 @@ export const op18YellowMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-108 Funkfreed: a CP card from hand for two.
       "OP18-108",
       {
         effect: {
@@ -294,15 +243,11 @@ export const op18YellowMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-110 Blueno: a four-deep look for a CP card other than itself.
       "OP18-110",
       lookAndAdd(4, "op18-110-look", { ...cpCard, excludeName: "Blueno" }),
     ],
-    // OP18-113 Rob Lucci: one off the top of the opponent's Life.
     ["OP18-113", { effect: trashOpponentTopLife("op18-113-play") }],
     [
-      // OP18-114 Wanze: the whole Life stack read and put back in an order the
-      // player picks, which keeps each card's face as it was.
       "OP18-114",
       {
         effect: {
@@ -322,11 +267,8 @@ export const op18YellowMechanics: SetMechanics = {
     ],
   ],
   onKo: [
-    // OP18-101 Kumadori.
     ["OP18-101", { effect: cpHandToLifeFaceUp("op18-101-life") }],
     [
-      // OP18-103 Jabra: one onto its own Life, then one off the opponent's --
-      // independent "up to"s, so either may be declined.
       "OP18-103",
       {
         effect: {
@@ -338,14 +280,11 @@ export const op18YellowMechanics: SetMechanics = {
         },
       },
     ],
-    // OP18-113 Rob Lucci: the same clause as its [On Play].
     ["OP18-113", { effect: trashOpponentTopLife("op18-113-ko") }],
   ],
   trigger: [
     ["OP18-099", drawAndBottomEight("op18-099-trigger")],
     [
-      // OP18-100 Kalifa: a draw, then rest the opponent's Leader or a
-      // Character.
       "OP18-100",
       cpTrigger({
         kind: "sequence",
@@ -356,8 +295,7 @@ export const op18YellowMechanics: SetMechanics = {
             selector: {
               player: "opponent",
               zone: "board",
-              // The board holds only Characters, and a `category` filter
-              // would drop the Leader `includeLeader` adds.
+              // Omitting category is deliberate: board holds only Characters, and category: "Character" would filter out the Leader.
               includeLeader: true,
               canRest: true,
             },
@@ -372,9 +310,7 @@ export const op18YellowMechanics: SetMechanics = {
     ["OP18-101", cpTrigger(koOrRestCostAtMost(6, "op18-101-trigger"))],
     ["OP18-103", drawAndBottomEight("op18-103-trigger")],
     [
-      // OP18-105 Spandam: reveal another CP card from hand and run its
-      // [Trigger] as if it had come off Life -- see `activate-trigger`. The
-      // revealed card stays in hand unless its own Trigger moves it.
+      // Activating a hand card's [Trigger] via activate-trigger leaves it in hand unless its own Trigger moves it.
       "OP18-105",
       cpTrigger({
         kind: "choose",
@@ -400,7 +336,6 @@ export const op18YellowMechanics: SetMechanics = {
     ["OP18-107", cpTrigger(anyCharacterToDeckBottom(5, "op18-107-trigger"))],
     ["OP18-109", cpTrigger(koOrRestCostAtMost(6, "op18-109-trigger"))],
     [
-      // OP18-110 Blueno: no Leader gate.
       "OP18-110",
       {
         effect: {
@@ -431,21 +366,12 @@ export const op18YellowMechanics: SetMechanics = {
     ],
   ],
   eventMain: [
-    // OP18-115 Ten Finger Pistol.
     [
       "OP18-115",
       { cost: 4, program: { effect: koCostAtMost(5, "op18-115-ko") } },
     ],
     [
-      // OP18-117 Buster Call: the whole Life stack for a rebuilt board. "All
-      // Characters" is both sides' (the card names no owner), and the
-      // Vice Admirals come out of the deck or the trash in one pick, five
-      // names at most, which is why the deck is shuffled after.
-      //
-      // The trash of Life is the cost and is paid under any Leader; only the
-      // payoff reads Spandam. With no Life there is nothing to trash, so the
-      // cost is unpaid and the Event resolves to nothing (Bandai's OP18-117
-      // Q&A) -- the outer gate, not a wipe on an empty trash.
+      // Bandai OP18-117 Q&A: with 0 Life the "trash all Life" cost cannot be paid, so the outer gate prevents the board wipe.
       "OP18-117",
       {
         cost: 10,
@@ -528,8 +454,6 @@ export const op18YellowMechanics: SetMechanics = {
   ],
   counterEvent: [
     [
-      // OP18-116 Iron Body Empty Tree: a hand card for +3000. Declining the
-      // trash leaves nothing gaining power, so the power is in the program.
       "OP18-116",
       {
         cost: 0,

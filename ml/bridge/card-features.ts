@@ -1,22 +1,3 @@
-/**
- * Writes each card's structured features -- derived from the repo alone, no
- * printed text -- as JSON keyed by card number, for the scorer's `CardRules`
- * embeddings (CARD-REPRESENTATION.md step 3).
- *
- *   pnpm exec tsx ml/bridge/card-features.ts ml/data/card-features.json
- *
- * Per card: `tokens`, a bag of categorical features, and `numbers`, the
- * figures fed through a small MLP. The tokens are the card's facts
- * (category, colours, types, keywords), its printed clauses and the flags
- * `rules-derivation.ts` derives, and -- the part a card's name and stats do
- * not carry -- what each clause's engine program does: every node kind the
- * program reaches (`[On Play]:knock-out`) and every zone its selectors read
- * (`[On Play]@opponent:board`). A card the engine runs imperatively has no
- * program here and keeps only the rest.
- *
- * Kept out of `cards.json` because the card text encoding reads that file:
- * adding a field there would change every existing checkpoint's input.
- */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { cardFacts, cardRegistry } from "@one-piece-sim/cards";
@@ -48,7 +29,6 @@ const PROGRAMS: [string, (card: string) => unknown][] = [
   ["leader", getLeaderWatcherProgram],
 ];
 
-/** Every `kind`, and every `player`/`zone` pair a selector names, under `clause`. */
 function programTokens(clause: string, program: unknown, into: Set<string>) {
   const walk = (node: unknown): void => {
     if (node === null || typeof node !== "object") return;

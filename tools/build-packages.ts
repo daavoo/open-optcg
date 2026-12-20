@@ -1,19 +1,3 @@
-/**
- * Build the two published npm packages from the workspace sources.
- *
- *   pnpm packages:build
- *
- * `open-optcg` bundles the engine, protocol, cards and decks behind the entry
- * points in `packages/open-optcg/src`. `open-optcg-model` bundles the learned
- * scorer and imports the engine from `open-optcg` instead of carrying its own
- * copy, so a project that installs both runs one engine and one card table.
- *
- * The workspace packages stay private: their `@one-piece-sim/*` names never
- * reach a published file. In `open-optcg` they are bundled, and its type
- * declarations point at a copy of their declarations under `dist/types/internal`;
- * in `open-optcg-model` they become `open-optcg/*` imports, and the build fails
- * if one names something `open-optcg` does not export.
- */
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -25,7 +9,6 @@ const ENGINE = join(root, "packages/open-optcg");
 const MODEL = join(root, "packages/open-optcg-model");
 const ENGINE_ENTRIES = ["engine", "protocol", "cards", "decks"] as const;
 
-/** The workspace package each public `open-optcg` entry point re-exports. */
 const PUBLIC_ENTRY: Record<string, string> = {
   "@one-piece-sim/engine-core": "open-optcg/engine",
   "@one-piece-sim/protocol": "open-optcg/protocol",
@@ -33,7 +16,6 @@ const PUBLIC_ENTRY: Record<string, string> = {
   "@one-piece-sim/decks": "open-optcg/decks",
 };
 
-/** Where each bundled workspace package's declarations land in `open-optcg`. */
 const INTERNAL_TYPES: Record<string, string> = {
   "@one-piece-sim/engine-core": "internal/engine-core/src/index.js",
   "@one-piece-sim/protocol": "internal/protocol/src/index.js",
@@ -48,20 +30,15 @@ const shared = {
   platform: "neutral",
   target: "es2022",
   logLevel: "warning",
-  // Mechanics comments quote the clause they implement, and esbuild keeps
-  // comments in unminified output. Names and syntax stay readable for stack
-  // traces; only whitespace and comments go.
+  // Strip comments and minify whitespace so quoted printed card text in mechanic comments never ships in published JS.
   minifyWhitespace: true,
   legalComments: "none",
-  // Raw UTF-8 rather than `\u2019` escapes, so the printed-text check below
-  // compares the same characters the text pack holds.
+  // Emit raw UTF-8 without unicode escapes so the printed-text leak check matches the text pack.
   charset: "utf8",
 } as const;
 
 await rm(join(ENGINE, "dist"), { recursive: true, force: true });
 await rm(join(MODEL, "dist"), { recursive: true, force: true });
-
-// -- JavaScript ---------------------------------------------------------------
 
 const enginePackage = JSON.parse(
   await readFile(join(ENGINE, "package.json"), "utf8"),
@@ -82,8 +59,6 @@ const toPublicEntry: Plugin = {
   setup(plugin) {
     plugin.onResolve({ filter: /^@one-piece-sim\// }, (args) => {
       const target = PUBLIC_ENTRY[args.path];
-      // The scorer itself is bundled; any other workspace package is not
-      // published, so the model must not reach for it.
       if (args.path === "@one-piece-sim/agents/scorer") return undefined;
       if (!target) {
         throw new Error(
@@ -107,8 +82,6 @@ for (const output of Object.values(model.metafile.outputs)) {
   }
 }
 
-// Every name the model imports from `open-optcg` must be one its entry point
-// exports; esbuild cannot see across an external import.
 const modelJs = await readFile(join(MODEL, "dist/index.js"), "utf8");
 for (const match of modelJs.matchAll(
   /import\s*\{([^}]*)\}\s*from\s*"(open-optcg\/[a-z]+)"/g,
@@ -132,8 +105,6 @@ for (const [specifier, names] of imported) {
   }
 }
 
-// -- Declarations -------------------------------------------------------------
-
 const scratch = join(root, "dist-tsc/packages-build");
 await rm(scratch, { recursive: true, force: true });
 const tsconfig = join(scratch, "tsconfig.json");
@@ -147,8 +118,7 @@ await writeFile(
       rootDir: relative(scratch, join(root, "packages")),
       outDir: "out",
       types: ["node"],
-      // The same reason as `minifyWhitespace` above: a JSDoc block in a
-      // mechanics or card file can quote printed text.
+      // Strip comments from .d.ts output so JSDoc quoting printed card text never ships in published declarations.
       removeComments: true,
     },
     include: [],
@@ -172,7 +142,6 @@ async function declarations(dir: string): Promise<string[]> {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
-/** Rewrite `@one-piece-sim/*` specifiers in every `.d.ts` under `dir`. */
 async function rewrite(
   dir: string,
   target: (specifier: string, file: string) => string,
@@ -193,7 +162,6 @@ function relativeTo(file: string, path: string): string {
   return rel.startsWith(".") ? rel : `./${rel}`;
 }
 
-// open-optcg: its entry points, and every workspace package they reach.
 const engineTypes = join(ENGINE, "dist/types");
 await cp(join(declared, "open-optcg/src"), engineTypes, { recursive: true });
 for (const pkg of ["engine-core", "protocol", "cards", "decks"]) {
@@ -209,8 +177,6 @@ await rewrite(engineTypes, (specifier, file) => {
   return relativeTo(file, join(engineTypes, internal));
 });
 
-// open-optcg-model: its entry point and the scorer it bundles. Engine types
-// come from `open-optcg`, so a model agent and the game it plays agree on them.
 const modelTypes = join(MODEL, "dist/types");
 await cp(join(declared, "open-optcg-model/src"), modelTypes, {
   recursive: true,
@@ -227,16 +193,6 @@ await rewrite(modelTypes, (specifier, file) => {
   return target;
 });
 
-// -- Printed text -------------------------------------------------------------
-
-// The card text as a body of work does not ship (docs/asset-packs.md): no
-// card's whole effect, and nothing approaching the text pack. A short
-// functional phrase that matches a printed line -- a cost such as trashing a
-// card from hand, an option label -- is how the rules are stated and is
-// allowed; the build counts those and reports them.
-//
-// Needs a text pack on this machine. CI has none, so there the check is
-// skipped, not passed.
 const textPack = [
   join(root, "packages/cards/printed-text.json"),
   join(root, "open-optcg-assets/printed-text.json"),
@@ -246,7 +202,6 @@ if (textPack) {
   const pack = JSON.parse(await readFile(textPack, "utf8")) as {
     cards: Record<string, { effect?: string; trigger?: string }>;
   };
-  // A whole effect long enough that matching it cannot be a stock phrase.
   const wholeEffects = new Map<string, string>();
   const lines = new Set<string>();
   for (const [cardNumber, card] of Object.entries(pack.cards)) {
@@ -285,8 +240,6 @@ if (textPack) {
   const found = [...lines].filter((line) =>
     outputs.some((body) => body.includes(line)),
   ).length;
-  // A tenth of every printed line is far past any set of stock phrases, and
-  // well short of what bundling the pack itself would show.
   if (found > lines.size / 10) {
     throw new Error(
       `the packages contain ${found} of ${lines.size} printed lines`,

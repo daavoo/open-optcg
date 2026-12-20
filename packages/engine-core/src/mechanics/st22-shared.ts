@@ -1,22 +1,6 @@
-/**
- * ST-22 fragments more than one of its cards prints.
- *
- * Comments paraphrase what each program has to do rather than quoting the card
- * -- printed text is a runtime asset, not repo content
- * (`pnpm card:text ST22-0xx` prints it from the local cache).
- */
 import { type MechanicEffect } from "../mechanics.js";
 
-/**
- * Reveal the top card of your deck and, if its type includes "Whitebeard
- * Pirates", run `then` -- the product's currency, printed on five cards with
- * five different payoffs.
- *
- * The card stays where it is: unlike `revealTopThen`, nothing on these cards
- * places it afterwards, so a hit that draws takes the revealed card itself.
- * A `select` over the top position rather than a `look-at`, because the reveal
- * is public and `look-at` emits a private one -- the OP15-065 Goro shape.
- */
+// Uses select over the top position because look-at emits a private reveal; the revealed card stays on top.
 export const revealTopWhitebeard = (
   bind: string,
   then: MechanicEffect,

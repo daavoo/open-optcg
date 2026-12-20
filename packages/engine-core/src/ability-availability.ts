@@ -1,29 +1,3 @@
-/**
- * One reading of whether an `[Activate: Main]` ability is available, and of why
- * it is not.
- *
- * The offer path and the observation ask the same question for opposite
- * reasons. `legal-actions/main/activations.ts` asks so it can withhold an
- * activation that would resolve nothing -- a gate that fails makes the whole
- * clause inert, so not offering it is identical to offering it and having it do
- * nothing. `observe` asks so it can *say* the ability is there and dormant,
- * because a withheld offer is otherwise indistinguishable from an ability the
- * card does not print.
- *
- * A recorded game is the argument for the second half: ST21-001
- * Monkey.D.Luffy's Leader gift is gated on `[DON!! x1]`, its holder ended a
- * turn with 7 rested DON!!, an unspent once-per-turn and a Stage whose whole
- * text is "give 1 rested DON!! to a [Monkey.D.Luffy]" -- the Leader among the
- * two recipients offered. Nothing in the observation named the gate, the Stage
- * DON!! went to a Character, and the Leader gift that would have put a third
- * given DON!! on the field, switching on ST31-004's conditional [Rush] and a
- * 9000-power attack, was never in the plan. 64 of the pool's 245
- * `[Activate: Main]` programs sit behind such a gate.
- *
- * `requires` and the program's own top-level condition are both read here, so
- * the two callers cannot drift -- the same reason `requires` has one reading
- * across the board loop and the Leader block that once had its own.
- */
 import { type CardDatabase } from "@one-piece-sim/cards";
 import type { PlayerId } from "@one-piece-sim/protocol";
 import { getActivateMainProgram } from "./card-mechanics.js";
@@ -43,17 +17,10 @@ import {
 import type { ActivateMainProgram } from "./mechanics/types.js";
 import type { CardInstance, GameState } from "./model.js";
 
-/**
- * A board Character or the Stage carries its own `rested`; a Leader is a bare
- * `CardInstance` and keeps that state on the player as `leaderRested`.
- */
 export type ActivationSource = CardInstance & { rested?: boolean };
 
-/** An ability the card prints that is not available right now, and why. */
 export interface DormantAbility {
-  /** The clause, as the card prints it. */
   clause: string;
-  /** What it is waiting for, or that its one use is spent. */
   reason: string;
 }
 
@@ -65,19 +32,6 @@ function count(
   return `${value} ${value === 1 ? singular : plural}`;
 }
 
-/**
- * The resource the `requires` gate is short of, in words, or `undefined` when
- * the gate is clear.
- *
- * Ordered as the fields are declared, and it reports the first shortfall rather
- * than all of them: `requires` is a cost the ability pays, so a player short of
- * two of its resources is short of the cheaper one first.
- *
- * One reading, shared by the board/Stage loop and the Leader block that offers
- * activations: a Leader is in no zone, so it once had a hand-written branch of
- * its own and the two drifted -- OP12-061 Donquixote Rosinante was offered
- * twice a turn, once with its Trafalgar-Law-in-hand gate and once without.
- */
 function unmetRequirement(
   state: GameState,
   playerId: PlayerId,
@@ -105,8 +59,7 @@ function unmetRequirement(
   ) {
     return `${count(requires.handCards, "card")} in hand`;
   }
-  // A source that leaves the field to pay its own cost sends its given DON!!
-  // back to the cost area rested before the payout runs, so those count.
+  // A source leaving the field to pay its cost returns its attached DON!! rested before the rest of the cost is paid.
   const restedDon =
     player.restedDon.length +
     (requires.restedDonCountsSourceGiven
@@ -145,8 +98,6 @@ function unmetRequirement(
         ? player.leaderRested
         : source.rested;
     if (requires.sourceActive && rested) return "this card to be active";
-    // `sourceActive` gates a cost the source pays by resting, which a
-    // "cannot be rested" effect forbids even on an active card.
     if (requires.sourceActive && restLocked(state, source)) {
       return "this card to be restable, which an effect has barred";
     }
@@ -179,15 +130,6 @@ function unmetRequirement(
   return undefined;
 }
 
-/**
- * A gate's state: met, unmet, or unmet and unable to change for the rest of the
- * game.
- *
- * `text: null` is an unmet gate this build cannot phrase exactly -- reported as
- * "its printed condition", which still points a reader at text they hold. The
- * alternative, a partial phrasing, would name a condition the engine does not
- * actually check.
- */
 type GateState =
   { kind: "met" } | { kind: "never" } | { kind: "unmet"; text: string | null };
 
@@ -206,12 +148,6 @@ function gateState(
     db,
   );
   if (met) return { kind: "met" };
-  // A combinator reports only the halves that are actually failing: OP12-020
-  // Roronoa Zoro's Leader wants 3 DON!! on itself *and* to have battled a
-  // Character, and a player holding the second half needs to be told about the
-  // first, not about both. One failing half that can never change -- a Leader
-  // type this deck does not have -- makes the whole gate unreachable, whatever
-  // the other half says.
   if (condition.kind === "all-of" || condition.kind === "any-of") {
     const parts = condition.conditions.map((inner) =>
       gateState(state, playerId, source, inner, db),
@@ -243,12 +179,7 @@ function gateState(
       text: texts.join(condition.kind === "all-of" ? " and " : " or "),
     };
   }
-  // A card the board already holds from an earlier turn cannot come to have
-  // been played this turn, so this gate reads as settled the same way a Leader
-  // type does -- for this instance rather than for the whole game, which is the
-  // same thing to a caller looking at it. OP15-008 and EB03-013 print the shape;
-  // reporting it would put a permanent line under a body that has been down
-  // since turn 3.
+  // An on-board instance from an earlier turn can never satisfy source-played-this-turn while on board.
   if (
     condition.kind === "source-played-this-turn" ||
     conditionFixedForGame(condition)
@@ -272,12 +203,6 @@ function oncePerTurnSpent(
   );
 }
 
-/**
- * Whether this source's `[Activate: Main]` may be offered right now.
- *
- * The offer path's whole gate, in one call: the once-per-turn budget, the
- * `requires` cost, and the program's own top-level condition.
- */
 export function activateMainAvailable(
   state: GameState,
   playerId: PlayerId,
@@ -295,16 +220,6 @@ export function activateMainAvailable(
   );
 }
 
-/**
- * The `[Activate: Main]` this source prints and cannot use right now, if any.
- *
- * `undefined` covers three cases that all read the same to a caller: the card
- * prints no such clause, the clause is available and therefore already in
- * `legalActions`, or the gate on it can never change for the rest of this game
- * -- a Leader type or name this deck does not have. The last one is the reason
- * this is not simply "the program exists and is not offered": a permanent line
- * under a card every turn of every game teaches nothing.
- */
 export function dormantActivation(
   state: GameState,
   playerId: PlayerId,

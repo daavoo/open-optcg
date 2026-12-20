@@ -1,22 +1,3 @@
-/**
- * Tournament lists from the 2026-10-17 pool scan: Limitless (online play and
- * offline majors) and onepiecetopdecks.com, kept where they pass
- * `validateDeck` as Standard. Training data only: none of these is a
- * selectable deck.
- *
- * `SCANNED_LISTS` are the Leaders no other training deck plays, one list each,
- * chosen for the cards they add to what training already sees. They play in
- * the training pool like `mon` and `daavoo`, piloted by the Leader's rules
- * agent when one is asked for. `SCANNED_VARIANTS` are other builds -- of those
- * lists and of the decks already in training -- each at least 8 cards from
- * every list of its Leader that training already had, picked farthest-first
- * so they spread over what players run. The variants' lists live in
- * `@one-piece-sim/decks` (`deck-builds-scanned.ts`), where the deck picker
- * offers them too.
- *
- * Regenerate rather than hand-edit: the scan and the pick are in
- * ml/checkpoints/pool-scan-2026-10-17 (`pool-scan2.ts`, `rank_pool.py`).
- */
 import { SCANNED_BUILDS, type DeckManifest } from "@one-piece-sim/decks";
 import type { DeckVariant } from "./deck-variants.js";
 
@@ -345,7 +326,6 @@ export const SCANNED_LISTS: Record<string, DeckManifest & { source: string }> =
     },
   };
 
-/** The scanned builds (`@one-piece-sim/decks`), as training's variants. */
 export const SCANNED_VARIANTS: readonly DeckVariant[] = SCANNED_BUILDS.map(
   ({ base, label, cards, source }) => ({ base, label, cards, source }),
 );

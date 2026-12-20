@@ -10,12 +10,6 @@ export type RulesPolicy = (
   observation: GameObservation,
 ) => PolicyDecision | undefined;
 
-/**
- * Legacy first-match-wins chaining, kept so existing call sites and tests keep
- * working. It now routes through the module resolver: each policy becomes a
- * `decide`-only module, which is exactly first-match-wins, so behaviour is
- * unchanged while new work can use scoring modules instead.
- */
 export function chooseWithPolicies(
   observation: GameObservation,
   policies: readonly RulesPolicy[],

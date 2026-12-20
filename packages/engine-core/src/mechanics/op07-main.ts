@@ -1,16 +1,3 @@
-/**
- * OP07 `[Main]` Events and `[Activate: Main]` abilities.
- *
- * Split by timing window like every other whole-set import; see
- * `mechanics/README.md`. Comments paraphrase what each program has to do rather
- * than quoting the card -- printed text is a runtime asset, not repo content
- * (`pnpm card:text OP07-0xx` prints it from the local cache).
- *
- * Two OP07 Events were in the pool before the set was, played by community
- * decks that ship them: OP07-077 (`op17-kaido.ts`) and OP07-114
- * (`eb04-bonney.ts`). Their programs stay in the modules named after those
- * decks.
- */
 import { SOURCE_BINDING } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { lookAndAdd, payFromHand } from "./shared.js";
@@ -30,8 +17,6 @@ import {
 export const op07MainMechanics: SetMechanics = {
   eventMain: [
     [
-      // OP07-016 Galaxy Wink (1): a buff on the archetype's own type, then a
-      // debuff across the table. Both "up to", both this turn.
       "OP07-016",
       {
         cost: 1,
@@ -64,12 +49,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-017 Dragon Breath (2): removal on two boards at once, and the only
-      // Stage answer in the set.
-      //
-      // The Character half reads "3000 power or less", which is current power:
-      // the clause is about a card already on the field, so a debuff this turn
-      // brings a bigger body inside it. The Stage half reads a cost.
       "OP07-017",
       {
         cost: 2,
@@ -108,12 +87,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-036 Demonic Aura Nine-Sword Style Asura Demon Nine Flash (2): a
-      // buff, then a rest bought by resting one of the controller's own.
-      //
-      // "If you do" is what makes the second half nested rather than sequenced:
-      // declining the cost, or having no body big enough to pay it, must not
-      // hand over the opponent's rest for free.
       "OP07-036",
       {
         cost: 2,
@@ -151,7 +124,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-037 More Pizza!! (1): the Supernovas dig.
       "OP07-037",
       {
         cost: 1,
@@ -162,14 +134,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-057 Perfume Femur (2): a Warlord buff that also switches off the
-      // opponent's [Blocker] for that card's attack.
-      //
-      // [Unblockable] for the turn is exactly the printed sentence: the
-      // restriction is on what the *opponent* may activate, and the engine
-      // holds that as a keyword on the attacker rather than as a rule on the
-      // defender. Granted to the selected card, so a second attacker in the
-      // same turn is blocked normally.
       "OP07-057",
       {
         cost: 2,
@@ -207,13 +171,7 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-078 Megaton Nine-Tails Rush (3): the Foxy Leader (or a [Foxy]
-      // Character) swings twice.
-      //
-      // `update` rather than the `rest` node's inverse, because setting a card
-      // active is not an event anything watches -- and `update` is what reaches
-      // `leaderRested`, which is where a Leader's rested state lives. The
-      // target must *be* rested, or the activation buys nothing.
+      // Uses update because Leader rested state lives in leaderRested and setting active emits no watched event.
       "OP07-078",
       {
         cost: 3,
@@ -248,12 +206,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-096 Tempest Kick (1): a card, and a cost debuff once the deck has
-      // milled itself ten deep.
-      //
-      // The draw is unconditional, so the two halves are sequenced rather than
-      // nested -- and the trash is read *after* the Event itself has been
-      // trashed, which is what puts a deck on nine over the line.
       "OP07-096",
       {
         cost: 1,
@@ -272,26 +224,10 @@ export const op07MainMechanics: SetMechanics = {
         },
       },
     ],
-    [
-      // OP07-116 Blaze Slice (1): the set's only card printed on both halves of
-      // the Event window, so the same program is registered twice -- see
-      // `op07-battle.ts` for the `[Counter]` half.
-      "OP07-116",
-      { cost: 1, program: blazeSlice },
-    ],
+    ["OP07-116", { cost: 1, program: blazeSlice }],
   ],
   activateMain: [
     [
-      // OP07-001 Monkey.D.Dragon (Leader): DON!! already given, moved onto one
-      // Character.
-      //
-      // `from: "given"` is what makes this a re-aim rather than a ramp: the
-      // DON!! stays on the field and keeps granting power, it just grants it
-      // somewhere else. The Leader's own pile is the usual source, which is why
-      // the printed clause is a Red Leader's -- it turns a turn's worth of
-      // attack power into a lethal Character swing. `givenDon` gates the offer,
-      // because with nothing given the activation would spend the turn's one
-      // use on nothing.
       "OP07-001",
       {
         oncePerTurn: true,
@@ -319,13 +255,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-003 Outlook III: a 2-cost 0-power body traded for two debuffs.
-      //
-      // Gated outermost on the opponent having a Character at all, so the
-      // activation is not offered into an empty board -- taking it there would
-      // trash the card for nothing. Both debuffs come off one `choose` of two,
-      // which is what "up to 2 of your opponent's Characters −2000" means: each
-      // card in the binding takes the full number.
       "OP07-003",
       {
         oncePerTurn: false,
@@ -371,14 +300,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-047 Trafalgar Law: picks itself up to bury a card from a full
-      // hand.
-      //
-      // Gated outermost on the hand size the printed clause names, so the
-      // activation is never offered as a bare self-bounce: it is repeatable,
-      // and an offer that changes nothing is one a rules agent takes forever.
-      // The opponent picks which card goes, which is the rule for anything
-      // leaving a hand.
       "OP07-047",
       {
         oncePerTurn: false,
@@ -424,12 +345,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-048 Donquixote Doflamingo: two rested DON!! for a look at the top
-      // card, and a free Warlord if that is what it is.
-      //
-      // The reveal is its own node, so the card is public before the play is
-      // offered -- the gamble is the whole card. "Place the rest at the bottom"
-      // is one card and so a plain `move`: there is no order to ask about.
       "OP07-048",
       {
         oncePerTurn: true,
@@ -486,13 +401,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-058 Island of Women (Stage): a card and the Stage's own rest, for
-      // a Kuja body back in hand.
-      //
-      // Returning your own Character is the point rather than the price: the
-      // Kuja package's bodies all carry an `[On Play]`, and this is how the deck
-      // runs them twice. Gated outermost on the Leader's type, so the
-      // activation is not offered behind a Leader that cannot pay it out.
       "OP07-058",
       {
         oncePerTurn: false,
@@ -538,12 +446,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-060 Itomimizu: a DON!! a turn, as long as it is the only copy out.
-      //
-      // "No other [Itomimizu]" is a count with the source excluded, which is
-      // the one reading that lets the first copy ramp and the second sit idle --
-      // and it is a *name* check, so the format's other Itomimizu printings
-      // switch it off too.
       "OP07-060",
       {
         oncePerTurn: true,
@@ -573,21 +475,8 @@ export const op07MainMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP07-071", { oncePerTurn: true, program: { effect: addDonRested } }],
     [
-      // OP07-071 Foxy: the ramp half. Its continuous `[Opponent's Turn]` debuff
-      // is a row in `static-abilities.ts`.
-      //
-      // Ungated, unlike the rest of the package: a 7-cost body has paid for it.
-      "OP07-071",
-      { oncePerTurn: true, program: { effect: addDonRested } },
-    ],
-    [
-      // OP07-073 Monkey.D.Luffy: `DON!! −3` to stand back up and swing again.
-      //
-      // `sourceRested` is what makes the offer honest -- setting an active
-      // Character active buys nothing, and taking the offer would spend three
-      // DON!! and the turn's one use. The opponent's board is the printed gate:
-      // this is a card for a board that has something to answer.
       "OP07-073",
       {
         oncePerTurn: true,
@@ -614,9 +503,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-074 Monda: a 2-cost body traded for a DON!!, which behind the
-      // Foxy Leader is a whole turn of tempo on a deck that spends DON!! to
-      // cast its own cards.
       "OP07-074",
       {
         oncePerTurn: false,
@@ -640,12 +526,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-083 Gecko Moria: four Thriller Bark cards out of the trash for
-      // [Banish] and a thousand power.
-      //
-      // [Banish] is what the cost is really for: a Life card trashed instead of
-      // joining the hand takes its `[Trigger]` with it, which is how Black
-      // closes a game against a Life stack full of them.
       "OP07-083",
       {
         oncePerTurn: false,
@@ -676,17 +556,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-097 Vegapunk (Leader): a rested DON!! turns an {Egghead} card in
-      // hand into a body or into a Life card.
-      //
-      // The Leader cannot attack -- that half is `attackBannedByOwnText` -- so
-      // this activation is the whole of what it does with a turn, and the Life
-      // branch is what pays for the deck's "2 or less Life" payoffs. Face-up,
-      // so both players know what the next hit turns over.
-      //
-      // `handCardsMatching` gates the offer: a hand with no {Egghead} card
-      // under the ceiling would otherwise spend the turn's one use on a
-      // `choose` that finds nothing.
       "OP07-097",
       {
         oncePerTurn: true,
@@ -740,11 +609,6 @@ export const op07MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP07-109 Monkey.D.Luffy: a 5-cost body traded for removal and a card,
-      // once the Yellow deck is down to two Life.
-      //
-      // The draw is printed after the K.O. and is not conditional on it
-      // landing, so the two are sequenced inside the same gate.
       "OP07-109",
       {
         oncePerTurn: false,

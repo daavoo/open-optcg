@@ -1,10 +1,5 @@
 import type { DeckManifest } from "./index.js";
 
-/**
- * ST-37 "The Desert Princess and the Pirates", Bandai's Red/Blue Alabasta
- * starter deck (releases 18 Dec 2026). Every main-deck card is `{Alabasta}`,
- * satisfying ST37-001's deckbuilding restriction.
- */
 export const st37LuffyManifest: DeckManifest = {
   id: "(Red/Blue) Monkey.D.Luffy - Starter Deck 37",
   leader: "ST37-001",

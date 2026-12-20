@@ -7,9 +7,6 @@ const service = new GameService();
 
 function dispatch(request: ProtocolRequest): unknown {
   switch (request.method) {
-    // The protocol names decks by id, and this is where an id becomes a deck:
-    // a bot on the other end of the pipe cannot resolve a decklist it does not
-    // have, so the id stays the public handle and the server owns the catalog.
     case "game.create":
       return service.create({
         ...resolveMatchDecks(request.params),

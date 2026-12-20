@@ -1,9 +1,3 @@
-/**
- * Optional costs a player pays mid-resolution: Life to hand, cards off the deck, DON!! rested, a named guess.
- *
- * One of the per-kind resolver modules `resolveEffect` dispatches to; see
- * `resolve-effect/index.ts` for the table and the contract they share.
- */
 import { getMechanicSignalInvocations } from "../card-mechanics.js";
 import { addDonFromDeck } from "../don.js";
 import { drawCards, queuePendingContinuations } from "../effects.js";
@@ -14,13 +8,6 @@ import { recordDeckTopKnowledge } from "../queries.js";
 import { type EffectContext } from "./context.js";
 import { type PlayerId, type PublicEvent } from "@one-piece-sim/protocol";
 
-/**
- * Returns one of `playerId`'s Characters to its owner's hand as a cost --
- * OP07-056 Slave Arrow's and OP16-045 Crocodile's -- the way a `move` would:
- * its given DON!! go back rested, the opponent sees which card left, and the
- * "removed from the field" watchers hear it once the effect settles (OP16-041
- * Buggy's Leader, Bandai's OP16-041#2).
- */
 export function returnOwnCharacterToHand(
   state: GameState,
   playerId: PlayerId,
@@ -71,7 +58,6 @@ export function returnOwnCharacterToHand(
   ];
 }
 
-/** `p105-life-cost`. */
 export function resolveP105LifeCost({
   state,
   effect,
@@ -114,7 +100,6 @@ export function resolveP105LifeCost({
   return taken.events;
 }
 
-/** `st35-attack-cost`. */
 export function resolveSt35AttackCost({
   state,
   effect,
@@ -168,7 +153,6 @@ export function resolveSt35AttackCost({
   return [];
 }
 
-/** `reduce-cost`. */
 export function resolveReduceCost({
   state,
   effect,
@@ -194,7 +178,6 @@ export function resolveReduceCost({
   return [];
 }
 
-/** `slave-arrow-cost`. */
 export function resolveSlaveArrowCost({
   state,
   effect,
@@ -206,21 +189,12 @@ export function resolveSlaveArrowCost({
     state.activePlayer = effect.resumePlayerId;
   };
   if (optionId === "skip" && effect.step === "cost") {
-    // "You may X: Y" -- decline the cost and the card resolves for nothing.
-    // The Event is already in the trash and the DON!! already rested, which is
-    // correct: the cost of *playing* it was paid before the choice.
     resume();
     return [];
   }
   if (!effect.eligibleInstanceIds.includes(optionId)) {
     throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
   }
-  /**
-   * The +4000 on the card the attack is aimed at goes into the battle's
-   * counter pool, the way every Counter Event's does; on any other card it is
-   * a battle-scoped modifier on that card, the same as a hand Counter played
-   * aside in `actions/counter.ts`.
-   */
   const boost = (targetInstanceId: string): PublicEvent[] => {
     const attack = state.activeAttack;
     if (!attack) return [];
@@ -260,10 +234,6 @@ export function resolveSlaveArrowCost({
     optionId,
     effect.sourceCardNumber,
   );
-  // The card being attacked first, then the Leader and every Character. "Up
-  // to 1" admits none, but with the cost already paid choosing none only
-  // throws the power away, so it is not offered; nor is a prompt with one
-  // card in it.
   const attacked = state.activeAttack?.targetInstanceId;
   const targets = [
     ...new Set([
@@ -289,7 +259,6 @@ export function resolveSlaveArrowCost({
   return [...moved, ...events];
 }
 
-/** `st34-guess-cost`. */
 export function resolveSt34GuessCost({
   state,
   effect,
@@ -310,8 +279,6 @@ export function resolveSt34GuessCost({
   const matched =
     revealed !== undefined &&
     db.require(revealed.cardNumber).cost === chosenCost;
-  // This one is a genuine public reveal, so both players learn the card and
-  // the event stays visible to everyone.
   recordDeckTopKnowledge(state, effect.playerId, effect.targetPlayerId);
   recordDeckTopKnowledge(state, effect.targetPlayerId, effect.targetPlayerId);
   const events: PublicEvent[] = revealed
@@ -363,7 +330,6 @@ export function resolveSt34GuessCost({
   return events;
 }
 
-/** `kinemon-cost`. */
 export function resolveKinemonCost({
   state,
   effect,

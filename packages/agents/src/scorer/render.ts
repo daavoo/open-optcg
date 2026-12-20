@@ -1,19 +1,3 @@
-/**
- * One decision as the two kinds of text a System-1 scorer reads: the state,
- * and one line per legal action.
- *
- * Built only from `observe()`, so hidden information is withheld by the engine
- * rather than by this file. Every card is written as a `[[CARD-NUMBER]]`
- * placeholder and never as its printed text: the Python side swaps each
- * placeholder for a learned card vector (or, for a text-glossary variant, for
- * the card's text from the player's local pack). That keeps this file, and
- * anything it writes, free of Bandai's words, and it keeps a state short --
- * a board of ten cards is ten tokens, not ten paragraphs.
- *
- * Labels follow the LLM renderer's scheme (`h1`, `b2`, `ob1`, `leader`,
- * `op-leader`) because an action line has to point back at the card it names,
- * and two copies of one card on a board are otherwise indistinguishable.
- */
 import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
 
 type Side = GameObservation["self"] | GameObservation["opponent"];
@@ -52,7 +36,6 @@ function labelMap(observation: GameObservation): Map<string, string> {
   return labels;
 }
 
-/** Engine ids to labels, and card numbers to placeholders, in engine-written text. */
 function rewrite(text: string, labels: Map<string, string>): string {
   return text
     .replace(/p[12]-(?:card-\d+|leader)/g, (id) => labels.get(id) ?? "gone")
@@ -84,15 +67,6 @@ function lifeText(side: Side): string {
     : `${side.lifeCount} up ${faceUp.map((entry) => card(entry.cardNumber!)).join(" ")}`;
 }
 
-/**
- * An engine summary with its explanatory parentheticals dropped.
- *
- * Summaries are written for a person or an LLM and carry the arithmetic out in
- * prose ("(+1000; defense becomes 6000 vs 5000 attack: attack is stopped)").
- * The structured fields already carry those numbers, so only the head of the
- * sentence -- which names what the option does -- is kept, for the option
- * kinds whose fields do not say it on their own.
- */
 function brief(summary: string, labels: Map<string, string>): string {
   let depth = 0;
   let head = "";
@@ -226,14 +200,12 @@ function renderState(observation: GameObservation): string {
   return lines.join("\n");
 }
 
-/** At most this many cards on one history line; the oldest are dropped. */
 const HISTORY_CAP = 8;
 
 function cardList(numbers: string[]): string {
   return numbers.slice(-HISTORY_CAP).map(card).join(" ");
 }
 
-/** Index just past the `turn-ended` that opened `player`'s latest turn, or 0. */
 export function turnStart(
   events: GameObservation["publicEvents"],
   player: string,
@@ -246,16 +218,6 @@ export function turnStart(
   return 0;
 }
 
-/**
- * What the opponent did that the board no longer shows, from the public event
- * log.
- *
- * A snapshot loses the order and the source of everything that has already
- * left play: which Counters the opponent spent defending against my last turn
- * -- the best evidence of how many they still hold -- what they played on
- * theirs, and which cards a search or an effect revealed into their hand. The
- * board, trash and Life lines carry the rest, so only these three are kept.
- */
 export function historyFacts(observation: GameObservation): {
   played: string[];
   used: string[];
@@ -277,9 +239,6 @@ export function historyFacts(observation: GameObservation): {
         event.playerId === opponent,
     )
     .map((event) => (event as { cardNumber: string }).cardNumber);
-  // Cards whose identity went public as they entered the opponent's hand,
-  // less those seen leaving it. A Counter or an Event names only its number,
-  // so it removes one copy of that number.
   const known = new Map<string, string>();
   const removeNumber = (number: string) => {
     for (const [id, held] of known)
@@ -311,7 +270,6 @@ export function historyFacts(observation: GameObservation): {
   return { played, used, known: [...known.values()] };
 }
 
-/** `historyFacts` as the state's closing lines (render version 4). */
 function renderHistory(observation: GameObservation): string[] {
   const { played, used, known } = historyFacts(observation);
   const lines: string[] = [];
@@ -336,11 +294,6 @@ function effectAnnotations(
   return parts.length > 0 ? ` ${parts.join(" ")}` : "";
 }
 
-/**
- * One legal action as a short line: what it does, the cards it names by label
- * and placeholder, and the numbers the engine already computed for it --
- * arithmetic a scorer would otherwise have to learn to do in its head.
- */
 function renderAction(
   action: LegalAction,
   observation: GameObservation,
@@ -399,23 +352,13 @@ function renderAction(
           return `end turn don ${action.unspentActiveDon ?? 0} plays ${action.availablePlayCount ?? 0} activations ${action.availableActivationCount ?? 0} attacks ${action.eligibleAttackCount ?? 0}`;
       }
     default:
-      // An engine summary can itself carry the separators the rest of the
-      // format leaves out.
       return brief((action as LegalAction).summary, labels)
         .replace(/ \| /g, " ")
         .replace(" -> ", " ");
   }
 }
 
-/**
- * The render version: what a corpus, a checkpoint and a model pack record, so
- * one written in another version is refused rather than misread. Change it
- * whenever the text this file writes for a decision changes.
- *
- * Version 4 is version 2 plus `renderHistory`. Both are written while a model
- * reading 4 is trained from one reading 2: the teacher and the student read the
- * same decisions, each in its own version, and the shipped pack keeps working.
- */
+// Bump RENDER_VERSION on any output change (checked by corpora/packs); v2 stays supported alongside v4 for teacher/student training.
 export const RENDER_VERSION = 4;
 export const SUPPORTED_RENDER_VERSIONS: readonly number[] = [2, 4];
 

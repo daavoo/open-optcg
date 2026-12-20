@@ -11,25 +11,9 @@ import { describeStampMismatch, type RulesStamp } from "./provenance.js";
 export interface ReplayFixture {
   version: number;
   seed: string;
-  /**
-   * Deck ids, which is what a stored fixture can carry: an id is the stable
-   * public handle, a decklist would go stale the moment the catalog changed.
-   * `replayActions` is handed the resolver that turns them into decks.
-   */
   decks: { p1: string; p2: string };
   actions: readonly string[];
-  /**
-   * The time limit the game was played under, absent for an untimed one. A
-   * setting rather than a rule, so the rules stamp does not cover it: replayed
-   * without it, a timed game plays on past the turn that decided it.
-   */
   timeLimit?: TimeLimit;
-  /**
-   * The rules this game was recorded under. See `provenance.ts`.
-   *
-   * Optional so fixtures recorded before stamping still load; absent, an action
-   * that has gone illegal is reported as possibly-stale rather than as a bug.
-   */
   rules?: RulesStamp;
 }
 
@@ -41,21 +25,11 @@ export interface ReplayCheckpoint {
   resultReason: string | null;
 }
 
-/**
- * Replay a recorded fixture.
- *
- * `resolveDeck` is injected rather than imported because the engine does not
- * know what decks exist -- callers pass `resolveDeck` from
- * `@one-piece-sim/decks`, or their own resolver for a deck the catalog has
- * never heard of.
- */
 export function replayActions(
   fixture: ReplayFixture,
   resolveDeck: (deckId: string) => ResolvedDeck,
 ): ReplayCheckpoint[] {
   if (fixture.version !== 1) throw new Error("UNSUPPORTED_REPLAY_VERSION");
-  // Incompatibility first, and by name: a stale recording used to surface as an
-  // illegal action at whatever revision diverged, which reads as an engine bug.
   const mismatch = describeStampMismatch(fixture.rules);
   if (mismatch) {
     throw new Error(

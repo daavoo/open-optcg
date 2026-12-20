@@ -1,9 +1,5 @@
 import type { DeckManifest } from "./index.js";
 
-/**
- * ST-38 "Baroque Works", Bandai's Blue/Black Baroque Works starter deck
- * (releases 18 Dec 2026).
- */
 export const st38CrocodileManifest: DeckManifest = {
   id: "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38",
   leader: "ST38-001",

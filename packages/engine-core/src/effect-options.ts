@@ -19,7 +19,6 @@ import { activeDonOwner, donPoolSize } from "./don.js";
 import { currentPower, donPowerApplies } from "./queries.js";
 import { hiddenPickPosition } from "./effects.js";
 
-/** The instance an option names, after any `prefix:` a compound id adds. */
 function rawOptionInstanceId(optionId: string): string {
   return optionId.split(":").at(-1) ?? optionId;
 }
@@ -63,8 +62,6 @@ function locate(state: GameState, instanceId: string): LocatedCard | undefined {
       return { card: player.stage, ownerId, zone: "stage" };
     }
   }
-  // Search effects lift cards out of the deck into the pending effect while the
-  // choice is open, so they are findable nowhere else.
   for (const pending of pendingEffectChain(state.pendingEffect)) {
     if (!("revealed" in pending)) continue;
     const card = pending.revealed.find(
@@ -107,13 +104,6 @@ function describeCard(
   };
 }
 
-/**
- * Turns an opaque effect `optionId` into a typed {@link EffectOption}.
- *
- * The engine keeps option ids free-form on purpose, so this is deliberately a
- * best-effort resolver: anything it cannot classify becomes `{kind: "other"}`
- * and the caller still has the raw `optionId`. It never throws.
- */
 export function describeEffectOption(
   state: GameState,
   decidingPlayerId: PlayerId,
@@ -130,9 +120,6 @@ export function describeEffectOption(
   if (optionId === "leader" || optionId === "don") {
     return { kind: "resource", resource: optionId };
   }
-  // A branch id from a `choice` node names one of the alternatives the printed
-  // text offers. Read off the live pending rather than an allowlist, so a card
-  // that adds a branch classifies without registering the id anywhere.
   const pendingChoice = state.pendingEffect;
   if (
     pendingChoice?.kind === "mechanic-choice" &&
@@ -142,8 +129,7 @@ export function describeEffectOption(
     return { kind: "mode", mode: optionId };
   }
 
-  // A face-down pick names a position, never a card: `locate` must not be
-  // reached with it, or the option would carry the very card it hides.
+  // Hidden-info guard: blind-hand-pick names a position, not a card; never pass it to locate() or it leaks the hidden card.
   if (
     pendingChoice?.kind === "mechanic-choice" &&
     pendingChoice.choice.kind === "blind-hand-pick"
@@ -160,9 +146,6 @@ export function describeEffectOption(
     };
   }
 
-  // An `order-to-bottom` option is a list of indices, so `locate` has nothing
-  // to look up -- and leaving it as `{kind: "other"}` would strip the cards
-  // out of the UI and the LLM prompt, which for this choice is all of it.
   if (
     pendingChoice?.kind === "mechanic-choice" &&
     pendingChoice.choice.kind === "order-to-bottom"
@@ -175,13 +158,6 @@ export function describeEffectOption(
         return located ? [cardRef(located.card, db)] : [];
       });
       if (cards.length === order.length) {
-        // The deck's bottom is where almost every ordering clause places, and
-        // the summary says so without being told. ST-13 puts Life cards back
-        // in the Life area, so the destination travels on the option: a caller
-        // reordering the offer re-words the sentence from it.
-        //
-        // A split placement names both ends, so a caller moving its split
-        // point can say where each half goes.
         const { to, alternate } = pendingChoice.choice;
         const destination =
           to.zone === "deck" && to.position === "bottom" && !alternate
@@ -199,8 +175,6 @@ export function describeEffectOption(
     }
   }
 
-  // `DON!! −N` names a pool, not a card, so it cannot go through `locate`: two
-  // of the three pool names are not instance ids at all.
   const pending = state.pendingEffect;
   if (pending?.kind === "return-don" && optionId.startsWith("return-don:")) {
     const pool = optionId.slice("return-don:".length);
@@ -228,8 +202,6 @@ export function describeEffectOption(
     }
   }
 
-  // "Return 1 or more DON!!": the option names a count, not a card or a pool,
-  // so like `return-don:` above it cannot go through `locate`.
   if (
     pendingChoice?.kind === "mechanic-choice" &&
     pendingChoice.choice.kind === "return-don-choice" &&
@@ -242,9 +214,7 @@ export function describeEffectOption(
   if (activeDonOwner(state, optionId)) {
     return { kind: "resource", resource: "don" };
   }
-  // A clause that takes a card "from the top" of a deck or of face-down Life
-  // picks a place, not a card: `locate` would name what the deciding player
-  // has not seen.
+  // Hidden-info guard: top-of-deck or face-down Life picks name a position; never pass to locate() or it leaks the unseen card.
   const hidden = hiddenPickPosition(state, rawOptionInstanceId(optionId));
   if (
     hidden?.position !== undefined &&
@@ -267,14 +237,6 @@ export function describeEffectOption(
   }
   if (rest[0] === "skip" || rest[0] === "none") return { kind: "skip" };
 
-  // Whatever the prefix is, the segment after it is the instance being chosen.
-  // There used to be an allowlist of ~24 known prefixes here, hand-synced with
-  // the 37 places that build these ids across three files. It was redundant --
-  // `locate` already fails for any segment that is not a live instance -- and it
-  // failed *silently*: an unlisted prefix degraded to `{kind: "other"}`, which
-  // strips the card from the UI and the LLM prompt rather than erroring. Trying
-  // the lookup unconditionally means a newly added option id describes itself
-  // without anyone remembering to register it.
   const located = locate(state, rest[0]!);
   if (!located) return { kind: "other" };
   const tail = rest[1];

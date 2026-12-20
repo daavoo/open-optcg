@@ -1,12 +1,3 @@
-/**
- * Runs an analytics sweep off the main thread and streams one message per
- * finished game, so the page can move a progress bar while the run goes on.
- *
- * The loop yields to the event loop between games. Awaiting the agent only
- * drains microtasks, which would leave a `cancel` message queued until the whole
- * sweep finished; a macrotask gap lets it land, and it also keeps the worker
- * responsive enough to report progress evenly.
- */
 import type { Agent } from "@one-piece-sim/agents/local";
 import {
   type CompactScorerAgent,
@@ -31,24 +22,17 @@ import {
   type LearnedModelMessage,
 } from "./learned-model-source.js";
 
-/** Who plays both decks of a run: the rules agents or the learned model. */
 export type AnalyticsPilot = "rules" | "scorer";
 
 interface RunRequest {
   type: "run";
   runId: number;
-  /** Ordered pairs to play; the caller decides what a sweep covers. */
   pairs: Array<[string, string]>;
   seeds: number;
   seedPrefix: string;
   maxActions: number;
   customDecks?: Record<string, DeckManifest>;
   pilot?: AnalyticsPilot;
-  /**
-   * This worker's share of the run when several play it: the games whose
-   * place in the run's order is `index` modulo `count`. Every game keeps the
-   * seed it has in an unsplit run, so the split changes how fast, not what.
-   */
   shard?: { index: number; count: number };
 }
 
@@ -63,13 +47,8 @@ export type AnalyticsResponse =
   | {
       type: "game";
       runId: number;
-      /** The game's summary; never carries its action list. */
       game: AnalyticsGame;
       completed: number;
-      /**
-       * The game whole, when it is the earliest win in its sample slot this
-       * worker has seen. The page keeps the earliest across workers.
-       */
       sample?: SampleGame;
     }
   | { type: "done"; runId: number; cancelled: boolean }
@@ -92,27 +71,10 @@ self.addEventListener(
   },
 );
 
-/** One model a deck adapter (or none) makes, decoded once per worker. */
 const models = new Map<string, CompactScorerAgent>();
-/** This worker's WebGPU device, asked for by the first learned-model run. */
 let gpu: Awaited<ReturnType<typeof requestGpuDevice>> | undefined;
-/**
- * Games a worker plays at once on a GPU, their decisions scored in one batch.
- * Every batch pays four readbacks (`CompactGpu.run`, once per stage) whatever
- * its size, so a batch of a handful is mostly waiting on them; by this many
- * the transformer blocks' arithmetic is most of a batch's cost. Past that the
- * GPU's arithmetic is what a run waits on, so more games at once buy little
- * and only make them finish in clumps -- the progress bar sits still and then
- * jumps. On the CPU each decision costs the same however they are
- * interleaved, so one at a time.
- */
 const GPU_CONCURRENT_GAMES = 16;
 
-/**
- * The learned model as one deck's seat: the deck adapter its list matches,
- * if any, over the pack, reading the deck's own list as the game worker's
- * seat does.
- */
 function learnedSeat(
   { pack, adapters }: LearnedModel,
   deckId: string,
@@ -139,8 +101,6 @@ async function run(request: RunRequest): Promise<void> {
     runId: request.runId,
     total: request.pairs.length * request.seeds,
   });
-  // Waits for the pack where the page fetches it after drawing; see
-  // `learned-model-source.ts`.
   let learned: LearnedModel | null = null;
   if (request.pilot === "scorer") {
     try {
@@ -155,7 +115,6 @@ async function run(request: RunRequest): Promise<void> {
     }
     if (gpu === undefined) gpu = await requestGpuDevice();
   }
-  // This worker's share of the run, in the run's order.
   const games: Array<{
     firstDeck: string;
     secondDeck: string;
@@ -169,9 +128,6 @@ async function run(request: RunRequest): Promise<void> {
         games.push({ firstDeck, secondDeck, index, order });
       order += 1;
     }
-  // Only a game that could fill a sample slot crosses to the page with its
-  // action list; the rest leave theirs here, so a 500-game run never holds
-  // 500 of them on the page's side.
   const samples = new Map<string, SampleGame>();
   const cancelled = () => activeRunId !== request.runId;
   let completed = 0;
@@ -232,11 +188,7 @@ async function run(request: RunRequest): Promise<void> {
   }
 }
 
-/**
- * A macrotask gap through a message port rather than `setTimeout(0)`: each
- * yield is scheduled from inside the previous one, and browsers clamp a timer
- * nested five deep to 4 ms -- a tenth of a rules-agent game, every game.
- */
+// Uses MessageChannel for a macrotask yield (letting cancel messages land) without setTimeout(0)'s 4ms browser nesting clamp.
 const yieldChannel = new MessageChannel();
 const yieldWaiters: Array<() => void> = [];
 yieldChannel.port1.onmessage = () => yieldWaiters.shift()?.();

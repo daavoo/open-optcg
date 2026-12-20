@@ -123,7 +123,6 @@ def main() -> None:
     finally:
         env.close()
 
-    # outcome[(start, repeat)][arm] = 1 if the `--leader` seat won
     outcome: dict[tuple[int, int], dict[str, int]] = defaultdict(dict)
     truncated = 0
     cliffs = {"decisions": 0, "overrides": 0}

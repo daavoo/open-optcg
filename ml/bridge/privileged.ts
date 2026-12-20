@@ -1,19 +1,4 @@
-/**
- * What the value head may know that the player may not: a fixed-length
- * summary of the whole game state, for the PPO critic only (`--privileged`).
- *
- * A value estimate from one seat's view has to average over every hand the
- * opponent might hold and every card its own Life might turn up, and the PPO
- * advantages it feeds carry that guess as noise. Training the critic on the
- * full state removes it -- an asymmetric actor-critic. The policy never sees
- * these numbers: they travel beside the decision's tokens, the trainer hands
- * them to the value head alone, and nothing that plays a game (the web
- * scorer, the evaluations) computes them. That is what keeps reading hidden
- * zones here from leaking into play, which `observe()` forbids.
- *
- * Every number is from the deciding seat's side ("me" first, then "op"),
- * scaled to roughly unit size so no input dominates the first layer.
- */
+// Critic-only training features from full GameState; never expose to the policy or inference (observe() invariant).
 import { cardRegistry } from "@one-piece-sim/cards";
 import type { GameState } from "@one-piece-sim/engine-core";
 import type { PlayerId } from "@one-piece-sim/protocol";
@@ -26,7 +11,6 @@ function card(cardNumber: string) {
   return cardRegistry.get(cardNumber);
 }
 
-/** Counter total, Counter Events, Trigger cards and Characters of a zone. */
 function zone(numbers: readonly string[]): number[] {
   let counter = 0;
   let counterEvents = 0;
@@ -97,5 +81,4 @@ export function privilegedFeatures(state: GameState, seat: PlayerId): number[] {
   ];
 }
 
-/** The vector's length, for the trainer to size the critic's input. */
 export const PRIVILEGED_FEATURES = 2 + 2 * (3 * 7 + 12);

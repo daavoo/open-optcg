@@ -1,13 +1,3 @@
-/**
- * The small scorer's WebGPU blocks (`compact-gpu.ts`) against its CPU pass,
- * and what a decision costs on each, in a real browser window:
- *
- *   pnpm exec tsx ml/bridge/gpu-parity.ts \
- *     packages/web/src/scorer-model.json ml/checkpoints/aux2-parity.json
- *
- * Headed, because a headless browser has no GPU adapter. Exits non-zero
- * past the tolerance, or when no GPU is found.
- */
 import { chromium } from "@playwright/test";
 import { build } from "esbuild";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";

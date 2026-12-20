@@ -1,49 +1,3 @@
-/**
- * Runs a fixed number of games between two decks with an LLM in both seats.
- *
- * Either seat can also be piloted by a rules agent, so the same tool answers
- * both "does the model beat the policy in this matchup" and "how do two
- * arbitrary decks play out when the same model pilots both". A new matchup
- * needs only deck ids. Seats alternate so a deck's record cannot be a
- * first-player record in disguise.
- *
- * Each game writes one v2 diagnostics JSONL -- the same artefact the web app
- * exports, built by the same function. That format exists because a trace and a
- * separate LLM log meant joining two files on revision to answer "why did it do
- * that"; here one line is one decision, carrying the events it produced and the
- * exchange that produced it, and the shared prompt and card text are hoisted
- * into the header instead of repeating in every call.
- *
- * Usage:
- *   tsx tools/llm-matchup.ts --left "(Red) Monkey.D.Luffy - Starter Deck 31" --right "(Purple) Enel - Official Feature Deck" \
- *     --games 10 --out traces/st31-vs-op16-enel
- *
- * Pilots are addressable per deck or per seat, and the two forms may not be
- * mixed. Per deck follows the deck as it alternates seats, which is what a series
- * with one deck under test wants:
- *   tsx tools/llm-matchup.ts --left "(Yellow) Eustass Kid - Starter Deck 36" --right "(Red) Monkey.D.Luffy - Starter Deck 31" \
- *     --left-pilot rules --right-pilot llm --games 4
- *
- * A `rules` seat can have modules switched off, which is how an LLM series gets a
- * control arm: run the same `--seed-prefix` twice, once with the layer on and once
- * without it.
- *   tsx tools/llm-matchup.ts --left "(Yellow) Eustass Kid - Starter Deck 36" --right "(Red) Monkey.D.Luffy - Starter Deck 31" \
- *     --left-pilot rules --right-pilot llm --games 4 \
- *     --left-disable strategy:midrange,strategy:midrange-kid-st36
- *
- * Either seat can play a custom deck from a file instead of a registered id.
- * The file is a plain deck list in the deck editor's export format (one
- * "Nx CARD-NUMBER" per line, Leader first). `--left`/`--right` then name the
- * custom deck; when omitted the name is the file's base name.
- *   tsx tools/llm-matchup.ts --left MyST31 --left-file decks/my-st31.txt \
- *     --right "(Blue/Yellow) Nami - Official Feature Deck" --games 3
- *
- * A custom deck has no dossier of its own, so an LLM seat playing one is given
- * the plan of a shipped deck with `--<side>-dossier`, the batch-runner form of
- * the web app's dossier picker:
- *   tsx tools/llm-matchup.ts --left MyST31 --left-file decks/my-st31.txt \
- *     --left-dossier "(Red) Monkey.D.Luffy - Starter Deck 31" --right "(Red/Black) Sabo - Starter Deck 35"
- */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import {
@@ -91,7 +45,6 @@ import type {
 import { loadDotEnv } from "./load-env.js";
 import { manifestFor as resolveManifest } from "./cli-helpers.js";
 
-// Before `LLM_MODEL` and the transport selection are read below.
 loadDotEnv();
 
 const flags = new Map<string, string>();
@@ -131,23 +84,6 @@ function requirePilotKind(flag: string, value: string): PilotKind {
   return value as PilotKind;
 }
 
-/**
- * Who pilots a seat, addressable by **seat** or by **side**.
- *
- * `--p1-pilot` / `--p2-pilot` name a seat and never move. `--left-pilot` /
- * `--right-pilot` name a *deck*, and therefore follow it as it alternates seats
- * every game -- which is what a series with one deck under test needs, and what
- * `--left-disable` already meant.
- *
- * Both forms exist because the mix of the two is a genuine foot-gun: every other
- * deck-scoped flag here is side-named (`--left`, `--left-file`, `--left-disable`),
- * so `--left-pilot rules` reads as though it must work. Before this it was
- * silently ignored and both seats defaulted to `llm`, which produced a
- * model-versus-model series that looked exactly like the intended
- * rules-versus-model one -- 16 games deep, the only tell was `p1Controller` in
- * the trace header. Naming both forms and rejecting their combination is cheaper
- * than the next reader losing an afternoon the same way.
- */
 const seatPilots = {
   p1: flags.get("p1-pilot"),
   p2: flags.get("p2-pilot"),
@@ -167,7 +103,6 @@ if (
 const usesSidePilots =
   sidePilots.left !== undefined || sidePilots.right !== undefined;
 
-/** The seat assignment for one game index; the left deck starts in p1. */
 function seatOfSide(index: number): { left: PlayerId; right: PlayerId } {
   return index % 2 === 0
     ? { left: "p1", right: "p2" }
@@ -188,7 +123,6 @@ function pilotsForGame(index: number): Record<PlayerId, PilotKind> {
   } as Record<PlayerId, PilotKind>;
 }
 
-/** Every pilot kind this run can use, for the model check and the banner. */
 const pilotKindsInUse: readonly PilotKind[] = usesSidePilots
   ? [
       requirePilotKind("left-pilot", sidePilots.left ?? "llm"),
@@ -198,42 +132,10 @@ const pilotKindsInUse: readonly PilotKind[] = usesSidePilots
       requirePilotKind("p1-pilot", seatPilots.p1 ?? "llm"),
       requirePilotKind("p2-pilot", seatPilots.p2 ?? "llm"),
     ];
-/**
- * Modules to switch off in a `rules` seat, by side rather than by seat.
- *
- * `--left-disable strategy:midrange,strategy:midrange-kid-st36` is the control
- * arm of an LLM series: run the same seeds twice, once with the layer on and once
- * with it off, and the deck under test is the only thing that differs. Named by
- * side because the deck alternates seats every game, so `--left-disable` follows
- * the deck rather than the seat -- which is what a comparison across the two runs
- * needs.
- *
- * Matched by `RegistryRulesAgent` as a prefix as well as exactly, so one entry can
- * name a whole strategy layer or a single rule inside it, exactly as
- * `pnpm deck:ab --disable` does.
- *
- * This is not a paired A/B. The model's own choices differ between the two runs,
- * so the seed does not pin the whole game the way it does in `deck:ab` -- it pins
- * the shuffle and the deck under test, and nothing more. See
- * `docs/proposals/rules-ai-next-steps.md` for what a series this size can and
- * cannot show.
- */
 const disableBySide = {
   left: (flags.get("left-disable") ?? "").split(",").filter(Boolean),
   right: (flags.get("right-disable") ?? "").split(",").filter(Boolean),
 } as const;
-/**
- * The deck a seat is piloted *as*, when that is not the deck it is playing.
- *
- * A custom deck from `--left-file` has no dossier and never can, so without
- * this an LLM seat playing one gets the generic profile -- and a series against
- * a home-brew list then measures the model with no plan against a model with
- * one. The web app already carries the same override as
- * `MatchConfig.p1Dossier`; this is that flag for the batch runner, and it names
- * a *side* for the same reason `--left-disable` does. Both seats read it: the
- * deck's own dossier when it is piloting, and its scouting profile when it is
- * across the table.
- */
 const dossierBySide = {
   left: flags.get("left-dossier"),
   right: flags.get("right-dossier"),
@@ -245,32 +147,11 @@ for (const [side, deckId] of Object.entries(dossierBySide)) {
     );
   }
 }
-/** Turn banners only; the default also prints every decision the model makes. */
 const quiet = flags.has("quiet");
-/**
- * Ask for a reasoning summary per call. Off by default here: summarising is the
- * bulk of the output tokens, output tokens are what decide latency, and a batch
- * run of ten games is not read summary by summary. The reasoning the answer
- * itself carries still lands in every trace, so `--reasoning-summary` is only
- * needed when the provider's account of its own thinking is wanted too.
- */
 const reasoningSummary = flags.has("reasoning-summary") ? "auto" : null;
-/**
- * Provider reasoning effort, e.g. `--reasoning-effort low`. Unset leaves the
- * provider default, which every recorded run used; lowering it trades play
- * strength for latency, so it belongs on a flag rather than in the default.
- */
 const reasoningEffort = flags.get("reasoning-effort") as
   ReasoningEffort | undefined;
 
-/**
- * A seat takes `--<seat>-file` to play a custom deck from disk. `--left` and
- * `--right` keep their registered-id meaning; when a file is present the flag
- * becomes that deck's name and the registered id is not consulted. Files are
- * loaded and validated up front so a bad deck fails before any game is
- * spawned, and the manifest travels with the game the same way the web app
- * carries a custom deck: through `p1CustomDeck`/`p2CustomDeck`.
- */
 const customDeckManifests = new Map<string, DeckManifest>();
 if (flags.get("left-file")) {
   leftDeck = registerDeckFile(
@@ -308,11 +189,6 @@ if (!Number.isInteger(concurrency) || concurrency < 1) {
 if (!customDeckManifests.has(leftDeck)) requireSupportedDeck(leftDeck);
 if (!customDeckManifests.has(rightDeck)) requireSupportedDeck(rightDeck);
 
-/**
- * Reads a deck list from `--<seat>-file` and registers it under its deck id,
- * so `requireSupportedDeck` is skipped for that seat and the manifest is found
- * by `manifestFor` and passed to the engine as the seat's custom deck.
- */
 function registerDeckFile(
   seat: "left" | "right",
   filePath: string,
@@ -339,7 +215,6 @@ function registerDeckFile(
   return deckId;
 }
 
-/** The registered manifest, or the file-loaded custom deck when one exists. */
 function manifestFor(deckId: string): DeckManifest {
   return resolveManifest(deckId, customDeckManifests.get(deckId));
 }
@@ -352,7 +227,6 @@ if (pilotKindsInUse.includes("llm") && !model) {
 interface GameResult {
   index: number;
   seed: string;
-  /** Which deck sat in which seat, so deck record and seat record stay separable. */
   seats: Record<PlayerId, string>;
   startingPlayer: PlayerId | null;
   winner: PlayerId | null;
@@ -360,15 +234,9 @@ interface GameResult {
   reason: GameObservation["resultReason"];
   turns: number;
   revisions: number;
-  /** Model calls versus steps the runner took itself, so cost per game is readable. */
   llmDecisions: number;
   automaticActions: number;
   durationSeconds: number;
-  /**
-   * API calls, which is not `llmDecisions`: one call can answer a whole Counter
-   * plan and be replayed across several decisions, and a rejected answer costs
-   * a second call for one decision.
-   */
   llmCalls: number;
   tracePath: string;
   error?: string;
@@ -378,29 +246,15 @@ interface CapturedCall {
   timestamp: string;
   rawExchange?: LlmChatResponse["rawExchange"];
   error?: string;
-  /** Set when this call is the re-ask, naming what the previous answer got wrong. */
   correctionReason?: string;
 }
 
-/**
- * `LlmAgent` answers an unusable response with a bare re-ask carrying the
- * complaint and the legal IDs. Recognising it is what lets the rejected attempt
- * be recorded as the failure it was, instead of standing as the decision while
- * the answer that was actually played goes unrecorded.
- */
 function correctionReason(content: string | undefined): string | undefined {
   if (!content) return undefined;
   return /^(.*?) Choose again, copying action IDs exactly/s.exec(content)?.[1];
 }
 
-/**
- * Holds each model call until the runner knows which action it produced.
- *
- * `LlmAgent.lastRawExchange` clones on read, so the agent cannot say whether it
- * has answered since the last look -- two reads of one call are indistinguish-
- * able from two calls. Capturing at the client counts calls exactly, which also
- * catches the retries and failures that never become an action at all.
- */
+// Wrap client because LlmAgent.lastRawExchange clones on read and misses retries/failed calls that never produce an action.
 class CallCollector {
   #pending: CapturedCall[] = [];
 
@@ -453,9 +307,6 @@ function createLlm(
   });
   return new LlmAgent(
     collector.wrap(client),
-    // Ids and manifests come apart here, exactly as they do in the web
-    // worker: the dossier is looked up by the deck the seat is piloted *as*,
-    // while the list and the card text in the prompt are the deck it plays.
     llmMatchContext(
       dossierDeckId ?? deckId,
       manifestFor(deckId),
@@ -507,13 +358,6 @@ function elapsed(): string {
   return `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, "0")}s`;
 }
 
-/**
- * One seat's counters, read from whichever half of the observation holds them.
- *
- * The observation is written from the active player's side, so the same seat is
- * `self` on its own turn and `opponent` on the other, and a progress line that
- * did not normalise that would swap its two columns every turn.
- */
 function sideStats(observation: GameObservation, seat: PlayerId): string {
   if (seat === observation.viewer) {
     const view = observation.self;
@@ -530,8 +374,6 @@ function firstReason(decision: { reasons: string[] } | undefined): string {
 }
 
 async function runGame(index: number): Promise<GameResult> {
-  // The left deck starts in p1 and swaps every game, so ten games are five from
-  // each seat rather than ten reads of the same seat assignment.
   const { left: leftSeat, right: rightSeat } = seatOfSide(index);
   const seats = {
     [leftSeat]: leftDeck,
@@ -601,14 +443,6 @@ async function runGame(index: number): Promise<GameResult> {
   const llmRecords: RawLlmRecord[] = [];
   const actions: string[] = [];
 
-  /**
-   * Attaches the calls made since the last action to the action they chose.
-   *
-   * Only the last call of a drain produced the action: anything before it was
-   * re-asked, and the call that follows says why. The format holds one exchange
-   * per decision, so a rejected attempt is recorded as its own failure line
-   * rather than silently taking the decision's place.
-   */
   function drainCalls(
     turn: number,
     player: PlayerId,
@@ -641,10 +475,6 @@ async function runGame(index: number): Promise<GameResult> {
           actions: [...actions],
           initialEvents,
           checkpoints: [...checkpoints],
-          // The same stamp the app writes into an exported trace. Without it a
-          // batch run's traces are the only ones in the repo that cannot say
-          // which rules produced them, so a replay of one that has gone stale
-          // fails as an illegal action rather than as a stale recording.
           rules: rulesStamp(),
         },
         llmRecords,
@@ -679,9 +509,7 @@ async function runGame(index: number): Promise<GameResult> {
         observation.legalActions.length === 1
           ? observation.legalActions[0]
           : undefined;
-      // Rebound per decision: a planner is bound to the state it was made for,
-      // and it is what lets the seat answer an action's effect choices in the
-      // same call as the action itself.
+      // Rebind per decision because the planner is bound to the state it was created for.
       if (agent instanceof LlmAgent) {
         agent.usePlanner(service.plannerFor(observation.gameId, player));
       }
@@ -690,8 +518,6 @@ async function runGame(index: number): Promise<GameResult> {
       try {
         action = forcedAction ?? (await agent.chooseAction(observation));
       } catch (error) {
-        // The failed calls are the whole point of the record here: without them
-        // the trace would end with no sign of why.
         drainCalls(observation.turn, player);
         writeTrace();
         throw error;
@@ -707,8 +533,6 @@ async function runGame(index: number): Promise<GameResult> {
           llmAgent?.lastReasoningSummary,
         );
         if (!quiet) {
-          // The reasoning is what makes a line worth reading -- the action
-          // alone says what happened, not why the model thinks it helps.
           const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
           console.log(
             `[${tag}] t${observation.turn} ${player} ${observation.phase} ` +
@@ -736,9 +560,6 @@ async function runGame(index: number): Promise<GameResult> {
         events: structuredClone(observation.publicEvents.slice(seen)),
       });
       step += 1;
-      // Rebuilding the whole file is O(n) in a growing document, so it happens
-      // periodically rather than per action; a killed game still leaves a
-      // readable trace of everything up to the last checkpoint written.
       if (step % 25 === 0) writeTrace();
     }
   } catch (error) {
@@ -833,8 +654,6 @@ async function playGame(index: number): Promise<void> {
         `running ${leftDeck} ${wins[leftDeck]} - ${wins[rightDeck]} ${rightDeck} after ${done}/${games} (${elapsed()})`,
     );
   } catch (error) {
-    // A game that dies is one lost data point, not a lost run; its trace and
-    // JSONL are already on disk for whatever killed it.
     const message = error instanceof Error ? error.message : String(error);
     results.push({
       index,
@@ -861,14 +680,9 @@ async function playGame(index: number): Promise<void> {
     });
     console.error(`[g${index}] FAILED: ${message} (${elapsed()})`);
   }
-  // Written after every game so an interrupted run still leaves what finished.
   writeSummary();
 }
 
-// Games share nothing but the output directory, and each one is mostly spent
-// waiting on the model, so a small pool turns hours of wall clock into one hour
-// without changing any result. Default 1 -- concurrency is opt-in because the
-// provider's rate limit, not this process, decides how many are safe.
 const queue =
   selectedIndices ?? Array.from({ length: games }, (_, index) => index);
 await Promise.all(

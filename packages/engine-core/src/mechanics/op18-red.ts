@@ -1,26 +1,15 @@
-/**
- * OP-18's red cards, OP18-001 to OP18-020: every timed clause they print, plus
- * OP18-017's removal replacement. Their continuous text is in
- * `op18-red-static.ts` and the Leader's K.O. draw in `op18-red-reactions.ts`.
- */
 import { type CardSelector, type MechanicEffect } from "../mechanics.js";
 import { SOURCE_BINDING } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { payFromHand } from "./shared.js";
 
-/**
- * "Your Characters with both the {Animal} and {Alabasta} types" -- the
- * archetype's own subject. A single-branch `anyOf` is the conjunction of two
- * exact types: `type` and each branch's `type` are both exact matches on the
- * card's derived identity, and the branch is ANDed with everything else.
- */
+// Single-branch anyOf encodes an AND of two types, since type is singular and anyOf is ANDed with outer fields.
 export const ANIMAL_ALABASTA: Omit<CardSelector, "player" | "zone"> = {
   category: "character",
   type: "Animal",
   anyOf: [{ type: "Alabasta" }],
 };
 
-/** "Up to 1 of your {Alabasta} type Characters gains [Rush] during this turn." */
 const alabastaRush = (bind: string): MechanicEffect => ({
   kind: "choose",
   selector: {
@@ -40,11 +29,6 @@ const alabastaRush = (bind: string): MechanicEffect => ({
   },
 });
 
-/**
- * "You may trash 1 Character card with 5000 power or less from your hand: Draw
- * 2 cards and <payoff>" -- OP18-008 Chaka and OP18-013 Pell. The payoff is
- * inside the paid trash, so a hand that cannot pay never reaches it.
- */
 const trashFiveThousandThenDraw = (
   bind: string,
   payoff: MechanicEffect,
@@ -64,8 +48,6 @@ const trashFiveThousandThenDraw = (
 export const op18RedMechanics: SetMechanics = {
   onPlay: [
     [
-      // OP18-002 Igaram: `pnpm card:text OP18-002`. Any {Alabasta} card pays,
-      // not only a Character.
       "OP18-002",
       {
         effect: {
@@ -80,8 +62,6 @@ export const op18RedMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-008 Chaka: `pnpm card:text OP18-008`. Its [Rush] behind an
-      // {Alabasta} Leader is a static row.
       "OP18-008",
       {
         effect: trashFiveThousandThenDraw("op18-chaka-cost", {
@@ -93,9 +73,6 @@ export const op18RedMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-013 Pell: `pnpm card:text OP18-013`. "Trash", not K.O.: the body
-      // goes straight to the trash, so no [On K.O.] answers it. "Base power" is
-      // `maxPower`, the printed-or-set base the rest of the pool reads.
       "OP18-013",
       {
         effect: trashFiveThousandThenDraw("op18-pell-cost", {
@@ -120,8 +97,6 @@ export const op18RedMechanics: SetMechanics = {
   ],
   onKo: [
     [
-      // OP18-010 Tony Tony.Chopper: `pnpm card:text OP18-010`. Printed power,
-      // since nothing in the trash can be modified.
       "OP18-010",
       {
         effect: {
@@ -144,8 +119,6 @@ export const op18RedMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-016 Monkey.D.Luffy: `pnpm card:text OP18-016`. Not optional
-      // beyond the "up to 1": the play itself is the whole clause.
       "OP18-016",
       {
         effect: {
@@ -167,9 +140,6 @@ export const op18RedMechanics: SetMechanics = {
   ],
   activateMain: [
     [
-      // OP18-009 Super Spot-Billed Duck Troops: `pnpm card:text OP18-009`.
-      // Trashing itself is the cost and is paid whatever the DON!! count; the
-      // nine-DON!! gate is on the payoff only, the same shape as OP16-084.
       "OP18-009",
       {
         oncePerTurn: false,
@@ -215,7 +185,6 @@ export const op18RedMechanics: SetMechanics = {
   ],
   whenAttacking: [
     [
-      // OP18-012 Pincers: `pnpm card:text OP18-012`.
       "OP18-012",
       {
         effect: {
@@ -233,24 +202,11 @@ export const op18RedMechanics: SetMechanics = {
         },
       },
     ],
-    [
-      // OP18-014 Portgas.D.Ace: `pnpm card:text OP18-014`. What it buys is a
-      // second attacker from a Character played this turn.
-      "OP18-014",
-      { effect: alabastaRush("op18-ace-rush") },
-    ],
-    [
-      // OP18-017 Roronoa Zoro: `pnpm card:text OP18-017`. The replacement half
-      // is in `replacement`, below.
-      "OP18-017",
-      { effect: alabastaRush("op18-zoro-rush") },
-    ],
+    ["OP18-014", { effect: alabastaRush("op18-ace-rush") }],
+    ["OP18-017", { effect: alabastaRush("op18-zoro-rush") }],
   ],
   onOpponentAttack: [
     [
-      // OP18-015 Eyelashes: `pnpm card:text OP18-015`. The Leader gate is on
-      // the offer: behind any other Leader the trash buys nothing, and a
-      // prompt that pays a Character for nothing is not one to make mid-battle.
       "OP18-015",
       {
         oncePerTurn: false,
@@ -300,7 +256,6 @@ export const op18RedMechanics: SetMechanics = {
   ],
   eventMain: [
     [
-      // OP18-018 Let's Go, Karoo!!: `pnpm card:text OP18-018`.
       "OP18-018",
       {
         cost: 1,
@@ -326,8 +281,6 @@ export const op18RedMechanics: SetMechanics = {
       },
     ],
     [
-      // OP18-019 Quack!!!: `pnpm card:text OP18-019`. "Base power" of a
-      // Character on the field, which `maxPower`/`minPower` read.
       "OP18-019",
       {
         cost: 1,
@@ -368,19 +321,9 @@ export const op18RedMechanics: SetMechanics = {
     ],
   ],
   counterEvent: [
+    ["OP18-019", { cost: 1, power: 3_000, target: { isLeader: true } }],
     [
-      // OP18-019 Quack!!!: the [Counter] half, for the Leader only.
-      "OP18-019",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP18-020 Stop Fighting!!!: `pnpm card:text OP18-020`.
-      //
-      // No Counter power: the payoff is a −5000 across the attacker's side,
-      // which shrinks the attacker itself. The Life is the cost and is taken
-      // whatever the Leader; the payoff wants a [Nefeltari Vivi] Leader. A
-      // player with no Life has nothing to pay "all of your Life" with, so the
-      // cost is gated on at least one card.
+      // Cannot pay "trash all of your Life" with 0 Life, so the cost gate requires at least 1 Life card.
       "OP18-020",
       {
         cost: 1,
@@ -445,7 +388,6 @@ export const op18RedMechanics: SetMechanics = {
   ],
   trigger: [
     [
-      // OP18-018 Let's Go, Karoo!!: the [Trigger] half.
       "OP18-018",
       {
         effect: {
@@ -466,10 +408,6 @@ export const op18RedMechanics: SetMechanics = {
   ],
   replacement: [
     [
-      // OP18-017 Roronoa Zoro: `pnpm card:text OP18-017`. "Removed from the
-      // field" answers a bounce or a bury as well as a K.O., on either player's
-      // turn. Zoro protects itself too: it is an
-      // {Alabasta} Character.
       "OP18-017",
       {
         opponentEffectOnly: true,

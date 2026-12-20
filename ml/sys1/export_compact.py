@@ -52,8 +52,6 @@ EMBEDDINGS = {"card", "zone", "type", "kind"}
 
 
 def tensors_of(policy: CompactPolicy) -> dict[str, np.ndarray]:
-    # A deck adapter's checkpoint (`compact_ppo --lora`) exports as the whole
-    # model it makes with its base; `export_adapter` writes the adapter alone.
     merge_lora(policy.model)
     params = {name: np.array(value.astype(mx.float32)) for name, value in tree_flatten(policy.model.parameters())}
     linear = {
@@ -63,10 +61,6 @@ def tensors_of(policy: CompactPolicy) -> dict[str, np.ndarray]:
     }
     out: dict[str, np.ndarray] = {}
     for name, value in params.items():
-        # Training-only heads (`aux_`, `card_facts_head.`) and the text encoder
-        # itself are omitted from the browser pack; the encoder's output over
-        # all cards is baked into `card.weight` below so the browser keeps its
-        # plain table lookup.
         if name.startswith(("aux_", "card_facts_head.", "text_encoder.", "card_vec_proj.")):
             continue
         module, _, leaf = name.rpartition(".")
@@ -80,8 +74,6 @@ def tensors_of(policy: CompactPolicy) -> dict[str, np.ndarray]:
         baked = policy.model.text_encoder.encode_all(policy.card_ids)
         out["card.weight"] = np.array(baked.astype(mx.float32))
     if policy.model.card_vec_proj is not None:
-        # The projection of every card's frozen vector, unknown row last: the
-        # same table lookup a per-card model ships.
         out["card.weight"] = np.array(policy.model.card_table().astype(mx.float32))
     return out
 
@@ -102,7 +94,7 @@ def trained_on_printed_text(checkpoint: Path, seen: set[str] | None = None) -> b
         seen.add(parent)
         path = Path(parent) / "config.json"
         if not path.exists():
-            return True  # unknown provenance: say so rather than guess it is safe
+            return True  # Fail closed on unknown provenance so unverified checkpoints are not treated as text-free.
         if json.loads(path.read_text()).get("text") == "pack" or trained_on_printed_text(Path(parent), seen):
             return True
     return False
@@ -126,8 +118,6 @@ def samples(policy: CompactPolicy, corpus: CompactCorpus, count: int) -> list[di
         numbers[:, OPTION_ROW_COLUMN] = corpus.option_idx[o0:o1, 5]
         options_rows = np.concatenate([corpus.option_idx[o0:o1, :OPTION_INDEX].astype(np.float32), numbers], axis=1)
         decision = {"global": corpus.glob[d].astype(np.float32).tolist(), "cards": cards.tolist(), "options": options_rows.tolist()}
-        # Through `score`, which reads the decision as the checkpoint's own
-        # encoding version would: what the browser does too.
         (probs,), (value,) = policy.score([{"compact": decision}])
         out.append({
             "decision": {

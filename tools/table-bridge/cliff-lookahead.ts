@@ -1,15 +1,4 @@
 import { other } from "./position.js";
-/**
- * Gated non-cheating System-2 cliff lookahead for `DeciderCore`.
- *
- * Fires only at critical low-deck (`deckCount <= 5` effect/activation offers)
- * and lethal-zone (`0/1`-Life `block` or `counter`) decisions (~11% of game
- * decisions). Candidate moves are rolled out for `H` non-forced plies across
- * `M` independent hidden-card determinizations (`determinizeForViewer`) using
- * Common Random Numbers across candidates within each shuffle `m`, overriding
- * System-1's `top1` only when an alternative beats `top1` across at least 2/3
- * shuffles by a `>= 0.25` mean value margin.
- */
 import { cards } from "@one-piece-sim/cards";
 import {
   applyOfferedAction,
@@ -455,9 +444,7 @@ export async function chooseWithCliffLookahead(
     }
 
     for (const { branch, probs, value } of paired) {
-      // Once a branch has crossed the opponent's full turn AND survived into
-      // the next turn's Main Phase (`turn >= rootTurn + 2`), stop and read its
-      // leaf value so fast-passing turns do not race multiple future Draw Phases.
+      // Stop at rootTurn + 2 so fast-passing branches do not reach extra Draw Phases and skew leaf values against slower lines.
       if (branch.state.turn >= state.turn + 2) {
         branch.q = branch.state.activePlayer === viewer ? value : -value;
         branch.done = true;

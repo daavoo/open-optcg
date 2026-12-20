@@ -1,19 +1,3 @@
-/**
- * Keeps the recorded games (`shadow.ts`) the plugin's snapshots belong to,
- * and writes each one out as it goes:
- *
- *   <name>.jsonl        the game in this engine's format -- loads in the app
- *                       and in every `pnpm trace:*` tool
- *   <name>.plays.jsonl  play by play: each decision's engine actions beside
- *                       the move the sim was given, each place the two games
- *                       parted, and how both ended
- *   <name>.sim.jsonl    every snapshot the sim sent and the move it got back
- *   index.jsonl         one line per finished game: its decks, how far the
- *                       record got, and every place the two games parted
- *
- * The files are rewritten at every decision, so a sim that is closed
- * mid-game leaves the record up to its last move.
- */
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PlayerId } from "@one-piece-sim/protocol";
@@ -22,9 +6,7 @@ import { ShadowGame } from "./shadow.js";
 import type { TableSnapshot } from "./snapshot.js";
 
 export interface RecordStatus {
-  /** `diverged` once the engine's game has parted from the sim's. */
   status: "in-sync" | "diverged";
-  /** Engine actions recorded so far. */
   actions: number;
   file: string;
   why?: string;
@@ -44,14 +26,7 @@ export class Recorder {
   constructor(
     readonly directory: string,
     readonly decider: Decider,
-    /** Stamps file names and seeds; injected so a test can fix it. */
     readonly now: () => Date = () => new Date(),
-    /**
-     * A seat whose moves are kept from the record, as a person's are: the
-     * model still plays it, from the position rebuilt at each decision, and
-     * the record has to find what it did from the table. It is how following
-     * a person is checked in games nobody has to sit through.
-     */
     readonly blind?: PlayerId,
   ) {}
 
@@ -67,7 +42,7 @@ export class Recorder {
       try {
         shadow.follow(snapshot);
       } catch {
-        // Left for the other seat's next decision to settle.
+        // Settled on the next decision.
       }
       if (shadow.unfollowed) {
         recording.sim.push(JSON.stringify({ unfollowed: shadow.unfollowed }));
@@ -79,9 +54,6 @@ export class Recorder {
         failure = error instanceof Error ? error.message : String(error);
       }
     }
-    // At a decision the engine's game could not be made to take, the sim's
-    // game still needs its move: the position is rebuilt from the snapshot,
-    // as in a game that is not recorded.
     decision ??= await this.decider.decide(snapshot);
     recording.sim.push(JSON.stringify({ snapshot, move: decision.move }));
     this.#write(recording, failure);
@@ -97,15 +69,13 @@ export class Recorder {
     };
   }
 
-  /** A snapshot at a decision of the person's, which asks for no move. */
   observe(snapshot: TableSnapshot): { followed: boolean } {
     const recording = this.#recording(snapshot);
     let followed = false;
     try {
       followed = recording.shadow.follow(snapshot);
     } catch {
-      // A table the engine's game cannot be read against is left for the
-      // model's next decision to settle.
+      // Settled on the next decision.
     }
     recording.sim.push(
       JSON.stringify({
@@ -119,11 +89,9 @@ export class Recorder {
     return { followed };
   }
 
-  /** The sim's game ended; `winner` is who it says won. */
   finish(
     game: string,
     winner: PlayerId | null,
-    /** Why the plugin gave the game up, when it did not end. */
     abandoned?: string,
   ): RecordStatus | undefined {
     const recording = this.#games.get(game);
@@ -166,7 +134,6 @@ export class Recorder {
   #write(
     recording: Recording,
     failure: string | undefined,
-    /** The game is over, so its line of the index can be written. */
     final = false,
   ): void {
     const { shadow, name } = recording;
@@ -183,7 +150,6 @@ export class Recorder {
       : failure
         ? { kind: "failure", why: failure }
         : undefined;
-    // Each divergence where it happened, among the plays.
     const story: string[] = [];
     shadow.plays.forEach((play, index) => {
       for (const parted of shadow.divergences) {
@@ -210,7 +176,6 @@ export class Recorder {
           game: name,
           p1Deck: match.p1Deck,
           p2Deck: match.p2Deck,
-          // How far the record -- the game this engine loads -- got.
           actions: shadow.actionCount,
           decisions: shadow.plays.length,
           complete: shadow.divergences.length === 0 && !!shadow.ended?.agrees,

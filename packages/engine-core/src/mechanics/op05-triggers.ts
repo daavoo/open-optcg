@@ -1,16 +1,3 @@
-/**
- * OP05 `[Trigger]` and `[End of Your Turn]` programs.
- *
- * Split by timing window like every other whole-set import; see
- * `mechanics/README.md`. Comments paraphrase what each program has to do rather
- * than quoting the card -- printed text is a runtime asset, not repo content
- * (`pnpm card:text OP05-0xx` prints it from the local cache).
- *
- * OP05-077 Gamma Knife's Trigger was in the pool before the set was, in
- * `op16-enel.ts`, and is not registered here. An Event's `[Trigger]` that
- * reads "activate this card's [Main] effect" is the same program registered
- * twice -- the shape `op17-kaido.ts` established.
- */
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { payFromHand } from "./shared.js";
@@ -26,7 +13,6 @@ import {
 } from "./op05-shared.js";
 import { fireFist, hinoBirdZap, wanoSearch } from "./op05-main.js";
 
-/** "Add up to 1 DON!! card from your DON!! deck and set it as active." */
 const rampActive: MechanicEffect = {
   kind: "add-don",
   player: "self",
@@ -34,7 +20,6 @@ const rampActive: MechanicEffect = {
   rested: false,
 };
 
-/** "If your Leader is multicolored, play this card." -- OP05-011's Trigger. */
 const playSelfBehindMulticolor: MechanicEffect = {
   kind: "if",
   condition: multicoloredLeader,
@@ -43,11 +28,7 @@ const playSelfBehindMulticolor: MechanicEffect = {
 
 export const op05TriggerMechanics: SetMechanics = {
   trigger: [
-    // OP05-011 Bartholomew Kuma: a 2-cost body off a Life card behind a
-    // multicolour Leader.
     ["OP05-011", { effect: playSelfBehindMulticolor }],
-    // OP05-016 Morley and OP05-017 Lindbergh: the same arrival, priced at a
-    // hand card.
     [
       "OP05-016",
       { effect: trashToPlaySelfBehindMulticolor("op05-morley-trigger") },
@@ -56,25 +37,17 @@ export const op05TriggerMechanics: SetMechanics = {
       "OP05-017",
       { effect: trashToPlaySelfBehindMulticolor("op05-lindbergh-trigger") },
     ],
-    // OP05-018 Emporio Energy Hormone: the body half of its Counter, for free.
     [
       "OP05-018",
       { effect: playFromHand(revolutionaryArmyBody, "op05-hormone-trigger") },
     ],
-    // OP05-019 Fire Fist: its own `[Main]`.
     ["OP05-019", { effect: fireFist }],
-    // OP05-020 Four Thousand-Brick Fist: the buff alone, at +1000.
     [
       "OP05-020",
       { effect: buffOwnCardForTurn(1_000, "op05-brick-fist-trigger") },
     ],
-    // OP05-037: a cost-4 rest off a Life card.
     ["OP05-037", { effect: restCostAtMost(4, "op05-justice-trigger") }],
     [
-      // OP05-038 Charlestone: a cost-3 rest, Leader included -- the only Trigger
-      // in the set that can rest the opposing Leader. The ceiling bounds the
-      // Characters only; a Leader prints no cost, and `canBeTargeted` exempts
-      // it from the bound rather than pricing it at its Life figure.
       "OP05-038",
       {
         effect: {
@@ -93,17 +66,12 @@ export const op05TriggerMechanics: SetMechanics = {
         },
       },
     ],
-    // OP05-039 Stick-Stickem Meteora: a rested cost-5 K.O.
     ["OP05-039", { effect: koRestedCostAtMost(5, "op05-meteora-trigger") }],
-    // OP05-057 Hound Blaze: a cost-3 bounce on either side.
     [
       "OP05-057",
       { effect: bounceEitherCostAtMost(3, "op05-hound-blaze-trigger") },
     ],
     [
-      // OP05-058 It's a Waste of Human Life!!: every cost-2-or-less Character on
-      // both boards under its owner's deck -- the Main's bury one step narrower,
-      // and without the hand trim.
       "OP05-058",
       {
         effect: {
@@ -126,8 +94,6 @@ export const op05TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-059 Let Us Begin the World of Violence!!!: two cards behind a
-      // multicolour Leader.
       "OP05-059",
       {
         effect: {
@@ -138,8 +104,6 @@ export const op05TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-073 Miss Doublefinger(Zala): `DON!! −1` to arrive off a Life card.
-      // Gated on having the DON!!, as every `DON!! −N` in the pool is.
       "OP05-073",
       {
         effect: {
@@ -163,12 +127,9 @@ export const op05TriggerMechanics: SetMechanics = {
         },
       },
     ],
-    // OP05-076: its own `[Main]`.
     ["OP05-076", wanoSearch],
-    // OP05-078 Punk Rotten: the Purple package's DON!! back, active.
     ["OP05-078", { effect: rampActive }],
     [
-      // OP05-094 Haute Couture Patch★Work: two in, one out.
       "OP05-094",
       {
         effect: {
@@ -189,8 +150,6 @@ export const op05TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-096 I Bid 500 Million!!: a cost-6 body K.O.'d or bounced, the
-      // controller's pick once the target is named.
       "OP05-096",
       {
         effect: {
@@ -227,8 +186,6 @@ export const op05TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-105 Satori: a hand card to arrive off a Life card -- a 5-cost
-      // 5000 with a 2000 Counter, which is the whole card.
       "OP05-105",
       {
         effect: {
@@ -245,13 +202,9 @@ export const op05TriggerMechanics: SetMechanics = {
         },
       },
     ],
-    // OP05-106 Shura: a 2-cost body off a Life card, no gate.
     ["OP05-106", { effect: { kind: "play", binding: SOURCE_BINDING } }],
-    // OP05-114 El Thor: the Sky Island removal off a Life card.
     ["OP05-114", { effect: koCostAtMostOpponentLife("op05-el-thor-trigger") }],
     [
-      // OP05-115 Two-Hundred Million Volts Amaru: two hand cards for the top of
-      // the deck onto the top of Life -- Yellow buying its Life back.
       "OP05-115",
       {
         effect: {
@@ -275,15 +228,10 @@ export const op05TriggerMechanics: SetMechanics = {
         },
       },
     ],
-    // OP05-116 Hino Bird Zap: its own `[Main]`.
     ["OP05-116", { effect: hinoBirdZap }],
   ],
   onEndOfYourTurn: [
     [
-      // OP05-022 Donquixote Rosinante (Leader): stands back up at the end of
-      // the turn while the hand is at six or fewer -- so its printed [Blocker]
-      // is live on every opposing turn. The first Leader in the pool to print
-      // this window, which is why `endTurn` walks the Leader.
       "OP05-022",
       {
         effect: {
@@ -310,9 +258,6 @@ export const op05TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-032 Pica: one DON!! rested at the end of the turn for the body to
-      // stand up -- a 6000 Blocker on every opposing turn. Its replacement is
-      // in `op05-replacements.ts`.
       "OP05-032",
       {
         effect: {
@@ -337,9 +282,6 @@ export const op05TriggerMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-040 Birdcage (Stage): at ten DON!! on the field, every rested
-      // Character of cost 5 or less on either board dies and the cage comes
-      // down. Its continuous refresh lock is a row in `static-abilities.ts`.
       "OP05-040",
       {
         effect: {

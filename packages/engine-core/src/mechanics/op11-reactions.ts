@@ -1,21 +1,9 @@
-/**
- * The "when X happens" clauses OP-11 prints with no timing marker: each is a
- * reaction rule `card-mechanics.ts` dispatches off the signal stream. A clause
- * with a marker is a program in this set's other modules.
- */
 import type { ReactionRule } from "../reaction-rules.js";
 import { camieTrashBothLives } from "./reaction-shared.js";
 
 export const op11ReactionRules: readonly ReactionRule[] = [
   {
-    // OP11-012 Franky: `pnpm card:text OP11-012`.
-    //
-    // On its controller's turn the opponent's only Events are Counters, so this
-    // is a reply to the defence: every Character, the attacker included, gains
-    // +2000 for the turn. A reaction rather than part of the Event's
-    // activation, because the Event resolves first (Bandai's OP11-012#2): a
-    // Counter that K.O.s a Character does so before the +2000, and one that
-    // K.O.s Franky itself leaves nothing to give it (#3).
+    // Bandai OP11-012 Q&A 2/3: fires after the Event resolves, so a Counter K.O.ing a Character or Franky resolves before the +2000.
     cardNumber: "OP11-012",
     controller: "board",
     signal: { kind: "event-activated", activatedBy: "opponent" },
@@ -38,16 +26,7 @@ export const op11ReactionRules: readonly ReactionRule[] = [
     },
   },
   {
-    // OP11-102 Camie: "[printed text omitted -- pnpm card:text OP11-102]"
-    //
-    // Two rules for one printed clause -- an Event and a Trigger are different
-    // signals -- sharing the once-per-turn key, which is keyed by card number.
-    // `[Your Turn]` is what makes it answerable at all: on the controller's own
-    // turn, an opponent's Event is a Counter and an opponent's Trigger is one this
-    // deck's own attack turned over.
-    //
-    // The trade is symmetrical and that is the point: Yellow wants its own Life
-    // low, and the opponent's Life is what it is racing.
+    // OP11-102 splits Event and Trigger into two rules, relying on once-per-turn being keyed by cardNumber so only one fires.
     cardNumber: "OP11-102",
     controller: "board",
     signal: { kind: "event-activated", activatedBy: "opponent" },
@@ -66,15 +45,6 @@ export const op11ReactionRules: readonly ReactionRule[] = [
     program: { effect: camieTrashBothLives },
   },
   {
-    // OP11-077 Randolph: "[printed text omitted -- pnpm card:text OP11-077]"
-    //
-    // The first *Character* in this table rather than a Leader, which is what
-    // `controller: "board"` is for. +2 cost is protection: it lifts a body out of
-    // the reach of "cost N or less" removal, and it lasts through the opponent's
-    // next turn, which is when that removal would be pointed at it.
-    //
-    // The DON!! that pays for it is the deck's own `DON!! −N` costs, so this
-    // fires as a side effect of the Purple engine doing what it already does.
     cardNumber: "OP11-077",
     controller: "board",
     signal: { kind: "don-returned", returnedBy: "self" },

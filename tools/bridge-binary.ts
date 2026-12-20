@@ -1,11 +1,3 @@
-/**
- * The launcher as one executable: `pnpm bridge:binary`.
- *
- *   pnpm bridge:binary [--out dist/bridge]
- *
- * See `tools/optcgsim/launcher/sea.ts` for what it builds and why. macOS
- * players want the `.app` around it instead: `pnpm bridge:app`.
- */
 import { resolve } from "node:path";
 import { buildSeaBinary } from "./optcgsim/launcher/sea.js";
 

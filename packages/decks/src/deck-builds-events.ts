@@ -1,13 +1,3 @@
-/**
- * Tournament builds for the Leaders that had fewer than five distinct lists in
- * the deck picker, read from onepiecetopdecks.com's per-set deck-list pages on
- * 9 Dec 2026: each a placing's `deckgen` record, newest first, kept where it
- * passes `validateDeck` as Standard and plays a card set no other list of its
- * Leader does.
- *
- * The picker offers them, and training draws them as variants of their base
- * decks (`ml/bridge/deck-variants.ts`).
- */
 import type { DeckBuildEntry } from "./deck-builds.js";
 
 export const EVENT_BUILDS: readonly DeckBuildEntry[] = [

@@ -1,14 +1,3 @@
-/**
- * OP05 `[Main]` Events and `[Activate: Main]` abilities.
- *
- * Split by timing window like every other whole-set import; see
- * `mechanics/README.md`. Comments paraphrase what each program has to do rather
- * than quoting the card -- printed text is a runtime asset, not repo content
- * (`pnpm card:text OP05-0xx` prints it from the local cache).
- *
- * OP05-077 Gamma Knife was in the pool before the set was, played by the Enel
- * deck; its `[Main]` stays in `op16-enel.ts`.
- */
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { lifeToHandCost, lookAndAdd, payFromHand } from "./shared.js";
@@ -38,7 +27,6 @@ import {
   sourceHasDon,
 } from "./op05-shared.js";
 
-/** "You may trash this Character: <effect>" -- OP05-027, OP05-028, OP05-081. */
 const trashSelfFor = (effect: MechanicEffect): MechanicEffect => ({
   kind: "sequence",
   effects: [
@@ -51,11 +39,6 @@ const trashSelfFor = (effect: MechanicEffect): MechanicEffect => ({
   ],
 });
 
-/**
- * "➀ You may rest this Character: <effect>" -- the Donquixote Pirates' two
- * Baby 5s (OP05-033, OP05-034). One DON!! rested and the body rested, then the
- * payoff; the offer's `requires` is what guarantees both halves are payable.
- */
 const restDonAndSelfFor = (effect: MechanicEffect): MechanicEffect => ({
   kind: "sequence",
   effects: [
@@ -65,11 +48,6 @@ const restDonAndSelfFor = (effect: MechanicEffect): MechanicEffect => ({
   ],
 });
 
-/**
- * OP05-019 Fire Fist: −4000 on one Character, then at two or fewer Life a K.O.
- * of anything at 0 -- which after the debuff is a 4000 body. Its `[Trigger]`
- * re-runs the same program.
- */
 export const fireFist: MechanicEffect = {
   kind: "sequence",
   effects: [
@@ -82,10 +60,6 @@ export const fireFist: MechanicEffect = {
   ],
 };
 
-/**
- * OP05-076 When You're at Sea You Fight against Pirates!!: a three-deep dig for
- * any of the Purple Wano package's three crews. Its `[Trigger]` is the same.
- */
 export const wanoSearch = lookAndAdd(3, "op05-wano-look", {
   anyOf: [
     { type: "Straw Hat Crew" },
@@ -94,7 +68,6 @@ export const wanoSearch = lookAndAdd(3, "op05-wano-look", {
   ],
 });
 
-/** OP05-116 Hino Bird Zap: the Sky Island removal alone; its Trigger re-runs it. */
 export const hinoBirdZap: MechanicEffect =
   koCostAtMostOpponentLife("op05-hino-bird-ko");
 
@@ -102,8 +75,6 @@ export const op05MainMechanics: SetMechanics = {
   eventMain: [
     ["OP05-019", { cost: 2, program: { effect: fireFist } }],
     [
-      // OP05-020 Four Thousand-Brick Fist: +2000 on one of the controller's
-      // cards for the turn, then a K.O. at 2000 current power.
       "OP05-020",
       {
         cost: 2,
@@ -119,8 +90,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-057 Hound Blaze: +3000 for the turn, then a cost-2 bury on either
-      // side.
       "OP05-057",
       {
         cost: 2,
@@ -136,10 +105,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-058 It's a Waste of Human Life!!: every cost-3-or-less Character on
-      // *both* boards under its owner's deck, then both hands trimmed to five.
-      // The bury is a `select` -- "all" leaves nothing to choose -- and each
-      // player picks their own discards.
       "OP05-058",
       {
         cost: 8,
@@ -172,8 +137,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-059 Let Us Begin the World of Violence!!!: a card behind a
-      // multicolour Leader, then a cost-5 bounce on either side.
       "OP05-059",
       {
         cost: 5,
@@ -194,9 +157,6 @@ export const op05MainMechanics: SetMechanics = {
     ],
     ["OP05-076", { cost: 1, program: wanoSearch }],
     [
-      // OP05-078 Punk Rotten: `DON!! −1` for +5000 on a Kid Pirates card, Leader
-      // included. The `DON!! −1` is declared on the entry, which is how the
-      // offer knows the price.
       "OP05-078",
       {
         cost: 2,
@@ -224,10 +184,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-094 Haute Couture Patch★Work: −3 cost on one Character, then a
-      // Character already at cost 0 held down through its next Refresh Phase.
-      // The second target is read *after* the first resolves, so the card the
-      // debuff just took to 0 is a legal answer -- which is the play.
       "OP05-094",
       {
         cost: 1,
@@ -260,9 +216,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-096 I Bid 500 Million!!: one of three answers to a cost-1 body --
-      // K.O., bounce, or into the opponent's Life face-up -- then a card beside
-      // a {Celestial Dragons} Character.
       "OP05-096",
       {
         cost: 3,
@@ -329,8 +282,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-115 Two-Hundred Million Volts Amaru: +3000 for the turn, and at one
-      // Life or less a cost-4 rest.
       "OP05-115",
       {
         cost: 2,
@@ -353,10 +304,6 @@ export const op05MainMechanics: SetMechanics = {
   ],
   activateMain: [
     [
-      // OP05-002 Belo Betty (Leader): a Revolutionary Army card from hand buys
-      // +3000 on up to three of the controller's Characters that are either
-      // Revolutionary Army or carry a [Trigger] -- a disjunction across identity
-      // and the Trigger box, which is what `anyOf.hasTrigger` is for.
       "OP05-002",
       {
         oncePerTurn: true,
@@ -394,10 +341,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-004 Emporio.Ivankov: at 7000 or more -- three DON!! on a 4-cost --
-      // a small Revolutionary Army body out of hand for free, other than another
-      // Ivankov. The gate is the program's outermost `if`, which is what keeps
-      // the `[Once Per Turn]` from being offered, and spent, on a 5000.
       "OP05-004",
       {
         oncePerTurn: true,
@@ -414,9 +357,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-008 Chaka: with a DON!! on it, up to two rested DON!! onto the
-      // Leader or one Character. `restedDon` gates the offer so it is never
-      // taken on a field with nothing to give.
       "OP05-008",
       {
         oncePerTurn: true,
@@ -431,9 +371,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-021 Revolutionary Army HQ (Stage): a hand card and its own rest for
-      // a three-deep look. `sourceActive` in place of `[Once Per Turn]`: the
-      // Stage rests to pay, so it cannot be asked twice.
       "OP05-021",
       {
         oncePerTurn: false,
@@ -456,7 +393,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-025 Gladius: rests itself to rest a cost-3-or-less Character.
       "OP05-025",
       {
         oncePerTurn: false,
@@ -473,8 +409,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-027 Trafalgar Law: trashes itself to rest a cost-3-or-less
-      // Character -- a 1-drop that is really a Main Event with a body.
       "OP05-027",
       {
         oncePerTurn: false,
@@ -482,8 +416,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-028 Donquixote Doflamingo: trashes itself to K.O. a rested
-      // cost-2-or-less Character.
       "OP05-028",
       {
         oncePerTurn: false,
@@ -493,8 +425,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-033 Baby 5: a DON!! and its own rest for a small Donquixote body
-      // out of hand.
       "OP05-033",
       {
         oncePerTurn: false,
@@ -510,7 +440,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-034 Baby 5: the same price for a five-deep dig.
       "OP05-034",
       {
         oncePerTurn: false,
@@ -524,8 +453,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-041 Sakazuki (Leader): a hand card for a card. Its `[When
-      // Attacking]` half is in `op05-battle.ts`.
       "OP05-041",
       {
         oncePerTurn: true,
@@ -541,8 +468,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-045 Stainless: a hand card and its own rest for a cost-2 bury on
-      // either side.
       "OP05-045",
       {
         oncePerTurn: false,
@@ -564,11 +489,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-060 Monkey.D.Luffy (Leader): a Life card into hand, and at zero or
-      // at three-plus DON!! on the field an active DON!! from the DON!! deck.
-      // The Life is the price and is paid whether or not the count fits, which
-      // is what the printed colon-then-"if" says; `lifeCards` keeps the offer
-      // off an empty Life stack.
       "OP05-060",
       {
         oncePerTurn: true,
@@ -600,8 +520,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-081 One-Legged Toy Soldier: trashes itself for −3 cost on a
-      // Character, the Black removal enabler.
       "OP05-081",
       {
         oncePerTurn: false,
@@ -611,8 +529,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-082 Shirahoshi: its rest and two trash cards under the deck make
-      // an opponent holding six or more discard one -- their pick.
       "OP05-082",
       {
         oncePerTurn: false,
@@ -645,8 +561,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-088 Mansherry: a DON!!, its rest and two trash cards under the deck
-      // for a black 3-to-5 back from the trash.
       "OP05-088",
       {
         oncePerTurn: false,
@@ -666,11 +580,7 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-089 Saint Mjosgard: a DON!!, its own rest and another Character's
-      // for a black 1-cost back from the trash. The outer `if` is what keeps
-      // the repeatable activation off a board with no other active body: an
-      // offer that rests nothing and recovers nothing is a legal no-op a rules
-      // agent would take forever.
+      // Outer if prevents offering a legal no-op when no other active Character exists, which traps rules agents.
       "OP05-089",
       {
         oncePerTurn: false,
@@ -719,9 +629,6 @@ export const op05MainMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-119 Monkey.D.Luffy: a rested DON!! for an active one from the DON!!
-      // deck -- net, the field grows by one each turn. Its `[On Play]` is in
-      // `op05-on-play.ts`.
       "OP05-119",
       {
         oncePerTurn: true,

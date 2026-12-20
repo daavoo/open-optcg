@@ -1,16 +1,5 @@
 import type { DeckStrategyDossier } from "./types.js";
 
-/**
- * ST-29 is a precon, so there is no tournament write-up to cite and no
- * competitive build to compare it against: both sources below are the product
- * itself, and every line here is read off the seventeen cards.
- *
- * The one thing this dossier exists to say, and the reason a generic seat
- * pilots the deck backwards, is that the Life counter runs the other way.
- * Almost every payoff in the fifty switches on when the deck is *behind*, so
- * the instruction that matters is to stop treating a Life card as something to
- * protect.
- */
 export const st29Dossier: DeckStrategyDossier = {
   version: 1,
   deckId: "(Yellow) Monkey.D.Luffy - Starter Deck 29",

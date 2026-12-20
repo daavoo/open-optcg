@@ -1,50 +1,23 @@
-/**
- * The fetcher a checkout's asset downloader goes through
- * (`tools/download-assets.ts`). Web APIs only, so it also runs in a browser.
- *
- * Bandai's card list is one Apache host with no CDN in front of it, and each
- * request spends about a second before its first byte, so how many are in
- * flight decides how long a run takes. This keeps that number up without
- * looking like an attack: a handful of requests at first, one more only after
- * a full window of successes, half as many and a pause for everyone the moment
- * the site pushes back, and `Retry-After` honoured when it is sent.
- */
-
 const MAX_ATTEMPTS = 6;
 const REQUEST_TIMEOUT_MS = 60_000;
 const MAX_BACKOFF_MS = 60_000;
-/** A `Retry-After` longer than this is a block, not a pause; give up instead. */
 const MAX_RETRY_AFTER_MS = 5 * 60_000;
-/**
- * Statuses that mean "slow down" rather than "this does not exist": rate
- * limits, an overloaded server, and the 403 a web firewall answers with once
- * it has decided a client is too eager.
- */
+// Includes 403 because Bandai's WAF returns 403 when rate-limiting.
 const THROTTLED = new Set([403, 408, 425, 429, 500, 502, 503, 504]);
 
 const sleep = (ms: number) =>
   new Promise<void>((done) => setTimeout(done, Math.max(0, ms)));
 
-/** Up to a second of jitter, so retries from many requests do not line up. */
 const jitter = () => crypto.getRandomValues(new Uint32Array(1))[0]! % 1000;
 
 class PermanentError extends Error {}
 
 export interface PoliteFetcherOptions {
-  /** Requests in flight at the start. */
   start?: number;
-  /** The most it will ever grow to. */
   max?: number;
-  /** Sent with every request; a browser ignores the ones it owns. */
   headers?: Record<string, string>;
 }
 
-/**
- * Every request goes through one of these, so the whole run shares one
- * concurrency budget and one view of whether the site is pushing back.
- * Additive increase, multiplicative decrease: one more request in flight
- * after each full window of successes, half as many after any failure.
- */
 export class PoliteFetcher {
   readonly max: number;
   private limit: number;
@@ -100,7 +73,6 @@ export class PoliteFetcher {
     this.pausedUntil = Math.max(this.pausedUntil, Date.now() + pauseMs);
   }
 
-  /** The body of `url`, retried until it arrives or plainly never will. */
   async get(
     url: string,
     expectedType: "text/html" | "image/",
@@ -145,15 +117,12 @@ export class PoliteFetcher {
       } finally {
         this.release();
       }
-      // A timeout or a dropped connection is pushback too: an overloaded
-      // server sheds connections before it starts answering 503.
       this.pushedBack(pause);
       if (attempt < MAX_ATTEMPTS) await sleep(pause);
     }
     throw lastError;
   }
 
-  /** `get` as text, for the list and search pages. */
   async text(url: string): Promise<string> {
     return new TextDecoder().decode(await this.get(url, "text/html"));
   }
@@ -167,12 +136,6 @@ function retryAfterMs(header: string | null): number | null {
   return Number.isNaN(date) ? null : Math.max(0, date - Date.now());
 }
 
-/**
- * Runs `worker` over `items`, every item started as soon as a slot is free.
- * The fetcher does the limiting; `width` only keeps the number of pending
- * promises (and, in Node, open file handles) bounded, so it is the fetcher's
- * `max`.
- */
 export async function forEachConcurrently<T>(
   items: readonly T[],
   width: number,

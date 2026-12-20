@@ -1,13 +1,8 @@
-/**
- * OP11 clauses that fire inside a battle: `[When Attacking]`,
- * `[On Your Opponent's Attack]` and the `[Counter]` Events.
- */
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { grantAttackActive } from "./op11-shared.js";
 import { donMinus, guessDeckTopCost, payFromHand } from "./shared.js";
 
-/** "Up to 1 of your Leader or Character cards gains +1000 power during this turn." */
 const ownLeaderOrCharacterBuff = (
   amount: number,
   bind: string,
@@ -26,11 +21,6 @@ const ownLeaderOrCharacterBuff = (
   },
 });
 
-/**
- * "[printed text omitted -- pnpm card:text <card>]" -- the second
- * half OP11-019 and OP11-020 share, and the reason both are 2-cost Counters
- * rather than 1-cost ones.
- */
 const bigBodyRider = (bind: string): MechanicEffect => ({
   kind: "if",
   condition: {
@@ -50,11 +40,6 @@ const bigBodyRider = (bind: string): MechanicEffect => ({
 export const op11BattleMechanics: SetMechanics = {
   whenAttacking: [
     [
-      // OP11-006 Zephyr: "[printed text omitted -- pnpm card:text OP11-006]"
-      //
-      // An attribute-scoped debuff, which is what makes this a sideboard card
-      // rather than a staple: −5000 is enormous, and it reaches nothing at all
-      // against a board without <Special>.
       "OP11-006",
       {
         oncePerTurn: false,
@@ -89,12 +74,6 @@ export const op11BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP11-010 Hibari: "[printed text omitted -- pnpm card:text OP11-010]"
-      //
-      // The second half names the Leader alone -- `zone: []` with
-      // `includeLeader`, the idiom for text that reaches only the Leader -- and it
-      // is what turns the Leader's own swing into removal against a board of
-      // active Blockers.
       "OP11-010",
       {
         oncePerTurn: false,
@@ -131,12 +110,6 @@ export const op11BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP11-013 Prince Grus: "[printed text omitted -- pnpm card:text OP11-013]"
-      //
-      // "All of", so no choice at all: `select` with `count: "all"`. Current
-      // power, so a small Blocker pumped past 2000 by its own controller keeps
-      // the ability -- and `cannot-block` switches the ability off without
-      // touching the printed keyword, which is what OP16-063 Kuzan established.
       "OP11-013",
       {
         oncePerTurn: false,
@@ -162,10 +135,6 @@ export const op11BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP11-050 Gotti: "[printed text omitted -- pnpm card:text OP11-050]"
-      //
-      // Two destinations for one target, which is a real decision: the hand gives
-      // the card back and the deck bottom takes it out of the game for good.
       "OP11-050",
       {
         oncePerTurn: false,
@@ -221,8 +190,6 @@ export const op11BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP11-084 Kuzan: "[printed text omitted -- pnpm card:text OP11-084]" Its
-      // `[On Play]` mill is in `op11-on-play.ts`.
       "OP11-084",
       {
         oncePerTurn: false,
@@ -235,10 +202,6 @@ export const op11BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP11-118 Monkey.D.Luffy: "[printed text omitted -- pnpm card:text OP11-118]"
-      //
-      // The DON!! is not conditional on the return finding a target, so it is
-      // sequenced after rather than nested inside it.
       "OP11-118",
       {
         oncePerTurn: false,
@@ -278,11 +241,6 @@ export const op11BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP11-119 Koby: "[printed text omitted -- pnpm card:text OP11-119]"
-      //
-      // The buff outlives the turn -- `expiresAfterTurns: 1` -- so it is defence
-      // bought on the attack, which is what an 8-cost body with no other
-      // protection needs.
       "OP11-119",
       {
         oncePerTurn: false,
@@ -314,7 +272,6 @@ export const op11BattleMechanics: SetMechanics = {
   ],
   onOpponentAttack: [
     [
-      // OP11-025 Ishilly: "[printed text omitted -- pnpm card:text OP11-025]"
       "OP11-025",
       {
         oncePerTurn: true,
@@ -335,11 +292,6 @@ export const op11BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP11-043 Vinsmoke Ichiji: "[printed text omitted -- pnpm card:text OP11-043]"GERMA"[printed text omitted -- pnpm card:text OP11-043]"
-      //
-      // "Only" is a universal, which no count can express -- see
-      // `every-character-matches`. A single off-type body switches the whole
-      // clause off, which is what the GERMA shell pays for its consistency.
       "OP11-043",
       {
         oncePerTurn: true,
@@ -361,11 +313,6 @@ export const op11BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP11-049 Carrot: "[printed text omitted -- pnpm card:text OP11-049]"
-      //
-      // The Leader alone, so the buff is worth nothing while a Character is being
-      // attacked -- `target: { isLeader: true }`, the same restriction the Counter
-      // Events carry. Its `[On Play]` look is in `op11-on-play.ts`.
       "OP11-049",
       {
         oncePerTurn: false,
@@ -393,12 +340,6 @@ export const op11BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP11-073 Charlotte Linlin: "[printed text omitted -- pnpm card:text OP11-073]"
-      //
-      // "During this turn", not this battle, so it is a `modify-power` on the
-      // Leader rather than a `battle-power` scalar: the +2000 defends every later
-      // attack of the turn too, which is what makes a 5-DON!! price worth paying.
-      // Its printed [Rush] is a static ability.
       "OP11-073",
       {
         oncePerTurn: true,
@@ -423,13 +364,6 @@ export const op11BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP11-088 Shu: "[printed text omitted -- pnpm card:text OP11-088]"
-      //
-      // A question about the *attacker* rather than about the board, which is
-      // what `battle-attacker` exists for: a Leader swing does not qualify (the
-      // clause says Character) and neither does a <Strike> body. +5000 on a 5000
-      // Blocker answers almost any single attack in the format, which is why the
-      // gate is this narrow.
       "OP11-088",
       {
         oncePerTurn: true,
@@ -447,12 +381,6 @@ export const op11BattleMechanics: SetMechanics = {
   ],
   counterEvent: [
     [
-      // OP11-019 Glorp Web!! (2) and OP11-020 X Calibur (2) print the same
-      // Counter: "[printed text omitted -- pnpm card:text OP11-020]"
-      //
-      // The rider is turn-scoped where the +2000 is battle-scoped, which is the
-      // whole reason the two halves are modelled differently: `power` is the
-      // battle scalar and `modify-power` is what survives into the next attack.
       "OP11-019",
       {
         cost: 2,
@@ -468,17 +396,8 @@ export const op11BattleMechanics: SetMechanics = {
         program: { effect: bigBodyRider("op11-calibur-rider") },
       },
     ],
+    ["OP11-038", { cost: 1, power: 3_000, target: { isLeader: true } }],
     [
-      // OP11-038 Gum-Gum Elephant Gatling (1): "[printed text omitted -- pnpm card:text OP11-038]"
-      "OP11-038",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP11-039 Vagabond Drill (1): "[printed text omitted -- pnpm card:text OP11-039]"
-      //
-      // Two types on the *battle* target, which needs the disjunction on
-      // `BattleTargetFilter`: the engine holds a battle's power as one scalar, so
-      // the buff cannot simply be applied twice.
       "OP11-039",
       {
         cost: 1,
@@ -503,11 +422,6 @@ export const op11BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP11-059 Gum-Gum King Cobra (1): "[printed text omitted -- pnpm card:text OP11-059]"
-      //
-      // Both halves are battle-scoped, so the second is another `battle-power`
-      // rather than a modifier on a card: "that card" is the one carrying this
-      // side of the battle, which is the only card the scalar can reach anyway.
       "OP11-059",
       {
         cost: 1,
@@ -527,16 +441,8 @@ export const op11BattleMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP11-080", { cost: 1, power: 3_000, target: { isLeader: true } }],
     [
-      // OP11-080 Gear Two (1): "[printed text omitted -- pnpm card:text OP11-080]"
-      "OP11-080",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP11-097 "After All These Years I'm Losing My Edge!!!" (1): "[printed text omitted -- pnpm card:text OP11-097]"
-      //
-      // A 1000 Counter that replaces itself once Black has milled ten cards --
-      // which is what every other card in that package spends its turns doing.
       "OP11-097",
       {
         cost: 1,
@@ -573,17 +479,8 @@ export const op11BattleMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP11-114", { cost: 1, power: 3_000, target: { isLeader: true } }],
     [
-      // OP11-114 Gum-Gum Fire-Fist Pistol Red Hawk (1): "[printed text omitted -- pnpm card:text OP11-114]"
-      "OP11-114",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP11-115 "You're Just Not My Type!" (1): "[printed text omitted -- pnpm card:text OP11-115]"
-      //
-      // A 4000 Counter for one DON!!, and the price is the Leader: `powerWhen`
-      // keeps the offer's own forecast honest behind any other Leader, where it
-      // adds nothing at all.
       "OP11-115",
       {
         cost: 1,

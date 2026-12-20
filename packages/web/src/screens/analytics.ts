@@ -34,78 +34,42 @@ import { icon } from "../icons.js";
 import { sendLearnedModel } from "../learned-model.js";
 import * as footer from "./footer.js";
 
-/**
- * The matchup page: the lobby's two decks, one button that plays a hundred
- * games between them, and what those games say once every one has finished.
- *
- * Nothing is shown mid-run. The first turn order finishes before the second
- * starts, so a headline drawn as games arrive is a one-seat number that then
- * swings as the other seat comes in -- a result that visibly changes its mind.
- */
 export interface AnalyticsState {
-  /**
-   * The last finished run, for the pairing it was run on, with the won games
-   * kept whole for its sample download (at most one per deck and seat).
-   */
   result: {
     pair: string;
     games: AnalyticsGame[];
     samples?: SampleGame[];
   } | null;
-  /** Games of the run in flight; they become {@link result} only when it ends. */
   pending: AnalyticsGame[];
-  /** The run in flight's sample so far, keyed by slot. */
   pendingSamples: Map<string, SampleGame>;
-  /** The pairing the run in flight is playing. */
   pendingPair: string;
   runId: number;
   progress: { completed: number; total: number } | null;
   running: boolean;
   message: string;
-  /** The simulation workers, made as a run first needs them and then kept. */
   workers: Worker[];
-  /** Workers of the run in flight that have not finished their share. */
   playing: number;
-  /** Games the next run plays: one of {@link RUN_GAME_OPTIONS}. */
   runGames: RunGames;
 }
 
-/** The pieces this screen shares with the rest of the app. Kept stable across
-    calls by the caller (main.ts), since {@link bind} closes over it the first
-    time it lazily creates the simulation worker. */
+// Caller must keep ctx object identity stable across renders; bind() closes over it on lazy worker creation.
 export interface AnalyticsContext {
   setupDecks: Record<PlayerId, string>;
   savedDecks: Record<string, SavedDeck>;
   renderCardDetailDialog(): string;
   bindCardDetailDialog(rerender: () => void): void;
-  /** Re-renders the page in place: render → hydrate icons → bind → theme. */
   rerender(): void;
   goToSetup(): void;
-  /** A fresh seed prefix, so running the same pairing again is a new sample. */
   randomSeed(): string;
-  /** Whether the build carries the learned model, which can then pilot a run. */
   scorerAvailable(): boolean;
 }
 
-/**
- * Games a run can play, split evenly over the two turn orders. The headline
- * rate's 95% range narrows with the square root of the count -- about ±10
- * points at 100, ±6 at 250, ±4.5 at 500 -- so the choice is a trade the reader
- * makes between waiting and certainty, and the record line states the range
- * each one bought. The card-impact split compares the games a card was used in
- * against the games it was not, and below a hundred one game moves a card's row
- * by several points -- the list reads as a ranking of noise.
- */
 export const RUN_GAME_OPTIONS = [100, 250, 500] as const;
 export type RunGames = (typeof RUN_GAME_OPTIONS)[number];
-/** The quick answer: a few seconds, and the range says how far to trust it. */
 export const DEFAULT_RUN_GAMES: RunGames = 100;
-/** Most-used rows shown per side; the tail is noise at these sample sizes. */
 const CARD_USAGE_ROWS = 4;
-/** Stuck-in-hand rows per side: the few slots worth questioning first. */
 const CARD_STUCK_ROWS = 3;
 
-/** What the six bands mean once a matchup's win rate is the headline. */
 const VERDICT_LABELS: Record<MatrixBand, string> = {
   "warm-3": "Strongly favoured",
   "warm-2": "Favoured",
@@ -116,12 +80,6 @@ const VERDICT_LABELS: Record<MatrixBand, string> = {
   empty: "Not simulated",
 };
 
-/**
- * The chip a matchup has earned: the band of whichever end of its range sits
- * nearer an even game, so the label is one the games support rather than the
- * one a lucky run's point estimate lands in. A range that still includes 50%
- * has not picked a side.
- */
 function verdictBand(head: HeadToHead): MatrixBand {
   const range = winRateRange(head.selfWins, head.selfWins + head.opponentWins);
   if (!range) return "empty";
@@ -137,7 +95,6 @@ function verdictLabel(head: HeadToHead): string {
   return VERDICT_LABELS[verdictBand(head)];
 }
 
-/** "likely 59–72%": the range in words, for the record line. */
 function rangePhrase(head: HeadToHead): string {
   const range = winRateRange(head.selfWins, head.selfWins + head.opponentWins);
   if (!range) return "";
@@ -160,31 +117,16 @@ export function emptyState(): AnalyticsState {
   };
 }
 
-/**
- * The learned model wherever the build has one, and the rules agents where it
- * does not: a matchup reads how the decks fare when played well, so a run is
- * played by the strongest pilot the browser can run.
- */
 function pilotOf(ctx: AnalyticsContext): AnalyticsPilot {
   return ctx.scorerAvailable() ? "scorer" : "rules";
 }
 
-/**
- * Workers a run is split across: every core but one, whoever pilots. Games
- * share nothing, so a run scales with the cores until they run out -- a
- * rules-agent game is tens of milliseconds, which is still most of a minute
- * for 500 of them on one core. A learned-model worker also runs the gathers
- * between GPU stages on its core, so the cores are what a run scales with
- * until the GPU is saturated, and past that a worker more costs next to
- * nothing. Each learned-model worker decodes its own copy of the model (tens
- * of megabytes), which is what caps the count.
- */
+// Capped at 8 because each learned-model worker decodes its own tens-of-MB model copy.
 function workerCount(): number {
   const cores = navigator.hardwareConcurrency || 2;
   return Math.max(1, Math.min(8, cores - 1));
 }
 
-/** Drop a finished run something has invalidated -- a deck it played changed. */
 export function forgetSimulated(
   state: AnalyticsState,
   stale: (game: AnalyticsGame) => boolean,
@@ -192,7 +134,6 @@ export function forgetSimulated(
   if (state.result?.games.some(stale)) state.result = null;
 }
 
-/** The ordered pairs one matchup reads: both turn orders, or one in a mirror. */
 function matchupPairs(self: string, opponent: string): Array<[string, string]> {
   return self === opponent
     ? [[self, self]]
@@ -202,7 +143,6 @@ function matchupPairs(self: string, opponent: string): Array<[string, string]> {
       ];
 }
 
-/** A run's identity: the decks, and who played them. */
 function pairKey(
   self: string,
   opponent: string,
@@ -211,10 +151,6 @@ function pairKey(
   return `${self}|${opponent}|${pilot}`;
 }
 
-/**
- * Manifests for whichever seats hold a saved deck, keyed by the ID the worker
- * knows it by.
- */
 function customDecks(ctx: AnalyticsContext): Record<string, DeckManifest> {
   return Object.fromEntries(
     (["p1", "p2"] as const).flatMap((player): Array<[string, DeckManifest]> => {
@@ -225,8 +161,6 @@ function customDecks(ctx: AnalyticsContext): Record<string, DeckManifest> {
     }),
   );
 }
-
-/* --- Running games --------------------------------------------------------- */
 
 function workerInstances(
   state: AnalyticsState,
@@ -263,7 +197,6 @@ function handleMessage(
   response: AnalyticsResponse,
 ): void {
   if (response.runId !== state.runId) return;
-  // The run's size is set when it starts; each worker reports its own share.
   if (response.type === "started") return;
   if (response.type === "game") {
     state.pending.push(response.game);
@@ -328,11 +261,6 @@ function runSimulation(state: AnalyticsState, ctx: AnalyticsContext): void {
   ctx.rerender();
 }
 
-/**
- * Start a run of `games` from outside the page: the lobby's AI-vs-AI choice
- * asks for the size before the page is open, so the page opens already
- * running rather than waiting on a second press of the same request.
- */
 export function simulate(
   state: AnalyticsState,
   ctx: AnalyticsContext,
@@ -358,7 +286,6 @@ function downloadSample(state: AnalyticsState, ctx: AnalyticsContext): void {
   downloadBytes(download.filename, download.bytes, "application/zip");
 }
 
-/** Leaving the page abandons the run: its games are never shown half-done. */
 export function stopSimulation(state: AnalyticsState): void {
   if (!state.running) return;
   for (const worker of state.workers) worker.postMessage({ type: "cancel" });
@@ -379,15 +306,9 @@ function updateProgress(state: AnalyticsState): void {
   if (label) label.textContent = `${completed} / ${total}`;
 }
 
-/**
- * A late message must not paint this page over the lobby or the board, so a
- * render only happens while the page is the one on screen.
- */
 function renderIfOpen(ctx: AnalyticsContext): void {
   if (document.querySelector(".matchup-shell")) ctx.rerender();
 }
-
-/* --- The page -------------------------------------------------------------- */
 
 export function render(state: AnalyticsState, ctx: AnalyticsContext): string {
   const self = ctx.setupDecks.p1;
@@ -422,7 +343,6 @@ export function render(state: AnalyticsState, ctx: AnalyticsContext): string {
   </main>`;
 }
 
-/** A deck as the lobby picked it: read here, changed only back there. */
 function renderMatchupSide(deck: string, ctx: AnalyticsContext): string {
   return `<div class="deck-column matchup-side">
     ${renderDeckLeaderPreview(ctx.savedDecks, deck)}
@@ -448,11 +368,6 @@ function renderRunControl(state: AnalyticsState, download: string): string {
   </div>`;
 }
 
-/**
- * The finished run's sample download: each deck's first win going first and
- * first win going second, as traces. A slot no game filled is named in the
- * tooltip and counted on the button, so a short download says why it is short.
- */
 function sampleControl(
   samples: readonly SampleGame[],
   self: string,
@@ -498,8 +413,6 @@ function renderMatchupVerdict(
   </div>`;
 }
 
-/** The split the combined rate hides: the same pairing is two matchups if the
-    first turn is worth enough. */
 function renderTurnOrder(head: HeadToHead, ctx: AnalyticsContext): string {
   const who = head.mirror
     ? "the deck on the play"
@@ -511,8 +424,6 @@ function renderTurnOrder(head: HeadToHead, ctx: AnalyticsContext): string {
 }
 
 function renderImpactColumns(head: HeadToHead, ctx: AnalyticsContext): string {
-  // In a mirror both columns are the same deck, so the seat is the only thing
-  // that tells them apart and it has to be what names them.
   return `<div class="impact-columns">
     ${renderCardImpact(head.selfDeck, head.cards.self, head.mirror ? "on the play" : "", ctx)}
     ${renderCardImpact(head.opponentDeck, head.cards.opponent, head.mirror ? "on the draw" : "", ctx)}
@@ -565,7 +476,6 @@ function renderCardImpact(
   </section>`;
 }
 
-/** A row headed by the games the card was used in, of the games decided. */
 function usedRow(card: CardImpact): string {
   const games = card.gamesUsed + card.gamesUnused;
   return renderCardRow(
@@ -575,16 +485,6 @@ function usedRow(card: CardImpact): string {
   );
 }
 
-/**
- * One card: how many games it was used in out of the games that count -- all
- * of them in the most-used list, the ones it was in hand for in the stuck
- * list -- and how those uses split between plays and Counters, each with the
- * share of those games the deck won. A card kept only as a Counter fills a
- * different slot from one being cast, and one that wins as a Counter and
- * loses when cast is worth more in hand. A game can hold both uses, so the
- * overlap is named: without it the two counts read as if they should sum to
- * the headline.
- */
 function renderCardRow(
   card: CardImpact,
   headline: string,

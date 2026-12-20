@@ -1,7 +1,3 @@
-/**
- * One decision for the sim: import the snapshot, ask the learned model, and
- * translate its pick back into a move the table adapter can perform.
- */
 import {
   applyAction,
   currentPower,
@@ -37,11 +33,6 @@ import type { SimMove, SimStep, TableSnapshot } from "./snapshot.js";
 
 type EffectStep = Extract<SimStep, { kind: "effect" }>;
 
-/**
- * The model's last table move, kept so the effect it starts can be replayed
- * in the engine: the sim shows the effect's prompt, and the engine -- given
- * the same move from the same position -- reaches its own version of it.
- */
 interface Replay {
   state: GameState;
   action: LegalAction;
@@ -51,7 +42,6 @@ interface Replay {
   deck: { leader: string; cards: Record<string, number> };
 }
 
-/** An effect the engine is part-way through, for its next choice. */
 interface InEffect {
   state: GameState;
   simIds: Map<string, string>;
@@ -67,11 +57,8 @@ interface LoadedSeatModel {
 
 export interface Decision {
   move: SimMove;
-  /** The engine's summary of the action the model picked, for the sim's log. */
   summary: string;
-  /** The model's estimate for its own seat, in [-1, 1]. */
   value?: number;
-  /** Every action the engine offered, so a wrong pick can be read back. */
   offered: string[];
 }
 
@@ -88,15 +75,11 @@ export class DeciderCore {
   readonly #models = new Map<string, LoadedSeatModel>();
   #replay: Replay | undefined;
   #inEffect: InEffect | undefined;
-  /** Target chosen inside an action whose follow-up prompt the table asks separately. */
   #rememberedTarget: string | undefined;
-  /** Cost card(s) just paid in a split `pendingActivationCost` → `pendingEffect` pair. */
   #lastPaidCost:
     { turn: number; source: string; cards: readonly string[] } | undefined;
-  /** Moves the sim has refused at the decision it is on, by summary. */
   readonly #refused = new Set<string>();
 
-  /** Packs already in hand, as `resolveModel` or a browser loader returns them. */
   constructor(model: ModelLocation) {
     this.#pack = model.pack;
     this.#adapters = model.adapters;
@@ -107,12 +90,10 @@ export class DeciderCore {
     return this.#pack.source;
   }
 
-  /** The `model-*` release the pack came from, or `"local"`. */
   get release(): string {
     return this.#release;
   }
 
-  /** The model's pick among an observation's legal actions, for `deck`'s pilot. */
   async choose(
     observation: GameObservation,
     deck: { leader: string; cards: Record<string, number> },
@@ -196,8 +177,6 @@ export class DeciderCore {
       return true;
     });
 
-    // Never pass the block step onto guaranteed 0-Life defeat when a Blocker is
-    // legal and the hand's total reachable Counter power cannot stop the hit.
     if (
       snapshot.step.kind === "block" &&
       snapshot.players[snapshot.seat].life === 0 &&
@@ -223,7 +202,6 @@ export class DeciderCore {
         }
         if ((def.counter ?? 0) > 0) maxHandCounter += def.counter!;
         if (def.rules.hasCounterEvent && activeDon >= (def.cost ?? 0)) {
-          // Counter Events can buff, rest attackers, or bounce threats.
           uncertainCounterEvent = true;
           break;
         }
@@ -501,7 +479,7 @@ export class DeciderCore {
         return picked;
       }
     } catch {
-      // Fall through to value-head selection over the remaining pool.
+      // Fall through to value-head selection.
     }
     const pool =
       candidates ??
@@ -521,13 +499,6 @@ export class DeciderCore {
     );
   }
 
-  /**
-   * A choice inside an effect. Replays the move or attack that started it in
-   * the engine first so the policy head scores the exact mechanic options; when
-   * the table asks a prompt the engine did not reach directly, evaluates the
-   * resulting table positions with the model's PPO value head before falling
-   * back to a heuristic guess.
-   */
   async #decideEffect(
     snapshot: TableSnapshot,
     step: EffectStep,
@@ -572,10 +543,7 @@ export class DeciderCore {
         offered: [],
       };
     }
-    // A defensive battle-power buff whose cost has already been paid (Counter
-    // Event or `[On Your Opponent's Attack]` `+N` power) lasts only for the
-    // current battle; target the defending card directly without re-asking an
-    // already-paid optional cost in `#reconstructOpponentAttackReaction`.
+    // Target the defending card directly for already-paid battle buffs; reconstructOpponentAttackReaction would re-ask the optional cost.
     if (
       (step.prompt === "target" || step.prompt === undefined) &&
       step.battle &&
@@ -622,9 +590,6 @@ export class DeciderCore {
           pendingChoiceKind === "order-reactions" &&
           step.prompt !== "order"
         ) {
-          // The engine is asking which simultaneous trigger to resolve first,
-          // while the sim already picked one and is asking for its target.
-          // Discard the mismatched replay so value evaluation answers the sim.
           this.#inEffect = undefined;
           context = undefined;
           break;
@@ -648,10 +613,7 @@ export class DeciderCore {
           }
           break;
         }
-        // When the engine already auto-paid a card or Event's `DON!! -N` cost
-        // on play/activation and is waiting at the downstream target, search,
-        // or DON!!-pool prompt, acknowledge OPlayTCG's separate cost frame
-        // while keeping `#inEffect` intact for the next step.
+        // Keep inEffect intact across OPlayTCG's empty cost frame when the engine already auto-paid DON!! -N and moved to the next prompt.
         if (
           step.prompt === "cost" &&
           step.candidates.length === 0 &&
@@ -713,8 +675,6 @@ export class DeciderCore {
           return !snapZone || !engZone || snapZone === engZone;
         };
 
-        // Restrict card options to candidates the table actually offers when
-        // the two overlap, so the model never picks a target the table vetoed.
         const cardOptions = allOffered.filter(
           (a) => a.type === "resolve-effect" && a.option.kind === "card",
         );
@@ -737,10 +697,6 @@ export class DeciderCore {
           matchingCards.length === 0 &&
           (step.candidates.length > 0 || step.prompt === "search")
         ) {
-          // The engine's pending effect is offering cards in a different zone
-          // or pool than the sim's prompt (e.g. a multi-play hand prompt vs a
-          // board-replacement prompt, or a whiffed search whose sim pool is
-          // empty); discard stale replay and evaluate live.
           this.#inEffect = undefined;
           context = undefined;
           break;
@@ -775,11 +731,7 @@ export class DeciderCore {
               })
             : allOffered;
 
-        // When the table is already asking for a reaction target whose opt-in
-        // or cost was committed in a prior frame, do not let a replayed
-        // engine's internal confirm/skip gate decline the paid effect. Own-turn
-        // optional sequential clauses (e.g. OP13-120's second group) keep both
-        // `"apply"` and `"skip"` offered to the policy head.
+        // Do not offer skip on a reaction or paid-cost target whose opt-in already committed, while keeping unpaid own-turn clauses optional.
         const hasApplyConfirm =
           (snapshot.turnPlayer !== snapshot.seat ||
             Boolean(this.#lastPaidCost)) &&
@@ -956,10 +908,6 @@ export class DeciderCore {
               advance();
               return finish({ kind: "choose", cards: [], position });
             }
-            // Some cards split a single sim target prompt into an internal
-            // engine branch choice (e.g. OP17-046 Gloriosa's self vs opponent
-            // board branch). Step through the branch when the sim did not ask
-            // for a modal choice so we reach the actual target selection.
             if (step.prompt !== "mode" && step.candidates.length > 0) {
               context = { ...context, state: next };
               continue;
@@ -1152,11 +1100,6 @@ export class DeciderCore {
     return true;
   }
 
-  /**
-   * Replays an incoming opponent attack so `[On Your Opponent's Attack]`
-   * abilities (`OP17-048`, `OP17-049`, `OP17-055`, `OP17-056`, `OP17-058`, ...)
-   * open in the engine with their real battle context and hand-trash costs.
-   */
   #reconstructOpponentAttackReaction(
     snapshot: TableSnapshot,
     step: EffectStep,
@@ -1176,7 +1119,6 @@ export class DeciderCore {
       const sourceId = engineOf.get(step.source);
       if (!attackerId || !targetId || !sourceId) return undefined;
 
-      // Un-rest the declared attacker so `getLegalActions` offers the declaration.
       if (attackerId === `${attackerPlayer}-leader`) {
         state.players[attackerPlayer].leaderRested = false;
       } else {
@@ -1206,10 +1148,7 @@ export class DeciderCore {
         }
       }
 
-      // Mark other defender sources as already offered (and ensure `sourceId`
-      // itself is unspent even if the table already emitted `EFFECT_ACTIVATED`
-      // before asking for its target) so the engine opens the exact reaction
-      // card OPlayTCG is asking about without an `order-reactions` collision.
+      // Clear sourceId from oncePerTurn and mark other defender sources spent so replay opens sourceId directly without order-reactions collision.
       state.oncePerTurn = state.oncePerTurn.filter(
         (key) =>
           key !==
@@ -1253,14 +1192,7 @@ export class DeciderCore {
         }
       }
 
-      // The battle-scoped power already on the defender (a `[On Your
-      // Opponent's Attack]` pump the table has applied since the attack was
-      // declared) is not on the snapshot's cards: `tableSnapshot` reports it
-      // only as `step.battle.counterPower`, after subtracting it from the
-      // leader's field power. `importPosition` builds the defender at its
-      // printed 5000, so replaying the attack would tell the model the battle
-      // is still a hit and it will pay another pump into one the table has
-      // already stopped. Re-apply the counter power the frame reports.
+      // Re-apply step.battle.counterPower to the defender: tableSnapshot strips it from field power, so importPosition otherwise sees base power.
       const counterPower = battle.counterPower ?? 0;
       if (counterPower > 0) {
         const counterMod = {
@@ -1319,7 +1251,6 @@ export class DeciderCore {
         revision: state.revision,
       }).state;
 
-      // Advance past any attacker-side `[When Attacking]` prompts first.
       for (
         let guard = 0;
         guard < 6 && current.activePlayer !== defenderPlayer;
@@ -1340,9 +1271,6 @@ export class DeciderCore {
         }).state;
       }
 
-      // If OPlayTCG already collected the activation cost in the prior frame,
-      // replay the opt-in and exact paid cost card(s) so the engine lands on
-      // the target-selection prompt with the policy head.
       if (paidCostIds.length > 0 && current.activePlayer === defenderPlayer) {
         const remainingCost = [...paidCostIds];
         for (let guard = 0; guard < 6; guard++) {
@@ -1398,13 +1326,6 @@ export class DeciderCore {
     }
   }
 
-  /**
-   * Replays a Character's `[On Play]` when its prompt was not reached from
-   * `#replay` -- either an opponent's `[On Play]` asking our seat for a choice
-   * (`OP17-049` Charlotte Linlin) or a Character just put onto our board by
-   * another effect (`OP15-061` Ohm via `pendingHandPlay`) -- so the policy
-   * head answers the engine's real `resolve-effect`.
-   */
   #reconstructCardEffect(
     snapshot: TableSnapshot,
     step: EffectStep,
@@ -1511,10 +1432,6 @@ export class DeciderCore {
     }
   }
 
-  /**
-   * Evaluates candidate post-choice positions with `CompactModel`'s PPO value
-   * head when the prompt cannot be reached by replaying our own prior action.
-   */
   async #decideByValue(
     snapshot: TableSnapshot,
     step: EffectStep,
@@ -2084,9 +2001,6 @@ export class DeciderCore {
       step.verbs &&
       step.verbs.length > 0
     ) {
-      // A defensive battle-power buff (Counter Event or `[On Your Opponent's
-      // Attack]` `+N` power) lasts only for the current battle, so buffing an
-      // unattacked Character or declining after paying the cost wastes it.
       if (
         step.battle &&
         snapshot.turnPlayer !== snapshot.seat &&
@@ -2159,11 +2073,6 @@ export class DeciderCore {
           if (eid) this.#applyVerbsToTarget(next, seat, eid, step.verbs);
           states.push(next);
         }
-        // Never decline the first target of a strictly hostile effect (e.g. an
-        // already-paid `-3000` power debuff) when an opponent target exists, or
-        // a rested-DON!! attachment (`OP13-120`, `ST21-001`) when rested DON!!
-        // are available in the cost area -- matching the engine's unconditional
-        // `attach-don` transition.
         const mustHitEnemy =
           isHostile && oppPool.length > 0 && chosen.length === 0;
         const mustAttachRestedDon =
@@ -2543,11 +2452,6 @@ export class DeciderCore {
     return scores.map((score) => score.value);
   }
 
-  /**
-   * An effect choice without the engine or value head: the strongest of the
-   * opponent's Characters for an effect aimed at them, the first revealed card
-   * for a search, and otherwise the first card the sim offers.
-   */
   #guess(snapshot: TableSnapshot, step: EffectStep, why: string): Decision {
     const opponent = other(snapshot.seat);
     const theirs = snapshot.players[opponent].characters
@@ -2617,11 +2521,6 @@ export class DeciderCore {
   }
 }
 
-/**
- * The engine's action in the sim's terms. Anything inside a pending effect
- * defers: the plugin performs table actions, and an effect's choices are
- * prompts the sim draws its own way.
- */
 export function simMove(
   action: LegalAction,
   simIds: ReadonlyMap<string, string>,

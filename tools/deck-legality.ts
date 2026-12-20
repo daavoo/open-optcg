@@ -1,19 +1,3 @@
-/**
- * Which constructed format each shipped deck is built for, and whether its
- * identities hold up in it.
- *
- * `--check` fails on a deck that declares Standard and names a printing that
- * has rotated out; without it, every deck is dumped with its format and the
- * block icons its identities carry. The rule is the same one
- * `pnpm decks:provenance:check` enforces -- both read
- * `blockIconLegality` over the same rows -- so this adds no second opinion,
- * only a report grouped by deck rather than by row.
- *
- * Legality is per printing: a card is Standard-legal when any one of its
- * printings sits in a block at or above the floor, or carries the `X` icon
- * that never rotates. The floor is dated and per region; see
- * `packages/cards/src/block-icons.ts`.
- */
 import {
   STANDARD_FLOORS,
   DEFAULT_FORMAT_REGION,

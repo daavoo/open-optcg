@@ -1,12 +1,5 @@
 import type { DeckManifest } from "./index.js";
 
-/**
- * Red Edward.Newgate official feature deck (Bandai deck_113.php, 2026-08-28).
- * Leader turns any card in hand into +4000 defensive power once per turn;
- * OP17-008 Jozu and OP17-005 Edward.Newgate raise the Leader's base power to
- * 8000, and OP17-007 Kouzuki Oden + OP16-118 Portgas.D.Ace build board and
- * refill the hand.
- */
 export const op17NewgateManifest: DeckManifest = {
   id: "(Red) Edward.Newgate - Official Feature Deck",
   featuredOn: { page: 113, posted: "2026-08-28" },

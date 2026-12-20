@@ -1,16 +1,5 @@
 import type { DeckStrategyDossier } from "./types.js";
 
-/**
- * ST-22 is a precon, so there is no tournament write-up to cite: the sources
- * below are the product itself and the two published lists of its contents,
- * and every line here is read off the seventeen cards.
- *
- * The thing this dossier exists to say is that the deck's random-looking
- * clauses are not random. Five cards pay out when the top card of the deck is
- * {Whitebeard Pirates}, every main-deck card in the fifty is, and the Leader
- * can put a card of your choice on top -- so a reveal is a near-certainty the
- * pilot sets up, not a coin to hope on.
- */
 export const st22Dossier: DeckStrategyDossier = {
   version: 1,
   deckId: "(Blue) Ace & Newgate - Starter Deck 22",

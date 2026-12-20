@@ -1,8 +1,3 @@
-/* ============================================================================
-   DIALOGS
-   The modal layer the menu screens raise: backdrop, paper, fields, actions,
-   and the controller choice printed inside one.
-   ========================================================================= */
 .app-dialog-backdrop {
   position: fixed;
   z-index: 120;
@@ -61,8 +56,6 @@
   align-items: center;
   gap: 0.6rem;
 }
-/* `.secondary` is drawn for the dark screens, parchment on near-clear; on the
-   dialog's paper it would vanish, so it takes the paper's ink and border. */
 .app-dialog .secondary:not(.action-button) {
   border-color: var(--editor-border);
   background: var(--editor-field);

@@ -1,10 +1,3 @@
-/**
- * OP08 program fragments more than one of its cards prints.
- *
- * Comments paraphrase what each fragment has to do rather than quoting the
- * card -- printed text is a runtime asset, not repo content
- * (`pnpm card:text OP08-0xx` prints it from the local cache).
- */
 import { donMinus } from "./shared.js";
 import {
   type CardSelector,
@@ -13,18 +6,6 @@ import {
   type MechanicProgram,
 } from "../mechanics.js";
 
-/**
- * "Up to N of your opponent's rested Characters with a cost of C or less will
- * not become active in your opponent's next Refresh Phase."
- *
- * The Green Minks package prints it on five cards and OP08-036's Event prints
- * the "all of" reading; they differ only in the ceiling and the count. The
- * target must *already* be rested -- `rested: true`, not the `canRest` a
- * "rest up to 1" clause filters on -- because the clause rests nothing itself:
- * it holds down a body the deck's own attacks already turned over.
- * `cannot-refresh` at `expiresAfterTurns: 1` is how the pool writes "will not
- * become active in your opponent's next Refresh Phase".
- */
 export const restLock = (
   maxCost: number,
   bind: string,
@@ -49,33 +30,18 @@ export const restLock = (
   },
 });
 
-/** "Add up to 1 DON!! card from your DON!! deck and rest it." */
 export {
   addDonActive as rampActive,
   addDonRested as rampRested,
 } from "./shared.js";
 
-/**
- * "If your Leader's type includes 'Whitebeard Pirates'" -- the Blue package's
- * gate, printed as a substring rather than as an exact type so that
- * {Former Whitebeard Pirates} satisfies it too.
- */
 export const whitebeardLeader: MechanicCondition = {
   kind: "leader-type-including",
   player: "self",
   text: "Whitebeard Pirates",
 };
 
-/**
- * "You may reveal 2 cards with a type including 'Whitebeard Pirates' from your
- * hand: <effect>."
- *
- * The cards are revealed, not spent, so this is a `choose` that shows them and
- * leaves them in hand. The payoff is nested *inside* the choose for the reason
- * `payFromHand` gives: a `choose` whose zone cannot fill its `min` is skipped
- * and the queue continues, so sequencing the two would hand the payoff to a
- * player who cannot pay.
- */
+// Payoff must stay nested inside choose: if min cannot be filled, choose skips silently, so sequence would grant it unpaid.
 export const revealTwoWhitebeard = (
   bind: string,
   effect: MechanicEffect,
@@ -98,10 +64,8 @@ export const revealTwoWhitebeard = (
   },
 });
 
-/** "K.O. up to 1 of your opponent's Characters with a cost of C or less." */
 export { koCostAtMost } from "./shared.js";
 
-/** "Give up to 1 of your opponent's Characters −N cost during this turn." */
 export const costDebuff = (amount: number, bind: string): MechanicEffect => ({
   kind: "choose",
   selector: { player: "opponent", zone: "board", category: "character" },
@@ -116,7 +80,6 @@ export const costDebuff = (amount: number, bind: string): MechanicEffect => ({
   },
 });
 
-/** "Give up to 1 of your opponent's Characters −N power during this turn." */
 export const powerDebuff = (amount: number, bind: string): MechanicEffect => ({
   kind: "choose",
   selector: { player: "opponent", zone: "board", category: "character" },
@@ -131,11 +94,6 @@ export const powerDebuff = (amount: number, bind: string): MechanicEffect => ({
   },
 });
 
-/**
- * "Play up to 1 <selector> from your hand" -- the Big Mom package's recursion
- * out of hand, printed on the two officers that trade themselves for a bigger
- * body.
- */
 export const playFromHand = (
   selector: Omit<CardSelector, "player" | "zone">,
   bind: string,
@@ -148,12 +106,6 @@ export const playFromHand = (
   effect: { kind: "play", binding: bind },
 });
 
-/**
- * "Add up to 1 card from the top of your deck to the top of your Life cards."
- *
- * "Up to", so the whole thing is declinable -- which matters on a full Life
- * total, where the card is better left on the deck.
- */
 export const deckTopToLife = (bind: string): MechanicEffect => ({
   kind: "optional",
   effect: {
@@ -169,15 +121,6 @@ export const deckTopToLife = (bind: string): MechanicEffect => ({
   },
 });
 
-/**
- * OP08-007 Tony Tony.Chopper's dig, printed on `[On Play]` and
- * `[When Attacking]` alike: one program, registered from both tables.
- *
- * `[Your Turn]` is not free even on the `[On Play]` half -- a Character can
- * reach the board on the other player's turn through a Counter or a Trigger,
- * and this clause does nothing there. The body it finds arrives rested, and
- * the power ceiling is printed power because the card is still in the deck.
- */
 export const chopperDig: MechanicProgram = {
   effect: {
     kind: "if",
@@ -221,13 +164,6 @@ export const chopperDig: MechanicProgram = {
   },
 };
 
-/**
- * "Up to 1 of your opponent's Characters with a cost of 6 or less other than
- * [Monkey.D.Luffy] cannot attack until the end of your opponent's next turn."
- *
- * OP08-112 S-Snake prints it on its `[On Play]`; its `[Trigger]` re-runs the
- * same clause, so both tables register this one program.
- */
 export const snakeAttackLock: MechanicProgram = {
   effect: {
     kind: "choose",
@@ -250,6 +186,5 @@ export const snakeAttackLock: MechanicProgram = {
   },
 };
 
-/** `DON!! −1: <effect>`, the Purple package's price on eleven clauses. */
 export const donMinusOne = (effect: MechanicEffect): MechanicEffect =>
   donMinus(1, effect);

@@ -1,17 +1,3 @@
-/**
- * A `TableSnapshot` as an engine position the model can be asked about.
- *
- * The position is rebuilt from scratch at every decision rather than kept in
- * step with the sim: the sim owns the game -- its shuffles, its draws, its
- * rulings -- and the engine is only ever asked "what would you do here". That
- * costs the engine whatever the snapshot cannot say (a once-per-turn already
- * spent, a "this turn" grant the sim tracks somewhere the plugin does not
- * read), and in exchange the two can never drift apart.
- *
- * Built the way `test/support/scenario.ts` builds a test position: a seeded
- * game played through its own actions to the right turn and seat, so DON!!
- * phases and refreshes are real, then each zone replaced by the snapshot's.
- */
 import {
   applyAction,
   assertGameStateInvariants,
@@ -44,9 +30,7 @@ const SEATS = ["p1", "p2"] as const;
 
 export interface ImportedPosition {
   state: GameState;
-  /** Engine instance id to the sim's id, for every card a move can name. */
   simIds: Map<string, string>;
-  /** The model seat's deck, as the scorer reads its unseen cards. */
   ownDeck: Record<string, number>;
 }
 
@@ -109,10 +93,6 @@ export function countCards(cards: readonly string[]): Record<string, number> {
   return counts;
 }
 
-/**
- * Plays the seeded game to `turn` with `turnPlayer` to act, through the
- * engine's own `pass`, so the DON!! and draws on the way are the engine's.
- */
 function advanceTo(
   state: GameState,
   turn: number,
@@ -133,12 +113,6 @@ function advanceTo(
   return state;
 }
 
-/**
- * Hands out the cards a zone needs from what is left of a deck list: named
- * cards by number, hidden ones from whatever remains. A card the sim names
- * that the list has run out of is still placed -- the sim is the authority
- * on what is on its table -- so a list that disagrees cannot block a decision.
- */
 class CardPool {
   readonly #remaining: string[];
   #next = 1;
@@ -174,11 +148,6 @@ class CardPool {
   }
 }
 
-/**
- * The engine's number for a sim card id. The sim names a card by its printed
- * number, with a suffix for an alternate printing; the rules are the base
- * card's either way.
- */
 export function engineCardNumber(simCardNumber: string): string {
   const number = simCardNumber.trim().toUpperCase().split("_")[0]!;
   if (!cards.get(number)) {
@@ -187,7 +156,6 @@ export function engineCardNumber(simCardNumber: string): string {
   return number;
 }
 
-/** The sim card numbers in `simCardNumbers` the engine lacks, once each. */
 export function unknownCards(simCardNumbers: readonly string[]): string[] {
   return [
     ...new Set(
@@ -198,7 +166,6 @@ export function unknownCards(simCardNumbers: readonly string[]): string[] {
   ];
 }
 
-/** Every sim card on a side, named or in its deck list. */
 function cardNumbersOn(side: SimSide): string[] {
   return [
     side.leader.cardNumber,
@@ -214,11 +181,6 @@ function cardNumbersOn(side: SimSide): string[] {
   ];
 }
 
-/**
- * Refuses a table with a card the engine lacks, naming all of them and whose
- * they are: one missing card stops every decision of the game, so the person
- * needs the whole list to pick a deck the model can play.
- */
 function assertKnownCards(snapshot: TableSnapshot): void {
   const missing = (side: SimSide): string[] =>
     unknownCards(cardNumbersOn(side));
@@ -238,7 +200,6 @@ function assertKnownCards(snapshot: TableSnapshot): void {
   );
 }
 
-/** The snapshot with every card number the engine's own. */
 export function normalized(snapshot: TableSnapshot): TableSnapshot {
   assertKnownCards(snapshot);
   const card = <T extends { cardNumber: string }>(entry: T): T => ({
@@ -296,7 +257,6 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
     leader: snapshot.players[player].leader.cardNumber,
     cards: lists[player],
   });
-  // Turn 1 is the first player's, so the seat to act on an odd turn went first.
   const startingPlayer =
     snapshot.first ??
     (snapshot.turn % 2 === 1
@@ -382,10 +342,6 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
     step.kind === "effect" ||
     step.kind === "trigger"
   ) {
-    // An effect step is answered from the engine's own replay of the move
-    // that started it or from value evaluation (`decide.ts`); when an effect
-    // resolves mid-battle on the opponent's turn, preserve `activeAttack` so
-    // value evaluation sees which attacker and target are fighting.
     if (
       step.kind === "effect" &&
       step.battle &&
@@ -404,11 +360,7 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
     setBattle(step);
   }
 
-  // Turn history, activations and cost run before power, and power runs after
-  // `turnPlayerId` and `activeAttack` are live (defender seat first): static
-  // layers that read turn flags, effective cost, or the active battle /
-  // opposing Leader (such as OP16-036 and OP16-055) then contribute before
-  // `carryPower` reconciles any remaining delta.
+  // Run history/activations/cost for both seats after turnPlayerId/activeAttack are set and before carryPower so static power layers see them.
   for (const player of SEATS) {
     carryTurnHistory(state, player, snapshot.players[player]);
     carryActivations(state, player, snapshot.players[player], simIds);
@@ -427,8 +379,6 @@ export function importPosition(simSnapshot: TableSnapshot): ImportedPosition {
       );
   }
 
-  // Partial DON!!: a Leader with a smaller DON!! deck, or a sim that counts
-  // DON!! the engine would not, still yields a position worth asking about.
   assertGameStateInvariants(state, { exactDonCount: false });
   return {
     state,
@@ -483,8 +433,6 @@ function placeSide(
       ...instance,
       rested: card.rested,
       attachedDon: takeDon(card.don),
-      // Played on an earlier turn unless the sim says otherwise: that is the
-      // only thing `playedTurn` decides, whether the card may attack yet.
       playedTurn: card.playedThisTurn ? state.turn : state.turn - 1,
       ...(card.powerModifiers?.length
         ? {
@@ -603,8 +551,7 @@ function placeSide(
   target.hand = Array.isArray(side.hand)
     ? side.hand.map(named)
     : pool.hidden(side.hand);
-  // Reserve any known face-up Life and top-of-deck cards before drawing hidden
-  // fillers from the pool, so card conservation holds across all zones.
+  // Reserve known face-up Life and deck-top cards from pool before drawing hidden fillers so card conservation holds.
   const faceUpByIndex = new Map<number, CardInstance>();
   for (const entry of side.faceUpLife ?? []) {
     if (entry.index >= 0 && entry.index < side.life) {
@@ -615,7 +562,6 @@ function placeSide(
     !side.deck && side.knownDeckTop && side.deckCount > 0
       ? named(side.knownDeckTop)
       : undefined;
-  // A recorded game's snapshot names the hidden piles too, top first.
   target.life = side.lifeCards
     ? side.lifeCards.map(named)
     : Array.from({ length: side.life }, (_, idx) => {
@@ -630,9 +576,7 @@ function placeSide(
   if (deckTop) {
     recordDeckTopKnowledge(state, viewerSeat, player);
   }
-  // The engine deals each player one DON!! at setup and counts it as the
-  // first of their first DON!! Phase, which a table does not show until that
-  // phase has happened (`differences` in `shadow.ts` reads it the same way).
+  // Engine pre-places 1 DON!! at setup (counted as first DON!! Phase) before the sim shows it; keep in sync with shadow.ts.
   const preplaced =
     mulligan || (state.turn === 1 && player !== state.turnPlayerId) ? 1 : 0;
   target.activeDon = takeDon(side.don.active + preplaced);
@@ -667,10 +611,6 @@ function carryTurnHistory(
   }
 }
 
-/**
- * Marks each [Activate: Main] the table says was used this turn as spent,
- * under the key the engine's own once-per-turn check reads.
- */
 function carryActivations(
   state: GameState,
   player: PlayerId,

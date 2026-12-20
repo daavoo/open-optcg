@@ -37,12 +37,7 @@ LENGTHS = (128, 192, 256, 320, 384, 448, 512, 640, 768, 1024, 1536)
 OPTIONS = (8, 16, 32, 64, 128)
 
 
-# The render version this code reads: `RENDER_VERSION` in
-# packages/agents/src/scorer/render.ts, which writes the text. A corpus must be
-# in it; a checkpoint may be in any of `SUPPORTED_RENDERS`, which the bridge
-# renders side by side (`env.VectorEnv`), so a model trained on an earlier
-# version can still play, teach and be measured against. Anything else is
-# refused.
+# Must match RENDER_VERSION in packages/agents/src/scorer/render.ts; SUPPORTED_RENDERS lists checkpoint versions the bridge reads.
 RENDER_VERSION = 4
 SUPPORTED_RENDERS = (4, 2)
 
@@ -118,16 +113,16 @@ class Corpus:
     (its actions).
     """
 
-    tokens: np.ndarray  # uint16
-    rows: np.ndarray  # uint16, card row for a CARD_SLOT token
-    seg_start: np.ndarray  # int64, one past the end as the last entry
-    first_seg: np.ndarray  # int64
-    options: np.ndarray  # int32
-    chosen: np.ndarray  # int32
-    outcome: np.ndarray  # float32: +1 the deciding seat won, -1 lost, 0 unfinished
-    game: np.ndarray  # int32
-    lengths: np.ndarray  # int32, packed sequence length incl. CLS/SEP
-    render: np.ndarray  # int32 scalar: the render version the text was written in (RENDER_VERSION)
+    tokens: np.ndarray
+    rows: np.ndarray
+    seg_start: np.ndarray
+    first_seg: np.ndarray
+    options: np.ndarray
+    chosen: np.ndarray
+    outcome: np.ndarray
+    game: np.ndarray
+    lengths: np.ndarray
+    render: np.ndarray
 
     def __len__(self) -> int:
         return len(self.chosen)
@@ -212,7 +207,6 @@ class Corpus:
                     {
                         **d,
                         "outcome": 0.0 if winner is None else (1.0 if winner == d["seat"] else -1.0),
-                        # Seeds are unique across corpora where game indices are not.
                         "game": zlib.crc32(game["seed"].encode()) & 0x7FFFFFFF,
                     }
                 )
@@ -226,7 +220,6 @@ class Corpus:
         paths = list(paths)
         parts = [np.load(p) for p in paths]
         for path, part in zip(paths, parts):
-            # Shards tokenised before render versions existed are version 1.
             check_render(int(part["render"]) if "render" in part else 1, str(path))
         render = np.array(RENDER_VERSION, dtype=np.int32)
         if len(parts) == 1:
@@ -347,7 +340,7 @@ def collate(
             cursor += n
         option_mask[row, :k_count] = True
         weight[row] = 1.0
-    # Padding rows get one live option and weight zero, so they add nothing.
+    # Keep one live option on padding rows (weight 0) so softmax/loss does not produce NaNs.
     option_mask[len(indices) :, 0] = True
     chosen = np.zeros((B,), dtype=np.int32)
     outcome = np.zeros((B,), dtype=np.float32)
@@ -356,7 +349,6 @@ def collate(
 
     seg_q = segment[:, :, None]
     seg_k = segment[:, None, :]
-    # A token sees its own segment; an action token also sees the state.
     allowed = (seg_q == seg_k) | ((seg_k == 0) & (seg_q > 0))
     batch = {
         "ids": mx.array(ids),

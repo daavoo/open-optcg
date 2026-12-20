@@ -104,8 +104,6 @@ def main() -> None:
         specs = []
         for deck in piloted:
             if opp_weights is not None:
-                # On a live ladder, mirrors occur at the deck's natural play share;
-                # multiple builds of one Leader split that Leader's ladder share.
                 others = list(against)
                 l_counts: dict[str, int] = {}
                 for d in others:
@@ -135,7 +133,6 @@ def main() -> None:
     finally:
         env.close()
 
-    # outcome[(deck, seed, seat)][arm] = 1 if the pilot of `deck` won
     outcome: dict[tuple, dict[str, int]] = {}
     for game in games:
         spec = game["spec"]

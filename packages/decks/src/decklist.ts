@@ -1,12 +1,6 @@
 import { cardRegistry } from "@one-piece-sim/cards";
 import type { EditableDeck } from "./legality.js";
 
-/**
- * A plain-text deck list -- one `4x OP01-016` line per card, the Leader among
- * them -- as every deck builder exports it. Blank lines and `#`/`//` comments
- * are skipped; anything after the card number on a line is ignored, so a list
- * that carries card names still reads.
- */
 export function parseDeckList(value: string): EditableDeck {
   const parsed: EditableDeck = { leader: "", cards: {}, format: "standard" };
   for (const [index, rawLine] of value.split(/\r?\n/).entries()) {

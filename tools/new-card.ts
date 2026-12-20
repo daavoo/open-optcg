@@ -1,16 +1,3 @@
-/**
- * `pnpm new:card OP17-042` -- scaffold the files a card needs.
- *
- * Adding a card means an entry in the right per-set mechanics module and a
- * scenario test, both following conventions that are otherwise only discoverable
- * by reading a neighbouring 2,000-line module. This writes both, keyed off the
- * card's printed text: one stub per printed clause that has no program yet.
- *
- * The stub deliberately does not compile. It references `SCAFFOLD`, which does
- * not exist, so `pnpm verify` fails until the program is actually written --
- * a half-filled scaffold cannot be committed by accident, and the failure names
- * the file and line to finish.
- */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import {
   printedText,
@@ -19,17 +6,11 @@ import {
 } from "@one-piece-sim/cards";
 import { loadPrintedTextCache } from "@one-piece-sim/cards/node";
 
-// The scaffold quotes the card's printed text, and the words are a runtime
-// asset rather than data in the repo -- so they have to be read off the
-// gitignored cache the audit writes, exactly as `pnpm card:text` and the test
-// suite's setup do. Without this the tool reported every card as having "no
-// printed text in this checkout" even with the cache sitting on disk.
 loadPrintedTextCache();
 
 const CARDS_DIR = "packages/cards/src";
 const MECHANICS_DIR = "packages/engine-core/src/mechanics";
 
-/** Printed marker -> the `SetMechanics` key that dispatches it. */
 const CLAUSES = [
   { marker: "[On Play]", key: "onPlay" },
   { marker: "[On K.O.]", key: "onKo" },
@@ -42,7 +23,6 @@ const CLAUSES = [
   { marker: "[Main]", key: "eventMain" },
 ] as const;
 
-/** Which mechanics module a card's set module maps to. */
 const MODULE_FOR_CARDS_FILE: Record<string, string> = {
   "op12-rosinante": "op12-rosinante",
   "op16-enel": "op16-enel",
@@ -55,23 +35,11 @@ const MODULE_FOR_CARDS_FILE: Record<string, string> = {
   "generated-community": "format",
 };
 
-/**
- * Card-number prefixes whose set has a mechanics module of its own, consulted
- * ahead of {@link MODULE_FOR_CARDS_FILE}.
- *
- * Every community identity now lands in `generated-community.ts`, which maps to
- * `format` -- right for a one-off single, wrong for a set that ships as a deck
- * and has its own module. ST-26 is the first: five exclusives in
- * `mechanics/st26.ts`. ST-27 followed with `mechanics/st27.ts`, which also
- * carries the PRB-02 and EB-01 singles its recommended list plays -- those keep
- * their own prefixes and so are not reachable from this table.
- */
 const MODULE_FOR_PREFIX: Record<string, string> = {
   ST26: "st26",
   ST27: "st27",
 };
 
-/** OP17 is split by timing window; see `mechanics/README.md`. */
 const OP17_MODULE: Record<string, string> = {
   onPlay: "op17-on-play",
   eventMain: "op17-main",
@@ -120,7 +88,6 @@ function moduleFor(
   return module;
 }
 
-/** The text of one clause's entry array, or undefined when the clause is absent. */
 function clauseBlock(source: string, key: string): string | undefined {
   const start = source.indexOf(`  ${key}: [\n`);
   if (start === -1) return undefined;
@@ -128,7 +95,6 @@ function clauseBlock(source: string, key: string): string | undefined {
   return source.slice(start, end === -1 ? undefined : end);
 }
 
-/** Inserts an entry as the first element of `key`'s array, adding the array if absent. */
 function insertEntry(path: string, key: string, entry: string): void {
   const source = readFileSync(path, "utf8");
   const marker = `  ${key}: [\n`;
@@ -189,8 +155,6 @@ function main(): void {
   for (const key of wanted) {
     const module = moduleFor(cardsFile, key, cardNumber);
     const path = `${MECHANICS_DIR}/${module}.ts`;
-    // Per clause, not per file: a card with two clauses in the same module
-    // needs an entry in each of them.
     const existing = clauseBlock(readFileSync(path, "utf8"), key);
     if (existing?.includes(`"${cardNumber}"`)) {
       console.log(

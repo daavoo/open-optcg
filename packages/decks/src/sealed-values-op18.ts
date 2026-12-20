@@ -1,5 +1,3 @@
-// Written by tools/write-sealed-values.ts from the op18d model's card-value
-// fit over 120000 self-play games. Do not edit by hand; refit and rewrite.
 export const OP18_CARD_VALUES: Readonly<Record<string, number>> = {
   "OP18-002": -0.3,
   "OP18-003": 0.0,

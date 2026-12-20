@@ -1,17 +1,3 @@
-/**
- * (Red/Blue) Nefeltari Vivi's policy, behind the EB03-001 Leader.
- *
- * The Leader's [Activate: Main] rests it to give an opposing Character −2000,
- * then [Rush] to one of your Characters without a [When Attacking] clause --
- * which is every Character in this fifty. [Rush] only buys anything on a body
- * that could not otherwise attack, one played this turn, so the activation is
- * worth the Leader's own attack exactly when a fresh body is on the board: the
- * deck's removal and bounce bodies (OP06-007 Shanks, OP09-009 Benn.Beckman,
- * EB03-027 Marguerite, EB03-025 Hina, EB03-026 Boa Hancock) and EB03-006 Nami,
- * whose −5000 on the Leader to draw costs nothing on a turn the Leader rests
- * instead of attacking. Its other half trashes a card from hand to keep a
- * base-cost-4-or-more Character from a K.O., once a turn.
- */
 import type { GameObservation } from "@one-piece-sim/protocol";
 import {
   isOwnChoice,
@@ -31,29 +17,14 @@ const DIGGER_VIVI = "OP13-012";
 
 type BoardCard = GameObservation["self"]["board"][number];
 
-/**
- * A body the Leader's [Rush] turns into an attack this turn: played this turn,
- * and held back by nothing else.
- */
 function wantsRush(card: BoardCard): boolean {
   return card.summoningSick === true;
 }
 
-/**
- * `turn <= 2` is each player's first turn, on which no one may attack, so
- * [Rush] and the −2000 buy nothing there.
- */
 const ATTACKS_OPEN = (turn: number) => turn > 2;
 
-/**
- * The opening: a 1-cost for the first turns -- OP13-012 Vivi digs four cards
- * for a 5-cost {Alabasta} or {Straw Hat Crew} body, OP13-007 shrinks a blocker
- * -- or the 4-cost OP10-011 Chopper, and a body of cost 5 or more for the turn
- * the Leader first hands out [Rush].
- */
 const EARLY_PLAYS = new Set([DIGGER_VIVI, "OP13-007", "OP10-011"]);
 
-/** The fifty's Characters of cost 5 or more. */
 const BIG_BODIES = new Set([
   NAMI,
   BLOCKER_VIVI,
@@ -83,18 +54,6 @@ export function createEb03ViviMulliganModule(): PolicyModule {
   });
 }
 
-/**
- * The Leader's activation, and where its two halves go.
- *
- * The ladder rested the Leader at the first chance, so on a turn with nothing
- * fresh on the board it traded a 5000 Leader attack for a −2000 that no attack
- * used, and then put DON!! on a Leader that could no longer swing. Gated here
- * on a body that [Rush] turns into an attack. When it fires, the [Rush] goes to
- * the largest fresh body, and the −2000 to the opposing Character it brings
- * inside an attacker's reach: a rested one -- the only kind an attack can
- * target -- that the biggest attacker can then beat, else a [Blocker], which
- * then stops less.
- */
 export function createEb03ViviLeaderModule(): PolicyModule {
   return heuristics("eb03-vivi-leader", [
     never(
@@ -159,14 +118,6 @@ export function createEb03ViviLeaderModule(): PolicyModule {
   ]);
 }
 
-/**
- * EB03-027 Marguerite and EB03-025 Hina return a Character by its printed
- * power to its owner's hand, and "a Character" names no side -- each is a
- * legal target for its own clause, and so is any body of yours at that power.
- * The ladder took the first offered and bounced its own board. Only an
- * opposing Character is worth it, and Hina pays a card from hand first, so she
- * declines the cost when no opposing Character has 6000 base power.
- */
 export function createEb03ViviBounceModule(): PolicyModule {
   const bounces = (action: EffectAction) =>
     isOwnChoice(action, MARGUERITE) || isOwnChoice(action, HINA);
@@ -204,12 +155,6 @@ export function createEb03ViviBounceModule(): PolicyModule {
   ]);
 }
 
-/**
- * The bodies OP13-012's dig and EB03-024's free play reach, best first. Nami
- * draws on the way in and is the deck's 7000 [Rush] attacker; EB03-024 is a
- * [Blocker] that plays a second body; Chopper is the 6000 wall on the
- * opponent's turn; Cobra is a vanilla 6000.
- */
 const ALABASTA_VALUE: ReadonlyMap<string, number> = new Map([
   [NAMI, 4],
   [BLOCKER_VIVI, 3],
@@ -242,17 +187,6 @@ export function createEb03ViviSearchModule(): PolicyModule {
   ]);
 }
 
-/**
- * The card a hand-trash cost gives up, first spent first -- above all the
- * Leader's "trash a card instead" when a base-cost-4-or-more body would be
- * K.O.'d, which the ladder paid in hand order.
- *
- * The 1-cost diggers have done their job once they are in hand late, and the
- * Event and the 4-cost bodies are the cheapest to give up. The removal and
- * bounce bodies are what the Leader's [Rush] is for, and OP06-007 Shanks
- * goes last: at 10 DON!! it is the card the deck is built to land, and the
- * one a late hand can least replace.
- */
 export const EB03_VIVI_DISCARD_ORDER: readonly (readonly string[])[] = [
   ["OP13-012"],
   ["OP13-007"],

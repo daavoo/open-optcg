@@ -27,7 +27,6 @@ import { tacticsFor } from "../tactics.js";
 
 const ST32_LEADER = "OP12-020";
 
-/** The opening hand: one of the openers this deck can actually curve out of. */
 export function createSt32MulliganModule(): PolicyModule {
   return createMulliganModule({
     id: "st32-mulligan",
@@ -40,33 +39,8 @@ export function createSt32MulliganModule(): PolicyModule {
   });
 }
 
-/** DON!! the Leader needs before its `[DON!! x3]` restand is switchable on. */
 const ZORO_RESTAND_DON = 3;
 
-/**
- * ST32's deck policy.
- *
- * The ordering is the whole content of this file, and it is derived from one
- * fact about the deck that the previous version had backwards: Tashigi and Kuina
- * pay the Leader out of the **rested** DON!! pool, and DON!! becomes rested by
- * being *spent*. See `st32-cards.ts` for the full reasoning. Concretely, the
- * turn goes:
- *
- *  1. Take the restand the moment it is earned, and attack with a Leader that
- *     already has its three DON!!, before an optional cost can rest it.
- *  2. **Develop.** This is also what fills the rested DON!! pool.
- *  3. Activate Kuina and Hiyori, which now have rested DON!! to convert.
- *  4. Only then put surplus *active* DON!! on the Leader, and only what is
- *     surplus to the next play.
- *  5. Attack: Leader into a Character to earn the restand, then Characters.
- *
- * ## Why this one is still a ladder
- *
- * Every numbered step above compares *between action types* (play vs attach vs
- * attack), whereas `rank` in `heuristics.ts` only compares candidates within a
- * single action type. Step 3 reads the first surviving play ordered by
- * {@link ST32_PLAY_RULES}.
- */
 export function createSt32RulesPolicy(): RulesPolicy {
   return (observation): PolicyDecision | undefined => {
     if (observation.self.leader.cardNumber !== ST32_LEADER) return undefined;
@@ -93,7 +67,6 @@ export function createSt32RulesPolicy(): RulesPolicy {
 
     const leaderId = selfLeaderId(observation);
 
-    // 1. The restand is once per turn and already paid for; take it immediately.
     const zoroRestand = actions.find(
       (action) =>
         action.type === "activate-main" &&
@@ -103,23 +76,12 @@ export function createSt32RulesPolicy(): RulesPolicy {
     if (zoroRestand)
       return decision(zoroRestand, "Use Zoro's earned once-per-turn restand.");
 
-    // 2. A Leader holding its three DON!! attacks now. Several of ST32's own
-    //    optional costs rest the Leader, and a rested Leader cannot attack, so
-    //    the attack is spent before anything can take it away.
     if (observation.self.leader.attachedDon >= ZORO_RESTAND_DON) {
       const leaderAttack = chooseSt32Attack(observation, actions, leaderId);
       if (leaderAttack) return leaderAttack;
     }
 
-    // 3. Develop. Bodies matter on their own, and paying for them is what moves
-    //    DON!! into the rested pool that Kuina and Tashigi convert into Leader
-    //    DON!! for free.
-    //    Which play is `ST32_PLAY_RULES`' business, not this ladder's: those
-    //    rules run before any `decide` module and have already narrowed the
-    //    offered plays to their best, so taking the first survivor here is
-    //    taking their answer. What stays here is the *sequencing* claim -- that
-    //    a play comes before an attachment and after the restand -- which is
-    //    the one thing `rank` cannot say.
+    // ST32_PLAY_RULES already narrowed legalActions before this decide ladder runs, so the first play-card is the best play.
     const play = actions.find(
       (action): action is PlayAction => action.type === "play-card",
     );
@@ -130,7 +92,6 @@ export function createSt32RulesPolicy(): RulesPolicy {
       );
     }
 
-    // 4. Now the rested pool has something in it, so the engines pay out.
     const repeatableActivation = actions.find(
       (action) =>
         action.type === "activate-main" &&
@@ -144,16 +105,6 @@ export function createSt32RulesPolicy(): RulesPolicy {
       );
     }
 
-    // 5. Whatever active DON!! is left, up to the three the ability needs. The
-    //    engines above are cheaper, which is why this comes after them and not
-    //    before: an active DON!! here is one that could not buy anything else.
-    //
-    //    Only if the three are actually reachable this turn, though. The DON!!
-    //    buys an ability, not power, and one or two of them buy no ability at
-    //    all: against a 5000 Leader, 6000 and 5000 both cost the defender a
-    //    single Counter card, so a Leader stranded on one attachment has spent a
-    //    DON!! for nothing. When it cannot get there, the spare DON!! goes to
-    //    whichever attacker it buys the most Counter pressure on instead.
     const leaderAttached = observation.self.leader.attachedDon;
     if (
       leaderAttached < ZORO_RESTAND_DON &&
@@ -173,9 +124,6 @@ export function createSt32RulesPolicy(): RulesPolicy {
     const leaderAttack = chooseSt32Attack(observation, actions, leaderId);
     if (leaderAttack) return leaderAttack;
 
-    // The Event restand is worth a card only once the Leader has actually used
-    // its attack, so it is checked after the Leader attack rather than with the
-    // other activations.
     const eventRestand = actions.find(
       (action) =>
         action.type === "activate-main" &&
@@ -188,9 +136,6 @@ export function createSt32RulesPolicy(): RulesPolicy {
       );
     }
 
-    // Spare DON!! goes on before the attack it is meant to improve, not after.
-    // An attachment made once every attack has been declared is power that never
-    // swings.
     const worthwhile = bestThresholdAttachment(observation, actions);
     if (worthwhile && worthwhile.gain > 0)
       return decision(
@@ -222,20 +167,6 @@ export function createSt32RulesPolicy(): RulesPolicy {
   };
 }
 
-/**
- * The spare-DON!! attachment that forces the most Counter cards.
- *
- * Power is continuous but Counter is not: it is spent in whole cards, so against
- * a 5000 Leader an attack of 5000 and one of 6000 both cost the defender one
- * card, while 7000 costs two. A DON!! added to a 6000 body therefore buys a card
- * out of the opponent's hand and the same DON!! added to a 5000 body buys
- * nothing. Targets that cannot attack this turn are skipped for the same reason:
- * power they never swing with is not pressure.
- *
- * The arithmetic comes from `tactics.ts` rather than being written out again
- * here, because a second copy of it with slightly different rounding is exactly
- * the drift that file exists to prevent.
- */
 function bestThresholdAttachment(
   observation: GameObservation,
   actions: readonly LegalAction[],
@@ -261,24 +192,7 @@ function bestThresholdAttachment(
     .sort((left, right) => right.gain - left.gain)[0];
 }
 
-/**
- * Pick an attack, optionally restricted to one attacker.
- *
- * The Leader prefers a Character over the opposing Leader because battling a
- * Character is what earns the restand, and a restand is a whole extra attack --
- * worth more than the one point of Life the direct attack would have taken. Two
- * conditions narrow that:
- *
- *  - **The restand has to be reachable.** Without three DON!! attached there is
- *    no ability to earn, so the Leader is just an attacker and takes the Life.
- *  - **It has to be unspent.** The engine records `battled-character` on attack
- *    *declaration*, before it compares power, so the restand is earned whether or
- *    not the battle is won -- which makes even a losing Character battle correct
- *    while the ability is available. `restandUnspent` reads that off the offered
- *    targets rather than guessing: a used restand forbids the Leader from
- *    attacking Characters with a base cost of 7 or less, so still being offered
- *    one is proof the ability has not fired this turn.
- */
+// Restand triggers on attack declaration (even losses); using it bars <=7-cost Character attacks, so offered targets prove it is unspent.
 function chooseSt32Attack(
   observation: GameObservation,
   actions: readonly LegalAction[],
@@ -316,9 +230,6 @@ function chooseSt32Attack(
     (action) => (opponentCost.get(action.targetInstanceId) ?? 0) <= 7,
   );
   if (restandReachable && restandUnspent) {
-    // A won battle removes a body as well as earning the restand, so take one
-    // when it exists; otherwise any Character will do, because the ability is
-    // paid on declaration.
     const winnable = attacks.filter((action) =>
       everyLeaderCharacterAttack.includes(action),
     );

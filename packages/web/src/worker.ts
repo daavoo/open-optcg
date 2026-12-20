@@ -29,12 +29,7 @@ import type { GameObservation } from "@one-piece-sim/protocol";
 import type { ControllerKind } from "./controller.js";
 import { rulesSeatLeader } from "./rules-seat.js";
 
-/**
- * One loaded scorer shared by every seat that asks for it. Each deck adapter
- * is its own model over the same pack, loaded once too.
- */
 const scorers = new Map<string, Promise<Agent>>();
-/** One WebGPU device per worker, asked for once; null where there is none. */
 let gpuDevice: ReturnType<typeof requestGpuDevice> | undefined;
 
 function loadedScorer(
@@ -50,8 +45,6 @@ function loadedScorer(
       return createCompactScorerAgent(pack, adapter, device);
     }
     const loaded = loadScorer(pack);
-    // Seconds a decision on the CPU; milliseconds on WebGPU where the
-    // browser has it. Both give the same answers.
     const device = await requestGpuDevice();
     if (device) loaded.model.useGpu(new GpuEncoder(device, loaded.model));
     return new ScorerAgent(loaded);
@@ -80,13 +73,10 @@ function createAgent(request: ChooseRequest): Agent {
     return new SeededRandomAgent(`${request.seed}:${request.agentKey}`);
   }
   if (request.controller === "scorer") {
-    // The small scorer reads its own deck list: the cards it has yet to draw.
     const manifest = request.deckManifest ?? findDeckManifest(request.deckId);
     const own = manifest?.cards;
     return {
       async chooseAction(observation) {
-        // Waits for the pack where the page fetches it after drawing; see
-        // `learned-model-source.ts`.
         const { pack, adapters } = await learnedModel();
         const adapter =
           manifest && isCompactPack(pack)
@@ -101,9 +91,6 @@ function createAgent(request: ChooseRequest): Agent {
       },
     };
   }
-  // Every rules seat resolves its policy through its Leader, the same way
-  // `createRulesAgent` does for the CLI and the benchmark. See
-  // `rules-seat.ts` for what this replaced and why it is not inline here.
   const leader = rulesSeatLeader(request.deckId, request.deckManifest);
   return leader ? new RegistryRulesAgent(leader) : new GenericRulesAgent();
 }

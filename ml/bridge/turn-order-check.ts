@@ -1,17 +1,3 @@
-/**
- * The turn-order experiment pins `startingPlayer` and reads the difference in
- * the outcome as the first-turn effect. That holds only if the deal does not
- * move with the starting seat: `createGame` derives each player's hand and
- * deck from the seed and the deck's seed slot, and the starting-player roll
- * is read from its own RNG, so pinning it should change only who moves first.
- *
- * This checks that on the decks and seeds the run uses, by creating the same
- * game with `p1`, `p2` and the roll and comparing both hands and both deck
- * orders. Exits non-zero if any of them differ.
- *
- *   SYS1_EXTRA_DECKS=... SYS1_EXTRA_DECKS_ONLY=1 \
- *     pnpm exec tsx ml/bridge/turn-order-check.ts <seed> <deck id> <deck id>
- */
 import { createGame } from "@one-piece-sim/engine-core";
 import { resolveTrainingDeck } from "./decks.js";
 
@@ -20,7 +6,6 @@ if (ids.length < 2) throw new Error("need two deck ids");
 const p1 = resolveTrainingDeck(ids[0]!);
 const p2 = resolveTrainingDeck(ids[1]!);
 
-/** Both hands and both deck orders, as one string to compare. */
 function deal(startingPlayer: "p1" | "p2" | "random"): string {
   const state = createGame({ gameId: "check", p1, p2, seed, startingPlayer });
   return JSON.stringify({

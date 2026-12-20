@@ -1,7 +1,3 @@
-/**
- * The small scorer's GPU path against its CPU path, in a browser: built into
- * a page by `gpu-parity.ts`, which reads `window.result`.
- */
 import {
   CompactGpu,
   loadCompact,

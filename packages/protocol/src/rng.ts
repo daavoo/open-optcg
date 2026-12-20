@@ -1,21 +1,6 @@
 import { sha256Bytes } from "./sha256.js";
 
-/**
- * The deterministic RNG every seeded thing in this repo shares.
- *
- * It lives in `protocol` rather than `engine-core` because two packages need the
- * *same* stream and `engine-core` depends on `decks`, not the other way round.
- * Sealed pool generation (`@one-piece-sim/decks`) opens packs from a seed;
- * the engine shuffles decks and picks the starting player from one. When this
- * was engine-only, the sealed side had to take an injected `nextInt` callback,
- * which pushed an adapter into every CLI, tool and browser caller -- and the
- * alternative, a second xorshift implementation, would have been two RNGs that
- * had to stay bit-identical by hand.
- *
- * `RngState` is also part of the serialized `GameState` and is hashed into
- * canonical game hashes, so the algorithm below is a compatibility surface:
- * changing it changes every existing replay and trace.
- */
+// RngState is serialized in GameState and hashed into canonical state hashes; changing this algorithm breaks existing replays and traces.
 export interface RngState {
   value: number;
 }

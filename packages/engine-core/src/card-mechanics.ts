@@ -1,12 +1,3 @@
-/**
- * Lookup and dispatch for the mechanic-program registries.
- *
- * The programs themselves live one module per set under `mechanics/`, merged by
- * `mechanics/index.ts`; `mechanics.ts` is the DSL they are written in. This file
- * is the seam between them and the engine: it answers "does this card have a
- * program for this clause", and it runs the invocations a resolved program
- * produces. Adding a card touches its set module, not this file.
- */
 import {
   cards as defaultCardDatabase,
   hasCardAttribute,
@@ -75,8 +66,6 @@ import type {
   WhenRestedProgram,
 } from "./mechanics/types.js";
 
-// The entry types stay importable from here: `engine.ts`, `effects.ts` and the
-// tests referenced them through this module before the split.
 export type {
   ActivateMainProgram,
   CounterEventProgram,
@@ -130,10 +119,6 @@ export function getWhenRestedProgram(
   return whenRestedPrograms.get(cardNumber);
 }
 
-/**
- * Every Character registered in `whenRested` whose clause fires on its own rest
- * (as opposed to requiring an opponent's effect as the rest source).
- */
 export function selfWhenRestedCards(): ReadonlySet<string> {
   const out = new Set<string>();
   for (const [cardNumber, entry] of whenRestedPrograms) {
@@ -150,16 +135,6 @@ export function leaderWatcherCards(): ReadonlySet<string> {
   return new Set(leaderWatcherPrograms.keys());
 }
 
-/**
- * The invocation a Character's "when this Character becomes rested" clause
- * produces, or `null` when it has none or the printed gate does not hold.
- *
- * Shared by the two dispatch sites -- the `card-rested` signal below, and the
- * attack declaration in `actions/attack.ts` -- so the `[Your Turn]` and
- * "[printed text omitted -- pnpm card:text <card>]" gates are read the same way from
- * both. `restedBy` is absent for a rest with no effect behind it, which is what
- * attacking is.
- */
 export function whenRestedInvocation(
   state: GameState,
   ownerId: PlayerId,
@@ -191,13 +166,6 @@ export function getEventMainProgram(
   return eventMainPrograms.get(cardNumber);
 }
 
-/**
- * The `[On Block]` clause of a card that has just blocked, or `null`.
- *
- * The gates live here rather than at the dispatch site for the same reason the
- * other reaction tables' do: an offer whose cost cannot be paid is a prompt with
- * nothing behind it, and a negated Character runs none of its own text.
- */
 export function onBlockInvocation(
   state: GameState,
   playerId: PlayerId,
@@ -245,14 +213,6 @@ export function getOnStartOfYourTurnMechanicProgram(
   return onStartOfYourTurnPrograms.get(cardNumber);
 }
 
-/**
- * Every card whose behaviour is expressed as a mechanic program.
- *
- * Exported so coverage tooling can tell the declarative path from the
- * imperative one by asking the registries themselves, rather than by scanning
- * `engine.ts`/`effects.ts` for `cardNumber === "…"` branches. See
- * `test/card-support.test.ts`.
- */
 export function mechanicProgramCards(): ReadonlySet<string> {
   return new Set([
     ...onPlayPrograms.keys(),
@@ -268,76 +228,29 @@ export function mechanicProgramCards(): ReadonlySet<string> {
     ...onOpponentAttackPrograms.keys(),
     ...onBlockPrograms.keys(),
     ...leaderWatcherPrograms.keys(),
-    // OP17-062 Kaido's "when a DON!! card ... is returned to your DON!! deck"
-    // reaction dispatches from inside `returnDonToDeck` in `don.ts` rather
-    // than through `executeMechanicProgram` here -- see the comment on
-    // `ON_DON_RETURNED_REACTIONS` in that file for why. This still counts it
-    // as claimed for the coverage ratchet in `test/card-support.test.ts`.
     ...donReturnedReactionCards(),
-    // A card whose only printed clause is a replacement -- OP16-018 Rockstar --
-    // is claimed here rather than exempted, which is what the registry in
-    // `mechanics/<set>.ts` was added for.
     ...replacementPrograms.keys(),
     ...damageReplacementPrograms.keys(),
-    // A Leader whose clause has no printed marker and is dispatched off the
-    // signal stream instead: OP11-041 Nami and OP16-041 Buggy.
     ...REACTION_RULES.map((rule) => rule.cardNumber),
   ]);
 }
 
-/** The conditions that count one player's DON!! against a constant. */
 const DON_COUNT_CONDITIONS = new Set(["field-don", "active-don", "rested-don"]);
 
-/** The effects that take DON!! out of the DON!! deck onto the field. */
 const DON_DECK_DRAWS = new Set([
   "add-don",
   "add-don-at-end-of-turn",
   "equalize-don-at-end-of-turn",
 ]);
 
-/** See {@link donCountReaders}. */
 export interface DonCountReaders {
-  /**
-   * Cards that answer their controller's DON!! being returned -- a reaction to
-   * the return itself. They fire only from the field.
-   */
   reactions: ReadonlySet<string>;
-  /**
-   * Cards gated on their controller holding *at most* some number of DON!!, or
-   * on comparing the two players' counts. Live in hand as well as in play: a
-   * card played later in the turn reads the lower count.
-   */
   ceilings: ReadonlySet<string>;
-  /**
-   * Cards that add DON!! from their controller's DON!! deck without returning
-   * DON!! first, with the most one resolution adds (`Infinity` where the
-   * program does not fix it). A return refills the DON!! deck, so these gain
-   * only where the deck holds fewer than they would take.
-   */
   ramps: ReadonlyMap<string, number>;
-  /** Cards that read the other player's DON!! count. */
   opponent: ReadonlySet<string>;
 }
 
-/**
- * Every card whose declarative text can tell that a player returned DON!! to
- * their DON!! deck, sorted by whose DON!! it watches and by where it watches
- * from.
- *
- * For a caller that wants to argue a `DON!! −N` buys nothing beyond its own
- * effect: that holds only while no reaction is in play, no ceiling is in play
- * or in the payer's hand, no ramp there would find the DON!! deck short, and no
- * card of `opponent` is in play. `opponent` is every read of the other
- * player's count, either way round: a "5 or more" gate the payer drops under
- * is as live as a ceiling it drops into.
- *
- * A ramp paid for by its own `DON!! −N` is not one: its cost returns DON!!
- * before it draws, so it never meets a deck the payer's earlier return would
- * have refilled, and nor is a reaction to the return. A [Trigger] counts toward `opponent` only, because the payer's
- * own Trigger fires from Life, which is not where the caller looks. Continuous
- * abilities are closures rather than data and cannot be walked, so those come
- * from the lists `static-abilities.ts` keeps beside them.
- */
+// Excludes self-funded ramps (cost refills deck first) and own [Trigger]s (fire from Life); continuous abilities use static lists.
 export function donCountReaders(): DonCountReaders {
   const reactions = new Set<string>(donReturnedReactionCards());
   const ceilings = new Set<string>(STATIC_OWN_DON_CEILING_CARDS);
@@ -357,7 +270,6 @@ export function donCountReaders(): DonCountReaders {
     const record = node as Record<string, unknown>;
     const kind = record.kind;
     if (kind === "field-don-versus") {
-      // Compares the two players, so a return on either side can turn it.
       if (own) ceilings.add(cardNumber);
       opponent.add(cardNumber);
     } else if (typeof kind === "string" && DON_COUNT_CONDITIONS.has(kind)) {
@@ -382,7 +294,6 @@ export function donCountReaders(): DonCountReaders {
       else if (own) reactions.add(cardNumber);
     }
     if (kind === "sequence" && Array.isArray(record.effects)) {
-      // `donMinus`: a return earlier in the sequence pays for what follows.
       let returned = paid;
       for (const effect of record.effects as unknown[]) {
         classify(cardNumber, effect, own, returned);
@@ -393,7 +304,6 @@ export function donCountReaders(): DonCountReaders {
       }
       return;
     }
-    // `donMinusOrMore`: the return is the node, and its effect is paid for.
     const paysFor =
       kind === "return-don-choice" && record.player !== "opponent";
     for (const value of Object.values(record)) {
@@ -401,8 +311,6 @@ export function donCountReaders(): DonCountReaders {
     }
   };
   for (const rule of REACTION_RULES) {
-    // A ramp that answers the payer's own return draws from the deck that
-    // return just refilled.
     classify(rule.cardNumber, rule, true, rule.signal.kind === "don-returned");
   }
   for (const [cardNumber, entry] of triggerPrograms) {
@@ -430,16 +338,6 @@ export function donCountReaders(): DonCountReaders {
   return { reactions, ceilings, ramps, opponent };
 }
 
-/**
- * The declarative registries keyed by the printed marker each one dispatches.
- *
- * `mechanicProgramCards` answers "is this card implemented at all", which is one
- * question too coarse: a card can be claimed by one registry and have a second
- * printed clause that nothing runs. OP14-111 Perona had its [On Play] and
- * [On K.O.] implemented and its [Trigger] silently ignored for exactly as long
- * as the coverage check asked the coarser question. See
- * `test/card-support.test.ts`.
- */
 export function mechanicProgramsByClause(): ReadonlyMap<
   string,
   ReadonlySet<string>
@@ -454,9 +352,7 @@ export function mechanicProgramsByClause(): ReadonlyMap<
     ["[Main]", new Set(eventMainPrograms.keys())],
     ["[Counter]", new Set(counterEventPrograms.keys())],
     ["[Trigger]", new Set(triggerPrograms.keys())],
-    // Both spellings, dispatched by the one table: OP17-064 King prints the
-    // short form and every other card in the pool prints the long one, and the
-    // ratchet in `test/card-support.test.ts` matches the marker literally.
+    // Both spellings are needed: OP17-064 prints the short form while card-support matches clause markers literally.
     ["[On Your Opponent's Attack]", new Set(onOpponentAttackPrograms.keys())],
     ["[On Opponent's Attack]", new Set(onOpponentAttackPrograms.keys())],
   ]);
@@ -470,17 +366,7 @@ export function getOnPlayMechanicProgram(
 
 export function getOnKoMechanicProgram(
   cardNumber: string,
-  /**
-   * How the Character left the board. An entry that names "K.O.'d by your
-   * opponent's effect" (OP09-052 Marco) is not dispatched by a lost fight; a
-   * bare entry answers both, which is what every other `[On K.O.]` prints.
-   */
   cause: "battle" | "effect" = "effect",
-  /**
-   * Whether the effect that K.O.'d it was its own controller's. Only the
-   * mechanic `knock-out` node knows whose effect ran it, so only its signal
-   * passes this; every other caller leaves it at `false`.
-   */
   byOwnEffect = false,
 ): MechanicProgram | undefined {
   const entry = onKoPrograms.get(cardNumber);
@@ -491,18 +377,6 @@ export function getOnKoMechanicProgram(
     : entry.program;
 }
 
-/**
- * Every effect node of one kind a program can reach, for a caller that has to
- * ask what a clause *does* without holding the printed text.
- *
- * A structural walk rather than a typed visitor over {@link MechanicEffect},
- * because a visitor would have to be extended with every new effect variant to
- * keep answering -- silently returning the wrong answer in the meantime. A walk
- * that reads `kind` off whatever it finds cannot fall behind the union.
- *
- * Conditions and selectors carry a `kind` of their own, so this is sound only
- * for a kind that names an *effect*; the return type says which ones those are.
- */
 export function mechanicProgramEffects<K extends MechanicEffect["kind"]>(
   program: MechanicProgram,
   kind: K,
@@ -531,15 +405,6 @@ export function getTriggerMechanicProgram(
   return program === undefined ? undefined : asActivatedTrigger(program);
 }
 
-/**
- * A `[Trigger] DON!! −N: <effect>` with its "you may pay" already answered.
- *
- * `donMinus` writes the cost as a gated `optional`, the shape every other
- * timing needs, because there nothing else asks whether to pay. A [Trigger]
- * has already asked: "activate" is the decision to use it, cost and all, so a
- * second apply/skip is a question with no legal "skip": its skip would trash
- * the card with nothing resolved, where declining the Trigger adds it to hand.
- */
 function asActivatedTrigger(program: MechanicProgram): MechanicProgram {
   const effect = program.effect;
   if (
@@ -553,17 +418,6 @@ function asActivatedTrigger(program: MechanicProgram): MechanicProgram {
   return { ...program, effect: { ...effect, then: effect.then.effect } };
 }
 
-/**
- * Whether a Trigger's program would actually do anything right now.
- *
- * The offer gate used to ask only whether a program *existed*, so a Trigger
- * whose own condition was false -- OP14-108 Rayleigh's, above three opposing
- * Life -- was still presented, resolved for nothing, and cost the player a
- * decision. This dry-runs the program against a clone and reports whether it
- * produced anything: an event, a signal, or a choice that can resolve. A
- * choice offering only "skip" still matters for a Trigger because activating
- * it sends the revealed Life card to trash instead of hand.
- */
 export function triggerProgramCanAct(
   state: GameState,
   playerId: PlayerId,
@@ -581,13 +435,6 @@ export function triggerProgramCanAct(
   );
 }
 
-/**
- * Whether running `program` now would do anything: dry-run against a clone,
- * it produces an event, a signal, a choice with something to pick, or a
- * change to the state. Shared by the Trigger offer gate and by declinable
- * `[Once Per Turn]` reactions, which are passed over rather than asked when
- * the answer is no.
- */
 function programCanAct(
   state: GameState,
   context: MechanicContext,
@@ -601,7 +448,6 @@ function programCanAct(
   try {
     result = executeMechanicProgram(probe, context, program, db, bindings);
   } catch {
-    // A program that cannot even run is certainly not worth offering.
     return false;
   }
   if (result.events.length > 0 || result.signals.length > 0) return true;
@@ -610,41 +456,10 @@ function programCanAct(
       (option) => option !== "done",
     );
   }
-  // Emitting nothing is not the same as doing nothing. A Trigger whose whole
-  // payload only writes state -- `modify-cost`, `discount-next-play`,
-  // `hold-don-from-refresh` -- produces none of the three things checked above
-  // and looks inert here. The dry run already holds the answer: ask whether
-  // the probe moved.
-  //
-  // Two nodes have since been made to speak for themselves instead, because a
-  // trace and a match history wanted the step anyway: `add-don` emits
-  // `don-added` (OP10-079 and OP10-080, whose whole Trigger is "add 1 DON!!
-  // card"), and `modify-power` emits `power-changed` (OP16-019 and OP17-019,
-  // which raise their own Leader by 1000, and EB04-051 Emet, which gives the
-  // opponent's whole board -3000). Those were reached by this comparison
-  // before they emitted, so neither fix changed what is offered -- which is
-  // the point of keeping it: it costs one clone and it catches the next silent
-  // node without anyone having to notice. See `test/op10.test.ts` for that
-  // pair, `test/op17-newgate.test.ts` for the Leader buffs and
-  // `test/eb04.test.ts` for Emet.
+  // State-only effects (e.g. modify-cost, discount-next-play) emit no events, signals, or pending choices, so compare serialized probe state.
   return JSON.stringify(probe) !== before;
 }
 
-/**
- * Whether a player's Leader has already spent its `[Once Per Turn]` reaction
- * this turn.
- *
- * `false` when the Leader prints no such clause, so a caller can read it as
- * "the refund is still there" without first asking whether there is one.
- *
- * Exists for the observation. A reaction is dispatched off the signal stream
- * rather than offered as an action, so unlike an `[Activate: Main]` there is no
- * legal action that disappears once it has fired -- which left a seat holding
- * OP09-061 unable to tell the turn's cheap DON!! return from its expensive one,
- * the single decision Bandai's guide for that Leader is written about. The
- * booking is public information either way: the refund adds DON!! through
- * ordinary public events, so both players have already seen it happen.
- */
 export function leaderReactionSpent(
   state: GameState,
   playerId: PlayerId,
@@ -667,12 +482,6 @@ export function applyMechanicReactions(
   signals: readonly MechanicSignal[],
   db: CardDatabase = defaultCardDatabase,
 ): MechanicDispatchResult {
-  // The whole dispatch result, not just its events and pending: a reaction that
-  // stops to ask something has to be *installed*, and that needs the invocation
-  // and the queue behind it. Every reader before OP08-105 Jewelry Bonney was a
-  // clause that asks nothing -- OP11-041 Nami's Leader draws and stops -- so
-  // dropping the rest was invisible until a reaction drew two cards and put one
-  // back.
   return dispatchMechanicInvocations(
     state,
     getMechanicSignalInvocations(state, signals, false),
@@ -685,31 +494,14 @@ export function getMechanicSignalInvocations(
   signals: readonly MechanicSignal[],
   includeOnKo = true,
   db: CardDatabase = defaultCardDatabase,
-  /**
-   * Whether a `card-played` signal should dispatch the played card's own
-   * `[On Play]`.
-   *
-   * Off for the hand-play path, which raises the signal purely so the *watchers*
-   * (OP12-081, OP14-041) can see it: that path already dispatches the played
-   * card's own clause through `createOnPlayEffect`, and running it from here as
-   * well would resolve it twice. The same reason `includeOnKo` exists.
-   */
   includeOnPlay = true,
 ): MechanicInvocation[] {
   const invocations: MechanicInvocation[] = [];
   for (const signal of signals) {
-    // A negated Character runs none of its own clauses. The check is by instance
-    // and survives the trip to the trash, which is what makes it work for
-    // `[On K.O.]`: by the time the program would be looked up, the board entry
-    // that could have carried a flag is gone.
-    // Not every signal names a card: `don-returned` is about the cost area.
     if ("card" in signal && effectsNegated(state, signal.card.instanceId)) {
       continue;
     }
     if (signal.kind === "card-played") {
-      // A Character played by an effect runs its [On Play] here, so the
-      // side-wide negation the hand-play path reads (OP09-081, its own side
-      // and the opponent's next turn) has to be read here too.
       const runsOnPlay =
         includeOnPlay && !onPlayEffectsNegated(state, signal.playerId, db);
       const program = runsOnPlay
@@ -722,11 +514,6 @@ export function getMechanicSignalInvocations(
           onField: true,
         });
       } else if (runsOnPlay && hasOnPlayHandler(signal.card.cardNumber)) {
-        // The other half of the same question. A card's `[On Play]` is either a
-        // program or an imperative handler, and which one it is says nothing
-        // about whether it should fire -- so the signal names the card and the
-        // dispatcher resolves it, rather than the lookup here deciding that a
-        // clause it cannot see does not exist.
         invocations.push({
           context: { sourcePlayerId: signal.playerId, source: signal.card },
           onPlayHandler: true,
@@ -743,9 +530,6 @@ export function getMechanicSignalInvocations(
           sourceIsCharacter: signal.sourceIsCharacter,
         },
       );
-      // Rested by something else's effect, so the clause answers the rest
-      // rather than a card the player just played: automatic, like the two
-      // below.
       if (invocation)
         invocations.push(
           "program" in invocation
@@ -756,8 +540,6 @@ export function getMechanicSignalInvocations(
       includeOnKo &&
       signal.kind === "card-moved" &&
       signal.from === "board" &&
-      // Only a K.O. -- a Character an effect trashed keeps its `[On K.O.]`
-      // where it is. See `ko` on the signal.
       signal.ko === true
     ) {
       const program = getOnKoMechanicProgram(
@@ -774,19 +556,12 @@ export function getMechanicSignalInvocations(
       }
     }
   }
-  // `state.activePlayer` is "who acts next", not the turn player: the Block and
-  // Counter steps hand it to the defender, and battle damage dispatches its
-  // reactions before `resumeMainAfterBattle` hands it back to the attacker. So
-  // an `[Your Turn]` reaction read off `activePlayer` alone never fires on the
-  // life card an attack takes.
+  // Use turnPlayerId, not activePlayer: during Block/Counter and battle damage, activePlayer is the defender until resumeMainAfterBattle.
   const turnPlayerId = state.turnPlayerId;
   const offeredKeys = new Set<string>();
   for (const signal of signals) {
     for (const playerId of ["p1", "p2"] as const) {
       for (const rule of REACTION_RULES) {
-        // A board-scoped rule dispatches once per copy on the field, with that
-        // copy as the source; a Leader-scoped one has exactly one source and it
-        // is in no zone. Both are checked before the shared gates below.
         const sources: CardInstance[] =
           rule.controller === "leader"
             ? state.players[playerId].leaderCardNumber === rule.cardNumber
@@ -804,9 +579,6 @@ export function getMechanicSignalInvocations(
               : state.players[playerId].board.filter(
                   (card) => card.cardNumber === rule.cardNumber,
                 );
-        // The reacting card itself just left the board -- see
-        // `answersOwnExit`. It is a source of its own, dispatched from where it
-        // went rather than from the field it watched.
         const exited =
           rule.answersOwnExit === true &&
           signal.kind === "card-moved" &&
@@ -819,9 +591,6 @@ export function getMechanicSignalInvocations(
             ? signal.card
             : undefined;
         if (exited) sources.push(exited);
-        // A negated card runs none of its own clauses, and a reaction rule is
-        // one: the Leader's source is `<player>-leader`, which is the id
-        // `leaderEffectsNegated` reads, so the same check covers all three.
         const live = sources.filter(
           (source) => !effectsNegated(state, source.instanceId),
         );
@@ -870,9 +639,7 @@ export function getMechanicSignalInvocations(
           const moved = db.require(signal.card.cardNumber);
           if (
             signal.from !== rule.signal.from ||
-            // A card put back into the zone it came from -- a Life stack looked
-            // at and reordered -- has not left it, and every watcher here reads
-            // a card *leaving* its zone (Bandai's OP08-105#2).
+            // Same-zone moves (e.g. reordering Life) do not count as leaving the zone (Bandai Q&A OP08-105 Q2).
             signal.to === signal.from ||
             (rule.signal.to !== undefined && signal.to !== rule.signal.to) ||
             (rule.signal.ko === true && signal.ko !== true) ||
@@ -891,9 +658,6 @@ export function getMechanicSignalInvocations(
               !rule.signal.movedAnyOfTypes.some((type) =>
                 hasCardType(signal.card.cardNumber, type),
               )) ||
-            // Base power as the card left the field: a "base power becomes"
-            // layer it carried there still counts (OP14-053 Vista's, which
-            // OP13-002 Ace reads).
             (rule.signal.movedMinPower !== undefined &&
               ((signal.from === "board"
                 ? departedCardBasePower(state, signal.ownerId, signal.card, db)
@@ -968,14 +732,11 @@ export function getMechanicSignalInvocations(
           signal.kind === "trigger-activated" &&
           rule.signal.kind === "trigger-activated"
         ) {
-          // Either player's Trigger: the printed clause names no side, and the
-          // `[Opponent's Turn]` gate above is what narrows it.
+          // Either player's Trigger.
         } else if (
           signal.kind === "don-returned" &&
           rule.signal.kind === "don-returned"
         ) {
-          // "a DON!! card on *your* field": the DON!! that went back has to be
-          // this player's own.
           if (signal.playerId !== playerId) continue;
           if (signal.count < (rule.signal.minCount ?? 1)) continue;
         } else if (
@@ -992,8 +753,6 @@ export function getMechanicSignalInvocations(
         } else {
           continue;
         }
-        // `[Once Per Turn]` is each card's own: two copies of EB02-035 Sanji
-        // & Pudding on the field each answer the same return of DON!!.
         const perCopy =
           rule.oncePerCopy === true || rule.controller === "board";
         const key = `${state.turn}:${playerId}:${rule.cardNumber}:reaction`;
@@ -1029,8 +788,6 @@ export function getMechanicSignalInvocations(
         });
         if (armed.length === 0) continue;
         for (const source of armed) {
-          // One use, one offer: a clause printed with two triggers (OP12-081
-          // Koala's) that both fire on one play is asked about once.
           const useKey = perCopy ? copyKey(source.instanceId) : key;
           if (rule.oncePerTurn && offeredKeys.has(useKey)) continue;
           if (rule.oncePerTurn) offeredKeys.add(useKey);
@@ -1050,10 +807,6 @@ export function getMechanicSignalInvocations(
   return orderSimultaneous(state, invocations);
 }
 
-/**
- * The `[Once Per Turn]` key a reaction's program spends first, or `undefined`
- * for any other effect -- see `onceProgram`.
- */
 export function onceKeyOf(
   effect: MechanicEffect | undefined,
 ): string | undefined {
@@ -1062,15 +815,6 @@ export function onceKeyOf(
   return first?.kind === "spend-once-per-turn" ? first.key : undefined;
 }
 
-/**
- * A `[Once Per Turn]` reaction as it runs, its use spent as its first step.
- *
- * One that may be declined (`optionalActivation`, or a clause printed as a
- * "you may") is offered as optional, the use spent only when its controller
- * applies it; a printed optional takes the spend inside its own question
- * rather than gaining a second one. Any other is mandatory and runs as
- * printed (Bandai's ST10-014#2).
- */
 function onceProgram(rule: ReactionRule, key: string): MechanicProgram {
   const { program } = rule;
   const spend: MechanicEffect = { kind: "spend-once-per-turn", key };
@@ -1092,23 +836,6 @@ function onceProgram(rule: ReactionRule, key: string): MechanicProgram {
   };
 }
 
-/**
- * Clauses that triggered at the same time, in the order they are activated.
- *
- * The turn player's first, then the other player's; within one player's, the
- * controller picks the order, so a run of two or more different cards is
- * tagged as one `orderGroup` and the dispatcher asks. That covers a played
- * card's own `[On Play]` or a K.O.'d card's `[On K.O.]` beside whatever was
- * watching for it -- OP10-058 Rebecca's two plays (OP10-058#2), OP10-090
- * Franky's [On K.O.] beside OP10-042 Usopp's draw (OP10-042#1) -- as well as
- * several watchers answering one signal. Copies of one card are not asked
- * about: which goes first cannot matter.
- *
- * The id only has to differ from the group queued next to it, and it names
- * the action, the player and every member, so two groups only share one when
- * the same cards answer twice in one action -- and then asking among them
- * once more is what the controller would be owed anyway.
- */
 export function orderSimultaneous(
   state: GameState,
   invocations: readonly MechanicInvocation[],
@@ -1145,11 +872,6 @@ interface MechanicDispatchResult {
   events: PublicEvent[];
 }
 
-/**
- * The programs of every reaction that watches from a Character or the Stage,
- * by card number -- the clauses `leftFieldBeforeActivating` holds to their
- * card still being there.
- */
 let fieldReactionPrograms: Map<string, Set<string>> | undefined;
 
 function isFieldReaction(invocation: MechanicProgramInvocation): boolean {
@@ -1170,22 +892,7 @@ function isFieldReaction(invocation: MechanicProgramInvocation): boolean {
   );
 }
 
-/**
- * A reaction whose card left the field after it was triggered and before it
- * could activate: CR 8-1-3-1-3, "An auto effect will not activate and cannot
- * be resolved ... if the card ... moves to another area before that effect is
- * activated."
- *
- * Reactions are matched against the field when the signal is dispatched, and
- * a signal raised inside a clause is dispatched when the clause finishes or
- * stops for a choice. So without this check, whether OP05-074 Eustass"Captain"
- * Kid answered the DON!! −10 of OP05-119 Monkey.D.Luffy -- which stops to ask
- * the order before it sends Kid to the deck -- depended on that stop, while
- * OP08-119 Kaido & Linlin, whose K.O. comes first, never raised it. An
- * `[On K.O.]` and a Leader's reaction are not field reactions and run as before.
- *
- * An `[On Play]` the `play` node raised is held to the same rule (`onField`).
- */
+// CR 8-1-3-1-3: a Character/Stage auto effect (and effect-played [On Play]) will not activate if its card left the field first.
 function leftFieldBeforeActivating(
   state: GameState,
   invocation: MechanicInvocation,
@@ -1213,13 +920,7 @@ export function dispatchMechanicInvocations(
     .map(withoutDuringEffect);
   const events: PublicEvent[] = [];
   while (continuations.length > 0) {
-    // A point of effect damage parked by `dealDamage` is still owed its
-    // [Trigger] check, and that belongs to the effect that dealt it, so the
-    // next queued effect waits behind it. OP08-119 Kaido & Linlin K.O.s three
-    // EB03-055 Nico Robin at once: each [On K.O.] deals a damage, and the
-    // second one resolving before the first damage's Trigger was answered
-    // would need a second parked card. The rest of the queue goes to
-    // `drainPendingContinuations`, which runs once the Trigger is answered.
+    // Pause continuations while pendingTrigger.fromEffect awaits resolution so later damage effects cannot overwrite the single parked trigger.
     if (state.pendingTrigger?.fromEffect) {
       queuePendingContinuations(state, continuations);
       return { pending: null, invocation: null, continuations: [], events };
@@ -1235,24 +936,11 @@ export function dispatchMechanicInvocations(
     }
     const invocation = continuations.shift()!;
     if (!("program" in invocation)) {
-      // An imperative `[On Play]` suspends on a `PendingEffect`, which is not
-      // something this loop can hand back: its callers assign
-      // `state.pendingEffect` from a `MechanicPendingChoice` and would write a
-      // `null` straight over it. So the handler and everything queued behind it
-      // wait for the end of the action, where `drainPendingContinuations` runs
-      // them at a point that owns the pending slot. Parking the tail as well as
-      // the handler is what keeps the queue in order.
+      // Park imperative handlers and tail for drainPendingContinuations so callers assigning state.pendingEffect don't overwrite it with null.
       queuePendingContinuations(state, [invocation, ...continuations]);
       return { pending: null, invocation: null, continuations: [], events };
     }
-    // A `[Once Per Turn]` clause that would do nothing is not run. One its
-    // controller may decline is not put to them either, and keeps its use --
-    // OP12-081 Koala on a Sanji played at 0 Life still answers the Linlin
-    // Sanji plays (Bandai's OP12-081#3). A mandatory one has still fired and
-    // spends it -- a second ST34-001 Katakuri that found the DON!! deck empty
-    // does not answer a later return (ST34-001#1).
-    // Nor is one whose use went while it waited, to an earlier offer of the
-    // same clause applied first.
+    // Declinable [Once Per Turn] no-ops aren't offered and keep their use (OP12-081#3); mandatory no-ops still spend it (ST34-001#1).
     const onceKey = invocation.declinable
       ? onceKeyOf(
           invocation.program.effect.kind === "optional"
@@ -1286,11 +974,6 @@ export function dispatchMechanicInvocations(
       db,
       invocation.bindings,
     );
-    // The cause, then what it did. Announced only once the clause has run and
-    // produced something, so the panel never says an ability fired and then
-    // shows nothing underneath -- and so a dry run's "did this do anything?"
-    // test is answered by the clause's own steps, never by this marker. A
-    // declinable clause announces itself when applied (`spend-once-per-turn`).
     if (
       invocation.automatic &&
       !invocation.declinable &&
@@ -1304,13 +987,9 @@ export function dispatchMechanicInvocations(
       });
     }
     events.push(...result.events);
-    // What this clause set off waits behind what was already waiting: the
-    // Leader's draw that triggered beside OP10-090 Franky's [On K.O.] goes
-    // before the [On Play] of the Character that [On K.O.] played
-    // (OP10-042#3).
+    // Newly raised triggers append behind already-queued triggers (FIFO, OP10-042#3).
     const raised = getMechanicSignalInvocations(state, result.signals);
     if (result.pending) {
-      // Still resolving: what it set off so far waits for the rest of it.
       continuations.push(...raised.map(duringEffect));
       return {
         pending: result.pending,
@@ -1324,12 +1003,10 @@ export function dispatchMechanicInvocations(
   return { pending: null, invocation: null, continuations: [], events };
 }
 
-/** Marks a clause as set off by a program that has not finished. */
 export const duringEffect = (
   invocation: MechanicInvocation,
 ): MechanicInvocation => ({ ...invocation, duringEffect: true });
 
-/** The same clause, no longer held for the program that set it off. */
 export function withoutDuringEffect(
   invocation: MechanicInvocation,
 ): MechanicInvocation {
@@ -1339,13 +1016,6 @@ export function withoutDuringEffect(
   return released;
 }
 
-/**
- * The `order-reactions` question for the group at the head of `queue`, if one
- * still has two or more cards in it; the group is spliced out into the choice.
- *
- * A group down to one card is untagged instead and runs as it stands, so the
- * last reaction left -- or copies of one card -- never asks.
- */
 function takeOrderGroup(queue: MechanicInvocation[]): {
   pending: MechanicPendingChoice;
   invocation: MechanicInvocation;
@@ -1384,32 +1054,6 @@ export function dispatchMechanicSignals(
   );
 }
 
-/**
- * The printed marker of the clause an `optional` node belongs to.
- *
- * An apply/skip offer is the one decision the engine used to put to a player
- * without saying what it was for: `mechanicChoiceOptions` labelled the pair
- * "Apply optional effect" / "Don't apply optional effect", on the theory that
- * whoever clicked the activation knows what they clicked. A `[When Attacking]`
- * or a `[Trigger]` is not clicked -- it fires off an attack or off a Life card
- * -- and a recorded game has an LLM seat declining OP09-062 Nico Robin's ramp,
- * the deck's whole ramp and named three times in its own dossier, on invented
- * grounds: with nothing but "Apply optional effect" in front of it, it guessed
- * what the offer was and guessed wrong. Naming the clause is what lets a seat
- * connect the offer to what it already knows about the card.
- *
- * Resolved statically off the registries rather than carried on the pending
- * effect: the marker is a property of the program, not of the position, and
- * `PendingEffect` is hashed into `stateHash` -- a field there would rewrite
- * every replay fixture and report every recorded trace as incompatible to say
- * something the card number already determines.
- *
- * `undefined` when the card has no optional node under exactly one marker: 26
- * cards in the pool print two clauses that both offer one (usually a
- * `[Counter]` and a `[Trigger]`, which is the same text read from two zones),
- * and a clause named wrongly is worse than one not named. The caller falls
- * back to naming the card.
- */
 export function optionalClauseMarker(
   cardNumber: string,
 ): ClauseMarker | undefined {
@@ -1421,19 +1065,6 @@ export function optionalClauseMarker(
 
 let optionalClauseMarkers: Map<string, ClauseMarker> | undefined;
 
-/**
- * Whether an `optional` node is the one that opens its clause -- the first in
- * the program, which is where a cost such as `DON!! −10` is accepted -- rather
- * than an "up to" step inside the effect that cost already paid for.
- *
- * The label of an apply/skip offer names the clause and its cost. That is right
- * once: OP08-119 Kaido & Linlin asks again for its two "up to 1" Life steps,
- * and three offers reading "[When Attacking]: DON!! −10" read as being asked to
- * pay three times. Static for the reason `optionalClauseMarker` is: the
- * pending choice carries the node itself, and the program says which node
- * comes first. `true` for a card whose programs cannot be read here, which
- * keeps the clause label it had.
- */
 export function isClauseOpeningOptional(
   cardNumber: string,
   effect: unknown,
@@ -1447,7 +1078,6 @@ export function isClauseOpeningOptional(
 
 let openingOptionals: Map<string, Set<string>> | undefined;
 
-/** The `effect` of the first `optional` node in a program tree, depth first. */
 function firstOptionalEffect(entry: unknown, depth = 0): unknown {
   if (entry === null || typeof entry !== "object" || depth > 64) {
     return undefined;
@@ -1475,20 +1105,12 @@ function buildOpeningOptionals(): Map<string, Set<string>> {
   return opening;
 }
 
-/** Whether any node in a program tree offers its effect as apply-or-skip. */
 function offersOptional(entry: unknown, depth = 0): boolean {
-  // The DSL nests, but not deeply; the bound keeps a malformed entry from
-  // walking a cycle rather than expressing a real limit on program shape.
   if (entry === null || typeof entry !== "object" || depth > 64) return false;
   if ((entry as { kind?: unknown }).kind === "optional") return true;
   return Object.values(entry).some((value) => offersOptional(value, depth + 1));
 }
 
-/**
- * Every registry the interpreter dispatches by printed marker. The two
- * markerless ones -- `whenRestedPrograms` and `leaderWatcherPrograms` -- are
- * left out on purpose: their clauses print no marker to name.
- */
 function markerRegistries(): readonly (readonly [
   ClauseMarker,
   ReadonlyMap<string, unknown>,
@@ -1527,13 +1149,6 @@ function buildOptionalClauseMarkers(): Map<string, ClauseMarker> {
   return resolved;
 }
 
-/**
- * The spelling of a marker the card itself prints.
- *
- * One table dispatches both spellings of the opponent's-attack marker -- see
- * `mechanicProgramsByClause` -- and `clauseText` looks the clause up by the
- * printed string, so the registry's spelling has to be traded for the card's.
- */
 function printedSpelling(
   cardNumber: string,
   marker: ClauseMarker,

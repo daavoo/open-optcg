@@ -1,10 +1,3 @@
-/**
- * The pending slot and the Trigger window: how one transition hands a decision
- * to a player, and how the turn is picked back up once it is answered.
- *
- * Split out of `engine.ts` so the action handlers can reach it without
- * importing the module that dispatches them; see `board.ts`.
- */
 import type { PlayerId, PublicEvent } from "@one-piece-sim/protocol";
 import { withoutBasePowerSetters } from "./base-power.js";
 import { getTriggerMechanicProgram } from "./card-mechanics.js";
@@ -68,13 +61,6 @@ export function addPowerModifier(
   target.powerModifiers.push(modifier);
 }
 
-/**
- * Card numbers whose Trigger the engine still resolves as a hand-written branch
- * in `applyAction`, rather than as a mechanic program.
- *
- * A debt register like `LEGACY_IMPERATIVE_CARDS` in `test/card-support.test.ts`,
- * and the reason the Trigger step cannot simply ask the mechanic registry.
- */
 const BESPOKE_TRIGGERS = [
   "OP04-016",
   "OP13-021",
@@ -93,23 +79,12 @@ const BESPOKE_TRIGGERS = [
   "OP12-098",
 ];
 
-/**
- * Whether a damaged Life card opens the Trigger step.
- *
- * Anything with a mechanic program is picked up automatically, which is how
- * OP09-112 Belo Betty's Trigger reaches the player at all; the bespoke list
- * covers the Triggers still handled by hand. Asked by battle damage and by
- * `settleEffectDamage`, so effect damage and battle damage cannot disagree about
- * which Triggers exist.
- */
 export function opensTriggerWindow(
   state: GameState,
   playerId: PlayerId,
   card: CardInstance,
 ): boolean {
-  // Under ST13-003's Leader a face-up Life card goes to the bottom of the
-  // deck instead of the hand, and its [Trigger] cannot be activated (Bandai's
-  // ST13-003#1).
+  // Bandai ST13-003#1: face-up Life cards returned to deck bottom cannot activate [Trigger].
   if (card.faceUp === true && faceUpLifeBanksToDeck(state, playerId)) {
     return false;
   }
@@ -119,15 +94,6 @@ export function opensTriggerWindow(
   );
 }
 
-/**
- * Pay the second point of [Double Attack] battle damage.
- *
- * Deliberately not dealt inside `resolveBattle`: the first point may open a
- * Trigger window, and `dealDamage` refuses to park a second damaged card while
- * one is still open. So the debt is recorded and paid here, once the battle has
- * ended and nothing is pending -- which is the same transition when the first
- * point opened no window, and a later one when it did.
- */
 export function settleDoubleAttackDamage(
   state: GameState,
   events: PublicEvent[],
@@ -136,25 +102,7 @@ export function settleDoubleAttackDamage(
   if (!owed) return;
   if (state.phase === "finished" || state.phase === "trigger") return;
   if (state.pendingTrigger || state.pendingEffect || state.activeAttack) return;
-  // "If my opponent has 1 Life card, can I win the game by using a [Double
-  // Attack] to deal 2 damage?" -- "No, you cannot." Bandai's own rules Q&A,
-  // under Keyword Effects; `qa_rules.pdf` is in the reference snapshot for it.
-  //
-  // The same document gives the mechanism: "If you still have 1 or more Life
-  // cards left after you have activated the [Trigger] effect from the first
-  // damage, check a Life card according to the second damage." Each point of
-  // [Double Attack] damage *checks a Life card*, so a point with no Life card
-  // left to check does nothing at all.
-  //
-  // That is not the same rule as an attack declared into 0 Life, which does
-  // win -- `resolveBattle`'s own game-win branch. The difference is that a
-  // declared attack is a new attack and this is the tail of one that has
-  // already resolved, which is why the fix belongs here and not in
-  // `dealDamage`: an *effect* that deals damage to a player on 0 Life still
-  // ends the game.
-  //
-  // The debt is dropped rather than deferred. The battle that owed it is over,
-  // and nothing inside this settle step can put a Life card back.
+  // Bandai Q&A: each [Double Attack] damage checks a Life card, so if the first leaves 0 Life, the second does nothing and does not win.
   if (state.players[owed.playerId].life.length === 0) {
     delete state.pendingBattleDamage;
     return;
@@ -176,33 +124,20 @@ export function settleEffectDamage(
 ): void {
   const trigger = state.pendingTrigger;
   if (!trigger?.fromEffect) return;
-  // Not while another effect is still resolving. The damage that parked this
-  // card was dealt from inside that effect -- OP13-091 Mars K.O.s OP14-115
-  // Rindo, whose [On K.O.] damages its own controller, while OP13-083
-  // Saturn's search is still to be answered -- and opening the window now
-  // hands the damaged player the other effect's choice, then restores the
-  // phase that effect saved from before the Trigger existed, which drops the
-  // Trigger unanswered. The card stays parked; the action that finishes the
-  // effect settles it from the phase play actually returns to.
+  // Do not open an effect-damage Trigger while another pendingEffect is unresolved, or resuming the effect will drop or misroute control.
   if (state.pendingEffect) return;
-  // Only the three interruptible steps can be resumed. Effect damage is dealt
-  // while resolving a pending effect, which happens in one of them.
   const interrupted =
     state.phase === "block" || state.phase === "counter" ? state.phase : "main";
   if (
     state.phase !== "finished" &&
     opensTriggerWindow(state, trigger.playerId, trigger.card)
   ) {
-    // Same private look as battle damage: only the damaged player sees which
-    // Life card it is while deciding. The public reveal, if it comes, is the
-    // act of activating the Trigger -- see `applyResolveTrigger`.
     events.push({
       type: "card-revealed",
       playerId: trigger.playerId,
       cardNumber: trigger.card.cardNumber,
       sourceCardNumber: trigger.card.cardNumber,
-      // A Life card an effect already turned face-up is public knowledge, so
-      // there is nothing left to keep private about it.
+      // Hidden info: only the damaged player may see the Life card while deciding, unless it was already face-up.
       ...(trigger.card.faceUp === true ? {} : { visibleTo: trigger.playerId }),
     });
     state.pendingTrigger = {
@@ -218,14 +153,6 @@ export function settleEffectDamage(
   events.push(...bankDamagedLifeCard(state, trigger.playerId, trigger.card));
 }
 
-/**
- * Hand control back once a Trigger resolves.
- *
- * A Trigger raised by battle damage returns to the attacker's Main phase, which
- * is what `resumeMainAfterBattle` does. One raised by an effect has no battle to
- * end -- it interrupted a phase that is still owed to somebody -- so it restores
- * exactly what it interrupted and leaves any live attack alone.
- */
 export function resumeAfterTrigger(state: GameState): void {
   const resume = state.pendingTrigger?.resume;
   if (!resume) {
@@ -238,21 +165,6 @@ export function resumeAfterTrigger(state: GameState): void {
   state.activePlayer = resume.playerId;
 }
 
-/**
- * Hands a pending decision to the player it names, remembering where to return.
- *
- * A `PendingEffect` has always carried the player who answers it, and every
- * effect that needed someone else to answer -- `opponent-discard`, the
- * replacement choices -- assigned `state.activePlayer` by hand at its own call
- * site. A mechanic program cannot: it is one interpreter shared by every card,
- * and the choice it suspends on is built from the DSL rather than from a branch
- * with the state in scope. ST10-010 Trafalgar Law is the first card whose
- * program names the opponent as chooser, and this is what makes that reach the
- * opponent's action list.
- *
- * Does nothing when the pending effect is already the active player's, which is
- * every other case.
- */
 export function handOverPendingEffect(state: GameState): void {
   const pending = state.pendingEffect;
   if (!pending || pending.playerId === state.activePlayer) return;
@@ -270,15 +182,7 @@ export function resumeMainAfterBattle(state: GameState): void {
   const attackerPlayerId = state.activeAttack?.attackerPlayerId;
   clearBattleScopedBasePower(state);
   state.activeAttack = null;
-  // A card parked by `dealDamage` is held outside every zone, and
-  // `settleEffectDamage` -- which runs at the very end of the action -- is what
-  // decides where it goes. Nulling it here would destroy it, which the zone
-  // invariant catches as an identity that vanished. Reachable since OP14-115
-  // Rindo, whose `[On K.O.]` deals its own controller a point of damage from
-  // inside the battle that killed it, so the parked card outlives the battle.
-  //
-  // A *battle*-damage trigger carries no `fromEffect` and nothing else settles
-  // it, so that one is still cleared here as it always was.
+  // Preserve fromEffect pendingTrigger when battle ends; settleEffectDamage at end-of-action settles that parked Life card.
   if (!state.pendingTrigger?.fromEffect) state.pendingTrigger = null;
   if (state.phase !== "finished" && attackerPlayerId) {
     state.phase = "main";
@@ -286,18 +190,7 @@ export function resumeMainAfterBattle(state: GameState): void {
   }
 }
 
-/**
- * Drops the power modifiers given "for this battle" once no battle is open.
- *
- * Run after every action rather than at each place a battle ends, because a
- * battle ends in several: the damage step, an attacker or target leaving the
- * field, a K.O. that opens an `[On K.O.]`, a replacement that cancels it. A
- * modifier that outlived its battle would defend that card against every
- * later attack this turn.
- *
- * Leaves an array untouched unless it holds one, so a state with none
- * serializes and hashes exactly as it would without this pass.
- */
+// Runs after every action because battles can end mid-step; avoid mutating arrays without battle modifiers to preserve state hashes.
 export function clearBattleScopedPower(state: GameState): void {
   if (state.activeAttack) return;
   for (const playerId of ["p1", "p2"] as const) {
@@ -317,15 +210,6 @@ export function clearBattleScopedPower(state: GameState): void {
   }
 }
 
-/**
- * Drops the base-power overrides written "during this battle".
- *
- * OP14-009 Trafalgar Law's swap is the only source. Every other base-power
- * setter is turn-scoped and is cleaned up with the rest of the turn's
- * modifiers in `completeEndTurn`; this one has to go when the fight it was
- * written for does, or the swap defends the whole turn. Any turn-scoped setter
- * on the same card stays, and applies again once the swap is gone.
- */
 function clearBattleScopedBasePower(state: GameState): void {
   for (const playerId of ["p1", "p2"] as const) {
     const player = state.players[playerId];

@@ -84,12 +84,6 @@ export {
   type PrintedTextPack,
 } from "./text.js";
 
-/**
- * The whole per-identity block map, not just {@link cardBlockIcons}'s lookup.
- *
- * `tools/audit-cards/src/rotation-check.ts` diffs it wholesale against a fresh
- * reading of Bandai's pages, which a per-card accessor cannot express.
- */
 export { cardBlockPrintings } from "./generated-blocks.js";
 
 export {
@@ -108,13 +102,6 @@ export {
   type StandardFloor,
 } from "./block-icons.js";
 
-/**
- * Print rarity, as it appears on the card.
- *
- * Only sealed cares: a booster pack is defined by its rarity slots. `L` is a
- * Leader's own rarity rather than a tier above `SEC`, so nothing should order
- * these as if they ranked.
- */
 export type CardRarity = "C" | "UC" | "R" | "SR" | "SEC" | "L" | "P";
 
 export interface CardDefinition {
@@ -127,30 +114,15 @@ export interface CardDefinition {
   colors?: readonly string[];
   types: readonly string[];
   attribute: string | null;
-  /**
-   * The printed text, where the record still carries it.
-   *
-   * Generated records do not: the text is Bandai's copyright and the audit
-   * commits only what {@link CardRules} derives from it, keeping the words in
-   * a gitignored cache. Hand-authored records carry theirs until they move to
-   * the same pipeline. Nothing that decides legality reads these fields --
-   * read `rules`, and read text through `printedText()` for display.
-   */
+  // Absent on generated records; legality must read rules, and display must call printedText().
   effect?: string;
   trigger?: string;
-  /** Everything the rules read off the printed text. See `deriveRules`. */
   rules: CardRules;
-  /** sha256 of the printed `{effect, trigger}`, so a record can prove which text it was derived from without holding it. */
   officialTextHash?: string;
   sourceMatch?: boolean;
-  /** Printed rarity, where a source records it. OP14-OP17 carry it. */
   rarity?: CardRarity;
 }
 
-/**
- * A card as a source file declares it: `rules` may be absent when the record
- * carries its printed text, and is derived on the way into the registry.
- */
 export type CardRecord = Omit<CardDefinition, "rules"> &
   Partial<Pick<CardDefinition, "rules">>;
 
@@ -159,11 +131,6 @@ export interface PlayableCardDefinition extends CardDefinition {
   power: number;
 }
 
-/**
- * A record with its rules resolved: committed with the record, or derived
- * from the text the record still carries. A record with neither is a data
- * error, and saying so at load beats every consumer discovering it.
- */
 export function resolveCardRecord(card: CardRecord): CardDefinition {
   if (card.rules) return card as CardDefinition;
   if (card.effect === undefined || card.trigger === undefined) {
@@ -207,24 +174,6 @@ const fixtureCards: CardRecord[] = [
     effect: "",
     trigger: "",
   },
-  /**
-   * Leaders and Stages carrying the identities EB-03's gates name and the
-   * shipped pool has none of.
-   *
-   * Six of the extra booster's clauses open on a Leader's printed *name* or on
-   * a Stage by name, and Bandai has printed neither in any product this pool
-   * imports: a Leader called [Uta] (EB03-003), [Kouzuki Oden] (EB03-016),
-   * [Perona] (EB03-049) or [Vegapunk] (EB03-058), the Stage [Zou] (EB03-013)
-   * or the Stage [Onigashima Island] (EB03-044). Without these records the
-   * positive branch of each is unreachable and only the closed gate could be
-   * tested, which is half a test.
-   *
-   * A name is a single field, so a Leader fixture cannot stand in for four
-   * names the way EB-04's one type-carrying record stood in for its six type
-   * gates -- hence one per name. Every test that uses one is paired with a case
-   * behind a Leader that carries a different name, so a passing gate is never
-   * mistaken for a gate that is not read at all; see `test/eb03.test.ts`.
-   */
   {
     cardNumber: "FIX-LEADER-UTA",
     name: "Uta",
@@ -298,22 +247,6 @@ const fixtureCards: CardRecord[] = [
     trigger: "",
   },
   {
-    /**
-     * A Leader that carries the identities EB-04's Leader gates name and the
-     * shipped pool has none of.
-     *
-     * Six of the extra booster's clauses open on a Leader's type or name --
-     * {Minks} (EB04-013, EB04-017, EB04-019), {Foxy Pirates} (EB04-036,
-     * EB04-037), a "CP" substring (EB04-048) and [Nefeltari Vivi] (EB04-021) --
-     * and Bandai has printed a Leader for none of them. Without this record the
-     * positive branch of each is unreachable and only the closed gate could be
-     * tested, which is half a test.
-     *
-     * One record rather than six because the alternative is six near-identical
-     * ones. Carrying several identities at once cannot prove a clause *needs*
-     * the one it names, so every test that uses this is paired with a case
-     * behind a real Leader that lacks it -- see `test/eb04.test.ts`.
-     */
     cardNumber: "FIX-LEADER-EB04",
     name: "Nefeltari Vivi",
     category: "leader",
@@ -351,7 +284,6 @@ const fixtureCards: CardRecord[] = [
   },
 ];
 
-/** A record as its own source of truth, with its rules resolved. */
 const setRecord = (card: CardRecord): [string, CardDefinition] => [
   card.cardNumber,
   resolveCardRecord(card),
@@ -359,25 +291,10 @@ const setRecord = (card: CardRecord): [string, CardDefinition] => [
 
 export const cardRegistry = new Map<string, CardDefinition>([
   ...fixtureCards.map(setRecord),
-  // The one card with no listing anywhere: see its file for the provenance.
   ...sealedPromoCards.map(setRecord),
-  // Every card a community deck plays outside the imported sets, read from
-  // Bandai's page by the audit's community pass -- what the hand-authored
-  // card files used to hold.
   ...communityCardRecords.map(setRecord),
   ...formatCardRecords.map(setRecord),
-  // Last, so a whole-set import wins for its own identities. A card can reach
-  // the registry twice -- OP15-036 is both an OP15 card and a card an ST31-36
-  // structure deck ships -- and the set-level record is the one that carries
-  // the printed rarity, which the per-deck record has no source for.
-  //
-  // A card can also reach the registry through the community pass above,
-  // which reads the page of the deck that plays it rather than the card's own
-  // series page, and Bandai's two pages can print different wording for one
-  // number: OP10-065 Sugar reads "[printed text omitted -- pnpm card:text OP10-065]" on the OP-10 page and "Rest 1 of your DON!! cards and you may
-  // rest this Character" on the EB-04 reprint page. The set record wins, so
-  // the record's rules and its text hash describe the same sentence -- which
-  // is what `pnpm decks:provenance:check` exists to catch.
+  // Order matters: set spreads go last so duplicate cardNumbers keep set-level rarity and set-page rules over community/deck records.
   ...op05CardRecords.map(setRecord),
   ...op06CardRecords.map(setRecord),
   ...op07CardRecords.map(setRecord),
@@ -420,13 +337,6 @@ export const cardRegistry = new Map<string, CardDefinition>([
   ...st20CardRecords.map(setRecord),
 ]);
 
-/**
- * The lookup surface a caller needs to know what a card is, as a value rather
- * than a set of functions closing over one global registry. `createCardDatabase`
- * lets a fork or a test scope the card universe to something other than the
- * shipped pool; `cards` below is that shipped pool, and is what every existing
- * caller keeps using through the free functions.
- */
 export interface CardDatabase {
   get(cardNumber: string): CardDefinition | undefined;
   require(cardNumber: string): CardDefinition;
@@ -446,15 +356,10 @@ export function createCardDatabase(
   return databaseOver(registry);
 }
 
-/** A database that reads `registry` live, so a card added later is seen. */
 function databaseOver(
   registry: ReadonlyMap<string, CardDefinition>,
 ): CardDatabase {
   const factsOf = new Map<string, CardFacts>();
-  // Facts carry the card's printed text, which arrives as a runtime asset and
-  // can arrive after something has already asked. Without this a card looked
-  // up before the pack loaded keeps its text-free facts for the life of the
-  // process -- and `observe()` hands those facts to every agent and screen.
   onPrintedTextChange(() => {
     factsOf.clear();
   });
@@ -482,28 +387,8 @@ function databaseOver(
   };
 }
 
-/**
- * The shipped pool, as every caller uses it today -- plus whatever a host has
- * added with `registerCards`, since it reads `cardRegistry` itself.
- */
 export const cards: CardDatabase = databaseOver(cardRegistry);
 
-/**
- * Adds cards the engine does not ship to the pool every game is played with.
- *
- * For an app built on the engine that serves cards this package has not
- * imported yet -- its own test cards, or a set before the engine adds it. Call
- * it once at startup, before the first game: the engine reads one pool, so a
- * card registered mid-game would change what an ongoing game sees.
- *
- * Each record is the card's number, stats and printed `effect`/`trigger`, from
- * which its rules are derived the way the audit derives a shipped card's: a
- * keyword such as `[Blocker]` or `[Rush]` works. A clause with an effect does
- * not, because card behaviour is code that ships with the engine; such a card
- * plays as its stats until the engine adds it. A card number the engine
- * already ships is refused rather than replaced, because that card's
- * behaviour is written against its own printed text.
- */
 export function registerCards(records: readonly CardRecord[]): void {
   const shipped = records.filter((card) => cardRegistry.has(card.cardNumber));
   if (shipped.length > 0) {
@@ -511,20 +396,11 @@ export function registerCards(records: readonly CardRecord[]): void {
       `CARD_ALREADY_SHIPPED: ${shipped.map((card) => card.cardNumber).join(", ")}`,
     );
   }
-  // Resolve every record before adding any, so a malformed one leaves the pool
-  // as it was.
+  // Resolve all records before mutating cardRegistry so a malformed entry leaves the registry unchanged.
   const resolved = records.map(setRecord);
   for (const [cardNumber, card] of resolved) cardRegistry.set(cardNumber, card);
 }
 
-/**
- * The printed text of a card, from whoever holds it.
- *
- * A loaded pack wins over text the record itself still carries, so the player
- * sees one source; a record with neither has no text to show, and every
- * caller that displays text has to cope with `undefined`. Nothing that decides
- * legality may call this: that is what `CardDefinition.rules` is for.
- */
 export function printedText(cardNumber: string): PrintedText | undefined {
   const loaded = loadedPrintedText(cardNumber);
   if (loaded) return loaded;
@@ -534,20 +410,6 @@ export function printedText(cardNumber: string): PrintedText | undefined {
   return { effect: card.effect, trigger: card.trigger };
 }
 
-/**
- * The text of one timed clause, for naming an action by what it actually does.
- *
- * Legal actions used to summarise an activation as "Activate Enel", which names
- * three different cards in one Purple Enel deck -- the Leader, OP15-060 and
- * OP15-118 -- and says nothing about the cost or the effect. An LLM playtest
- * held two OP15-060 Enel back as Blockers for a whole turn without ever
- * activating the ability that grants [Blocker], with the activation legal and
- * offered at every decision. Its deck dossier described the ability correctly;
- * the action it had to click did not.
- *
- * Undefined without text: the label then names the card and its cost from the
- * committed clause summary, and a client holding a text pack fills the rest.
- */
 export function clauseText(
   cardNumber: string,
   marker: ClauseMarker,
@@ -562,12 +424,6 @@ export function counterClauseParts(
   return clauseParts(cardNumber, "[Counter]");
 }
 
-/**
- * A printed clause split into the parts a label needs. The cost, power and
- * "does anything else" answer come from the committed rules, so the engine's
- * Counter step and a client with no text agree; `rest` -- the text of that
- * something else -- is present only when the process holds the text.
- */
 export function clauseParts(
   cardNumber: string,
   marker: ClauseMarker,
@@ -579,10 +435,6 @@ export function clauseParts(
   return fromText?.rest ? { ...summary, rest: fromText.rest } : { ...summary };
 }
 
-/**
- * Every printed piece of behaviour on a card, as the unit a test can cover:
- * the committed `rules.clauses`, so the coverage gate needs no text on disk.
- */
 export function printedClauses(cardNumber: string): readonly ClauseId[] {
   return requireKnownCard(cardNumber).rules.clauses as readonly ClauseId[];
 }
@@ -613,62 +465,29 @@ function factsFromDefinition(
   };
 }
 
-/**
- * The printed, public identity of a card number, in the shape policies consume.
- *
- * A thin wrapper over the shipped `cards` database, which caches by identity.
- */
 export function cardFacts(cardNumber: string): CardFacts {
   return cards.facts(cardNumber);
 }
 
-/**
- * Every name `cardNumber` answers to: its own, then any the text grants it
- * through "[printed text omitted -- pnpm card:text <card>]" (see `deriveRules`).
- */
 export function cardNames(cardNumber: string): readonly string[] {
   const definition = requireKnownCard(cardNumber);
   return [definition.name, ...definition.rules.nameAliases];
 }
 
-/**
- * "This Leader is treated as a card with all card names, types, and attributes."
- * -- every identity question answers yes, so it is a predicate, not a list.
- */
 export function isIdentityWildcard(cardNumber: string): boolean {
   return requireKnownCard(cardNumber).rules.identityWildcard;
 }
 
-/** Whether `cardNumber` answers to `name`, printed or granted. */
 export function hasCardName(cardNumber: string, name: string): boolean {
   if (isIdentityWildcard(cardNumber)) return true;
   return cardNames(cardNumber).includes(name);
 }
 
-/**
- * Whether `cardNumber` has `type`, printed or granted.
- *
- * Every leader-facing type check routes through this so the wildcard Leader is
- * honoured in one place instead of forty. Checks against a *Character's* types
- * may still read `definition.types` directly: the only wildcard card in the pool
- * is a Leader, and `test/sealed-promo.test.ts` pins that invariant so this stays
- * true if another wildcard is ever added.
- */
 export function hasCardType(cardNumber: string, type: string): boolean {
   if (isIdentityWildcard(cardNumber)) return true;
   return requireKnownCard(cardNumber).types.includes(type);
 }
 
-/**
- * Whether any of `cardNumber`'s types *contains* `text`.
- *
- * Bandai writes two different restrictions and they are not the same question:
- * "{Baroque Works} type" names one type exactly, and "a type including
- * \"Baroque Works\"" also reaches {Former Baroque Works}. OP14's Black package
- * prints the second on nine cards, and the pool holds six Former Baroque Works
- * Characters for it to find, so reading it as the first would quietly halve the
- * archetype.
- */
 export function hasCardTypeIncluding(
   cardNumber: string,
   text: string,
@@ -677,14 +496,6 @@ export function hasCardTypeIncluding(
   return requireKnownCard(cardNumber).types.some((type) => type.includes(text));
 }
 
-/**
- * Whether `cardNumber` has `attribute`, printed or granted.
- *
- * A card can print two attribute icons, which Bandai's card list records as
- * one slash-joined field -- OP17-114 Kikunojo is `Slash/Strike`. Such a card
- * has both, so an equality test against the raw field silently drops it from
- * every attribute-gated effect. Split, then compare.
- */
 export function hasCardAttribute(
   cardNumber: string,
   attribute: string,
@@ -693,7 +504,6 @@ export function hasCardAttribute(
   return cardAttributes(requireKnownCard(cardNumber)).includes(attribute);
 }
 
-/** The attributes a card prints, from the slash-joined printed field. */
 export function cardAttributes(card: CardDefinition): readonly string[] {
   return card.attribute?.split("/").map((part) => part.trim()) ?? [];
 }
@@ -702,12 +512,6 @@ export function requireKnownCard(cardNumber: string): CardDefinition {
   return cards.require(cardNumber);
 }
 
-/**
- * A card that can sit on the board: it has a printed cost and power.
- *
- * A Leader or an Event has neither, so anything that puts a Character into
- * play needs this narrowing rather than `requireKnownCard`.
- */
 export function requirePlayableCard(
   cardNumber: string,
 ): PlayableCardDefinition {

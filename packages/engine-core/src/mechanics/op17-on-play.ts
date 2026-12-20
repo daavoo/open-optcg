@@ -1,10 +1,3 @@
-/**
- * OP17 `[On Play]` programs.
- *
- * OP17 is the largest set in the pool by a wide margin, so its programs are
- * split by the timing window they fire in rather than kept in one module; every
- * other set fits in one file. See `mechanics/README.md`.
- */
 import { SOURCE_BINDING } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import {
@@ -19,10 +12,6 @@ import {
 export const op17OnPlayMechanics: SetMechanics = {
   onPlay: [
     [
-      // OP17-009 Haruta: "[printed text omitted -- pnpm card:text OP17-009]"
-      //
-      // "Base power", so `maxPower` -- the same bound the rest of the format
-      // uses for base-power removal.
       "OP17-009",
       {
         effect: {
@@ -41,11 +30,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-016 Rakuyo: "[printed text omitted -- pnpm card:text OP17-016]"
-      //
-      // The `choose` max of 2 makes the "up to 2" a real choice: each pick is
-      // offered one at a time and the player may stop early, exactly like the
-      // other multi-K.O. On Plays in the pool.
       "OP17-016",
       {
         effect: {
@@ -64,10 +48,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-014 Whitey Bay: "[printed text omitted -- pnpm card:text OP17-014]"
-      //
-      // "Up to 1", so `min: 0`: the K.O. can be declined with a target on the
-      // board. `maxPower` is the base-power ceiling the text names.
       "OP17-014",
       {
         effect: {
@@ -86,18 +66,10 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-113 Streusen: "[printed text omitted -- pnpm card:text OP17-113]"
-      //
-      // The standard look-and-add search, one type deeper.
       "OP17-113",
       lookAndAdd(3, "op17-streusen-looked", { type: "Big Mom Pirates" }),
     ],
     [
-      // OP17-082 Sanji: "[printed text omitted -- pnpm card:text OP17-082]"
-      //
-      // The trash is not optional and not a cost -- it is the second half of the
-      // draw -- so it is a mandatory `choose` of exactly 2 after the draw lands.
-      // Drawing first matters: the two cards just drawn are legal discards.
       "OP17-082",
       {
         effect: {
@@ -121,7 +93,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-084 Tony Tony.Chopper: "[printed text omitted -- pnpm card:text OP17-084]"
       "OP17-084",
       {
         effect: {
@@ -144,7 +115,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-090 Franky: "[printed text omitted -- pnpm card:text OP17-090]"
       "OP17-090",
       {
         effect: {
@@ -167,9 +137,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-091 Brook: "[printed text omitted -- pnpm card:text OP17-091]"
-      //
-      // The opponent chooses which card, so this is a `choose` resolved by them.
       "OP17-091",
       {
         effect: {
@@ -191,28 +158,9 @@ export const op17OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP17-080", lookAndAddOrTrash(3, "op17-usopp-looked", { type: "Elbaph" })],
     [
-      // OP17-080 Usopp: "[printed text omitted -- pnpm card:text OP17-080]" Its own +3000 power clause is registered in
-      // `static-abilities.ts` alongside the rest of the Elbaph Commons.
-      "OP17-080",
-      lookAndAddOrTrash(3, "op17-usopp-looked", { type: "Elbaph" }),
-    ],
-    [
-      // OP17-049 Charlotte Linlin: "[printed text omitted -- pnpm card:text OP17-049]" Its
-      // `[On Your Opponent's Attack]` half is `onOpponentAttackPrograms`,
-      // below.
-      //
-      // The same "opponent picks the lesser evil" shape as OP17-099: `choice`
-      // with `chooser: "opponent"` hands the branch itself to the other
-      // player, who is also the one who loses 2 cards in the second branch --
-      // "[printed text omitted -- pnpm card:text OP17-099]" reads the same as
-      // OP17-091 Brook's "your opponent trashes 1 card", the opponent picking
-      // which of their own cards go, so `chooser: "opponent"` on the inner
-      // `choose` too.
-      //
-      // `exhaustive` rather than `min: 2`: Bandai's Q&A has an opponent who
-      // picks this branch holding one card trash that one, and `min: 2` would
-      // skip the clause whole against a hand of one (rule 8-4-4-1).
+      // Bandai CR 8-4-4-1: use exhaustive (not min: 2) so an opponent choosing this branch with 1 card in hand trashes that 1.
       "OP17-049",
       {
         effect: {
@@ -246,22 +194,9 @@ export const op17OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP17-045", { effect: { kind: "draw", player: "self", count: 1 } }],
     [
-      // OP17-045 Kyo: "[On Play] Draw 1 card." Its removal-replacement clause
-      // ("[printed text omitted -- pnpm card:text OP17-045]") is
-      // `hand-trash-replacement`, the new pending kind in `effects.ts`, offered
-      // through `replacementOptionsFor` in `removal.ts`.
-      "OP17-045",
-      { effect: { kind: "draw", player: "self", count: 1 } },
-    ],
-    [
-      // OP17-086 Nami: "[printed text omitted -- pnpm card:text OP17-086]"
-      //
-      // Gated on an {Elbaph} card actually being in hand before the `optional`
-      // is even offered: `choose`'s own `min: 1` only skips *itself* when
-      // nothing qualifies, and the `draw` chained after it in the same
-      // `sequence` would still fire for free if the cost silently failed to
-      // pay.
+      // Outer if guard is required: choose min:1 only skips itself on 0 matches, so sequence would still run draw for free.
       "OP17-086",
       {
         effect: {
@@ -297,22 +232,8 @@ export const op17OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP17-089", lookAndAddOrTrash(3, "op17-saul-looked", { type: "Elbaph" })],
     [
-      // OP17-089 Jaguar.D.Saul: the same search, over the giants' `+12 cost`
-      // static clause registered in `static-abilities.ts`.
-      "OP17-089",
-      lookAndAddOrTrash(3, "op17-saul-looked", { type: "Elbaph" }),
-    ],
-    [
-      // OP17-085 Dorry: "[printed text omitted -- pnpm card:text OP17-085]" Its own `+12 cost` is registered in
-      // `static-abilities.ts` alongside the rest of the Elbaph giants.
-      //
-      // "hand or trash" is `zone`'s array form. `maxCost` reads effective
-      // cost, and Brogy's own `+12 cost` is read only on the field, so a copy
-      // in hand or trash is the printed 5 the clause asks for. The
-      // restriction is the new `restrict-player` node -- the first in the pool scoped to the
-      // player rather than to one card instance, since it shuts off every
-      // Character play for the rest of the turn, not just this one.
       "OP17-085",
       {
         effect: {
@@ -350,7 +271,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-092 Brogy: the mirror image of OP17-085 Dorry.
       "OP17-092",
       {
         effect: {
@@ -388,8 +308,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-093 Monkey.D.Luffy: "[printed text omitted -- pnpm card:text OP17-093]" Its
-      // conditional [Rush] is registered in `static-abilities.ts`.
       "OP17-093",
       {
         effect: {
@@ -414,12 +332,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-030 Monkey D. Luffy: "[printed text omitted -- pnpm card:text OP17-030]"
-      //
-      // The cost rests an active DON!! rather than returning it, so the DON!! stays
-      // on the field and still counts for [DON!! xN] conditions -- and it has to be
-      // *active* to be rested, which is what `active-don` asks and `field-don`,
-      // counting rested and given DON!! too, did not.
       "OP17-030",
       {
         effect: {
@@ -449,10 +361,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-022 Shanks: "[printed text omitted -- pnpm card:text OP17-022]" [Rush] is
-      // printed keyword text and needs no program. "All" is `select`'s
-      // dedicated `"all"` count, so every opposing Character is bound and
-      // `rest`'s generic per-binding loop rests every one of them.
       "OP17-022",
       {
         effect: {
@@ -475,7 +383,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-031 Yasopp: "[printed text omitted -- pnpm card:text OP17-031]" Its "[printed text omitted -- pnpm card:text OP17-031]" half is `onEndOfYourTurnPrograms`, below.
       "OP17-031",
       {
         effect: {
@@ -484,10 +391,6 @@ export const op17OnPlayMechanics: SetMechanics = {
             { kind: "draw", player: "self", count: 1 },
             {
               kind: "choose",
-              // `canRest` for the same reason every other "rest up to 1 of
-              // your opponent's Characters" in the pool carries it: resting a
-              // rested Character does nothing, and a Character under a
-              // "cannot be rested" effect is not a target the clause has.
               selector: {
                 player: "opponent",
                 zone: "board",
@@ -505,15 +408,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-046 Gloriosa: "[printed text omitted -- pnpm card:text OP17-046]" [Blocker] is
-      // printed keyword text and needs no program.
-      //
-      // "A Character" names no side, so either board is eligible -- but
-      // `CardSelector.player` only ever reads one side at a time, unlike
-      // `MechanicCondition`'s `"either"`. A `choice` between the two boards
-      // reads the same as one combined pick: at most one card total moves,
-      // because each branch's own `choose` caps at 1 and only one branch is
-      // ever taken.
       "OP17-046",
       {
         effect: {
@@ -566,9 +460,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-004 Inuarashi & Nekomamushi: "[printed text omitted -- pnpm card:text OP17-004]"Whitebeard Pirates"[printed text omitted -- pnpm card:text OP17-004]"
-      //
-      // `anyOf` is exactly this shape: two alternative types, one target.
       "OP17-004",
       {
         effect: {
@@ -577,11 +468,6 @@ export const op17OnPlayMechanics: SetMechanics = {
             player: "self",
             zone: "board",
             category: "character",
-            // "{Land of Wano} type" names one type exactly; "a type including
-            // \"Whitebeard Pirates\"" is the substring form and also reaches
-            // {Whitebeard Pirates Allies}. Two different printed restrictions in
-            // one clause, and reading the second as the first dropped OP16-016
-            // Ramba and OP16-017 LittleOars Jr. from a grant they qualify for.
             anyOf: [
               { type: "Land of Wano" },
               { typeIncluding: "Whitebeard Pirates" },
@@ -600,8 +486,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-028 Bonk Punch & Monster: "[printed text omitted -- pnpm card:text OP17-028]" [Blocker] is
-      // printed keyword text and needs no program.
       "OP17-028",
       {
         effect: {
@@ -610,7 +494,6 @@ export const op17OnPlayMechanics: SetMechanics = {
             player: "opponent",
             zone: "board",
             category: "character",
-            // "A cost of 6 or less" is the cost the Character has now.
             maxCost: 6,
             rested: true,
           },
@@ -622,9 +505,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-066 Kurozumi Orochi: "[printed text omitted -- pnpm card:text OP17-066]"
-      //
-      // Draw before discard, so the drawn cards are legal discards.
       "OP17-066",
       {
         effect: donMinus(1, {
@@ -652,7 +532,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-067 Kurozumi Kanjuro: "[printed text omitted -- pnpm card:text OP17-067]"
       "OP17-067",
       {
         effect: donMinus(1, {
@@ -675,7 +554,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-069 Jack: "[printed text omitted -- pnpm card:text OP17-069]"
       "OP17-069",
       {
         effect: donMinus(1, {
@@ -706,7 +584,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-071 Who's.Who: "[printed text omitted -- pnpm card:text OP17-071]"
       "OP17-071",
       {
         effect: donMinus(1, {
@@ -725,12 +602,7 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-075 X.Drake: "[printed text omitted -- pnpm card:text OP17-075]"
-      //
-      // X.Drake's controller picks, face-down (Bandai's OP-17 Q&A): a position
-      // in the opponent's hand, never a look at it, which is `pick-from-hand`'s
-      // `"blind"`. Compare OP17-091 Brook, which prints "your opponent trashes"
-      // and so leaves the pick with the hand's owner.
+      // Bandai OP-17 Q&A: controller picks a face-down position (blind) without viewing opponent's hand.
       "OP17-075",
       {
         effect: donMinus(2, {
@@ -747,10 +619,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-105 Charlotte Chiffon: "[printed text omitted -- pnpm card:text OP17-105]"
-      //
-      // A declinable cost that is itself filtered -- only a Trigger card pays --
-      // and a target filtered the same way. `hasTrigger` covers both.
       "OP17-105",
       {
         effect: {
@@ -793,7 +661,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-024 Howling Gab: "[printed text omitted -- pnpm card:text OP17-024]" [Banish] is printed keyword text and needs no program.
       "OP17-024",
       {
         effect: {
@@ -812,7 +679,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-052 Don Marlon: "[printed text omitted -- pnpm card:text OP17-052]"
       "OP17-052",
       {
         effect: {
@@ -836,11 +702,7 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-050 Streusen: "[printed text omitted -- pnpm card:text OP17-050]"
-      //
-      // One end for both cards: Bandai's Q&A rules out putting one on top and
-      // the other at the bottom. So the end is a `choice` asked once, after the
-      // look, and `order-to-bottom` then asks the order at that end.
+      // Bandai Q&A: both cards must go to the same end (top or bottom), not split.
       "OP17-050",
       {
         effect: {
@@ -893,14 +755,7 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-106 Charlotte Smoothie: "[printed text omitted -- pnpm card:text OP17-106]"
-      //
-      // `[Your Turn]` is not decoration here: this Character can arrive on the
-      // opponent's turn, off its own Trigger, and the clause does not fire then.
-      //
-      // The cost is gated on `active-don` rather than `field-don`: `rest-don` rests
-      // whatever is active and does not fail, so a player with two rested DON!!
-      // and none active would otherwise pay nothing and gain a Life card.
+      // Gate on active-don: rest-don rests what is active without failing, so 0 active DON!! would otherwise grant the effect free.
       "OP17-106",
       {
         effect: {
@@ -952,8 +807,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-003 Izo: "[printed text omitted -- pnpm card:text OP17-003]" Its
-      // `[Rush: Character]` keyword is registered in `static-abilities.ts`.
       "OP17-003",
       {
         effect: {
@@ -1011,14 +864,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-005 Edward.Newgate: "[printed text omitted -- pnpm card:text OP17-005]"
-      //
-      // "Monocolored" gates the clause on the Leader *not* being multicolored --
-      // the DSL has no negation combinator, so this reads as `if multicolored:
-      // do nothing` with the real effect in `else`, the mirror image of every
-      // other card that gates positively on `leader-multicolored`. Its own
-      // hand-price clause ("[printed text omitted -- pnpm card:text OP17-005]") is a static hand-price
-      // clause, not a mechanic program; see `STATIC_HAND_DISCOUNTS` in `don.ts`.
       "OP17-005",
       {
         effect: {
@@ -1035,11 +880,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-013 Portgas.D.Ace: "[printed text omitted -- pnpm card:text OP17-013]"
-      //
-      // Its printed Trigger -- "[printed text omitted -- pnpm card:text OP17-013]" -- is a
-      // static hand-price clause, not a mechanic program; see
-      // `STATIC_HAND_DISCOUNTS` in `don.ts`.
       "OP17-013",
       {
         effect: {
@@ -1071,7 +911,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-007 Kouzuki Oden: "[printed text omitted -- pnpm card:text OP17-007]"
       "OP17-007",
       {
         effect: {
@@ -1127,8 +966,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-043 Ganzui: "[printed text omitted -- pnpm card:text OP17-043]" Unlike OP17-008, this one
-      // carries no Leader-name restriction.
       "OP17-043",
       {
         effect: {
@@ -1140,7 +977,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-008 Jozu: "[printed text omitted -- pnpm card:text OP17-008]"
       "OP17-008",
       {
         effect: {
@@ -1160,7 +996,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-027 Benn.Beckman: "[printed text omitted -- pnpm card:text OP17-027]"
       "OP17-027",
       {
         effect: {
@@ -1188,7 +1023,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-029 Hongo: "[printed text omitted -- pnpm card:text OP17-029]"
       "OP17-029",
       {
         effect: {
@@ -1213,30 +1047,15 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-032 Limejuice: "[printed text omitted -- pnpm card:text OP17-032]"Red-Haired Pirates"[printed text omitted -- pnpm card:text OP17-032]"
       "OP17-032",
       lookAndAdd(3, "op17-032-look", { typeIncluding: "Red-Haired Pirates" }),
     ],
     [
-      // OP17-033 Lucky Roux: "[printed text omitted -- pnpm card:text OP17-033]"Red-Haired Pirates"[printed text omitted -- pnpm card:text OP17-033]" Its `[On Your Opponent's Attack]` half is registered
-      // separately in `onOpponentAttackPrograms`.
       "OP17-033",
       lookAndAdd(3, "op17-033-look", { typeIncluding: "Red-Haired Pirates" }),
     ],
+    ["OP17-040", { effect: { kind: "draw", player: "self", count: 1 } }],
     [
-      // OP17-040 Edward.Newgate: "[On Play] Draw 1 card." Its watcher clause --
-      // "[printed text omitted -- pnpm card:text OP17-040]" -- is
-      // registered separately in `leaderWatcherPrograms`, below.
-      "OP17-040",
-      { effect: { kind: "draw", player: "self", count: 1 } },
-    ],
-    [
-      // OP17-041 Wang Zhi: "[printed text omitted -- pnpm card:text OP17-041]"
-      //
-      // "In any order" is `select`+`move`, the engine's existing convention for
-      // an unconstrained reorder (see `lookAndAdd`'s own "place the rest" step):
-      // nothing in the format's bottom-of-deck placements makes the order
-      // observable, so there is nothing to choose between.
       "OP17-041",
       {
         effect: {
@@ -1258,11 +1077,6 @@ export const op17OnPlayMechanics: SetMechanics = {
               },
               {
                 kind: "select",
-                // "a base cost of 1" is exact and printed, so it is
-                // `minBaseCost`/`maxBaseCost` together, the same shape the
-                // OP16 Whitebeard shell uses for "[printed text omitted -- pnpm card:text <card>]". `maxCost: 1` got both halves wrong: it read the
-                // *effective* cost, which the OP-17 Elbaph giants move by +12,
-                // and it read "1 or less", which also swept up a cost-0 body.
                 selector: {
                   player: "opponent",
                   zone: "board",
@@ -1285,12 +1099,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-042 Kaido: "[printed text omitted -- pnpm card:text OP17-042]"
-      //
-      // "Reveal" as a cost, not "trash": the chosen cards stay in hand. The
-      // `choose` still gates the effect on 3 qualifying cards actually being
-      // there, which is the clause's whole gameplay weight; only the cosmetic
-      // reveal-to-the-opponent event is not modelled.
       "OP17-042",
       {
         effect: {
@@ -1323,7 +1131,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-059 Aramaki: "[printed text omitted -- pnpm card:text OP17-059]"
       "OP17-059",
       {
         effect: donMinus(1, {
@@ -1348,7 +1155,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-065 Queen: "[printed text omitted -- pnpm card:text OP17-065]"
       "OP17-065",
       {
         effect: donMinus(1, {
@@ -1378,7 +1184,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-073 Basil Hawkins: "[printed text omitted -- pnpm card:text OP17-073]"
       "OP17-073",
       {
         effect: {
@@ -1418,16 +1223,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-054 Miss Buckingham Stussy: "[printed text omitted -- pnpm card:text OP17-054]" Its `[Activate: Main]` half is
-      // registered separately in `activateMainPrograms`.
-      // OP17-054 Miss Buckingham Stussy: "[printed text omitted -- pnpm card:text OP17-054]"
-      //
-      // `maxBaseCost`, not `maxCost`: the clause prints "base cost", which is
-      // the printed number, where `maxCost` reads the effective one. The
-      // difference is the whole OP-17 Elbaph package -- OP17-089 Jaguar.D.Saul
-      // is printed at 4 and sits on the field at 16 -- so with the effective
-      // filter this clause could not touch a single giant, which is exactly the
-      // matchup the card is wanted in. See `maxBaseCost` in `mechanics.ts`.
       "OP17-054",
       {
         effect: {
@@ -1451,7 +1246,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-060 Ulti & Page One: "[printed text omitted -- pnpm card:text OP17-060]"
       "OP17-060",
       {
         effect: {
@@ -1489,8 +1283,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-061 Lead Performers: "[printed text omitted -- pnpm card:text OP17-061]" Its `[Activate: Main]` half is
-      // registered separately in `activateMainPrograms`.
       "OP17-061",
       {
         effect: donMinus(1, {
@@ -1516,14 +1308,12 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-074 Yamato: "[printed text omitted -- pnpm card:text OP17-074]"
       "OP17-074",
       {
         effect: { kind: "add-don", player: "self", count: 1, rested: true },
       },
     ],
     [
-      // OP17-081 Gerd: "[printed text omitted -- pnpm card:text OP17-081]"
       "OP17-081",
       {
         effect: {
@@ -1567,9 +1357,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-087 Nico Robin: "[printed text omitted -- pnpm card:text OP17-087]" Its static +3000 power is registered in
-      // `static-abilities.ts`, alongside the Elbaph Commons it shares the clause
-      // with.
       "OP17-087",
       {
         effect: {
@@ -1592,7 +1379,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-103 Charlotte Katakuri: "[printed text omitted -- pnpm card:text OP17-103]"
       "OP17-103",
       {
         effect: {
@@ -1640,7 +1426,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-104 Charlotte Cracker: "[printed text omitted -- pnpm card:text OP17-104]"
       "OP17-104",
       {
         effect: {
@@ -1692,10 +1477,7 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-109 Charlotte Pudding: "[printed text omitted -- pnpm card:text OP17-109]"
-      // The draw is nested inside the cost rather than sequenced after it, so
-      // a hand with no [Trigger] pays nothing and draws nothing -- a `choose`
-      // short of its `min` is skipped and the queue would otherwise run on.
+      // Nest draw inside choose so failing min skips drawing; in a sequence, choose is skipped and later steps still run.
       "OP17-109",
       {
         effect: {
@@ -1710,7 +1492,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-110 Charlotte Perospero: "[printed text omitted -- pnpm card:text OP17-110]"
       "OP17-110",
       {
         effect: {
@@ -1745,10 +1526,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-111 Charlotte Mont-d'or: "[printed text omitted -- pnpm card:text OP17-111]"
-      //
-      // Same reveal-as-cost simplification as OP17-042: the two cards stay in
-      // hand, and the `choose` gates the K.O. on 2 qualifying cards existing.
       "OP17-111",
       {
         effect: {
@@ -1777,7 +1554,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-114 Sweet 3 Generals: "[printed text omitted -- pnpm card:text OP17-114]"
       "OP17-114",
       {
         effect: {
@@ -1831,14 +1607,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-118 Rocks.D.Xebec: "[printed text omitted -- pnpm card:text OP17-118]"
-      //
-      // `choose`'s new `maxTotalCost`/`distinctNames` fields exist for this
-      // clause: a running cost cap across the whole pick, and an exclusion on
-      // names already taken so the same card cannot be played twice toward the
-      // total. Its own conditional Counter clause ("[printed text omitted -- pnpm card:text OP17-118]") is
-      // `handCounterPower` in `static-abilities.ts`, read at the Counter step
-      // rather than through a mechanic program.
       "OP17-118",
       {
         effect: {
@@ -1847,20 +1615,7 @@ export const op17OnPlayMechanics: SetMechanics = {
             { kind: "draw", player: "self", count: 1 },
             {
               kind: "choose",
-              // `category: "character"` is load-bearing, not decoration. Both
-              // of this deck's 0-cost Events print `types: ["Rocks Pirates"]`,
-              // so a type-only filter reaches them, and `play` puts whatever it
-              // is handed onto the board -- "A `play` node always lands on the
-              // board, which is the Character area", as `mechanics.ts` says. An
-              // Event is never played, it is activated and trashed, so without
-              // this a traced game had OP17-056 sitting on the field as a
-              // 0-power permanent that had eaten one of the two deploy slots.
-              //
-              // This also excludes OP17-057, the one {Rocks Pirates} Stage,
-              // which the printed "cards" does cover. Nothing is lost today --
-              // the deck does not run it -- and a `play` node could not put it
-              // in the Stage area anyway. Widen this to `anyOf` character/stage
-              // once `play` can place a Stage.
+              // category: "character" stops play from putting {Rocks Pirates} Events on board; Stages are also excluded until play supports them.
               selector: {
                 player: "self",
                 zone: "hand",
@@ -1879,17 +1634,7 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-119 Loki: "[printed text omitted -- pnpm card:text OP17-119]" No printed "up to" on the count, so the
-      // cap is entirely the cost budget: `max` is set high enough that
-      // `choose`'s own min/max never binds before the budget does (a board
-      // holds 5 Characters). Not `exhaustive`: Bandai's OP-17 Q&A reads the
-      // clause as "choose any number of your opponent's Characters whose total
-      // cost is 4 or less and K.O. them", and with no number printed, rule
-      // 8-4-4-1's "as many as they can" has nothing to bind -- any number
-      // includes 0, so the player may stop after any pick, or before the
-      // first. Its "+12 cost, and if it is your opponent's turn, +3000 power"
-      // static clause is registered in `static-abilities.ts` alongside the
-      // rest of the Elbaph giants.
+      // Bandai OP-17 Q&A reads this as "any number" (including 0), so min: 0 and non-exhaustive apply despite no printed "up to" (CR 8-4-4-1).
       "OP17-119",
       {
         effect: {
@@ -1908,11 +1653,6 @@ export const op17OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP17-112 Charlotte Linlin: "[printed text omitted -- pnpm card:text OP17-112]"
-      //
-      // Both branches are the player's own choice, so `choice` takes its
-      // default `chooser: "self"`. Its "[Your Turn] the base power of ..."
-      // static clause is the `board-aura` entry in `static-abilities.ts`.
       "OP17-112",
       {
         effect: {

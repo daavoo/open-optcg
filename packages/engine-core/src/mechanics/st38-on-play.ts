@@ -1,11 +1,3 @@
-/**
- * ST-38 `[On Play]` and `[On K.O.]` programs.
- *
- * Split by timing window like every other whole-product import; see
- * `mechanics/README.md`. Comments paraphrase what each program has to do
- * rather than quoting the card -- printed text is a runtime asset, not repo
- * content (`pnpm card:text ST38-0xx` prints it from the local cache).
- */
 import type { MechanicEffect, MechanicProgram } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { powerDebuff } from "./op08-shared.js";
@@ -30,7 +22,6 @@ const drawOneTrashOne = (bind: string): MechanicEffect => ({
   ],
 });
 
-/** ST38-004: bounce any cost-2-or-less Character on either side. */
 const st38BounceTwo: MechanicProgram = {
   effect: {
     kind: "choose",
@@ -51,7 +42,6 @@ const st38BounceTwo: MechanicProgram = {
   },
 };
 
-/** ST38-005: scry 3 top/bottom, then draw 1 and trash 1. */
 const st38ScryAndCycle: MechanicProgram = {
   effect: {
     kind: "sequence",
@@ -83,7 +73,6 @@ const st38ScryAndCycle: MechanicProgram = {
   },
 };
 
-/** ST38-008 Mr.0(Crocodile): play cost <= 5 Baroque Works from trash or K.O. opponent cost <= 5. */
 const st38CrocodileModal: MechanicProgram = {
   effect: {
     kind: "choice",
@@ -131,7 +120,6 @@ const st38CrocodileModal: MechanicProgram = {
 export const st38OnPlayMechanics: SetMechanics = {
   onPlay: [
     [
-      // ST38-003 Ms. All Sunday: opponent discards 1 card from hand.
       "ST38-003",
       {
         effect: {
@@ -154,8 +142,6 @@ export const st38OnPlayMechanics: SetMechanics = {
     ["ST38-008", st38CrocodileModal],
     ["ST38-011", { effect: drawOneTrashOne("st38-011-trash") }],
     [
-      // ST38-013 Mr.5(Gem): under a Baroque Works Leader, when the opponent has
-      // at least two base-cost 4+ Characters, K.O. an opposing cost <= 5 body.
       "ST38-013",
       {
         effect: {
@@ -196,8 +182,6 @@ export const st38OnPlayMechanics: SetMechanics = {
   ],
   onKo: [
     [
-      // ST38-003 Ms. All Sunday: play a cost <= 5 Baroque Works Character other
-      // than Ms. All Sunday from hand, then give an opposing Character -2000.
       "ST38-003",
       {
         effect: {
@@ -226,7 +210,6 @@ export const st38OnPlayMechanics: SetMechanics = {
     ["ST38-004", st38BounceTwo],
     ["ST38-005", st38ScryAndCycle],
     [
-      // ST38-006: draw 2 under a Baroque Works Leader.
       "ST38-006",
       {
         effect: {
@@ -237,7 +220,6 @@ export const st38OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // ST38-007 Miss.MerryChristmas(Drophy): draw 1 at 4 or fewer cards in hand.
       "ST38-007",
       {
         effect: {
@@ -255,7 +237,6 @@ export const st38OnPlayMechanics: SetMechanics = {
     ],
     ["ST38-008", st38CrocodileModal],
     [
-      // ST38-010 Mr.2.Bon.Kurei(Bentham): play a cost <= 5 Baroque Works body from hand.
       "ST38-010",
       {
         effect: {
@@ -275,7 +256,6 @@ export const st38OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // ST38-011 Mr.3(Galdino): K.O. an opposing Character with cost 2 or less.
       "ST38-011",
       {
         effect: {
@@ -294,7 +274,6 @@ export const st38OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // ST38-013 Mr.5(Gem): opponent with 6+ cards in hand discards 2.
       "ST38-013",
       {
         effect: {

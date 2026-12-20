@@ -1,7 +1,3 @@
-/**
- * OP13 clauses that fire inside a battle: `[When Attacking]`,
- * `[On Your Opponent's Attack]` and the `[Counter]` Events.
- */
 import {
   SOURCE_BINDING,
   type BattleTargetFilter,
@@ -12,27 +8,7 @@ import { trashAtLeast } from "./op13-shared.js";
 import { turnLifeFaceUp } from "./op11-shared.js";
 import { payFromHand } from "./shared.js";
 
-/**
- * OP13-001 Monkey.D.Luffy's Leader clause: "[printed text omitted -- pnpm card:text OP13-001]"
- *
- * "Any number" is a decision with as many answers as there are active DON!!, and
- * the gate caps that at five -- so the clause is a `choice` with one branch per
- * DON!! spent, each resting that many and paying 2000 for each. A `choice`
- * offers every branch it has, so the branches are cut to the active count
- * before it is reached: a ladder of `if`s picks the `choice` with exactly as
- * many branches as there are DON!! to rest, and a player with two active is
- * offered two. "You may" is the `optional` around it -- resting none is the
- * answer that keeps DON!! for a [Counter] Event.
- *
- * The buff is battle-scoped, which is what makes this a defensive clause: the
- * DON!! is gone for the rest of the turn either way.
- *
- * "This Leader or up to 1 of your {Straw Hat Crew} type Characters" is the
- * card being attacked, since that is the only card on this side whose power a
- * battle reads -- so the buff carries the same filter the clause's gate does,
- * and an attack on a Character outside the crew (OP15-035 Laboon, an
- * {Animal}) is not offered a payment that would buy nothing.
- */
+// Only the attacked card's power matters in battle, so the target filter gates on the defender to avoid no-op payments.
 const LUFFY_LEADER_TARGET: BattleTargetFilter = {
   anyOf: [{ isLeader: true }, { type: "Straw Hat Crew" }],
 };
@@ -84,7 +60,6 @@ const luffyLeaderBranches: MechanicEffect = {
   effect: luffyLeaderLadder(LUFFY_LEADER_MAX_REST),
 };
 
-/** OP13-039 Gum-Gum Snake Shot's clause, shared by its Counter and its Trigger. */
 export const snakeShotEffect: MechanicEffect = {
   kind: "choose",
   selector: {
@@ -103,12 +78,6 @@ export const snakeShotEffect: MechanicEffect = {
 export const op13BattleMechanics: SetMechanics = {
   whenAttacking: [
     [
-      // OP13-044 Curiel: "[printed text omitted -- pnpm card:text OP13-044]"Whitebeard Pirates"[printed text omitted -- pnpm card:text OP13-044]"Whitebeard Pirates"." Its `[On K.O.]` half is in
-      // `op13-triggers.ts`.
-      //
-      // The type filter reaches both halves, which is what `give-rested-don`'s own
-      // type filters do -- and "a type including" is why {Whitebeard Pirates
-      // Allies} and {Former Whitebeard Pirates} qualify too.
       "OP13-044",
       {
         oncePerTurn: false,
@@ -123,10 +92,6 @@ export const op13BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-045 Haruta: "[printed text omitted -- pnpm card:text OP13-045]"
-      //
-      // A 1-cost body that refills a spent hand -- and only a spent one, which is
-      // what stops it drawing every turn.
       "OP13-045",
       {
         oncePerTurn: false,
@@ -146,11 +111,6 @@ export const op13BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-053 Marshall.D.Teach: "[printed text omitted -- pnpm card:text OP13-053]"Whitebeard Pirates"[printed text omitted -- pnpm card:text OP13-053]"
-      //
-      // The cost is a body off the *board*, not out of hand, and what it buys is
-      // [Banish]: the Life card this attack takes is trashed rather than given to
-      // the opponent's hand.
       "OP13-053",
       {
         oncePerTurn: false,
@@ -191,9 +151,6 @@ export const op13BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-055 Rakuyo: "[printed text omitted -- pnpm card:text OP13-055]"Whitebeard Pirates"[printed text omitted -- pnpm card:text OP13-055]"
-      //
-      // "All of", so no choice: `select` with `count: "all"`.
       "OP13-055",
       {
         oncePerTurn: false,
@@ -229,7 +186,6 @@ export const op13BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-056 LittleOars Jr.: "[printed text omitted -- pnpm card:text OP13-056]"Whitebeard Pirates", draw 1 card."
       "OP13-056",
       {
         oncePerTurn: false,
@@ -247,8 +203,6 @@ export const op13BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-062 Crocus: "[printed text omitted -- pnpm card:text OP13-062]" Its
-      // `[On Play]` half is in `op13-on-play.ts`.
       "OP13-062",
       {
         oncePerTurn: false,
@@ -274,7 +228,6 @@ export const op13BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-080 St. Ethanbaron V. Nusjuro: "[printed text omitted -- pnpm card:text OP13-080]" Its trash-gated immunity and [Rush] are static.
       "OP13-080",
       {
         oncePerTurn: false,
@@ -304,8 +257,6 @@ export const op13BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-114 S-Snake: the `[When Attacking]` half of its "[On Play]/[When
-      // Attacking]" clause -- the same program, registered in both tables.
       "OP13-114",
       {
         oncePerTurn: false,
@@ -331,9 +282,6 @@ export const op13BattleMechanics: SetMechanics = {
   ],
   onOpponentAttack: [
     [
-      // OP13-001 Monkey.D.Luffy (Leader): see `luffyLeaderBranches`. `[DON!! x1]`
-      // gates the whole clause, and the "5 or less active DON!!" ceiling is what
-      // makes it a late-turn defence rather than a first-turn one.
       "OP13-001",
       {
         oncePerTurn: false,
@@ -360,19 +308,7 @@ export const op13BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-002 Portgas.D.Ace (Leader): "[printed text omitted -- pnpm card:text OP13-002]"
-      //
-      // A debuff on *their* card that lasts the battle, so it is written as
-      // `battle-power` on the attacker's side rather than as a `modify-power`,
-      // whose shortest life is the rest of the turn: a turn-long −2000 on a
-      // Character that has not attacked yet would follow it into its own attack
-      // later that turn, when this once-per-turn clause can no longer answer it.
-      // The attacker is the only card the debuff can change anything on before
-      // the battle ends, so it is the card the engine gives it to -- the same
-      // reading `battle-power` makes of "up to 1 of your Leader or Characters".
-      //
-      // Its second clause -- "[printed text omitted -- pnpm card:text OP13-002]" -- is
-      // a pair of signal-driven reactions in `card-mechanics.ts`.
+      // Uses battle-power on attacker because modify-power lasts rest-of-turn and would persist into a later attack by that Character.
       "OP13-002",
       {
         oncePerTurn: true,
@@ -392,65 +328,15 @@ export const op13BattleMechanics: SetMechanics = {
     ],
   ],
   counterEvent: [
+    ["OP13-039", { cost: 2, power: 0, program: { effect: snakeShotEffect } }],
+    ["OP13-019", { cost: 1, power: 3_000, target: { isLeader: true } }],
+    ["OP13-040", { cost: 1, power: 3_000, target: { isLeader: true } }],
+    ["OP13-057", { cost: 1, power: 3_000, target: { isLeader: true } }],
+    ["OP13-058", { cost: 1, power: 3_000, target: { isLeader: true } }],
+    ["OP13-075", { cost: 1, power: 3_000, target: { isLeader: true } }],
+    ["OP13-077", { cost: 1, power: 3_000, target: { isLeader: true } }],
+    ["OP13-097", { cost: 1, power: 3_000, target: { isLeader: true } }],
     [
-      // OP13-039 Gum-Gum Snake Shot (2): "[printed text omitted -- pnpm card:text OP13-039]"
-      //
-      // No Counter power at all: it answers an attack by removing the attacker,
-      // which only works because declaring rested it. Its `[Trigger]` activates
-      // the same clause.
-      "OP13-039",
-      { cost: 2, power: 0, program: { effect: snakeShotEffect } },
-    ],
-    [
-      // OP13-019 Gum-Gum Elephant Gun (1): `pnpm card:text OP13-019`.
-      //
-      // The `[Counter]` half of a dual-purpose Event, whose `[Main]` half the
-      // `[Main]` table registers separately. Its power is printed for the
-      // Leader alone, so it adds nothing while a Character is the card being
-      // attacked -- `target: { isLeader: true }`, which both the offer and the
-      // resolution read through `counterEventPower`.
-      "OP13-019",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP13-040 I Know You're Strong... So I'll Go All Out from the Very
-      // Start!!! (1): the same Leader-only `[Counter]` half, past the rest-lock
-      // its `[Main]` half prints.
-      "OP13-040",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP13-057 "If I Bowed Down to Power, What's the Point in Living?" (1):
-      // "[printed text omitted -- pnpm card:text OP13-057]"
-      "OP13-057",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP13-058 Phoenix Pyreapple (1): the same `[Counter]`.
-      "OP13-058",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP13-075 "Guess We'll Have Another Scrap..." (1): the same `[Counter]`.
-      "OP13-075",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP13-077 "Go All the Way to the Top!!" (1): the same `[Counter]`.
-      "OP13-077",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP13-097 "The World's Equilibrium Cannot Be Maintained Forever" (1): the
-      // same `[Counter]`.
-      "OP13-097",
-      { cost: 1, power: 3_000, target: { isLeader: true } },
-    ],
-    [
-      // OP13-098 "Never Existed... in the First Place..." (1): "[printed text omitted -- pnpm card:text OP13-098]"
-      //
-      // A 4000 Counter for one DON!!, and the price is the Leader: `powerWhen`
-      // keeps the offer's forecast honest behind any other one.
       "OP13-098",
       {
         cost: 1,
@@ -459,11 +345,6 @@ export const op13BattleMechanics: SetMechanics = {
       },
     ],
     [
-      // OP13-115 Paper Art Afterimage (2): "[printed text omitted -- pnpm card:text OP13-115]"
-      //
-      // The rider is turn-scoped where the +3000 is battle-scoped, and it only
-      // turns on once the opponent is nearly dead -- which is when Yellow is
-      // defending its own last turn.
       "OP13-115",
       {
         cost: 2,

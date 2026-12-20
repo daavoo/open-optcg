@@ -1,9 +1,3 @@
-/**
- * "You may ... instead" -- the answers that swap one outcome for another before it happens.
- *
- * One of the per-kind resolver modules `resolveEffect` dispatches to; see
- * `resolve-effect/index.ts` for the table and the contract they share.
- */
 import {
   createOnKoResult,
   drawCards,
@@ -27,7 +21,6 @@ import { resumeMainAfterBattle } from "../pending.js";
 import { markHandTrashedByEffect, navyHandTrashDraws } from "./discards.js";
 import { type PublicEvent } from "@one-piece-sim/protocol";
 
-/** `character-area-replacement`. */
 export function resolveCharacterAreaReplacement({
   state,
   effect,
@@ -68,7 +61,6 @@ export function resolveCharacterAreaReplacement({
   ];
 }
 
-/** `replacement-choice`. */
 export function resolveReplacementChoice({
   state,
   effect,
@@ -85,7 +77,6 @@ export function resolveReplacementChoice({
     }
   };
   if (optionId === "skip") {
-    // Declining the replacement lets the K.O. happen as normal.
     const removed = knockOut(
       state,
       effect.playerId,
@@ -109,9 +100,6 @@ export function resolveReplacementChoice({
   if (!effect.options.some((option) => option.optionId === optionId)) {
     throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
   }
-  // Replacements are addressed exactly as they were when the source chose
-  // them, so the handlers below are reached unchanged; only who is asked has
-  // moved. Rebuild the K.O. pending effect those handlers expect and recurse.
   const planted: PendingEffect = {
     kind: "ko-character",
     playerId: effect.sourcePlayerId,
@@ -124,14 +112,11 @@ export function resolveReplacementChoice({
   };
   state.pendingEffect = planted;
   const events = resolveEffect(state, optionId, db);
-  // A replacement handler returns without clearing the effect it was reached
-  // through, so the scaffolding has to be taken down here or the source would
-  // be asked to pick a K.O. target all over again.
+  // Replacement handlers don't clear pendingEffect; tear down planted if still set so source isn't re-prompted to K.O.
   if (state.pendingEffect === planted) resume();
   return events;
 }
 
-/** `hand-trash-replacement`. */
 export function resolveHandTrashReplacement({
   state,
   effect,
@@ -148,7 +133,6 @@ export function resolveHandTrashReplacement({
   const [card] = player.hand.splice(handIndex, 1);
   if (!card) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
   player.trash.push(card);
-  // A hand card trashed by the protector's effect.
   markHandTrashedByEffect(state, effect.playerId);
   const leaderDrawCount =
     (effect.leaderDrawCount ?? 0) +
@@ -188,7 +172,6 @@ export function resolveHandTrashReplacement({
   return events;
 }
 
-/** `battle-ko-replacement`. */
 export function resolveBattleKoReplacement({
   state,
   effect,
@@ -203,18 +186,11 @@ export function resolveBattleKoReplacement({
   if (optionId !== "apply" && optionId !== "skip" && !mechanic) {
     throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
   }
-  // Declining hands straight back to `resolveBattle`, which re-enters with
-  // `koReplacementOffered` set and K.O.s the target as usual.
+  // Declining returns [] because resolveBattle re-enters with koReplacementOffered set and performs the K.O.
   if (optionId === "skip") return [];
   const events: PublicEvent[] = [];
   if (mechanic) {
-    // A registered replacement answering battle destruction -- OP14-092
-    // Mr.3(Galdino). The cost runs as the mechanic program it already is, and
-    // the battle then ends with the target still on the board, which is what
-    // "instead" means here.
     const [, , protectorId] = optionId.split(":");
-    // A Leader can be the protector here too: OP05-001 Sabo's Leader answers a
-    // lost battle, which no earlier Leader replacement did.
     const protector =
       protectorId === undefined
         ? undefined
@@ -234,23 +210,13 @@ export function resolveBattleKoReplacement({
         {
           context: { sourcePlayerId: effect.playerId, source: protector },
           program: {
-            // `SOURCE_BINDING`, because the protector *is* this program's
-            // source and two of the cost shapes -- `ko-self` and the
-            // `trash-self` pair -- act on the threatened card through the
-            // binding they are handed. A name of this function's own invention
-            // is bound to nothing, so those costs resolved to nothing here and
-            // the Character stayed on the board having paid: OP08-045 Thatch is
-            // the first entry that answers battle destruction *and* pays with
-            // itself, which is what surfaced it.
+            // Must pass SOURCE_BINDING: ko-self and trash-self costs act on the card bound to SOURCE_BINDING.
             effect: replacementCostEffect(
               { protector, entry },
               true,
               SOURCE_BINDING,
             ),
           },
-          // The card that lost the fight, for a cost paid *on it* (OP05-001
-          // Sabo's −1000) -- bound under the name `replacementCostEffect`
-          // reads for the bind it was handed.
           bindings: {
             [`${SOURCE_BINDING}-threatened`]: [effect.targetInstanceId],
           },
@@ -294,16 +260,7 @@ export function resolveBattleKoReplacement({
   return events;
 }
 
-/**
- * `damage-replacement` -- EB05-052 Gloriosa answering a lost battle on its
- * controller's Leader.
- *
- * `skip` hands straight back to `resolveBattle`, which re-enters with
- * `damageReplacementOffered` set and deals the damage as usual. Paying trashes
- * the protector as its own effect and ends the battle with no damage at all:
- * the replacement answers the whole of the battle's damage, so no second
- * [Double Attack] point is owed (Bandai's EB05-052#2).
- */
+// skip lets resolveBattle re-enter with damageReplacementOffered; paying cancels all battle damage, even [Double Attack] (EB05-052#2).
 export function resolveDamageReplacement({
   state,
   effect,

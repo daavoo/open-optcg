@@ -1,18 +1,5 @@
 import type { DeckManifest } from "./index.js";
 
-/**
- * OP-16 Blue/Yellow Nami, the Thriller Bark recursion build.
- *
- * The OP-16 format's most-played Leader. Card text for every identity is
- * stamped from Bandai's own cardlist pages by `pnpm reference:audit`'s
- * community-deck pass; the card definitions themselves live in
- * `packages/cards/src/op16-nami.ts`.
- *
- * Lives in its own module, rather than inline in `index.ts`, so that
- * `deck-provenance.ts` can read the card list without importing `index.ts` --
- * `index.ts` re-exports from `deck-provenance.ts`, and the reverse import
- * would be a cycle.
- */
 export const op16NamiManifest: DeckManifest = {
   id: "(Blue/Yellow) Nami - Official Feature Deck",
   format: "standard",

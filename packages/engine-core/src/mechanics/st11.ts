@@ -1,33 +1,15 @@
-/**
- * ST-11 "ULTRA DECK -The Three Brothers-"'s five-card supplement: the Uta
- * package Bandai printed alongside it.
- *
- * Five identities, six programs. Comments paraphrase what each clause has to
- * do rather than quoting the card -- printed text is a runtime asset, not repo
- * content (`pnpm card:text ST11-0xx` prints it from the local cache).
- *
- * One product, one module: the four cards behind the Leader all read {FILM} or
- * read the Leader by name, so nothing here is reachable from another deck and
- * splitting them by window would scatter five cards across four files.
- */
 import { type MechanicEffect } from "../mechanics.js";
 import { restOrKoCostAtMost } from "./shared.js";
 import { type SetMechanics } from "./registry.js";
 
-/** "If your Leader is [Uta]" -- the gate both Events print. */
 const utaLeader = {
   kind: "leader-has-name",
   player: "self",
   name: "Uta",
 } as const;
 
-/** Every card in the deck's own package, as a selector fragment. */
 const FILM = "FILM";
 
-/**
- * "Place the rest at the bottom of your deck" -- the disposal both searches
- * print, asked a card at a time so "in any order" is the player's order.
- */
 const restToBottom = (bind: string): MechanicEffect => ({
   kind: "select",
   selector: { player: "self", zone: "deck", binding: bind },
@@ -43,14 +25,6 @@ const restToBottom = (bind: string): MechanicEffect => ({
 export const st11Mechanics: SetMechanics = {
   whenAttacking: [
     [
-      // ST11-001 Uta, the Leader: one DON!! on it turns each attack into a dig
-      // one card deep for a {FILM} card.
-      //
-      // A `look-at` of 1 followed by its own `reveal`, not `reveal-deck-top`:
-      // the binding is what makes the card nameable at the `choose` and again
-      // at the disposal, and the reveal has to happen before either reads it.
-      // `[DON!! x1]` is an `if` on `source-attached-don`, which reaches a
-      // Leader's own DON!! pile as well as a Character's.
       "ST11-001",
       {
         oncePerTurn: true,
@@ -99,15 +73,6 @@ export const st11Mechanics: SetMechanics = {
   ],
   onEndOfYourTurn: [
     [
-      // ST11-002 Uta: an Event out of hand buys a {FILM} Character back to
-      // active at the end of every one of this player's turns.
-      //
-      // The cost is what the outer `if` guards, not the payoff: a program whose
-      // top-level condition is false is never offered, so a hand with no Event
-      // is not asked to pay one. [Blocker] is the card's other printed half and
-      // needs no program -- `hasStaticKeyword` reads it off the text -- and the
-      // two together are the reason this body is worth 3: it blocks on the
-      // opponent's turn and is active again by the next one.
       "ST11-002",
       {
         effect: {
@@ -163,11 +128,6 @@ export const st11Mechanics: SetMechanics = {
   ],
   eventMain: [
     [
-      // ST11-003 Backlight: rest a body, or K.O. one that is already rested.
-      //
-      // The printed "choose one" is the fragment ST12-006 also carries, at a
-      // lower ceiling; both ceilings are effective cost, which is what "a cost
-      // of 5 or less" means about a card already on the field.
       "ST11-003",
       {
         cost: 2,
@@ -181,14 +141,6 @@ export const st11Mechanics: SetMechanics = {
       },
     ],
     [
-      // ST11-004 New Genesis: a three-deep dig for a {FILM} card that refunds
-      // the DON!! it cost.
-      //
-      // The DON!! refund is why the Event is 1 rather than 0 to play in
-      // practice, and it comes last, after the cards are placed, exactly as
-      // printed. `excludeName` is the card's own name: it may not find another
-      // copy of itself, which is what stops a two-card loop that never advances
-      // the board.
       "ST11-004",
       {
         cost: 1,
@@ -238,13 +190,6 @@ export const st11Mechanics: SetMechanics = {
       },
     ],
     [
-      // ST11-005 I'm invincible: the Leader attacks a second time.
-      //
-      // Named rather than typed, so the Event is dead outside its own deck --
-      // and the selector reaches the Leader through `zone: []` plus
-      // `includeLeader`, which is the only way to name a card that is in no
-      // board zone. `rested: true` keeps it off an already-active Leader, where
-      // "set as active" would do nothing and the Event would still be spent.
       "ST11-005",
       {
         cost: 3,
@@ -273,8 +218,6 @@ export const st11Mechanics: SetMechanics = {
   ],
   trigger: [
     [
-      // ST11-005 I'm invincible: off the Life stack it is +1000 for the turn
-      // instead, on the Leader or on any Character.
       "ST11-005",
       {
         effect: {

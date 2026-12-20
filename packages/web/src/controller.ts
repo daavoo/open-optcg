@@ -17,15 +17,10 @@ import {
 export type ControllerKind =
   | "human"
   | "rules"
-  /**
-   * An LLM seat. The app never starts one: the kind is here because a trace
-   * written by the LLM evaluation tools (`pnpm matchup:llm`) names it, and
-   * such a trace still loads to be watched back.
-   */
+  // Never started by the web app, but required to load and replay traces from pnpm matchup:llm.
   | "llm"
   | "random"
   | "first"
-  /** The System-1 scorer running in the worker. See `@one-piece-sim/agents/scorer`. */
   | "scorer";
 
 export interface MatchConfig {
@@ -33,12 +28,6 @@ export interface MatchConfig {
   p2Deck: string;
   p1CustomDeck?: DeckManifest;
   p2CustomDeck?: DeckManifest;
-  /**
-   * The deck whose strategy dossier an LLM seat is piloted with, when that is
-   * not the deck it is playing. Only the LLM evaluation tools set one, for a
-   * list that has no dossier of its own; recorded in the config so that a
-   * trace names what the model was actually told.
-   */
   p1Dossier?: string;
   p2Dossier?: string;
   p1Controller: ControllerKind;
@@ -46,27 +35,11 @@ export interface MatchConfig {
   seed: string;
   seedMode?: "matchup";
   startingPlayer: PlayerId | "random";
-  /**
-   * The tournament time limit the game was played under (see `TimeLimit`).
-   * Every local match the app starts sets it (`newLocalMatch`). Optional
-   * because a save or trace made before then has none, and must replay
-   * untimed, as it was played; the field decides that, not this build.
-   */
+  // Optional for legacy saves/traces; leave undefined on load so pre-timer games replay untimed.
   timeLimit?: TimeLimit;
-  /**
-   * The shuffles of a game that was dealt somewhere else -- a recording of a
-   * game played on another simulator -- which the engine deals again instead
-   * of drawing from the seed. See `recorded-shuffle.ts` in the engine.
-   */
   recordedShuffles?: RecordedShuffles;
 }
 
-/**
- * A match the app is starting, as opposed to one it is loading: played under
- * `STANDARD_TIME_LIMIT`, the limit the learned model was trained under, so
- * every seat -- the model's, a rules agent's, a person's -- plays the same
- * game the model learned. A loaded save keeps whatever its config recorded.
- */
 export function newLocalMatch(
   config: Omit<MatchConfig, "timeLimit">,
 ): MatchConfig {
@@ -76,20 +49,10 @@ export function newLocalMatch(
 export interface TraceCheckpoint {
   revision: number;
   actionId: string;
-  /** Turn and decision owner as they were when this action was chosen. */
   turn: number;
   player: PlayerId;
   stateHash: string;
-  /**
-   * Only the events this action added, not the whole log so far.
-   *
-   * `GameObservation.publicEvents` is cumulative, so cloning it per checkpoint
-   * made the trace quadratic: a 79-action match stored 3476 event entries for
-   * 84 distinct ones. Concatenate the deltas in order to rebuild the full log.
-   *
-   * Projected through one fixed seat for the whole match -- see
-   * `BrowserGameController`'s `#eventViewer`.
-   */
+  // Per-action event delta (not cumulative), projected through a single fixed seat for the match.
   events: readonly PublicEvent[];
 }
 
@@ -97,23 +60,11 @@ export interface SavedMatch {
   version: 1;
   config: MatchConfig;
   actions: readonly string[];
-  /**
-   * The rules this game was played under. See `provenance.ts` in the engine.
-   *
-   * Optional on the way in, because saves and traces exported before stamping
-   * existed are still worth trying; always written on the way out.
-   */
+  // Optional when loading unstamped legacy saves/traces; always populated when exporting.
   rules?: RulesStamp;
 }
 
 export interface MatchTrace extends SavedMatch {
-  /**
-   * Events the engine emitted while creating the game, before any action.
-   *
-   * Checkpoints hold per-action deltas, so `game-created` and the opening setup
-   * events belong to no action and would otherwise be dropped. Prepend these to
-   * the concatenated checkpoint deltas to get the full public log.
-   */
   initialEvents: readonly PublicEvent[];
   checkpoints: readonly TraceCheckpoint[];
 }
@@ -124,26 +75,8 @@ export class BrowserGameController {
   #actions: string[] = [];
   #checkpoints: TraceCheckpoint[] = [];
   #initialEvents: readonly PublicEvent[] = [];
-  /**
-   * The one seat every event delta is measured and projected through.
-   *
-   * `observe` withholds what a seat may not see, so `publicEvents` is a
-   * different length for each of them. Deltas used to be sliced out of
-   * whatever `GameService.act` returned, which is the *new* active player's
-   * view -- so any action that handed the decision to the opponent measured
-   * "events so far" in one projection and sliced them out of another. Once a
-   * private look had put the two projections out of step, the handover action
-   * recorded no events at all and the next action recorded a delta that
-   * replayed events already charged to an earlier one.
-   *
-   * Pinning one seat for the whole match is what makes the slice sound. The
-   * human's seat, so the projection is the one the player is entitled to;
-   * `p1` for AI-vs-AI, where any fixed seat will do and no one needs
-   * protecting. Callers still filter for their own viewer on the way out --
-   * that pass only ever removes more, so it stays correct either way.
-   */
+  // Pin one viewer seat for the match; slicing deltas across varying active-player observe() views corrupts logs after private looks.
   readonly #eventViewer: PlayerId;
-  /** How many of `#eventViewer`'s events are already charged to a checkpoint. */
   #seenEvents = 0;
 
   constructor(readonly config: MatchConfig) {
@@ -161,9 +94,6 @@ export class BrowserGameController {
     try {
       for (const actionId of saved.actions) controller.act(actionId);
     } catch (error) {
-      // A trace from an older build fails somewhere in the middle, and the raw
-      // failure ("illegal action r43:...") reads as an engine bug in a game the
-      // player did nothing wrong in. If the stamp explains it, lead with that.
       const mismatch = describeStampMismatch(saved.rules);
       if (mismatch) {
         throw new Error(
@@ -215,7 +145,6 @@ export class BrowserGameController {
     return this.rewindTo(this.#actions.length - 1);
   }
 
-  /** Restore the state immediately after the requested action prefix. */
   rewindTo(actionCount: number): GameObservation {
     const actions = this.#actions.slice(0, Math.max(0, actionCount));
     this.#service = new GameService();
@@ -245,7 +174,6 @@ export class BrowserGameController {
     };
   }
 
-  /** The cumulative log as `#eventViewer` is entitled to see it. */
   #viewerEvents(): readonly PublicEvent[] {
     return this.#service.observe(
       this.#activeObservation.gameId,
@@ -254,17 +182,11 @@ export class BrowserGameController {
   }
 
   #createGame(): GameObservation {
-    // A trace of a puzzle attempt, from a build that had puzzle mode, started
-    // from a constructed position this build cannot set up. Saying so beats
-    // dealing an ordinary game and letting every action in the file turn out
-    // to be illegal.
     if ("puzzleId" in this.config) {
       throw new Error(
         "UNKNOWN_PUZZLE: this trace is a puzzle attempt, and this build has no puzzle mode",
       );
     }
-    // `MatchConfig` keeps naming decks by id -- it is what a saved match and a
-    // trace store -- so this is where those ids become decks for the engine.
     return this.#service.create({
       ...resolveMatchDecks(this.config),
       seed: this.config.seed,

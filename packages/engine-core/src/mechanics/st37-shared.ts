@@ -1,6 +1,3 @@
-/**
- * Shared fragments for ST-37 (Alabasta).
- */
 import type { MechanicCondition } from "../mechanics.js";
 
 export const ALABASTA_LEADER: MechanicCondition = {

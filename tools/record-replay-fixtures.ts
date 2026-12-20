@@ -1,16 +1,3 @@
-/**
- * `pnpm fixtures:record` -- re-record the replay fixtures under `fixtures/replay/`.
- *
- * These fixtures pin cross-engine behaviour: `test/browser-parity.test.ts`
- * replays each one in Node and in an esbuild browser bundle and requires
- * identical events and state hashes. A deliberate rules change can make a
- * recorded action illegal, which used to mean the parity test got skipped with a
- * note. With this, refreshing them is one command, and the stamp each fixture
- * carries (see `provenance.ts`) says which rules produced it.
- *
- * `--check` re-records into memory and reports whether the committed files still
- * match, without writing.
- */
 import { readFileSync, writeFileSync } from "node:fs";
 import {
   GameService,
@@ -28,14 +15,6 @@ interface Fixture {
   decks: { p1: string; p2: string };
 }
 
-/**
- * The recorded corpus.
- *
- * One complete ST31-vs-ST32 game is enough for parity: the two decks between
- * them exercise search, DON!! attachment, Blockers, Counters, Triggers and a
- * Life-loss finish, and a hash mismatch anywhere in the chain fails the test.
- * Add a fixture here when a new mechanic is not reachable from these decks.
- */
 const FIXTURES: readonly Fixture[] = [
   {
     name: "browser-parity-v1",
@@ -63,14 +42,6 @@ interface StoredFixture {
   };
 }
 
-/**
- * Plays one seeded game, choosing uniformly among the offered actions.
- *
- * A seeded walk rather than a rules agent on purpose: the fixture must stay
- * stable when a policy is tuned, and it is the *engine's* determinism the parity
- * test is about. Choices come from the engine RNG, so the same seed re-records
- * to the same game.
- */
 function record(fixture: Fixture): StoredFixture {
   const service = new GameService();
   let observation = service.create({

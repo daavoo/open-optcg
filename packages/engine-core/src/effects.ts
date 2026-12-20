@@ -81,11 +81,6 @@ export function placeCharacter(
   db: CardDatabase = defaultCardDatabase,
 ): OnPlayResult {
   const player = state.players[playerId];
-  // "Your Character cards are played rested" (OP09-022 Lim's Leader) is a rule
-  // about arrival, so it is applied here rather than at each call site: every
-  // Character that reaches a board through this function is covered, whether it
-  // was played from hand, out of the trash, or by another card's effect. A
-  // clause that already plays its card rested stays rested.
   rested = rested || charactersArriveRested(state, playerId, db);
   if (player.board.length >= 5) {
     return {
@@ -126,72 +121,28 @@ export function placeCharacter(
   };
 }
 
-/**
- * The apply/skip prompt for an optional effect, named.
- *
- * "Apply optional effect" was the label on every one of these, on the theory
- * that an ability its controller went looking for needs no naming -- they
- * clicked the activation, so they know what they clicked. Most of these are
- * not clicked. An `[On Your Opponent's Attack]` arrives unasked in the middle
- * of the opponent's attack; a `[When Attacking]` fires off an attack already
- * declared; a `[Trigger]` fires off a Life card. For those the generic label
- * says neither what the ability does, nor that it costs a card, nor even which
- * card is asking -- and a seat reading nothing but text has no other source.
- *
- * Two recorded games are why. An LLM held two OP15-060 Enel back for a whole
- * turn without activating an ability whose action said only "Activate Enel".
- * And one declined OP09-062 Nico Robin's `[When Attacking]` -- the deck's whole
- * ramp, named three times over in its own dossier -- reasoning about an effect
- * it had invented, because "Apply optional effect" gave it nothing to
- * recognise.
- *
- * Three labels, in descending order of what is known:
- *   - the clause, quoted, when the process holds a printed-text pack;
- *   - the card and the marker, when it does not -- which is the shipped build,
- *     since printed text is a runtime asset rather than repo data, and is
- *     enough to find the clause in a dossier that describes it;
- *   - the card alone, for the 26 cards whose marker cannot be resolved
- *     unambiguously (see `optionalClauseMarker`).
- *
- * Never `undefined`: naming the card is the floor, and it beats what this
- * replaced in every case.
- */
 function optionalEffectSummary(
   cardNumber: string,
   optional: MechanicEffect | undefined,
   db: CardDatabase,
 ): string {
   const card = `${db.require(cardNumber).name} [${cardNumber}]`;
-  // A declinable `[Once Per Turn]` reaction: the whole clause is the offer,
-  // and it is printed with no marker, so the card names it.
   if (onceKeyOf(optional) !== undefined)
     return `Apply ${card}'s optional effect`;
   const marker = optionalClauseMarker(cardNumber);
   if (optional && !isClauseOpeningOptional(cardNumber, optional)) {
-    // An "up to" step inside a clause already paid for. Naming the clause and
-    // its cost again reads as being asked to pay again -- OP08-119 Kaido &
-    // Linlin's two Life steps read "DON!! −10" three times over -- so this
-    // names the step, and the clause only as where it comes from.
     const clause = marker === undefined ? card : `${card} ${marker}`;
     return `Continue ${clause}: ${describeOptionalStep(optional) ?? "apply the next step"}`;
   }
   if (marker === undefined) return `Apply ${card}'s optional effect`;
   const clause = clauseText(cardNumber, marker);
   if (clause) return `Activate ${card}: ${clause}`;
-  // Without the text, the committed clause summary still knows the cost, which
-  // is the half a player is deciding about: the effect is why the clause was
-  // offered, the cost is why it might be declined.
   const cost = clauseParts(cardNumber, marker)?.cost;
   return cost
     ? `Activate ${card} ${marker}: ${cost}`
     : `Activate ${card} ${marker}`;
 }
 
-/**
- * One "up to" step in words, for the shapes that can be said exactly: a card
- * off the top or bottom of a deck or Life pile, moved somewhere. Anything else
- * is `undefined`, and the caller says "the next step" rather than guess.
- */
 function describeOptionalStep(effect: MechanicEffect): string | undefined {
   if (effect.kind !== "select" || effect.count !== 1) return undefined;
   const { selector, effect: inner } = effect;
@@ -219,21 +170,12 @@ export function mechanicPendingEffect(
   invocation: MechanicInvocation,
   choice: MechanicPendingChoice,
   continuations: MechanicInvocation[],
-  /** Marks a choice raised by an `[End of Your Turn]` program. */
   endOfTurn = false,
-  /**
-   * The controller of an `[Activate: Main]` the player clicked, when this
-   * choice came from one. Carried rather than read off `playerId`, which a
-   * later step of the same program can hand to the opponent.
-   */
+  // Controller who clicked [Activate: Main]; distinct from playerId because a later step can prompt the opponent.
   activatedBy?: PlayerId,
 ): PendingEffect {
   return {
     kind: "mechanic-choice",
-    // A `choose`/`choice` may name someone else as the answering player --
-    // ST10-010 trashes cards out of the opponent's hand and the opponent
-    // picks them, OP17-049/OP17-099 hand the branch itself to the opponent --
-    // and `pendingEffect.playerId` is what the engine hands control to.
     playerId:
       (choice.kind === "cards" ||
       choice.kind === "choice" ||
@@ -258,7 +200,6 @@ export const opponentOf = (playerId: PlayerId): PlayerId =>
 export const isSlash = (cardNumber: string, db: CardDatabase): boolean =>
   cardAttributes(db.require(cardNumber)).includes("Slash");
 
-/** The card a pending effect came from, in the shape `returnDonToDeck` wants. */
 export const effectSource = (effect: {
   sourceCardNumber: string;
   sourceInstanceId: string;
@@ -267,12 +208,6 @@ export const effectSource = (effect: {
   cardNumber: effect.sourceCardNumber,
 });
 
-/**
- * `sourceCardNumber` names the card that caused the draw. Pass it whenever one
- * is in scope: without it the log cannot tell a Leader's passive draw from the
- * ordinary draw-phase draw, and a player has no way to notice their trigger
- * fired.
- */
 export function drawCards(
   state: GameState,
   playerId: PlayerId,
@@ -448,9 +383,6 @@ export function createSupernovaSearch(
   };
 }
 
-/**
- * OP12-071 Charlotte Pudding: look at 4, reveal up to 1 [Sanji] or Event card.
- */
 export function createPuddingSearch(
   state: GameState,
   playerId: PlayerId,
@@ -473,14 +405,6 @@ export function createPuddingSearch(
   };
 }
 
-/**
- * OP15-118 Enel: look at 5, add up to 1 to hand, rest to the bottom, then trash
- * 1 card from hand.
- *
- * `thenTrash` chains the trailing cost onto the existing search machinery rather
- * than duplicating it; without it the card would be a strict upgrade on its
- * printed text.
- */
 export function createEnelSearch(
   state: GameState,
   playerId: PlayerId,
@@ -645,25 +569,10 @@ export function createOnKoResult(
   source: CardInstance,
   resumePlayerId: PlayerId,
   db: CardDatabase = defaultCardDatabase,
-  /**
-   * How the Character died. Only `[On K.O.]` text that names the cause reads
-   * it -- see `OnKoProgram` -- and every caller but the battle one is an
-   * effect, which is why that is the default.
-   */
   cause: "battle" | "effect" = "effect",
 ): OnPlayResult {
-  // OP16-119 Marshall.D.Teach's Trigger can switch a Character off for the turn,
-  // and a Character K.O.'d while negated takes its [On K.O.] with it -- but
-  // only its own: the K.O. still happened, so another card's clause watching
-  // for one (OP18-041 Ms. All Sunday's Leader) still answers it.
   const negated = effectsNegated(state, source.instanceId);
-  // A Character leaving the board is a `card-moved` signal in its own right, and
-  // some clauses watch for one without being the dead card's own [On K.O.]:
-  // OP16-041 Buggy replays a Prisoner "[printed text omitted -- pnpm card:text OP16-041]". Battle destruction and the imperative
-  // removal paths splice the board themselves and raise no signal, so it is
-  // synthesised here, where every K.O. already converges. `includeOnKo` is off
-  // inside `applyMechanicReactions`, so the dead card's own [On K.O.] is not
-  // dispatched twice.
+  // K.O. paths splice without emitting card-moved, so synthesize it here; includeOnKo stays off to avoid dispatching [On K.O.] twice.
   const removalWatchers = getMechanicSignalInvocations(
     state,
     [
@@ -682,8 +591,6 @@ export function createOnKoResult(
     ? undefined
     : getOnKoMechanicProgram(source.cardNumber, cause);
   if (mechanicProgram) {
-    // The card's own clause and whatever was watching for the K.O. triggered
-    // together, so the controller orders them (OP10-042#1).
     const dispatched = dispatchMechanicInvocations(
       state,
       orderSimultaneous(state, [
@@ -713,7 +620,6 @@ export function createOnKoResult(
   if (legacy || removalWatchers.length === 0) {
     return { pending: legacy, events: [] };
   }
-  // No [On K.O.] of its own, but something else was watching the board.
   const dispatched = dispatchMechanicInvocations(state, removalWatchers, db);
   return {
     pending:
@@ -728,16 +634,6 @@ export function createOnKoResult(
   };
 }
 
-/**
- * `[End of Your Turn]` dispatch for cards on the board, one instance at a time.
- *
- * There is no priority ladder here the way `[On Your Opponent's Attack]` needs
- * one -- a Character's End of Turn ability is unconditional on its owner rather
- * than offered, so `endTurn` just asks each un-negated, not-yet-fired instance
- * in turn and re-enters after each resolves, the same shape `borsalino-end-turn`
- * already uses for OP16-073. Returns `null` when the card has no such program or
- * its condition (e.g. OP17-047's hand-size check) does not hold.
- */
 export function createOnEndOfYourTurnResult(
   state: GameState,
   playerId: PlayerId,
@@ -752,12 +648,6 @@ export function createOnEndOfYourTurnResult(
   return runEndOfTurnProgram(state, playerId, source, mechanicProgram, db);
 }
 
-/**
- * Runs `program` as `source`'s at the end of `playerId`'s turn: an
- * `[End of Your Turn]` clause, or a step a clause booked for then
- * (`PlayerState.endOfTurnPrograms`). A choice it raises is marked as an
- * end-of-turn one, so `endTurn` is re-entered once it is answered.
- */
 export function runEndOfTurnProgram(
   state: GameState,
   playerId: PlayerId,
@@ -803,14 +693,6 @@ export function runEndOfTurnProgram(
   };
 }
 
-/**
- * Runs a Leader's start-of-turn program -- the search OP11-040 Monkey.D.Luffy
- * may activate as its controller's turn begins -- ahead of the Refresh Phase.
- *
- * The caller marks the state `startOfTurnSuspended`, so whatever this raises
- * holds the turn's Refresh, Draw and DON!! steps until it settles (see
- * `resumeStartOfTurn`).
- */
 export function createOnStartOfYourTurnResult(
   state: GameState,
   playerId: PlayerId,
@@ -857,30 +739,12 @@ export function createTriggerResult(
   playerId: PlayerId,
   source: CardInstance,
   db: CardDatabase = defaultCardDatabase,
-  /**
-   * Programs to run once the Trigger's own has settled -- the "when a
-   * [Trigger] activates" watchers (OP13-106 Conney, OP05-109 Pagaya).
-   *
-   * Handed in rather than dispatched by the caller because a watcher can stop
-   * to ask something: Pagaya draws two and then chooses two to trash. A
-   * dispatch that keeps only the events drops that question on the floor, and
-   * the continuation queue behind a pending choice is the one place the engine
-   * already knows how to hold a second program while the first is answered.
-   */
   reactions: readonly MechanicInvocation[] = [],
-  /**
-   * The Life watchers the same damage set off (`pendingDamageReactions`).
-   * They wait for the Trigger, and are then ordered together with whatever
-   * it set off: OP05-098 Enel's Leader beside the [On Play] of the OP05-106
-   * Shura its Trigger played (Bandai's OP05-098#3).
-   */
   held: readonly MechanicInvocation[] = [],
 ): OnPlayResult {
   const mechanicProgram = getTriggerMechanicProgram(source.cardNumber);
   if (!mechanicProgram) return { pending: null, events: [] };
-  // A Trigger that runs the card's [On Play] is an [On Play] effect, so a
-  // negation of those empties it (OP09-081#1); the "when a [Trigger]
-  // activates" watchers still answer, because it was activated.
+  // Ruling (OP09-081 Q&A 1): Triggers running [On Play] are negated by [On Play] negation, but "when a [Trigger] activates" watchers still fire.
   if (mechanicProgram.runsOnPlay && onPlayEffectsNegated(state, playerId, db)) {
     const dispatched = dispatchMechanicInvocations(
       state,
@@ -948,8 +812,6 @@ function activeRestTargets(
         !card.rested &&
         (card.cannotRestUntilTurn ?? -1) < state.turn &&
         !isRestImmune(state, opponentOf(playerId), card) &&
-        // "Base cost" is the printed one: a Character that gives itself
-        // cost (OP17-089 Jaguar.D.Saul's +12) is still in reach of it.
         (costRead === "base"
           ? (defaultCardDatabase.require(card.cardNumber).cost ?? 0)
           : effectiveCost(state, opponentOf(playerId), card)) <= maxCost,
@@ -986,14 +848,6 @@ export function restEffect(
     : null;
 }
 
-/**
- * OP10-036 Perona: "[printed text omitted -- pnpm card:text OP10-036]"
- *
- * The single implementation of the refund, called from every place a Character
- * comes to rest by its controller's own effect. `[Once Per Turn]` is per copy, so
- * the key names the Perona that pays out rather than the card number: keyed by
- * number, the four copies ST32 runs shared one refund per turn between them.
- */
 export function triggerPerona(
   state: GameState,
   playerId: PlayerId,
@@ -1041,12 +895,6 @@ export function applyAfterRest(
   return [];
 }
 
-/**
- * Parks reactions behind a pending effect that cannot carry them itself.
- *
- * Appends rather than replaces: a second clause can suspend while a first one's
- * watchers are still waiting, and the earlier ones are still owed their turn.
- */
 export function queuePendingContinuations(
   state: GameState,
   invocations: readonly MechanicInvocation[],
@@ -1058,11 +906,6 @@ export function queuePendingContinuations(
   ];
 }
 
-/**
- * Hands the Life watchers battle damage set off to the parked queue, once the
- * Damage Step is over: no Trigger window open, no [Double Attack] point still
- * owed, nothing else resolving. See `pendingDamageReactions`.
- */
 export function releaseDamageReactions(state: GameState): void {
   const held = state.pendingDamageReactions;
   if (!held) return;
@@ -1082,16 +925,6 @@ export function releaseDamageReactions(state: GameState): void {
   queuePendingContinuations(state, held);
 }
 
-/**
- * Runs whatever was parked, once nothing is pending.
- *
- * Called from the end of every action -- the one place that both owns the
- * pending slot and is reached however the action got here. An effect still in
- * flight, or a Trigger window still open, defers the whole queue to the next
- * action, which is the same rule the
- * `[Event]` watchers a few lines above it follow: the thing the player is
- * already answering comes first.
- */
 export function drainPendingContinuations(
   state: GameState,
   db: CardDatabase = defaultCardDatabase,
@@ -1101,14 +934,10 @@ export function drainPendingContinuations(
     state.pendingContinuations &&
     state.pendingContinuations.length > 0 &&
     !state.pendingEffect &&
-    // A damaged Life card's [Trigger] is part of the effect that dealt the
-    // damage, so it is answered before the next queued effect starts.
     !state.pendingTrigger
   ) {
     const next = state.pendingContinuations.shift()!;
     if ("program" in next || next.orderGroup !== undefined) {
-      // A group waiting to be ordered goes as one, or the dispatcher would
-      // see a group of one and run it without asking.
       const batch = [next];
       while (
         next.orderGroup !== undefined &&
@@ -1120,9 +949,7 @@ export function drainPendingContinuations(
       const queued = state.pendingContinuations.length;
       const dispatched = dispatchMechanicInvocations(state, batch, db);
       events.push(...dispatched.events);
-      // Whatever that program queued behind itself keeps its place at the
-      // head -- and so does a handler the dispatcher parked, which
-      // `queuePendingContinuations` appended at the tail.
+      // Move continuations parked during dispatch from the tail to the head so they resolve before already-queued outer continuations.
       const parked = state.pendingContinuations.splice(queued);
       if (dispatched.continuations.length > 0 || parked.length > 0) {
         state.pendingContinuations.unshift(
@@ -1160,23 +987,10 @@ export function createOnPlayEffect(
   source: CardInstance,
   db: CardDatabase = defaultCardDatabase,
 ): OnPlayResult {
-  // A negated Character contributes nothing but its body. Reachable for an
-  // [On Play] only through a Character that is negated on the field and then
-  // returned to it in the same turn; the [On K.O.] case below is the live one.
   if (effectsNegated(state, source.instanceId)) {
     return noOnPlay();
   }
-  // "Your [On Play] effects are negated" -- OP09-081's Leader on its own side,
-  // permanently, and on the other side for a turn when it pays for it. The card
-  // still arrives and still watches: only its own clause is dropped, which is
-  // why this returns after the watchers have been collected below rather than
-  // instead of them.
   const onPlayNegated = onPlayEffectsNegated(state, playerId, db);
-  // Every play is watched, whether or not the played card has an `[On Play]` of
-  // its own: OP12-081 Koala's Leader answers "[printed text omitted -- pnpm card:text OP12-081]", and a vanilla 8-drop is exactly
-  // what that is about. `includeOnPlay: false` is what keeps this from
-  // dispatching the played card's own clause a second time -- that is the
-  // program and handler branches below.
   const watchers = getMechanicSignalInvocations(
     state,
     [{ kind: "card-played", card: source, playerId }],
@@ -1188,8 +1002,6 @@ export function createOnPlayEffect(
     ? undefined
     : getOnPlayMechanicProgram(source.cardNumber);
   if (mechanicProgram) {
-    // The card's own clause and whatever was watching for the play triggered
-    // together, so the controller orders them.
     const dispatched = dispatchMechanicInvocations(
       state,
       orderSimultaneous(state, [
@@ -1213,11 +1025,6 @@ export function createOnPlayEffect(
       events: dispatched.events,
     };
   }
-  // The card's own clause first, watchers behind it -- the order the program
-  // branch above has always used. This branch used to dispatch the watchers
-  // first and *return* if one of them suspended, which dropped the played
-  // card's own `[On Play]` on the floor; parking the watchers instead is what
-  // `pendingContinuations` is for.
   const own = onPlayNegated
     ? noOnPlay()
     : runOnPlayHandler(state, playerId, source, db);
@@ -1240,28 +1047,13 @@ export function createOnPlayEffect(
   };
 }
 
-/**
- * Every zone visible to whichever player is choosing, across both players —
- * everywhere a resolve-effect option's instance ID can legitimately be named.
- * A player choosing among these IDs already knows which cards they are, so
- * resolving across hand, board, stage, trash, deck, and leaders is not a
- * hidden-information leak: an option built from the deck exists only because
- * some "look at the top N cards" effect already revealed it (that reveal is
- * what the choice is), and the rest are open outright (hand to its own
- * owner, everything else to both). Life is the one exception, and the one
- * left out here — a card there stays hidden even from its own owner until an
- * effect explicitly turns it face up, so no printed "look" ever grants
- * knowing one blind. `describeCardOption` below is what handles that case.
- */
+// Intentionally omits Life: face-down Life cards are hidden even from their owner and must not be resolved/named by describeCardOption.
 function findCardByInstanceId(
   state: GameState,
   instanceId: string,
 ): CardInstance | null {
   for (const playerId of ["p1", "p2"] as const) {
     const player = state.players[playerId];
-    // A Leader is not a CardInstance in any zone array — it is one field on
-    // the player — but effects name it the same way everything else does:
-    // `${playerId}-leader`, per leaderInstanceId above.
     if (instanceId === `${playerId}-leader`) {
       return { instanceId, cardNumber: player.leaderCardNumber };
     }
@@ -1279,15 +1071,6 @@ function findCardByInstanceId(
   return null;
 }
 
-/**
- * A resolve-effect option's card, described for display without ever
- * naming a card its own owner has not legitimately seen. Everything
- * `findCardByInstanceId` can resolve is named outright. A face-down Life
- * card — the one exception — is described by position instead: "top" and
- * "bottom" are the only positions any printed effect in this pool picks
- * blindly from, and naming the card here would let the choice itself reveal
- * what the effect's own wording has not yet.
- */
 function reactionSourceName(
   reactions: readonly MechanicInvocation[],
   optionId: string,
@@ -1301,15 +1084,6 @@ function reactionSourceName(
   return `${db.require(source.cardNumber).name} [${source.cardNumber}]`;
 }
 
-/**
- * Where a card the pending question picks without looking sits: one end of a
- * deck the clause takes "from the top of your deck" (OP18-079's Leader), or a
- * face-down Life card. Undefined for a card the deciding player may see --
- * including a deck card a search names, which has no `position`.
- *
- * Both label paths read it -- the summary and the typed option -- so neither
- * can name the card while the other hides it.
- */
 export function hiddenPickPosition(
   state: GameState,
   instanceId: string,
@@ -1367,8 +1141,6 @@ function describeCardOption(
   throw new Error(`MISSING_EFFECT_TARGET: ${instanceId}`);
 }
 
-/** `optionId` as the client already unwraps it: the instance ID after any
-    `prefix:` a compound option (`top:`, `bottom:`, `search-select:`) adds. */
 function rawInstanceId(optionId: string): string {
   return optionId.split(":").at(-1) ?? optionId;
 }
@@ -1379,15 +1151,6 @@ interface EffectOption {
   optionCardNumber?: string;
 }
 
-/**
- * Every resolve-effect option that names one specific card instance, so the
- * client can render its face rather than a bare ID — not just the branches
- * below that already resolve a name into their summary text, but every
- * option from any effect kind, including ones added after this comment.
- * Individual branches still set `optionCardNumber` themselves where the
- * instance came from a hidden zone the option's own text already reveals
- * (search and navy-search); this only fills in what they left unset.
- */
 export function getEffectOptions(
   state: GameState,
   db: CardDatabase = defaultCardDatabase,
@@ -1424,9 +1187,6 @@ function computeEffectOptions(
         pool,
         effect.onFieldAtPayment,
       );
-      // A pool the automatic pick already emptied still has to be offered --
-      // it is where the DON!! came from -- so the count it reports is what it
-      // held before the cost was paid.
       const available =
         held + effect.origins.filter((origin) => origin === pool).length;
       if (pool === DON_POOL_ACTIVE || pool === DON_POOL_RESTED) {
@@ -1479,16 +1239,6 @@ function computeEffectOptions(
       { optionId: "skip", summary: "Choose no Character" },
     ];
   }
-  /**
-   * A `MoveDestination` as the end of a pile, for an offer that has to name which
-   * end it means.
-   *
-   * Only the two positions a split can name are worded; a destination with no
-   * `position` is the pile itself. The possessive is left off for
-   * `player: "owner"` -- the cards go back to whoever owns them, which for the one
-   * clause that prints it (EB02-053) is settled by the branch the player already
-   * picked, and "their" would be a guess.
-   */
 
   if (
     effect.kind === "mechanic-choice" &&
@@ -1496,25 +1246,12 @@ function computeEffectOptions(
   ) {
     const choice = effect.choice;
     const { instanceIds } = choice;
-    // Named in full rather than one at a time: the option *is* the order, and
-    // a summary that said "place a card at the bottom" would leave the only
-    // thing being decided out of the sentence a text-only caller reads.
-    //
-    // The destinations go in too when there are two of them, because then the
-    // *end* is what is being decided and the order may not be: EB02-053
-    // Myskina Olga places one Life card, so the two options differ in nothing
-    // else at all.
     return getMechanicChoiceOptions(state, choice, db).map((optionId) => {
       const order = parseOrderOption(optionId, instanceIds.length) ?? [];
       const names = order.map((index) =>
         describeCardOption(state, instanceIds[index]!, db),
       );
       if (!choice.alternate) {
-        // The deck's bottom is the destination almost every ordering clause
-        // prints, and `orderSummary`'s default says it. ST-13 puts Life cards
-        // back in the Life area, so anything else has to be named -- and named
-        // on the offer too, so a caller reordering it re-words the same
-        // ending.
         const destination =
           choice.to.zone === "deck" && choice.to.position === "bottom"
             ? undefined
@@ -1541,8 +1278,6 @@ function computeEffectOptions(
     effect.kind === "mechanic-choice" &&
     effect.choice.kind === "blind-hand-pick"
   ) {
-    // Named by position alone -- see `blind-hand-pick`. The whose-hand half is
-    // relative to whoever answers, which is the source player.
     const { instanceIds, targetPlayerId } = effect.choice;
     const whose =
       targetPlayerId === effect.playerId ? "your" : "your opponent's";
@@ -1572,25 +1307,13 @@ function computeEffectOptions(
                   ? "Rest 1 opponent DON!!"
                   : `Rest ${describeCardOption(state, optionId, db)}`
               : choice.kind === "return-don-choice"
-                ? // The count *is* the decision here, so the summary says what
-                  // it costs rather than naming a card: nothing is being
-                  // targeted, and a seat planning off these strings needs to
-                  // see that two is what switches OP09-061's refund on.
-                  `Return ${optionId.slice("return:".length)} DON!! to your DON!! deck`
+                ? `Return ${optionId.slice("return:".length)} DON!! to your DON!! deck`
                 : choice.kind === "order-reactions"
-                  ? // Named off the reaction rather than the board: a Leader
-                    // is in no zone, and the source may have moved since.
-                    `Resolve ${reactionSourceName(choice.reactions, optionId, db)}'s effect first`
+                  ? `Resolve ${reactionSourceName(choice.reactions, optionId, db)}'s effect first`
                   : choice.kind === "give-rested-don"
                     ? optionId === "skip"
                       ? "Give no DON!!"
-                      : // OP13-007 gives an *active* DON!! and the given card stays
-                        // active, so it buys power for the rest of the turn rather
-                        // than parking a spent DON!!. Calling both "rested" told a
-                        // reader -- and an LLM seat, which plans off these summaries
-                        // -- the opposite of what the card does. The count is
-                        // the option's own: "up to N" offers every count.
-                        (() => {
+                      : (() => {
                           const gift = parseGiftOption(state, choice, optionId);
                           return `Give ${String(gift?.count ?? 1)} ${choice.from === "active" ? "active" : "rested"} DON!! to ${describeCardOption(state, gift?.recipient ?? optionId, db)}`;
                         })()
@@ -1690,9 +1413,6 @@ function computeEffectOptions(
     return [
       ...effect.eligibleInstanceIds
         .filter((optionId) => {
-          // Placing a Character at the bottom of the deck removes it from the
-          // field, so text that reads "[printed text omitted -- pnpm card:text <card>]" applies here too, not only to K.O. Preventing an
-          // attack is not removal and is unaffected.
           if (effect.kind !== "bottom-deck-character") return true;
           const target = state.players[effect.targetPlayerId].board.find(
             (card) => card.instanceId === optionId,
@@ -1831,8 +1551,6 @@ function computeEffectOptions(
   }
   if (effect.kind === "move-character-to-life") {
     return [
-      // Moving a Character into Life takes it off the field, so removal immunity
-      // applies here as well.
       ...effect.eligibleInstanceIds
         .filter((optionId) => {
           const target = state.players[effect.targetPlayerId].board.find(
@@ -1926,8 +1644,6 @@ function computeEffectOptions(
         },
       ];
     });
-    // "You may trash": the Event can be played and the trash declined, and
-    // then nothing gains power (OP02-068#2, OP04-016#1, OP13-076).
     return [
       ...discards,
       { optionId: "skip", summary: "Trash nothing: no card gains +3000" },
@@ -1990,7 +1706,6 @@ function computeEffectOptions(
         optionId,
         summary: `Return 1 DON!! and K.O. ${describeCardOption(state, optionId, db)}`,
       })),
-      // With a Character to K.O., paying for none is the same cost for less.
       ...(effect.eligibleInstanceIds.length === 0
         ? [
             {
@@ -2045,7 +1760,6 @@ function computeEffectOptions(
     ];
   }
   if (effect.kind === "replacement-choice") {
-    // A prevention (OP10-118) is not declined: nothing lets the K.O. through.
     if (effect.options.some((option) => option.mandatory)) {
       return effect.options.map(({ optionId, summary }) => ({
         optionId,
@@ -2101,19 +1815,12 @@ function computeEffectOptions(
         (card) => card.instanceId === optionId,
       );
       if (!target) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-      // A Character that cannot be removed by the opponent's effects is not
-      // offered as a K.O. target. Every bespoke K.O. effect in the engine builds
-      // its own eligibility list, so this is the one place all of them pass
-      // through; resting is unaffected, as the printed text only covers removal.
       if (
         effect.kind === "ko-character" &&
         isRemovalImmune(state, effect.targetPlayerId, target, effect.playerId)
       ) {
         return [];
       }
-      // Replacement options are deliberately not offered here. They belong to
-      // the target's controller, and `resolveEffect` hands the decision over in
-      // a second step once this player has picked the target.
       return [
         {
           optionId,
@@ -2128,13 +1835,6 @@ function computeEffectOptions(
   ];
 }
 
-/**
- * Kinds whose resolver runs with `state.pendingEffect` still set.
- *
- * Every one of them suspends again -- an optional cost to accept, a replacement
- * to choose, the mechanic DSL's own pending choice -- and reads or rewrites the
- * effect it is amending.
- */
 const KEEPS_EFFECT_PENDING: ReadonlySet<PendingEffect["kind"]> = new Set([
   "character-area-replacement",
   "p105-life-cost",
@@ -2154,23 +1854,7 @@ export function resolveEffect(
 ): PublicEvent[] {
   const effect = state.pendingEffect;
   if (!effect) throw new Error("NO_PENDING_EFFECT");
-  // Answering an effect ends it, unless its resolver is one of the few that
-  // runs with it still pending -- because it suspends again for a second
-  // question (a cost, a replacement, the mechanic DSL's own choice) and needs
-  // the effect it is amending to still be there. A resolver that chains to a
-  // *different* effect assigns `state.pendingEffect` itself.
-  //
-  // This used to be positional: a bare `state.pendingEffect = null` sat between
-  // the eleventh and twelfth branches of the chain, so whether an effect stayed
-  // pending depended on where its branch happened to be written, and nothing
-  // said so. Naming the set is the same rule, stated.
   if (!KEEPS_EFFECT_PENDING.has(effect.kind)) state.pendingEffect = null;
-  // Dispatch by kind rather than a chain of forty-five `if`s: the table is
-  // keyed by every member of `PendingEffect`, so a new kind without a
-  // resolver is a compile error instead of an effect that resolves to
-  // nothing. The cast is the correlated-union limitation -- TS cannot see
-  // that the resolver picked by `effect.kind` is the one whose parameter
-  // matches this `effect`, though the table's type guarantees it.
   const resolve = EFFECT_RESOLVERS[effect.kind] as EffectResolver<
     PendingEffect["kind"]
   >;

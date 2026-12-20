@@ -1,9 +1,3 @@
-/**
- * The Swiss event's AI-against-AI tables, played out by the engine in the
- * analytics worker -- the same headless loop the analytics screen sweeps
- * matchups with -- so the page stays responsive while the person plays their
- * own table.
- */
 import type { DeckManifest } from "@one-piece-sim/decks";
 import { DEFAULT_MAX_ACTIONS, type Seat } from "./analytics.js";
 import type {
@@ -13,7 +7,6 @@ import type {
 } from "./analytics-worker.js";
 import { sendLearnedModel } from "./learned-model.js";
 
-/** One table: the first deck takes the first turn. */
 export interface HeadlessTable {
   readonly first: DeckManifest;
   readonly second: DeckManifest;
@@ -21,23 +14,12 @@ export interface HeadlessTable {
 
 let runs = 0;
 
-/**
- * How many workers a round's tables are split across: one per spare core, up
- * to four. A 32-player round is fifteen AI tables, and one worker playing them
- * in turn would keep the person waiting for the next pairing long after their
- * own match ended.
- */
 function workerCount(tables: number): number {
   const cores =
     typeof navigator === "undefined" ? 2 : navigator.hardwareConcurrency || 2;
   return Math.max(1, Math.min(tables, 4, cores - 1));
 }
 
-/**
- * Each table's winning seat, or null for a game that hit the action ceiling,
- * in the order given. Rejects when a worker reports an error, so the caller
- * can fall back to another pilot.
- */
 export async function playHeadlessTables(
   tables: readonly HeadlessTable[],
   seedPrefix: string,

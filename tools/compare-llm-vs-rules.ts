@@ -1,18 +1,3 @@
-/**
- * Replays an exported diagnostics JSONL and asks the rules agent for each seat
- * what it would have chosen at every recorded decision, then reports where the
- * rules differ from the LLM (and from the human).
- *
- * The JSONL records the full action stream, so replaying it through GameService
- * with the same config reproduces the exact states (verified by stateHash).
- * At each decision point the rules agent for the acting seat is run against the
- * same observation the controller held, and its choice is compared to the
- * recorded action.
- *
- * Usage:
- *   pnpm trace:compare --file=exported-match.jsonl
- *   pnpm trace:compare --file=exported-match.jsonl --summary
- */
 import { readFileSync } from "node:fs";
 import { GameService, describeStampMismatch } from "@one-piece-sim/engine-core";
 import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
@@ -24,17 +9,11 @@ import type { Agent } from "@one-piece-sim/agents/local";
 import type { ControllerKind } from "../packages/web/src/controller.js";
 import type { DiagnosticsLine } from "../packages/web/src/diagnostics.js";
 
-/** The observation shape as exported in an LLM call record: a JSON blob whose
- * structure follows `GameObservation`, but nothing guarantees that at the
- * type level since it round-tripped through `unknown` in `DiagnosticsLlmCall`. */
 interface ExportedObservation {
   state?: { revision?: number };
   legalActions?: readonly { actionId: string; summary?: string }[];
 }
 
-/** The `lastDecision` getter that every `createRulesAgent` result actually
- * exposes at runtime (see `ComposedRulesAgent` in `packages/agents/src/local.ts`),
- * which the plain `Agent` interface does not declare. */
 interface RulesAgentWithDecision extends Agent {
   lastDecision?: { reasons?: readonly string[]; moduleId?: string } | undefined;
 }
@@ -75,16 +54,6 @@ for (const line of lines.slice(1)) {
   }
 }
 
-/**
- * Stop on a trace this build can no longer replay, and say why.
- *
- * Without this the replay below runs until the first action that has stopped
- * existing and dies as `ILLEGAL_ACTION: Unknown action: r59:effect:done` --
- * which reads as an engine bug when it is a recording made before the engine
- * stopped offering that choice. The stamp is the answer the trace already
- * carries; `--force` replays anyway, since a mismatch is proof of a change and
- * only strong evidence of a break.
- */
 const staleReason = describeStampMismatch(match.rules);
 if (staleReason && !args.includes("--force")) {
   console.error(`${file}: ${staleReason}`);
@@ -102,17 +71,6 @@ let observation = service.create({
   startingPlayer: config.startingPlayer,
   ...(config.timeLimit ? { timeLimit: config.timeLimit } : {}),
 });
-/**
- * The rules agent whose opinion this seat is compared against.
- *
- * Resolved through the Leader on the trace's own manifest rather than through
- * the deck id, the same way `worker.ts` resolves a rules seat in the browser.
- * A deck id is not enough: a trace exported after a game against a deck the
- * player built carries `CUSTOM-*` as its id and the list itself in
- * `p1CustomDeck`, and looking the id up in the registry threw
- * `UNSUPPORTED_DECK` -- so the one kind of match a player is most likely to
- * report, their own list, was the one this tool could not read.
- */
 function rulesAgentForSeat(seat: PlayerId): RulesAgentWithDecision {
   const deckId = seat === "p1" ? config.p1Deck : config.p2Deck;
   const custom = seat === "p1" ? config.p1CustomDeck : config.p2CustomDeck;
@@ -141,7 +99,6 @@ interface Row {
   phase: string;
   stateHashVerified: boolean;
   forced: boolean;
-  /** Compact snapshot of the observation the decision was made from. */
   snapshot: string;
 }
 
@@ -170,8 +127,7 @@ function snapshot(observation: GameObservation): string {
 
 const rows: Row[] = [];
 
-// stateHash verification: recorded hash for revision N is the state AFTER the
-// action at revision N, which is what the replay produced at that point.
+// Recorded stateHash for revision N is the post-action state after applying revision N's action.
 const recordedHashes = new Map<number, string>();
 for (const line of lines.slice(1)) {
   const parsed = JSON.parse(line) as DiagnosticsLine;
@@ -218,7 +174,6 @@ for (const actionId of match.actions) {
   if (recorded === observation.stateHash) hashOk += 1;
   else hashBad += 1;
 }
-/** One row is one line, and the model's reasoning is now a paragraph. */
 function oneLine(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > 160 ? `${flat.slice(0, 157)}...` : flat;
@@ -257,7 +212,6 @@ console.log(
   `\nReplay stateHash verified: ${hashOk} matched, ${hashBad} mismatched of ${rows.length} decisions.`,
 );
 
-// Print the differing rows with context for analysis
 console.log(`\n=== Differing rows (recorded vs rules) ===`);
 for (const row of differed) {
   const llm = row.reasoning ? `\n    llm: ${oneLine(row.reasoning)}` : "";
@@ -276,8 +230,6 @@ if (args.includes("--context")) {
   }
 }
 
-// When --context-actions is given, dump the full legal actions at each
-// differing row so the divergence can be judged.
 if (args.includes("--context-actions")) {
   console.log(`\n=== Legal actions at differing rows ===`);
   const actionLines = new Map<string, string[]>();

@@ -1,18 +1,5 @@
 import type { DeckStrategyDossier } from "./types.js";
 
-/**
- * ST-27, and unlike ST-26 this starter has a real piloting write-up: Bandai's
- * own "recommended deck" page is the same page the manifest's card list comes
- * from, and it runs an Early/Mid/End Game breakdown of how the list is meant to
- * be played. Everything below that names a sequence -- when to spend the
- * Leader's negation, which two K.O. clauses want a cost debuff first, which one
- * cannot use one, and Kuzan into Burgess as the free reload -- is that page's
- * claim rather than a reading of ours.
- *
- * The rest is read off the thirteen cards, and off the OP-09 Blackbeard package
- * this list shares with the OP-16 (Black/Yellow) Teach deck, whose dossier is
- * the other place OP09-093 and OP09-096 are described.
- */
 export const st27Dossier: DeckStrategyDossier = {
   version: 1,
   deckId: "(Black) Marshall.D.Teach - Starter Deck 27",

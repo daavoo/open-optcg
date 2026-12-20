@@ -1,20 +1,3 @@
-/**
- * Paired diff of two `pnpm deck:benchmark` reports for one deck.
- *
- * The benchmark is deterministic in its seeds, so two runs of the same
- * configuration against different builds play the *same games* -- which makes
- * them paired samples, not independent ones. Comparing only the summary win
- * rates throws that pairing away and reports a confidence interval roughly
- * three times wider than the data supports.
- *
- * This joins the two reports game by game on (seed, p1Deck, p2Deck) and counts
- * the games the change flipped. The z is McNemar's: concordant games carry no
- * information about the change and are excluded rather than folded into the
- * variance.
- *
- * Usage:
- *   pnpm benchmark:diff --deck "(Green) Roronoa Zoro - Starter Deck 32" before.json after.json
- */
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { BenchmarkReport } from "../packages/cli/src/deck-benchmark.js";

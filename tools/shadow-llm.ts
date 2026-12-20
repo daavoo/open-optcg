@@ -1,47 +1,3 @@
-/**
- * Replays an exported match on rails and asks an LLM what it would have played
- * at every decision of one seat.
- *
- * `pnpm trace:compare` answers "what would the *rules* have done here" and joins
- * whatever LLM exchanges the file already recorded. It cannot ask a model
- * anything, so a match where a human played one seat and the rules the other --
- * which is what a bug report from the app looks like -- has no model opinion in
- * it to read.
- *
- * `pnpm matchup:llm` can put a model in a seat, but it plays its own games: a
- * position a reader is asking about will not occur in them.
- *
- * This asks the model about the *recorded* positions. Every action from the file
- * is applied in order, so each state is exactly the one the recorded controller
- * held, and at each decision of `--seat` the model is asked the same question
- * from a fresh context before the recorded action is applied. The game therefore
- * never diverges, which is the point and also the limit: it reports what a model
- * would choose in the positions that actually arose, not how the game would have
- * gone had the model piloted the seat from the start.
- *
- * A fresh context per decision (`LlmAgent.reset`) is deliberate. Keeping the
- * conversation would fill it with the model's own rejected suggestions followed
- * by states that do not follow from them, and the comparison is per-decision
- * anyway -- the cost is that a turn-long plan is re-derived at every step.
- *
- * `--repeat` asks the same decision several times. The model is not
- * deterministic, and a single answer read off one position says nothing about
- * whether a change helped: the position that prompted this tool's DON!!-plan
- * reporting is one the shipped prompt gets right about three times in four, so
- * an n=1 before-and-after will happily show an improvement that is not there.
- *
- * `--recorded-context` answers the other half of that question. Instead of
- * asking afresh it re-sends the provider request the trace recorded, history
- * and all, which separates "the prompt never says this" from "the conversation
- * had already decided it".
- *
- * Usage:
- *   pnpm trace:shadow --file=open-optcg-trace.jsonl --seat=p2
- *   pnpm trace:shadow --file=exported.jsonl --seat=p1 --revisions=25,26
- *   pnpm trace:shadow --file=exported.jsonl --revisions=195 --repeat=20
- *   pnpm trace:shadow --file=exported.jsonl --revisions=195 --recorded-context
- *   pnpm trace:shadow --file=exported.jsonl --provider-summary
- */
 import { readFileSync } from "node:fs";
 import { GameService } from "@one-piece-sim/engine-core";
 import { resolveMatchDecks } from "@one-piece-sim/decks";
@@ -98,25 +54,11 @@ const oppManifest = manifestFor(
 );
 
 const model = optionalFlagString(flags, "model") ?? process.env.LLM_MODEL!;
-/**
- * The provider's own account of its thinking, off unless asked for.
- *
- * The answer carries its own `reasoning`, written before the action IDs, and
- * `LlmAgent` prefers it -- so the provider summary is a second opinion that is
- * printed nowhere this tool reads. It is not free to ask for: on Gemini it sets
- * `includeThoughts`, which makes the model write its thinking out, where on the
- * Responses path the same request usually returns nothing at all. Asking for it
- * unconditionally meant the two transports were never doing the same work.
- */
 const client = createChatClient({
   model,
   sessionLabel: `shadow:${selfDeck}`,
   reasoningSummary: flags.has("provider-summary") ? "auto" : null,
 });
-// The deck each seat is piloted *as*, when the trace says so. A custom deck has
-// no dossier of its own, so without this a shadowed seat facing a player-built
-// list scouts it with the generic profile while the recorded seat had the
-// dossier the app gave it -- and the two answers are then not comparable.
 const selfDossier =
   (seat === "p1" ? config.p1Dossier : config.p2Dossier) ?? selfDeck;
 const oppDossier =
@@ -128,9 +70,6 @@ const llm = new LlmAgent(
     ? { reasoningEffort: { default: effort as "low" | "medium" | "high" } }
     : undefined,
 );
-// Resolved through the Leader on the trace's own manifest, so a seat playing a
-// deck the player built is compared against the policy that deck's Leader has
-// rather than throwing `UNSUPPORTED_DECK`.
 const rulesLeader = rulesSeatLeader(selfDeck, selfManifest);
 const rules = (rulesLeader
   ? new RegistryRulesAgent(rulesLeader)
@@ -139,13 +78,6 @@ const rules = (rulesLeader
   lastDecision?: { reasons?: string[]; moduleId?: string };
 };
 
-/**
- * A second game replayed to one revision, for walking a plan on.
- *
- * The recorded line must not move -- a shadowed decision is only worth reading
- * because the position it answers is the position that arose -- so a plan that
- * needs its own attachments applied gets its own game to apply them in.
- */
 function replayTo(revision: number): GameObservation {
   let scratch = service.create({
     ...resolveMatchDecks(config),
@@ -161,24 +93,6 @@ function replayTo(revision: number): GameObservation {
   return scratch;
 }
 
-/**
- * Everything the model committed to at one decision, not only its first action.
- *
- * A DON!! allocation is "attach N times, then attack", and the N is the whole
- * question -- reporting the first action alone shows an attachment and hides
- * the size of it. The queued plan replays without further API calls, so
- * following it out costs local engine work and nothing else.
- *
- * The same is true of a defence, and it used to be reported as nothing at all:
- * the walk ran only while the phase was `main`, so every Counter step, Block
- * step and [Trigger] fell straight past it and printed `?` -- which the diff
- * column then counted as a disagreement with the recorded action. A shadow run
- * over one recorded seat reported 26 differences of which 7 were this, every
- * one of them a defensive decision, which is the half a change to the
- * Defending instructions has to be measured on. A Counter plan arrives as one
- * response -- ordered hand counters, then pass-counter -- and replays out of
- * the same queue, so following it out is again local work.
- */
 async function walkPlan(revision: number) {
   let scratch = replayTo(revision);
   const before = scratch.self.activeDon;
@@ -189,9 +103,6 @@ async function walkPlan(revision: number) {
   let first: string | undefined;
   let attack: string | undefined;
   const defence: string[] = [];
-  // A plan is finite -- attachments are bounded by the DON!! in the cost area
-  // and a defence by the hand -- but this walk applies the model's own answers
-  // rather than the recorded ones, so it is capped rather than trusted.
   for (let step = 0; step < 40 && scratch.activePlayer === seat; step += 1) {
     llm.usePlanner(service.plannerFor(scratch.gameId, seat));
     const chosen = await llm.chooseAction(scratch);
@@ -213,12 +124,8 @@ async function walkPlan(revision: number) {
       chosen.type === "activate-counter-event" ||
       chosen.type === "block"
     ) {
-      // Every one of those three carries a summary, and it is the whole point
-      // of the row: "Counter with Tony Tony.Chopper [P-101] (+1000 ...)".
       defence.push(chosen.summary);
     }
-    // `pass-counter` carries the type `pass`, so this ends a defence as well as
-    // a main phase, and after either there is nothing left to follow.
     if (chosen.type === "pass") {
       if (scratch.phase !== "main") defence.push("no further counters");
       break;
@@ -232,8 +139,6 @@ async function walkPlan(revision: number) {
     )
     .join(", ");
   const spent = [...attachments.values()].reduce((sum, n) => sum + n, 0);
-  // A defensive decision spends cards, not DON!!, so the DON!! line would read
-  // "no DON!! given; no attack" for every one of them.
   if (defence.length > 0) {
     return { first: first ?? "?", line: defence.join(" then ") };
   }
@@ -247,13 +152,6 @@ async function walkPlan(revision: number) {
   };
 }
 
-/**
- * The recorded exchange, sent again exactly as it was.
- *
- * A trace stores the provider request verbatim and the agent keeps no
- * server-side state, so the decision can be re-asked in the conversation it was
- * originally asked in rather than a clean one.
- */
 async function askRecorded(revision: number) {
   const entry = readFileSync(file, "utf8")
     .split("\n")
@@ -267,8 +165,6 @@ async function askRecorded(revision: number) {
   if (!entry)
     return { first: "?", line: `no recorded request at r${revision}` };
   const raw = (entry["llm"] as { rawRequest: unknown }).rawRequest;
-  // The recorded body is already provider-shaped, so it is posted as it stands
-  // rather than rebuilt through a client that would normalise it.
   const response = await fetch(
     `${process.env.LLM_BASE_URL ?? "https://api.openai.com/v1"}/responses`,
     {
@@ -348,10 +244,6 @@ for (const actionId of match.actions) {
       }
       const mark = plan.first === actionId ? "==" : "!!";
       console.log(`      llm ${mark} ${run}: ${plan.first}  ${plan.line}`);
-      // Every sample, not only a lone one. `--repeat` exists because the model
-      // is not deterministic, and the reasoning is how a reader tells two
-      // samples that chose differently apart -- suppressing it at repeat > 1
-      // withheld the text exactly when there was something to compare.
       console.log(`      llm why ${run}:       ${llm.lastReasoning ?? "-"}`);
     }
     console.log();

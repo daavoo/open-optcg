@@ -1,31 +1,3 @@
-/**
- * Has Bandai's rotation moved since the committed data was read?
- *
- * Run weekly by `.github/workflows/rotation.yml`. Two different questions, and
- * they need different evidence:
- *
- *  1. **Have the block icons changed?** Fully machine-answerable. Re-read every
- *     cardlist page the reference snapshot recorded and compare the icons to
- *     `packages/cards/src/generated-blocks.ts`. New products, and reprints that
- *     carry a card into a newer block or stamp it `X`, show up here.
- *  2. **Has the Standard floor moved?** Not machine-answerable. Bandai announces
- *     it in prose, and the cardlist pages never state it -- the icons say which
- *     block a printing is in, never which blocks are still legal. So this
- *     reports the two things that *are* evidence -- the floor's own `reviewBy`
- *     deadline, and a block icon higher than any seen before, which is what a
- *     new block looks like arriving -- and asks a human to read the schedule.
- *
- * Deliberately narrow: it re-fetches only the cardlist pages and rewrites only
- * `generated-blocks.ts`. A full `pnpm reference:fetch && pnpm reference:audit`
- * would also re-read every card's printed text and re-hash it, so an unattended
- * run could quietly restate what a card does. Rotation is metadata; this stays
- * metadata.
- *
- * Modes:
- *   (default)   human-readable report, always exit 0
- *   --check     exit 1 if anything needs a human, for the workflow to branch on
- *   --write     rewrite generated-blocks.ts from the live pages
- */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -48,7 +20,6 @@ import {
 
 const checkOnly = process.argv.includes("--check");
 const write = process.argv.includes("--write");
-/** Overridable so the workflow and a local run can be compared on one date. */
 const today =
   process.argv.find((argument) => /^\d{4}-\d{2}-\d{2}$/.test(argument)) ??
   new Date().toISOString().slice(0, 10);
@@ -58,15 +29,6 @@ interface ManifestSource {
   url: string;
 }
 
-/**
- * The cardlist URLs, read from the snapshot's own manifest rather than from a
- * second copy of the series list.
- *
- * `tools/fetch-reference` owns which series this repo tracks, and the manifest
- * is what it wrote down. Re-deriving the list here would let the two drift, and
- * a checker watching a different set of pages from the one the data came from
- * is worse than no checker.
- */
 async function cardlistSources(): Promise<ManifestSource[]> {
   const manifest = JSON.parse(
     await readFile(
@@ -101,8 +63,6 @@ async function readLiveBlockPrintings(): Promise<Record<string, string[]>> {
       source.id === "bandai-block-updates"
         ? parseBlockUpdates(html)
         : parseBlockIcons(html);
-    // A page that renders but carries no records is the failure mode that
-    // would otherwise read as "every card on it lost its icon".
     if (page.length === 0)
       throw new Error(`${source.id}: page carried no card records`);
     pages.push(page);
@@ -110,7 +70,6 @@ async function readLiveBlockPrintings(): Promise<Record<string, string[]>> {
   return toBlockPrintingMap(foldBlockPrintings(pages));
 }
 
-/** Whole days from `from` to `to`, both `YYYY-MM-DD`. */
 function daysBetween(from: string, to: string): number {
   return Math.round(
     (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
@@ -118,7 +77,6 @@ function daysBetween(from: string, to: string): number {
   );
 }
 
-/** How close the floor is to its own review deadline, in one line. */
 function floorStatus(): { due: boolean; line: string } {
   const floor = STANDARD_FLOORS[DEFAULT_FORMAT_REGION];
   const remaining = daysBetween(today, floor.reviewBy);
@@ -176,11 +134,6 @@ function describe(diff: BlockPrintingDiff): string[] {
 const live = await readLiveBlockPrintings();
 const diff = diffBlockPrintings(cardBlockPrintings, live);
 const floor = floorStatus();
-/**
- * `lost` is excluded on purpose. It cannot be a real change, so it must not be
- * able to rewrite the committed data unattended -- a Bandai outage that served
- * empty pages would otherwise delete the block icons for the whole pool.
- */
 const writable = diff.added.length > 0 || diff.gained.length > 0;
 const needsHuman = !diffIsEmpty(diff) || floor.due;
 

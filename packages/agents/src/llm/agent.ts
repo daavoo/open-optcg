@@ -27,59 +27,6 @@ import {
 import { escapeXml, promptRecord, type PromptRecord } from "./prompt-record.js";
 import { attacksCharactersOnly } from "./attackers.js";
 
-/**
- * The instructions every decision is asked against.
- *
- * ## What prose in this prompt cannot fix
- *
- * Two gaps in the model's play are well documented and *not* addressed by a
- * bullet here, because adding one does not move the answer:
- *
- *  - **`[DON!! xN]` completion.** A DON!! that completes a `[DON!! xN]`
- *    clause is not 1000 power, it is the ability -- and a clause reading "all
- *    of your Characters" turns one DON!! into +1000 on every unit. The model
- *    is measurably worse at this than a human. The rules agent's half of the
- *    same finding did ship, as `aura-attachment` in `format-heuristics.ts`,
- *    where a veto can express it.
- *  - **Removal versus a body.** The model prefers spending a turn's DON!! on
- *    removal over spending it on a Character, and prices the choice by what
- *    the removal answers rather than by what each line leaves standing. It
- *    held OP17-119 Loki -- cost 6, a body at 18 cost and 8000 power whose own
- *    [On Play] is removal, and the first giant its dossier names -- on seven
- *    of the nine turns it could have cast it, where the human cast it the one
- *    turn it was affordable and won every recorded game.
- *
- * In both cases the deck's own dossier already states the claim in as many
- * words, so the prompt would be the second place it had been said.
- *
- * ## Where the bias actually lives
- *
- * `--recorded-context` re-asks a position with the conversation the trace
- * recorded instead of a fresh one, which separates "the prompt never says
- * this" from "the conversation had already decided it". The same model, the
- * same prompt and the same board is markedly more likely to develop from a
- * fresh context than from the conversation it actually held. That is evidence
- * about where the bias lives rather than an effect size, and it is the only
- * thing in this area that has moved anything.
- *
- * That is why prose does not work: the system prompt is one message of eighty-
- * eight by turn 9, and it competes with a line the conversation has already
- * committed to. Note what it does *not* license, because the cheap versions are
- * all already closed:
- *
- *  - **Resetting per turn** throws away the turn plan the instructions ask for;
- *    see the `responseSequence` comment in `chooseAction`.
- *  - **Compacting more often** resets the provider's reusable prefix, which is
- *    why `COMPACT_THRESHOLD` in `clients/openai.ts` is deliberately near the
- *    price cliff rather than low.
- *  - **More card text** costs a large payload increase for no behaviour
- *    change; see the note above `actionRequest`.
- *
- * What is left is a design rather than a tweak: one conversation, but a decision
- * message that carries the seat's own committed plan explicitly -- `#mainPlan` is
- * already tracked -- so the plan survives without the exchanges that anchored it.
- * That is measurable the ordinary way, with a `pnpm matchup:llm` series.
- */
 const systemPrompt = `# Identity
 
 You choose actions for a deterministic One Piece Card Game engine.
@@ -197,60 +144,6 @@ function promptCacheKey(content: string): string {
   return `open-optcg:decision:v1:${(hash >>> 0).toString(16)}`;
 }
 
-/**
- * The numbers the Race Arithmetic section asks for, computed rather than
- * requested.
- *
- * The prompt tells the model to state them at the first decision of each Main
- * Phase, and across a 64-decision LLM game not one answer did: two of them
- * are not in the snapshot at all. `counterPowerInHand` needs each hand
- * card's printed Counter, which `compactSnapshotCard` strips because
- * `cardFacts` already carries it -- cumulatively, across dozens of earlier
- * messages, which is not a place a total gets re-derived per decision.
- * `opponentAttackersNextTurn` needs refresh semantics applied to a board the
- * snapshot shows mid-turn. So the run held 10 counterless cards while its own
- * dossier warned "a large hand is not a safe board", and read every turn as a
- * race while sitting on less Life than the opponent.
- *
- * Every turn-relative number here is computed for the seat whose turn it is,
- * which is not always the viewer: a Block step, a Counter step and a [Trigger]
- * all ask the defender for a decision without the turn changing hands. Served
- * unchanged there, `opponentAttackersNextTurn` counted `turn + 1`, which on the
- * opponent's turn is the viewer's own turn, so it reported the viewer's own
- * offence as incoming pressure. It is replaced on a defensive decision by the
- * mirror the defender actually needs, rather than dropped, because the Life at
- * risk before this turn ends is the whole question a Counter step asks.
- *
- * A projection, not a promise: the "next turn" counts count the bodies that
- * will be able to declare, and cannot know what DON!! will deploy next turn --
- * the Defending section already says an opponent with DON!! to spare has
- * attacks beyond their board.
- *
- * ## Removed, not replaced: `attacksReachingLeaderNow` and its Life twin
- *
- * The offensive half of this brief used to count the attacks that reach the
- * opposing Leader, and the Life those attacks take. Both were derived from
- * power against power over the whole board, and a derived count is exactly the
- * wrong shape for this question: it has to re-decide, outside the engine, which
- * of a seat's bodies may attack a Leader at all. It got that wrong. A body
- * played with [Rush: Character] may attack Characters and not a Leader, and the
- * filter here asked only whether the body could attack *something* -- so a
- * recorded game was told `attacksReachingLeaderNow: 4` with three such attacks
- * on offer, planned "five Leader attacks" on the strength of it, and spent its
- * one un-Counterable swing on a Character.
- *
- * The engine already answers the question exactly, in the place the answer
- * cannot drift from legality: `legalActions` lists one attack per legal
- * attacker-target pair, and each one's summary states the arithmetic it would
- * freeze. Counting the offers whose target is the opposing Leader is both the
- * true number and a number the model can check, where a figure in this section
- * is one it has to take on trust -- and, as the four measured interventions
- * above show, a figure taken on trust is one it will follow off a cliff. So the
- * counts are gone, the board block says which bodies are barred from a Leader
- * (`attackAvailability`), the action list labels which body each offer spends
- * (`actionCardLabels`), and the Race Arithmetic section counts off the offers.
- */
-/** Active [Blocker] bodies: each answers at most one attack per turn. */
 function activeBlockers(board: GameObservation["self"]["board"]): number {
   return board.filter(
     (card) => !card.rested && card.effectiveKeywords.includes("Blocker"),
@@ -260,20 +153,13 @@ function activeBlockers(board: GameObservation["self"]["board"]): number {
 function turnBrief(observation: GameObservation): PromptRecord {
   const { self, opponent, turn, turnPlayer, viewer } = observation;
   const defending = turnPlayer !== viewer;
-  // Neither player can battle on turns 1 and 2 (CR 6-5-6-1), and the engine
-  // lists no attack action at all there, so every "now" count is zero however
-  // the boards look.
+  // CR 6-5-6-1: neither player can battle on turns 1 and 2.
   const battlesAllowed = turn > 2;
   const canAttackNow = (card: GameObservation["self"]["board"][number]) =>
     battlesAllowed &&
     !card.rested &&
     !card.summoningSick &&
     (card.cannotAttackUntilTurn ?? -1) < turn;
-  // The bodies that will still be able to declare when the turn passes. The
-  // Leader always gets to declare, so the count starts at 1; bodies held down
-  // past that turn -- by an attack lock or by being kept from refreshing -- are
-  // the ones that do not. Next turn belongs to whoever is not the turn player,
-  // so this is always the non-turn seat's board.
   const attackersNextTurn = (board: GameObservation["self"]["board"]) =>
     1 +
     board.filter(
@@ -289,21 +175,8 @@ function turnBrief(observation: GameObservation): PromptRecord {
   };
   if (defending) {
     const ownLeaderDefence = self.leader.currentPower;
-    // Attacks the turn player can still declare from the board as it stands.
-    // Whatever is resolving right now is not among them: declaring rests the
-    // attacker, so the attack in front of the defender has already left this
-    // count and `activeBattle` is the authority on it.
     const incoming = opponent.board.filter(canAttackNow);
     const leaderAttack = battlesAllowed && !opponent.leader.rested;
-    // Unlike the projection for a turn that has not started, this one runs on
-    // the opponent's own turn, so their [Your Turn] layers are switched on and
-    // their `currentPower` and `effectiveKeywords` are the real numbers. The
-    // Life is therefore worth stating: it is what the rest of this turn costs
-    // if every reaching attack connects unanswered. A body that may attack
-    // Characters only this turn is still an attack the defender has to answer,
-    // so it stays in `incoming` -- but it cannot take Life, so it is kept out
-    // of the Life projection, the same reading the engine does when it decides
-    // which attacks to offer. See `attacksCharactersOnly`.
     const reaching = incoming.filter(
       (card) =>
         card.currentPower >= ownLeaderDefence &&
@@ -323,58 +196,11 @@ function turnBrief(observation: GameObservation): PromptRecord {
   return {
     ...base,
     opponentAttackersNextTurn: attackersNextTurn(opponent.board),
-    // The other half of that comparison, and the half a recorded game got
-    // wrong on every turn it mattered: how many of those attacks the seat can
-    // answer without spending Life. A Blocker answers one attack per turn and
-    // only while it stays active, so two Blockers facing five attackers are
-    // three attacks short however the reasoning describes them. Stated as
-    // bodies, next to the body count it exists to be read against.
     blockersYouHold: activeBlockers(self.board),
-    // The same price on your own attacks: an opposing active Blocker turns one
-    // connecting attack away, which is why the standard advice counts it as a
-    // Life card the attacker has to get through first.
     opponentBlockersActive: activeBlockers(opponent.board),
   };
 }
 
-/**
- * Why the printed text of every card on the table is **not** re-sent in every
- * message.
- *
- * The motivation is real and is visible in any recorded game. `cardFacts` is
- * sent once and never repeated, on the reasoning that the conversation
- * replays its own history -- true of the transcript, and a retrieval problem
- * for the task. By turn 9 of a recorded game the request carried **88
- * messages and 338 KB**, and by turn 10 of another, 145 messages and 688 KB,
- * with the text of a Character sitting on the board having appeared once,
- * dozens of messages earlier. The opponent across the table does not have
- * that problem: they can see the card.
- *
- * Subtracting the durably-visible cards -- both Leaders, both boards, both
- * Stages, both trashes, the viewer's hand -- from `#sentCardFacts` before
- * building the request costs roughly **+45% payload** and moves no behaviour
- * at all. The card text is not what the model is missing, and a payload
- * increase that size needs a signal rather than the absence of one. Note what
- * a three-game behavioural probe cannot settle, though: a change this cheap
- * to re-apply deserves a `matchup:llm` series if anyone revisits it.
- *
- * What *did* come out of the same investigation is the `reset` fix below it: the
- * conversation and `#sentCardFacts` have to be cleared together, and they were
- * not, so a re-asked decision was sending a board with no card text at all.
- */
-
-/**
- * The decision request: the whole position as Markdown, plus the action labels.
- *
- * Card text is deduped against the system prompt, which lists the seat's own
- * deck in full and the opponent's scouted key cards. Repeating that in a
- * message that is fresh on every call pays for it twice, once cached and once
- * not, so only the remainder goes out -- in practice the opponent's cards
- * outside the scouted list, learned by seeing them played. The dedupe reads
- * `matchContextCards` back out of the rendered prompt rather than assembling it
- * alongside, so the two cannot drift: a card whose text the prompt does not
- * carry is a card this sends, whether or not the prompt names it.
- */
 function actionRequest(
   observation: GameObservation,
   recentPublicEvents: GameObservation["publicEvents"],
@@ -387,14 +213,9 @@ function actionRequest(
   const unlisted = Object.keys(observation.cardFacts).filter((cardNumber) => {
     if (matchContextCards.withText.has(cardNumber)) return false;
     if (!matchContextCards.named.has(cardNumber)) return true;
-    // Named without its text. Send what the engine holds when that is more
-    // than the prompt already shows -- stats it repeats are pure tokens, and
-    // with no pack anywhere that would be every card in the game.
     const facts = observation.cardFacts[cardNumber]!;
     return Boolean(facts.effect || facts.trigger);
   });
-  // Mutually exclusive: one is a Main Phase that can give DON!!, the other a
-  // Counter step. Read once so the two halves of the answer shape agree.
   const donPlan = isDonPlanDecision(observation);
   const counterPlan = isCounterPlanDecision(observation);
   return renderDecisionRequest(
@@ -403,9 +224,6 @@ function actionRequest(
     previousDecision,
     Object.fromEntries(
       unlisted.map((cardNumber) => {
-        // The derived `rules` block is the engine's reading of the text, not
-        // something a model should reason from; the text itself is what it
-        // needs, and it is present whenever the process holds a text pack.
         const facts: Partial<CardFacts> = {
           ...observation.cardFacts[cardNumber]!,
         };
@@ -427,10 +245,6 @@ function actionRequest(
           ? "ordered hand-counter action ids followed by the pass-counter action id; or one counter-event action id"
           : `one action id${followUpShape(followUps)}`,
     },
-    // Only on this seat's own Main Phase. A Block, Counter or [Trigger]
-    // decision is one inside the opponent's turn, with no plan of this seat's
-    // to continue; and a mulligan is not a turn to plan at all, though it is
-    // the starting player's own.
     observation.turnPlayer === observation.viewer &&
       observation.phase === "main"
       ? turnPlan
@@ -439,20 +253,12 @@ function actionRequest(
   );
 }
 
-/** The sequence clause, present only when an action actually offers a chain. */
 function followUpShape(followUps: readonly FollowUpOffer[]): string {
   return followUps.length > 0
     ? "; or a followUps[].actionId followed by one option actionId per step, in step order"
     : "";
 }
 
-/**
- * Whether this decision can carry a Main Phase plan.
- *
- * Only when giving DON!! is one of the offers: without an attach-don to repeat
- * there is no plan to make, and telling the model about a shape it cannot use
- * invites it to invent one.
- */
 function isDonPlanDecision(observation: GameObservation): boolean {
   return (
     observation.phase === "main" &&
@@ -474,17 +280,8 @@ function isCounterPlanDecision(observation: GameObservation): boolean {
 
 interface LlmDecision {
   actionIds: string[];
-  /** What the model wrote before naming the actions. */
   reasoning?: string;
-  /**
-   * The seat's plan for the rest of its own turn, as it last stated it.
-   *
-   * Absent and empty mean the same thing here and are both kept out of the
-   * decision: the plan already held is not cleared by an answer that says
-   * nothing about it. Only a stated plan replaces a stated plan -- otherwise a
-   * turn's frame would be dropped by the first answer that forgot to restate
-   * it, which is the failure the field exists to prevent.
-   */
+  // Omitted or empty leaves the prior plan intact; only a non-empty plan replaces it.
   turnPlan?: string[];
 }
 
@@ -509,9 +306,7 @@ function parseDecision(content: string): LlmDecision {
   ) {
     throw new Error("LLM_INVALID_ACTION_RESPONSE: missing actionIds");
   }
-  // Required by the schema, but read defensively: a conversation replayed from
-  // a trace written while the answer carried no reasoning -- or carried it as
-  // `rationale` -- still parses, with whatever words the model wrote.
+  // Keep optional read and "rationale" fallback so older recorded traces still parse.
   const written =
     readTrimmed(parsed, "reasoning") ?? readTrimmed(parsed, "rationale");
   const turnPlan = readSteps(parsed, "turnPlan");
@@ -522,14 +317,6 @@ function parseDecision(content: string): LlmDecision {
   };
 }
 
-/**
- * A list of plan steps from an answer, or nothing.
- *
- * Read as defensively as `reasoning` is, and for the same reason: a trace
- * recorded before the field existed, or a transport that does not enforce the
- * schema, still has to produce a usable decision. A step is trimmed and a blank
- * one dropped, so `["", ""]` is no plan rather than a two-step plan of nothing.
- */
 function readSteps(parsed: object, key: string): string[] | undefined {
   const value = (parsed as Record<string, unknown>)[key];
   if (!Array.isArray(value)) return undefined;
@@ -545,15 +332,6 @@ function readTrimmed(parsed: object, key: string): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-/**
- * Match an action ID the model returned against the legal list.
- *
- * Exact match first. Failing that, one narrow repair: the separators. A run was
- * lost to `r77-pass-counter` where the legal ID was `r77:pass-counter` -- the
- * right decision, punctuated wrong. Comparing with every `:` and `-` flattened
- * recovers that without ever choosing between two different actions, because
- * the flattened forms are checked for uniqueness before one is accepted.
- */
 function matchLegalAction(
   legalActions: readonly LegalAction[],
   actionId: string,
@@ -571,7 +349,6 @@ function matchLegalAction(
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-/** Identifies the battle a Counter plan was made for. */
 function battleKey(observation: GameObservation): string | undefined {
   const battle = observation.activeBattle;
   return battle
@@ -582,31 +359,6 @@ function battleKey(observation: GameObservation): string | undefined {
 type CounterPlanStep =
   { type: "counter"; cardInstanceId: string } | { type: "pass" };
 
-/**
- * A Main Phase step the model committed to before it was legal to take.
- *
- * `attach-don` only ever moves one DON!! per engine action, and every action ID
- * embeds the revision, so an ID changes after every step and a plan cannot be
- * written in IDs the way a Counter plan is. It is written in the pieces of the
- * action that survive a revision instead -- the instance IDs -- and matched
- * against whatever `legalActions` offers when the step comes round.
- *
- * The model gives DON!! by naming one attach-don ID per DON!! it wants to give
- * -- the same ID repeated to load one target, different IDs to spread them --
- * and may name one attack to follow them. That pairing is what makes the plan
- * worth having: pumping the attackers and swinging is one decision a pilot
- * makes, and it cost one model call per DON!! plus another for the attack.
- * Both are in `legalActions` when the plan is made -- an attack is declarable
- * from the Main Phase -- so nothing here is a guess about what the engine will
- * offer, only about whether it will still offer it.
- *
- * Spreading was rejected at first, on the theory that one target per plan was
- * the shape a pilot thinks in. It is not, and the restriction cost a game: with
- * three DON!!, a Rush Character already 5000 above what the defender's whole
- * hand could Counter, and two more attackers sitting one Counter point short of
- * connecting, the only plan the grammar could express was to pour all three
- * into the attack that was already unanswerable.
- */
 type MainPlanStep =
   | { type: "attach-don"; targetInstanceId: string }
   | { type: "attack"; attackerInstanceId: string; targetInstanceId: string };
@@ -651,14 +403,6 @@ function counterPlan(
   if (new Set(cardIds).size !== cardIds.length) {
     throw new Error("LLM_INVALID_COUNTER_PLAN: duplicate counter card");
   }
-  // The attacker wins ties, so a plan that spends some cards but not enough
-  // to clear the shortfall is strictly worse than passing with none: the
-  // attack lands exactly the same either way, and the spent cards are gone
-  // for it. A run committed a 2000 Usopp and a 1000 Jinbe -- 3000 -- against
-  // a 3001 shortfall and lost both cards to a Zoro that died regardless.
-  // `counterShortfall` is undefined only for fixtures that build an
-  // observation without an `activeBattle`, so the check is skipped rather
-  // than assumed to be 0.
   const totalCommittedPower = plannedActions
     .slice(0, -1)
     .reduce(
@@ -695,20 +439,6 @@ function counterPlan(
   return { action, remaining: steps };
 }
 
-/**
- * Turns a Main Phase response of several action IDs into a plan.
- *
- * Two shapes are a plan and everything else is a mistake. `attach-don` moves
- * exactly one DON!! per action -- see the engine's own
- * `player.activeDon.splice(0, 1)` -- so asking for several means naming one
- * attach-don ID per DON!!, the same one repeated to load a single target or
- * different ones to spread them across the board. Those repeats may be followed by one
- * attack, which is the sequence a pilot actually decides in one thought: give
- * the attacker its DON!! and swing with it. Attack power freezes at
- * declaration, so DON!! given after the swing cannot raise it -- the attack has
- * to come last, and an ID naming it before the DON!! is a misunderstanding
- * worth correcting rather than a plan worth replaying.
- */
 function mainPhasePlan(
   observation: GameObservation,
   actionIds: readonly string[],
@@ -723,8 +453,6 @@ function mainPhasePlan(
     if (!action) throw new Error(`LLM_ILLEGAL_ACTION: ${actionId}`);
     return action;
   });
-  // Order first: an attack in the wrong place is a misread of when power
-  // freezes, and saying so is more use than the generic shape complaint.
   const attacks = actions.filter((action) => action.type === "attack");
   if (attacks.length > 1 || (attacks[0] && attacks[0] !== actions.at(-1))) {
     throw new Error(
@@ -771,44 +499,17 @@ function mainPhasePlan(
 }
 
 export interface LlmAgentOptions {
-  /**
-   * Reasoning effort per decision phase, and the default for the rest.
-   *
-   * Left unset the provider decides, which is what every recorded run used.
-   * The knob exists because effort is where the latency is -- output tokens
-   * decide how long a call takes, reasoning is four fifths of them, and a
-   * Counter step picking between three cards is not a Main Phase with thirty
-   * legal actions. It is off by default because spending less thought on a
-   * decision is a play-strength trade, and that is a call to make against
-   * measured win rates rather than by assumption.
-   */
   reasoningEffort?: {
     default?: ReasoningEffort;
     byPhase?: Partial<Record<GameObservation["phase"], ReasoningEffort>>;
   };
 }
 
-/** What the system prompt's card entries cover. */
 interface MatchContextCards {
-  /** Every card number the prompt names, with or without its text. */
   readonly named: ReadonlySet<string>;
-  /** Those whose entry actually carries printed text. */
   readonly withText: ReadonlySet<string>;
 }
 
-/**
- * What the system prompt's card entries cover, read back out of the rendered
- * prompt rather than collected while building it. The two would otherwise be
- * free to disagree, and the direction they would disagree in is the dangerous
- * one: a card believed to be covered is a card whose text nothing else sends.
- *
- * Naming a card and carrying its text are separate answers because the prompt
- * routinely does the first without the second -- printed text is a runtime
- * asset, so `promptCard` renders stats alone wherever the process holds no
- * pack, and a dedupe that read the card number alone dropped the text the
- * engine had. That is how an LLM seat came to read its opponent's cards and
- * not its own: its own 50 were all named, so all 50 were treated as covered.
- */
 function matchContextCardNumbers(systemContent: string): MatchContextCards {
   const named = new Set<string>();
   const withText = new Set<string>();
@@ -816,8 +517,6 @@ function matchContextCardNumbers(systemContent: string): MatchContextCards {
     const number = /^number="([^"]+)"/.exec(entry)?.[1];
     if (!number) continue;
     named.add(number);
-    // A card the prompt has no text for renders self-closing, so the presence
-    // of an element body is what separates the two answers.
     const head = entry.slice(0, entry.indexOf(">") + 1);
     if (head.endsWith("/>")) continue;
     const body = entry.slice(0, entry.indexOf("</card>"));
@@ -828,30 +527,6 @@ function matchContextCardNumbers(systemContent: string): MatchContextCards {
   return { named, withText };
 }
 
-/**
- * Where this seat's own previous turn begins in the public event log.
- *
- * With no conversation to read back through, the event log is the only place
- * the recent past is recounted, and neither obvious bound is right. Sending
- * everything means the whole game in every call, which is what statelessness
- * was meant to stop paying for. Sending only what has happened since this seat
- * last decided assumes the earlier events are still readable in an earlier
- * message, and here there is no earlier message -- a seat that countered
- * mid-turn would resume with no account of how the board reached that point.
- *
- * Two turns is the bound that holds: this seat's own last turn and the
- * opponent's turn since. `turn-ended` names the player about to act, so the
- * events opening this seat's turns are the ones whose `nextPlayerId` is the
- * viewer.
- *
- * Which of those opens "the last own turn" depends on whose turn it is now.
- * Answering on the seat's own turn, the most recent one opened the turn in
- * progress and the one before it opened the previous. Answering during the
- * opponent's turn -- a Counter step, a Blocker, a [Trigger] -- the most recent
- * one opened the seat's own last turn, and reaching back further would send
- * three turns rather than two. Before the seat has had enough turns the whole
- * log goes, which is exactly when the log is short enough not to matter.
- */
 function ownPreviousTurnStart(observation: GameObservation): number {
   const starts: number[] = [];
   observation.publicEvents.forEach((event, index) => {
@@ -877,39 +552,13 @@ export class LlmAgent implements Agent {
   #counterPlanBattle: string | undefined;
   #mainPlan: MainPlanStep[] = [];
   #mainPlanTurn: number | undefined;
-  /**
-   * The turn plan the model last stated, and the turn it belongs to.
-   *
-   * Distinct from `#mainPlan`, which is a queue of engine actions the runner
-   * plays out of one answer. This is prose the model wrote for itself: nothing
-   * here is executed, and it is sent back on every later decision of the same
-   * turn so that a turn's frame survives the calls that make it up. It is
-   * dropped when the turn number moves, because a plan is a plan for one turn.
-   */
   #turnPlan: string[] = [];
   #turnPlanTurn: number | undefined;
-  /**
-   * Effect choices already answered, in the order the engine will ask for them.
-   *
-   * Held as exact action IDs, unlike a DON!! plan: these were read off a
-   * simulation of the very action that produces them, so each ID names the
-   * revision it will be offered at. A step that is not offered when it comes
-   * round drops the rest -- the board diverged from the line the model answered
-   * against, and the answers left were reasoned about that line.
-   */
   #followUps: string[] = [];
   #plan: Plan | undefined;
   #lastReasoning: string | undefined;
-  /**
-   * The provider's own thinking summary, kept apart from what the model wrote
-   * in its answer. They used to share one field, so a provider that returned no
-   * summary made the answer's reasoning masquerade as one and the match history
-   * printed the same sentence twice, once under each heading. Usually unset:
-   * the summary is opt-in now, and the answer carries the reasoning.
-   */
   #lastReasoningSummary: string | undefined;
   #lastRawExchange: LlmChatResponse["rawExchange"];
-  /** Cards the system prompt already describes; see `actionRequest`. */
   readonly #matchContextCards: MatchContextCards;
 
   constructor(
@@ -933,12 +582,6 @@ export class LlmAgent implements Agent {
     );
   }
 
-  /**
-   * Lookahead for the current decision, supplied by the runner before each call.
-   *
-   * Optional by design: without it the agent answers one action at a time, which
-   * is what every caller did before follow-up sequences existed.
-   */
   usePlanner(plan: Plan | undefined): void {
     this.#plan = plan;
   }
@@ -950,19 +593,12 @@ export class LlmAgent implements Agent {
     const observation = withoutAsideCounters(offered);
     this.#lastReasoning = undefined;
     this.#lastRawExchange = undefined;
-    // A plan is a plan for one turn. Keyed on the turn number rather than on
-    // the phase: a seat's own turn is one number, and its Main Phase can be
-    // interrupted by a [Trigger] of its own without the plan going stale.
     if (this.#turnPlanTurn !== observation.turn) {
       this.#turnPlan = [];
       this.#turnPlanTurn = observation.turn;
     }
     if (this.#counterPlan.length > 0) {
-      // Only replay a plan into the battle it was made for. The runner plays
-      // single-legal-action steps itself without calling `chooseAction`, so a
-      // plan's trailing pass can go unconsumed; without this check it would be
-      // spent on the *next* attack, silently declining a defence the model
-      // never saw.
+      // Runner skips chooseAction on forced steps, so leftover steps can outlive a battle; battleKey prevents spending them on the next attack.
       if (
         observation.phase === "counter" &&
         battleKey(observation) === this.#counterPlanBattle
@@ -983,12 +619,6 @@ export class LlmAgent implements Agent {
       this.#counterPlanBattle = undefined;
     }
     if (this.#mainPlan.length > 0) {
-      // Scoped to the Main Phase of the turn the plan was made in, the same
-      // way a Counter plan is scoped to its battle: a plan that outlives its
-      // turn would attach DON!! the model never saw the following turn's
-      // board to justify. A step whose action is no longer offered ends the
-      // whole plan rather than being skipped -- the board moved, and the rest
-      // of the plan was reasoned about the board before it moved.
       if (
         observation.phase === "main" &&
         observation.turn === this.#mainPlanTurn
@@ -1017,8 +647,7 @@ export class LlmAgent implements Agent {
       this.#lastReasoning = undefined;
       this.#lastReasoningSummary = undefined;
       this.#lastRawExchange = undefined;
-      // The queue is left alone: a forced step is one the sequence never named,
-      // because a decision with one answer costs no call to make.
+      // Do not advance or clear #followUps on single-action decisions: follow-up sequences omit forced steps.
       return observation.legalActions[0]!;
     }
     if (this.#followUps.length > 0) {
@@ -1031,18 +660,9 @@ export class LlmAgent implements Agent {
       }
       this.#followUps = [];
     }
-    // One decision is one call. The model is sent the system prompt and one
-    // user message describing the whole position, and nothing carries over --
-    // no replayed provider output, no accumulated exchanges, so no compaction
-    // and no growing prefix. What the conversation used to supply is supplied
-    // instead by the message itself: `state` is complete, the card text is
-    // split between the system prompt and `unlistedCardFacts`, and the last two
-    // turns are recounted from the event log.
     const recentPublicEvents = observation.publicEvents.slice(
       ownPreviousTurnStart(observation),
     );
-    // ~130 bytes naming the action this seat took last. Cheap, and with no
-    // previous message left to read it off, this is the only place it appears.
     const followUps = this.#plan
       ? expandFollowUps(observation, this.#plan)
       : [];
@@ -1058,18 +678,9 @@ export class LlmAgent implements Agent {
       role: "user",
       content: request.content,
     };
-    // The labels, not the engine IDs: they are what the request offers and what
-    // the response schema's pattern matches.
     const allowedActionIds = request.actionIds.map(
       (_engineId, index) => `action-${index + 1}`,
     );
-    /**
-     * Turn the answer's labels back into engine action IDs.
-     *
-     * A raw engine ID is accepted too. The schema's pattern rejects one from a
-     * provider that enforces it, but not every transport does, and a model that
-     * copies an ID out of an action summary has still named the move it meant.
-     */
     const toEngineIds = (ids: readonly string[]): string[] =>
       ids.map((id) => {
         const label = /^action-(\d+)$/.exec(id.trim());
@@ -1079,7 +690,6 @@ export class LlmAgent implements Agent {
     const effort =
       this.#reasoningEffort?.byPhase?.[observation.phase] ??
       this.#reasoningEffort?.default;
-    // Two messages, every call: the cached system prompt and this position.
     const ask = (message: LlmChatMessage) =>
       this.#client.complete({
         messages: structuredClone([this.#messages[0]!, message]),
@@ -1092,8 +702,6 @@ export class LlmAgent implements Agent {
     let decision = parseDecision(response.content);
     decision = { ...decision, actionIds: toEngineIds(decision.actionIds) };
     let attempt = this.#resolve(observation, decision, followUps);
-    // Record the exchange before it can throw: a rejected answer is the one
-    // most worth reading afterwards.
     const record = () => {
       this.#lastRawExchange = response.rawExchange;
       this.#messages.splice(1, Infinity, userMessage, {
@@ -1103,11 +711,6 @@ export class LlmAgent implements Agent {
     };
     record();
     if ("error" in attempt) {
-      // One correction round. The schema constrains `actionIds` to an enum, so
-      // this only fires against a provider that does not enforce it -- but an
-      // unusable answer must cost a retry, not the rest of the run.
-      // The whole position again, not just the complaint: with no conversation
-      // behind it a bare correction would arrive against no board at all.
       const retryMessage: LlmChatMessage = {
         role: "user",
         content: actionRequest(
@@ -1134,11 +737,6 @@ export class LlmAgent implements Agent {
     this.#mainPlanTurn =
       this.#mainPlan.length > 0 ? observation.turn : undefined;
     this.#followUps = [...attempt.followUpRemaining];
-    // Only a stated plan replaces one. An answer that says nothing about the
-    // plan leaves the one already held standing, so a turn's frame is never
-    // dropped by an answer that merely forgot to restate it -- and a seat that
-    // means to change plan changes it by sending the new one. On the opponent's
-    // turn no plan is shown and none is kept.
     if (
       decision.turnPlan &&
       observation.turnPlayer === observation.viewer &&
@@ -1147,33 +745,16 @@ export class LlmAgent implements Agent {
       this.#turnPlan = [...decision.turnPlan];
       this.#turnPlanTurn = observation.turn;
     }
-    // The model's own stated reason travels with the action it chose. A
-    // request is self-contained and carries no conversation, so without this
-    // the next decision of the same sequence sees what it did and not why --
-    // and a sequence is exactly where that bites: a discard that trashes two
-    // cards is two decisions, and a recorded one wrote "retain Linlin" at the
-    // first and trashed Linlin at the second. `turnPlan` cannot carry it,
-    // because no plan is shown or kept on the opponent's turn, which is when
-    // most such sequences arrive -- a [Trigger], a Block step, a Counter step.
     this.#previousDecision = {
       actionId: action.actionId,
       summary: action.summary,
       ...(decision.reasoning ? { reasoning: decision.reasoning } : {}),
     };
-    // The model's own words first: it wrote them knowing the board, whereas a
-    // summary is the provider's account of thinking the answer already spent.
     this.#lastReasoning = decision.reasoning ?? response.reasoningSummary;
     this.#lastReasoningSummary = response.reasoningSummary;
     return action;
   }
 
-  /**
-   * Turn a parsed decision into an action, or into the message to send back.
-   *
-   * Returns the failure rather than throwing so `chooseAction` can spend one
-   * correction round on it. Every message is written to be actionable by the
-   * model that produced the mistake.
-   */
   #resolve(
     observation: GameObservation,
     decision: LlmDecision,
@@ -1194,10 +775,7 @@ export class LlmAgent implements Agent {
       const [actionId, ...rest] = decision.actionIds as [string, ...string[]];
       const selected = matchLegalAction(observation.legalActions, actionId);
       if (rest.length > 0) {
-        // A DON!! plan and a follow-up sequence are told apart by the action
-        // they start from, not by their length: attaching DON!! is the one
-        // sequence whose later IDs cannot be read off a simulation, because it
-        // repeats an ID the engine renumbers after every attachment.
+        // attach-don repeats an ID that the engine renumbers after each attachment, so later steps cannot use simulated follow-up IDs.
         if (!selected || selected.type === "attach-don" || !this.#plan) {
           return mainPhasePlan(observation, decision.actionIds);
         }
@@ -1210,9 +788,6 @@ export class LlmAgent implements Agent {
             this.#plan,
             selected,
             rest,
-            // What was actually put in front of the model, so a step whose
-            // conditional union listed the ID truncates the sequence instead
-            // of ending the game. See `followUpSequence`.
             followUps.find((offer) => offer.actionId === selected.actionId),
           ),
         };
@@ -1231,24 +806,14 @@ export class LlmAgent implements Agent {
     }
   }
 
-  /** The why to show a reader: what the model wrote, or failing that, the summary. */
   get lastReasoning(): string | undefined {
     return this.#lastReasoning;
   }
 
-  /** Only the provider's summary, for a reader already shown the answer's reasoning. */
   get lastReasoningSummary(): string | undefined {
     return this.#lastReasoningSummary;
   }
 
-  /**
-   * The reasoning in the shape the trace recorder reads.
-   *
-   * `TraceRecorder` looks for `lastDecision` on whichever agent acted, which
-   * only `RulesAgent` used to expose -- so every `llm-agent` transition landed
-   * in the trace with `decision: undefined` and its reasoning was recoverable
-   * only by joining the `.llm.jsonl` on revision.
-   */
   get lastDecision(): { reasons: string[] } | undefined {
     return this.#lastReasoning ? { reasons: [this.#lastReasoning] } : undefined;
   }
@@ -1262,10 +827,6 @@ export class LlmAgent implements Agent {
   }
 
   reset(): void {
-    // `#messages` is only a debugging record now -- the last exchange, for the
-    // `history` getter -- so dropping it drops no state the next call needs.
-    // Card text cannot go stale with it: what the model is shown comes from the
-    // system prompt and from the observation, both rebuilt on every call.
     this.#messages.splice(1);
     this.#previousDecision = undefined;
     this.#counterPlan = [];

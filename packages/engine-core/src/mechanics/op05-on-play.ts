@@ -1,15 +1,3 @@
-/**
- * OP05 `[On Play]` programs.
- *
- * Split by timing window like every other whole-set import; see
- * `mechanics/README.md`. Comments paraphrase what each program has to do rather
- * than quoting the card -- printed text is a runtime asset, not repo content
- * (`pnpm card:text OP05-0xx` prints it from the local cache).
- *
- * Three OP05 identities were in the pool before the set was: OP05-066 Jinbe
- * and OP05-070 Fra-Nosuke are rows in `static-abilities.ts` (played by ST-26)
- * and OP05-077 Gamma Knife is in `op16-enel.ts`. None is registered here.
- */
 import { type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { donMinus, haveNamed, lookAndAdd, payFromHand } from "./shared.js";
@@ -26,12 +14,6 @@ import {
   revolutionaryArmyLeader,
 } from "./op05-shared.js";
 
-/**
- * "Look at 5 cards from the top of your deck and place them at the top or
- * bottom of the deck in any order" -- OP05-055 X.Drake, and the tail of
- * OP05-043 Ulti after its one card is taken. The same split placement EB03-023
- * Kaya prints, which is what `alternate` on `order-to-bottom` is for.
- */
 const placeTopOrBottom = (binding: string, bind: string): MechanicEffect => ({
   kind: "select",
   selector: { player: "self", zone: "deck", binding },
@@ -45,11 +27,6 @@ const placeTopOrBottom = (binding: string, bind: string): MechanicEffect => ({
   },
 });
 
-/**
- * "Draw N cards and place N cards from your hand at the bottom of your deck in
- * any order" -- OP05-054 Monkey.D.Garp at two; OP05-046 Dalmatian's `[On K.O.]`
- * prints the same at one.
- */
 export const drawThenBottom = (
   count: number,
   bind: string,
@@ -72,11 +49,6 @@ export const drawThenBottom = (
   ],
 });
 
-/**
- * "Up to 1 of your {Dressrosa} type Characters gains +2000 power during this
- * turn" -- OP05-090 Riku Doldo III, printed on its `[On Play]` and its
- * `[On K.O.]` alike, so one program is registered from both tables.
- */
 export const rikuBuff: MechanicEffect = {
   kind: "choose",
   selector: {
@@ -99,9 +71,6 @@ export const rikuBuff: MechanicEffect = {
 export const op05OnPlayMechanics: SetMechanics = {
   onPlay: [
     [
-      // OP05-005 Karasu: −1000 across the table, Leader included, behind a
-      // Revolutionary Army Leader. Its `[When Attacking]` half is in
-      // `op05-battle.ts`.
       "OP05-005",
       {
         effect: {
@@ -112,7 +81,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-006 Koala: −3000 on one Character behind the same Leader.
       "OP05-006",
       {
         effect: {
@@ -123,8 +91,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-007 Sabo: up to two Characters whose *combined* current power fits
-      // under 4000 -- a running budget, which is what `maxTotalPower` is for.
       "OP05-007",
       {
         effect: {
@@ -143,9 +109,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-009 Toh-Toh: a card if the controller's Leader has been debuffed to
-      // nothing -- `leader-power`, because a Leader is in no zone a selector
-      // can count.
       "OP05-009",
       {
         effect: {
@@ -160,13 +123,9 @@ export const op05OnPlayMechanics: SetMechanics = {
         },
       },
     ],
-    // OP05-010 Nico Robin and OP05-011 Bartholomew Kuma: Red's small removal,
-    // at 1000 and 2000 current power.
     ["OP05-010", { effect: koPowerAtMost(1_000, "op05-robin-ko") }],
     ["OP05-011", { effect: koPowerAtMost(2_000, "op05-kuma-ko") }],
     [
-      // OP05-015 Belo Betty: a five-deep dig for a Revolutionary Army card other
-      // than itself.
       "OP05-015",
       lookAndAdd(5, "op05-betty-look", {
         type: "Revolutionary Army",
@@ -174,10 +133,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP05-042 Issho: one Character of cost 7 or less sits out its
-      // controller's next turn. `expiresAfterTurns: 1` is how the pool writes
-      // "until the start of your next turn" -- the restriction only ever
-      // matters on the opponent's turn in between.
       "OP05-042",
       {
         effect: {
@@ -201,8 +156,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-043 Ulti: behind a multicolour Leader, look at three, keep one, and
-      // put the rest back at either end of the deck in any order.
       "OP05-043",
       {
         effect: {
@@ -240,7 +193,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-050 Hina: a card while the hand is at five or fewer.
       "OP05-050",
       {
         effect: {
@@ -256,13 +208,9 @@ export const op05OnPlayMechanics: SetMechanics = {
         },
       },
     ],
-    // OP05-051 Borsalino: Blue's biggest bury, at cost 4, either side.
     ["OP05-051", { effect: buryCostAtMost(4, "op05-borsalino-bury") }],
-    // OP05-054 Monkey.D.Garp: two in, two to the bottom.
     ["OP05-054", { effect: drawThenBottom(2, "op05-garp-bottom") }],
     [
-      // OP05-055 X.Drake: the top five, rearranged across both ends. Its
-      // [Blocker] is printed text.
       "OP05-055",
       {
         effect: {
@@ -280,11 +228,7 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-056 X.Barrels: another of the controller's own Characters under the
-      // deck buys a card. Nested, so an empty board buys nothing. The move is
-      // the cost, so a Character a replacement keeps on the field (OP05-100
-      // Enel) pays nothing and buys nothing -- Bandai's OP05-100#2 ruling --
-      // and the draw waits for the card to reach the deck.
+      // Nested so a replacement keeping the Character on field (Bandai ruling OP05-100 Q2) fails the cost and skips the draw.
       "OP05-056",
       {
         effect: {
@@ -326,8 +270,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-063 O-Robi: removal at cost 3 once the Purple deck has reached
-      // eight DON!!.
       "OP05-063",
       {
         effect: {
@@ -338,7 +280,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-064 Killer: a five-deep dig for a Kid Pirates card other than itself.
       "OP05-064",
       lookAndAdd(5, "op05-killer-look", {
         type: "Kid Pirates",
@@ -346,9 +287,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP05-068 Chopa-Emon: a purple Straw Hat body of 6000 or less stands
-      // back up, behind the same eight-DON!! gate. Current power, so a debuffed
-      // 7000 qualifies.
       "OP05-068",
       {
         effect: {
@@ -378,7 +316,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-072 Hone-Kichi: −2000 on up to two Characters at eight DON!!.
       "OP05-072",
       {
         effect: {
@@ -405,8 +342,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-073 Miss Doublefinger(Zala): a hand card for a rested DON!! from
-      // the DON!! deck. Its `[Trigger]` is in `op05-triggers.ts`.
       "OP05-073",
       {
         effect: {
@@ -421,11 +356,7 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-079 Viola: the *opponent* puts three of their own trash cards under
-      // their deck, in an order of their choosing -- so the pick is theirs. It
-      // is mandatory, not a cost, so a trash of fewer than three places what it
-      // has (rule 8-4-4-1); `exhaustive` says that where `min: 3` would skip
-      // the clause.
+      // Mandatory effect (CR 8-4-4-1), not a cost: exhaustive bottoms all available trash when <3, whereas min: 3 would skip.
       "OP05-079",
       {
         effect: {
@@ -444,16 +375,9 @@ export const op05OnPlayMechanics: SetMechanics = {
         },
       },
     ],
-    // OP05-085 Nefeltari Cobra: a card off the top into the trash -- Black's
-    // fuel. Its [Blocker] is printed text.
     ["OP05-085", { effect: { kind: "trash-top", player: "self", count: 1 } }],
-    // OP05-090 Riku Doldo III: the Dressrosa buff, shared with its `[On K.O.]`.
     ["OP05-090", { effect: rikuBuff }],
     [
-      // OP05-091 Rebecca: a black 3-to-7 out of the trash other than another
-      // Rebecca, then a black 3-or-less out of hand rested. Sequenced rather
-      // than nested: the second half is printed as its own sentence and does
-      // not depend on the first finding anything.
       "OP05-091",
       {
         effect: {
@@ -483,10 +407,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-093 Rob Lucci: three trash cards under the deck buy two K.O.s, at
-      // cost 2 and cost 1. Two `choose` steps because the two ceilings differ;
-      // a K.O.'d body is gone before the second is asked, so the two cannot
-      // name the same card.
       "OP05-093",
       {
         effect: payFromTrash(3, "op05-lucci-cost", {
@@ -499,9 +419,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-101 Ohm: a five-deep dig for [Holly], and the Holly it finds -- or
-      // one already in hand -- played straight away. Its +1000 is a row in
-      // `static-abilities.ts`.
       "OP05-101",
       {
         effect: {
@@ -513,11 +430,8 @@ export const op05OnPlayMechanics: SetMechanics = {
         },
       },
     ],
-    // OP05-102 Gedatsu: the Sky Island removal, ceiling read off the opponent's
-    // Life.
     ["OP05-102", { effect: koCostAtMostOpponentLife("op05-gedatsu-ko") }],
     [
-      // OP05-103 Kotori: the same removal, only beside a [Hotori].
       "OP05-103",
       {
         effect: {
@@ -528,8 +442,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-104 Conis: the controller's Stage under the deck buys a card and
-      // costs a card. Nested, so no Stage means no draw.
       "OP05-104",
       {
         effect: {
@@ -565,8 +477,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-106 Shura: a five-deep dig for a Sky Island card other than itself.
-      // Its `[Trigger]` is in `op05-triggers.ts`.
       "OP05-106",
       lookAndAdd(5, "op05-shura-look", {
         type: "Sky Island",
@@ -574,10 +484,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP05-111 Hotori: a [Kotori] out of hand pays for the Life-stack removal
-      // -- and Kotori's own `[On Play]` then sees this Hotori on the board,
-      // which is the pair the two cards are printed as. Nested: no Kotori, no
-      // removal.
       "OP05-111",
       {
         effect: {
@@ -599,15 +505,8 @@ export const op05OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP05-117", lookAndAdd(5, "op05-upper-yard-look", { type: "Sky Island" })],
     [
-      // OP05-117 Upper Yard (Stage): a five-deep dig for a Sky Island card, on a
-      // 1-cost Stage -- the card three OP-06 and OP-08 programs search for by
-      // name.
-      "OP05-117",
-      lookAndAdd(5, "op05-upper-yard-look", { type: "Sky Island" }),
-    ],
-    [
-      // OP05-118 Kaido: four cards once the opponent is down to three Life.
       "OP05-118",
       {
         effect: {
@@ -624,10 +523,6 @@ export const op05OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP05-119 Monkey.D.Luffy: ten DON!! back for every other Character under
-      // the deck and an extra turn. The bury is a `select` of the whole rest of
-      // the board -- "all of your Characters except this Character" leaves
-      // nothing to choose -- placed in the controller's order.
       "OP05-119",
       {
         effect: donMinus(10, {
@@ -656,13 +551,9 @@ export const op05OnPlayMechanics: SetMechanics = {
     ],
   ],
   onKo: [
-    // OP05-046 Dalmatian: a card in and a card under, when it dies.
     ["OP05-046", { effect: drawThenBottom(1, "op05-dalmatian-bottom") }],
-    // OP05-090 Riku Doldo III: the same buff its `[On Play]` printed.
     ["OP05-090", { effect: rikuBuff }],
     [
-      // OP05-112 Captain McKinley: a 1-cost Sky Island body out of hand when it
-      // dies. Its [Blocker] is printed text.
       "OP05-112",
       {
         effect: playFromHand(

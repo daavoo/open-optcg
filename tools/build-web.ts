@@ -13,24 +13,6 @@ import {
   type DeckStandings,
 } from "../packages/web/src/deck-standings.js";
 
-/**
- * `--with-art` inlines whatever card art is already on this machine. Nothing is
- * fetched: the build never talks to the network, so that the artifact the
- * project publishes is provably free of Bandai's images and the only way art
- * reaches a machine is a person running `pnpm art:download` or
- * `pnpm assets:download` on their own copy.
- * The default build draws the card faces in CSS and carries no printed text;
- * it is a development artifact, not a page to play. The hosted page is built
- * with both (`.github/workflows/pages.yml`).
- *
- * Bare, it reads both folders those two commands write, in the order
- * `CARD_ART_ROOTS` names -- the same "look where a pack is already likely to
- * be" search `--with-text` does. They hold overlapping and separately-aged
- * copies of the same images, and a card missing from one is usually only
- * missing because that folder predates the card; taking the union means a deck
- * imported since the last `art:download --all` still gets its faces.
- * `--with-art=<dir>` reads one folder (its images and per-set subfolders) and nothing else.
- */
 const artFlag = process.argv.find(
   (argument) => argument === "--with-art" || argument.startsWith("--with-art="),
 );
@@ -38,14 +20,6 @@ const withArt = Boolean(artFlag);
 const artPackPath = artFlag?.includes("=")
   ? artFlag.slice(artFlag.indexOf("=") + 1)
   : undefined;
-/**
- * `--external-art[=<base-url>]` serves the art files beside the page rather
- * than base64-inlining them into the HTML, the same split `--external-model`
- * makes for the scorer pack. Without a value, files are copied into
- * `<outputDir>/art/` and referenced at `art/<card><ext>`; with a URL prefix
- * (such as `../art/` for a subpage sharing the parent's folder, or an external
- * CDN base), the bundle points there and skips copying.
- */
 const externalArtFlag = process.argv.find(
   (argument) =>
     argument === "--external-art" || argument.startsWith("--external-art="),
@@ -60,26 +34,8 @@ if (process.argv.includes("--no-art")) {
   );
 }
 
-/**
- * `--test-hooks` exposes the printed-text setter on `window` for the e2e
- * suite, which has no pack to load now that the app takes its text at build
- * time. Never set for a published build.
- */
 const testHooks = process.argv.includes("--test-hooks");
 
-/**
- * `--with-text` inlines a printed-text pack, the same way `--with-art` inlines
- * images: a personal build only, and nothing is fetched. Bare, it reads the
- * repository's own gitignored cache (`packages/cards/printed-text.json`, what
- * `pnpm reference:fetch` + `pnpm reference:audit` write);
- * `--with-text=<file-or-folder>` reads a pack from anywhere -- an
- * `open-optcg-assets` folder from `pnpm assets:download`, or another
- * checkout's cache.
- *
- * A missing file is an error rather than a quiet omission. The flag says the
- * text is wanted, and a build that shipped without it would only be found out
- * by opening a card popup on whatever machine the file had been carried to.
- */
 const textFlag = process.argv.find(
   (argument) =>
     argument === "--with-text" || argument.startsWith("--with-text="),
@@ -87,11 +43,6 @@ const textFlag = process.argv.find(
 const textPackPath = textFlag?.includes("=")
   ? textFlag.slice(textFlag.indexOf("=") + 1)
   : undefined;
-/**
- * `--model=<file>` reads the scorer pack from a file other than the default
- * `packages/web/src/scorer-model.json`, for a page that plays a checkpoint
- * other than the one the hosted page ships.
- */
 const modelFlag = process.argv.find((argument) =>
   argument.startsWith("--model="),
 );
@@ -99,28 +50,13 @@ const root = process.cwd();
 const outputDir = join(root, "dist");
 const webRoot = join(root, "packages/web/src");
 const assetRoot = join(webRoot, "assets");
-/**
- * Where a `--with-art` build looks for card art, most-specific first: the
- * repository's own gitignored cache that `pnpm art:download` fills, then the
- * player-facing pack `pnpm assets:download` builds. Each is a folder of
- * per-set subfolders, of images, or both. The first root holding a card number wins, so a file
- * deliberately dropped into `local-art/` still overrides the pack.
- */
 const cardArtRoots = artPackPath
   ? [resolve(root, artPackPath)]
   : [join(root, "local-art"), join(root, "open-optcg-assets/art")];
 
-/**
- * Build-time image asset anchors. Drop a file named after an anchor into
- * packages/web/src/assets/ and it is inlined as that surface; otherwise the
- * surface keeps its drawn CSS placeholder. Mirrors SURFACE_ANCHORS in
- * packages/web/src/assets.ts, which does the same thing at runtime.
- */
 const ART_ANCHORS: Readonly<Record<string, string>> = {
   "mat-self": "--art-mat-self",
   "mat-opponent": "--art-mat-opponent",
-  /* Mat sprites: art a deck lays over its colour mat, placed by
-     mat-skins.css rather than painted into the mat itself. */
   "sprite-st31": "--art-sprite-st31",
   "sprite-xebec": "--art-sprite-xebec",
   "sprite-mihawk": "--art-sprite-mihawk",
@@ -150,15 +86,6 @@ const IMAGE_MEDIA_TYPES: Readonly<Record<string, string>> = {
   ".webp": "image/webp",
 };
 
-/**
- * The stylesheet, as one minified string.
- *
- * `styles/index.css` is the running order: esbuild resolves its `@import`s and
- * concatenates them in the order written, so the cascade is exactly what the
- * file lists. A stylesheet nothing imports is the one failure this split makes
- * possible -- the file is there, the rules are not -- so it is checked for
- * rather than left to be noticed on screen.
- */
 async function buildStylesheet(): Promise<string> {
   const stylesRoot = join(webRoot, "styles");
   const entry = join(stylesRoot, "index.css");
@@ -200,7 +127,6 @@ async function buildArtAnchorCss(): Promise<string> {
   return declarations.length ? `:root{${declarations.join(";")}}\n` : "";
 }
 
-/** Collects card number -> the file on disk holding that card's art. */
 async function readCardArtDir(
   directoryPath: string,
   files: Record<string, string>,
@@ -209,12 +135,10 @@ async function readCardArtDir(
     const extension = extname(entry).toLowerCase();
     if (!IMAGE_MEDIA_TYPES[extension]) continue;
     const cardNumber = entry.slice(0, -extension.length).toUpperCase();
-    /* First root wins: `cardArtRoots` is ordered by precedence. */
     files[cardNumber] ??= join(directoryPath, entry);
   }
 }
 
-/** Every card one art root holds, added to `files` if not already claimed. */
 async function readCardArtRoot(
   artRoot: string,
   files: Record<string, string>,
@@ -230,14 +154,10 @@ async function readCardArtRoot(
     if (!directory.isDirectory()) continue;
     await readCardArtDir(join(artRoot, directory.name), files);
   }
-  /* And the images directly in it: `pnpm assets:download` writes its art
-     flat, one file per card, where `pnpm art:download` writes per-set
-     subfolders. */
   await readCardArtDir(artRoot, files);
   return Object.keys(files).length - before;
 }
 
-/** Every card `cardArtRoots` holds, as card number -> file on disk. */
 async function collectCardArtFiles(): Promise<Record<string, string>> {
   const files: Record<string, string> = {};
   for (const artRoot of cardArtRoots) {
@@ -247,13 +167,6 @@ async function collectCardArtFiles(): Promise<Record<string, string>> {
   return files;
 }
 
-/**
- * Card number -> the URL or `data:` URI the app loads that card's art from,
- * plus the files to copy into `<outputDir>/art/` when `--external-art` serves
- * them beside the page. Empty by default: a plain build holds no card art, and
- * the app reads whatever the player imports at runtime
- * (`packages/web/src/assets.ts`) through the same `assetUrl` lookup.
- */
 async function buildLocalCardArt(): Promise<{
   art: Record<string, string>;
   filesToCopy: Array<{ source: string; filename: string }>;
@@ -262,9 +175,6 @@ async function buildLocalCardArt(): Promise<{
   const filesToCopy: Array<{ source: string; filename: string }> = [];
   if (!withArt) return { art, filesToCopy };
   const files = await collectCardArtFiles();
-  /* Same reasoning as the text pack below: the flag says the art is wanted, so
-     an empty search is an error rather than a quiet art-free build that is
-     only found out by opening the page. */
   if (!Object.keys(files).length) {
     throw new Error(
       `WEB_ART_NOT_FOUND: looked in ${cardArtRoots.join(", ")}\n` +
@@ -290,19 +200,11 @@ async function buildLocalCardArt(): Promise<{
   return { art, filesToCopy };
 }
 
-/**
- * The printed text to inline, as card number -> the two printed fields, or
- * null for the default build. Only `effect` and `trigger`: `loadPrintedText`
- * keeps nothing else, and a pack's `name` is informational.
- */
 async function buildBuiltInPrintedText(): Promise<Record<
   string,
   { effect: string; trigger: string }
 > | null> {
   if (!textFlag) return null;
-  /* Bare, both places a pack is already likely to be: the repository's own
-     cache, and the folder `pnpm assets:download` writes by default. Naming a
-     path skips the search. */
   const candidates = textPackPath
     ? [textPackPath, join(textPackPath, "printed-text.json")]
     : [
@@ -340,9 +242,6 @@ async function buildBuiltInPrintedText(): Promise<Record<
     );
     return text;
   }
-  /* Says what to do rather than only what is missing: this is the one error a
-     person meets while trying to make a copy of the app for themselves, and
-     the pack it wants is a command away in either direction. */
   throw new Error(
     `WEB_TEXT_PACK_NOT_FOUND: looked in ${candidates.join(", ")}\n` +
       "  pnpm assets:download   writes open-optcg-assets/printed-text.json\n" +
@@ -372,19 +271,6 @@ async function buildWorker(
   return source;
 }
 
-/**
- * The System-1 scorer's model pack (`ml/sys1/export_compact.py`).
- * Gitignored, since at ~12 MB it would weigh down every clone: `pnpm
- * model:fetch` downloads the published one from the newest `model-*` release,
- * which is what the hosted page's build does.
- *
- * Inlined into the workers by default, so the one file plays the learned
- * model with no network at all -- a page saved to disk included. With
- * `--external-model` (the hosted page) it is written beside the page as
- * `learned-model.json` instead, and the page fetches it after it has drawn,
- * keeping it in the browser's Cache Storage (`packages/web/src/learned-model.ts`):
- * inlined, it was most of the page's weight, and twice over, once per worker.
- */
 const externalModel = process.argv.includes("--external-model");
 const scorerPack = await readFile(
   modelFlag
@@ -402,12 +288,6 @@ if (scorerPack) {
   );
 }
 
-/**
- * Deck adapters over that pack (`ml/sys1/export_adapter.py`),
- * from `packages/web/src/scorer-adapters/`: gitignored and published like the
- * pack. One trained over a different pack would play nonsense, so it is left
- * out and named.
- */
 const adaptersRoot = join(webRoot, "scorer-adapters");
 const scorerSource = scorerPack
   ? (JSON.parse(scorerPack) as { source?: string }).source
@@ -432,7 +312,6 @@ for (const file of (await readdir(adaptersRoot).catch(() => [])).sort()) {
   );
 }
 
-/** The pack and adapters as one file, and its content hash as the version. */
 const learnedModelFile =
   scorerPack && externalModel
     ? `{"pack":${scorerPack},"adapters":[${scorerAdapters.join(",")}]}`
@@ -449,14 +328,6 @@ const learnedModel = learnedModelFile
 const inlinePack = learnedModel ? null : scorerPack;
 const inlineAdapters = learnedModel ? [] : scorerAdapters;
 
-/**
- * The learned model's per-deck standings (`ml/sys1/deck_standings.py`), which
- * order the deck picker's Community shelf (`packages/web/src/deck-standings.ts`).
- * Gitignored and fetched beside the pack by `pnpm model:fetch`. Always
- * inlined, `--external-model` or not: a few KB the picker needs at first
- * paint. Without the file the shelf keeps its authored order; a file that
- * does not parse is left out and named, never a failed build.
- */
 const deckStandingsText = await readFile(
   join(webRoot, "deck-standings.json"),
   "utf8",
@@ -480,8 +351,6 @@ const workerSource = await buildWorker("worker.ts", "EMPTY_WEB_WORKER_BUNDLE", {
   __SCORER_ADAPTERS__: `[${inlineAdapters.join(",")}]`,
   __SCORER_PACK_BY_MESSAGE__: learnedModel ? "true" : "false",
 });
-// The matchup page's games can be played by the learned model, so its
-// worker carries the same pack and adapters as the game worker.
 const analyticsWorkerSource = await buildWorker(
   "analytics-worker.ts",
   "EMPTY_ANALYTICS_WORKER_BUNDLE",
@@ -519,14 +388,6 @@ const appBuild = await build({
 const appSource = appBuild.outputFiles[0]?.text;
 if (!appSource) throw new Error("EMPTY_WEB_APP_BUNDLE");
 
-/**
- * Three voices: Bricolage Grotesque shouts, Instrument Sans speaks,
- * IBM Plex Mono counts. The first two ship as variable weight axes.
- *
- * Roboto and Roboto Condensed are a fourth, narrower job: the landing page's
- * mode cards are printed in the type a real card is, and that is what a real
- * card uses.
- */
 const fontRoot = join(root, "node_modules");
 const variableFaces: readonly [
   family: string,
@@ -598,14 +459,7 @@ const fontFaces = [
   ),
 ].join("\n");
 
-/**
- * The faces first and the art anchors last, either side of the authored
- * stylesheet that `buildStylesheet` has already bundled and minified. Order is
- * the point of the sandwich: the anchors are `none` in styles/art-anchors.css
- * and only the trailing block, written from what `assets/` actually holds,
- * turns one into an image. Both generated halves get their own minify pass, so
- * the inlined fonts and images do not carry quotes the browser does not need.
- */
+// artAnchorCss must follow the authored stylesheet to override styles/art-anchors.css; generated blocks minify separately.
 const minifyGenerated = async (source: string) =>
   source
     ? (await transform(source, { loader: "css", minify: true })).code
@@ -615,12 +469,6 @@ const css = [
   styleSheet,
   await minifyGenerated(artAnchorCss),
 ].join("\n");
-/**
- * The tab icon, as a data URI: the artifact is one file with no external
- * fetches, so `tools/assets/app-icon.svg` is inlined here rather than shipped
- * beside the page. Comments and indentation
- * go first -- they are for the reader of the source file, not the browser.
- */
 const favicon = `data:image/svg+xml,${encodeURIComponent(
   iconSource
     .replace(/<!--[\s\S]*?-->/g, "")

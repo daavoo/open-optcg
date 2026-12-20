@@ -1,21 +1,9 @@
-/**
- * The learned model as a worker gets it: from its own bundle, or from the
- * main thread.
- *
- * A default build inlines the pack and its deck adapters into each worker
- * (`__SCORER_PACK__`). The hosted page is built with `--external-model`, which
- * leaves them out and sets `__SCORER_PACK_BY_MESSAGE__`: the page fetches
- * `learned-model.json` once (`learned-model.ts`) and posts its text to every
- * worker, and a seat that wants the model before it has arrived waits here.
- * Shared by `worker.ts` and `analytics-worker.ts`.
- */
 import {
   type CompactAdapter,
   type CompactPack,
   type ScorerPack,
 } from "@one-piece-sim/agents/scorer";
 
-/** Baked in by `tools/build-web.ts`; see the module comment. */
 declare const __SCORER_PACK__: ScorerPack | CompactPack | null;
 declare const __SCORER_ADAPTERS__: CompactAdapter[];
 declare const __SCORER_PACK_BY_MESSAGE__: boolean;
@@ -25,7 +13,6 @@ export interface LearnedModel {
   adapters: CompactAdapter[];
 }
 
-/** What the main thread posts: the file's text, or null if it could not be had. */
 export interface LearnedModelMessage {
   learnedModel: string | null;
 }
@@ -37,8 +24,7 @@ let settle: {
 const arriving = new Promise<LearnedModel>((resolve, reject) => {
   settle = { resolve, reject };
 });
-// Read only when a seat asks; a page that never plays the model must not
-// report the failed download as an unhandled rejection.
+// Suppress unhandled-rejection noise when a download fails on a page that never awaits learnedModel().
 arriving.catch(() => undefined);
 
 export function learnedModel(): Promise<LearnedModel> {
@@ -60,7 +46,6 @@ export function isLearnedModelMessage(
   return typeof data === "object" && data !== null && "learnedModel" in data;
 }
 
-/** Takes the main thread's message; only the first one counts. */
 export function receiveLearnedModel(message: LearnedModelMessage): void {
   const pending = settle;
   if (!pending) return;

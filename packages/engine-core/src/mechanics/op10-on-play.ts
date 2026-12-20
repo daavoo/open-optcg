@@ -1,10 +1,3 @@
-/**
- * OP10 `[On Play]` programs.
- *
- * OP10 "Royal Blood" is a whole 119-card series, so its programs are split by
- * the timing window they fire in, the way OP14-OP17 are: see
- * `mechanics/README.md`.
- */
 import { SOURCE_BINDING } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import {
@@ -15,7 +8,6 @@ import {
 } from "./op10-shared.js";
 import { donMinus, lookAndAdd, payFromHand } from "./shared.js";
 
-/** "If you have 2 or more rested Characters" -- the Green ODYSSEY package's gate. */
 const twoRestedCharacters = {
   kind: "selector-count",
   player: "self",
@@ -27,10 +19,6 @@ const twoRestedCharacters = {
 export const op10OnPlayMechanics: SetMechanics = {
   onPlay: [
     [
-      // OP10-004 Vergo: "[printed text omitted -- pnpm card:text OP10-004]"
-      //
-      // `excludeName` is the "other than [Vergo]": a second copy of this card is
-      // not what the search is for.
       "OP10-004",
       lookAndAdd(5, "op10-vergo-look", {
         type: "Punk Hazard",
@@ -38,13 +26,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP10-006 Caesar Clown: "[printed text omitted -- pnpm card:text OP10-006]"
-      //
-      // The play comes *after* the search, and out of hand rather than out of
-      // the looked-at cards -- so the Smiley just added is a legal thing to
-      // play, which is the whole combo. A Smiley already in hand is equally
-      // legal, which is why the second half is its own `choose` over the hand
-      // instead of reading the search's binding.
       "OP10-006",
       {
         effect: {
@@ -64,7 +45,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-007 Ceaser Soldier: "[printed text omitted -- pnpm card:text OP10-007]"
       "OP10-007",
       {
         effect: {
@@ -84,11 +64,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-008 Scotch: "[printed text omitted -- pnpm card:text OP10-008]"
-      //
-      // "If you don't have" is a board question, so it counts [Rock] on the
-      // player's own board and nowhere else -- a Rock in the trash or in hand
-      // does not switch the clause off. OP10-017 Rock prints the mirror of this.
       "OP10-008",
       {
         effect: {
@@ -112,7 +87,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-017 Rock: "[printed text omitted -- pnpm card:text OP10-017]"
       "OP10-017",
       {
         effect: {
@@ -136,7 +110,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-009 Smiley: "[printed text omitted -- pnpm card:text OP10-009]"
       "OP10-009",
       {
         effect: {
@@ -167,7 +140,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-015 Mocha: "[printed text omitted -- pnpm card:text OP10-015]"
       "OP10-015",
       {
         effect: {
@@ -190,10 +162,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-023 Issho: "[printed text omitted -- pnpm card:text OP10-023]"
-      //
-      // `canRest` keeps an already-rested Character -- and one the opponent has
-      // protected from resting -- out of the offer, so neither pick is a no-op.
       "OP10-023",
       {
         effect: {
@@ -217,11 +185,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-024 Edward.Newgate: "[printed text omitted -- pnpm card:text OP10-024]"
-      //
-      // The order is load-bearing: the Character this rests is a legal target
-      // for the K.O. that follows, which is what the two halves are printed
-      // together for.
       "OP10-024",
       {
         effect: {
@@ -264,11 +227,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-025 Enel: "[printed text omitted -- pnpm card:text OP10-025]"
-      //
-      // The trash is the second half of the draw rather than a cost, so it is a
-      // mandatory `choose` of exactly 2 after the cards land -- and the three
-      // just drawn are legal discards.
       "OP10-025",
       {
         effect: {
@@ -296,11 +254,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-029 Dracule Mihawk: "[printed text omitted -- pnpm card:text OP10-029]"
-      //
-      // `update: { rested: false }` rather than `rest`'s inverse: setting a card
-      // active is not a board event anything in the pool watches for, and the
-      // Character this un-rests is one of the two the gate just counted.
       "OP10-029",
       {
         effect: {
@@ -329,11 +282,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-033 Nami: "[printed text omitted -- pnpm card:text OP10-033]"
-      //
-      // Not a spend but a theft of tempo: the opponent starts their next turn one
-      // DON!! short. See `hold-don-from-refresh`, which is the only node in the
-      // DSL that writes a rule the next Refresh Phase reads.
       "OP10-033",
       {
         effect: {
@@ -355,11 +303,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-043 Moocy: "[printed text omitted -- pnpm card:text OP10-043]"
-      //
-      // [Banish] trashes the Life card its damage takes instead of handing it to
-      // the opponent, so a Luffy that connects costs them a card outright rather
-      // than trading Life for hand. Turn-scoped, so `grant-keyword`.
       "OP10-043",
       restDressrosaLeaderOrStage("op10-moocy-cost", {
         kind: "choose",
@@ -381,13 +324,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP10-070 Trebol: "[printed text omitted -- pnpm card:text OP10-070]"
-      //
-      // Printed power, so a 1000-power body pumped for the turn keeps the
-      // protection -- `maxPower`. `select` with `count: "all"` is "all of your
-      // Characters": no choice, every match at once. The protection lands on the
-      // Characters that are on the field when this resolves, which is what a
-      // lasting effect names; a body played afterwards is not covered.
       "OP10-070",
       {
         effect: {
@@ -410,7 +346,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-044 Cub: "[printed text omitted -- pnpm card:text OP10-044]"
       "OP10-044",
       restDressrosaLeaderOrStage("op10-cub-cost", {
         kind: "choose",
@@ -431,7 +366,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP10-048 Sai: the same clause Cub prints, on a 3-cost 5000 body.
       "OP10-048",
       restDressrosaLeaderOrStage("op10-sai-cost", {
         kind: "choose",
@@ -452,11 +386,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP10-046 Kyros: "[printed text omitted -- pnpm card:text OP10-046]"
-      //
-      // "1 Character", with no side named -- so either board, and the card goes
-      // back to whichever hand owns it. Returning your own Character is a real
-      // line here: a 9000 body for 7 that can pick up an [On Play] of your own.
       "OP10-046",
       {
         effect: {
@@ -479,10 +408,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-052 Bartolomeo: "[printed text omitted -- pnpm card:text OP10-052]"
-      //
-      // The bottom of the deck rather than the hand, which is what makes this
-      // answer a recursion target rather than delaying it.
       "OP10-052",
       {
         effect: {
@@ -505,15 +430,7 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-056 Mansherry: "[printed text omitted -- pnpm card:text OP10-056]"
-      //
-      // Two costs, both mandatory once the "you may" is taken, so the second is
-      // nested inside the first. The 4-cost {Dressrosa} body is checked first,
-      // outermost: a cost that cannot be paid in full cannot be started, so a
-      // player with nothing to give back is not offered the rest at all. Resting
-      // the Leader or Stage moves nothing the check reads. The returned
-      // Character is the player's own, which is why the cost is worth paying at
-      // all -- an [On Play] body picked back up.
+      // Return cost is outermost despite printed order so the rest is never offered when you have no valid Dressrosa Character to return.
       "OP10-056",
       {
         effect: {
@@ -574,11 +491,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-057 Leo: "[printed text omitted -- pnpm card:text OP10-057]"
-      //
-      // The cost names no type, unlike the rest of the package -- see
-      // `restOwnLeaderOrStage`. The final trash is mandatory and comes after the
-      // search, so a card just added can be the one that goes.
       "OP10-057",
       restOwnLeaderOrStage("op10-leo-cost", {
         kind: "if",
@@ -609,14 +521,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP10-058 Rebecca: "[printed text omitted -- pnpm card:text OP10-058]"
-      //
-      // The reveal binds the pair; the first play is a choice among them, and
-      // "the other card" is then whatever the binding still has *in hand* --
-      // the played one has left, so no "exclude the card just picked" filter is
-      // needed. The second play is mandatory and gated on cost 4, so revealing a
-      // 7-drop and a 5-drop plays one and leaves the other in hand, exactly as
-      // printed.
       "OP10-058",
       {
         effect: {
@@ -686,11 +590,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-063 Vinsmoke Sanji: "[printed text omitted -- pnpm card:text OP10-063]"GERMA"[printed text omitted -- pnpm card:text OP10-063]"GERMA"[printed text omitted -- pnpm card:text OP10-063]"
-      //
-      // The substring reading on both halves: {Kingdom of GERMA} and
-      // {The Vinsmoke Family} bodies print the first and not the second, and
-      // `typeIncluding` is what reaches the compound type.
       "OP10-063",
       {
         effect: {
@@ -706,9 +605,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-071 Donquixote Doflamingo: "[printed text omitted -- pnpm card:text OP10-071]"
-      //
-      // Its `[On Your Opponent's Attack]` half is in `op10-battle.ts`.
       "OP10-071",
       {
         effect: donMinus(1, {
@@ -728,9 +624,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-072 Donquixote Rosinante: "[printed text omitted -- pnpm card:text OP10-072]"
-      //
-      // Its `[End of Your Turn]` half is in `op10-triggers.ts`.
       "OP10-072",
       {
         effect: {
@@ -745,7 +638,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-076 Baby 5: "[printed text omitted -- pnpm card:text OP10-076]"
       "OP10-076",
       {
         effect: {
@@ -773,11 +665,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-081 Usopp: "[printed text omitted -- pnpm card:text OP10-081]"
-      //
-      // The self-mill is not a cost -- it fires whether or not the K.O. found a
-      // target -- and Black's payoffs read the trash count back, so it lands
-      // through `trash-top` in deck order.
       "OP10-081",
       restDressrosaLeaderOrStage("op10-usopp-cost", {
         kind: "sequence",
@@ -800,8 +687,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP10-095 Roronoa Zoro: the same clause Usopp prints, two costs deeper --
-      // "[printed text omitted -- pnpm card:text OP10-095]"
       "OP10-095",
       restDressrosaLeaderOrStage("op10-zoro-cost", {
         kind: "sequence",
@@ -824,11 +709,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP10-107 Jewelry Bonney: "[printed text omitted -- pnpm card:text OP10-107]"
-      //
-      // "With a cost of 5" exactly, and printed cost: `minBaseCost` and
-      // `maxBaseCost` together, so a discount on the card in hand cannot make a
-      // 6-drop bankable.
       "OP10-107",
       lifeEndToHand("op10-bonney-cost", {
         kind: "choose",
@@ -852,11 +732,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP10-110 Heat & Wire: "[printed text omitted -- pnpm card:text OP10-110]"
-      //
-      // A ceiling that moves with the game rather than a printed constant, which
-      // is `maxCostFromZoneCount`: Yellow's clauses scale with Life because Life
-      // is what it spends.
       "OP10-110",
       {
         effect: {
@@ -876,11 +751,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-112 Eustass"Captain"Kid: "[printed text omitted -- pnpm card:text OP10-112]"
-      //
-      // An 8-cost 9000 body that arrives rested if it wants the Life card, which
-      // is the trade the card is priced on. Its `[End of Your Turn]` half is in
-      // `op10-triggers.ts`.
       "OP10-112",
       {
         effect: {
@@ -896,14 +766,6 @@ export const op10OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP10-119 Trafalgar Law: "[printed text omitted -- pnpm card:text OP10-119]"
-      //
-      // Face-down, so the reveal is the only time the card is public: it goes
-      // under the opponent's attacks as an unknown, and this is the one clause
-      // in the pool that reveals a card and then hides it again. The DON!! half
-      // names the Leader alone rather than "Leader or Character", so it is
-      // `attach-don`'s `target: "leader"` rather than a `give-rested-don`
-      // choice.
       "OP10-119",
       {
         effect: {

@@ -1,7 +1,3 @@
-/**
- * Deck lists: the ones this project ships, and the plain-text format every deck
- * builder exports. `resolveDeck` turns either into what `createGame` takes.
- */
 export {
   deckDisplayName,
   deckManifests,

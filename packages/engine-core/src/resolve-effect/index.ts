@@ -1,7 +1,3 @@
-/**
- * Per-kind pending-effect resolvers and dispatch table for `resolveEffect`.
- * Keyed by every `PendingEffect` kind so missing handlers fail to compile.
- */
 import {
   resolveKinemonCost,
   resolveP105LifeCost,

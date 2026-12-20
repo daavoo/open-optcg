@@ -1,23 +1,3 @@
-/**
- * The version the publish workflow is about to ship, for both packages at once.
- *
- *   tsx tools/release-version.ts release v0.2.0   # a tag: check, print 0.2.0
- *   tsx tools/release-version.ts next 418         # main: stamp, print 0.2.1-next.418
- *
- * The two packages move in lockstep: `open-optcg-model` is a peer of
- * `open-optcg` at the same minor, so a release that bumped one and not the
- * other would install a model against an engine it was not built with.
- *
- * `release` changes nothing. It fails unless the tag names the version both
- * package.json files already carry, so a release is always a reviewed bump
- * merged first and tagged after.
- *
- * `next` rewrites both package.json files in the checkout (never committed) to
- * a prerelease of the version main is heading for: the committed version when
- * npm does not have it yet, else the patch after it. A prerelease never
- * satisfies `~0.2.0`, so the model's peer range is pinned to the exact engine
- * prerelease it was built and checked with.
- */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

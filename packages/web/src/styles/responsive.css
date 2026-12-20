@@ -1,6 +1,3 @@
-/* ============================================================================
-   RESPONSIVE
-   ========================================================================= */
 @media (max-width: 1180px) {
   .player-board {
     padding-inline: 1rem;
@@ -19,9 +16,6 @@
   }
 }
 
-/* The lobby is one card and should fit the window without scrolling. Shorter
-   windows pull the shell padding, card padding and row gaps in together, so
-   the card never needs the page (or even the shell) to scroll. */
 @media (max-height: 940px) and (min-width: 761px) {
   .setup-shell {
     gap: 1.5rem;
@@ -47,9 +41,6 @@
     padding: 1.1rem clamp(1.25rem, 3vw, 2.2rem);
   }
 }
-/* Narrow-but-not-phone windows keep the deck columns and config rows side by
-   side; only below 560px do they stack, so a ~30px width difference no longer
-   nearly triples the card's height. */
 @media (max-width: 760px) and (min-width: 561px) and (max-height: 800px) {
   .setup-form {
     gap: 0.8rem;
@@ -62,8 +53,6 @@
   .deck-columns {
     grid-template-columns: 1fr;
   }
-  /* A Leader's builds stack: the list above as a short scroller, the chosen
-     build's cards under it, and the dialog itself scrolls the two. */
   .deck-builds-body {
     grid-template-columns: 1fr;
   }
@@ -82,17 +71,10 @@
   .deck-build-strip {
     grid-template-columns: repeat(auto-fill, minmax(3.9rem, 1fr));
   }
-  /* The lobby keeps its two Leaders side by side -- two cards a phone wide
-     still read -- with the versus mark in the seam between them. */
   .lobby-columns {
-    /* Said again here, because the `.deck-columns` rule above collapses every
-       other pair of columns to one on a phone and this page keeps its three. */
     grid-template-columns: 1fr auto 1fr;
     align-items: start;
   }
-  /* The cluster comes off the right edge and stands under the cards: on a
-     phone that edge is over a Leader, and a fixed cluster there covers the
-     card it is asking about. */
   .lobby-hub.board-hub {
     position: static;
     display: flex;
@@ -109,21 +91,11 @@
     height: var(--hub-h);
     transform: none;
   }
-  /* The mark leaves the row rather than standing at one end of it: it is the
-     one cell that does nothing, and three controls read as a comb without it.
-     The page is still the brand -- there is nothing else on it. */
   .lobby-hub .hub-brand {
     display: none;
   }
 }
 
-/* Below this the half has no width to spare for a hand beside the mat, so the
-   hand goes back under it: the mat takes the whole width and the hand stands on
-   the half's own near edge. The mat keeps its printed shape either way -- what
-   it loses is the column the hand used to stand in.
-
-   The hand is also smaller here than on a desktop, and smaller again when it
-   stacks: two rows at the desktop measure are most of a phone's half. */
 @media (max-width: 900px) {
   .game-shell {
     --hand-h: clamp(3.4rem, 12vh, 7rem);
@@ -132,9 +104,6 @@
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
   }
-  /* The mat takes what the hand does not, on whichever side of it the hand is:
-     the mat's row is the flexible one in both halves, or a mat sized by its own
-     content ends up a fraction of the half it is drawn in. */
   .self-board {
     grid-template-rows: minmax(0, 1fr) auto;
   }
@@ -164,22 +133,13 @@
   .hand-two-rows .physical-card-back {
     height: calc(var(--hand-h) * 0.72);
   }
-  /* The hand stacks under the mat here, in a grid row sized by its own
-     content -- so a child asking for a percentage of that row is asking for a
-     share of a height the row has not decided yet. `.hand-cards` asked for
-     100% of it, the row resolved that against nothing, and `.game-card`'s own
-     `max-height: 100%` then clamped every card to the result: a hand of five
-     cards 7px tall, its whole row 5px of the screen. The row measures itself
-     from the cards instead, which is what an `auto` track needs from its
-     content. */
+  /* Override height: 100% inside the auto grid row so max-height: 100% on .game-card does not collapse cards to ~5px. */
   .hand-cards {
     height: auto;
   }
   .hand-row {
     flex: 0 0 auto;
   }
-  /* Their hand takes the left of its row rather than the right: the toolbar is
-     fixed over the other corner, and there is no room here to drop below it. */
   .opponent-board .hand-zone {
     justify-items: start;
   }
@@ -190,10 +150,6 @@
 }
 
 @media (max-width: 760px) {
-  /* A spectator's bar carries up to eight controls into a top bar that is a
-     thumb wide on a phone. The words go first -- every control keeps its icon
-     and its label to a screen reader -- and what is left wraps onto a second
-     row rather than running off the edge. */
   .spectator-bar {
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -206,9 +162,6 @@
   .replay-turn {
     max-width: 7.5rem;
   }
-  /* A phone's half has no open water beside its Leader: the mat takes the
-     whole width, so the watcher's report crosses it at the seam instead of
-     standing to one side of it. */
   .spectator-notice {
     left: 50%;
     width: calc(100vw - 1.6rem);
@@ -261,9 +214,7 @@
     width: 100%;
     max-width: none;
   }
-  /* The heading stacks here, and a flex basis is a height in a column: left
-     as a width the filter row would be 26rem tall with its lines pushed
-     apart. On a phone the filters own the row outright, from the left. */
+  /* Reset desktop flex-basis to auto in column direction so it does not become a 26rem height. */
   .catalog-controls {
     flex: 0 0 auto;
     justify-content: flex-start;
@@ -299,12 +250,6 @@
     padding: 0.25rem 0.35rem;
     gap: 0.35rem;
   }
-  /* The cluster shrinks: a phone's board has no room for a hexagon the size of
-     a card. It keeps the right edge and the faces it stands on there, as on a
-     desktop -- it was moved to the left edge without turning the cells round
-     with it, and pushed out along the right-hand normals from the left edge
-     they walked off the screen. End turn, a full cell-width sideways, walked
-     off it completely, which left a phone no way to end its turn. */
   .board-hub {
     --hub-h: clamp(2.2rem, 5.4vh, 3rem);
   }
@@ -312,14 +257,6 @@
     width: 0.85rem;
     height: 0.85rem;
   }
-  /* The line still reads along the seam, centred, as it does on a desktop --
-     it was hung at 175% of the shell instead, which is a screen and three
-     quarters below the top of a phone and so nowhere at all. The cluster is at
-     the edge here, so the middle is free for it.
-
-     One size for both halves, as on a desktop: the count set smaller than the
-     name read as a label on it rather than as half of the same phrase, and at
-     a phone's scale the smaller half had stopped being legible. */
   .turn-status {
     --turn-gap: 0.55rem;
     top: 50%;
@@ -329,8 +266,6 @@
   .table {
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
-  /* Nameplates share the outer edge with the life dial on narrow screens,
-     so the rows step in to clear them. */
   .opponent-board {
     padding: 1.5rem 0.4rem 0.3rem;
   }
@@ -338,13 +273,6 @@
     padding: 0.3rem 0.4rem 0.3rem;
   }
 
-  /* The hand leaves the table, and the mat takes the whole half.
-
-     Below 900px the hand had already dropped under the mat, and on a phone the
-     two shared a half that was too short for either. The hand is a sheet here
-     (overlays.css, `.hand-sheet`), opened from the button on the near edge,
-     and their hand is a count on the far edge -- the fan of backs never said
-     more than the number. */
   .self-board .hand-zone,
   .opponent-board .hand-zone {
     display: none;
@@ -353,9 +281,7 @@
   .opponent-board {
     grid-template-rows: minmax(0, 1fr);
   }
-  /* Back into the one row: the 900px rule above put their mat in the second
-     row, under the hand, and with one explicit row left that is an implicit
-     `auto` row a 100%-tall frame resolves to nothing in. */
+  /* Reset from the 900px rule's row 2; an implicit auto row collapses the 100%-tall frame to 0. */
   .opponent-board .mat-frame {
     grid-area: 1 / 1;
   }
@@ -364,18 +290,6 @@
     display: flex;
   }
 
-  /* The phone's own mat: five columns, not six.
-
-     Six columns of cards across a phone's width is what made every card a
-     thumbnail: the mat is as wide as the screen, and its width -- not its
-     height, which the hand's leaving has just freed -- is what sized the card.
-     Freeing the height alone changes nothing at a 1.85 aspect. So the phone
-     mat is a taller rectangle laid out in five columns, the Character area's
-     own width, and the one-card zones the sixth column held move in beside
-     the Leader row: Life keeps the outer column and runs two rows deep, as it
-     does on the desktop mat, and the DON!! deck stands beside it under the
-     first slot. The cost area gives up one column for it and still lays ten
-     DON!! out legibly. A card comes out about half again as tall. */
   .player-mat {
     width: 100cqw;
     height: min(100cqh, calc(100cqw * 0.86));
@@ -422,11 +336,6 @@
     display: none;
   }
 
-  /* A deck's own art comes off the mat here. It hangs in a corner of a half,
-     which on a desktop is corner and on a phone is the hand fan, the life dial
-     and the opponent's Leader: a third of the width puts the painting under
-     the pieces rather than beside them. The half keeps its wash, its ruling
-     and its seam split -- what goes is the picture. */
   html[data-self-mat] .self-board::after,
   html[data-opp-mat] .opponent-board::after {
     display: none;
@@ -471,9 +380,6 @@
     height: 0.8rem;
   }
 
-  /* The mat's own card size already scales every pile and every DON!! card, so
-     what a phone drops is the printed names -- and that width goes to the
-     cards. The counts stay: they are the piles' only readable figure here. */
   .cost-area-label {
     display: none;
   }
@@ -515,8 +421,6 @@
     right: 0.6rem;
     bottom: 4.3rem;
   }
-  /* Too narrow for a corner bar -- the targeting strip takes the bottom edge,
-     clear of the end-turn dial, and the board keeps the rest. */
   .decision-modal.targeting-bar {
     top: auto;
     bottom: 0.35rem;
@@ -524,8 +428,6 @@
     width: calc(100vw - 5.6rem);
     padding: 0.55rem 0.7rem;
   }
-  /* One option per row at this width: two columns of card faces leave neither
-     the face nor its sentence a readable size. */
   .decision-modal .action-list.target-picker-list {
     grid-template-columns: 1fr;
   }
@@ -546,13 +448,6 @@
   .decision-modal .bottom-order .game-card {
     height: clamp(3.6rem, 13vh, 5rem);
   }
-  /* One column, turned on its side: the card alone and centred, the three
-     numbers as one row of three under it, the type line as a row under those,
-     then the printed text and the offers. Beside a card the numbers were a
-     tall stack that left the card a third of the width and the text nowhere
-     but under both; across the width each box is as wide as a thumb and the
-     card gets the room it is being looked at for. The text is the row that
-     shrinks, so its button list scrolls when a Leader offers eight things. */
   .card-action-overview {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
@@ -571,10 +466,6 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
   }
-  /* The card is what the panel is opened to look at, so it takes the width:
-     as wide as the modal, the numbers and the words under it, and the whole
-     panel scrolls -- rather than the card at a third of the height with the
-     text row squeezed. */
   .card-action-modal .selection-card-preview,
   .card-action-modal .card-action-stats,
   .card-action-modal .card-action-text {
@@ -589,8 +480,7 @@
     height: auto;
     max-height: none;
     aspect-ratio: 0.71;
-    /* The table lifts a selected card half a rem; in a scroll box that lift
-       carries the frame past the top edge, where it is clipped. */
+    /* Clear the selected-card upward lift transform so overflow-y: auto does not clip the top edge. */
     transform: none;
   }
   .card-action-modal:not(.target-picker):not(.targeting-bar) {
@@ -601,19 +491,14 @@
     grid-template-rows: none;
     min-height: 0;
     overflow-y: auto;
-    /* A scroll box clips at its edge; this is the card's frame and lift. */
+    /* Keep padding inside the overflow-y: auto box so the card frame and lift are not clipped. */
     padding: 0.35rem 0.3rem;
   }
   .card-action-modal .card-action-stats,
   .card-action-modal .card-action-text .action-list {
     overflow: visible;
-    /* No scrollbar to leave room for once the whole panel scrolls instead, and
-       the gutter left every offer a few pixels narrower than the number boxes
-       stacked directly above it -- read as a misalignment rather than as a
-       column. */
     padding-right: 0;
   }
-  /* One tile, the whole row, when one stays (overlays.css says which). */
   .card-action-modal .card-action-stats .rule-stats {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -630,13 +515,6 @@
     font-size: 0.7rem;
     line-height: 1.4;
   }
-  /* Five cards in one row across a phone were a strip of thumbnails, and the
-     opening hand is the one hand a player has to read whole before choosing.
-     Three to a row was twice the height and still no words: a keep is decided
-     on what the cards do, not on their faces. So the opening hand reads here
-     exactly as the hand sheet does -- one card to a row with its printed text
-     beside it (overlays.css, `.hand-sheet-entry`) -- and the modal's own body
-     scrolls through the five. */
   .mulligan-hand-preview {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -680,11 +558,6 @@
     font-size: 0.78rem;
     line-height: 1.5;
   }
-  /* The opponent's report is the only sight of a card the player never held,
-     and at 5rem across a phone it was a stamp: the name unreadable and the art
-     too small to recognise the card by. The panel has the width to spare --
-     three columns of 5rem left a third of it empty -- so the faces take it,
-     and the verb between them gives up the room it was padding. */
   .opponent-action-modal {
     --opponent-card-w: 6.6rem;
   }
@@ -700,8 +573,6 @@
   .history-modal {
     padding: 1rem;
   }
-  /* The icon alone on a phone: the row is two lines of text wide there, and a
-     labelled pill beside it would take a third of them. */
   .history-reset b {
     display: none;
   }
@@ -716,7 +587,6 @@
   }
 }
 
-/* Every loop pauses. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,47 +1,3 @@
-/**
- * Replays diagnostics traces and reports how each seat *played*, not what it
- * chose at any one decision.
- *
- * `pnpm trace:compare` answers "would the rules agent have played this
- * decision differently", one row per disagreement. That is the right instrument
- * for auditing a single game and the wrong one for the question this answers:
- * across a set of traces, which recurring habit separates a strong pilot from a
- * weak one. A hundred rows of `recorded=attack:X rules=attack:Y` do not say
- * that one seat consistently swings its largest attacker first and the other
- * consistently swings its smallest -- and that difference is worth more than any
- * single row in it.
- *
- * So this counts habits, each chosen because it is a claim about play quality
- * that the engine already exposes the numbers for, and each aggregated over
- * whatever traces are passed:
- *
- *  - **Attack ordering.** Public strategy advice for this game is unanimous that
- *    the weakest relevant attack goes first, to spend the defender's Counter
- *    cards before the attack that matters arrives. A turn's attacks are
- *    therefore scored ascending (weakest first), descending, or mixed by
- *    declared attack power.
- *  - **Blocks declined.** A block-phase decision where a Blocker was available
- *    and the seat passed. Split by whether the incoming attack would have taken
- *    Life, since declining a block that only threatens a Character is a normal
- *    choice and declining one aimed at the Leader usually is not.
- *  - **Counter spending by Life.** Counter cards are spent from the same hand
- *    that develops the board, and the standard error is spending them early. The
- *    report buckets every Counter card played by how much Life the defender
- *    still held, so "over-countering at 5 and 4 Life" is a number rather than an
- *    impression.
- *  - **DON!! left active.** Active DON!! still unspent when a seat ends its main
- *    phase: the clearest single measure of a turn left on the table.
- *  - **Attacks per turn, and what they hit.**
- *
- * Every number is per seat and labelled with the controller the trace records
- * (`human`, `llm`, `rules`), which is what makes a mixed folder of traces
- * comparable: the same metric for the same deck under three pilots.
- *
- * Usage:
- *   pnpm trace:audit traces/myst31-sabo/*.jsonl
- *   pnpm trace:audit --by=controller traces/myst31-sabo/*.jsonl
- *   pnpm trace:audit --turns traces/myst31-sabo/game-00.jsonl
- */
 import { readFileSync } from "node:fs";
 import { GameService, describeStampMismatch } from "@one-piece-sim/engine-core";
 import { deckStrategyDossier } from "@one-piece-sim/agents/llm-dossiers";
@@ -61,7 +17,6 @@ if (files.length === 0) {
   );
 }
 
-/** How a turn's attacks were ordered by declared power. */
 type Ordering = "ascending" | "descending" | "mixed";
 
 interface SeatAudit {
@@ -73,76 +28,28 @@ interface SeatAudit {
   decisions: number;
   attacks: number;
   attacksAtLeader: number;
-  /** Attacks declared that could not win, i.e. below the target's power. */
   attacksBelowTarget: number;
-  /** Turns with two or more attacks, by how their powers were ordered. */
   ordering: Record<Ordering, number>;
   blockOffered: number;
   blockDeclined: number;
-  /** Declined a block against an attack aimed at the Leader, i.e. at Life. */
   blockDeclinedAtLife: number;
-  /** Counter cards played, keyed by the defender's Life at the time. */
   counterByLife: Map<number, number>;
   counterOffered: number;
-  /** Active DON!! still unspent at each end of the seat's own main phase. */
   donLeftActive: number[];
-  /** Main phases ended while a legal attack was still on the table. */
   passedWithAttack: number;
-  /** ...of those, ended while an attack that beats its target was available. */
   passedWithWinningAttack: number;
-  /** Attacks declared that active DON!! could have pushed over the target. */
   attackLeftDonUnspent: number;
-  /**
-   * Decisions offering two or more differently-powered *winning* attacks on the
-   * opposing Leader, and how often the smallest was taken.
-   *
-   * Sharper than the ordering classification above, and it supersedes it where
-   * the two disagree. A turn's declared powers can descend for reasons that are
-   * not a choice -- the second attack was aimed at a Character, or the small
-   * attack could not win and was correctly skipped -- whereas this counts only
-   * positions where the seat was offered the same choice the advice is about.
-   */
   leaderAttackChoices: number;
   leaderAttackSmallest: number;
-  /** Own main phases that ended with no card played all turn. */
   turnsWithNoPlay: number;
-  /**
-   * Own turns that opened with a Character affordable, spent three or more
-   * DON!! on effects or attachments, and played nothing.
-   *
-   * The sharpest single measure of the removal-versus-body trade, and the one a
-   * folder of traces of the same matchup separates the pilots on. It is not
-   * `turnsWithNoPlay`: a turn with nothing affordable is a turn with no choice,
-   * and a turn that ends on `pass` with DON!! unspent is already counted by
-   * `donLeftActive`. This counts the turn that had the DON!! for a body, had a
-   * body in hand, and converted the DON!! into power or a one-shot effect
-   * instead.
-   */
   turnsSpentWithoutDeveloping: number;
-  /** ...of those, ones that still had an affordable play on offer at the end. */
   turnsWithNoPlayButCould: number;
-  /** DON!! spent on card costs, and DON!! given to units, per own turn. */
   donOnPlays: number;
   donAttached: number;
-  /** Main-phase activations used. */
   activations: number;
-  /** Attacks aimed at a Character while the opponent held 3 or fewer Life. */
   attacksAtCharacterNearLethal: number;
-  /** ...against attacks aimed at the Leader in the same window. */
   attacksAtLeaderNearLethal: number;
-  /**
-   * The deck's own key cards: turns each was affordable, and turns it was
-   * affordable and went unplayed.
-   *
-   * "Key" is not this tool's judgement -- it is `keyCardNumbers` from the deck's
-   * dossier, the same list the LLM seat is handed as its plan. That makes the
-   * metric a check of a pilot against the plan it was given, and it is what
-   * separated the three pilots in this repository's first use of it: the model
-   * held OP17-119 Loki, the card its own dossier names first among the giants,
-   * on seven of the nine turns it could have cast it.
-   */
   keyCards: Map<string, { affordable: number; unplayed: number }>;
-  /** Per-turn attack powers, for `--turns`. */
   turnAttacks: { turn: number; powers: number[]; targets: string[] }[];
 }
 
@@ -186,13 +93,6 @@ function emptyAudit(
   };
 }
 
-/**
- * How a sequence of attack powers is ordered.
- *
- * Equal powers are not evidence either way, so a run of equal attacks counts as
- * ascending: the claim being measured is "did the seat lead with its smallest
- * attack", and two identical attacks answer it the same in both orders.
- */
 function classifyOrdering(powers: readonly number[]): Ordering {
   let rises = false;
   let falls = false;
@@ -240,8 +140,6 @@ for (const file of files) {
     p1: config.p1Deck,
     p2: config.p2Deck,
   };
-  // A custom deck has no dossier of its own and borrows one; the trace records
-  // which, so the key-card list is the one that seat was actually given.
   const dossierOf: Record<PlayerId, string | undefined> = {
     p1: config.p1Dossier,
     p2: config.p2Dossier,
@@ -260,14 +158,11 @@ for (const file of files) {
     ...(config.timeLimit ? { timeLimit: config.timeLimit } : {}),
   });
 
-  /** Attacks declared this turn by the turn player, in declaration order. */
   let turnPowers: number[] = [];
-  /** Cards played by the turn player this turn, and what it spent DON!! on. */
   let turnPlays = 0;
   let turnCouldStillPlay = false;
   let turnOpenedWithAffordableBody = false;
   let turnDonSpentElsewhere = 0;
-  /** Key cards affordable at some point this turn, and the ones cast. */
   let keyAffordable = new Set<string>();
   let keyPlayed = new Set<string>();
   const keyCardsOf = (deckId: string): ReadonlySet<string> =>
@@ -356,8 +251,6 @@ for (const file of files) {
         audit.blockOffered += 1;
         if (chosen?.type !== "block") {
           audit.blockDeclined += 1;
-          // The pending attack's target is on the block action itself: every
-          // block offered in a decision answers the same attack.
           const aimedAtLeader = blocks.some((action) =>
             /Leader/.test(action.summary),
           );
@@ -430,18 +323,12 @@ for (const file of files) {
     }
     if (chosen?.type === "activate-main") {
       audit.activations += 1;
-      // An activation's DON!! cost is not on the action, and the ones this
-      // metric is about rest most of the pool -- Kong Gun rests six. Counting
-      // it as three keeps the threshold meaningful without pretending to a
-      // precision the action does not carry.
+      // activate-main actions omit DON!! cost; 3 is a deliberate proxy so activations count toward the metric threshold.
       turnDonSpentElsewhere += 3;
     }
 
     if (chosen?.type === "attack") {
       audit.attacks += 1;
-      // Attacking a body while the opponent is one or two hits from dead is the
-      // decision the race arithmetic is about, so it is counted separately from
-      // target selection in general.
       if (observation.opponent.lifeCount <= 3) {
         if (chosen.targetInstanceId.endsWith("-leader")) {
           audit.attacksAtLeaderNearLethal += 1;
@@ -457,9 +344,6 @@ for (const file of files) {
       if (power < (chosen.effectiveTargetPower ?? 0)) {
         audit.attacksBelowTarget += 1;
       }
-      // Power is fixed at declaration, so DON!! still active when an attack is
-      // declared short of its target's power is DON!! that can never buy this
-      // battle. `donToReach` is what the engine says it would have cost.
       const donToReach = chosen.donToReach ?? 0;
       if (
         donToReach > 0 &&
@@ -476,9 +360,6 @@ for (const file of files) {
       observation.activePlayer === observation.turnPlayer
     ) {
       audit.donLeftActive.push(observation.self.activeDon);
-      // Ending a main phase is the one decision that can leave a whole attack
-      // unmade, and an unmade attack on the Leader is unmade damage: the Leader
-      // can never block, so declaring one is free even when it fails.
       turnCouldStillPlay = observation.legalActions.some(
         (action) => action.type === "play-card",
       );

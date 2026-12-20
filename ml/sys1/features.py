@@ -26,7 +26,6 @@ import numpy as np
 DATA = Path(__file__).resolve().parent.parent / "data"
 FEATURES = DATA / "card-features.json"
 MIN_CARDS = 2
-# cost, power / 1000, counter / 1000, DON!! requirement, each scaled to about 1.
 NUMBER_SCALE = np.array([10.0, 10.0, 2.0, 10.0], dtype=np.float32)
 
 

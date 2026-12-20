@@ -1,4 +1,3 @@
-/** OP16 `[On Play]` programs. */
 import { SOURCE_BINDING, restableCards } from "../mechanics.js";
 import { ace118Search } from "./op16-triggers.js";
 import { revealEightThousand, trashEightThousand } from "./op16-shared.js";
@@ -8,7 +7,6 @@ import { donMinus, lookAndAdd, lookAndAddOrTrash } from "./shared.js";
 export const op16OnPlayMechanics: SetMechanics = {
   onPlay: [
     [
-      // OP16-002 Izo: "[printed text omitted -- pnpm card:text OP16-002]"
       "OP16-002",
       revealEightThousand("op16-izo-reveal", {
         kind: "draw",
@@ -17,12 +15,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP16-003 Edward.Newgate: "[printed text omitted -- pnpm card:text OP16-003]"
-      //
-      // Two revealed, not one, so this does not use the shared template: the
-      // count is the price, and the shell's biggest body asks for proof that the
-      // hand still holds two more. Its `[Your Turn]` Leader buff is a static
-      // aura in `static-abilities.ts`.
       "OP16-003",
       {
         effect: {
@@ -72,10 +64,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-006 Shanks: "[printed text omitted -- pnpm card:text OP16-006]"
-      //
-      // `maxCurrentPower`, because the printed clause says "power" rather than
-      // "base power": DON!! given to a Character puts it out of reach.
       "OP16-006",
       {
         effect: {
@@ -112,7 +100,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-007 Jozu: "[printed text omitted -- pnpm card:text OP16-007]"
       "OP16-007",
       revealEightThousand("op16-jozu-reveal", {
         kind: "choose",
@@ -129,11 +116,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP16-008 Squard: "[printed text omitted -- pnpm card:text OP16-008]"
-      //
-      // The cost is a Character on the *board*, not in hand, and "base power"
-      // is exactly 10000 -- the shell's Edward.Newgate. Squard itself is 7000,
-      // so it can never pay with itself.
       "OP16-008",
       {
         effect: {
@@ -183,11 +165,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-009 Speed Jil: "[printed text omitted -- pnpm card:text OP16-009]"
-      //
-      // The only card in the shell that *trashes* the 8000 rather than showing
-      // it, and it buys a lasting buff for it: `expiresAfterTurns: 1` on both
-      // halves, so the body is still 7000 defending on the way back.
       "OP16-009",
       trashEightThousand("op16-speed-jil-cost", {
         kind: "sequence",
@@ -208,10 +185,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP16-010 Namule: "[printed text omitted -- pnpm card:text OP16-010]"
-      //
-      // "Base power", so `maxPower` reads the printed number and DON!! given to
-      // the target does not save it.
       "OP16-010",
       revealEightThousand("op16-namule-reveal", {
         kind: "choose",
@@ -228,8 +201,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP16-011 Vista: "[printed text omitted -- pnpm card:text OP16-011]" Its `[DON!! x1] [When Attacking]`
-      // half is in `op16-battle.ts`.
       "OP16-011",
       revealEightThousand("op16-vista-reveal", {
         kind: "draw",
@@ -238,11 +209,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       }),
     ],
     [
-      // OP16-012 Benn.Beckman: "[printed text omitted -- pnpm card:text OP16-012]"
-      //
-      // Both conditions sit after the colon, so the DON!! is rested whether or
-      // not they hold -- and the 10-DON!! one means this is a late-game play by
-      // construction, since resting the DON!! does not remove it from the field.
       "OP16-012",
       {
         effect: {
@@ -295,19 +261,8 @@ export const op16OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP16-118", ace118Search],
     [
-      // OP16-118 Portgas.D.Ace: the `[On Play]` half of the search it also
-      // prints as `[On K.O.]`. The program itself lives in `op16-triggers.ts`
-      // next to the other half, so the two cannot drift.
-      "OP16-118",
-      ace118Search,
-    ],
-    [
-      // OP16-021 Moby Dick: "[printed text omitted -- pnpm card:text OP16-021]" Its `[Activate: Main]` half is in `op16-main.ts`.
-      //
-      // No filter on what may be added -- the Stage digs for whatever the shell
-      // is missing -- and no "reveal" in the printed text, so the card added
-      // stays private to its owner.
       "OP16-021",
       {
         effect: {
@@ -322,7 +277,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-030 Trafalgar Law: "[printed text omitted -- pnpm card:text OP16-030]" Its `[End of Your Turn]` half is in `op16-triggers.ts`.
       "OP16-030",
       {
         effect: {
@@ -346,11 +300,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-035 Roronoa Zoro: "[printed text omitted -- pnpm card:text OP16-035]"
-      //
-      // "Cards", so the Leader is a legal target -- `includeLeader`. The
-      // DON!! go to the Leader alone, so the gift names it as the only
-      // recipient; "up to 3" leaves the count to the player.
       "OP16-035",
       {
         effect: {
@@ -400,8 +349,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-036 Mr.2.Bon.Kurei(Bentham): "[printed text omitted -- pnpm card:text OP16-036]" Its `[When Attacking]`
-      // half is in `op16-battle.ts`.
       "OP16-036",
       {
         effect: {
@@ -421,7 +368,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-037 Mr.3(Galdino): "[printed text omitted -- pnpm card:text OP16-037]"
       "OP16-037",
       {
         effect: {
@@ -449,11 +395,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-050 Miss Olive: "[printed text omitted -- pnpm card:text OP16-050]"
-      //
-      // Olive itself costs 5 and is on the board by the time this runs, so it
-      // can bounce itself -- the printed text does not exclude it, and doing so
-      // is a real (if usually bad) line.
       "OP16-050",
       {
         effect: {
@@ -502,8 +443,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-051 Mohji & Cabaji: "[printed text omitted -- pnpm card:text OP16-051]" The count is read after this card has left the
-      // hand, which is what makes a 6-card hand qualify on the way in.
       "OP16-051",
       {
         effect: {
@@ -520,22 +459,16 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-063 Kuzan: "[printed text omitted -- pnpm card:text OP16-063]" Its `[Activate: Main]` half is in `op16-main.ts`.
       "OP16-063",
       {
         effect: { kind: "add-don", player: "self", count: 2, rested: true },
       },
     ],
     [
-      // OP16-064 Koby: "[printed text omitted -- pnpm card:text OP16-064]"
       "OP16-064",
       lookAndAdd(5, "op16-koby-look", { type: "Navy", excludeName: "Koby" }),
     ],
     [
-      // OP16-066 Sengoku: "[printed text omitted -- pnpm card:text OP16-066]"
-      //
-      // Both sentences sit inside the Leader check: the printed "Then" continues
-      // the conditional, so under any other Leader the card is a plain body.
       "OP16-066",
       {
         effect: {
@@ -568,10 +501,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-067 Tsuru: "[printed text omitted -- pnpm card:text OP16-067]"
-      //
-      // The discard is not a cost -- it comes after the search and is mandatory,
-      // so the card just found is an eligible thing to pitch.
       "OP16-067",
       {
         effect: {
@@ -595,11 +524,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-065 Sakazuki: "[printed text omitted -- pnpm card:text OP16-065]"
-      //
-      // `expiresAfterTurns: 1` is what makes this removal rather than tempo: a
-      // −6000 that survives the opponent's turn takes most bodies off the board
-      // for the Navy shell's own attacks.
       "OP16-065",
       {
         effect: donMinus(1, {
@@ -622,23 +546,14 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-068 Trafalgar Law: "[printed text omitted -- pnpm card:text OP16-068]" Its `[When Attacking]` half is in
-      // `op16-battle.ts`.
       "OP16-068",
       { effect: { kind: "add-don", player: "self", count: 1, rested: false } },
     ],
     [
-      // OP16-069 Donquixote Doflamingo: "[printed text omitted -- pnpm card:text OP16-069]" One clause on two
-      // timings, registered in both tables.
       "OP16-069",
       { effect: { kind: "add-don", player: "self", count: 1, rested: false } },
     ],
     [
-      // OP16-070 Donquixote Rosinante: "[printed text omitted -- pnpm card:text OP16-070]"
-      //
-      // Net zero active DON!! this turn and +1 on the field, which is ramp the
-      // Purple shell cashes in next turn. The Leader check sits after the colon,
-      // so the DON!! is rested either way.
       "OP16-070",
       {
         effect: {
@@ -676,7 +591,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-071 Benevolent King of the Waves: "[printed text omitted -- pnpm card:text OP16-071]" Its `[On K.O.]` half is in `op16-triggers.ts`.
       "OP16-071",
       {
         effect: {
@@ -707,13 +621,8 @@ export const op16OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP16-072", lookAndAdd(5, "op16-hannyabal-look", { type: "Impel Down" })],
     [
-      // OP16-072 Hannyabal: "[printed text omitted -- pnpm card:text OP16-072]"
-      "OP16-072",
-      lookAndAdd(5, "op16-hannyabal-look", { type: "Impel Down" }),
-    ],
-    [
-      // OP16-074 Magellan: "[printed text omitted -- pnpm card:text OP16-074]" Its `[On K.O.]` half is in `op16-triggers.ts`.
       "OP16-074",
       {
         effect: {
@@ -728,10 +637,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-075 Monkey.D.Garp: "[printed text omitted -- pnpm card:text OP16-075]"
-      //
-      // Two DON!! in different states, so two `add-don` nodes rather than one at
-      // `count: 2`: only the first is usable this turn.
       "OP16-075",
       {
         effect: {
@@ -751,18 +656,8 @@ export const op16OnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    ["OP16-078", lookAndAdd(5, "op16-marineford-look", { type: "Navy" })],
     [
-      // OP16-078 Marineford: "[printed text omitted -- pnpm card:text OP16-078]" Its
-      // `[Activate: Main]` half is in `op16-main.ts`.
-      "OP16-078",
-      lookAndAdd(5, "op16-marineford-look", { type: "Navy" }),
-    ],
-    [
-      // OP16-082 Kin'emon: "[printed text omitted -- pnpm card:text OP16-082]"
-      //
-      // "Trash the rest", not bottom-of-deck: this is Black, and the four cards
-      // it throws away are fuel its own archetype spends. Its printed "+3 cost"
-      // is a static layer.
       "OP16-082",
       {
         effect: {
@@ -779,7 +674,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-083 Kouzuki Oden: "[printed text omitted -- pnpm card:text OP16-083]"
       "OP16-083",
       {
         effect: {
@@ -816,7 +710,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-085 Kouzuki Momonosuke: "[printed text omitted -- pnpm card:text OP16-085]"
       "OP16-085",
       {
         effect: {
@@ -837,11 +730,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-087 Shinobu: "[printed text omitted -- pnpm card:text OP16-087]"
-      //
-      // The +20 exists for exactly one card: OP16-084's own activation asks
-      // whether it costs 20 or more. Shinobu trashes itself first, so the cost
-      // is paid whether or not the Leader matches.
       "OP16-087",
       {
         effect: {
@@ -892,10 +780,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-089 Dracule Mihawk: "[printed text omitted -- pnpm card:text OP16-089]"
-      //
-      // A cost debuff, not a power one: −4 cost is what puts a Character inside
-      // the reach of the set's "cost N or less" removal.
       "OP16-089",
       {
         effect: {
@@ -936,7 +820,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-090 Tony Tony.Chopper: "[printed text omitted -- pnpm card:text OP16-090]"
       "OP16-090",
       {
         effect: {
@@ -973,7 +856,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-091 Nami: "[printed text omitted -- pnpm card:text OP16-091]"
       "OP16-091",
       {
         effect: {
@@ -991,7 +873,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-092 Nico Robin: "[printed text omitted -- pnpm card:text OP16-092]"
       "OP16-092",
       {
         effect: {
@@ -1028,7 +909,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-093 Bartholomew Kuma: "[printed text omitted -- pnpm card:text OP16-093]"
       "OP16-093",
       {
         effect: {
@@ -1053,7 +933,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-095 Monkey.D.Luffy: "[printed text omitted -- pnpm card:text OP16-095]"
       "OP16-095",
       {
         effect: {
@@ -1078,10 +957,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-097 Yamato: "[printed text omitted -- pnpm card:text OP16-097]"
-      //
-      // The order matters: the card recovered is in hand before the play, so a
-      // cost-2-or-less recovery can be deployed on the same resolution.
       "OP16-097",
       {
         effect: {
@@ -1123,7 +998,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-098 Yamato: "[printed text omitted -- pnpm card:text OP16-098]" Its `[Activate: Main]` half is in `op16-main.ts`.
       "OP16-098",
       {
         effect: {
@@ -1147,10 +1021,6 @@ export const op16OnPlayMechanics: SetMechanics = {
       },
     ],
     [
-      // OP16-108 Shiryu: "[printed text omitted -- pnpm card:text OP16-108]"
-      //
-      // Face-up on Life, which is what Yellow's own payoffs read: a face-up Life
-      // card is a resource other cards spend, not just a buffer.
       "OP16-108",
       {
         effect: {

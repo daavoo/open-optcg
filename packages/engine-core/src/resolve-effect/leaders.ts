@@ -1,9 +1,3 @@
-/**
- * Leader abilities whose resolution suspends: the two defensive ones, and the two end-of-turn ones.
- *
- * One of the per-kind resolver modules `resolveEffect` dispatches to; see
- * `resolve-effect/index.ts` for the table and the contract they share.
- */
 import { returnDonToDeck } from "../don.js";
 import {
   applyPowerModifier,
@@ -16,7 +10,6 @@ import { recordDeckTopKnowledge } from "../queries.js";
 import { type EffectContext } from "./context.js";
 import { type PublicEvent } from "@one-piece-sim/protocol";
 
-/** `nami-leader`. */
 export function resolveNamiLeader({
   state,
   effect,
@@ -53,9 +46,6 @@ export function resolveNamiLeader({
   state.activePlayer = effect.resumePlayerId;
   return [
     {
-      // The cost card leaves a hand for a public trash, so both seats are
-      // entitled to know which one it was -- without this step the opponent
-      // only ever saw the power-changed event's own name.
       type: "card-moved",
       playerId: effect.playerId,
       cardInstanceId: discard.instanceId,
@@ -76,7 +66,6 @@ export function resolveNamiLeader({
   ];
 }
 
-/** `katakuri-leader`. */
 export function resolveKatakuriLeader({
   state,
   effect,
@@ -92,28 +81,17 @@ export function resolveKatakuriLeader({
   }
   const events: PublicEvent[] = [];
   returnDonToDeck(state, effect.playerId, 1, effectSource(effect), events);
-  // "[printed text omitted -- pnpm card:text <card>]" -- a battle, not a turn.
-  // Both ends of the battle carry it on `activeAttack`, which is exactly one
-  // battle long: the attacker's battle bonus when Katakuri is attacking, the
-  // defender's counter power when it is defending. It used to be written as a
-  // power modifier expiring at the end of the turn, which left the Leader
-  // defending every later attack that turn at 6000 -- compare OP11-041, whose
-  // +2000 is printed "during this turn" and is correctly turn-scoped.
   if (state.activeAttack.attackerPlayerId === effect.playerId) {
     state.activeAttack.battleAttackBonus += 1000;
   } else if (
     state.activeAttack.targetInstanceId === leaderInstanceId(effect.playerId)
   ) {
-    // The power is this Leader's: an attack on one of its Characters is
-    // answered for the look alone, and the Character defends as it stood.
     state.activeAttack.counterPower += 1000;
   }
   state.oncePerTurn.push(`${state.turn}:${effect.playerId}:OP11-062`);
   state.phase = effect.resumePhase;
   state.activePlayer = effect.resumePlayerId;
   const revealed = state.players[opponentOf(effect.playerId)].deck[0];
-  // Katakuri's Leader ability is "look at", not "reveal": only the Leader's
-  // controller learns the card, and only they get the event.
   recordDeckTopKnowledge(state, effect.playerId, opponentOf(effect.playerId));
   return [
     ...events,
@@ -140,7 +118,6 @@ export function resolveKatakuriLeader({
   ];
 }
 
-/** `kid-leader-end-turn`. */
 export function resolveKidLeaderEndTurn({
   state,
   effect,
@@ -166,7 +143,6 @@ export function resolveKidLeaderEndTurn({
   return flipped;
 }
 
-/** `borsalino-end-turn`. */
 export function resolveBorsalinoEndTurn({
   state,
   effect,
@@ -177,8 +153,7 @@ export function resolveBorsalinoEndTurn({
       `${state.turn}:${effect.playerId}:${instanceId}:borsalino-end-turn`,
     );
   if (optionId === "skip") {
-    // Declining answers the whole window, not just this copy's prompt --
-    // otherwise skipping would re-ask for every remaining Borsalino.
+    // Declining marks all eligible copies for this window so it does not re-prompt for every remaining Borsalino.
     effect.eligibleInstanceIds.forEach(mark);
     return [];
   }

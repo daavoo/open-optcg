@@ -1,14 +1,7 @@
-/**
- * Cards moving into and out of Life.
- *
- * One of the per-kind resolver modules `resolveEffect` dispatches to; see
- * `resolve-effect/index.ts` for the table and the contract they share.
- */
 import { addToLife, takeLifeAt } from "../life.js";
 import { type EffectContext } from "./context.js";
 import { type PublicEvent } from "@one-piece-sim/protocol";
 
-/** `bege-life-swap`. */
 export function resolveBegeLifeSwap({
   state,
   effect,
@@ -63,7 +56,6 @@ export function resolveBegeLifeSwap({
   });
 }
 
-/** `move-character-to-life`. */
 export function resolveMoveCharacterToLife({
   state,
   effect,
@@ -98,7 +90,6 @@ export function resolveMoveCharacterToLife({
   );
 }
 
-/** `trash-opponent-life`. */
 export function resolveTrashOpponentLife({
   state,
   effect,
@@ -126,7 +117,6 @@ export function resolveTrashOpponentLife({
   return taken?.events ?? [];
 }
 
-/** `add-top-deck-to-life`. */
 export function resolveAddTopDeckToLife({
   state,
   effect,

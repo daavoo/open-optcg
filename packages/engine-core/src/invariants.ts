@@ -109,10 +109,6 @@ export function assertGameStateInvariants(
       assertUnique(cardIds, `${playerId} cards`);
       assertUnique(donIds, `${playerId} DON!!`);
     }
-    // A Leader may print its own DON!! deck size -- OP15-058 Enel deals six --
-    // so the total is read off the Leader rather than fixed at ten. Hard-coding
-    // ten made every Enel position fail the check and pushed those tests out of
-    // the scenario builder entirely.
     const donTotal = db.facts(player.leaderCardNumber).donDeckSize;
     if ((options.exactDonCount ?? true) && donIds.length !== donTotal) {
       fail(`${playerId} must own exactly ${donTotal} DON!!`);
