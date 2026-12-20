@@ -1,6 +1,5 @@
 import {
   cardRegistry,
-  OP17_INFERRED_RARITY,
   unimplementedClauses,
   type CardDefinition,
   type CardRarity,
@@ -127,7 +126,8 @@ export const BOOSTER_PACK: readonly PackSlot[] = [
  *
  *  - **Printed rarity is sourced for every card number.** Without it a
  *    "booster" is a uniform random sample rather than a pack, since a pack is
- *    defined by its rarity slots -- see `packages/cards/src/op17-rarity.ts`.
+ *    defined by its rarity slots -- read from each card's `rarity` field in
+ *    `cardRegistry`.
  *  - **Every card number is in `cardRegistry`.** A half-implemented set opens
  *    pools that cannot reach {@link SEALED_DECK_SIZE} playable cards, which
  *    reads to a player as bad luck rather than as a gap in the engine.
@@ -422,14 +422,6 @@ export interface SealedPoolCoverage {
    * the one place a shipped card is allowed to do less than it says.
    */
   partialCards: ReadonlyMap<string, readonly string[]>;
-  /**
-   * Cards in the pool whose printed rarity is inferred rather than sourced.
-   *
-   * Only OP17 was ever short a source, and it no longer is, so this is empty
-   * for every expansion. It stays because the day a new expansion is added
-   * before Bandai lists it, this is the field that says so.
-   */
-  inferredRarity: readonly string[];
 }
 
 /**
@@ -451,9 +443,6 @@ export function sealedPoolCoverage(pool: SealedPool): SealedPoolCoverage {
   return {
     mainDeckCards,
     partialCards,
-    inferredRarity: [...new Set(pool.cards)]
-      .filter((cardNumber) => OP17_INFERRED_RARITY.has(cardNumber))
-      .sort(),
   };
 }
 

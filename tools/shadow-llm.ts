@@ -44,7 +44,7 @@
  */
 import { readFileSync } from "node:fs";
 import { GameService } from "@one-piece-sim/engine-core";
-import { resolveMatchDecks, deckManifests } from "@one-piece-sim/decks";
+import { resolveMatchDecks } from "@one-piece-sim/decks";
 import { LlmAgent } from "@one-piece-sim/agents/llm";
 import { createChatClient } from "@one-piece-sim/agents/chat-client";
 import { llmMatchContext } from "@one-piece-sim/agents/llm-dossiers";
@@ -53,23 +53,25 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { rulesSeatLeader } from "../packages/web/src/rules-seat.js";
 import { parseExportedMatch } from "../packages/web/src/diagnostics.js";
 import { loadDotEnv } from "./load-env.js";
+import {
+  flagString,
+  manifestFor,
+  optionalFlagString,
+  parseFlags,
+} from "./cli-helpers.js";
 import type { GameObservation, PlayerId } from "@one-piece-sim/protocol";
-import type { DeckManifest } from "@one-piece-sim/decks";
 
 loadDotEnv();
 
-const flags = new Map<string, string>();
-for (const arg of process.argv.slice(2)) {
-  if (!arg.startsWith("--")) continue;
-  const [k, v] = arg.slice(2).split("=", 2);
-  flags.set(k!, v ?? "true");
-}
-const file = flags.get("file")!;
-const seat = (flags.get("seat") ?? "p2") as PlayerId;
-const onlyRevisions = flags.get("revisions")?.split(",").map(Number);
-const repeats = Number(flags.get("repeat") ?? 1);
-const recordedContext = flags.get("recorded-context") === "true";
-const effort = flags.get("effort");
+const flags = parseFlags(process.argv.slice(2));
+const file = optionalFlagString(flags, "file")!;
+const seat = flagString(flags, "seat", "p2") as PlayerId;
+const onlyRevisions = optionalFlagString(flags, "revisions")
+  ?.split(",")
+  .map(Number);
+const repeats = Number(flagString(flags, "repeat", "1"));
+const recordedContext = flags.has("recorded-context");
+const effort = optionalFlagString(flags, "effort");
 
 const text = readFileSync(file, "utf8");
 const match = parseExportedMatch(text);
@@ -84,16 +86,6 @@ let observation = service.create({
   ...(config.timeLimit ? { timeLimit: config.timeLimit } : {}),
 });
 
-/**
- * The manifest the dossier prompt is built from.
- *
- * A custom deck is carried in the export header rather than in the registry, so
- * a match against one still has a real list to scout -- which is the whole point
- * of asking the model about a recorded position.
- */
-function manifestFor(deckId: string, custom?: DeckManifest): DeckManifest {
-  return custom ?? deckManifests[deckId]!;
-}
 const selfDeck = seat === "p1" ? config.p1Deck : config.p2Deck;
 const oppDeck = seat === "p1" ? config.p2Deck : config.p1Deck;
 const selfManifest = manifestFor(
@@ -105,7 +97,7 @@ const oppManifest = manifestFor(
   seat === "p1" ? config.p2CustomDeck : config.p1CustomDeck,
 );
 
-const model = flags.get("model") ?? process.env.LLM_MODEL!;
+const model = optionalFlagString(flags, "model") ?? process.env.LLM_MODEL!;
 /**
  * The provider's own account of its thinking, off unless asked for.
  *

@@ -33,7 +33,6 @@ import { GameService } from "@one-piece-sim/engine-core";
 import {
   FORMAT_DECK_IDS,
   isDeckVariantPair,
-  requireSupportedDeck,
   resolveDeck,
   SELECTABLE_DECK_IDS,
 } from "@one-piece-sim/decks";
@@ -55,19 +54,14 @@ import {
   stripFlags,
   type Shard,
 } from "./shard.js";
-
-/**
- * The focus deck's Leader, read off its manifest rather than a table.
- *
- * There used to be a `Record<FormatDeckId, string>` here, which is what limited
- * this instrument to the six format decks -- and those are exactly the decks
- * whose policies were already measured. A community meta deck (e.g.
- * "(Black/Yellow) Marshall.D.Teach - Official Feature Deck")
- * was the first to ask) names its Leader in its own manifest, so the mapping is
- * derivable and the restriction was never about the measurement.
- */
-const leaderOf = (deckId: string): string =>
-  requireSupportedDeck(deckId).leader;
+import {
+  leaderOf,
+  mcNemarZ,
+  optionalFlagString,
+  parseFlags,
+  requireDeck,
+  significance,
+} from "./cli-helpers.js";
 
 interface Options {
   deck: string;
@@ -81,24 +75,17 @@ interface Options {
 }
 
 function parse(argv: string[]): Options {
-  const flags = new Map<string, string>();
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]!;
-    if (!argument.startsWith("--")) continue;
-    const [key, inline] = argument.slice(2).split("=", 2);
-    if (!key) continue;
-    const next = argv[index + 1];
-    if (inline !== undefined) flags.set(key, inline);
-    else if (next && !next.startsWith("--")) flags.set(key, argv[++index]!);
-    else flags.set(key, "true");
-  }
+  const flags = parseFlags(argv);
   const deck = requireDeck(
-    flags.get("deck") ?? "(Green) Roronoa Zoro - Starter Deck 32",
+    optionalFlagString(flags, "deck") ??
+      "(Green) Roronoa Zoro - Starter Deck 32",
   );
-  const opponentList = flags.get("opponents");
-  const opponent = flags.get("opponent");
-  const disable = (flags.get("disable") ?? "").split(",").filter(Boolean);
-  const formatOnly = flags.get("format") !== undefined;
+  const opponentList = optionalFlagString(flags, "opponents");
+  const opponent = optionalFlagString(flags, "opponent");
+  const disable = (optionalFlagString(flags, "disable") ?? "")
+    .split(",")
+    .filter(Boolean);
+  const formatOnly = flags.has("format");
   // The field a deck is actually asked to beat is the app's roster, so that is
   // the default opponent set; `--format` narrows it to the six format decks to
   // reproduce a number taken before the roster grew. A variant of the focus deck
@@ -117,24 +104,20 @@ function parse(argv: string[]): Options {
     : opponentList
       ? opponentList.split(",").filter(Boolean).map(requireDeck)
       : field;
-  const shard = parseShard(flags.get("shard"));
+  const shard = parseShard(optionalFlagString(flags, "shard"));
   return {
     deck,
     opponents,
     disable,
-    seeds: Number(flags.get("seeds") ?? "150"),
-    maxActions: Number(flags.get("max-actions") ?? "800"),
-    seedPrefix: flags.get("seed-prefix") ?? "deck-ab",
-    jobs: resolveJobs(flags.get("jobs"), shardGroups(opponents, shard).length),
+    seeds: Number(optionalFlagString(flags, "seeds") ?? "150"),
+    maxActions: Number(optionalFlagString(flags, "max-actions") ?? "800"),
+    seedPrefix: optionalFlagString(flags, "seed-prefix") ?? "deck-ab",
+    jobs: resolveJobs(
+      optionalFlagString(flags, "jobs"),
+      shardGroups(opponents, shard).length,
+    ),
     shard,
   };
-}
-
-function requireDeck(value: string): string {
-  // Throws `UNSUPPORTED_DECK` for anything not shipped, which is the same error
-  // every other entry point gives for a bad deck id.
-  requireSupportedDeck(value);
-  return value;
 }
 
 /**
@@ -196,15 +179,6 @@ async function playGame(
  * they were independent samples would fold every shared seed back into the
  * variance and need roughly an order of magnitude more games for the same power.
  */
-function mcNemarZ(treatmentOnly: number, controlOnly: number): number {
-  const discordant = treatmentOnly + controlOnly;
-  if (discordant === 0) return 0;
-  return (treatmentOnly - controlOnly) / Math.sqrt(discordant);
-}
-
-const significance = (z: number): string =>
-  Math.abs(z) >= 2.576 ? "**" : Math.abs(z) >= 1.96 ? "*" : "";
-
 interface Tally {
   games: number;
   treatmentWins: number;

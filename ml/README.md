@@ -177,14 +177,6 @@ Before shipping a new generalist checkpoint:
    If you add or replace assets on an existing release with `gh release upload`,
    trigger the deploy manually: `gh workflow run pages.yml`.
 
-## Flagging Misplays (Human Feedback)
-
-1. Export loss traces with `sys1.evaluate <checkpoint> --traces data/traces/<name>`.
-2. Open a trace in the web app (**Watch it back**), use **Flag this move** to
-   record the better play, and click **Download flags**.
-3. Convert flags with `pnpm exec tsx ml/bridge/feedback.ts <flags.jsonl> --out data/feedback.jsonl`
-   for review (note: only legacy `sys1.ppo` accepts `--feedback`, not `sys1.compact_ppo`).
-
 ## Key Tools
 
 | Command                    | Purpose                                                           |

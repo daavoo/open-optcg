@@ -19,26 +19,21 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { GameService } from "@one-piece-sim/engine-core";
-import { resolveMatchDecks, deckManifests } from "@one-piece-sim/decks";
+import { resolveMatchDecks } from "@one-piece-sim/decks";
 import { LlmAgent } from "@one-piece-sim/agents/llm";
 import { llmMatchContext } from "@one-piece-sim/agents/llm-dossiers";
 import { parseExportedMatch } from "../packages/web/src/diagnostics.js";
 import type { LlmChatClient, LlmChatRequest } from "@one-piece-sim/agents/llm";
 import type { PlayerId } from "@one-piece-sim/protocol";
-import type { DeckManifest } from "@one-piece-sim/decks";
+import { flagString, manifestFor, parseFlags } from "./cli-helpers.js";
 
-const flags = new Map<string, string>();
-for (const arg of process.argv.slice(2)) {
-  if (!arg.startsWith("--")) continue;
-  const [k, v] = arg.slice(2).split("=", 2);
-  flags.set(k!, v ?? "true");
-}
-const file = flags.get("file")!;
-const seat = (flags.get("seat") ?? "p2") as PlayerId;
-const count = Number(flags.get("count") ?? 3);
-const out = flags.get("out") ?? "llm-prompt-fixture.json";
+const flags = parseFlags(process.argv.slice(2));
+const file = flagString(flags, "file", "");
+const seat = flagString(flags, "seat", "p2") as PlayerId;
+const count = Number(flagString(flags, "count", "3"));
+const out = flagString(flags, "out", "llm-prompt-fixture.json");
 /** Skip the opening turns: they are small boards with few legal actions. */
-const minOptions = Number(flags.get("min-options") ?? 8);
+const minOptions = Number(flagString(flags, "min-options", "8"));
 /**
  * Skip everything before this turn, for looking at a position by name.
  *
@@ -46,7 +41,7 @@ const minOptions = Number(flags.get("min-options") ?? 8);
  * knobs were `--count` and `--min-options`: reaching a late decision meant
  * capturing every earlier one that happened to be as wide.
  */
-const fromTurn = Number(flags.get("from-turn") ?? 0);
+const fromTurn = Number(flagString(flags, "from-turn", "0"));
 
 const CAPTURED = "PROMPT_FIXTURE_CAPTURED";
 
@@ -69,9 +64,6 @@ let observation = service.create({
   ...(config.timeLimit ? { timeLimit: config.timeLimit } : {}),
 });
 
-function manifestFor(deckId: string, custom?: DeckManifest): DeckManifest {
-  return custom ?? deckManifests[deckId]!;
-}
 const selfDeck = seat === "p1" ? config.p1Deck : config.p2Deck;
 const oppDeck = seat === "p1" ? config.p2Deck : config.p1Deck;
 const selfManifest = manifestFor(

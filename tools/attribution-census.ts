@@ -50,6 +50,7 @@ import {
   type CensusSnapshot,
 } from "../packages/cli/src/attribution-census.js";
 import { SELECTABLE_DECK_IDS } from "@one-piece-sim/decks";
+import { parseFlags, positiveInteger } from "./cli-helpers.js";
 
 const args = process.argv.slice(2);
 const flags = parseFlags(args);
@@ -300,32 +301,10 @@ function shortName(deck: string): string {
   return deck.split(" - ")[0] ?? deck;
 }
 
-function parseFlags(argv: readonly string[]): Map<string, string | boolean> {
-  const parsed = new Map<string, string | boolean>();
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]!;
-    if (!argument.startsWith("--")) continue;
-    const [key, inline] = argument.slice(2).split("=", 2);
-    if (!key) continue;
-    const next = argv[index + 1];
-    if (inline !== undefined) parsed.set(key, inline);
-    else if (next && !next.startsWith("--")) parsed.set(key, argv[++index]!);
-    else parsed.set(key, true);
-  }
-  return parsed;
-}
-
 /** A declaration, not a `const` arrow: `main` runs before this line is reached. */
 function value(key: string, fallback: string): string {
   const found = flags.get(key);
   return typeof found === "string" ? found : fallback;
-}
-
-function positiveInteger(raw: string, label: string): number {
-  const parsed = Number(raw);
-  if (!Number.isInteger(parsed) || parsed < 1)
-    throw new Error(`${label} must be a positive integer`);
-  return parsed;
 }
 
 function requireDeck(raw: string): BenchmarkDeckId {

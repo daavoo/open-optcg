@@ -3,9 +3,9 @@
     .venv/bin/python -m sys1.export_compact checkpoints/compact-ppo/iter-0080 \\
         checkpoints/compact-scorer-model.json --samples data/distill-compact --parity checkpoints/compact-parity.json
 
-Weights travel as one base64 blob of little-endian float16, as the text
-scorer's do (`export_web.py`); Linear weights are transposed to (in, out) and
-named `<module>.w`/`<module>.b`, embeddings and layer norms keep their names
+Weights travel as one base64 blob of little-endian float16; Linear weights
+are transposed to (in, out) and named `<module>.w`/`<module>.b`, embeddings
+and layer norms keep their names
 (`packages/agents/src/scorer/compact-model.ts` reads them). `--parity` writes
 decisions from a compact corpus with the MLX model's probabilities and value,
 which `bridge/parity-compact.ts` scores again in TypeScript.

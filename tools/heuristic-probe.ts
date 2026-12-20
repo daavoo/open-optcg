@@ -48,10 +48,15 @@
 import { GameService } from "@one-piece-sim/engine-core";
 import {
   isDeckVariantPair,
-  requireSupportedDeck,
   resolveDeck,
   SELECTABLE_DECK_IDS,
 } from "@one-piece-sim/decks";
+import {
+  leaderOf,
+  optionalFlagString,
+  parseFlags,
+  requireDeck,
+} from "./cli-helpers.js";
 import {
   acceptsSimulator,
   RegistryRulesAgent,
@@ -69,34 +74,16 @@ interface Options {
   seedPrefix: string;
 }
 
-const leaderOf = (deckId: string): string =>
-  requireSupportedDeck(deckId).leader;
-
-function requireDeck(value: string): string {
-  requireSupportedDeck(value);
-  return value;
-}
-
 function parse(argv: string[]): Options {
-  const flags = new Map<string, string>();
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]!;
-    if (!argument.startsWith("--")) continue;
-    const [key, inline] = argument.slice(2).split("=", 2);
-    if (!key) continue;
-    const next = argv[index + 1];
-    if (inline !== undefined) flags.set(key, inline);
-    else if (next && !next.startsWith("--")) flags.set(key, argv[++index]!);
-    else flags.set(key, "true");
-  }
-  const deck = requireDeck(flags.get("deck") ?? "");
-  const module = flags.get("module");
+  const flags = parseFlags(argv);
+  const deck = requireDeck(optionalFlagString(flags, "deck") ?? "");
+  const module = optionalFlagString(flags, "module");
   if (!module) {
     throw new Error(
       "Pass --module <id>: the candidate rule, which must be registered for this deck.",
     );
   }
-  const opponentList = flags.get("opponents");
+  const opponentList = optionalFlagString(flags, "opponents");
   const field = SELECTABLE_DECK_IDS.filter(
     (candidate) => candidate !== deck && !isDeckVariantPair(candidate, deck),
   );
@@ -106,9 +93,9 @@ function parse(argv: string[]): Options {
     opponents: opponentList
       ? opponentList.split(",").filter(Boolean).map(requireDeck)
       : field,
-    seeds: Number(flags.get("seeds") ?? "30"),
-    maxActions: Number(flags.get("max-actions") ?? "800"),
-    seedPrefix: flags.get("seed-prefix") ?? "deck-ab",
+    seeds: Number(optionalFlagString(flags, "seeds") ?? "30"),
+    maxActions: Number(optionalFlagString(flags, "max-actions") ?? "800"),
+    seedPrefix: optionalFlagString(flags, "seed-prefix") ?? "deck-ab",
   };
 }
 

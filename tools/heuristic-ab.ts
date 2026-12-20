@@ -25,7 +25,6 @@
  */
 import { GameService } from "@one-piece-sim/engine-core";
 import {
-  deckManifests,
   FORMAT_DECK_IDS,
   SELECTABLE_DECK_IDS,
   resolveDeck,
@@ -48,23 +47,13 @@ import {
   stripFlags,
   type Shard,
 } from "./shard.js";
-
-/**
- * Which Leader pilots a deck, for any selectable deck rather than the six.
- *
- * This used to be a hand-written `Record<FormatDeckId, string>` covering the
- * format decks alone, and that table was the whole reason the OP14 and OP17
- * tournament decks were unmeasurable: mirror matches need nothing from a deck
- * but its list and its Leader, both of which `deckManifests` already has for
- * every deck the app can select. The restriction was in the tool, not in the
- * method. See `packages/agents/src/rules/strategy/archetypes.ts`, whose
- * `*-unmeasured` profiles exist because of it.
- */
-function leaderOf(deck: string): string {
-  const manifest = deckManifests[deck];
-  if (!manifest) throw new Error(`Unknown deck: ${deck}`);
-  return manifest.leader;
-}
+import {
+  leaderOf,
+  optionalFlagString,
+  parseFlags,
+  significance,
+  zAgainstEven,
+} from "./cli-helpers.js";
 
 interface Options {
   modules: string[];
@@ -78,20 +67,12 @@ interface Options {
 }
 
 function parse(argv: string[]): Options {
-  const flags = new Map<string, string>();
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]!;
-    if (!argument.startsWith("--")) continue;
-    const [key, inline] = argument.slice(2).split("=", 2);
-    if (!key) continue;
-    const next = argv[index + 1];
-    if (inline !== undefined) flags.set(key, inline);
-    else if (next && !next.startsWith("--")) flags.set(key, argv[++index]!);
-    else flags.set(key, "true");
-  }
-  const deck = flags.get("deck");
-  const formatOnly = flags.get("format") !== undefined;
-  const modules = (flags.get("module") ?? "").split(",").filter(Boolean);
+  const flags = parseFlags(argv);
+  const deck = optionalFlagString(flags, "deck");
+  const formatOnly = flags.has("format");
+  const modules = (optionalFlagString(flags, "module") ?? "")
+    .split(",")
+    .filter(Boolean);
   const enable: RegistryAgentOptions = {};
   if (modules.length === 0) {
     throw new Error("Pass --module <id[,id]> to A/B a registered module.");
@@ -101,14 +82,17 @@ function parse(argv: string[]): Options {
     : formatOnly
       ? [...FORMAT_DECK_IDS]
       : [...SELECTABLE_DECK_IDS];
-  const shard = parseShard(flags.get("shard"));
+  const shard = parseShard(optionalFlagString(flags, "shard"));
   return {
     modules,
     decks,
-    seeds: Number(flags.get("seeds") ?? "200"),
-    maxActions: Number(flags.get("max-actions") ?? "800"),
+    seeds: Number(optionalFlagString(flags, "seeds") ?? "200"),
+    maxActions: Number(optionalFlagString(flags, "max-actions") ?? "800"),
     enable,
-    jobs: resolveJobs(flags.get("jobs"), shardGroups(decks, shard).length),
+    jobs: resolveJobs(
+      optionalFlagString(flags, "jobs"),
+      shardGroups(decks, shard).length,
+    ),
     shard,
   };
 }
@@ -225,15 +209,6 @@ function deckRow(
     sig: significance(z),
   };
 }
-
-/** Two-sided z-test of an observed win rate against a 50% null. */
-function zAgainstEven(wins: number, games: number): number {
-  if (games === 0) return 0;
-  return (wins - games / 2) / Math.sqrt(games * 0.25);
-}
-
-const significance = (z: number): string =>
-  Math.abs(z) >= 2.576 ? "**" : Math.abs(z) >= 1.96 ? "*" : "";
 
 async function main(): Promise<void> {
   const options = parse(process.argv.slice(2));

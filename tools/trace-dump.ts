@@ -43,28 +43,17 @@ import type {
   TraceCheckpoint,
 } from "../packages/web/src/controller.js";
 import type { PublicEvent } from "@one-piece-sim/protocol";
+import { flagString, optionalFlagString, parseFlags } from "./cli-helpers.js";
 
-const flags = new Map<string, string>();
-for (let index = 2; index < process.argv.length; index += 1) {
-  const argument = process.argv[index]!;
-  if (!argument.startsWith("--")) continue;
-  const [key, inline] = argument.slice(2).split("=", 2);
-  if (!key) continue;
-  const next = process.argv[index + 1];
-  if (inline !== undefined) flags.set(key, inline);
-  else if (next && !next.startsWith("--")) {
-    flags.set(key, next);
-    index += 1;
-  } else flags.set(key, "true");
-}
+const flags = parseFlags(process.argv.slice(2));
 
-const reportPath = flags.get("report");
-const outputDirectory = flags.get("out") ?? "analysis/traces";
-const deck = flags.get("deck");
-const opponent = flags.get("opponent");
-const result = flags.get("result") ?? "all";
-const limit = Number(flags.get("limit") ?? "20");
-const maxActions = Number(flags.get("max-actions") ?? "1000");
+const reportPath = optionalFlagString(flags, "report");
+const outputDirectory = flagString(flags, "out", "analysis/traces");
+const deck = optionalFlagString(flags, "deck");
+const opponent = optionalFlagString(flags, "opponent");
+const result = flagString(flags, "result", "all");
+const limit = Number(flagString(flags, "limit", "20"));
+const maxActions = Number(flagString(flags, "max-actions", "1000"));
 
 if (!reportPath || !deck) {
   throw new Error(

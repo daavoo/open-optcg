@@ -62,8 +62,6 @@ export {
   type UnimplementedClause,
 } from "./unimplemented-clauses.js";
 
-export { OP17_RARITY, OP17_INFERRED_RARITY } from "./op17-rarity.js";
-
 export {
   CLAUSE_MARKERS,
   clauseTextOf,

@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  cardRegistry,
-  OP17_INFERRED_RARITY,
-  OP17_RARITY,
-} from "@one-piece-sim/cards";
+import { cardRegistry } from "@one-piece-sim/cards";
 
 /**
  * Printed rarity for the sets imported whole, rather than one deck at a time.
@@ -421,19 +417,6 @@ describe.each(IMPORTED_SETS)("%s rarity", (id) => {
 });
 
 describe("rarity provenance", () => {
-  it("exports the OP17 table sealed pulls from", () => {
-    // Sealed is the one consumer that needs rarity as a lookup rather than as
-    // a field: a booster pack is defined by its rarity slots. OP17 is the only
-    // sealed pool, so it is the only set with its own exported table.
-    expect(Object.keys(OP17_RARITY)).toHaveLength(119);
-  });
-
-  it("infers no rarities, because the primary source carries all of them", () => {
-    // Rarity arrives with the rest of each card's printed data, so the inferred
-    // set is empty and nothing reports a pool with an unsourced pull frequency.
-    expect(OP17_INFERRED_RARITY.size).toBe(0);
-  });
-
   it("assigns rarity only to cards the set-level import stamped", () => {
     // A hand-authored card has no sourced rarity, so it must not claim one:
     // anything reporting a pool would read it as a pull frequency it cannot

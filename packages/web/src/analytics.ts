@@ -2,25 +2,17 @@
  * Deck analytics — rules agent vs rules agent.
  *
  * One game is one ordered pair: a deck going *first* against a deck going
- * *second*. Turn order is fixed rather than seeded, because that is the axis the
- * matrix reads on — rows go first, columns go second — and averaging the two
- * orders together is exactly what hides the first-player effect.
+ * *second*. Turn order is fixed rather than seeded so the first-player effect
+ * stays separable from the matchup itself.
  *
- * The unit that crosses process boundaries is an {@link AnalyticsReport}: one
- * record per ordered pair, already aggregated. `tools/analytics-baseline.ts`
- * writes one for the six format decks, and the app's Simulate matchup page
- * aggregates its own run into the same shape; {@link mergeReports} lays one
- * report over another.
- * Raw {@link AnalyticsGame} rows never leave the process that ran them — they
- * are an order of magnitude larger than the aggregate and nothing reads them
- * twice.
+ * Raw {@link AnalyticsGame} rows stay inside the process that ran them and are
+ * aggregated into an {@link AnalyticsReport} (one record per ordered pair).
  *
  * Everything here is browser-safe and free of DOM access.
  */
 import { RegistryRulesAgent, type Agent } from "@one-piece-sim/agents/local";
 import { GameService } from "@one-piece-sim/engine-core";
 import {
-  FORMAT_DECK_IDS,
   requireSupportedDeck,
   resolveDeck,
   type DeckManifest,
@@ -31,7 +23,6 @@ import type {
   PublicEvent,
 } from "@one-piece-sim/protocol";
 
-export const ANALYTICS_DECK_IDS = FORMAT_DECK_IDS;
 const ANALYTICS_REPORT_VERSION = 1;
 export const DEFAULT_MAX_ACTIONS = 800;
 export type Seat = "first" | "second";
@@ -127,29 +118,14 @@ export interface AnalyticsReport {
   seedPrefix: string;
   seedsPerMatchup: number;
   maxActions: number;
-  /** Matrix order: rows and columns both follow this list. */
   decks: string[];
   matchups: MatchupRecord[];
 }
 
-export interface DeckSummary {
-  deck: string;
-  games: number;
-  wins: number;
-  winRate: number | null;
-  firstGames: number;
-  firstWins: number;
-  firstWinRate: number | null;
-  secondGames: number;
-  secondWins: number;
-  secondWinRate: number | null;
-}
-
 /**
- * Diverging scale for the matrix: two hues either side of an even matchup, with
- * a near-neutral middle band. Bands rather than a continuous gradient because
- * six steps are what a reader can actually tell apart, and because the fill is
- * never the only channel — every cell also carries its number.
+ * Diverging scale for win-rate bands: two hues either side of an even matchup,
+ * with a near-neutral middle band. Six steps are what a reader can tell apart,
+ * and every cell also carries its number.
  */
 export type MatrixBand =
   "cold-3" | "cold-2" | "cold-1" | "warm-1" | "warm-2" | "warm-3" | "empty";
@@ -206,37 +182,6 @@ export interface AnalyticsMatchup {
   agents?: Partial<Record<"first" | "second", Agent>>;
   /** Keep the game's action list, so it can be replayed as a trace later. */
   recordActions?: boolean;
-}
-
-/** Every ordered pair, mirrors included — a mirror measures turn order alone. */
-export function matchupPairs(
-  decks: readonly string[] = ANALYTICS_DECK_IDS,
-): Array<[string, string]> {
-  return decks.flatMap((first) =>
-    decks.map((second) => [first, second] as [string, string]),
-  );
-}
-
-/**
- * The pairs a custom deck adds to an existing matrix: both turn orders against
- * every deck already there, plus its own mirror. The rest of the matrix is
- * unchanged by the new deck, so re-running it would only burn time.
- */
-export function sweepPairs(
-  deck: string,
-  against: readonly string[] = ANALYTICS_DECK_IDS,
-): Array<[string, string]> {
-  const opponents = against.filter((opponent) => opponent !== deck);
-  return [
-    ...opponents.flatMap(
-      (opponent) =>
-        [
-          [deck, opponent],
-          [opponent, deck],
-        ] as Array<[string, string]>,
-    ),
-    [deck, deck],
-  ];
 }
 
 export function matchupSeed(
@@ -749,62 +694,6 @@ export function mergeCardImpact(
     .sort((left, right) => left.cardNumber.localeCompare(right.cardNumber));
 }
 
-export function buildMatrix(
-  report: AnalyticsReport,
-  decks: readonly string[] = report.decks,
-): MatchupRecord[][] {
-  return decks.map((first) =>
-    decks.map((second) => matchupRecord(report, first, second)),
-  );
-}
-
-export function deckSummaries(
-  report: AnalyticsReport,
-  decks: readonly string[] = report.decks,
-): DeckSummary[] {
-  return decks.map((deck) => {
-    const asFirst = report.matchups.filter(
-      (record) => record.firstDeck === deck && record.secondDeck !== deck,
-    );
-    const asSecond = report.matchups.filter(
-      (record) => record.secondDeck === deck && record.firstDeck !== deck,
-    );
-    const firstWins = sum(asFirst.map((record) => record.firstWins));
-    const firstGames = firstWins + sum(asFirst.map((r) => r.secondWins));
-    const secondWins = sum(asSecond.map((record) => record.secondWins));
-    const secondGames = secondWins + sum(asSecond.map((r) => r.firstWins));
-    return {
-      deck,
-      games: firstGames + secondGames,
-      wins: firstWins + secondWins,
-      winRate: rate(firstWins + secondWins, firstGames + secondGames),
-      firstGames,
-      firstWins,
-      firstWinRate: rate(firstWins, firstGames),
-      secondGames,
-      secondWins,
-      secondWinRate: rate(secondWins, secondGames),
-    };
-  });
-}
-
-/**
- * Share of decided games won by whoever took the first turn.
- *
- * Mirrors are excluded from the deck standings above, because a deck cannot
- * gain or lose against itself, but they belong here: a mirror is the cleanest
- * possible reading of turn order, with the decks held equal.
- */
-export function firstPlayerWinRate(report: AnalyticsReport): number | null {
-  const firstWins = sum(report.matchups.map((record) => record.firstWins));
-  const secondWins = sum(report.matchups.map((record) => record.secondWins));
-  return rate(firstWins, firstWins + secondWins);
-}
-
-export function reportGames(report: AnalyticsReport): number {
-  return sum(report.matchups.map((record) => record.games));
-}
-
 /**
  * A seat's cards ordered by how often they were used: what the deck actually
  * did, which needs no comparison group and so says something at any sample
@@ -851,44 +740,6 @@ export function stuckRows(cards: readonly CardImpact[]): CardImpact[] {
         useWhenHeld(left)! - useWhenHeld(right)! ||
         right.gamesHeld! - left.gamesHeld!,
     );
-}
-
-/**
- * Lay `extra` over `base`: decks it introduces are appended so they read as
- * added rows and columns, and any pair it re-measures replaces the old record
- * rather than being averaged into it. Re-running a matchup is a correction, not
- * more evidence — the two runs may not even share a rules version.
- */
-export function mergeReports(
-  base: AnalyticsReport,
-  extra: AnalyticsReport,
-): AnalyticsReport {
-  const replaced = new Set(
-    extra.matchups.map((record) => `${record.firstDeck}|${record.secondDeck}`),
-  );
-  return {
-    ...base,
-    decks: [
-      ...base.decks,
-      ...extra.decks.filter((deck) => !base.decks.includes(deck)),
-    ],
-    matchups: [
-      ...base.matchups.filter(
-        (record) => !replaced.has(`${record.firstDeck}|${record.secondDeck}`),
-      ),
-      ...extra.matchups,
-    ],
-  };
-}
-
-export function isAnalyticsReport(value: unknown): value is AnalyticsReport {
-  if (typeof value !== "object" || value === null) return false;
-  const report = value as Partial<AnalyticsReport>;
-  return (
-    report.version === ANALYTICS_REPORT_VERSION &&
-    Array.isArray(report.decks) &&
-    Array.isArray(report.matchups)
-  );
 }
 
 function rate(numerator: number, denominator: number): number | null {

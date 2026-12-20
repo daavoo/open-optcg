@@ -1,8 +1,7 @@
 /**
  * The model pack: everything the in-browser scorer needs, in one JSON value.
  *
- * Written by ml/sys1/export_web.py (the text scorer) or
- * export_compact.py (the small scorer, `CompactPack`). Weights travel as one
+ * Written by `ml/sys1/export_compact.py` (`CompactPack`). Weights travel as one
  * base64 blob of little-endian float16, which is half the size of float32 and
  * decodes in a few milliseconds; each tensor names its offset and shape in it.
  */

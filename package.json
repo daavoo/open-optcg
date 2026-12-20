@@ -82,7 +82,6 @@
     "llm:fixture": "tsx tools/llm-prompt-fixture.ts",
     "llm:bench": "tsx tools/llm-transport-bench.ts",
     "matchup:llm": "tsx tools/llm-matchup.ts",
-    "analytics:baseline": "tsx tools/analytics-baseline.ts",
     "sealed:analysis": "tsx tools/sealed-analysis.ts",
     "sealed:heuristic:ab": "tsx tools/sealed-heuristic-ab.ts",
     "otari:up": "tsx tools/otari-local.ts up",

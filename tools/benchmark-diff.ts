@@ -18,6 +18,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { BenchmarkReport } from "../packages/cli/src/deck-benchmark.js";
+import { mcNemarZ, significance } from "./cli-helpers.js";
 
 interface Options {
   deck: string;
@@ -59,15 +60,6 @@ async function load(path: string): Promise<BenchmarkReport> {
 
 const key = (game: { seed: string; p1Deck: string; p2Deck: string }): string =>
   `${game.seed}|${game.p1Deck}|${game.p2Deck}`;
-
-function mcNemarZ(afterOnly: number, beforeOnly: number): number {
-  const discordant = afterOnly + beforeOnly;
-  if (discordant === 0) return 0;
-  return (afterOnly - beforeOnly) / Math.sqrt(discordant);
-}
-
-const significance = (z: number): string =>
-  Math.abs(z) >= 2.576 ? "**" : Math.abs(z) >= 1.96 ? "*" : "";
 
 interface Tally {
   games: number;

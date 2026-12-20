@@ -34,25 +34,16 @@ import { resolveDeck } from "@one-piece-sim/decks";
 import { createRulesAgent } from "../packages/cli/src/agent-factory.js";
 import { playOut } from "../packages/cli/src/deck-benchmark.js";
 import type { GameObservation, PlayerId } from "@one-piece-sim/protocol";
+import { flagString, optionalFlagString, parseFlags } from "./cli-helpers.js";
 
-const flags = new Map<string, string>();
-for (let index = 2; index < process.argv.length; index += 1) {
-  const argument = process.argv[index]!;
-  if (!argument.startsWith("--")) continue;
-  const [key, inline] = argument.slice(2).split("=", 2);
-  if (!key) continue;
-  const next = process.argv[index + 1];
-  if (inline !== undefined) flags.set(key, inline);
-  else if (next && !next.startsWith("--")) {
-    flags.set(key, next);
-    index += 1;
-  } else flags.set(key, "true");
-}
+const flags = parseFlags(process.argv.slice(2));
 
-const maxActions = Number(flags.get("max-actions") ?? "1000");
-const maxAlternatives = Number(flags.get("max-alternatives") ?? "40");
-const lastTurns = Number(flags.get("last-turns") ?? "2");
-const requestedTurn = flags.get("turn") ? Number(flags.get("turn")) : undefined;
+const maxActions = Number(flagString(flags, "max-actions", "1000"));
+const maxAlternatives = Number(flagString(flags, "max-alternatives", "40"));
+const lastTurns = Number(flagString(flags, "last-turns", "2"));
+const requestedTurn = optionalFlagString(flags, "turn")
+  ? Number(optionalFlagString(flags, "turn"))
+  : undefined;
 
 interface Target {
   p1Deck: string;
@@ -64,11 +55,11 @@ interface Target {
 
 /** The games to examine, from a report or from explicit flags. */
 function targets(): Target[] {
-  const reportPath = flags.get("report");
+  const reportPath = optionalFlagString(flags, "report");
   if (!reportPath) {
-    const p1Deck = flags.get("p1");
-    const p2Deck = flags.get("p2");
-    const seed = flags.get("seed");
+    const p1Deck = optionalFlagString(flags, "p1");
+    const p2Deck = optionalFlagString(flags, "p2");
+    const seed = optionalFlagString(flags, "seed");
     if (!p1Deck || !p2Deck || !seed) {
       throw new Error(
         'USAGE: pnpm trace:regret --p1 "<deck>" --p2 "<deck>" --seed "<seed>" [--turn N]  |  --report <report.json> --deck "<deck>" [--result lost] [--games 3] [--last-turns 2]',
@@ -76,10 +67,10 @@ function targets(): Target[] {
     }
     return [{ p1Deck, p2Deck, seed }];
   }
-  const deck = flags.get("deck");
+  const deck = optionalFlagString(flags, "deck");
   if (!deck) throw new Error("MISSING_DECK: --report needs --deck");
-  const result = flags.get("result") ?? "lost";
-  const wanted = Number(flags.get("games") ?? "3");
+  const result = flagString(flags, "result", "lost");
+  const wanted = Number(flagString(flags, "games", "3"));
   const report = JSON.parse(readFileSync(reportPath, "utf8")) as {
     games?: readonly {
       seed: string;
@@ -89,7 +80,7 @@ function targets(): Target[] {
       completed: boolean;
     }[];
   };
-  const opponent = flags.get("opponent");
+  const opponent = optionalFlagString(flags, "opponent");
   return (report.games ?? [])
     .filter((game) => game.completed)
     .filter((game) => game.p1Deck === deck || game.p2Deck === deck)

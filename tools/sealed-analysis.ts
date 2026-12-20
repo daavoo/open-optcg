@@ -25,57 +25,21 @@ import {
   type CardPickStatistics,
   type SealedAnalysisSummary,
 } from "../packages/cli/src/sealed-analysis.js";
+import { flagString, parseFlags, positiveInteger } from "./cli-helpers.js";
 
-interface CliOptions {
-  [key: string]: string | boolean | undefined;
-}
-
-function parseOptions(arguments_: string[]): CliOptions {
-  const options: CliOptions = {};
-  for (let index = 0; index < arguments_.length; index += 1) {
-    const argument = arguments_[index]!;
-    if (!argument.startsWith("--")) continue;
-    const [rawKey, inlineValue] = argument.slice(2).split("=", 2);
-    if (!rawKey) continue;
-    if (inlineValue !== undefined) options[rawKey] = inlineValue;
-    else if (arguments_[index + 1] && !arguments_[index + 1]!.startsWith("--"))
-      options[rawKey] = arguments_[++index]!;
-    else options[rawKey] = true;
-  }
-  return options;
-}
-
-function optionValue(
-  options: CliOptions,
-  key: string,
-  fallback: string,
-): string {
-  const value = options[key];
-  if (value === undefined) return fallback;
-  if (typeof value !== "string") throw new Error(`--${key} requires a value`);
-  return value;
-}
-
-function positiveInteger(value: string, flag: string): number {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 1)
-    throw new Error(`${flag} must be a positive integer`);
-  return parsed;
-}
-
-const options = parseOptions(process.argv.slice(2));
-const seeds = positiveInteger(optionValue(options, "seeds", "200"), "--seeds");
-const seedPrefix = optionValue(options, "seed-prefix", "sealed-analysis");
+const options = parseFlags(process.argv.slice(2));
+const seeds = positiveInteger(flagString(options, "seeds", "200"), "--seeds");
+const seedPrefix = flagString(options, "seed-prefix", "sealed-analysis");
 const maxActions = positiveInteger(
-  optionValue(options, "max-actions", "800"),
+  flagString(options, "max-actions", "800"),
   "--max-actions",
 );
 const minGames = positiveInteger(
-  optionValue(options, "min-games", String(MIN_CARD_SAMPLE_GAMES)),
+  flagString(options, "min-games", String(MIN_CARD_SAMPLE_GAMES)),
   "--min-games",
 );
-const top = positiveInteger(optionValue(options, "top", "25"), "--top");
-const builderName = optionValue(options, "builder", "heuristic");
+const top = positiveInteger(flagString(options, "top", "25"), "--top");
+const builderName = flagString(options, "builder", "heuristic");
 const deckBuilder = DECK_BUILDERS[builderName];
 if (!deckBuilder) {
   throw new Error(
@@ -109,8 +73,9 @@ if (failures.length > 0) {
 
 const summary = summarizeCardPicks(games);
 
-if (typeof options.output === "string") {
-  const filePath = resolve(options.output);
+const output = options.get("output");
+if (typeof output === "string") {
+  const filePath = resolve(output);
   await mkdir(dirname(filePath), { recursive: true });
   await writeFile(
     filePath,
@@ -119,7 +84,7 @@ if (typeof options.output === "string") {
   process.stdout.write(`Wrote ${games.length} games to ${filePath}\n`);
 }
 
-if (options.json) {
+if (options.get("json")) {
   process.stdout.write(
     `${JSON.stringify({ builder: builderName, summary, games, failures }, null, 2)}\n`,
   );

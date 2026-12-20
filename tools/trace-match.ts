@@ -15,26 +15,23 @@ import { GameService } from "@one-piece-sim/engine-core";
 import { acceptsSimulator } from "@one-piece-sim/agents/local";
 
 import { resolveDeck } from "@one-piece-sim/decks";
+import { flagString, parseFlags } from "./cli-helpers.js";
 
-const flags = new Map<string, string>();
-for (let index = 2; index < process.argv.length; index += 1) {
-  const argument = process.argv[index]!;
-  if (!argument.startsWith("--")) continue;
-  const [key, inline] = argument.slice(2).split("=", 2);
-  if (!key) continue;
-  const next = process.argv[index + 1];
-  if (inline !== undefined) flags.set(key, inline);
-  else if (next && !next.startsWith("--")) {
-    flags.set(key, next);
-    index += 1;
-  } else flags.set(key, "true");
-}
+const flags = parseFlags(process.argv.slice(2));
 
-const p1Deck = flags.get("p1") ?? "(Blue/Yellow) Nami - Official Feature Deck";
-const p2Deck = flags.get("p2") ?? "(Green) Roronoa Zoro - Starter Deck 32";
-const seed = flags.get("seed") ?? "trace-0";
+const p1Deck = flagString(
+  flags,
+  "p1",
+  "(Blue/Yellow) Nami - Official Feature Deck",
+);
+const p2Deck = flagString(
+  flags,
+  "p2",
+  "(Green) Roronoa Zoro - Starter Deck 32",
+);
+const seed = flagString(flags, "seed", "trace-0");
 const eventsOnly = flags.has("events-only");
-const maxActions = Number(flags.get("max-actions") ?? "800");
+const maxActions = Number(flagString(flags, "max-actions", "800"));
 
 const service = new GameService();
 let observation = service.create({

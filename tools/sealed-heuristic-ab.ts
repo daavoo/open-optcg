@@ -35,6 +35,13 @@ import {
   resolveDeck,
 } from "@one-piece-sim/decks";
 import { openSeatPool } from "../packages/cli/src/sealed-analysis.js";
+import {
+  flagString,
+  optionalFlagString,
+  parseFlags,
+  significance,
+  zAgainstEven,
+} from "./cli-helpers.js";
 
 interface Options {
   modules: string[];
@@ -44,18 +51,10 @@ interface Options {
 }
 
 function parse(argv: string[]): Options {
-  const flags = new Map<string, string>();
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]!;
-    if (!argument.startsWith("--")) continue;
-    const [key, inline] = argument.slice(2).split("=", 2);
-    if (!key) continue;
-    const next = argv[index + 1];
-    if (inline !== undefined) flags.set(key, inline);
-    else if (next && !next.startsWith("--")) flags.set(key, argv[++index]!);
-    else flags.set(key, "true");
-  }
-  const modules = (flags.get("module") ?? "").split(",").filter(Boolean);
+  const flags = parseFlags(argv);
+  const modules = (optionalFlagString(flags, "module") ?? "")
+    .split(",")
+    .filter(Boolean);
   if (modules.length === 0) {
     throw new Error(
       "Pass --module <id[,id]> naming the SEALED-LUFFY module(s) to A/B.",
@@ -63,9 +62,9 @@ function parse(argv: string[]): Options {
   }
   return {
     modules,
-    seeds: Number(flags.get("seeds") ?? "200"),
-    seedPrefix: flags.get("seed-prefix") ?? "sealed-heuristic-ab",
-    maxActions: Number(flags.get("max-actions") ?? "800"),
+    seeds: Number(flagString(flags, "seeds", "200")),
+    seedPrefix: flagString(flags, "seed-prefix", "sealed-heuristic-ab"),
+    maxActions: Number(flagString(flags, "max-actions", "800")),
   };
 }
 
@@ -146,14 +145,6 @@ async function playGame(
 }
 
 /** Two-sided z-test of an observed win rate against a 50% null. */
-function zAgainstEven(wins: number, games: number): number {
-  if (games === 0) return 0;
-  return (wins - games / 2) / Math.sqrt(games * 0.25);
-}
-
-const significance = (z: number): string =>
-  Math.abs(z) >= 2.576 ? "**" : Math.abs(z) >= 1.96 ? "*" : "";
-
 async function main(): Promise<void> {
   const options = parse(process.argv.slice(2));
   const label = options.modules.join("+");

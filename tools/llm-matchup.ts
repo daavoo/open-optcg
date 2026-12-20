@@ -89,6 +89,7 @@ import type {
   PublicEvent,
 } from "@one-piece-sim/protocol";
 import { loadDotEnv } from "./load-env.js";
+import { manifestFor as resolveManifest } from "./cli-helpers.js";
 
 // Before `LLM_MODEL` and the transport selection are read below.
 loadDotEnv();
@@ -340,7 +341,7 @@ function registerDeckFile(
 
 /** The registered manifest, or the file-loaded custom deck when one exists. */
 function manifestFor(deckId: string): DeckManifest {
-  return customDeckManifests.get(deckId) ?? deckManifests[deckId]!;
+  return resolveManifest(deckId, customDeckManifests.get(deckId));
 }
 
 const model = process.env.LLM_MODEL;

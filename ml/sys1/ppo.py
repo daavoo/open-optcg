@@ -95,8 +95,8 @@ def feedback_losses(model, batch, card_text, beta: float, coef: float):
 
 
 def load_feedback(policy: Policy, path: Path) -> dict | None:
-    """The flagged positions in `path` (one JSON record each, from
-    `bridge/feedback.ts`) as a corpus for `feedback_losses`.
+    """The flagged positions in `path` (one JSON record per line) as a corpus
+    for `feedback_losses`.
 
     The reference gap is the starting checkpoint's, read once here: the loss
     asks every later version to prefer the reviewer's move by more than the
@@ -535,7 +535,7 @@ def main() -> None:
         "--max-staleness", type=int, default=2, help="oldest weight version trained on, in updates behind"
     )
     parser.add_argument(
-        "--feedback", help="flagged misplays from bridge/feedback.ts: trained on after every update"
+        "--feedback", help="flagged misplays JSONL: trained on after every update"
     )
     parser.add_argument(
         "--feedback-weight", type=float, default=1.0,

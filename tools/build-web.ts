@@ -373,7 +373,7 @@ async function buildWorker(
 }
 
 /**
- * The System-1 scorer's model pack (`ml/sys1/export_web.py`).
+ * The System-1 scorer's model pack (`ml/sys1/export_compact.py`).
  * Gitignored, since at ~12 MB it would weigh down every clone: `pnpm
  * model:fetch` downloads the published one from the newest `model-*` release,
  * which is what the hosted page's build does.

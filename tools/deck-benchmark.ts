@@ -24,6 +24,12 @@ import {
   type BenchmarkDeckId,
   type BenchmarkReport,
 } from "../packages/cli/src/deck-benchmark.js";
+import {
+  flagString,
+  optionalFlagString,
+  parseFlags,
+  positiveInteger,
+} from "./cli-helpers.js";
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -33,35 +39,36 @@ else if (command === "report") await reportCommand(args.slice(1));
 else printUsage(command ? `Unknown command: ${command}` : undefined);
 
 async function runCommand(arguments_: string[]): Promise<void> {
-  const options = parseOptions(arguments_);
-  const focusDeck = options.deck ? requireDeck(options.deck) : undefined;
-  const mode = options.all ? "all-vs-all" : "one-vs-all";
+  const options = parseFlags(arguments_);
+  const deck = options.get("deck");
+  const focusDeck = deck ? requireDeck(deck) : undefined;
+  const mode = options.get("all") ? "all-vs-all" : "one-vs-all";
   if (mode === "one-vs-all" && !focusDeck) {
     printUsage("run requires --deck <ID> or --all");
     return;
   }
   const seedsPerMatchup = positiveInteger(
-    optionValue(options, "seeds", "100"),
+    flagString(options, "seeds", "100"),
     "--seeds",
   );
   const maxActions = positiveInteger(
-    optionValue(options, "max-actions", "800"),
+    flagString(options, "max-actions", "800"),
     "--max-actions",
   );
-  const field = optionValue(options, "field", "roster");
+  const field = flagString(options, "field", "roster");
   if (field !== "format" && field !== "roster") {
     printUsage("--field takes format or roster");
     return;
   }
   const opponents =
-    options["opponents"] === undefined
+    options.get("opponents") === undefined
       ? undefined
-      : optionValue(options, "opponents", "")
+      : flagString(options, "opponents", "")
           .split(",")
           .filter(Boolean)
           .map(requireDeck);
-  const seedPrefix = optionValue(options, "seed-prefix", "rules-benchmark");
-  const rulesVersion = optionValue(options, "rules-version", "current");
+  const seedPrefix = flagString(options, "seed-prefix", "rules-benchmark");
+  const rulesVersion = flagString(options, "rules-version", "current");
   const decks =
     opponents && focusDeck
       ? [focusDeck, ...opponents.filter((deck) => deck !== focusDeck)]
@@ -69,11 +76,14 @@ async function runCommand(arguments_: string[]): Promise<void> {
   // Derived, not a constant: `15` was hardcoded here for the six-deck field and
   // silently under-reported the moment the roster grew.
   const pairs = benchmarkPairs(mode, decks, focusDeck);
-  const shard = parseShard(options.shard);
+  const shard = parseShard(optionalFlagString(options, "shard"));
   // This process's share, not the field's: as one shard of a matrix run the
   // progress line should count the games this machine actually plays.
   const totalGames = shardGroups(pairs, shard).length * seedsPerMatchup * 2;
-  const jobs = resolveJobs(options.jobs, shardGroups(pairs, shard).length);
+  const jobs = resolveJobs(
+    optionalFlagString(options, "jobs"),
+    shardGroups(pairs, shard).length,
+  );
   const common = {
     mode,
     ...(focusDeck ? { focusDeck } : {}),
@@ -93,7 +103,12 @@ async function runCommand(arguments_: string[]): Promise<void> {
           onProgress: shardAwareProgress(totalGames),
         });
   process.stderr.write("\n");
-  await outputReport(report, options.output, Boolean(options.json), true);
+  await outputReport(
+    report,
+    options.get("output"),
+    Boolean(options.get("json")),
+    true,
+  );
   if (report.summary.incomplete > 0) process.exitCode = 1;
 }
 
@@ -168,46 +183,31 @@ async function reportCommand(arguments_: string[]): Promise<void> {
     printUsage("report requires an input JSON file");
     return;
   }
-  const options = parseOptions(
+  const options = parseFlags(
     arguments_.filter((argument) => argument !== input),
   );
   const parsed: unknown = JSON.parse(await readFile(resolve(input), "utf8"));
   if (!isBenchmarkReport(parsed)) throw new Error("Invalid benchmark report");
   const report = parsed;
+  const deck = options.get("deck");
+  const opponent = options.get("opponent");
+  const seat = options.get("seat");
+  const winner = options.get("winner");
   const filter: BenchmarkFilter = {
-    ...(options.deck ? { deck: requireDeck(options.deck) } : {}),
-    ...(options.opponent ? { opponent: requireDeck(options.opponent) } : {}),
-    ...(options.seat ? { seat: requireSeat(options.seat) } : {}),
-    ...(options.winner ? { winner: requireDeck(options.winner) } : {}),
-    ...(options.incomplete ? { incompleteOnly: true } : {}),
+    ...(deck ? { deck: requireDeck(deck) } : {}),
+    ...(opponent ? { opponent: requireDeck(opponent) } : {}),
+    ...(seat ? { seat: requireSeat(seat) } : {}),
+    ...(winner ? { winner: requireDeck(winner) } : {}),
+    ...(options.get("incomplete") ? { incompleteOnly: true } : {}),
   };
   if ((filter.opponent || filter.seat) && !filter.deck)
     throw new Error("--opponent and --seat require --deck");
   await outputReport(
     filterReport(report, filter),
-    options.output,
-    Boolean(options.json),
+    options.get("output"),
+    Boolean(options.get("json")),
     false,
   );
-}
-
-interface CliOptions {
-  [key: string]: string | boolean | undefined;
-}
-
-function parseOptions(arguments_: string[]): CliOptions {
-  const options: CliOptions = {};
-  for (let index = 0; index < arguments_.length; index += 1) {
-    const argument = arguments_[index]!;
-    if (!argument.startsWith("--")) continue;
-    const [rawKey, inlineValue] = argument.slice(2).split("=", 2);
-    if (!rawKey) continue;
-    if (inlineValue !== undefined) options[rawKey] = inlineValue;
-    else if (arguments_[index + 1] && !arguments_[index + 1]!.startsWith("--"))
-      options[rawKey] = arguments_[++index]!;
-    else options[rawKey] = true;
-  }
-  return options;
 }
 
 async function outputReport(
@@ -281,24 +281,6 @@ function requireDeck(value: string | boolean): BenchmarkDeckId {
 function requireSeat(value: string | boolean): "p1" | "p2" {
   if (value !== "p1" && value !== "p2")
     throw new Error("--seat must be p1 or p2");
-  return value;
-}
-
-function positiveInteger(value: string, flag: string): number {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 1)
-    throw new Error(`${flag} must be a positive integer`);
-  return parsed;
-}
-
-function optionValue(
-  options: CliOptions,
-  key: string,
-  fallback: string,
-): string {
-  const value = options[key];
-  if (value === undefined) return fallback;
-  if (typeof value !== "string") throw new Error(`--${key} requires a value`);
   return value;
 }
 

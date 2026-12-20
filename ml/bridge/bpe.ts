@@ -3,8 +3,7 @@
  *
  * The training corpus is tokenised by the reference implementation
  * (`tokenizers`, from Python), so tokens produced here for live games must be
- * the same ids for the same text -- `bpe-parity.ts` checks that over the
- * corpus. Unlike the browser seat's table-driven tokenizer
+ * the same ids for the same text. Unlike the browser seat's table-driven tokenizer
  * (`packages/agents/src/scorer/tokenizer.ts`), nothing falls back: every word
  * goes through the merges, as the reference does.
  *

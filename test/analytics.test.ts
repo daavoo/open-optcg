@@ -1,22 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Agent } from "@one-piece-sim/agents/local";
 import {
-  ANALYTICS_DECK_IDS,
-  buildMatrix,
-  deckSummaries,
-  firstPlayerWinRate,
   headToHead,
-  isAnalyticsReport,
-  matchupPairs,
   matchupRecord,
   matchupSeed,
   mergeCardImpact,
   MIN_CARD_HELD_GAMES,
-  mergeReports,
   playAnalyticsGame,
-  reportGames,
   summarizeGames,
-  sweepPairs,
   stuckRows,
   useWhenHeld,
   usageRows,
@@ -24,7 +15,6 @@ import {
   type AnalyticsGame,
   type CardImpact,
 } from "../packages/web/src/analytics.js";
-import baseline from "../packages/web/src/analytics-baseline.json" with { type: "json" };
 
 function game(
   firstDeck: string,
@@ -45,25 +35,8 @@ function game(
   };
 }
 
-describe("analytics matrix", () => {
-  it("covers every ordered pair of decks, mirrors included", () => {
-    const pairs = matchupPairs(ANALYTICS_DECK_IDS);
-    expect(pairs).toHaveLength(ANALYTICS_DECK_IDS.length ** 2);
-    expect(pairs).toContainEqual([
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-    ]);
-    expect(pairs).toContainEqual([
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
-    ]);
-    expect(pairs).toContainEqual([
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-    ]);
-    expect(new Set(pairs.map((pair) => pair.join("|"))).size).toBe(
-      pairs.length,
-    );
+describe("analytics records", () => {
+  it("builds deterministic seeds per ordered pair and index", () => {
     expect(
       matchupSeed(
         "analytics",
@@ -74,40 +47,6 @@ describe("analytics matrix", () => {
     ).toBe(
       "analytics-(Red) Monkey.D.Luffy - Starter Deck 31-(Yellow) Eustass Kid - Starter Deck 36-2",
     );
-  });
-
-  it("sweeps a new deck against both seats of every deck, plus its mirror", () => {
-    const pairs = sweepPairs("CUSTOM", [
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
-    ]);
-    expect(pairs).toEqual([
-      ["CUSTOM", "(Red) Monkey.D.Luffy - Starter Deck 31"],
-      ["(Red) Monkey.D.Luffy - Starter Deck 31", "CUSTOM"],
-      ["CUSTOM", "(Yellow) Eustass Kid - Starter Deck 36"],
-      ["(Yellow) Eustass Kid - Starter Deck 36", "CUSTOM"],
-      ["CUSTOM", "CUSTOM"],
-    ]);
-    // A deck already in the matrix is not played against itself twice.
-    expect(
-      sweepPairs("(Red) Monkey.D.Luffy - Starter Deck 31", [
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Yellow) Eustass Kid - Starter Deck 36",
-      ]),
-    ).toEqual([
-      [
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Yellow) Eustass Kid - Starter Deck 36",
-      ],
-      [
-        "(Yellow) Eustass Kid - Starter Deck 36",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-      ],
-      [
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-      ],
-    ]);
   });
 
   it("keeps the two turn orders apart", () => {
@@ -166,15 +105,6 @@ describe("analytics matrix", () => {
       firstWins: 0,
       secondWins: 1,
     });
-
-    const matrix = buildMatrix(report, [
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
-    ]);
-    expect(matrix[0]![1]!.firstWinRate).toBe(0.6667);
-    expect(matrix[1]![0]!.firstWinRate).toBe(0);
-    expect(matrix[0]![0]!.firstWinRate).toBeNull();
-    expect(reportGames(report)).toBe(4);
   });
 
   it("leaves undecided games out of every rate but not the game count", () => {
@@ -202,60 +132,6 @@ describe("analytics matrix", () => {
       unfinished: 1,
       firstWinRate: 1,
     });
-    expect(
-      deckSummaries(report, ["(Red) Monkey.D.Luffy - Starter Deck 31"])[0],
-    ).toMatchObject({
-      games: 1,
-      wins: 1,
-      winRate: 1,
-    });
-  });
-
-  it("summarizes a deck across both seats and excludes its mirror", () => {
-    const report = summarizeGames([
-      game(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Yellow) Eustass Kid - Starter Deck 36",
-        "first",
-      ),
-      game(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
-        "second",
-      ),
-      game(
-        "(Green) Roronoa Zoro - Starter Deck 32",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "second",
-      ),
-      game(
-        "(Yellow) Eustass Kid - Starter Deck 36",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "first",
-      ),
-      game(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "first",
-      ),
-    ]);
-    expect(
-      deckSummaries(report, ["(Red) Monkey.D.Luffy - Starter Deck 31"])[0],
-    ).toMatchObject({
-      deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-      games: 4,
-      wins: 2,
-      winRate: 0.5,
-      firstGames: 2,
-      firstWins: 1,
-      firstWinRate: 0.5,
-      secondGames: 2,
-      secondWins: 1,
-      secondWinRate: 0.5,
-    });
-    // The mirror is excluded from the standings but counts for turn order.
-    expect(firstPlayerWinRate(report)).toBe(0.6);
-    expect(firstPlayerWinRate(summarizeGames([]))).toBeNull();
   });
 
   it("bands win rates symmetrically around an even matchup", () => {
@@ -266,71 +142,6 @@ describe("analytics matrix", () => {
     expect(winRateBand(0.5)).toBe("warm-1");
     expect(winRateBand(0.6)).toBe("warm-2");
     expect(winRateBand(0.8)).toBe("warm-3");
-  });
-
-  it("lays a sweep over the baseline as extra rows and columns", () => {
-    const base = summarizeGames(
-      [
-        game(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Yellow) Eustass Kid - Starter Deck 36",
-          "first",
-        ),
-        game(
-          "(Yellow) Eustass Kid - Starter Deck 36",
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "first",
-        ),
-      ],
-      {
-        decks: [
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Yellow) Eustass Kid - Starter Deck 36",
-        ],
-      },
-    );
-    const sweep = summarizeGames(
-      [
-        game("CUSTOM", "(Red) Monkey.D.Luffy - Starter Deck 31", "first"),
-        game("(Red) Monkey.D.Luffy - Starter Deck 31", "CUSTOM", "second"),
-        // Re-measuring a pair the baseline already has replaces it.
-        game(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Yellow) Eustass Kid - Starter Deck 36",
-          "second",
-        ),
-      ],
-      { decks: ["CUSTOM"] },
-    );
-    const merged = mergeReports(base, sweep);
-
-    expect(merged.decks).toEqual([
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "CUSTOM",
-    ]);
-    expect(
-      matchupRecord(merged, "CUSTOM", "(Red) Monkey.D.Luffy - Starter Deck 31")
-        .firstWins,
-    ).toBe(1);
-    expect(
-      matchupRecord(
-        merged,
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Yellow) Eustass Kid - Starter Deck 36",
-      ).firstWinRate,
-    ).toBe(0);
-    expect(
-      merged.matchups.filter(
-        (record) =>
-          record.firstDeck === "(Red) Monkey.D.Luffy - Starter Deck 31" &&
-          record.secondDeck === "(Yellow) Eustass Kid - Starter Deck 36",
-      ),
-    ).toHaveLength(1);
-    expect(
-      matchupRecord(merged, "(Yellow) Eustass Kid - Starter Deck 36", "CUSTOM")
-        .games,
-    ).toBe(0);
   });
 });
 
@@ -865,22 +676,5 @@ describe("analytics games", () => {
     expect(stalled.actions).toBe(4);
     expect(stalled.winner).toBeNull();
     expect(stalled.reason).toBeNull();
-  });
-});
-
-describe("precomputed baseline", () => {
-  it("covers the format at the documented sample size", () => {
-    expect(isAnalyticsReport(baseline)).toBe(true);
-    const report = baseline as unknown as Parameters<typeof reportGames>[0];
-    expect(report.decks).toEqual([...ANALYTICS_DECK_IDS]);
-    expect(report.matchups).toHaveLength(ANALYTICS_DECK_IDS.length ** 2);
-    expect(reportGames(report)).toBe(
-      report.seedsPerMatchup * ANALYTICS_DECK_IDS.length ** 2,
-    );
-    for (const record of report.matchups) {
-      expect(record.games).toBe(report.seedsPerMatchup);
-      expect(record.unfinished).toBe(0);
-      expect(record.firstWins + record.secondWins).toBe(record.games);
-    }
   });
 });
