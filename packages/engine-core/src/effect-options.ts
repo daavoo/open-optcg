@@ -17,7 +17,7 @@ import {
 } from "./mechanics.js";
 import { activeDonOwner, donPoolSize } from "./don.js";
 import { currentPower, donPowerApplies } from "./queries.js";
-import { hiddenPickPosition } from "./effects.js";
+import { hiddenPickPosition } from "./effect-option-list.js";
 
 function rawOptionInstanceId(optionId: string): string {
   return optionId.split(":").at(-1) ?? optionId;

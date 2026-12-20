@@ -128,19 +128,6 @@ auto-builder kept each card and how the seats that kept it fared. That is an
 association, not a pick order, and the report says so. `--builder` picks between
 the plain curve heuristic and the community's G-R-A-P-E order.
 
-## The format matchup matrix
-
-```sh
-pnpm analytics:baseline --seeds 100
-```
-
-Plays every ordered pair of the six format decks (3,600 games at 100 seeds,
-about two minutes) and writes the report to
-`packages/web/src/analytics-baseline.json`. It stays the format six rather than
-the whole field because 16x16 at that seed count is hours. The app does not
-read it: its Simulate matchup page plays the two lobby decks on demand,
-reached by pressing play with AI on both seats.
-
 ## Writing a deck policy
 
 Deck rules can be declarative. `prefer`, `avoid` and `never` from

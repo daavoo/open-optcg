@@ -11,7 +11,7 @@ const BUDGET: Readonly<Record<string, number>> = {
   "model.ts": 10,
   "actions/activate-counter-event.ts": 9,
   "actions/attack.ts": 9,
-  "effects.ts": 8,
+  "effect-factories.ts": 8,
   "hand-price.ts": 4,
   "removal.ts": 6,
   "static-abilities.ts": 7,
