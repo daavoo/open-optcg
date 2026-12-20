@@ -192,7 +192,7 @@ describe("home screen render", () => {
     expect(landing.above).toContain("data-home-resume");
     expect(renderLanding(ctx()).above).toBe("");
     expect(landing.below).toContain("OPTCGSim");
-    expect(landing.below).toContain("OPlayTCG");
+    expect(landing.below).not.toContain("OPlayTCG");
     expect(landing.below).toContain("Open OPTCG");
   });
 });

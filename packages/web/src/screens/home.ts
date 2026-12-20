@@ -159,10 +159,6 @@ function renderSurfaces(): string {
         <span class="home-surface-title">OPTCGSim</span>
         <span class="home-surface-note">Local bridge for the desktop sim</span>
       </button>
-      <button class="home-surface" type="button" data-external-url="https://github.com/daavoo/open-optcg/blob/main/tools/oplaytcg-extension/README.md">
-        <span class="home-surface-title">OPlayTCG</span>
-        <span class="home-surface-note">Chrome &amp; Firefox extension for Solo mode</span>
-      </button>
       <div class="home-surface current" aria-current="page">
         <span class="home-surface-title">Open OPTCG <span class="home-surface-tag">Open source</span></span>
         <span class="home-surface-note">Rules engine &amp; browser app — you are here</span>
@@ -173,7 +169,7 @@ function renderSurfaces(): string {
 
 /**
  * What the landing page shows around the lobby: the match to pick back up,
- * and the three places to play against the AI.
+ * and the two places to play against the AI.
  *
  * The lobby is the landing page now -- 1v1 is the one mode that ships -- so
  * these pieces are printed onto it rather than onto a page of their own. The
