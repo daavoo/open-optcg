@@ -4,18 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * (Red) Silvers Rayleigh's rules: the two Events in hand the reveal clauses
- * need, the Counter Events held back, the closing press, the spare DON!! that
- * makes one more body connect, the searchers' pick, Boa Hancock's self-trash,
- * and the opening hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled.
- */
-
 const RAYLEIGH = "(Red) Silvers Rayleigh - Official Feature Deck";
-/** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
+// Katakuri avoids matchup modules intercepting the deck's own rules.
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP12-001";
 
@@ -46,8 +36,7 @@ const lifeOf = (count: number) =>
   );
 
 describe("the Event reserve", () => {
-  // OP12-017 is the one Haki Event the reserve still decides: OP12-018 has no
-  // [Main], and the Counter-Event rule holds OP12-016 and OP12-019 longer.
+  // OP12-017 isolates the reserve rule: OP12-018 has no [Main] and Counter-Event holds OP12-016/019.
   const holdingTwo = (seed: string, opponentLife: number) =>
     table(seed)
       .withDonDeck("p1", 9)
@@ -76,8 +65,7 @@ describe("the Event reserve", () => {
 });
 
 describe("the Counter Events", () => {
-  // Three Events, so the reserve would let one go: what holds it is the
-  // Counter-Event rule alone.
+  // Three Events exceed the two-card reserve so only the Counter-Event rule holds one.
   const holdingThree = (seed: string, opponentLife: number) =>
     table(seed)
       .withDonDeck("p1", 8)
@@ -109,7 +97,6 @@ describe("the Counter Events", () => {
 });
 
 describe("the closing press", () => {
-  // A rested cost-4 body is what `threat-removal` promotes over a Leader hit.
   const pressing = (seed: string, opponentLife: number) =>
     scenario()
       .decks(RAYLEIGH, OPPONENT)
@@ -142,8 +129,6 @@ describe("the closing press", () => {
 });
 
 describe("the spare DON!!", () => {
-  // Shakuyaku is 2000 under a 5000 Leader: the three DON!! carry her all the
-  // way, and none of the three crosses a Counter step on its own.
   const spare = (seed: string, active: number) =>
     table(seed)
       .withDonDeck("p1", 10)

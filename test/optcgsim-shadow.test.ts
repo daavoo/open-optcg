@@ -1,10 +1,3 @@
-/**
- * The recorded game (`tools/table-bridge/shadow.ts`), followed through a stand-in
- * for the sim: a second engine game dealt from another seed, which shows the
- * snapshots the plugin would and performs the moves it is told. The record
- * must stay equal to that game, deal by deal and move by move, and load as a
- * match of its own.
- */
 import { describe, expect, it } from "vitest";
 import {
   applyAction,
@@ -44,10 +37,8 @@ const DECKS = {
 
 const simId = (instanceId: string): string => `sim:${instanceId}`;
 
-/** The stand-in sim: an engine game, and the table the plugin would read off it. */
 class StandIn {
   state: GameState;
-  /** A [Trigger] was taken and the sim is asking which card it is aimed at. */
   #aimingTrigger = false;
 
   constructor(seed: string) {
@@ -113,8 +104,6 @@ class StandIn {
       trash: side.trash.map(card),
       life: side.life.length,
       deckCount: side.deck.length,
-      // A table shows no DON!! before a player's first DON!! Phase; the
-      // engine has dealt that phase's first one already.
       don: {
         active:
           side.activeDon.length -
@@ -138,7 +127,6 @@ class StandIn {
           ? [offer.option.card]
           : [],
       );
-      // Cards the effect holds are in no zone; the sim shows them apart.
       const placed = new Set(
         (["p1", "p2"] as const).flatMap((player) => {
           const side = state.players[player];
@@ -205,7 +193,6 @@ class StandIn {
     return { kind: "main" };
   }
 
-  /** A move of the person's: a click the bridge is never told about. */
   click(pick: (offers: number) => number): void {
     const offers = this.#offers();
     this.#take(offers[pick(offers.length)]!);
@@ -234,10 +221,8 @@ class StandIn {
     );
   }
 
-  /** Performs a move the way the plugin's clicks would. */
   perform(move: SimMove): void {
     if (move.kind === "trigger") {
-      // An aimed [Trigger] is taken first and aimed at the sim's next prompt.
       if (move.activate && this.#triggerTargets().length > 0) {
         this.#aimingTrigger = true;
         return;
@@ -292,7 +277,6 @@ class StandIn {
         (offer): offer is Extract<LegalAction, { type: "resolve-effect" }> =>
           offer.type === "resolve-effect",
       );
-      // The sim's own prompt, with no effect of the stand-in's behind it.
       if (offers.length === 0) return;
       const wanted = offers.find((offer) =>
         move.cards.length > 0
@@ -305,8 +289,6 @@ class StandIn {
               offer.option.kind === "order",
       );
       if (wanted) {
-        // The sim arranges cards its own way: here, the reverse of the order
-        // they were offered in.
         if (wanted.option.kind === "order") {
           const cut = wanted.actionId.lastIndexOf(":");
           const [list = "", split] = wanted.actionId.slice(cut + 1).split("|");
@@ -328,7 +310,6 @@ class StandIn {
         this.#take(opener);
         continue;
       }
-      // A prompt confirmed as it stands: the sim's own first answer.
       if (move.cards.length === 0 && !move.decline) {
         this.#take(offers[0]!);
         return;
@@ -340,7 +321,6 @@ class StandIn {
   }
 }
 
-/** A pilot that takes any legal action, so a game wanders through the rules. */
 function wanderer(seed: string): Chooser {
   let rng = seedRng(seed);
   return (observation) => {
@@ -366,7 +346,6 @@ export async function follow(
   return { sim, shadow, last: snapshot };
 }
 
-/** A game with a person in `person`'s seat, clicking for themselves. */
 export async function followWithPerson(
   seed: string,
   person: PlayerId,
@@ -386,7 +365,6 @@ export async function followWithPerson(
         rng = drawn.state;
         return drawn.value;
       });
-      // The plugin shows the table at each decision of the person's.
       if (sim.state.activePlayer === person) {
         shadow.follow(sim.snapshot(person));
       }
@@ -493,11 +471,9 @@ describe("OPTCGSim recorded game", () => {
     const { sim, shadow } = await follow("a", 30);
     const recorded = shadow.actionCount;
     const snapshot = sim.snapshot();
-    // The sim rules a card into the trash that the engine left in hand.
     const side = snapshot.players[snapshot.seat];
     const moved = (side.hand as { id: string; cardNumber: string }[]).pop()!;
     side.trash.push(moved);
-    // The decision is still made, from the sim's table.
     expect(await shadow.decide(snapshot)).toBeDefined();
     expect(shadow.divergences).toHaveLength(1);
     expect(shadow.divergence).toMatchObject({
@@ -505,7 +481,6 @@ describe("OPTCGSim recorded game", () => {
       seat: snapshot.seat,
     });
     expect(shadow.divergence!.differences.join("\n")).toContain("trash");
-    // The record is the game up to there, and still loads.
     expect(shadow.actionCount).toBe(recorded);
     expect(
       parseExportedMatch(shadow.trace("2026-01-01T00:00:00.000Z")).actions,

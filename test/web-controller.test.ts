@@ -83,14 +83,6 @@ describe("BrowserGameController", () => {
     expect(restored.save().actions).toEqual([]);
   });
 
-  // Regression: `observe` withholds per seat, so `publicEvents` has a different
-  // length for each of them, and deltas used to be sliced out of whichever seat
-  // `GameService.act` happened to return -- the new active player's. A private
-  // look put the two projections out of step, and from then on every action
-  // that handed the decision over recorded no events while the next one
-  // recorded a delta that replayed events already charged to an earlier
-  // action. On screen that was an "Opponent action" modal narrating several
-  // turns' worth of steps the opponent had not just taken.
   it("charges every event to exactly one action, across handovers", () => {
     const lines = readFileSync(
       "fixtures/replay/enel-private-search.jsonl",
@@ -111,10 +103,6 @@ describe("BrowserGameController", () => {
     });
     const trace = controller.trace();
 
-    // The contract `TraceCheckpoint.events` documents: concatenating the
-    // deltas in order rebuilds the whole log, so no event is dropped and none
-    // is counted twice. `p1` is the human seat this trace was played from,
-    // which is the projection the deltas are measured in.
     expect([
       ...trace.initialEvents,
       ...trace.checkpoints.flatMap((checkpoint) => checkpoint.events),
@@ -133,7 +121,6 @@ describe("the time limit a match is played under", () => {
       calledOnTurn: STANDARD_TIME_LIMIT.turns,
       called: false,
     });
-    // The save carries the limit, so the match resumes and replays timed.
     const saved = controller.save();
     expect(saved.config.timeLimit).toEqual(STANDARD_TIME_LIMIT);
     expect(
@@ -142,8 +129,6 @@ describe("the time limit a match is played under", () => {
   });
 
   it("loads a save without the field untimed, as it was played", () => {
-    // `config` has no `timeLimit`: the shape of every save and trace the app
-    // wrote before it started timing its matches.
     const played = new BrowserGameController(config);
     const keep = played.activeObservation.legalActions.find(
       (action) =>
@@ -161,8 +146,6 @@ describe("the time limit a match is played under", () => {
   });
 
   it("ends a new local match on time once it runs past the limit", () => {
-    // Both seats keep their hands and end every turn: nobody takes a Life, so
-    // only the limit can finish the game.
     const controller = new BrowserGameController(newLocalMatch(config));
     for (let step = 0; step < 500; step += 1) {
       const observation = controller.activeObservation;
@@ -196,8 +179,6 @@ describe("saved match provenance", () => {
       startingPlayer: "p1",
     });
 
-    // Without this a trace is an action list with nothing to date it, and a
-    // rules change turns every trace in the wild into "illegal at r43".
     expect(controller.save().rules).toEqual(rulesStamp());
   });
 
@@ -213,8 +194,6 @@ describe("saved match provenance", () => {
           seed: "provenance",
           startingPlayer: "p1",
         },
-        // An action that cannot be legal at r0, as a trace from another rules
-        // version would eventually produce.
         actions: ["r0:attack:p1-leader:p2-leader"],
         rules: {
           rulesVersion: "st31-st32-1.0",
@@ -226,16 +205,6 @@ describe("saved match provenance", () => {
   });
 });
 
-/**
- * The browser's rules seat and the policy registry, checked against each other.
- *
- * This is the gate the bug that prompted these tests got through: the worker
- * resolved its rules agent from a hand-written switch over six deck ids, so
- * every OP-set deck the app shipped played with no deck policy, and nothing
- * failed -- a generic agent still returns legal actions, so the only symptom was
- * a seat playing badly. Deriving the seat from the manifest is the fix; this is
- * what keeps the two lists from drifting apart again.
- */
 describe("the browser's rules seat", () => {
   it("resolves every shipped deck to its own Leader", () => {
     for (const [deckId, manifest] of Object.entries(deckManifests)) {
@@ -253,14 +222,10 @@ describe("the browser's rules seat", () => {
   });
 
   it("keys a sealed deck on the Leader its policies are registered under", () => {
-    // Sealed manifests are made per seed and never appear in `deckManifests`,
-    // so the manifest lookup cannot answer for them.
     expect(rulesSeatLeader("SEALED-abc123")).toBe(SEALED_LEADER);
   });
 
   it("has no Leader for a deck it was told nothing about", () => {
-    // The generic agent is the caller's fallback; what matters here is that this
-    // says so rather than inventing a Leader.
     expect(rulesSeatLeader("NOT-A-DECK")).toBeNull();
   });
 

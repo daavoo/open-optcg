@@ -32,7 +32,6 @@ function newEvent(seed = "swiss-test"): SwissEvent {
   return createSwissEvent(seed, pool, autoBuildSealedDeckGrape(pool).cards);
 }
 
-/** Plays every open table of the current round, the lower seat winning. */
 function playRound(event: SwissEvent): void {
   for (const table of [...event.rounds.at(-1)!])
     if (table.winner === null)
@@ -50,15 +49,12 @@ describe("a sealed Swiss event", () => {
       const total = Object.values(player.deck.cards).reduce((a, b) => a + b, 0);
       expect(total).toBe(40);
     }
-    // Four players: two tables and no bye, so no one sits a round out.
     const round = event.rounds[0]!;
     expect(round).toHaveLength(2);
     expect(round.some((table) => table.b === BYE)).toBe(false);
     expect(pendingAiTables(event)).toHaveLength(1);
   });
 
-  // 1, 3 and 5 are the fields the pre-release page offers; 4 is an odd field,
-  // which the default lobby can still seat, for the bye.
   it.each([
     [1, 1],
     [3, 2],
@@ -93,7 +89,6 @@ describe("a sealed Swiss event", () => {
         .map((table) => table.a);
       expect(new Set(byes).size).toBe(byes.length);
       expect(byes).toHaveLength(bots % 2 === 1 ? 0 : rounds);
-      // Seat 0 wins every match under the lower-seat rule.
       expect(standings(event)[0]).toBe(YOU);
       expect(wins(event, YOU)).toBe(rounds);
     },
@@ -153,7 +148,6 @@ describe("the Swiss event screen", () => {
     expect(playingEventRound(state)).toBe(false);
     expect(wins(event, YOU)).toBe(1);
     expect(event.rounds).toHaveLength(2);
-    // Round two's AI tables go to the worker as soon as it is paired.
     expect(played).toEqual(["screen-test:round-2"]);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(pendingAiTables(event)).toHaveLength(0);
@@ -177,7 +171,6 @@ describe("the Swiss event screen", () => {
     for (let round = 0; round < event.roundCount; round += 1) playRound(event);
     state.event = event;
     const html = renderEvent(state);
-    // The person is seat 0, so the lower-seat-wins rule makes them 2-0.
     expect(html).toContain("You finished 1st of 4, 2&ndash;0");
     expect(html).toContain('id="swiss-new"');
   });

@@ -14,20 +14,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for OP-10 "Royal Blood", one case per ruling, named by
- * the Q&A id (`<card>#<n>`, in the order the PDF prints them).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. A ruling the engine disagrees with is an `it.fails`
- * that says what the engine does instead: it turns green -- and so red under
- * `it.fails` -- the day the engine is fixed, which is the prompt to promote it.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/qa_op10.pdf
- */
-
-/** Rulings with no engine decision and no observable consequence to assert. */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {
   "OP10-098#1":
     "Negating a deck-construction clause has no effect on a match in progress; deck legality is checked before the game, not by the engine's negation.",
@@ -38,10 +24,6 @@ export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {
 const DECK = "FIXTURE-RED";
 const OPPONENT = "FIXTURE-BLUE";
 
-/**
- * p1 to act in its Main Phase on a bare table, all ten DON!! active. p2 keeps
- * a deck to draw from, so a test that passes the turn does not end the game.
- */
 const table = (seed: string) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -50,7 +32,6 @@ const table = (seed: string) =>
     .bareTable()
     .withDeckTop("p2", copies(3, "FIX-001", "p2-deck"));
 
-/** p2 to act in its Main Phase on a bare table: p1 is the defender. */
 const theirTurn = (seed: string) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -65,7 +46,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Takes the first offer at each step of whatever effect is open. */
 function settle(game: Game): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -74,7 +54,6 @@ function settle(game: Game): void {
   }
 }
 
-/** Answers each step with the first listed option on offer, else the first. */
 function answer(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -97,7 +76,6 @@ const activations = (game: Game, instanceId: string): string[] =>
         : [],
     );
 
-/** Passes Block and Counter without defending. */
 function noDefence(game: Game): void {
   let guard = 0;
   while (
@@ -110,7 +88,6 @@ function noDefence(game: Game): void {
 }
 
 describe("OP10-003 Sugar", () => {
-  /** p2's Leader swings at p1's Sugar Leader; p1 holds `hand`. */
   const sugarDefends = (seed: string, hand: ReturnType<typeof instance>[]) =>
     theirTurn(seed)
       .withLeader("p1", "OP10-003")
@@ -130,10 +107,7 @@ describe("OP10-003 Sugar", () => {
       )
       .build();
 
-  // The ruling names OP04-016, whose hand-written [Counter] path only offers
-  // the Event with its trash cost paid. OP06-017 Meteor-Strike of Love is the
-  // same shape -- a [Counter] behind a "you may" cost -- on the declarative path
-  // that offers the decline, so it stands in for it here.
+  // OP06-017 substitutes for ruling's OP04-016 because only the declarative path offers declining the "you may" cost.
   it("OP10-003#1: a [Counter] Event whose optional cost was declined still adds the DON!!", () => {
     const game = sugarDefends("faq-op10-003-1", [
       instance("kick", "OP06-017"),
@@ -141,7 +115,6 @@ describe("OP10-003 Sugar", () => {
     ]);
     const before = fieldDonCount(game.state, "p1");
     game.play({ type: "activate-counter-event" });
-    // Decline the optional cost: no Life card goes to hand, so no +3000.
     game.play({ type: "resolve-effect", optionId: "skip" });
     settle(game);
 
@@ -181,7 +154,6 @@ describe("OP10-003 Sugar", () => {
     expect(game.state.players.p1.donDeck).toHaveLength(2);
   });
 
-  /** Baby 5 (4000) is a 6000 {Donquixote Pirates} body only with `pump`. */
   const sugarEndOfTurn = (seed: string, pump: boolean) => {
     const game = table(seed)
       .withLeader("p1", "OP10-003")
@@ -212,10 +184,6 @@ describe("OP10-003 Sugar", () => {
 });
 
 describe("OP10-008 Scotch and OP10-017 Rock", () => {
-  /**
-   * Rock lands as the fifth Character, plays Scotch over itself, and Scotch --
-   * with no Rock left on the field -- plays the second Rock.
-   */
   const swap = (seed: string) => {
     const game = table(seed)
       .withBoard("p1", [
@@ -232,7 +200,6 @@ describe("OP10-008 Scotch and OP10-017 Rock", () => {
       .build();
     game.play({ type: "play-card", cardNumber: "OP10-017" });
     game.play({ type: "resolve-effect", optionId: "scotch" });
-    // The field is full, so Rock is trashed to make room for Scotch.
     game.play({ type: "resolve-effect", optionId: "rock" });
     expect(effectOptions(game)).toContain("rock-2");
     game.play({ type: "resolve-effect", optionId: "rock-2" });
@@ -355,7 +322,6 @@ describe("OP10-022 Trafalgar Law", () => {
 });
 
 describe("OP10-026 and OP10-027 Kin'emon", () => {
-  /** `onBoard` pays with itself; the trash holds two of the other printing. */
   const kinemon = (seed: string, onBoard: string, inTrash: string) => {
     const game = table(seed)
       .withBoard("p1", [character("kinemon", onBoard)])
@@ -366,7 +332,6 @@ describe("OP10-026 and OP10-027 Kin'emon", () => {
       .withHand("p1", [instance("big", "OP12-025")])
       .build();
     game.play({ type: "activate-main", optionId: "mechanic-main:kinemon" });
-    // One Kin'emon from the trash, never two: the second is this Character.
     expect(effectOptions(game)).toEqual(["trash-1", "trash-2"]);
     game.play({ type: "resolve-effect", optionId: "trash-1" });
     answer(game, "big");
@@ -436,7 +401,6 @@ describe("OP10-030 Smoker", () => {
 });
 
 describe("OP10-032 Tashigi", () => {
-  /** p2's EB03-036 Baby 5 K.O.s up to 2 Characters with base cost 3 or less. */
   const babyFive = (seed: string, tashigiRested: boolean) =>
     theirTurn(seed)
       .withBoard("p1", [
@@ -467,8 +431,7 @@ describe("OP10-032 Tashigi", () => {
   });
 
   it("OP10-032#2: K.O.'d alongside a green Character, an active Tashigi rests to save it and is still K.O.'d", () => {
-    // Tashigi is picked first: K.O.ing the targets one at a time in that
-    // order would remove it before the other target was asked about.
+    // Tashigi must be picked first so sequential K.O. processing would remove it before the second target is checked.
     const game = babyFive("faq-op10-032-2", false);
     koBoth(game, "tashigi", "bellamy");
     expect(game.player).toBe("p1");
@@ -497,11 +460,6 @@ it("OP10-041#1: Radio Knife can rest a cost-5 Character and then K.O. that same 
 });
 
 describe("OP10-042 Usopp", () => {
-  /**
-   * p2 swings at p1's rested OP10-090 Franky, which loses the fight; its
-   * [On K.O.] plays OP10-044 Cub from the trash, whose [On Play] can bounce
-   * p2's 1-cost Character.
-   */
   const frankyFalls = (seed: string) => {
     const game = theirTurn(seed)
       .withLeader("p1", "OP10-042")
@@ -531,7 +489,6 @@ describe("OP10-042 Usopp", () => {
       "reaction:p1-leader",
     ]);
 
-    // The draw first, then the [On K.O.].
     game.play({ type: "resolve-effect", optionId: "reaction:p1-leader" });
     game.play({ type: "resolve-effect", optionId: "apply" });
     expect(ids(game.state.players.p1.hand)).toEqual(["drawn"]);
@@ -559,8 +516,6 @@ describe("OP10-042 Usopp", () => {
   });
 
   it("OP10-042#3: the Leader's draw resolves before the [On Play] of a Character an [On K.O.] played", () => {
-    // The [On K.O.] first; the draw it was ordered against is still waiting
-    // when Cub's [On Play] triggers, so it goes ahead of it.
     const game = frankyFalls("faq-op10-042-3");
     game.play({ type: "resolve-effect", optionId: "reaction:franky" });
     game.play({ type: "resolve-effect", optionId: "cub" });
@@ -571,7 +526,6 @@ describe("OP10-042 Usopp", () => {
     expect(effectOptions(game, "p1")).toContain("apply");
   });
 
-  /** p1's base-cost-3 Blue Gilly, 4 under p1's Usopp, on p2's turn. */
   const gillyTable = (seed: string) =>
     theirTurn(seed)
       .withLeader("p1", "OP10-042")
@@ -581,8 +535,6 @@ describe("OP10-042 Usopp", () => {
     effectiveCost(game.state, "p1", game.state.players.p1.board[0]!);
 
   it("OP10-042#4: −2 cost from an opponent's effect takes a raised 4 to 2", () => {
-    // The ruling's OP02-106 Tsuru is outside the pool; OP10-083 Kouzuki
-    // Momonosuke gives the same −2 cost for the turn from an activated effect.
     const game = gillyTable("faq-op10-042-4")
       .withLeader("p2", "OP10-042")
       .withBoard("p2", [character("momo", "OP10-083")])
@@ -609,8 +561,6 @@ describe("OP10-042 Usopp", () => {
   });
 
   it("OP10-042#6: the turn player's −3 cost aura applies first, so the Leader's +1 never does", () => {
-    // OP03-078 Issho is outside the pool; P-032 Sengoku (−2) and OP07-081
-    // Kalifa (−1) are the same [DON!! x1] [Your Turn] continuous effect.
     const game = gillyTable("faq-op10-042-6")
       .withBoard("p2", [
         character("sengoku", "P-032"),
@@ -625,10 +575,7 @@ describe("OP10-042 Usopp", () => {
 });
 
 it("OP10-049#1: K.O.'d alongside another Character, Sabo returns to hand to save it", () => {
-  // p2's OP08-077 Conquest of the Sea K.O.s up to 2 Characters of cost 6 or
-  // less behind an {Animal Kingdom Pirates} Leader (OP08-079 Kaido). Sabo is
-  // picked first: K.O.ing the targets one at a time in that order would
-  // remove it before the other target was asked about.
+  // Sabo must be picked first so sequential K.O. processing would remove it before the second target is checked.
   const game = theirTurn("faq-op10-049-1")
     .withBoard("p1", [
       character("sabo", "OP10-049"),
@@ -675,7 +622,6 @@ describe("OP10-057 Leo", () => {
 });
 
 describe("OP10-058 Rebecca", () => {
-  /** p2's OP12-082 Issho is the cost-8 Character Rebecca's draw asks for. */
   const rebecca = (
     seed: string,
     board: ReturnType<typeof character>[],
@@ -714,7 +660,6 @@ describe("OP10-058 Rebecca", () => {
       [instance("cub", "OP10-044"), instance("moocy", "OP10-043")],
     );
     game.play({ type: "play-card", cardNumber: "OP10-058" });
-    // Reveal both, then play Cub active; Moocy follows rested.
     game.play({ type: "resolve-effect", optionId: "cub" });
     game.play({ type: "resolve-effect", optionId: "moocy" });
     game.play({ type: "resolve-effect", optionId: "cub" });
@@ -726,7 +671,6 @@ describe("OP10-058 Rebecca", () => {
     ]);
     expect(effectOptions(game)).toEqual(["reaction:cub", "reaction:moocy"]);
 
-    // The rested one first.
     game.play({ type: "resolve-effect", optionId: "reaction:moocy" });
     expect(game.state.pendingEffect?.sourceCardNumber).toBe("OP10-043");
   });
@@ -745,11 +689,9 @@ describe("OP10-058 Rebecca", () => {
     game.play({ type: "resolve-effect", optionId: "cub" });
     game.play({ type: "resolve-effect", optionId: "moocy" });
     game.play({ type: "resolve-effect", optionId: "cub" });
-    // Five Characters: Cub goes to make room for Moocy.
     game.play({ type: "resolve-effect", optionId: "cub" });
 
     expect(ids(game.state.players.p1.trash)).toContain("cub");
-    // Only Moocy's [On Play] is left: no order to pick, and nothing of Cub's.
     expect(game.state.pendingEffect?.sourceCardNumber).toBe("OP10-043");
     expect(effectOptions(game)).toEqual(["apply", "skip"]);
   });
@@ -761,7 +703,6 @@ it("OP10-067#1: with no Event recovered, a DON!! is still set active", () => {
     .build();
 
   game.play({ type: "play-card", cardNumber: "OP10-067" });
-  // Five DON!! rested to play Senor Pink.
   expect(game.state.players.p1.restedDon).toHaveLength(5);
   answer(game, "apply", "return-don:rested");
 
@@ -794,11 +735,6 @@ it("OP10-069#1: returning the one given DON!! for the DON!! −1 leaves nothing 
 });
 
 describe("OP10-070 Trebol", () => {
-  /**
-   * p1's EB01-061 Mr.2.Bon.Kurei (1000 base power) copies p2's 5000-power
-   * Character as it attacks; p2 answers with OP10-040, whose [Counter] K.O.s
-   * a rested Character of cost 7 or less.
-   */
   const bonKureiAttacks = (seed: string, trebol: boolean) => {
     const game = table(seed)
       .withBoard("p1", [character("bon", "EB01-061")])
@@ -855,7 +791,6 @@ it("OP10-071#1: two Doflamingos each rest a DON!! to add one, the second paying 
     attackerInstanceId: "attacker",
     targetInstanceId: "p1-leader",
   });
-  // Each copy's [Once Per Turn] is its own, so both answer the one attack.
   answer(game, "apply");
 
   expect(game.state.players.p1.donDeck).toEqual([]);
@@ -863,7 +798,6 @@ it("OP10-071#1: two Doflamingos each rest a DON!! to add one, the second paying 
 });
 
 describe("OP10-087 Chopper, OP10-091 Brook and OP10-095 Zoro", () => {
-  /** p1 behind the {Dressrosa} Usopp Leader, two cards on top of its deck. */
   const dressrosa = (seed: string) =>
     table(seed)
       .withLeader("p1", "OP10-042")
@@ -943,10 +877,6 @@ it("OP10-097#1: with 9 cards in the trash, the Event itself makes the tenth and 
 });
 
 describe("OP10-098 Liberation", () => {
-  /**
-   * p2 swings at p1's Leader with `attacker`; the Life card it takes is
-   * Liberation, whose [Trigger] negates up to 1 Leader and 1 Character.
-   */
   const liberationTrigger = (
     seed: string,
     board: ReturnType<typeof character>[],
@@ -976,12 +906,10 @@ describe("OP10-098 Liberation", () => {
   };
 
   it("OP10-098#3: a negated Character K.O.'d that turn does not get its [On K.O.]", () => {
-    // OP10-005 Sanji draws on [On K.O.]; p1 K.O.s it with OP10-040's [Counter].
     const game = liberationTrigger("faq-op10-098-3", [
       character("sanji", "OP10-005"),
     ]);
     triggerOn(game, "sanji", "sanji");
-    // Negated, so its [Your Turn] +3000 is gone too.
     expect(currentPower(game.state, "p2", "sanji")).toBe(3000);
 
     game.play({
@@ -1000,7 +928,6 @@ describe("OP10-098 Liberation", () => {
   });
 
   it("OP10-098#4: negating a Character leaves the +2000 another card gave it", () => {
-    // p2's own OP05-020 gives its 4000 Character +2000 for the turn first.
     const game = liberationTrigger(
       "faq-op10-098-4",
       [character("captain", "FIX-002")],
@@ -1015,10 +942,6 @@ describe("OP10-098 Liberation", () => {
     expect(currentPower(game.state, "p2", "captain")).toBe(6000);
   });
 
-  /**
-   * p1 plays OP07-080 Kaku for −3 cost on `shrunk`, then holds Liberation with
-   * one Character against p2's three.
-   */
   const shrunk = (seed: string, target: string) => {
     const game = table(seed)
       .withHand("p1", [
@@ -1039,7 +962,6 @@ describe("OP10-098 Liberation", () => {
   };
 
   it("OP10-098#5: a base-cost-7 Character lowered to 4 is not in reach of the base-cost-6 K.O.", () => {
-    // OP10-050 Hajrudin, base cost 7.
     const game = shrunk("faq-op10-098-5", "OP10-050");
     expect(
       effectiveCost(game.state, "p2", game.state.players.p2.board[0]!),
@@ -1050,8 +972,6 @@ describe("OP10-098 Liberation", () => {
   });
 
   it("OP10-098#6: a base-cost-5 Character lowered to 2 is not in reach of the base-cost-4 K.O.", () => {
-    // OP10-031 Sengoku, base cost 5: inside the first K.O.'s reach, outside
-    // the second's.
     const game = shrunk("faq-op10-098-6", "OP10-031");
     expect(effectOptions(game)).toContain("shrunk");
     game.play({ type: "resolve-effect", optionId: "captain" });
@@ -1079,7 +999,6 @@ it("OP10-099#1: an already active {Supernovas} Character still gains [Blocker]",
 });
 
 describe("Life-count [Trigger]s exclude the card itself", () => {
-  /** p2 swings at p1's Leader and turns over `trigger` from three Life cards. */
   const lifeTrigger = (
     seed: string,
     leader: string,
@@ -1106,7 +1025,6 @@ describe("Life-count [Trigger]s exclude the card itself", () => {
   };
 
   it("OP10-100#1: Inazuma plays at 2 + 3 Life left, with itself out of the count", () => {
-    // OP07-001 Monkey.D.Dragon is a {Revolutionary Army} Leader.
     const game = lifeTrigger("faq-op10-100-1", "OP07-001", "OP10-100", 3);
     game.play({ type: "resolve-trigger", optionId: "activate" });
     settle(game);
@@ -1172,7 +1090,6 @@ describe("OP10-116 Damned Punk", () => {
 
 describe("OP10-118 Monkey.D.Luffy", () => {
   it("OP10-118#1: the first K.O. by an opponent's effect is prevented with no choice to allow it", () => {
-    // p2's OP08-077 Conquest of the Sea, behind the OP08-079 Kaido Leader.
     const game = theirTurn("faq-op10-118-1")
       .withBoard("p1", [character("luffy", "OP10-118")])
       .withLeader("p2", "OP08-079")

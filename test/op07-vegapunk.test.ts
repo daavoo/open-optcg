@@ -2,14 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The (Yellow) Vegapunk Store Battle list, played through its own fifty.
- *
- * Every other clause in the list was covered by its set's tests already. What
- * this file adds is OP10-112 Kid, the one card the list takes from outside the
- * {Egghead} core, and the line the deck is built around: the Leader banks an
- * {Egghead} body face-up on Life, and the hit that turns it over plays it.
- */
 const DECK = "(Yellow) Vegapunk - 1st Place Store Battle 2026-06-19";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -23,14 +15,12 @@ const table = (seed: string) =>
 
 type Game = ReturnType<ReturnType<typeof table>["build"]>;
 
-/** The `resolve-effect` option ids open right now. */
 const offered = (game: Game) =>
   game
     .legalActions()
     .filter((action) => action.type === "resolve-effect")
     .map((action) => (action as { optionId?: string }).optionId);
 
-/** Answer every open prompt with the first of `preferred` offered, else the first offer. */
 function answer(game: Game, ...preferred: string[]): void {
   while (game.state.pendingEffect) {
     const options = offered(game);
@@ -39,7 +29,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
@@ -136,7 +125,6 @@ describe("OP07-097 Vegapunk: Life is a second hand", () => {
   it("banks Shaka face-up on Life, and the hit that turns it over plays it", () => {
     const game = table("op07-097-bank")
       .withHand("p1", [instance("shaka", "OP07-101")])
-      // p2 draws to start its turn, and bareTable() left its deck empty.
       .withDeckTop("p2", [instance("their-draw", "ST32-004")])
       .build();
 
@@ -148,7 +136,6 @@ describe("OP07-097 Vegapunk: Life is a second hand", () => {
     expect(game.state.players.p1.life[0]?.instanceId).toBe("shaka");
     expect(game.state.players.p1.life[0]?.faceUp).toBe(true);
     expect(game.state.players.p1.restedDon).toHaveLength(1);
-    // The Leader rests DON!!, not itself: it cannot attack anyway.
     expect(
       game
         .legalActions()

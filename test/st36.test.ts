@@ -141,8 +141,6 @@ describe("ST36 rules", () => {
 
   covers("OP10-112", "[End of Your Turn]");
   it("goes on to a Character's end-of-turn clause after the Leader's offer", () => {
-    // OP10-112 Eustass"Captain"Kid draws and trashes once the opponent is at
-    // 2 Life or less, whether or not his Leader's offer was taken.
     let state = scenario();
     state.players.p1.board = [
       character("cavendish", "ST36-001", true),
@@ -335,7 +333,6 @@ describe("ST36 rules", () => {
           candidate.optionId === "mechanic-main:kid",
       ),
     );
-    // Which Life card the cost turns is the decision: "top or bottom".
     state = submit(
       state,
       action(
@@ -359,9 +356,6 @@ describe("ST36 rules", () => {
           candidate.targetInstanceId === "attack-target",
       ),
     );
-    // The redirect is an `[On Your Opponent's Attack]` offer now, not a `block`
-    // action with a `:redirect:` id: it is not a block, and the ladder that
-    // offers a defender's reactions is where it belongs.
     state = submit(
       state,
       action(
@@ -390,10 +384,6 @@ describe("ST36 rules", () => {
     );
     expect(state.activeAttack?.targetInstanceId).toBe("p1-leader");
     expect(state.players.p1.life[0]?.faceUp).toBe(false);
-    // One clause, one `[Once Per Turn]`, one window. The Blocker window that
-    // follows offers blocks and nothing else, so the same Kid cannot turn a
-    // second Life card face-down to move the attack again -- and cannot move it
-    // back onto the card it was already hitting.
     expect(state.phase).toBe("block");
     expect(
       getLegalActions(state, "p1").every(
@@ -503,14 +493,7 @@ describe("ST36 rules", () => {
   });
 
   it("K.O.s the opponent's Character when Zoro's Trigger fires off effect damage", () => {
-    // A Trigger raised by an *effect* rather than by battle damage carries a
-    // `resume` seat -- EB03-055 Nico Robin deals 1 damage from an [On K.O.]
-    // mid-Main-phase -- and that seat is the controller's own. OP12-113 reads
-    // "your opponent's Characters" from its controller, but the resolution
-    // used to read it from the resume seat, look for the chosen Character on
-    // the controller's own board, and throw MISSING_EFFECT_TARGET on a target
-    // the offer had just listed. Found by a whole-field rules-agent sweep: ST36
-    // Kid vs the Nami feature deck, seed `...-2`, which crashed the whole run.
+    // Regression: effect-damage triggers set resume to controller; target resolution must read opponent from controller.
     let state = scenario();
     state.phase = "trigger";
     state.activePlayer = "p1";
@@ -546,8 +529,6 @@ describe("ST36 rules", () => {
     const triggered = (cardNumber: string): GameState => {
       const state = scenario();
       state.phase = "trigger";
-      // p1 acts -- it is defending -- inside p2's turn, which the
-      // fabricated attack below is the rest of. The two are separate facts.
       state.activePlayer = "p1";
       state.turnPlayerId = "p2";
       state.pendingTrigger = {

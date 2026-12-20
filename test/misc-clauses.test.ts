@@ -10,24 +10,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Clause tests for cards that are registered and shipped in decks but that no
- * other file drives: one per printed clause, each taken to the decision through
- * public actions. Printed text is `pnpm card:text <card>`.
- *
- * Every position seats the two Red/Green starters and states the card under
- * test with a `with*` setter; where a clause is gated on a Leader, that Leader
- * is stated too, and the same play is shown behind one that fails the gate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" }).bareTable();
 
-/** p2 acting in its own Main Phase, for removal aimed at p1's board. */
 const opponentTurn = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
@@ -37,7 +25,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Decline the rest of an open effect wherever declining is offered. */
 function settleDeclining(game: Game) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -50,7 +37,6 @@ function settleDeclining(game: Game) {
   }
 }
 
-/** Answer the "which DON!! goes back" prompt a `DON!! -N` cost opens. */
 const payDonMinus = (game: Game) => {
   let guard = 0;
   while (
@@ -62,14 +48,12 @@ const payDonMinus = (game: Game) => {
   }
 };
 
-/** Take the apply branch of an `optional` prompt, if one is open. */
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 };
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const declineDefence = (game: Game) => {
   let guard = 0;
   while (game.state.phase === "block" || game.state.phase === "counter") {
@@ -88,7 +72,6 @@ const declineDefence = (game: Game) => {
   }
 };
 
-/** A p2 attack on p1's Leader, already in p1's Counter step. */
 const counterStep = {
   attackerPlayerId: "p2",
   defenderPlayerId: "p1",
@@ -98,10 +81,6 @@ const counterStep = {
   counterPower: 0,
 } as const;
 
-/**
- * p2 swings at p1's Leader and p1's only Life card is `cardNumber`; returns
- * with the Trigger window open.
- */
 const triggerFrom = (
   seed: string,
   cardNumber: string,
@@ -156,7 +135,6 @@ const triggerFrom = (
   return game;
 };
 
-/** p2's T-Bone K.O.s up to 1 of p1's Characters with a cost of 2 or less. */
 const opponentKoes = (game: Game, targetInstanceId: string) => {
   game.play({ type: "play-card", cardNumber: "EB01-049" });
   game.play({ type: "resolve-effect", optionId: targetInstanceId });
@@ -204,7 +182,6 @@ describe("EB01-057 Shirahoshi", () => {
       .build();
 
     opponentKoes(game, "shirahoshi");
-    // "Up to 1": the choice is the dead card's controller's.
     expect(game.state.activePlayer).toBe("p1");
     expect(effectOptions(game.state)).toEqual(["deck-a", "done"]);
     game.play({ type: "resolve-effect", optionId: "deck-a" });
@@ -242,8 +219,6 @@ describe("EB01-057 Shirahoshi", () => {
   });
 
   it("adds nothing when its controller's own effect K.O.s it", () => {
-    // OP05-087 Hakuba's [When Attacking] pays by K.O.ing one of its
-    // controller's own Characters.
     const game = table("eb01-057-own-effect")
       .withBoard("p1", [
         character("hakuba", "OP05-087"),
@@ -372,8 +347,6 @@ describe("OP17-012 Blenheim", () => {
 
     opponentKoes(game, "blenheim");
 
-    // Doma's {Whitebeard Pirates Allies} includes the name; Fossa is cost 2
-    // and Tonjit has the cost but not the type.
     const options = effectOptions(game.state);
     expect(options).toContain("doma");
     expect(options).not.toContain("fossa");
@@ -434,7 +407,6 @@ describe("OP17-108 Charlotte Brulee Trigger", () => {
     });
 
     game.play({ type: "resolve-trigger", optionId: "activate" });
-    // Smoothie is cost 7, past the ceiling.
     expect(effectOptions(game.state)).toContain("san-gorou");
     expect(effectOptions(game.state)).not.toContain("smoothie");
     game.play({ type: "resolve-effect", optionId: "san-gorou" });
@@ -467,7 +439,6 @@ describe("OP17-116 Fulgora", () => {
     expect(
       game.state.players.p2.trash.map((card) => card.instanceId),
     ).toContain("coliseum");
-    // One for the Event, two for the printed cost.
     expect(game.state.players.p1.restedDon).toHaveLength(3);
   });
 });
@@ -504,8 +475,6 @@ describe("OP17-116 Fulgora Counter", () => {
       ["brook", "ST31-003"],
     ]);
 
-    // Still playable -- an Event may be activated for an effect that does
-    // nothing -- but the condition reads the board as it resolves.
     game.play({ type: "activate-counter-event", eventInstanceId: "fulgora" });
     settleDeclining(game);
 

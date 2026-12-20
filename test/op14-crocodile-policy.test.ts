@@ -4,18 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * (Black) Crocodile's rules: whether the Leader's [Activate: Main] is worth
- * taking, which of your own bodies it K.O.s, which Characters the Counter step
- * defends, and the opening hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const CROCODILE = "(Black) Crocodile - Official Feature Deck";
-/** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
+// Katakuri has no matchup module that would intercept ahead of Crocodile's own rules.
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP14-079";
 
@@ -35,8 +25,6 @@ const table = (seed: string) =>
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable()
-    // No DON!! to spend and a rested Leader, so the activation is the only
-    // thing on offer besides ending the turn.
     .withDonDeck("p1", 10)
     .withRestedLeader("p1");
 
@@ -46,7 +34,6 @@ const leaderActivation = (action: LegalAction) =>
 const optionIdOf = (action: LegalAction) =>
   action.type === "resolve-effect" ? action.optionId : action.type;
 
-/** Activate the Leader and accept its "you may", leaving the K.O. choice. */
 function atFodderChoice(game: Game): Game {
   game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
   return game;
@@ -125,8 +112,6 @@ describe("which body the Leader K.O.s", () => {
     );
     expect(optionIdOf(await chosen(withMr1))).toBe("bentham");
 
-    // With nothing in hand or trash for it to play, Mr.2 is a 5000 body and
-    // Goldenweek's draw is the better K.O.
     const empty = atFodderChoice(
       table("crocodile-fodder-mr2-empty")
         .withBoard("p1", [
@@ -141,10 +126,6 @@ describe("which body the Leader K.O.s", () => {
 });
 
 describe("the Counter step", () => {
-  /**
-   * p2's Character swinging at Mr.5 (6000), with one Goldenweek -- a 2000
-   * Counter -- in p1's hand and Life to spare.
-   */
   const atMr5 = (seed: string, attackPower: number) =>
     scenario()
       .decks(CROCODILE, OPPONENT)

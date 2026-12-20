@@ -4,15 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * (Black) Yamato's rules: when OP16-098 swaps, what its own [On Play]
- * trashes, and holding an 8-cost Yamato in hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const YAMATO = "(Black) Yamato - Official Feature Deck";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
@@ -34,13 +25,8 @@ const table = (seed: string) =>
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable()
-    // Named Life with no [Trigger], so the Leader's attack is not lethal.
     .withLife("p2", copies(3, "OP16-088", "life"));
 
-/**
- * Spend the Leader's attack, which the ladder declares ahead of any
- * activation, so the decision left is the one under test.
- */
 function attackWithLeader(game: Game): void {
   game.play({
     type: "attack",
@@ -49,7 +35,6 @@ function attackWithLeader(game: Game): void {
   });
   while (game.state.activePlayer !== "p1" || game.state.phase !== "main") {
     const actions = game.legalActions();
-    // Katakuri's Leader offers its defender a DON!! return mid-battle.
     game.submit(
       actions.find((action) => action.type === "pass") ??
         actions.find((action) => action.summary.startsWith("Skip")) ??

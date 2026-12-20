@@ -1,9 +1,3 @@
-/**
- * A finished matchup run's sample games, downloaded and loaded back.
- *
- * The download is only worth having if the files in it are traces the lobby
- * reads, so this takes one out of the zip and watches it in the replay view.
- */
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -24,7 +18,6 @@ test("a finished run downloads its sample games as traces the lobby loads", asyn
   await page.getByRole("button", { name: "AI vs AI", exact: true }).click();
   await page.getByRole("button", { name: "Simulate 100 games" }).click();
 
-  // Nothing to download until a run has finished.
   await expect(page.locator("#sim-sample")).toHaveCount(0);
   await expect(page.locator(".matchup-verdict")).toBeVisible({
     timeout: 90_000,
@@ -49,7 +42,6 @@ test("a finished run downloads its sample games as traces the lobby loads", asyn
   expect(manifest.games.length + manifest.missing.length).toBe(4);
   const first = manifest.games[0]!.file;
 
-  // Back in the lobby, the file loads like any exported trace.
   await page.locator("#analytics-back").click();
   await expect(page.locator("#setup-form")).toBeVisible();
   await page.locator("#trace-input").setInputFiles({

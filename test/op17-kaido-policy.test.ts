@@ -12,19 +12,6 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 import { resolveDeck } from "@one-piece-sim/decks";
 import { fabricatedAttack, setTurnPlayer } from "./support/index.js";
 
-/**
- * OP-17 Purple Kaido's deck policy.
- *
- * Each test pins one judgement the deck had no policy for: every decision fell
- * through to `chooseGenericRules`, whose Main ladder plays the highest-cost
- * affordable card and only looks at `activate-main` once nothing is affordable
- * -- which is the one ordering a ramp deck cannot survive.
- *
- * The opponent is ST34 so no matchup module can intercept, and because a
- * Character's card number on the opposing board is independent of that deck's
- * list: the engine resolves printed text globally.
- */
-
 const KAIDO_LEADER = "OP17-058";
 const KAIDO_DECK = "(Purple) Kaido - Official Feature Deck";
 
@@ -59,7 +46,6 @@ function submit(state: GameState, action: LegalAction): GameState {
   return applyAction(state, { ...action, revision: state.revision }).state;
 }
 
-/** Turn 6, Kaido to act, both boards cleared and ready to be posed. */
 function kaidoState(): GameState {
   let state = createGame({
     gameId: "op17-kaido-policy",
@@ -108,10 +94,6 @@ const kaidoAgent = () => new RegistryRulesAgent(KAIDO_LEADER);
 
 describe("OP17 Kaido deck policy", () => {
   it("takes King's free DON!! before spending DON!! on a body", async () => {
-    // The generic ladder plays the dearest affordable card and reaches
-    // `activate-main` only when nothing is affordable, so in a traced game the
-    // ramp fired zero times over eleven turns. King's activation costs nothing
-    // and is once per turn: it can only be lost, never spent early.
     const state = kaidoState();
     state.players.p2.board = [character("king", "EB04-031")];
     state.players.p2.hand = [card("body", "OP17-074")];
@@ -128,9 +110,6 @@ describe("OP17 Kaido deck policy", () => {
   });
 
   it("does not convert Queen's DON!! while that costs the turn's play", async () => {
-    // Queen's [Activate: Main] rests 2 active DON!! for 1 rested one: a gain
-    // next turn, paid for out of this turn's spending power. With exactly the
-    // DON!! for the body in hand, taking it is the body given up.
     const state = kaidoState();
     state.players.p2.board = [character("queen", "EB04-032")];
     state.players.p2.hand = [card("body", "OP17-074")];
@@ -147,8 +126,6 @@ describe("OP17 Kaido deck policy", () => {
   });
 
   it("converts Queen's DON!! once the turn has nothing left to spend it on", async () => {
-    // Same board, one DON!! short of the body. The DON!! is spare, so the
-    // conversion is free value rather than a play given up.
     const state = kaidoState();
     state.players.p2.board = [character("queen", "EB04-032")];
     state.players.p2.hand = [card("body", "OP17-074")];
@@ -165,10 +142,6 @@ describe("OP17 Kaido deck policy", () => {
   });
 
   it("keeps an opening hand of 3-cost ramp bodies", async () => {
-    // `chooseGenericRules` keeps a hand only for a card costing 2 or less,
-    // which in this list is Queen, X.Drake and nothing else -- so it throws
-    // away a hand that ramps on curve. What this deck needs from an opening
-    // hand is a way to reach King, not a cheap card.
     let state = createGame({
       gameId: "op17-kaido-mulligan",
       p1: resolveDeck("(Purple) Charlotte Katakuri - Starter Deck 34"),
@@ -200,17 +173,10 @@ describe("OP17 Kaido deck policy", () => {
     });
   });
 
-  /**
-   * The Leader's `DON!! −1` offer, which reaches the seat on every attack
-   * either player declares -- so the judgement it needs is "does the 2000
-   * decide this battle", not "is this effect beneficial".
-   */
   function attackedByCracker(attackerInstanceId: string): GameState {
     const state = kaidoState();
     setTurnPlayer(state, "p1");
-    state.players.p1.board = [character("cracker", "ST34-002")]; // 5000
-    // Every DON!! rested, which is where a ramp deck's DON!! sits between
-    // turns and the position the ability used to be withheld in.
+    state.players.p1.board = [character("cracker", "ST34-002")];
     state.players.p2.restedDon = don("p2-don", 6);
     return submit(
       state,
@@ -225,7 +191,6 @@ describe("OP17 Kaido deck policy", () => {
   }
 
   it("pays the Leader's DON!! when 2000 takes the attack out of range", async () => {
-    // Cracker's 5000 beats the 5000 Leader on the tie; at 3000 it does not.
     const state = attackedByCracker("cracker");
     const agent = kaidoAgent();
 
@@ -235,12 +200,9 @@ describe("OP17 Kaido deck policy", () => {
   });
 
   it("pays the Leader's DON!! when 2000 makes the Counter cheaper", async () => {
-    // Jango's 8000 into the 5000 Leader is 3001 short: two 2000 Counter cards.
-    // At 6000 it still lands, but 1001 short is one card -- the DON!! buys a
-    // card back out of the hand that has to pay for the defence.
     const state = kaidoState();
     setTurnPlayer(state, "p1");
-    state.players.p1.board = [character("jango", "OP12-045")]; // 8000
+    state.players.p1.board = [character("jango", "OP12-045")];
     state.players.p2.restedDon = don("p2-don", 6);
     const attacked = submit(
       state,
@@ -260,9 +222,6 @@ describe("OP17 Kaido deck policy", () => {
   });
 
   it("keeps the DON!! when the attacker is a Leader the debuff cannot touch", async () => {
-    // -2000 only ever lands on an opposing *Character*, so a Leader-led attack
-    // is unaffected by it -- and paying anyway is a DON!! off a ramp deck's
-    // field, every turn, for nothing.
     const state = attackedByCracker("p1-leader");
     const agent = kaidoAgent();
 
@@ -273,10 +232,6 @@ describe("OP17 Kaido deck policy", () => {
   });
 
   it("keeps the DON!! while the ramp still needs it, even to win the battle", async () => {
-    // The same battle the test above pays for, with a shallower field: three
-    // DON!! is a turn still buying its way to King and the cost-9 band, and the
-    // 2000 buys one Life. `DON!! −N` returns to the DON!! deck, so the reading
-    // is what next turn stands at -- 2 + 2 = 4, short of the six the rule asks.
     const state = attackedByCracker("cracker");
     state.players.p2.restedDon = don("p2-don", 3);
     const agent = kaidoAgent();
@@ -287,9 +242,6 @@ describe("OP17 Kaido deck policy", () => {
   });
 
   it("pays from a shallow field while OP17-062 refunds the DON!!", async () => {
-    // OP17-062 answers a DON!! going back to the deck with an active one from
-    // it plus a rested one stood up, so the cost is not a cost and the floor
-    // has nothing to protect.
     const state = attackedByCracker("cracker");
     state.players.p2.restedDon = don("p2-don", 3);
     state.players.p2.board = [character("refund", "OP17-062")];
@@ -301,16 +253,11 @@ describe("OP17 Kaido deck policy", () => {
   });
 
   it("spends a Counter card to save a cost-10 Kaido", async () => {
-    // OP17-062 has no way to save itself, costs 10, and is the deck's late
-    // game. The generic Counter policy's protected set is empty, so without
-    // this the deck watches it die with Counters in hand.
     const state = kaidoState();
     setTurnPlayer(state, "p1");
     state.players.p2.board = [character("fatty", "OP17-062")];
-    state.players.p2.hand = [card("counter", "OP17-073")]; // 2000 Counter
-    // Life above the attacks still coming this turn: the generic Counter
-    // policy's `economicalCharacterDefense` will not trade a card for a body
-    // while the Leader itself is the thing about to die.
+    state.players.p2.hand = [card("counter", "OP17-073")];
+    // p2 needs more Life than remaining attacks this turn or economicalCharacterDefense withholds Counter for the Leader.
     state.players.p2.life = [
       card("life-1", "OP17-076"),
       card("life-2", "OP17-076"),
@@ -337,23 +284,10 @@ describe("OP17 Kaido deck policy", () => {
     });
   });
 
-  /**
-   * The Counter horizon: which board a Leader hit is judged against.
-   *
-   * `op17-kaido-counter-horizon` re-asks the field's own question with this
-   * deck's answer to "what is a Life card worth". Both tests pose the same
-   * board and differ only in the Life total, because the Life total is the
-   * whole rule.
-   */
   it("counters a nonlethal Leader hit that the refreshed board would finish", async () => {
-    // Nothing the opponent holds can swing again this turn -- their Leader has
-    // attacked and the attacker in front rests on resolving -- so the field
-    // default reads no further pressure and banks the Life. Next Refresh that
-    // same board is a Leader hit plus a 6000 body, which is the rest of three
-    // Life. One 2000 Counter stops the hit in front of it now.
     const state = kaidoState();
     setTurnPlayer(state, "p1");
-    state.players.p2.hand = [card("counter", "OP17-075")]; // 2000 Counter
+    state.players.p2.hand = [card("counter", "OP17-075")];
     state.players.p2.life = [
       card("life-1", "OP17-076"),
       card("life-2", "OP17-076"),
@@ -382,9 +316,6 @@ describe("OP17 Kaido deck policy", () => {
   });
 
   it("banks the same hit while the Life above it is still worth selling", async () => {
-    // Identical board, five Life. The rule is a horizon and not a licence to
-    // spend: above it the deck still trades Life for the card the hit hands
-    // back, which is how it reaches the turn its cost-10 bodies cast.
     const state = kaidoState();
     setTurnPlayer(state, "p1");
     state.players.p2.hand = [card("counter", "OP17-075")];
@@ -415,8 +346,6 @@ describe("OP17 Kaido deck policy", () => {
   });
 
   it("does not spend a Counter card on a King that can save itself", async () => {
-    // "[printed text omitted -- pnpm card:text <card>]" answers battle destruction too, so a
-    // card out of hand buys what a DON!! already buys.
     const state = kaidoState();
     setTurnPlayer(state, "p1");
     state.players.p2.board = [character("king", "EB04-031")];
@@ -440,15 +369,7 @@ describe("OP17 Kaido deck policy", () => {
 
     expect(action.type).not.toBe("counter");
   });
-  /**
-   * The DON!! and card economy Bandai's list spends where the guide list did
-   * not: `op17-kaido-economy`. Every clause below is offered as an
-   * apply/skip pair, which `chooseGenericRules` answers by taking `apply` --
-   * "resolve a legal beneficial effect" -- because it cannot know what the
-   * cost is worth to *this* deck.
-   */
   describe("the DON!! and card economy", () => {
-    /** X.Drake mid-resolution: the `DON!! −2` offer, with `fieldDon` on the field. */
     function drakeOffer(fieldDon: number, opponentHand: number): GameState {
       const state = kaidoState();
       state.players.p2.hand = [card("drake", "OP17-075")];
@@ -468,10 +389,6 @@ describe("OP17 Kaido deck policy", () => {
     }
 
     it("declines X.Drake's DON!! −2 while the DON!! is still the plan", async () => {
-      // Two DON!! *off the field* -- `DON!! −N` returns them to the DON!! deck
-      // rather than resting them -- for one card the opponent picks out of a
-      // hand they refill. A probe over 240 games found the generic ladder
-      // taking this in 69% of them, roughly one and a half times each.
       const state = drakeOffer(4, 5);
       const action = await kaidoAgent().chooseAction(observe(state, "p2"));
 
@@ -482,8 +399,6 @@ describe("OP17 Kaido deck policy", () => {
     });
 
     it("takes it at the DON!! cap, where the ramp has nowhere left to go", async () => {
-      // The DON!! deck is ten and the field cannot hold more, so returning two
-      // makes room the deck refills for free -- King alone adds two a turn.
       const state = drakeOffer(10, 5);
       const action = await kaidoAgent().chooseAction(observe(state, "p2"));
 
@@ -494,9 +409,6 @@ describe("OP17 Kaido deck policy", () => {
     });
 
     it("takes it against a one-card hand, where it is the whole hand", async () => {
-      // "[printed text omitted -- pnpm card:text <card>]" is their worst card out of
-      // five and their only card out of one. Only the second is worth a turn
-      // of ramp.
       const state = drakeOffer(4, 1);
       const action = await kaidoAgent().chooseAction(observe(state, "p2"));
 
@@ -506,7 +418,6 @@ describe("OP17 Kaido deck policy", () => {
       });
     });
 
-    /** Sasaki attacking, with `hand` spare cards behind him. */
     function sasakiOffer(fieldDon: number, spare: number): GameState {
       const state = kaidoState();
       state.players.p2.board = [character("sasaki", "OP17-068")];
@@ -538,8 +449,6 @@ describe("OP17 Kaido deck policy", () => {
     });
 
     it("declines Sasaki's two cards at the DON!! cap", async () => {
-      // At ten DON!! the two rested ones arrive with nothing to buy, so the
-      // trade is two cards -- this deck's whole Counter density -- for nothing.
       const state = sasakiOffer(10, 4);
       const action = await kaidoAgent().chooseAction(observe(state, "p2"));
 
@@ -560,11 +469,6 @@ describe("OP17 Kaido deck policy", () => {
     });
 
     it("pays with the flex 9-drop rather than the four-of finisher", async () => {
-      // Both cards are equally uncastable at three DON!!, so the band that
-      // `hand-costs-paid-with-bricks` sorts on cannot separate them and its own
-      // cost tiebreak picks the dearest -- the cost-10 Kaido the whole deck is
-      // ramping towards. OP17-069 Jack is the 9-drop the published lists run
-      // three of and cut first, and it is what a pilot pays with.
       const state = kaidoState();
       state.players.p2.hand = [
         card("hawkins", "OP17-073"),
@@ -598,10 +502,6 @@ describe("OP17 Kaido deck policy", () => {
     });
 
     it("pays a hand cost with the brick rather than the Counter", async () => {
-      // Basil Hawkins trashes 1 card from hand for an active DON!!, and the
-      // generic ladder pays with whichever card the engine offered first. Here
-      // that is the 2000-Counter Event; the right answer is the cost-10 Kaido
-      // this turn cannot cast.
       const state = kaidoState();
       state.players.p2.hand = [
         card("hawkins", "OP17-073"),
@@ -618,8 +518,6 @@ describe("OP17 Kaido deck policy", () => {
             action.type === "play-card" && action.cardInstanceId === "hawkins",
         ),
       );
-      // Hawkins' clause is optional, so the offer arrives first and the cost
-      // choice second.
       const taken = submit(
         played,
         requireAction(

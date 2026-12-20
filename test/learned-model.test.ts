@@ -1,14 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * The page's fetch of the learned model (`learned-model.ts`) and the workers'
- * side of it (`learned-model-source.ts`). The build's constants are free
- * identifiers in the modules, so they are set on the global object here before
- * each fresh import.
- */
 type Globals = Record<string, unknown>;
 
-/** A Cache Storage stand-in: one cache, keyed by URL. */
 function fakeCaches() {
   const entries = new Map<string, string>();
   const cache = {

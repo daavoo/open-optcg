@@ -11,17 +11,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { instance, scenario } from "./support/index.js";
 
-/**
- * The ChinoizeCup #105 Blue/Yellow Boa Hancock list.
- *
- * Every card it plays is driven in the OP-14 and per-set card tests already;
- * what this file holds is that the list is the one the shelf, the picker and
- * the policy expect: a Standard-legal fifty under OP14-041, on the
- * Tournaments shelf, recommended over Bandai's feature deck, and kept on an
- * opening hand whose only early play is ST17-004, a card the feature deck
- * does not run.
- */
-
 const LIST = "(Blue/Yellow) Boa Hancock - 25th Place ChinoizeCup #105";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";

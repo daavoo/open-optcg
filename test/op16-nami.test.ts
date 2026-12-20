@@ -107,9 +107,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
 
   covers("OP14-111", "[Trigger]");
   it("plays a Thriller Bark Character from trash rested with Perona's Trigger", () => {
-    // Perona prints Kumacy's Trigger. Its [On Play]/[On K.O.] were implemented,
-    // which was enough for the coverage check to call the card covered while the
-    // Trigger silently put it in hand instead.
     let state = scenario();
     state.phase = "trigger";
     state.pendingTrigger = {
@@ -299,8 +296,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
   });
 
   it("replaces a Character rather than dropping a trash play at a full field", () => {
-    // The interpreter used to `break` at five Characters, so a recursion target
-    // chosen at a full field was consumed for nothing.
     let state = scenario();
     state.phase = "trigger";
     state.pendingTrigger = {
@@ -430,7 +425,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       (action) =>
         action.type === "resolve-effect" && action.optionId === "replacement",
     );
-    // The Life card Hiyori sent to hand: the Leader's draw is applied.
     state = submit(
       state,
       (action) =>
@@ -446,14 +440,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     expect(state.oncePerTurn).toContain("5:p1:OP11-041:reaction");
   });
 
-  /**
-   * The Leader's unpaid +2000 is invisible in `targetPower`, so `counterShortfall`
-   * calls an attack a hit that the ability alone turns away -- and because the
-   * boost lasts the turn rather than the battle, every later attack meets it too.
-   * An LLM run declared six attacks into the 5000-7000 band against this Leader
-   * and connected with none of them, each one reported as a hit. The attack
-   * action now states the number the attack actually has to beat.
-   */
   covers("OP11-041", "[On Your Opponent's Attack]");
   it("forecasts the Leader's unpaid +2000 as effectiveTargetPower", () => {
     const state = scenario();
@@ -476,9 +462,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
         action.type === "attack" && action.attackerInstanceId === "p2-leader",
     );
 
-    // 8000 clears the Leader's current 5000 and its boosted 7000, so the boost
-    // only raises the price: 3001 of Counter on the board as it stands, 1001
-    // once the discard is paid.
     expect(byZoro).toMatchObject({
       type: "attack",
       targetPower: 5000,
@@ -490,8 +473,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       "the real requirement is 1001 Counter power",
     );
 
-    // 5000 is the trap: reported as a hit needing 1 Counter, it cannot connect
-    // at all once the defender spends one card on the ability.
     expect(byLeader).toMatchObject({
       effectiveTargetPower: 7000,
       counterShortfall: 1,
@@ -508,7 +489,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     state.players.p1.leaderAttachedDon = ["don-1"];
     state.players.p2.board = [character("attacker", "ST31-002")];
 
-    // No card in hand to discard, so the ability cannot be paid for at all.
     state.players.p1.hand = [];
     const noHand = getLegalActions(state, "p2").find(
       (action) =>
@@ -516,7 +496,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     );
     expect(noHand).toMatchObject({ effectiveTargetPower: 5000 });
 
-    // Already used this turn.
     state.players.p1.hand = [{ instanceId: "discard", cardNumber: "OP14-102" }];
     state.oncePerTurn.push("6:p1:OP11-041-def");
     const alreadySpent = getLegalActions(state, "p2").find(
@@ -555,7 +534,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       (action) =>
         action.type === "resolve-effect" && action.optionId === "target",
     );
-    // The Life card Zeus paid with: the Leader's draw is applied.
     state = submit(
       state,
       (action) =>
@@ -636,7 +614,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       (action) =>
         action.type === "resolve-effect" && action.optionId === "apply",
     );
-    // The Leader's draw for the Life card Nami took is a second question.
     state = submit(
       state,
       (action) =>
@@ -649,16 +626,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     expect(state.oncePerTurn).toContain("5:p1:OP11-041:reaction");
   });
 
-  /**
-   * The Leader's own `[Your Turn] [Once Per Turn]` draw off battle damage.
-   *
-   * This is the reading that matters most -- taking the opponent's Life with an
-   * attack is how the deck removes Life cards nearly every turn -- and it used
-   * to be the one reading that never fired: the reaction is dispatched from
-   * inside battle resolution, where `activePlayer` is still the defender the
-   * Block and Counter steps handed it to, so the `[Your Turn]` gate rejected the
-   * attacking Nami player every time.
-   */
   function attackWithLeader(state: GameState): GameState {
     let next = submit(
       state,
@@ -690,8 +657,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
   });
 
   it("does not draw off the Life card an opponent's attack takes", () => {
-    // Same battle from the other seat: `[Your Turn]` means the Leader's draw is
-    // silent when it is Nami's Life being taken on the opponent's turn.
     let state = scenario();
     setTurnPlayer(state, "p2");
     state.turn = 6;
@@ -790,8 +755,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     ];
     state.players.p1.restedDon = ["r1"];
 
-    // Leader Nami is {Straw Hat Crew}, so only the two {Sky Island} Characters
-    // (Wyper included) and decline are offered.
     state = submit(
       state,
       (action) =>
@@ -821,7 +784,7 @@ describe("OP16 Blue/Yellow Nami profile", () => {
 
   it("offers Wyper's Leader when it has the {Sky Island} type", () => {
     let state = scenario();
-    state.players.p1.leaderCardNumber = "OP15-058"; // Enel, {Sky Island}
+    state.players.p1.leaderCardNumber = "OP15-058";
     state.players.p1.board = [character("wyper", "OP15-114")];
     state.players.p1.restedDon = ["r1"];
 
@@ -867,7 +830,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
 
     expect(state.players.p1.restedDon).toEqual(["r1"]);
     expect(state.pendingEffect).toBeNull();
-    // The once-per-turn was consumed even though nothing moved.
     expect(
       getLegalActions(state, "p1").some(
         (action) =>
@@ -922,7 +884,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
         action.type === "resolve-effect" && action.optionId === "apply",
     );
 
-    // Both were K.O.'d at once, so their owner orders the two [On K.O.]s.
     state = submit(
       state,
       (action) =>
@@ -1078,8 +1039,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     let state = scenario();
     state.turn = 8;
     state.phase = "counter";
-    // p1 acts -- it is defending -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     const perona = character("perona", "OP14-111");
@@ -1114,17 +1073,9 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     ).toBe(true);
   });
 
-  /**
-   * Poses the Leader's `[On Your Opponent's Attack]` +2000 with `attackPower`
-   * chosen by the caller, so the three cases the policy distinguishes -- the
-   * attack fails anyway, +2000 turns it away, +2000 cannot -- differ only in
-   * that number.
-   */
   function leaderUnderAttack(attackPower: number): GameState {
     const state = scenario();
     state.phase = "block";
-    // p1 acts -- it is defending -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     state.players.p1.leaderAttachedDon = ["d1"];
@@ -1154,11 +1105,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
   }
 
   it("reports which card the Leader's +2000 trashed, not just the power change", () => {
-    // The bug this covers: the hand card the Leader's ability trashes is a
-    // public cost -- the opponent is entitled to see it -- but resolveEffect
-    // only ever returned a bare power-changed event, so the trash happened
-    // with no trace in the event stream and the opponent notice modal never
-    // named the card.
     const state = leaderUnderAttack(6000);
     const played = applyAction(state, {
       ...getLegalActions(state, "p1").find(
@@ -1193,14 +1139,8 @@ describe("OP16 Blue/Yellow Nami profile", () => {
   });
 
   it("ends the battle when Leo's replacement removes the attack's own target", () => {
-    // Leo answers a K.O. by bottom-decking one of its controller's Characters,
-    // and the Character it gives up may be the one currently under attack. The
-    // attack then pointed at a card that was no longer on the board, and both
-    // `resolveBattle` and `observe` threw MISSING_CARD asking for its power.
     let state = scenario();
     state.phase = "counter";
-    // p1 acts -- it is defending -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     state.players.p1.board = [
@@ -1241,10 +1181,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
   });
 
   it("reports EB03-053's Life theft and the Leader draw it triggers as steps", () => {
-    // The bug this covers: both halves of this play used to change the board
-    // with nothing in the event stream. The Life card left the opponent's stack
-    // and OP11-041's reaction drew for it, and the only trace was an
-    // unattributed "cards-drawn" that read like an ordinary draw.
     let state = scenario();
     state.players.p1.hand = [{ instanceId: "nami", cardNumber: "EB03-053" }];
     state.players.p1.activeDon = ["d1", "d2", "d3", "d4", "d5"];
@@ -1265,7 +1201,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       )!,
       revision: state.revision,
     });
-    // The Leader's draw is its own question, applied on the next action.
     const drew = applyAction(nami.state, {
       ...getLegalActions(nami.state, "p1").find(
         (action) =>
@@ -1289,7 +1224,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
         to: "hand",
         position: "top",
         sourceCardNumber: "EB03-053",
-        // Face-down Life is private: p2 gains a card p1 is not entitled to name.
         identityVisibleTo: "p2",
       }),
     );
@@ -1302,7 +1236,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       }),
     );
 
-    // p1 sees that a card left the opponent's Life without learning which.
     const asP1 = observe(played.state, "p1").publicEvents.find(
       (event) => event.type === "card-moved",
     );
@@ -1313,14 +1246,8 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     expect(asP2).toMatchObject({ cardNumber: stolen.cardNumber });
   });
   it("shows the Life card to its owner alone when a Trigger window opens", () => {
-    // A Trigger window is a private look: the damaged player checks the Life
-    // card and only turns it face-up by activating it. Without this event the
-    // owner's own damage read as a silent pause; with it public, the attacker
-    // learned a card the defender may well decline to show.
     const state = scenario();
     state.phase = "block";
-    // p1 acts -- it is defending -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     state.players.p1.life = [{ instanceId: "tiger", cardNumber: "OP06-058" }];
@@ -1362,7 +1289,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
         visibleTo: "p1",
       }),
     );
-    // The look is private: the attacker sees the damage, not the card.
     const asP2 = observe(played.state, "p2").publicEvents.find(
       (event) => event.type === "card-revealed",
     );
@@ -1371,9 +1297,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
   });
   covers("OP06-058", "[Trigger]");
   it("logs the OP06-058 Trigger's reveal and the Character it bottom-decks", () => {
-    // The bug this covers: activating the Gravity Blade Raging Tiger Trigger
-    // bottom-decked the opponent's Character with no events at all, so the
-    // history showed nothing and the card silently vanished from the board.
     const state = scenario();
     state.phase = "trigger";
     state.pendingTrigger = {
@@ -1458,7 +1381,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     });
     state = played.state;
 
-    // The look is private: three steps, each naming a card, none of them public.
     const looks = played.events.filter(
       (event) => event.type === "card-revealed",
     );
@@ -1473,7 +1395,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       ),
     ).toEqual([]);
 
-    // Only the looked-at cards are offered, and only to the player looking.
     const options = getLegalActions(state, "p1")
       .filter((action) => action.type === "resolve-effect")
       .map((action) => action.optionId);
@@ -1494,8 +1415,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       cardNumber: looked[1]!.cardNumber,
     });
     expect(state.players.p1.life).toHaveLength(lifeSize + 1);
-    // The other two go to the bottom in the order they were looked at, and the
-    // card that was fourth is now the top of the deck.
     expect(state.players.p1.deck[0]).toEqual(untouched);
     expect(state.players.p1.deck.slice(-2)).toEqual([looked[0], looked[2]]);
     expect(state.players.p1.deck).toHaveLength(deckSize - 1);
@@ -1543,8 +1462,7 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       playerId: "p1",
       card: { instanceId: "teach", cardNumber: "OP16-119" },
     };
-    // p2 is the attacker, so the fabricated attack has to bring p2's turn with
-    // it -- the DON!! given to a p2 Character below only adds power there.
+    // turnPlayerId must be p2 so attached DON!! adds +1000 power to the p2 attacker
     state.turnPlayerId = "p2";
     state.activeAttack = fabricatedAttack(state, {
       attackerPlayerId: "p2",
@@ -1554,14 +1472,7 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       attackPower: 5000,
       counterPower: 0,
     });
-    // ST31-002 Jinbe prints [Blocker] outright. Two copies, one negated, is the
-    // whole contrast: `hasStaticKeyword` drops a negated Character's own printed
-    // keywords, so the negation is visible as the keyword going away.
-    //
-    // Deliberately not ST31-003 Brook, which was here before: Brook's [Blocker]
-    // is behind an `[Opponent's Turn]` prefix, and p2 is the attacker in this
-    // position, so on p2's own turn neither copy has the keyword to lose and the
-    // contrast reads as a pass for the wrong reason.
+    // Use an unconditional [Blocker] (not an [Opponent's Turn] one): p2 is the attacker, so conditional blockers already lack the keyword.
     const negatedJinbe = character("jinbe", "ST31-002");
     const untouchedJinbe = character("other-jinbe", "ST31-002");
     untouchedJinbe.attachedDon = state.players.p2.donDeck.splice(0, 3);
@@ -1599,10 +1510,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     const board = observe(state, "p2").self.board;
     const negated = board.find((card) => card.instanceId === "jinbe");
     const untouched = board.find((card) => card.instanceId === "other-jinbe");
-    // Printed 6000 with its [Blocker] negated away, against the same card with
-    // three DON!! given to it: 6000 + 3000 DON!!, keyword intact. The DON!! are
-    // somebody else's contribution rather than the Character's own effect, which
-    // is why negation takes the keyword and leaves the power.
     expect(negated).toMatchObject({
       negated: true,
       blocker: false,
@@ -1614,7 +1521,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       instanceId: "teach",
       cardNumber: "OP16-119",
     });
-    // The negation outlives the Trigger and the battle, but not the turn.
     expect(state.negatedEffects).toHaveLength(1);
   });
 
@@ -1631,7 +1537,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       "p2",
     );
 
-    // PRB02-008 Marco draws 2 on K.O. -- unless its effects are switched off.
     expect(result).toEqual({ pending: null, events: [] });
     expect(state.players.p1.hand).toHaveLength(handCount);
   });
@@ -1645,7 +1550,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     robin.rested = true;
     state.players.p1.board = [robin];
     state.players.p2.life.push(...state.players.p2.deck.splice(0, 3));
-    // A Life card with no Trigger, so the damage resolves without a window.
     const damaged = { instanceId: "plain", cardNumber: "OP15-052" };
     state.players.p2.life[0] = damaged;
     const p2HandCount = state.players.p2.hand.length;
@@ -1664,7 +1568,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       action.actionId.endsWith(":pass-counter"),
     );
 
-    // Robin died to the attack, so the [On K.O.] is offered to p1 mid-battle.
     expect(state.activePlayer).toBe("p1");
     const applied = applyAction(state, {
       ...getLegalActions(state, "p1").find(
@@ -1685,7 +1588,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
         lifeRemaining: 2,
       }),
     );
-    // Control goes back to the attacker's Main Phase.
     expect(state.phase).toBe("main");
     expect(state.activePlayer).toBe("p2");
     expect(state.pendingTrigger).toBeNull();
@@ -1699,7 +1601,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     robin.rested = true;
     state.players.p1.board = [robin];
     state.players.p2.life.push(...state.players.p2.deck.splice(0, 3));
-    // OP14-102 Kumacy's Trigger is one the engine resolves, so the window opens.
     state.players.p2.life[0] = {
       instanceId: "trigger",
       cardNumber: "OP14-102",
@@ -1738,8 +1639,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
         action.type === "resolve-trigger" && action.optionId === "skip",
     );
 
-    // Skipping puts the damaged card in its owner's hand and returns the phase
-    // the damage interrupted.
     expect(state.players.p2.hand).toContainEqual({
       instanceId: "trigger",
       cardNumber: "OP14-102",
@@ -1756,7 +1655,6 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     state.players.p1.board = [robin];
     state.players.p2.life.push(...state.players.p2.deck.splice(0, 3));
 
-    // Same clause, own turn: `[Opponent's Turn]` means it never starts.
     const result = createOnKoResult(
       state,
       "p1",

@@ -9,22 +9,11 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP18-079 Spandam (Leader), edge by edge: what pays the cost, what does not,
- * when the activation is offered, and where the Life card lands. Printed text:
- * `pnpm card:text OP18-079`. The happy path and the "no CP card" refusal live
- * in `op18-yellow.test.ts`; this file pins everything around them.
- */
 const SPANDAM = "OP18-079";
-/** A vanilla card with no type including "CP". */
 const FILLER = "OP08-099";
-/** {CP6} OP18-102 Jerry, vanilla. */
 const CP6 = "OP18-102";
-/** {CP0} OP07-084 Gismonda: a CP type other than CP9. */
 const CP0 = "OP07-084";
-/** {Former CP9} OP08-091 Who's.Who: "CP" inside a longer type. */
 const FORMER_CP9 = "OP08-091";
-/** {CP9} OP07-094 Shave: an Event, which a hand cost may trash all the same. */
 const CP9_EVENT = "OP07-094";
 
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
@@ -44,7 +33,6 @@ const ids = (cards: readonly { instanceId: string }[]): string[] =>
 const hand = (...cardNumbers: string[]) =>
   cardNumbers.map((cardNumber, index) => instance(`hand-${index}`, cardNumber));
 
-/** Spandam with `cards` in hand, a known deck top and one Life card. */
 const spandam = (seed: string, cards: string[] = [CP6]) =>
   table(seed)
     .withHand("p1", hand(...cards))
@@ -69,7 +57,6 @@ function effectOptions(game: Game): string[] {
     .map((action) => action.optionId);
 }
 
-/** Activates the Leader, trashes `cost` and takes the deck's top card. */
 function activate(game: Game, cost = "hand-0", take = "top"): void {
   game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
   game.play({ type: "resolve-effect", optionId: cost });
@@ -89,7 +76,6 @@ describe("OP18-079 Spandam (Leader): the cost", () => {
     expect(options).not.toContain("done");
     expect(options).not.toContain("skip");
 
-    // The player picks which CP card goes: the second one, here.
     game.play({ type: "resolve-effect", optionId: "hand-2" });
     game.play({ type: "resolve-effect", optionId: "top" });
     const p1 = game.state.players.p1;
@@ -168,7 +154,6 @@ describe("OP18-079 Spandam (Leader): the cost", () => {
       targetInstanceId: "p2-leader",
     });
     while (game.state.phase !== "main" && game.state.phase !== "finished") {
-      // p2 declines every defence step; p1 passes any Trigger window.
       game.submit(game.legalActions()[game.legalActions().length - 1]!);
     }
     expect(game.state.turnPlayerId).toBe("p1");
@@ -201,9 +186,7 @@ describe("OP18-079 Spandam (Leader): the cost", () => {
   });
 
   it("is not once per turn: using it records no once-per-turn key", () => {
-    // No card in the pool sets a CP9 Leader active mid-turn, so a second use
-    // cannot be reached by legal play; what is pinned is that the first use
-    // spends no [Once Per Turn] -- only the Leader's rest holds it to once.
+    // No card in the pool restands a CP9 Leader mid-turn, so OPT absence is pinned via oncePerTurn keys.
     const game = spandam("spandam-no-opt", [CP6, CP0]).build();
     const before = [...game.state.oncePerTurn];
 
@@ -222,11 +205,9 @@ describe("OP18-079 Spandam (Leader): the Life card", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
     game.play({ type: "resolve-effect", optionId: "hand-0" });
-    // Only the top card is on offer, plus declining.
     expect(effectOptions(game).filter((id) => id !== "done")).toEqual(["top"]);
     game.play({ type: "resolve-effect", optionId: "top" });
 
-    // The public event hides which card moved: it went face-down.
     expect(game.events).toContainEqual({
       type: "card-moved",
       playerId: "p1",
@@ -277,7 +258,6 @@ describe("OP18-079 Spandam (Leader): the Life card", () => {
   });
 
   it("with an empty deck the cost is still payable, and Life is unchanged", () => {
-    // "Up to 1": the cost does not depend on there being a card to add.
     const game = table("spandam-empty-deck")
       .withHand("p1", hand(CP6))
       .withLife("p1", [instance("life-0", FILLER)])
@@ -327,7 +307,6 @@ describe("OP18-079 Spandam (Leader): when it is offered", () => {
       .withBoard("p1", [character("jerry", CP6)])
       .build();
 
-    // A CP Character on the board is not in hand, so it does not pay.
     activate(game);
     expect(ids(game.state.players.p1.board)).toEqual(["jerry"]);
     expect(ids(game.state.players.p1.trash)).toEqual(["hand-0"]);

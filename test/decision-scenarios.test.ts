@@ -95,8 +95,6 @@ function passesLuffyFourDonScenario(action: LegalAction): boolean {
 
 class UnboostedLeaderAttackClient implements LlmChatClient {
   async complete(request: LlmChatRequest) {
-    // The request lists its actions as `- action-N: <summary>`, and only the
-    // Leader is described as one after "with".
     const attack = [
       ...request.messages.at(-1)!.content.matchAll(/^- (action-\d+): (.*)$/gm),
     ].find((match) => /^Attack .* with .* \(Leader,/.test(match[2]!));
@@ -115,20 +113,6 @@ describe("decision scenarios", () => {
     const observation = observe(luffyFourDonIntoNami(), "p1");
     const action = await new St31RulesAgent().chooseAction(observation);
 
-    // The diagnostic this scenario came from was about *ordering*: the LLM opened
-    // with an unboosted Leader attack, throwing away the DON!! that would have
-    // made it connect. That is the assertion below, and it is the one that
-    // matters.
-    //
-    // It used to also assert the specific alternative -- play Franky for all
-    // four DON!! -- and that part was over-specified. The opponent in this
-    // position is at **0 Life** with a rested Leader and an empty board, so one
-    // connected hit ends the game: DON!! spent on the Leader buys that hit and
-    // makes it cost more Counter cards to stop, while a 4-cost body played now
-    // has summoning sickness and never attacks at all. The archetype layer's
-    // `strategy:red-aggro` rule ("inside kill range a body played now never
-    // attacks") is what changed the answer, and the answer it changed it to is
-    // better play.
     expect(action).toMatchObject({
       type: "attach-don",
       targetInstanceId: "p1-leader",

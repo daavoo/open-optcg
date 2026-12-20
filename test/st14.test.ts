@@ -13,29 +13,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * STARTER DECK -Big Mom Pirates- [ST-14], as a whole-product import.
- *
- * `packages/cards/src/st14.ts` explains where the records come from; this file
- * holds the behaviour. The product is one idea printed seventeen ways: three
- * cards and a Stage raise the controller's own Characters' costs, and nine
- * more read a cost line back. So most of what is worth testing is the gate,
- * not the payout.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter -- the documented
- * shape for a card outside a manifest, and why nothing here asserts on a win
- * rate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that only open on the opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -45,7 +28,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
@@ -56,7 +38,6 @@ const applyOptional = (game: Game) => {
   }
 };
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
@@ -77,7 +58,6 @@ const costOfBoardCard = (game: Game, player: "p1" | "p2", instanceId: string) =>
     )!,
   );
 
-/** An 8-cost body, which is the gate nine of the product's cards read. */
 const bigBody = () => character("big", "ST14-012");
 
 describe("ST14-001 Monkey.D.Luffy (Leader)", () => {
@@ -109,8 +89,6 @@ describe("ST14-001 Monkey.D.Luffy (Leader)", () => {
       .withDon("p1", { leaderAttached: 1 })
       .build();
 
-    // The Leader's own aura lifts the printed 8 to 9, so the gate is clear
-    // twice over; the point of the case is that the Leader reads it at all.
     expect(costOfBoardCard(game, "p1", "big")).toBe(9);
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(7_000);
   });
@@ -232,8 +210,6 @@ describe("ST14-004 Jinbe", () => {
   });
 
   it("reaches no off-colour or off-type body", () => {
-    // The selector names both halves of the printed filter, so a Fixture
-    // Character is not a legal target however cheap it is.
     const game = table("st14-004-off-type")
       .withBoard("p1", [
         character("jinbe", "ST14-004"),
@@ -388,7 +364,6 @@ describe("ST14-008 Haredas", () => {
 
     expect(boardCard(game, "p1", "haredas")?.rested).toBe(true);
     expect(costOfBoardCard(game, "p1", "target")).toBe(6);
-    // Drawn one and trashed one, so the hand is the size it was.
     expect(game.state.players.p1.hand).toHaveLength(handBefore);
     expect(game.state.players.p1.trash.length).toBeGreaterThan(0);
   });
@@ -440,9 +415,6 @@ describe("ST14-009 Franky", () => {
       .withGivenDon("p1", "franky", 1)
       .build();
 
-    // 6000 printed, the DON!! on it, and the clause's 2000. `currentPower`
-    // counts the DON!! on either turn; what moves between the two cases below
-    // is the 2000 the printed `[Opponent's Turn]` gates.
     expect(currentPower(game.state, "p1", "franky")).toBe(9_000);
   });
 
@@ -504,8 +476,6 @@ describe("ST14-012 Monkey.D.Luffy", () => {
   covers("ST14-012", "static");
 
   it("attacks the turn it lands once a 10-cost body is out", () => {
-    // Its own printed 8 plus the Leader's +1 and the Stage's +1 is the line,
-    // which is the whole reason the product raises its own costs.
     const game = table("st14-012-rush")
       .withLeader("p1", "ST14-001")
       .withStage("p1", instance("sunny", "ST14-017"))
@@ -568,9 +538,6 @@ describe("ST14-014 Gum-Gum Giant Rifle", () => {
   });
 
   it("is not offered at all on a board with no 8-cost body", () => {
-    // `powerWhen` is read by the offer as well as by the resolution, so a
-    // Counter that would add nothing is never put on the table -- the defender
-    // cannot spend a card on a forecast the battle will not honour.
     const game = defending("st14-014-no-gate")
       .withHand("p1", [instance("rifle", "ST14-014")])
       .build();
@@ -671,8 +638,6 @@ describe("ST14-016 I Have My Crew!!", () => {
     game.play({ type: "resolve-effect", optionId: "offtype" });
     settle(game);
 
-    // Not narrowed to black {Straw Hat Crew}, unlike the product's three other
-    // cost clauses: this one reaches an off-type body too.
     expect(costOfBoardCard(game, "p1", "offtype")).toBe(5);
     expect(game.state.players.p1.hand).toHaveLength(1);
   });

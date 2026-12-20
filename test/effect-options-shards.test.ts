@@ -32,9 +32,6 @@ describe("effect-option sweep shards", () => {
     );
   });
 
-  // The sweep's shards each assert what they saw, and a "cost" option only
-  // turns up in some of them, so the descriptor gets its own position:
-  // OP11-079's [Counter] names a cost before revealing.
   it("describes a named cost as a cost option", () => {
     const game = scenario()
       .decks("FIXTURE-RED", "FIXTURE-BLUE")

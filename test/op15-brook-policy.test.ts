@@ -4,18 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * (Green/Black) Brook's deck budget: the Leader and three of the fifty's
- * bodies trash off the top of the deck, and the rule is what stops the seat
- * trashing the deck below what the game still needs.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const BROOK = "(Green/Black) Brook - Official Feature Deck";
-/** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
+// Katakuri has no matchup policy module that intercepts ahead of this deck's rules.
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP15-022";
 const BUDGET = "op15-brook-deck-budget";
@@ -38,10 +28,6 @@ function describeAction(action: LegalAction): string {
   return action.type;
 }
 
-/**
- * A deck of `deck` cards, and an opponent on `life` Life. OP15-089 Franky is
- * the deck's own vanilla, so the cards milled change nothing but the counts.
- */
 const table = (seed: string, deck: number, life: number) =>
   scenario()
     .decks(BROOK, OPPONENT)
@@ -73,9 +59,6 @@ describe("the Leader's mill", () => {
   });
 
   it("empties the deck on the turn the next hit wins", async () => {
-    // The opponent has no Life left, so the set-active the Leader grants on
-    // an empty deck is a hit that ends the game before the deck-out loss at
-    // the end of the turn.
     const game = table("brook-leader-finish", 3, 0)
       .withDonDeck("p1", 10)
       .build();
@@ -196,12 +179,9 @@ describe("the Counter step", () => {
       .bareTable()
       .withDeckTop("p1", copies(20, "OP15-089", "deck"))
       .withLife("p1", 3)
-      // Rested, as it is after attacking: only a rested Character can be
-      // attacked.
       .withBoard("p1", [character("luffy", "OP15-092", { rested: true })])
       .withTrash("p1", copies(10, "OP15-089", "trash"))
       .withHand("p1", [instance("laboon", "OP15-035")])
-      // 9000 into a 9000 Luffy, which a tie K.O.s: one Counter card saves it.
       .withBoard("p2", [character("attacker", "OP15-089")])
       .withGivenDon("p2", "attacker", 3)
       .build();

@@ -6,16 +6,6 @@ import {
   trainingManifest,
 } from "../ml/bridge/decks.js";
 
-/**
- * System-1 trains on lists no player is shown: the training-only decks and
- * every variant of a training deck (`ml/bridge/decks.ts`,
- * `ml/bridge/deck-variants.ts`, `ml/bridge/deck-pool-scan.ts`). A list there
- * that a tournament could not register -- a rotated card, a banned pair --
- * teaches the model a game the format does not play, and nothing else in the
- * suite reads these lists, so this is where they are held to Standard.
- *
- * Selectable decks are the catalog's and are held by its own tests.
- */
 describe("training lists", () => {
   const selectable = new Set<string>(SELECTABLE_DECK_IDS);
   const ids = [
@@ -34,13 +24,6 @@ describe("training lists", () => {
     expect(invalid).toEqual([]);
   });
 
-  /**
-   * A list named `"<base> ~ <label>"` is another build of `<base>`, and
-   * `sys1.best_variants` reads it that way to measure it against the shipped
-   * list it would replace. A base that does not resolve, or a build under the
-   * wrong Leader's base, would either be skipped or move another Leader's
-   * shelf on a win.
-   */
   it("are builds of a shipped list, under its Leader", () => {
     const problems = ids.flatMap((id) => {
       const [base, label] = id.split(" ~ ");

@@ -8,34 +8,16 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * STARTER DECK -Ace & Newgate- [ST-22].
- *
- * `packages/cards/src/st22.ts` explains where the records come from. The deck's
- * currency is the "Whitebeard Pirates" type in two places: five cards reveal
- * the top of the deck and pay out on an on-type card, and four more ask for
- * on-type cards shown from hand. So most positions here stack the deck top
- * with a named hit or a named miss and assert both.
- *
- * Every position seats two format starter decks and puts the card under test
- * in a zone with a `with*` setter; the ST-22 Leader is set with `withLeader`
- * where a clause reads it.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting at 10 DON!!, both boards bare. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" }).bareTable();
 
-/** p2 acting, so p1's cards are the ones defending. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
-/** On-type filler, no printed text: ST22-004 Elmy. */
 const ON_TYPE = "ST22-004";
-/** Off-type filler, no printed text that fires here: OP01-016 Nami. */
 const OFF_TYPE = "OP01-016";
 
 function offered(game: Game): string[] {
@@ -45,10 +27,6 @@ function offered(game: Game): string[] {
     .map((action) => action.optionId);
 }
 
-/**
- * Answers every pending prompt: the first of `picks` on offer (each used
- * once), else `apply`, else whatever is offered first.
- */
 function drive(game: Game, ...picks: string[]) {
   const queue = [...picks];
   for (let guard = 0; guard < 40 && game.state.pendingEffect; guard++) {
@@ -139,7 +117,6 @@ describe("ST22-002 Izo", () => {
     drive(game, "hit");
 
     expect(ids(game.state.players.p1.hand)).toEqual(["hit"]);
-    // The four left behind go under the deck; the sixth card is now on top.
     expect(ids(game.state.players.p1.deck)[0]).toBe("sixth");
     expect(ids(game.state.players.p1.deck).slice(1).sort()).toEqual(
       ["off-1", "off-2", "off-3", "other-izo"].sort(),
@@ -396,7 +373,6 @@ describe("ST22-011 Whitey Bay", () => {
     drive(game, "a", "b");
 
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(before + 2_000);
-    // Shown, not spent.
     expect(ids(game.state.players.p1.hand).sort()).toEqual(["a", "b"]);
   });
 
@@ -434,8 +410,6 @@ describe("ST22-012 Marco", () => {
   });
 
   it("does not answer a removal that is not a K.O.", () => {
-    // ST22-017 Fire Fist puts a cost-5-or-less Character under the deck,
-    // which is not a K.O.: the hand card stays where it is.
     const game = table("st22-012-bury")
       .withHand("p1", [
         instance("fire-fist", "ST22-017"),
@@ -472,7 +446,6 @@ describe("ST22-012 Marco", () => {
     }
     drive(game);
     game.pass();
-    // The opponent's turn: the buff still stands.
     expect(game.state.activePlayer).toBe("p2");
     expect(currentPower(game.state, "p1", "marco")).toBe(6_000);
   });

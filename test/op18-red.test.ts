@@ -13,26 +13,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP-18 "The Dominance of God", the red cards: OP18-001 to OP18-020. OP18-003
- * Sea Cat prints no text and is not here.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter. Clauses gated on a
- * Leader are run behind a real Leader that carries the type or name --
- * OP18-001 Karoo and EB03-001 Nefeltari Vivi ({Alabasta}), OP16-060 Sengoku
- * ({Navy}) -- and paired with a case behind the starter Leader, which carries
- * none of them.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that open on p1's opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -42,12 +28,10 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
 
-/** Resolve the rest of an open effect, declining whatever can be declined. */
 function settleDeclining(game: Game) {
   while (game.state.pendingEffect) {
     const options = effectOptions(game.state);
@@ -83,7 +67,6 @@ const keyword = (
   name: Parameters<typeof hasKeyword>[3],
 ) => hasKeyword(game.state, player, instanceId, name);
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const passDefence = (game: Game) => {
   while (
     (game.state.phase === "block" || game.state.phase === "counter") &&
@@ -93,7 +76,6 @@ const passDefence = (game: Game) => {
   }
 };
 
-/** Take the plain Life card if the damage turned a [Trigger] over. */
 const declineTrigger = (game: Game) => {
   for (const player of ["p1", "p2"] as const) {
     const offered = game
@@ -123,7 +105,6 @@ const attackOffered = (game: Game, attackerInstanceId: string) =>
           attackerInstanceId,
     );
 
-/** p1 defending, with p2's 6000 attacker swinging at the p1 Leader. */
 const counterStep = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -145,8 +126,6 @@ const openAttack = (builder: ReturnType<typeof counterStep>) =>
     "counter",
   );
 
-// --- OP18-001 Karoo (Leader) ------------------------------------------------
-
 describe("OP18-001 Karoo's aura", () => {
   covers("OP18-001", "static");
 
@@ -163,7 +142,6 @@ describe("OP18-001 Karoo's aura", () => {
     expect(power(game, "p1", "karoo")).toBe(5000);
     expect(keyword(game, "p1", "karoo", "Rush")).toBe(true);
     expect(attackOffered(game, "karoo")).toBe(true);
-    // {Alabasta} alone, and neither type.
     expect(power(game, "p1", "igaram")).toBe(2000);
     expect(keyword(game, "p1", "igaram", "Rush")).toBe(false);
     expect(attackOffered(game, "igaram")).toBe(false);
@@ -226,8 +204,6 @@ describe("OP18-001 Karoo's K.O. draw", () => {
   });
 });
 
-// --- OP18-002 Igaram --------------------------------------------------------
-
 describe("OP18-002 Igaram's [On Play]", () => {
   covers("OP18-002", "[On Play]");
 
@@ -250,7 +226,6 @@ describe("OP18-002 Igaram's [On Play]", () => {
     settle(game);
 
     expect(trashIds(game)).toContain("event");
-    // Igaram left the hand, the Event paid, two came in.
     expect(game.state.players.p1.hand).toHaveLength(handBefore - 2 + 2);
   });
 
@@ -276,8 +251,6 @@ describe("OP18-002 Igaram's [On Play]", () => {
     expect(handIds(unpaid)).toEqual(["deckhand"]);
   });
 });
-
-// --- OP18-004 Karoo ---------------------------------------------------------
 
 describe("OP18-004 Karoo's power thresholds", () => {
   covers("OP18-004", "static");
@@ -327,8 +300,6 @@ describe("OP18-004 Karoo's power thresholds", () => {
   });
 });
 
-// --- OP18-005 Kung Fu Jugon -------------------------------------------------
-
 describe("OP18-005 Kung Fu Jugon", () => {
   covers("OP18-005", "[Your Turn]");
 
@@ -359,8 +330,6 @@ describe("OP18-005 Kung Fu Jugon", () => {
     expect(power(game, "p1", "jugon")).toBe(0);
   });
 });
-
-// --- OP18-006 Koza ----------------------------------------------------------
 
 describe("OP18-006 Koza", () => {
   covers("OP18-006", "static");
@@ -393,8 +362,6 @@ describe("OP18-006 Koza", () => {
   });
 });
 
-// --- OP18-007 Smoker --------------------------------------------------------
-
 describe("OP18-007 Smoker", () => {
   covers("OP18-007", "static");
 
@@ -415,8 +382,6 @@ describe("OP18-007 Smoker", () => {
     expect(keyword(game, "p1", "smoker", "Banish")).toBe(false);
   });
 });
-
-// --- OP18-008 Chaka ---------------------------------------------------------
 
 describe("OP18-008 Chaka's [Rush]", () => {
   covers("OP18-008", "static");
@@ -492,8 +457,6 @@ describe("OP18-008 Chaka's [On Play]", () => {
   });
 });
 
-// --- OP18-009 Super Spot-Billed Duck Troops ---------------------------------
-
 describe("OP18-009 Super Spot-Billed Duck Troops", () => {
   covers("OP18-009", "[Rush]");
 
@@ -559,8 +522,6 @@ describe("OP18-009 Super Spot-Billed Duck Troops' [Activate: Main]", () => {
   });
 });
 
-// --- OP18-010 Tony Tony.Chopper ---------------------------------------------
-
 describe("OP18-010 Tony Tony.Chopper's [On K.O.]", () => {
   covers("OP18-010", "[On K.O.]");
 
@@ -601,8 +562,6 @@ describe("OP18-010 Tony Tony.Chopper's [On K.O.]", () => {
     expect(trashIds(game)).toContain("captain");
   });
 });
-
-// --- OP18-011 Nefeltari Vivi ------------------------------------------------
 
 describe("OP18-011 Nefeltari Vivi's aura", () => {
   covers("OP18-011", "static");
@@ -659,8 +618,6 @@ describe("OP18-011 Nefeltari Vivi's [Opponent's Turn]", () => {
   });
 });
 
-// --- OP18-012 Pincers -------------------------------------------------------
-
 describe("OP18-012 Pincers' [When Attacking]", () => {
   covers("OP18-012", "[When Attacking]");
 
@@ -688,8 +645,6 @@ describe("OP18-012 Pincers' [When Attacking]", () => {
     expect(power(game, "p1", "karoo")).toBe(4000);
   });
 });
-
-// --- OP18-013 Pell ----------------------------------------------------------
 
 describe("OP18-013 Pell's [Rush]", () => {
   covers("OP18-013", "static");
@@ -753,8 +708,6 @@ describe("OP18-013 Pell's [On Play]", () => {
   });
 });
 
-// --- OP18-014 Portgas.D.Ace -------------------------------------------------
-
 describe("OP18-014 Portgas.D.Ace's [When Attacking]", () => {
   covers("OP18-014", "[When Attacking]");
 
@@ -781,8 +734,6 @@ describe("OP18-014 Portgas.D.Ace's [When Attacking]", () => {
     expect(attackOffered(game, "deckhand")).toBe(false);
   });
 });
-
-// --- OP18-015 Eyelashes -----------------------------------------------------
 
 describe("OP18-015 Eyelashes' [On Your Opponent's Attack]", () => {
   covers("OP18-015", "[On Your Opponent's Attack]");
@@ -834,8 +785,6 @@ describe("OP18-015 Eyelashes' [On Your Opponent's Attack]", () => {
   });
 });
 
-// --- OP18-016 Monkey.D.Luffy ------------------------------------------------
-
 describe("OP18-016 Monkey.D.Luffy's [Banish]", () => {
   covers("OP18-016", "[Banish]");
 
@@ -884,8 +833,6 @@ describe("OP18-016 Monkey.D.Luffy's [On K.O.]", () => {
     expect(boardIds(game)).toEqual(["chaka"]);
   });
 });
-
-// --- OP18-017 Roronoa Zoro --------------------------------------------------
 
 const zoroSaveOffered = (game: Game) =>
   effectOptions(game.state).some((optionId) => optionId.endsWith(":zoro"));
@@ -977,8 +924,6 @@ describe("OP18-017 Roronoa Zoro's [When Attacking]", () => {
   });
 });
 
-// --- OP18-018 Let's Go, Karoo!! ---------------------------------------------
-
 describe("OP18-018 Let's Go, Karoo!!'s [Main]", () => {
   covers("OP18-018", "[Main]");
 
@@ -1022,8 +967,6 @@ describe("OP18-018 Let's Go, Karoo!!'s [Trigger]", () => {
     expect(power(game, "p2", "p2-leader")).toBe(7000);
   });
 });
-
-// --- OP18-019 Quack!!! -----------------------------------------------------
 
 describe("OP18-019 Quack!!!'s [Main]", () => {
   covers("OP18-019", "[Main]");
@@ -1076,8 +1019,6 @@ describe("OP18-019 Quack!!!'s [Counter]", () => {
     expect(game.state.activeAttack?.counterPower).toBe(3000);
   });
 });
-
-// --- OP18-020 Stop Fighting!!! ----------------------------------------------
 
 const lifeCards = (count: number) =>
   Array.from({ length: count }, (_, index) =>

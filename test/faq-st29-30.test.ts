@@ -3,38 +3,18 @@ import { currentPower } from "@one-piece-sim/engine-core";
 
 import { character, instance, scenario, type Game } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for the ST-29 and ST-30 starter decks, one case per
- * ruling, named by the Q&A id (`<card>#<n>`, in the order the PDF prints them).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. A ruling the engine disagrees with is an `it.fails`
- * that says what the engine does instead.
- *
- * Source PDFs: https://en.onepiece-cardgame.com/pdf/qa_st-29.pdf and
- * https://en.onepiece-cardgame.com/pdf/qa_st-30.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- * Empty while every ST-29/ST-30 ruling has one.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 const DOFFY = "(Purple) Donquixote Doflamingo - Official Feature Deck";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(ST31, ST32).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that only open on the opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(ST31, ST32).seed(seed).atTurn(12, { active: "p2" });
 
-/** p1 attacking into OP14-060 Donquixote Doflamingo's redirect. */
 const intoDoflamingo = (seed: string) =>
   scenario()
     .decks(ST31, DOFFY)
@@ -83,7 +63,6 @@ const canAttackWith = (game: Game, attackerInstanceId: string) =>
         action.attackerInstanceId === attackerInstanceId,
     );
 
-/** Takes OP14-060's redirect for p2 and points the attack at `target`. */
 const doflamingoRedirects = (game: Game, target: string) => {
   game.play({ type: "resolve-effect", optionId: "apply" });
   if (effectOptions(game).includes("return-don:active")) {
@@ -93,9 +72,7 @@ const doflamingoRedirects = (game: Game, target: string) => {
   settle(game);
 };
 
-/** A 5000-power Character with no text: under every "6000" in ST-30. */
 const FIVE_THOUSAND = "OP05-012";
-/** A 6000-power Character with no text: one of ST-30's own wall. */
 const SIX_THOUSAND = "ST30-005";
 
 describe("FAQ ST-29", () => {
@@ -118,8 +95,6 @@ describe("FAQ ST-29", () => {
   });
 
   it("ST29-008#1: with the top Life card already face-up, Nami cannot replace the K.O.", () => {
-    // Only the top card is the payment, so a face-down card under a face-up
-    // one does not open the replacement.
     const game = table("faq-st29-008-1")
       .withHand("p1", [instance("gatling", "ST10-016")])
       .withBoard("p2", [
@@ -144,7 +119,6 @@ describe("FAQ ST-29", () => {
   });
 
   it("ST29-013#1: Rob Lucci's [Trigger] counts both Life totals without itself", () => {
-    // p1 on 3 and p2 on 2 including Lucci: the ceiling is 3 + 1 = 4.
     const game = table("faq-st29-013-1")
       .withLife("p1", 3)
       .withLife("p2", [
@@ -166,7 +140,6 @@ describe("FAQ ST-29", () => {
   });
 
   it("ST29-014#1: [Rush: Character] reaches only rested Characters on the turn it lands", () => {
-    // Pinned also by test/st29.test.ts "attacks a Character the turn it lands".
     const game = table("faq-st29-014-1")
       .withHand("p1", [instance("zoro", "ST29-014")])
       .withBoard("p2", [
@@ -210,7 +183,6 @@ describe("FAQ ST-29", () => {
   });
 
   describe("ST29-016 Kizaru!!", () => {
-    /** p1's Luffy Leader made [Unblockable] by ST29-016, swinging at `down`. */
     const unblockableSwing = (game: Game) => {
       game.play({ type: "activate-main", sourceCardNumber: "ST29-016" });
       settle(game);
@@ -248,7 +220,6 @@ describe("FAQ ST-29", () => {
       doflamingoRedirects(game, "kuween");
 
       expect(game.state.activeAttack?.targetInstanceId).toBe("kuween");
-      // A redirect is not a block: the new target stays active.
       expect(boardCard(game, "p2", "kuween")?.rested).toBe(false);
     });
 
@@ -265,7 +236,6 @@ describe("FAQ ST-29", () => {
         .build();
 
       unblockableSwing(game);
-      // [Unblockable]: kuween is never offered as a blocker.
       expect(
         game.legalActions("p2").some((action) => action.type === "block"),
       ).toBe(false);
@@ -287,7 +257,6 @@ describe("FAQ ST-30", () => {
     const empty = leader("faq-st30-001-1").build();
     expect(currentPower(empty.state, "p1", "p1-leader")).toBe(6_000);
 
-    // The penalty is real once a 7000 base body is on the board.
     const heavy = leader("faq-st30-001-1-heavy")
       .withBoard("p1", [character("stussy", "ST29-006")])
       .build();
@@ -321,8 +290,6 @@ describe("FAQ ST-30", () => {
   });
 
   it("ST30-003#1: Edward.Newgate buffs exactly 6000 base power, not a 5000", () => {
-    // A 5000 given a DON!! is 6000 on its controller's turn but still a 5000
-    // base body, so it stays outside the aura.
     const game = table("faq-st30-003-1")
       .bareTable()
       .withBoard("p1", [
@@ -348,7 +315,6 @@ describe("FAQ ST-30", () => {
       ])
       .build();
 
-    // One 6000 and one 5000 cannot pay a cost of two 6000s.
     game.play({ type: "play-card", cardNumber: "ST30-004" });
     applyOptional(game);
     expect(effectOptions(game)).not.toContain("five");
@@ -375,7 +341,6 @@ describe("FAQ ST-30", () => {
   });
 
   describe("paying the whole active pool for a [Rush] body", () => {
-    /** Exactly four active DON!!, all spent playing the 4-cost body. */
     const fourDon = (seed: string, cardNumber: string) =>
       table(seed)
         .bareTable()
@@ -421,7 +386,6 @@ describe("FAQ ST-30", () => {
     ["ST30-011#1", "ST30-011", "buggy"],
   ] as const) {
     it(`${id}: the replacement protects exactly 6000 base power, not a 5000`, () => {
-      // test/st30.test.ts pins the same for a 4000 body.
       const game = table(`faq-${id}`)
         .withHand("p1", [instance("gatling", "ST10-016")])
         .withBoard("p2", [
@@ -482,7 +446,6 @@ describe("FAQ ST-30", () => {
   });
 
   it("ST30-016#1: +3000 regardless, but the draw needs both names at exactly 6000 base", () => {
-    // ST29-012 is a [Monkey.D.Luffy] Character printed below 6000.
     const game = defending("faq-st30-016-1")
       .withBoard("p1", [
         character("ace", "ST30-007"),

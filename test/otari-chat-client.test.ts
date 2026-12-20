@@ -34,7 +34,6 @@ function responsePayload(text: string): string {
   });
 }
 
-/** A gateway stub that records what was sent and replies with a fixed decision. */
 function stubGateway(reply: (attempt: number) => Response): {
   captured: CapturedRequest[];
   fetch: typeof globalThis.fetch;
@@ -82,11 +81,6 @@ describe("otari gateway chat client", () => {
     expect(sent.url).toBe("https://api.otari.ai/api/v1/responses");
     expect(sent.headers.Authorization).toBe("Bearer tk_test");
 
-    // The strict schema is what keeps a malformed action ID from coming back,
-    // so it has to survive the gateway hop rather than silently degrade to
-    // text. It constrains the *shape* rather than listing the legal IDs: the
-    // response format is part of the cached prefix, so a per-decision enum
-    // made every request uncacheable.
     expect(sent.body.text).toMatchObject({
       format: {
         type: "json_schema",
@@ -96,9 +90,6 @@ describe("otari gateway chat client", () => {
           properties: {
             actionIds: { items: { pattern: "^action-[0-9]+$" } },
           },
-          // Plan, reasoning, then the actions: the gateway sends the same
-          // body as the direct transport, so a decision made through it is
-          // explicable in the same way.
           required: ["turnPlan", "reasoning", "actionIds"],
         },
       },
@@ -121,11 +112,7 @@ describe("otari gateway chat client", () => {
     expect(sent.body.prompt_cache_key).toBe("open-optcg:decision:v1:abc");
     expect(sent.body.session_label).toBe("open-optcg:test");
 
-    // `gpt-5.6` opts into explicit caching, and the provider prefix must not
-    // hide that: the model string the gateway takes is `openai:gpt-5.6`.
     expect(sent.body.prompt_cache_options).toMatchObject({ mode: "explicit" });
-    // Compaction is not requested: the input no longer grows, so there is
-    // nothing for the provider to compact.
     expect(sent.body).not.toHaveProperty("context_management");
     const input = sent.body.input as { content?: unknown }[];
     expect(input[0]?.content).toMatchObject([
@@ -148,10 +135,6 @@ describe("otari gateway chat client", () => {
       promptCacheKey: "open-optcg:decision:v1:abc",
     });
 
-    // The gateway validates with `extra="forbid"`, so one stray alias fails the
-    // whole request: "1 validation error for ResponsesParams / promptCacheKey /
-    // Extra inputs are not permitted". Prompt caching rides on
-    // `prompt_cache_key`, so this pins the SDK's request shape.
     const keys = Object.keys(captured[0]!.body);
     expect(keys).toContain("prompt_cache_key");
     expect(keys).not.toContain("promptCacheKey");
@@ -183,8 +166,6 @@ describe("otari gateway chat client", () => {
           headers: { "content-type": "application/json" },
         }),
     );
-    // The class, the status, and the gateway's own words all have to reach this
-    // string -- a benchmark that dies overnight is diagnosed from it.
     await expect(
       new OtariChatClient({
         model: "openai:gpt-5.6",
@@ -252,7 +233,6 @@ describe("chat client selection", () => {
         env: { OTARI_AI_TOKEN: "tk_test" },
       }),
     ).toBeInstanceOf(OtariChatClient);
-    // A pasted `tk_` lobby key selects the gateway without any env at all.
     expect(
       createChatClient({
         model: "openai:gpt-5.6",
@@ -269,7 +249,6 @@ describe("chat client selection", () => {
         env: { OPENAI_API_KEY: "sk-test" },
       }),
     ).toBeInstanceOf(OpenAiChatClient);
-    // An explicit provider key wins over a gateway token left in the shell.
     expect(
       createChatClient({
         model: "gpt-5.6",

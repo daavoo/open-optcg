@@ -5,24 +5,9 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 
 import { instance, scenario, type Game } from "./support/index.js";
 
-/**
- * Purple/Yellow Nico Robin's two effect rules, posed as boards.
- *
- * Both decisions were found by probing the rules seat over the field: which
- * card pays a hand cost, and which card OP16-119 banks, were each answered by
- * the first option the engine offered. Paying the Leader's ramp cost the deck
- * its OP16-119 and its OP17-114 while OP12-112 Baby 5 sat in hand; banking
- * took EB04-058, which prints no Trigger, over a body that plays itself.
- *
- * The real agent is driven rather than one rule ranked in isolation: the
- * rules only `rank`, so what the seat pays is a property of the rule *and*
- * `chooseGenericRules`, and a rank asserted alone would pass while the seat
- * still paid the wrong card.
- */
 const DECK = "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1";
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
-/** p1 on the Robin list, in its own Main Phase with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(DECK, OPPONENT).seed(seed).atTurn(11, { active: "p1" });
 
@@ -30,7 +15,6 @@ const agent = () => new RegistryRulesAgent("OP09-062");
 
 type EffectAction = Extract<LegalAction, { type: "resolve-effect" }>;
 
-/** The card option the Robin seat picks at the decision in front of it. */
 async function chosenCard(state: GameState): Promise<string> {
   const action = (await agent().chooseAction(
     observe(state, "p1"),
@@ -51,8 +35,6 @@ const attackWithLeader = (game: Game) => {
 
 describe("which [Trigger] card pays the Leader's ramp", () => {
   it("pays with OP12-112 Baby 5 rather than the plan cards or an aura body", async () => {
-    // The probe's worst line: a hand of OP16-119, OP17-114 and OP12-112, and
-    // the seat trashed the Teach because it was offered first.
     const game = table("op09-robin-fuel-baby5")
       .bareTable()
       .withDonDeck("p1", 2)
@@ -68,8 +50,6 @@ describe("which [Trigger] card pays the Leader's ramp", () => {
   });
 
   it("pays with the textless 4000 body before the ones that do something", async () => {
-    // No Baby 5 in hand: OP17-107 Daifuku prints nothing but its Trigger, so
-    // it is the fuel, ahead of OP17-109's draw and OP17-106's bank.
     const game = table("op09-robin-fuel-daifuku")
       .bareTable()
       .withDonDeck("p1", 2)
@@ -132,8 +112,6 @@ describe("which card OP16-119 banks onto Life", () => {
   };
 
   it("banks the body that plays itself over a [Blocker] with no Trigger", async () => {
-    // The probe's line: EB04-058 first off the deck, OP17-114 behind it, and
-    // the seat banked the Borsalino.
     const game = teachLooksAt("op09-robin-bank-generals", [
       "EB04-058",
       "OP17-112",

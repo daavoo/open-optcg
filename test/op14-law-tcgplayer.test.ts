@@ -10,19 +10,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { instance, scenario } from "./support/index.js";
 
-/**
- * Kuranoo Narumi's TCGplayer EB-05 Red Trafalgar Law list, the Community list
- * behind OP14-001.
- *
- * Every card it plays is driven in the per-set card tests already; what this
- * file holds is that the list is the one the shelf and the policy expect: a
- * Standard-legal fifty under OP14-001, on the Tournaments shelf, and kept by
- * `op14-law-policy.ts` on a cheap swap partner, which this list plays as the
- * feature deck does.
- */
-
 const LIST = "(Red) Trafalgar Law - TCGplayer EB-05 Heroines Vol.2";
-/** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
+// Katakuri avoids matchup modules intercepting ahead of the deck's own rules.
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP14-001";
 

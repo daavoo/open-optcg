@@ -10,28 +10,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for BOOSTER PACK -AWAKENING OF THE NEW ERA- [OP-05],
- * one case per ruling, named by the Q&A id (`<card>#<n>`, in the order the
- * PDF prints them).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. Comments paraphrase the ruling and the cards rather
- * than quoting them: the repository holds none of Bandai's text. A ruling the
- * engine disagrees with is an `it.fails` that says what the engine does
- * instead, so it flips the day the engine is fixed.
- *
- * Several rulings name a card the engine does not register (OP01-094 Kaido,
- * ST02-010 Basil Hawkins, OP03-076 Rob Lucci, OP03-088 Fukurou, OP04-082
- * Kyros, OP03-118 Ikoku Sovereignty, OP01-047 Trafalgar Law). Those positions
- * are built on a registered card that prints the same shape of clause, named
- * beside the case.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/qa_op05.pdf
- */
-
-/** Rulings with no engine decision and no observable consequence to assert. */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {
   "OP05-101#1":
     "No [Holly] card is registered, so Ohm's play from hand has no card to " +
@@ -46,7 +24,6 @@ export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {
 const RED = "FIXTURE-RED";
 const BLUE = "FIXTURE-BLUE";
 
-/** p1 to act in its Main Phase, both sides bare, all ten DON!! active. */
 const myTurn = (seed: string) =>
   scenario()
     .decks(RED, BLUE)
@@ -54,7 +31,6 @@ const myTurn = (seed: string) =>
     .atTurn(3, { active: "p1" })
     .bareTable();
 
-/** p2 to act in its Main Phase, for the clauses p1 answers on p2's turn. */
 const theirTurn = (seed: string) =>
   scenario()
     .decks(RED, BLUE)
@@ -104,7 +80,6 @@ const attack = (game: Game, attacker: string, target: string): void => {
   });
 };
 
-/** Picks one card in an open effect choice, by instance id. */
 const choose = (game: Game, instanceId: string): void => {
   game.play(
     (action) =>
@@ -114,7 +89,6 @@ const choose = (game: Game, instanceId: string): void => {
   );
 };
 
-/** Takes the first offer at each step of whatever effect is open. */
 function settle(game: Game): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -123,7 +97,6 @@ function settle(game: Game): void {
   }
 }
 
-/** Passes the Block and Counter steps while nothing is pending. */
 function passDefence(game: Game): void {
   let guard = 0;
   while (
@@ -142,10 +115,6 @@ const useEvent = (game: Game, cardNumber: string): void => {
 
 describe("FAQ OP05 Red", () => {
   describe("OP05-001 Sabo (Leader)", () => {
-    /**
-     * p2's 7000 swings at p1's rested 4000 `small`; p1 leads with Sabo and one
-     * DON!! given to it, and holds `extra` as a second rested target.
-     */
     const sabo = (seed: string) =>
       theirTurn(seed)
         .withLeader("p1", "OP05-001")
@@ -166,10 +135,9 @@ describe("FAQ OP05 Red", () => {
         .build();
 
     it("OP05-001#1: a 4000 Countered up to 5000 is saved by the −1000 instead", () => {
-      // The 5000 is read when the K.O. would happen, not off the base power.
       const game = sabo("faq-op05-001-1");
       attack(game, "attacker", "small");
-      game.pass(); // no block
+      game.pass();
       game.play({ type: "counter", cardInstanceId: "counter" });
       game.pass();
 
@@ -223,7 +191,6 @@ describe("FAQ OP05 Red", () => {
 
   describe("OP05-003 Inazuma", () => {
     it("OP05-003#1: losing the other 7000 after the play takes [Rush] away", () => {
-      // OP05-027 Trafalgar Law with five DON!! is the 7000; it trashes itself.
       const game = myTurn("faq-op05-003-1")
         .withBoard("p1", [character("law", "OP05-027")])
         .withGivenDon("p1", "law", 5)
@@ -241,8 +208,6 @@ describe("FAQ OP05 Red", () => {
     });
 
     it("OP05-003#2: the battle goes on when the other 7000 shrinks mid-attack", () => {
-      // p2's OP05-099 Amazon answers the attack; with no Life left p1 takes
-      // its −2000, which p2 puts on the 7000.
       const game = myTurn("faq-op05-003-2")
         .withBoard("p1", [character("law", "OP05-027")])
         .withGivenDon("p1", "law", 5)
@@ -304,8 +269,6 @@ describe("FAQ OP05 Red", () => {
     });
 
     it("OP05-007#2: a −2000 and a 6000 add up to 4000", () => {
-      // OP05-019 Fire Fist at three Life takes `minus` to −2000 and K.O.s
-      // nothing; OP05-008 Chaka is the 6000.
       const game = myTurn("faq-op05-007-2")
         .withHand("p1", [
           instance("fist", "OP05-019"),
@@ -331,8 +294,6 @@ describe("FAQ OP05 Red", () => {
   });
 
   it("OP05-001#3: one use saves two 5000s a single K.O. takes together, −1000 each", () => {
-    // OP08-119 Kaido & Linlin's [When Attacking] stands in for OP01-094
-    // Kaido's [On Play]: both K.O. every other Character at once.
     const game = theirTurn("faq-op05-001-3")
       .withLeader("p1", "OP05-001")
       .withGivenDon("p1", "p1-leader", 1)
@@ -380,8 +341,6 @@ describe("FAQ OP05 Red", () => {
   });
 
   it("OP05-019#1: Fire Fist's −4000 and its K.O. may land on different Characters", () => {
-    // The first Fire Fist, at three Life, leaves `zero` at −2000 and K.O.s
-    // nothing; the second, at two, shrinks `other` and K.O.s `zero`.
     const game = myTurn("faq-op05-019-1")
       .withHand("p1", copies(2, "OP05-019", "fist"))
       .withLife("p1", copies(2, "FIX-001", "p1-life"))
@@ -425,8 +384,6 @@ describe("FAQ OP05 Green", () => {
 
   describe("OP05-030 Donquixote Rosinante", () => {
     it("OP05-030#1: trashed instead of K.O.'d, it still battled the attacker", () => {
-      // OP12-020 Roronoa Zoro's Leader stands in for ST02-010 Basil Hawkins:
-      // its [Activate: Main] asks whether it battled a Character this turn.
       const game = theirTurn("faq-op05-030-1")
         .withBoard("p1", [character("rosinante", "OP05-030", { rested: true })])
         .withLife("p1", copies(2, "FIX-001", "p1-life"))
@@ -450,9 +407,6 @@ describe("FAQ OP05 Green", () => {
     });
 
     it("OP05-030#2: one trash saves two rested Characters a single K.O. takes together", () => {
-      // OP08-119 Kaido & Linlin's [When Attacking] stands in for OP01-094
-      // Kaido's [On Play]: both K.O. every other Character at once,
-      // Rosinante included.
       const game = theirTurn("faq-op05-030-2")
         .withBoard("p1", [
           character("rosinante", "OP05-030"),
@@ -481,12 +435,6 @@ describe("FAQ OP05 Green", () => {
       expect(ids(game.state.players.p1.trash)).toContain("rosinante");
     });
 
-    /**
-     * p2's OP16-079 Yamato Leader swings at p1's rested `target`; OP16-100
-     * Hallowed Glacier Slash then stands that Leader back up only if an
-     * opposing Character was K.O.'d this turn. It stands in for OP03-076 Rob
-     * Lucci, whose clause watches the same fact.
-     */
     const yamato = (seed: string, target: string) => {
       const game = theirTurn(seed)
         .withBoard("p1", [character("target", target, { rested: true })])
@@ -553,7 +501,6 @@ describe("FAQ OP05 Green", () => {
   });
 
   describe("OP05-032 Pica", () => {
-    /** OP08-119 Kaido & Linlin K.O.s Pica and OP05-031 Buffalo together. */
     const both = (seed: string, order: "pica-first" | "buffalo-first") => {
       const pica = character("pica", "OP05-032");
       const buffalo = character("buffalo", "OP05-031");
@@ -599,7 +546,7 @@ describe("FAQ OP05 Green", () => {
       .withGivenDon("p2", "attacker", 5)
       .build();
     attack(game, "attacker", "p1-leader");
-    game.pass(); // no block
+    game.pass();
     game.play({ type: "activate-counter-event", sourceCardNumber: "OP05-039" });
     while (game.state.pendingEffect) {
       const pick = game
@@ -642,7 +589,6 @@ describe("FAQ OP05 Green", () => {
     it("OP05-040#2: at ten DON!! it is not optional", () => {
       const game = cage("faq-op05-040-2");
       game.pass();
-      // Nothing to decline: the turn has already moved on with the K.O. done.
       expect(game.state.pendingEffect).toBeNull();
       expect(game.state.activePlayer).toBe("p2");
       expect(ids(game.state.players.p2.board)).toEqual(["active"]);
@@ -652,7 +598,6 @@ describe("FAQ OP05 Green", () => {
 
 describe("FAQ OP05 Blue", () => {
   describe("OP05-047 Basil Hawkins", () => {
-    /** p2 swings at p1's Leader; p1 holds Hawkins and `hand` cards. */
     const hawkins = (seed: string, hand: number) =>
       theirTurn(seed)
         .withBoard("p1", [character("hawkins", "OP05-047")])
@@ -707,7 +652,6 @@ describe("FAQ OP05 Blue", () => {
     it("OP05-058#1: the turn player trims their hand first, then the opponent", () => {
       const game = waste("faq-op05-058-1");
       useEvent(game, "OP05-058");
-      // Who answers each hand trim; the bury's ordering comes first (#2).
       const order: string[] = [];
       while (game.state.pendingEffect) {
         const trimming = game
@@ -728,7 +672,6 @@ describe("FAQ OP05 Blue", () => {
       expect(game.state.players.p2.hand).toHaveLength(5);
     });
 
-    /** The one `order-to-bottom` offer, reordered by `order`. */
     const reorder = (game: Game, order: string) => {
       const offer = game
         .legalActions()
@@ -752,7 +695,6 @@ describe("FAQ OP05 Blue", () => {
       const game = waste("faq-op05-058-2");
       useEvent(game, "OP05-058");
 
-      // p1 orders its two bodies first, then p2 its own.
       expect(game.player).toBe("p1");
       expect(reorder(game, "order:1,0")).toEqual(["mine-1", "mine-2"]);
       expect(game.player).toBe("p2");
@@ -772,10 +714,6 @@ describe("FAQ OP05 Blue", () => {
 });
 
 describe("FAQ OP05 Purple", () => {
-  /**
-   * p2 swings at p1's Leader. p1 holds O-Nami and OP05-075 Mr.1 on ten DON!!,
-   * with a second Mr.1 in hand for the first to play.
-   */
   const mrOne = (seed: string) => {
     const game = theirTurn(seed)
       .withBoard("p1", [
@@ -817,8 +755,6 @@ describe("FAQ OP05 Purple", () => {
   });
 
   it("OP05-062#2: O-Nami is not named [Nami]", () => {
-    // OP01-016 Nami's search takes a Straw Hat Crew card "other than" a
-    // [Nami]; O-Nami is one it may take.
     const game = myTurn("faq-op05-062-2")
       .withHand("p1", [instance("nami", "OP01-016")])
       .withDeckTop("p1", [
@@ -847,7 +783,6 @@ describe("FAQ OP05 Purple", () => {
       game.submit(pick ?? game.action({ type: "resolve-effect" }));
     }
     expect(onBoard(game, "p1", "mr1-hand")).toBe(true);
-    // Straight on to the Block Step: no second [On Your Opponent's Attack].
     expect(game.state.phase).toBe("block");
     expect(game.state.pendingEffect).toBeNull();
   });
@@ -879,10 +814,6 @@ describe("FAQ OP05 Black", () => {
   });
 
   describe("Saint Charlos and Saint Rosward", () => {
-    /**
-     * p1's Saint stands alone, so p2's `target` is cheap -- until EB01-049
-     * T-Bone (no {Celestial Dragons} type) arrives with its cost-2 K.O.
-     */
     const saint = (seed: string, saintNumber: string, target: string) => {
       const game = myTurn(seed)
         .withBoard("p1", [character("saint", saintNumber)])
@@ -909,7 +840,6 @@ describe("FAQ OP05 Black", () => {
   });
 
   it("OP05-086#1: Vivi loses [Blocker] once the trash drops under ten", () => {
-    // p2's OP05-079 Viola sends three of p1's ten trash cards under p1's deck.
     const game = theirTurn("faq-op05-086-1")
       .withBoard("p1", [character("vivi", "OP05-086")])
       .withTrash("p1", copies(10, "FIX-001", "p1-trash"))
@@ -933,8 +863,6 @@ describe("FAQ OP05 Black", () => {
 
   describe("OP05-087 Hakuba", () => {
     it("OP05-087#1: a Character the K.O. cannot touch buys no −5 cost", () => {
-      // OP06-109 Denjiro (two DON!!, opponent at three Life or less) stands in
-      // for OP03-088 Fukurou: neither can be K.O.'d by effects.
       const game = myTurn("faq-op05-087-1")
         .withBoard("p1", [
           character("hakuba", "OP05-087"),
@@ -956,8 +884,6 @@ describe("FAQ OP05 Black", () => {
     });
 
     it("OP05-087#2: a K.O. replaced by another cost buys no −5 cost", () => {
-      // OP05-032 Pica stands in for OP04-082 Kyros: it rests another
-      // Character instead of being K.O.'d.
       const game = myTurn("faq-op05-087-2")
         .withBoard("p1", [
           character("hakuba", "OP05-087"),
@@ -1024,7 +950,6 @@ describe("FAQ OP05 Black", () => {
 
 describe("FAQ OP05 Yellow", () => {
   describe("OP05-098 Enel (Leader)", () => {
-    /** p2 swings at p1's Enel Leader with `lifeCard` as p1's last Life. */
     const enel = (
       seed: string,
       lifeCard: string,
@@ -1039,14 +964,7 @@ describe("FAQ OP05 Yellow", () => {
         .withGivenDon("p2", attacker.instanceId, 2)
         .build();
 
-    // All four rulings come down to one timing: the Leader's clause is decided
-    // as the Life card leaves, and resolves once the Damage Step is over --
-    // after the Trigger and after a [Double Attack]'s second point. See
-    // `pendingDamageReactions`.
-    //
-    // #1: the Trigger is offered with Life still at 0, and Enel answers after.
     it("OP05-098#1: the Trigger is decided first, and the Leader's clause follows it", () => {
-      // OP06-116 Reject's Trigger draws a card.
       const game = enel("faq-op05-098-1", "OP06-116");
       attack(game, "attacker", "p1-leader");
       passDefence(game);
@@ -1060,10 +978,7 @@ describe("FAQ OP05 Yellow", () => {
       expect(ids(game.state.players.p1.life)).toEqual(["p1-deck-2"]);
     });
 
-    // #2: the Trigger refills Life from 0 first, and Enel still adds one.
     it("OP05-098#2: a Trigger that refills Life from 0 does not stop the Leader's clause", () => {
-      // OP06-115's Trigger stands in for OP03-118 Ikoku Sovereignty: at 0
-      // Life it adds the top of the deck to Life.
       const game = enel("faq-op05-098-2", "OP06-115");
       attack(game, "attacker", "p1-leader");
       passDefence(game);
@@ -1072,7 +987,6 @@ describe("FAQ OP05 Yellow", () => {
       expect(game.state.players.p1.life).toHaveLength(2);
     });
 
-    // #3: Shura's [On Play] and Enel's clause wait together, so p1 orders them.
     it("OP05-098#3: Shura's [On Play] and the Leader's clause go in the order the player picks", () => {
       const game = enel("faq-op05-098-3", "OP05-106");
       attack(game, "attacker", "p1-leader");
@@ -1083,7 +997,6 @@ describe("FAQ OP05 Yellow", () => {
       expect(game.summaries("p1").some((s) => s.includes("Shura"))).toBe(true);
     });
 
-    // #4: the second point finds no Life and does nothing; Enel then adds one.
     it("OP05-098#4: both Double Attack damage land before the Leader adds a Life card", () => {
       const game = enel(
         "faq-op05-098-4",
@@ -1107,7 +1020,6 @@ describe("FAQ OP05 Yellow", () => {
 
   describe("OP05-100 Enel", () => {
     it("OP05-100#1: its controller's own effect leaving it off the field can be replaced", () => {
-      // OP07-055 Snake Dance returns one of its controller's own Characters.
       const game = theirTurn("faq-op05-100-1")
         .withBoard("p1", [character("enel", "OP05-100")])
         .withHand("p1", [instance("dance", "OP07-055")])
@@ -1141,8 +1053,6 @@ describe("FAQ OP05 Yellow", () => {
     });
 
     it("OP05-100#2: a cost it was chosen for and replaced is not paid, so nothing follows", () => {
-      // OP05-056 X.Barrels stands in for OP01-047 Trafalgar Law: a Character
-      // of its controller's leaves the field to pay for what comes next.
       const game = myTurn("faq-op05-100-2")
         .withBoard("p1", [character("enel", "OP05-100")])
         .withHand("p1", [instance("barrels", "OP05-056")])

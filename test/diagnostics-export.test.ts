@@ -47,7 +47,6 @@ describe("match diagnostics export", () => {
       ...trace.checkpoints.flatMap((checkpoint) => [...checkpoint.events]),
     ];
 
-    // The whole log, once -- not the log so far, once per action.
     expect(rebuilt).toEqual(controller.activeObservation.publicEvents);
     expect(trace.checkpoints.length).toBeGreaterThan(1);
   });
@@ -142,7 +141,6 @@ describe("match diagnostics export", () => {
     expect(call.llm?.plan).toEqual(["attack later"]);
     expect(call.llm?.responseId).toBe("resp-now");
     expect(call.llm?.reasoningSummary).toBe("summary text");
-    // The observation is an object here, not a JSON string buried in the request.
     const observation = call.llm?.observation as {
       state: Record<string, unknown>;
     };
@@ -171,18 +169,10 @@ describe("match diagnostics export", () => {
         }
       ).note,
     ).toContain("not the exact provider request");
-    // The turn plan survives that reload: the normalized response carries it
-    // under the key the answer itself uses, so the history still shows it.
     expect(callSummary(legacy.llmRecords[0]!).plan).toEqual(["attack later"]);
   });
 
   it("joins a reloaded call onto its own action, not onto its call index", () => {
-    // The count used to advance only on decisions that carried a call, so a
-    // call's `actionCount` came out as its position among the calls. In any
-    // trace with a second seat that is not a model -- a human game, an LLM
-    // against a rules agent -- that is a step from much earlier in the match,
-    // and the history showed the model explaining somebody else's move. A
-    // screenshot of the history is what caught it.
     const controller = playSome(9);
     const trace = controller.trace();
     const lateAction = trace.checkpoints[7]!;
@@ -212,8 +202,6 @@ describe("match diagnostics export", () => {
 
     const reloaded = inspectExportedMatch(jsonl);
     expect(reloaded.llmRecords).toHaveLength(1);
-    // The eighth action, because that is the action it chose -- not the first,
-    // because it is the first call.
     expect(reloaded.llmRecords[0]?.actionCount).toBe(8);
     expect(reloaded.llmRecords[0]?.actionId).toBe(lateAction.actionId);
   });
@@ -289,7 +277,6 @@ describe("match diagnostics export", () => {
     expect(
       parseExportedMatch(JSON.stringify(controller.trace())).actions,
     ).toEqual([...saved.actions]);
-    // Loading a match requires a trace; a bare save carries no event history.
     expect(() => parseExportedMatch(JSON.stringify(saved))).toThrow(
       "UNRECOGNISED_MATCH_FILE",
     );

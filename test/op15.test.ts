@@ -14,19 +14,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * OP15 "A Fist of Divine Speed", card by card.
- *
- * The set ships as a whole series rather than as a deck (see
- * `packages/cards/src/op15.ts`), so these positions are built on the format's
- * own ST31/ST32 decks with the OP15 card put where the clause under test needs
- * it. That is deliberate: a clause that only works next to its own archetype is
- * a clause with a hidden dependency, and building it against a neutral board is
- * what surfaces one.
- *
- * `bareTable()` leaves both decks empty, so a clause that looks at or draws
- * from the deck says so by stacking one with `withDeckTop`.
- */
 const table = (seed: string) =>
   scenario()
     .decks(
@@ -37,15 +24,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/**
- * Decline the block and Counter steps of a declared attack, so the battle
- * resolves.
- *
- * An `[On K.O.]` is only reachable through a real battle, and these two
- * declines are the engine's own steps -- driving them here keeps each test
- * about the clause under it rather than about the battle flow. Written as a
- * loop because the engine skips a step the defender has no options for.
- */
 const declineDefence = (game: {
   state: { phase: string };
   pass: () => unknown;
@@ -63,8 +41,6 @@ describe("OP15-004 Sea Cat", () => {
       .withBoard("p2", [character("target", "ST32-004")])
       .withHand("p1", [instance("sea-cat", "OP15-004")])
       .withState((state) => {
-        // The clause reads the Leader's *current* power, which is what the
-        // Red/Alabasta package spends its own Leader down to.
         state.players.p1.leaderBasePowers = [
           { value: 0, expiresAtTurn: state.turn + 2 },
         ];
@@ -111,7 +87,6 @@ describe("OP15-007 Gin", () => {
     expect(
       game.state.players.p1.board.map((card) => card.instanceId),
     ).toContain("free");
-    // A free play: only Gin's own 6 DON!! left the cost area.
     expect(game.state.players.p1.activeDon.length).toBe(donBefore - 6);
   });
 
@@ -147,7 +122,6 @@ describe("OP15-028 Meowban Brothers", () => {
     game.play({ type: "resolve-effect", optionId: "victim" });
 
     expect(game.state.players.p2.board[0]?.attachedDon).toHaveLength(1);
-    // The DON!! is theirs and it is now unspendable, which is the whole point.
     expect(game.state.players.p2.activeDon.length).toBe(costArea - 1);
   });
 
@@ -176,7 +150,6 @@ describe("OP15-029 Bartholomew Kuma", () => {
     game.play({ type: "play-card", cardNumber: "OP15-029" });
     game.play({ type: "resolve-effect", optionId: "locked" });
 
-    // The engine holds the lock as a turn stamp on the card, not as a list.
     expect(game.state.players.p2.board[0]?.cannotRestUntilTurn).toBe(
       game.state.turn + 1,
     );
@@ -387,7 +360,6 @@ describe("OP15-092 Monkey.D.Luffy", () => {
   });
 
   it("sets its Leader's base power to 7000 on the opponent's turn at 20", () => {
-    // p1 is the turn player, so this is p2's opponent's turn.
     const shallow = luffy("op15-092-leader-19", "p2", 19).build();
     expect(currentPower(shallow.state, "p2", "p2-leader")).toBe(5000);
 
@@ -496,8 +468,6 @@ describe("OP15 self-mill", () => {
 
   it("OP15-081 buries nothing under a Leader without the type", () => {
     const game = table("op15-081-off")
-      // Krieg is East Blue/Krieg Pirates -- ST31's and ST32's own Leaders both
-      // carry {Straw Hat Crew}, so the negative case needs one that does not.
       .withLeader("p1", "OP15-001")
       .withHand("p1", [instance("sanji", "OP15-081")])
       .withDeckTop("p1", copies(6, "ST32-005", "fuel"))
@@ -540,7 +510,7 @@ describe("OP15 self-mill", () => {
       .withBoard("p1", [character("hogback", "OP15-084", { rested: true })])
       .withBoard("p2", [character("killer", "ST32-002")])
       .withDeckTop("p1", copies(1, "ST32-005", "refill"))
-      // `bareTable()` empties both decks, and the opponent draws on their turn.
+      // bareTable() empties both decks; p2 needs cards so game.pass() does not deck p2 out on draw.
       .withDeckTop("p2", copies(3, "ST32-005", "p2-deck"))
       .build();
 
@@ -599,7 +569,6 @@ describe("OP15 DON!!-given removal", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP15-027" });
-    // The unmarked Character is never on the table as an option.
     expect(
       game.legalActions().some((action) => action.summary.includes("Zoro")),
     ).toBe(false);
@@ -649,8 +618,6 @@ describe("OP15 DON!!-given removal", () => {
       attackerInstanceId: "mohji",
       targetInstanceId: "p2-leader",
     });
-    // 2000 printed power and no DON!! given: below the power ceiling but not
-    // marked, so the clause finds nothing.
     expect(game.state.pendingEffect).toBeNull();
     expect(game.state.players.p2.board).toHaveLength(1);
   });
@@ -708,8 +675,6 @@ describe("OP15 Dressrosa toolbox", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "fodder" });
 
-    // The printed colon puts the Leader check after the cost: the discard is
-    // paid either way.
     expect(
       game.state.players.p1.trash.map((card) => card.instanceId),
     ).toContain("fodder");
@@ -800,8 +765,6 @@ describe("OP15-086 Nami", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP15-086" });
-    // ST31-004 costs 7 and would be legal; OP11-003 costs 5. Both are Straw Hat
-    // Crew, so the ceiling is what has to be checked, not the type.
     game.play({ type: "resolve-effect", optionId: "revived" });
 
     expect(
@@ -887,13 +850,11 @@ describe("OP15 Events", () => {
       .withDeckTop("p1", copies(2, "ST32-005", "drawn"))
       .build();
 
-    // An Event is activated out of hand, not "played" as a Character is.
     game.play({ summary: "Go Ahead and Use 'Em" });
     game.play({ type: "resolve-effect", optionId: "blocker" });
     game.play({ type: "resolve-effect", optionId: "target" });
 
     expect(hasKeyword(game.state, "p1", "target", "Blocker")).toBe(true);
-    // The other branch is gone: no draw happened.
     expect(game.state.players.p1.hand).toHaveLength(0);
   });
 
@@ -943,7 +904,6 @@ describe("OP15-011 Pearl", () => {
       .withBoard("p2", [character("pearl", "OP15-011")])
       .build();
 
-    // p1 is the turn player, so this is Pearl's controller's opponent's turn.
     expect(hasKeyword(game.state, "p2", "pearl", "Blocker")).toBe(true);
     expect(currentPower(game.state, "p2", "pearl")).toBe(6000);
   });
@@ -1025,8 +985,6 @@ describe("OP15-080 Oars", () => {
 
   it("gains +7000 beside a 10000-power Gecko Moria, and not beside a second Oars", () => {
     const paired = table("op15-080")
-      // OP14-104 is the pool's 10000-power Gecko Moria, so the threshold is met
-      // on printed power alone.
       .withBoard("p1", [
         character("oars", "OP15-080"),
         character("moria", "OP14-104"),
@@ -1118,7 +1076,6 @@ describe("OP15 East Blue DON!! lockdown", () => {
       .build();
 
     game.play({ summary: "It's an Order" });
-    // Only two DON!! or more qualifies: the one-DON!! Character is not offered.
     expect(
       game.legalActions().some((action) => action.summary.includes("Zoro")),
     ).toBe(false);
@@ -1135,9 +1092,7 @@ describe("OP15-033 Hody Jones", () => {
 
   it("sets a Fish-Man Leader active and banks a Life card", () => {
     const game = table("op15-033")
-      // No Leader in the pool prints {Fish-Man}. The Sealed Battle promo Leader
-      // is "treated as a card with all card names, types, and attributes", so it
-      // is what makes the positive branch reachable at all.
+      // No pool Leader prints {Fish-Man}; SEALED-LUFFY carries all types so this branch is reachable.
       .withLeader("p1", "SEALED-LUFFY")
       .withHand("p1", [instance("hody", "OP15-033")])
       .withLife("p1", [instance("life-card", "ST32-005")])
@@ -1204,8 +1159,6 @@ describe("OP15 Sky Island Life economy", () => {
 
     game.play({ summary: "Urouge" });
 
-    // No face-up Life card, so the `min: 1` choose finds nothing and the
-    // whole paying branch resolves to nothing.
     expect(game.state.players.p1.board[0]?.attachedDon).toEqual([]);
   });
 
@@ -1241,7 +1194,6 @@ describe("OP15 Sky Island Life economy", () => {
       .withLife("p2", copies(2, "ST32-005", "their-life"))
       .build();
 
-    // A cost-4 Character is out of reach behind only 2 Life.
     narrow.play({ type: "play-card", cardNumber: "OP15-102" });
     expect(narrow.state.pendingEffect).toBeNull();
     expect(narrow.state.players.p2.board[0]?.rested).toBe(false);
@@ -1319,7 +1271,6 @@ describe("OP15 Sky Island Life economy", () => {
       "hit-1",
       "hit-2",
     ]);
-    // The third match went to the bottom with the rest: "up to a total of 2".
     expect(game.state.players.p1.deck.map((card) => card.instanceId)).toEqual(
       expect.arrayContaining(["hit-3", "miss-1", "miss-2"]),
     );
@@ -1341,7 +1292,6 @@ describe("OP15-031 Purinpurin", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP15-031" });
-    // ST32-005 costs 1 and carries 1; ST32-004 costs 4 and carries 1.
     expect(
       game.legalActions().some((action) => action.summary.includes("Rayleigh")),
     ).toBe(false);
@@ -1387,12 +1337,9 @@ describe("OP15-023 Arlong", () => {
     });
     declineDefence(game);
 
-    // The attacker rested to declare, so it and the Leader are both eligible.
     expect(
       game.legalActions().some((action) => action.summary.includes("Oden")),
     ).toBe(true);
-    // The attacker is the only rested card once it is chosen -- the Leader
-    // never rested -- so the lock resolves without a second decision.
     game.play({ type: "resolve-effect", optionId: "killer" });
 
     expect(game.state.players.p2.board[0]?.cannotRefreshUntilTurn).toBe(
@@ -1425,11 +1372,6 @@ describe("OP15 Red removal Events", () => {
     expect(game.state.players.p2.board).toHaveLength(0);
   });
 
-  // Robin's [On K.O.] damages p1 from inside the Fire Fist chain and opens a
-  // [Trigger] window, while OP15-119 Luffy's reaction to the Event is still
-  // queued for p2. Answering that reaction must hand the game back to the open
-  // Trigger, not to the Main Phase the chain interrupted: resuming Main left
-  // the Life card parked in the window and the next battle deleted it.
   it("OP15-020 leaves a [Trigger] its chain opened waiting for its owner", () => {
     const game = table("op15-020-trigger")
       .withHand("p1", [
@@ -1453,8 +1395,6 @@ describe("OP15 Red removal Events", () => {
     game.play({ type: "resolve-effect", optionId: "pitch-1" });
     game.play({ type: "resolve-effect", optionId: "pitch-2" });
     game.play({ type: "resolve-effect", optionId: "robin" });
-    // p2 answers its two optional clauses -- Robin's damage and Luffy's
-    // reveal -- in whatever order the engine asks for them.
     let guard = 0;
     while (game.state.pendingEffect && game.state.activePlayer === "p2") {
       if (guard++ > 10) throw new Error("p2's choices never settled");
@@ -1477,11 +1417,6 @@ describe("OP15 Red removal Events", () => {
     ).toBe(1);
   });
 
-  // The discount is a hand price, and an Event is activated out of the hand
-  // rather than played onto the field: the `effectiveCost` above is what "cost
-  // N or less" clauses read, and for most of this card's life it was the only
-  // thing the discount reached. The activation itself was charged the mechanic
-  // table's flat 4, so on 1 DON!! the Event was not even offered.
   it("OP15-021 is activated for 1 DON!! behind four Events in the trash", () => {
     const game = table("op15-021-activation-price")
       .withHand("p1", [instance("ace", "OP15-021")])
@@ -1576,7 +1511,6 @@ describe("OP15 Leaders", () => {
       .withGivenDon("p2", "p2-leader", 1)
       .build();
 
-    // p1 is the turn player, which is Krieg's "[Opponent's Turn]".
     expect(currentPower(game.state, "p1", "victim")).toBe(3000);
   });
 
@@ -1629,30 +1563,22 @@ describe("OP15 Leaders", () => {
       attackerInstanceId: "p1-leader",
       targetInstanceId: "p2-leader",
     });
-    // The Character in hand is not an Event or Stage and is never offered.
     expect(
       game.legalActions().some((action) => action.summary.includes("Rayleigh")),
     ).toBe(false);
     game.play({ type: "resolve-effect", optionId: "event-1" });
-    // Trashing the second Event empties the eligible hand, so the trade closes
-    // itself rather than asking for a "choose no more cards".
     game.play({ type: "resolve-effect", optionId: "event-2" });
 
-    // 5000 printed plus 1000 for each of the two cards trashed.
     expect(battleAttackPower(game.state)).toBe(7000);
   });
 
   it("OP15-002 draws only after a 3-cost Event has been activated", () => {
     const game = table("op15-002-main")
       .withLeader("p1", "OP15-002")
-      // OP15-019 is a 3-cost Event on the mechanic table, which is the path
-      // that records the activation.
       .withHand("p1", [instance("event", "OP15-019")])
       .withDeckTop("p1", copies(3, "ST32-005", "drawn"))
       .build();
 
-    // Before any Event: the gate is the program's own outer condition, so the
-    // activation is not offered at all.
     expect(
       game
         .legalActions()
@@ -1686,7 +1612,6 @@ describe("OP15 Leaders", () => {
     expect(game.state.phase).not.toBe("finished");
 
     game.pass();
-    // "[printed text omitted -- pnpm card:text <card>]"
     expect(game.state.phase).toBe("finished");
     expect(game.state.winner).toBe("p2");
   });
@@ -1743,8 +1668,6 @@ describe("OP15-008 Krieg", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "krieg" });
 
-    // −1000 for each of the three DON!! on the marked Character, across their
-    // whole board.
     for (const card of game.state.players.p2.board) {
       expect(card.powerModifiers).toContainEqual(
         expect.objectContaining({ amount: -3000 }),
@@ -1769,7 +1692,6 @@ describe("OP15 free Event activation", () => {
 
     const donBefore = game.state.players.p1.activeDon.length;
     game.play({ type: "play-card", cardNumber: "OP15-014" });
-    // The 7-cost Event is over the printed ceiling.
     expect(
       game
         .legalActions()
@@ -1778,7 +1700,6 @@ describe("OP15 free Event activation", () => {
     game.play({ type: "resolve-effect", optionId: "event" });
     game.play({ type: "resolve-effect", optionId: "draw" });
 
-    // Only Bartolomeo's own 4 DON!! were spent; the Event cost nothing.
     expect(game.state.players.p1.activeDon.length).toBe(donBefore - 4);
     expect(
       game.state.players.p1.trash.map((card) => card.instanceId),
@@ -1842,8 +1763,6 @@ describe("OP15 remaining Green and Purple clauses", () => {
 
     expect(hasKeyword(game.state, "p2", "usopp", "Blocker")).toBe(true);
 
-    // OP15-027 rests "a Character with a DON!! card given" -- Usopp qualifies on
-    // every filter except the one it prints itself.
     game.play({ type: "play-card", cardNumber: "OP15-027" });
     expect(game.state.pendingEffect).toBeNull();
     expect(game.state.players.p2.board[0]?.rested).toBe(false);
@@ -1908,10 +1827,6 @@ describe("OP15 remaining Green and Purple clauses", () => {
     expect(luffy.grantedAttributes?.attributes).toEqual(["Slash"]);
   });
 
-  // The granted <Slash> is the attacker's attribute for the turn, so the
-  // "cannot be K.O.'d in battle by <Slash>" clauses read it like a printed one.
-  // Four given DON!! put the 4000 Luffy at 8000, over both bodies, so power
-  // alone would win either fight.
   it.each([
     ["OP03-008", 0],
     ["P-052", 1],
@@ -1948,13 +1863,6 @@ describe("OP15 remaining Green and Purple clauses", () => {
   );
 });
 
-/**
- * The four clauses the Krieg feature deck brings into a shipped list.
- *
- * Bandai's own deck_095 list is the first shipped deck to run OP15-003,
- * OP15-009 and OP15-037, and a card only enters the clause-coverage gate once
- * a deck ships it -- so these are the clauses the list is responsible for.
- */
 describe("OP15 Krieg feature deck", () => {
   covers("OP15-003", "[Activate: Main]", "static");
   covers("OP15-009", "static");
@@ -1977,8 +1885,6 @@ describe("OP15 Krieg feature deck", () => {
   });
 
   it("OP15-003 trashes a small body from hand instead of being K.O.'d", () => {
-    // The clause omits "by your opponent's effect", so losing a fight is a
-    // K.O. it answers -- which is what makes a 6000 body hard to move.
     const game = scenario()
       .decks(
         "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -2064,8 +1970,6 @@ describe("OP15 Krieg feature deck", () => {
       .build();
 
     game.play({ summary: "The Outcome" });
-    // The copy of itself on top is {East Blue} too, and the printed clause
-    // names it out: only Gin is offered.
     expect(
       game.legalActions().some((action) => action.summary.includes("Outcome")),
     ).toBe(false);
@@ -2103,8 +2007,6 @@ describe("OP15 Krieg feature deck", () => {
     game.play({ summary: "Resolve battle without more counters" });
     game.play({ summary: "Trigger" });
 
-    // The Life card is spent activating the Trigger, so the draw is the whole
-    // of what the clause is worth: the Event itself goes to the trash.
     expect(game.state.players.p2.hand.length).toBe(handBefore + 1);
     expect(
       game.state.players.p2.trash.map((card) => card.cardNumber),
@@ -2112,23 +2014,11 @@ describe("OP15 Krieg feature deck", () => {
   });
 });
 
-/**
- * "From your opponent's cost area" reaches the rested half of it.
- *
- * The position these three cards are actually played into: it is your turn, so
- * the opponent's DON!! is rested precisely to the extent that they spent it. An
- * active-only reading gave nothing at all there, which is what a player sees as
- * a card that did not resolve.
- */
 describe("OP15 cost-area gifts", () => {
   covers("OP15-028", "[On Play]");
   covers("OP15-025", "[On Play]");
   covers("OP15-023", "[Activate: Main]");
 
-  /**
-   * An opponent who has spent their whole turn: every DON!! they hold is
-   * rested, and their cost area still holds all ten of them.
-   */
   const spentOpponent = (seed: string) =>
     table(seed)
       .withLeader("p1", "OP15-001")
@@ -2148,9 +2038,6 @@ describe("OP15 cost-area gifts", () => {
   });
 
   it("OP15-025 takes the active DON!! first, then the rested one", () => {
-    // Two DON!! out of a cost area holding one active card and the rest rested.
-    // The active one is the half that could still have paid for something this
-    // turn, so it goes first and the rested pile covers the remainder.
     const game = table("op15-025-cost-area")
       .withLeader("p1", "OP15-001")
       .withHand("p1", [instance("kuro", "OP15-025")])
@@ -2177,21 +2064,11 @@ describe("OP15 cost-area gifts", () => {
     game.play({ type: "resolve-effect", optionId: "victim" });
     game.play({ type: "resolve-effect", optionId: "victim" });
 
-    // One DON!! for the cost and one for the payoff, both out of a cost area
-    // that held nothing active at all.
     expect(game.state.players.p2.board[0]?.attachedDon).toHaveLength(2);
     expect(game.state.players.p2.restedDon).toHaveLength(8);
   });
 });
 
-/**
- * The clauses the (Red/Blue) Lucy feature deck is responsible for.
- *
- * Bandai's own deck_096 list is the first shipped deck to run OP15-006,
- * OP15-019, OP15-052, OP15-054 and OP15-057, and a card only enters the
- * clause-coverage gate once a deck ships it -- so these are the clauses that
- * arrived with the list.
- */
 describe("OP15 Lucy feature deck", () => {
   covers("OP15-006", "static");
   covers("OP15-019", "[Main]", "[Trigger]");
@@ -2236,8 +2113,6 @@ describe("OP15 Lucy feature deck", () => {
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "drawn",
     ]);
-    // "until the end of your opponent's next End Phase", so it is still on the
-    // Leader while the opponent attacks into it -- the point of the card.
     expect(game.state.players.p1.leaderPowerModifiers).toContainEqual(
       expect.objectContaining({ amount: 1000 }),
     );
@@ -2300,7 +2175,6 @@ describe("OP15 Lucy feature deck", () => {
     declineDefence(game);
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 
-    // Their choice, out of their own hand, and to the bottom of their deck.
     expect(game.state.players.p2.hand).toHaveLength(1);
     expect(game.state.players.p2.deck.at(-1)?.instanceId).toBeDefined();
     expect(game.state.players.p1.board).toHaveLength(0);
@@ -2312,8 +2186,6 @@ describe("OP15 Lucy feature deck", () => {
       .withBoard("p2", [character("blocker", "ST32-004", { rested: true })])
       .withHand("p2", [instance("kept", "ST32-004")])
       .withState((state) => {
-        // K.O. it on p1's own turn: the [Opponent's Turn] gate is the whole
-        // difference between this case and the one above.
         state.players.p1.board[0]!.powerModifiers = [
           { amount: -6000, expiresAtTurn: state.turn + 1 },
         ];
@@ -2349,8 +2221,6 @@ describe("OP15 Lucy feature deck", () => {
     game.play({ type: "play-card", cardNumber: "OP17-014" });
     game.play({ type: "resolve-effect", optionId: "threatened" });
     game.play({ summary: "Bottom-deck one of yours" });
-    // "1 of your Characters": Leo may hand over itself rather than the card
-    // the opponent aimed at.
     game.play({ type: "resolve-effect", optionId: "leo" });
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 
@@ -2362,8 +2232,6 @@ describe("OP15 Lucy feature deck", () => {
   });
 
   it("OP15-052 bottoming another Character raises no second replacement", () => {
-    // Leo's cost moves a Character of its own controller's: their clause, not
-    // the opponent's effect, so it is not a removal Leo answers again.
     const game = scenario()
       .decks(
         "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -2399,11 +2267,6 @@ describe("OP15 Lucy feature deck", () => {
   });
 
   it("OP15-052 bottoming a later target of the same K.O. answers the whole K.O.", () => {
-    // OP15-114 K.O.s every 0-power Character in one node. Answering the first
-    // K.O. with Leo's replacement can bottom a card further down that list.
-    // One removal of several Characters is one event, so the one payment
-    // protects every target Leo covers -- Leo included -- and the bottomed card
-    // is not asked about again.
     const game = scenario()
       .decks(
         "(Red/Blue) Lucy - Official Feature Deck",
@@ -2412,7 +2275,6 @@ describe("OP15 Lucy feature deck", () => {
       .seed("op15-052-later-target")
       .atTurn(12, { active: "p2" })
       .bareTable()
-      // Real cards: Wyper's flip needs a face-down Life card to pay with.
       .withLife("p2", copies(2, "ST32-004", "p2-life"))
       .withBoard("p1", [
         character("rebecca-a", "OP15-053"),
@@ -2426,8 +2288,6 @@ describe("OP15 Lucy feature deck", () => {
     game.play({
       summary: "Turn 1 card from the top of your Life cards face-up",
     });
-    // Rebecca A is first in the K.O. list; Leo answers it by bottoming
-    // Rebecca B, the next card in the same list.
     game.play({ summary: "to save Rebecca" });
     game.play({ type: "resolve-effect", optionId: "rebecca-b" });
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
@@ -2456,8 +2316,6 @@ describe("OP15 Lucy feature deck", () => {
     game.play({ type: "activate-main", cardNumber: "OP15-054" });
     game.play({ summary: "Draw 2" });
     game.play({ type: "resolve-effect", optionId: "pitched" });
-    // OP15-006 is a cost-4 {Dressrosa} Character and OP15-053 a cost-1 one;
-    // both are inside the printed bound, and the play is free.
     const donBefore = game.state.players.p1.activeDon.length;
     game.play({ type: "resolve-effect", optionId: "drawn-b" });
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
@@ -2496,8 +2354,6 @@ describe("OP15 Lucy feature deck", () => {
       "drawn",
     ]);
 
-    // ST31's Leader has no {Dressrosa} type, so the Stage lands and draws
-    // nothing at all.
     const off = withLeader("op15-057-off", "ST31-001");
     off.play({ type: "play-card", cardNumber: "OP15-057" });
     expect(off.state.pendingEffect).toBeNull();
@@ -2518,11 +2374,8 @@ describe("OP15 Lucy feature deck", () => {
       .withStage("p1", instance("kingdom", "OP15-057"))
       .withHand("p1", [
         instance("pitched", "OP15-020"),
-        // A Character is not an Event or a Stage, so it cannot pay.
         instance("not-payment", "OP15-053"),
       ])
-      // 6000 against a 5000 Leader: the Stage's +2000 is exactly what turns
-      // this attack from a Life card taken into one that bounces off.
       .withBoard("p2", [character("attacker", "OP15-014")])
       .withLife("p1", [instance("life-a", "OP15-053")])
       .build();
@@ -2533,12 +2386,9 @@ describe("OP15 Lucy feature deck", () => {
       attackerInstanceId: "attacker",
       targetInstanceId: "p1-leader",
     });
-    // The Leader's own [On Your Opponent's Attack] asks first, over the same
-    // hand: decline it, so what is measured below is the Stage's +2000 rather
-    // than a +1000 off the same card.
+    // Leader's [On Your Opponent's Attack] prompts first over the same hand; decline it to isolate the Stage's +2000.
     game.play({ summary: "Choose no more cards" });
     game.play({ summary: "Activate Dressrosa Kingdom" });
-    // A Character is not an Event or a Stage, so only the Fire Fist can pay.
     expect(game.summaries().join(" | ")).not.toContain("Rebecca");
     game.play({ type: "resolve-effect", optionId: "pitched" });
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });

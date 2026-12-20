@@ -43,9 +43,6 @@ describe("chat completions transport", () => {
     ]);
     expect(body.reasoning_effort).toBe("low");
     expect(body.response_format.json_schema.strict).toBe(true);
-    // Plan, reasoning, then the actions: an endpoint that returns no
-    // `reasoning_content` of its own still produces an explicable decision,
-    // and the order is the order the decision is made in.
     expect(body.response_format.json_schema.schema.required).toEqual([
       "turnPlan",
       "reasoning",
@@ -58,12 +55,9 @@ describe("chat completions transport", () => {
       body.response_format.json_schema.schema.properties.actionIds.items
         .pattern,
     ).toBe("^action-[0-9]+$");
-    // Responses-only fields must not leak onto this contract.
     expect(body).not.toHaveProperty("prompt_cache_key");
     expect(body).not.toHaveProperty("context_management");
     expect(body).not.toHaveProperty("input");
-    // The legal IDs stay out of the schema, so the prefix is identical between
-    // decisions and a caching proxy can reuse it.
     expect(JSON.stringify(body.response_format)).not.toContain("r0:pass");
   });
 
@@ -126,7 +120,6 @@ describe("chat completions transport", () => {
   });
 
   it("steps down to JSON mode when the endpoint refuses the schema", async () => {
-    // The failure OpenCode Zen returns for DeepSeek: a 400 naming the format.
     const sent: Record<string, unknown>[] = [];
     const client = new ChatCompletionsChatClient({
       model: "deepseek-v4-flash",
@@ -162,7 +155,6 @@ describe("chat completions transport", () => {
     ).toEqual(["json_schema", "json_object"]);
     expect(client.structuredOutputMode).toBe("json_object");
 
-    // The discovery is paid once: the next call starts where it left off.
     await client.complete({ messages: [{ role: "user", content: "again" }] });
     expect(sent).toHaveLength(3);
     expect((sent[2]?.response_format as { type?: string }).type).toBe(
@@ -171,8 +163,6 @@ describe("chat completions transport", () => {
   });
 
   it("says json in the prompt when JSON mode needs the word", () => {
-    // DeepSeek: "Prompt must contain the word 'json' in some form to use
-    // 'response_format' of type 'json_object'."
     const body = chatCompletionsBody(
       "deepseek-v4-flash",
       { structuredOutputs: "json_object" },
@@ -180,7 +170,6 @@ describe("chat completions transport", () => {
     ) as { messages: { content: string }[] };
     expect(body.messages.at(-1)?.content).toMatch(/json/i);
 
-    // A prompt that already says it is left alone.
     const untouched = chatCompletionsBody(
       "deepseek-v4-flash",
       { structuredOutputs: "json_object" },

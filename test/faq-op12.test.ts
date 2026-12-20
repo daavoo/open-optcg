@@ -10,20 +10,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for OP-12 "Legacy of the Master", one case per
- * ruling, named by the Q&A id (`<card>#<n>`, in the order the PDF prints them).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. A ruling the engine disagrees with is an `it.fails`
- * that says what the engine does instead: it turns green -- and so red under
- * `it.fails` -- the day the engine is fixed, which is the prompt to promote it.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/qa_op12.pdf
- */
-
-/** Rulings with no engine decision and no observable consequence to assert. */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const RAYLEIGH = "(Red) Silvers Rayleigh - Official Feature Deck";
@@ -42,7 +28,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first option. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -76,7 +61,6 @@ const table = (p1: string, p2: string, seed: string) =>
 const defending = (p1: string, p2: string, seed: string) =>
   scenario().decks(p1, p2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
-/** Two copies of OP12-019 Color of Arms Haki: one card number, two Events. */
 const twinEvents = () => copies(2, "OP12-019", "twin");
 
 describe("FAQ OP-12 red", () => {
@@ -84,7 +68,6 @@ describe("FAQ OP-12 red", () => {
     const manifest = deckManifests[RAYLEIGH]!;
     expect(validateDeck(manifest).errors).toEqual([]);
 
-    // ST23-001 Uta prints cost 6 and can discount itself in hand.
     const withUta = {
       ...manifest,
       cards: { ...manifest.cards, "OP12-012": 1, "ST23-001": 1 },
@@ -136,7 +119,6 @@ describe("FAQ OP-12 red", () => {
       it(`${id}: ${name}'s [On Play] adds a yellow [Monkey.D.Luffy]`, () => {
         const game = table(RAYLEIGH, ZORO, `faq-${id}`)
           .withHand("p1", [instance("searcher", cardNumber)])
-          // OP10-111 Monkey.D.Luffy is yellow.
           .withDeckTop("p1", [
             instance("yellow-luffy", "OP10-111"),
             ...copies(4, "ST32-004", "filler"),
@@ -178,8 +160,6 @@ describe("FAQ OP-12 red", () => {
   });
 
   it("OP12-014#2: Hancock's [Activate: Main] may give the DON!! that were on Hancock", () => {
-    // Every DON!! on the field is active except the two given to Hancock;
-    // trashing her rests those two, and they are the ones given on.
     const game = table(RAYLEIGH, ZORO, "faq-op12-014-2")
       .withBoard("p1", [character("hancock", "OP12-014")])
       .withGivenDon("p1", "hancock", 2)
@@ -225,7 +205,6 @@ describe("FAQ OP-12 red", () => {
 });
 
 describe("FAQ OP-12 [Silvers Rayleigh] Events", () => {
-  /** The Events' [Main] offers, by card number. */
   const mainOffers = (game: Game): string[] =>
     game
       .legalActions()
@@ -271,7 +250,6 @@ describe("FAQ OP-12 [Silvers Rayleigh] Events", () => {
   });
 
   it("OP12-016#2 / OP12-017#2 / OP12-019#2: no [Silvers Rayleigh] on the field, no [Main]", () => {
-    // ST31's Leader is Monkey.D.Luffy and the board is empty.
     const game = table(ST31, ZORO, "faq-op12-016-2")
       .withHand("p1", rayleighEvents())
       .build();
@@ -280,7 +258,6 @@ describe("FAQ OP-12 [Silvers Rayleigh] Events", () => {
   });
 
   describe("a [Silvers Rayleigh] Character takes the DON!!", () => {
-    /** Behind a Luffy Leader, so the ST32-004 Silvers Rayleigh Character is the only Rayleigh. */
     const rayleighCharacter = (seed: string, cardNumber: string) =>
       table(ST31, ZORO, seed)
         .withHand("p1", [instance("event", cardNumber)])
@@ -329,10 +306,10 @@ describe("FAQ OP-12 [Silvers Rayleigh] Events", () => {
     const game = table(RAYLEIGH, ZORO, "faq-op12-017-4")
       .withHand("p1", [instance("observation", "OP12-017")])
       .withDeckTop("p1", [
-        instance("green", "ST32-004"), // green, cost 4
-        instance("red", "OP12-015"), // red, cost 4
-        instance("event", "OP12-018"), // red Event
-        instance("cheap", "OP12-006"), // red, cost 1
+        instance("green", "ST32-004"),
+        instance("red", "OP12-015"),
+        instance("event", "OP12-018"),
+        instance("cheap", "OP12-006"),
       ])
       .build();
 
@@ -377,13 +354,12 @@ describe("FAQ OP-12 [Silvers Rayleigh] Events", () => {
 
 describe("FAQ OP-12 green", () => {
   describe("OP12-020 Roronoa Zoro (Leader)", () => {
-    /** p1's Zoro Leader holds `don` given DON!!; p2 has a rested Character and a [Blocker]. */
     const zoroTable = (seed: string, don: number, p2Leader?: string) => {
       let builder = table(ZORO, ST31, seed)
         .withGivenDon("p1", "p1-leader", don)
         .withBoard("p2", [
           character("target", "ST31-003", { rested: true }),
-          character("bonney", "OP12-118"), // [Blocker]
+          character("bonney", "OP12-118"),
         ])
         .withLife("p2", copies(3, "ST31-003", "p2-life"))
         .withHand("p2", [instance("snake-dance", "OP07-055")]);
@@ -391,7 +367,6 @@ describe("FAQ OP-12 green", () => {
       return builder.build();
     };
 
-    /** Passes the Block and Counter steps (and any Trigger) back to p1's Main Phase. */
     const finishBattle = (game: Game) => {
       let guard = 0;
       while (game.state.phase !== "main" || game.player !== "p1") {
@@ -423,7 +398,6 @@ describe("FAQ OP-12 green", () => {
     });
 
     it("OP12-020#2: a Leader attack blocked by a [Blocker] Leader is not a battle with a Character", () => {
-      // OP05-022 Donquixote Rosinante is a Leader with [Blocker].
       const game = zoroTable("faq-op12-020-2", 3, "OP05-022");
       game.play({
         type: "attack",
@@ -455,15 +429,13 @@ describe("FAQ OP-12 green", () => {
     });
 
     it("OP12-020#4: a target removed before the battle leaves nothing to set active", () => {
-      // p2's OP07-055 Snake Dance [Counter] returns its own attacked Character
-      // to hand, so the attack ends with no battle.
       const game = zoroTable("faq-op12-020-4", 3);
       game.play({
         type: "attack",
         attackerInstanceId: "p1-leader",
         targetInstanceId: "target",
       });
-      game.pass(); // no block
+      game.pass();
       game.play({
         type: "activate-counter-event",
         eventInstanceId: "snake-dance",
@@ -504,8 +476,6 @@ describe("FAQ OP-12 green", () => {
   });
 
   it("OP12-027#1: two active Koushirou each rest to save the other from one K.O.", () => {
-    // OP09-018 Get Out of Here! K.O.s up to 2 Characters totalling 4000 power
-    // or less; both 1000-power Koushirou are taken at once.
     const game = defending(ZORO, RAYLEIGH, "faq-op12-027-1")
       .withBoard("p1", [
         character("koushirou-1", "OP12-027"),
@@ -542,7 +512,7 @@ describe("FAQ OP-12 green", () => {
       const game = table(ZORO, ST31, "faq-op12-028-1")
         .withBoard("p1", [character("hiyori", "OP12-028")])
         .withDeckTop("p1", [
-          instance("red-zoro", "OP01-025"), // red, <Slash>
+          instance("red-zoro", "OP01-025"),
           ...copies(4, "ST31-003", "filler"),
         ])
         .build();
@@ -569,11 +539,7 @@ describe("FAQ OP-12 green", () => {
     });
   });
 
-  // ST12-003 Mihawk's [On Play] offers every other cost-4 <Slash> Character
-  // in hand, but not OP12-036, whose own text bars effects from playing it.
   it("OP12-036#1: Zoro cannot be played from hand by an effect, only by paying its cost", () => {
-    // ST12-003 Dracule Mihawk's [On Play] plays a <Slash> Character of cost 4
-    // or less from hand; OP12-036 qualifies on paper.
     const game = table(ZORO, ST31, "faq-op12-036-1")
       .withHand("p1", [
         instance("mihawk", "ST12-003"),
@@ -598,11 +564,6 @@ describe("FAQ OP-12 green", () => {
 });
 
 describe("FAQ OP-12 blue", () => {
-  /**
-   * p2's OP12-060 Boeuf Burst (behind the multicoloured Sanji Leader) returns
-   * one of p1's Characters of cost 4 or less to hand: an opponent's effect
-   * removing it from the field.
-   */
   const boeufBounce = (game: Game, target: string) => {
     game.play({ type: "activate-main", sourceCardNumber: "OP12-060" });
     game.play({ type: "resolve-effect", summary: "Bounce" });
@@ -614,8 +575,6 @@ describe("FAQ OP-12 blue", () => {
       instance("boeuf", "OP12-060"),
     ]);
 
-  // The replacement's hand trash is credited to Borsalino, the protector,
-  // so the Kuzan Leader's {Navy}-source watcher answers it.
   it("OP12-040#1 / OP12-053#1: Borsalino's hand-trash replacement draws off the Kuzan Leader", () => {
     const game = navyDefends("faq-op12-040-1")
       .withBoard("p1", [character("borsalino", "OP12-053")])
@@ -641,7 +600,6 @@ describe("FAQ OP-12 blue", () => {
         .build();
 
     it("OP12-041#1 / OP12-041#2: the Event goes to the trash, and only the DON!! −1 is paid", () => {
-      // OP06-019 Blue Dragon Seal Water Stream prints cost 3; K.O.s 5000 or less.
       const game = sanjiTable("faq-op12-041-1", [
         instance("water-stream", "OP06-019"),
       ]);
@@ -667,8 +625,6 @@ describe("FAQ OP-12 blue", () => {
     });
 
     it("OP12-041#4: an Event activated this way is an Event activation", () => {
-      // No "when you activate an Event" card on p1's own turn is registered,
-      // so the ruling is pinned on the event every such watcher reads.
       const game = sanjiTable("faq-op12-041-4", [
         instance("water-stream", "OP06-019"),
       ]);
@@ -685,7 +641,6 @@ describe("FAQ OP-12 blue", () => {
     });
 
     it("OP12-041#5: a {Straw Hat Crew} Event with only a [Counter] cannot be activated", () => {
-      // OP11-059 Gum-Gum King Cobra prints a [Counter] and a [Trigger], no [Main].
       const game = sanjiTable("faq-op12-041-5", [
         instance("king-cobra", "OP11-059"),
       ]);
@@ -761,8 +716,7 @@ describe("FAQ OP-12 blue", () => {
   });
 
   it("OP12-056#1: the Kuzan Leader's draw comes after Garp's play, so the drawn card cannot be played", () => {
-    // The PDF names the Leader "OP12-043 Kuzan"; OP12-043 is a Character, and
-    // the Leader whose draw the ruling describes is OP12-040.
+    // FAQ PDF misprints the Kuzan Leader as OP12-043 (a Character); the actual Leader is OP12-040.
     const game = table(KUZAN, ST31, "faq-op12-056-1")
       .withHand("p1", [
         instance("garp", "OP12-056"),
@@ -806,7 +760,6 @@ describe("FAQ OP-12 blue", () => {
   });
 
   it("OP12-058#1: a revealed card that is not played goes back on top of the deck", () => {
-    // OP07-053 Portgas.D.Ace is a cost-5 {Whitebeard Pirates} Character.
     const game = table(NEWGATE, ST31, "faq-op12-058-1")
       .withHand("p1", [instance("king", "OP12-058")])
       .withDeckTop("p1", [
@@ -865,7 +818,6 @@ describe("FAQ OP-12 blue", () => {
 
 describe("FAQ OP-12 purple", () => {
   describe("OP12-061 Donquixote Rosinante (Leader)", () => {
-    /** The Rosinante Leader over a shipped Purple deck; no shipped list fronts it. */
     const rosinanteTable = (seed: string) =>
       table(KATAKURI_DECK, ST31, seed).withLeader("p1", "OP12-061");
 
@@ -936,8 +888,6 @@ describe("FAQ OP-12 purple", () => {
     });
 
     it("OP12-061#4: a [Trafalgar Law] played free by an effect does not use up the discount", () => {
-      // EB03-062 Trafalgar Law trashes a hand card and itself to play a
-      // [Trafalgar Law] of cost 7 or less from hand without paying its cost.
       const game = rosinanteTable("faq-op12-061-4")
         .withBoard("p1", [character("eb-law", "EB03-062")])
         .withHand("p1", [
@@ -962,7 +912,7 @@ describe("FAQ OP-12 purple", () => {
     const game = table(KATAKURI_DECK, ST31, "faq-op12-073-1")
       .withDonDeck("p2", 5)
       .withHand("p1", [instance("law", "OP12-073")])
-      .withBoard("p1", [character("heart", "OP09-069")]) // {Heart Pirates}
+      .withBoard("p1", [character("heart", "OP09-069")])
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP12-073" });
@@ -973,7 +923,6 @@ describe("FAQ OP-12 purple", () => {
   });
 
   it("OP12-075#1: the opponent decides whether to add the DON!!", () => {
-    // The same decision `test/op12.test.ts` pins.
     const game = table(KATAKURI_DECK, ST31, "faq-op12-075-1")
       .withHand("p1", [instance("sunday", "OP12-075")])
       .withBoard("p2", [character("victim", "ST31-003")])
@@ -996,7 +945,6 @@ describe("FAQ OP-12 purple", () => {
       .withDeckTop("p1", [instance("top", "OP06-019")])
       .build();
 
-    // Nothing the Event would do is on: it is not offered at all.
     expect(
       game
         .legalActions()
@@ -1049,7 +997,6 @@ describe("FAQ OP-12 purple", () => {
 describe("FAQ OP-12 black and yellow", () => {
   describe("OP12-081 Koala (Leader)", () => {
     it("OP12-081#1: a Character played by its own [Trigger] is not played by a Character's effect", () => {
-      // OP12-075 Ms. All Sunday's [Trigger] plays itself (cost 4).
       const game = table(KOALA, "FIXTURE-RED", "faq-op12-081-1")
         .withLife("p2", [
           instance("sunday", "OP12-075"),
@@ -1073,8 +1020,6 @@ describe("FAQ OP-12 black and yellow", () => {
     });
 
     it("OP12-081#2: a cost-8 Character played by a Character's effect takes only 1 Life card", () => {
-      // EB04-025 Nefeltari Vivi (cost 7) plays EB04-023 Chaka & Pell (cost 8)
-      // from hand: both of Koala's conditions at once.
       const game = defending(KOALA, ST31, "faq-op12-081-2")
         .withHand("p2", [
           instance("vivi", "EB04-025"),
@@ -1085,7 +1030,6 @@ describe("FAQ OP-12 black and yellow", () => {
         .build();
 
       game.play({ type: "play-card", cardNumber: "EB04-025" });
-      // Chaka & Pell's own [On Play] is declined; Koala's is applied.
       game.play({ type: "resolve-effect", optionId: "chaka" });
       game.play({ type: "resolve-effect", optionId: "skip" });
       game.play({ type: "resolve-effect", optionId: "apply" });
@@ -1098,10 +1042,7 @@ describe("FAQ OP-12 black and yellow", () => {
       expect(game.state.players.p2.life).toHaveLength(2);
     });
 
-    // Koala passes on Sanji (nothing to take at 0 Life) and keeps its use.
     it("OP12-081#3: Koala can wait past Sanji and answer the Linlin it plays, after Linlin's Life gain", () => {
-      // p2 sits on 0 Life. OP06-119 Sanji (cost 9) plays OP08-069 Charlotte
-      // Linlin off the top of the deck, whose [On Play] adds a Life card.
       const game = defending(KOALA, ST31, "faq-op12-081-3")
         .withHand("p2", [
           instance("sanji", "OP06-119"),
@@ -1164,7 +1105,6 @@ describe("FAQ OP-12 black and yellow", () => {
   });
 
   it("OP12-102#1: Shirahoshi may turn a Life card face-up to save itself", () => {
-    // p2's OP12-075 Ms. All Sunday K.O.s a Character of cost 3 or less.
     const game = defending(KOALA, KATAKURI_DECK, "faq-op12-102-1")
       .withBoard("p1", [character("shirahoshi", "OP12-102")])
       .withLife("p1", copies(2, "ST31-003", "p1-life"))
@@ -1182,7 +1122,6 @@ describe("FAQ OP-12 black and yellow", () => {
   });
 
   describe("OP12-118 Jewelry Bonney", () => {
-    /** `rested` DON!! before Bonney's 5 are paid. */
     const bonneyTable = (seed: string, rested: number) =>
       table(ZORO, ST31, seed)
         .withDon("p1", { rested })

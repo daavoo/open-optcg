@@ -1,23 +1,3 @@
-/**
- * The scorer seat never declares a Character attack that cannot land and
- * triggers nothing -- and only that attack.
- *
- * Each case is a position the dominance rule has to get right, measured
- * against the engine by ml/bridge/attack-audit.ts: a vanilla
- * body swinging short is pruned; a Leader swinging short, an attacker whose
- * rest triggers a draw (ST32-003 Mihawk), and an attack that lands are not.
- * The same for a Counter: one the whole hand cannot turn into a save is
- * pruned, one that saves together with the rest of the hand is not. And
- * ST26-005's DON!! −2 paid again once the Leader is already 7000 is pruned,
- * unless a card that gains from DON!! leaving the field is where it can gain
- * -- a reaction in play, a ceiling or a starved ramp in play or in hand -- or
- * an opposing one reads the payer's count. OP17-058's −2000 on the
- * opponent's attack is pruned where the battle is decided without it, and
- * kept where it or the hand's Counters with it can stop the attack. A
- * `[When Attacking]` gated on the attacker's power is pruned where the gate is
- * unmet, and OP14-001's Leader swap where every pairing writes back the base
- * powers already there.
- */
 import { describe, expect, it } from "vitest";
 import {
   currentPower,
@@ -78,7 +58,6 @@ function attack(
 
 describe("scorer dominance pruning", () => {
   it("prunes a vanilla Character swinging short of the opposing Leader", () => {
-    // ST31-003 Brook, 3000 on its own turn, into a 5000 Leader.
     const observation = position("ST31-003", []);
     const doomed = attack(observation, "attacker", "p2-leader");
     expect(doomed.type === "attack" && doomed.counterShortfall).toBe(0);
@@ -98,9 +77,6 @@ describe("scorer dominance pruning", () => {
     );
     expect(isDoomedAttack(leaderSwing, observation)).toBe(false);
 
-    // Against an opponent fielding OP16-015 Monkey.D.Luffy ([On Your Opponent's
-    // Attack]), a 5000 Leader swinging into a rested 10000 body with no own
-    // attack trigger only hands the defender a free reaction window.
     const withReaction = position("ST31-003", [
       ["wall", "OP05-044", { rested: true }],
       ["luffy", "OP16-015"],
@@ -113,8 +89,6 @@ describe("scorer dominance pruning", () => {
   });
 
   it("keeps a short swing whose rest triggers something (ST32-003 draws, OP14-027 rests)", () => {
-    // Mihawk, 7000, into a rested 10000 Character: the attack fails, but
-    // resting Mihawk draws and trashes a card.
     const observation = position("ST32-003", [
       ["wall", "OP05-044", { rested: true }],
     ]);
@@ -122,7 +96,6 @@ describe("scorer dominance pruning", () => {
     expect(swing.type === "attack" && swing.counterShortfall).toBe(0);
     expect(isDoomedAttack(swing, observation)).toBe(false);
 
-    // OP14-027 Shanks registers a `whenRested` clause that fires on self-rest.
     const shanksObs = position("OP14-027", [
       ["wall", "OP05-044", { rested: true }],
     ]);
@@ -134,9 +107,6 @@ describe("scorer dominance pruning", () => {
   });
 
   it("prunes a [Your Turn] [On Play] Character (OP17-114) whose rest triggers nothing", () => {
-    // OP17-114 Sweet 3 Generals (4000) prints `[Your Turn] [On Play]`, not a
-    // rest trigger: swinging short into a 5000 Leader or 7000 Character only
-    // rests it for nothing.
     const observation = position("OP17-114", []);
     const doomed = attack(observation, "attacker", "p2-leader");
     expect(doomed.type === "attack" && doomed.counterShortfall).toBe(0);
@@ -144,7 +114,6 @@ describe("scorer dominance pruning", () => {
   });
 
   it("keeps an attack that lands", () => {
-    // Mihawk, 7000, into the 5000 Leader.
     const observation = position("ST32-003", []);
     expect(
       isDoomedAttack(attack(observation, "attacker", "p2-leader"), observation),
@@ -159,10 +128,6 @@ describe("scorer dominance pruning", () => {
   });
 });
 
-/**
- * p2's Counter step: ST31-002 (6000) swings into ST32-001, a 1001 shortfall
- * once p2's board is counted, with `hand` holding p2's Counters.
- */
 function counterStep(hand: string[]) {
   const game = scenario()
     .decks(
@@ -188,14 +153,12 @@ function counterStep(hand: string[]) {
   return observation;
 }
 
-/** The defender's own Counters; a Counter onto another card is always pruned. */
 function counters(observation: GameObservation): LegalAction[] {
   return observation.legalActions.filter(
     (action) => action.type === "counter" && !isAsideCounter(action),
   );
 }
 
-/** Pruned indices other than the Counters onto another card. */
 function prunedOwn(observation: GameObservation): Set<number> {
   return new Set(
     [...prunedActions(observation)].filter(
@@ -206,8 +169,6 @@ function prunedOwn(observation: GameObservation): Set<number> {
 
 describe("scorer dominance pruning: Counters", () => {
   it("prunes every Counter when the whole hand falls short of the save", () => {
-    // 1000 against 1001: the Character dies whatever is played -- the tie
-    // goes to the attacker.
     const observation = counterStep(["ST32-004"]);
     const offered = counters(observation);
     expect(offered).toHaveLength(1);
@@ -222,7 +183,6 @@ describe("scorer dominance pruning: Counters", () => {
   });
 
   it("keeps Counters that save together, though none saves alone", () => {
-    // 1000 + 1000 reaches 1001; each card alone is short.
     const observation = counterStep(["ST32-004", "ST32-001"]);
     for (const counter of counters(observation)) {
       expect(isWastedCounter(counter, observation)).toBe(false);
@@ -232,11 +192,6 @@ describe("scorer dominance pruning: Counters", () => {
 });
 
 describe("ST26-005's DON!! −2 once the Leader is already 7000", () => {
-  /**
-   * mon's engine: OP09-061 Luffy, ST26-005 attacking first -- its payment
-   * makes the Leader 7000 and spends the Leader's once-per-turn refund --
-   * then a second copy played from hand, offering the same payment again.
-   */
   function secondPayment(board: Parameters<typeof character>[] = []) {
     const game = scenario()
       .decks(
@@ -262,7 +217,6 @@ describe("ST26-005's DON!! −2 once the Leader is already 7000", () => {
     const before = apply();
     game.play({ type: "resolve-effect", optionId: "apply" });
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
-    // Through the battle -- no block, no Counter -- until p1 can play again.
     const canPlay = () =>
       getLegalActions(game.state, "p1").some(
         (action) =>
@@ -295,17 +249,11 @@ describe("ST26-005's DON!! −2 once the Leader is already 7000", () => {
   });
 
   it("keeps it while a Character that answers a DON!! return is on the board", () => {
-    // OP06-076 Hitokiri Kamazo K.O.s on a DON!! return, once per turn.
     const { after } = secondPayment([["kamazo", "OP06-076"]]);
     expect(isSpentLeaderOverride(payment(after), after)).toBe(false);
   });
 });
 
-/**
- * p1 on the ST-26 list, two ST26-005 Luffy on the field, swinging into rested
- * 10000s so neither attack ends anything. `luffy-a` attacks and pays first;
- * the observation returned is p1's at the second Luffy's `[When Attacking]`.
- */
 function secondLuffyPayment(options: {
   hand?: string[];
   opponentBoard?: string[];
@@ -389,8 +337,6 @@ describe("ST26-005's DON!! −2 kept where the return still buys something", () 
   });
 
   it("keeps it while a ramp in hand would draw from the refilled DON!! deck", () => {
-    // OP09-075 Kid adds 1 DON!! for a Life card, not for DON!!: with the DON!!
-    // deck empty, the two returned are what it would add.
     const { second } = secondLuffyPayment({ hand: ["OP09-075"], donDeck: 0 });
     expect(isSpentLeaderOverride(payment(second), second)).toBe(false);
   });
@@ -401,10 +347,6 @@ describe("ST26-005's DON!! −2 kept where the return still buys something", () 
   });
 
   it("prunes it beside ramps that pay DON!! −N, and a reaction still in hand", () => {
-    // The trace that found this: mon's hand held OP09-076 Zoro and ST26-003
-    // Robin, whose own returns refill the DON!! deck before they draw, and
-    // OP17-062 Kaido, which answers a return only from the field. The deck is
-    // empty, so a ramp that did not pay its own way would have kept it.
     const { second } = secondLuffyPayment({
       hand: ["OP09-076", "ST26-003", "OP17-062"],
       donDeck: 0,
@@ -413,19 +355,11 @@ describe("ST26-005's DON!! −2 kept where the return still buys something", () 
   });
 
   it("keeps it while an opposing card reads the payer's DON!! count", () => {
-    // EB02-061 gains [Rush] while its opponent has 5 or more DON!!.
     const { second } = secondLuffyPayment({ opponentBoard: ["EB02-061"] });
     expect(isSpentLeaderOverride(payment(second), second)).toBe(false);
   });
 });
 
-/**
- * OP17-058 Kaido's Leader debuff on the opponent's attack, from a recorded
- * game: Kaido at 2 Life with an empty hand paid `DON!! −1` to take a 7000
- * attacker to 5000 -- a hit either way -- and then had no −2000 for the third
- * attack, where the two Life cards it had taken were Counters enough to stop
- * it.
- */
 describe("OP17-058's −2000 on a battle it cannot change", () => {
   function kaidoDefends(
     attacker: string,
@@ -520,7 +454,6 @@ describe("OP17-058's −2000 on a battle it cannot change", () => {
   });
 
   it("keeps it when −2000 brings the attack within the hand's Counters", () => {
-    // 10000 - 2000 = 8000 against 5000 + 2000 + 2000: stopped only with it.
     const game = kaidoDefends("newgate", {
       hand: [
         ["hawkins-a", "OP17-073"],
@@ -540,12 +473,6 @@ describe("OP17-058's −2000 on a battle it cannot change", () => {
 });
 
 describe("a [When Attacking] gated on the attacker's power", () => {
-  /**
-   * Red Law's board: OP14-002 Urouge (2000, "if this Character has 5000 power
-   * or more, draw 1 card and K.O. ...") with `given` DON!! on it, beside
-   * OP14-013 Luffy (0, an unconditional −1000), into a rested 10000 wall and
-   * a 5000 Leader.
-   */
   function gated(given: number) {
     const game = scenario()
       .decks(
@@ -579,7 +506,6 @@ describe("a [When Attacking] gated on the attacker's power", () => {
     expect(
       prunedActions(observation).has(observation.legalActions.indexOf(swing)),
     ).toBe(true);
-    // And the engine agrees it buys nothing: no draw, no K.O. offer.
     const before = game.state.players.p1.hand.length;
     game.play({
       type: "attack",
@@ -591,7 +517,6 @@ describe("a [When Attacking] gated on the attacker's power", () => {
   });
 
   it("keeps the swing whose gate is met, though the attack still fails", () => {
-    // 5000 into the 10000 wall: short, but Urouge draws on declaring.
     const { game, observation } = gated(3);
     const swing = attack(observation, "urouge", "wall");
     expect(swing).toMatchObject({ counterShortfall: 0, attackPower: 5000 });
@@ -642,7 +567,6 @@ describe("OP14-001 Trafalgar Law's swap when no pairing changes anything", () =>
   }
 
   it("prunes it when every eligible Character shares one base power", () => {
-    // Urouge, Shachi & Penguin and Bepo: 2000 each.
     const { game, observation, swap } = lawBoard([
       ["urouge", "OP14-002"],
       ["shachi", "OP14-006"],
@@ -653,7 +577,6 @@ describe("OP14-001 Trafalgar Law's swap when no pairing changes anything", () =>
     expect(
       prunedActions(observation).has(observation.legalActions.indexOf(swap)),
     ).toBe(true);
-    // Taking it writes back the powers already there.
     game.submit(swap);
     game.play({ type: "resolve-effect", optionId: "urouge" });
     game.play({ type: "resolve-effect", optionId: "shachi" });
@@ -729,14 +652,13 @@ describe("scorer dominance pruning: 0-Life lethal Counter pass", () => {
   it("prunes pass on 0 Life across both steps of a 2-card Character Counter save", () => {
     const { game, observation, pass } = leaderCounterPosition({
       life: 0,
-      hand: ["ST21-002", "ST21-003"], // +2000 + +2000 vs 7000->5000 (shortfall 2001)
+      hand: ["ST21-002", "ST21-003"],
     });
     expect(isLethalCounterPass(pass, observation)).toBe(true);
     expect(
       prunedActions(observation).has(observation.legalActions.indexOf(pass)),
     ).toBe(true);
 
-    // Verify in the engine that passing here loses on the spot.
     const doomed = leaderCounterPosition({
       life: 0,
       hand: ["ST21-002", "ST21-003"],
@@ -745,7 +667,6 @@ describe("scorer dominance pruning: 0-Life lethal Counter pass", () => {
     expect(doomed.game.state.phase).toBe("finished");
     expect(doomed.game.state.winner).toBe("p1");
 
-    // Step 2 (7000 vs 7000 intermediate tie): pass is still lethal and pruned.
     game.play({ type: "counter", cardInstanceId: "h0" });
     const step2 = observe(game.state, "p2");
     const pass2 = step2.legalActions.find((a) => a.type === "pass")!;
@@ -772,8 +693,8 @@ describe("scorer dominance pruning: 0-Life lethal Counter pass", () => {
       .withDeckTop("p2", copies(10, "OP17-054", "p2d"))
       .withLife("p1", 2)
       .withLife("p2", 0)
-      .withGivenDon("p1", "p1-leader", 1) // 6000 vs 5000
-      .withHand("p2", [instance("ev", "OP17-055")]) // 0-cost +2000 Counter Event
+      .withGivenDon("p1", "p1-leader", 1)
+      .withHand("p2", [instance("ev", "OP17-055")])
       .build();
     game.play({
       type: "attack",
@@ -800,14 +721,12 @@ describe("scorer dominance pruning: 0-Life lethal Counter pass", () => {
 
     const unreachable = leaderCounterPosition({
       life: 0,
-      hand: ["ST21-002"], // +2000 vs 2001 shortfall
+      hand: ["ST21-002"],
     });
     expect(isLethalCounterPass(unreachable.pass, unreachable.observation)).toBe(
       false,
     );
 
-    // EB05-052 Gloriosa on board replaces player damage at 0 Life, so passing
-    // is not immediate defeat; negated EB05-052 cannot replace and prunes pass.
     const protectedBoard = leaderCounterPosition({
       life: 0,
       hand: ["ST21-002", "ST21-003"],

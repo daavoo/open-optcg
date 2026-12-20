@@ -30,7 +30,6 @@ import { verifyRelease } from "../tools/optcgsim/launcher/verify.js";
 
 const PLUGIN = new TextEncoder().encode("PLUGIN-BYTES");
 
-/** The BepInEx archive as a release carries it: the loader and the run script. */
 function bepinexZip(): Uint8Array {
   const encoder = new TextEncoder();
   return zipSync({
@@ -82,7 +81,6 @@ function fakeClient(releases?: GithubRelease[]): Fake {
 
 function simFolder(): string {
   const folder = mkdtempSync(join(tmpdir(), "optcgsim-sim-"));
-  // The launcher only looks for the marker; the app itself is the player's.
   mkdirSync(join(folder, "OPTCGSim.app"), { recursive: true });
   return folder;
 }
@@ -113,7 +111,6 @@ describe("installSim", () => {
     expect(new Uint8Array(readFileSync(plugin))).toEqual(PLUGIN);
     const script = readFileSync(join(simDir, "run_bepinex.sh"), "utf8");
     expect(script).toContain('executable_name="OPTCGSim.app"');
-    // Everything else BepInEx's script does is left alone.
     expect(script).toContain("./doorstop");
     expect(installedState(statePath)).toMatchObject({
       simDir,
@@ -140,7 +137,6 @@ describe("installSim", () => {
 
     expect(result.bepinexInstalled).toBe(false);
     expect(result.pluginInstalled).toBe(true);
-    // Only the plugin was fetched the second time.
     expect(client.downloads.length).toBe(before + 1);
     expect(client.downloads.at(-1)).toBe("plugin-url");
   });
@@ -209,7 +205,6 @@ describe("installSim", () => {
       platform: "macos",
       bundledPlugin: bundled,
       statePath,
-      // A client with no releases at all, which is a fresh project.
       github: fakeClient([]),
     });
 
@@ -403,7 +398,6 @@ describe("verifyRelease", () => {
 
 describe("startLauncher", () => {
   it("reuses a bridge already listening on the port instead of failing", async () => {
-    // A bridge from an earlier run -- or a terminal -- holding the port.
     const existing = createServer((request, response) => {
       if (request.url !== "/health") {
         response.writeHead(404).end();
@@ -450,8 +444,6 @@ describe("startLauncher", () => {
       expect(status.bridgeRunning).toBe(true);
       expect(status.bridgeOwned).toBe(false);
 
-      // Stop cannot close a bridge it does not own, and says so rather than
-      // pretending it did.
       expect(await json(`${launcher.url}/api/stop`, "POST")).toEqual({
         stopped: false,
         external: true,
@@ -489,7 +481,6 @@ describe("silenceAutoBatch", () => {
     expect(text).toContain("Games = 0");
     expect(text).toContain("StepDelay = 0.15");
     expect(text).toContain("Seat = 1");
-    // A second run has nothing to do, which is what keeps it off the menu.
     expect(silenceAutoBatch(simDir, () => {})).toBe(false);
   });
 
@@ -512,8 +503,6 @@ describe("platform", () => {
   });
 
   it("finds a sim in the first default folder that has one", () => {
-    // The real machine's /Applications may or may not hold one; the contract
-    // is that whatever it returns is a real install.
     const found = findSimDir("macos");
     if (found !== undefined) expect(isSimDir(found, "macos")).toBe(true);
   });

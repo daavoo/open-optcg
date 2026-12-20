@@ -63,8 +63,6 @@ describe("gemini transport", () => {
             ] as Record<string, unknown>
           )["thinkingLevel"],
       ),
-      // `none` has no spelling on this model, so it asks for the least the API
-      // offers rather than falling back to the default, which is the most.
     ).toEqual(["low", "low", "medium", "high"]);
   });
 
@@ -80,7 +78,6 @@ describe("gemini transport", () => {
       }) as unknown as typeof globalThis.fetch,
     });
     await client.complete({ messages: [{ role: "user", content: "state" }] });
-    // An empty `thinkingConfig` is not the same as an absent one to the API.
     expect(
       (sent!["generationConfig"] as Record<string, unknown>)["thinkingConfig"],
     ).toBeUndefined();
@@ -141,15 +138,12 @@ describe("gemini transport", () => {
       (sent?.["generationConfig"] as { thinkingConfig?: unknown })
         .thinkingConfig,
     ).toEqual({ includeThoughts: true });
-    // Joining every part would paste the thinking in front of the JSON.
     expect(response.content).toBe(DECISION);
     expect(response.reasoningSummary).toBe("Nothing develops here.");
   });
 
   it("omits thoughts, and thinkingConfig entirely, unless one is asked for", async () => {
     let sent: Record<string, unknown> | undefined;
-    // `null` is the explicit spelling of the default: the answer's own
-    // `reasoning` field is what the trace shows, so thoughts are opt-in.
     const client = new GeminiChatClient({
       model: "gemini-3.7-flash",
       apiKey: "gem-key",
@@ -191,9 +185,6 @@ describe("gemini transport", () => {
       ],
     });
 
-    // Naming a cache pins the cached token count to that cache and forfeits
-    // implicit caching of the conversation, which is the larger half of a
-    // mid-game request. The default has to leave it alone.
     expect(calls.filter((c) => c.url.endsWith("/cachedContents"))).toEqual([]);
     expect(calls[0]?.body.systemInstruction).toEqual({
       parts: [{ text: "rules" }],
@@ -231,7 +222,6 @@ describe("gemini transport", () => {
       ],
     });
 
-    // One cache creation, then every call points at it.
     expect(calls.filter((c) => c.url.endsWith("/cachedContents"))).toHaveLength(
       1,
     );
@@ -244,7 +234,6 @@ describe("gemini transport", () => {
     expect(generate).toHaveLength(2);
     for (const call of generate) {
       expect(call.body.cachedContent).toBe("cachedContents/abc");
-      // Sending both is an API error; the cache holds it now.
       expect(call.body).not.toHaveProperty("systemInstruction");
     }
     expect(client.cacheName).toBe("cachedContents/abc");
@@ -303,10 +292,7 @@ describe("gemini transport", () => {
     const config = bodies[0]?.generationConfig as Record<string, unknown>;
     expect(config.responseMimeType).toBe("application/json");
     expect(config.thinkingConfig).toEqual({ thinkingBudget: 512 });
-    // A per-decision enum would change the request every call, which is what
-    // made the OpenAI path uncacheable.
     expect(JSON.stringify(config.responseSchema)).not.toContain("r0:pass");
-    // Plan, reasoning, then the actions, the same as every other transport.
     expect(config.responseSchema).toMatchObject({
       required: ["turnPlan", "reasoning", "actionIds"],
     });
@@ -331,9 +317,6 @@ describe("gemini transport", () => {
   });
 
   it("caches explicitly only when LLM_EXPLICIT_CACHE opts in", async () => {
-    // The factory decides the flag and the transport acts on it, so the pair is
-    // checked through the one seam a built client exposes: `explicitCache` off
-    // creates no cache, and the environment has to say `true` to get one.
     const created = async (explicitCache: boolean | undefined) => {
       const urls: string[] = [];
       const client = new GeminiChatClient({
@@ -382,8 +365,6 @@ describe("gemini transport", () => {
     expect(
       environmentApiKey({ LLM_API: "gemini", GEMINI_API_KEY: "goog" }),
     ).toBe("goog");
-    // A key pasted under the generic name still works, so an existing .env
-    // does not break when LLM_API is switched.
     expect(
       environmentApiKey({ LLM_API: "gemini", OPENAI_API_KEY: "generic" }),
     ).toBe("generic");
@@ -394,8 +375,6 @@ describe("gemini transport", () => {
         OPENAI_API_KEY: "generic",
       }),
     ).toBe("goog");
-    // Every other transport keeps the generic name, including a proxy that
-    // fronts Gemini models under its own key.
     expect(
       environmentApiKey({
         LLM_API: "chat",
@@ -415,8 +394,6 @@ describe("gemini transport", () => {
         GEMINI_API_KEY: "goog",
       },
     }) as GeminiChatClient;
-    // Reach the transport by swapping in a fetch through a fresh instance with
-    // the same resolution rule.
     const probe = new GeminiChatClient({
       model: "gemini-3.7-flash",
       apiKey: environmentApiKey({ LLM_API: "gemini", GEMINI_API_KEY: "goog" })!,

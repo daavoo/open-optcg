@@ -189,7 +189,6 @@ describe("ST31 rules", () => {
           action.type === "resolve-effect" && action.optionId === "done",
       ),
     );
-    // "Place the rest at the bottom in any order" is its own step.
     while (state.pendingEffect) {
       state = submit(
         state,
@@ -254,9 +253,6 @@ describe("ST31 rules", () => {
     state = scenario();
     state.players.p1.hand = [
       card("jinbe", "ST31-002"),
-      // Jinbe prints "with a cost of 1", not "1 or less": Brook at cost 2 is
-      // over the bound, and the Stage is under the "card" wording that would
-      // exclude it if the text said "Character".
       card("brook", "ST31-003"),
       card("sunny", "ST31-005"),
     ];
@@ -432,8 +428,6 @@ describe("ST31 rules", () => {
             "rested DON!! cards to 1 of your Characters."
         : "Activate Monkey.D.Luffy [ST21-001]",
     );
-    // The recipient is a choice now, not part of the offer: the register this
-    // replaced built one action per (target, count) pair.
     state = submit(state, leaderActivation);
     state = submit(
       state,
@@ -479,9 +473,6 @@ describe("ST31 rules", () => {
     expect(activations[0]).toMatchObject({
       optionId: "mechanic-event:gatling",
     });
-    // The summary states the card number and, where the process holds the
-    // printed text, the [Main] clause, so choosing does not depend on
-    // recalling the card's text from elsewhere.
     expect(activations[0]?.summary).toBe(
       hasPrintedText()
         ? "Activate Gum-Gum Gatling Gun [OP13-021]: Give up to 1 rested DON!! " +
@@ -494,10 +485,6 @@ describe("ST31 rules", () => {
     state.players.p1.leaderAttachedDon = ["leader-don"];
     state.players.p1.restedDon = ["rested-a", "rested-b"];
     state.players.p1.board = [character("sanji", "ST31-001")];
-    // One offer, not one per (recipient, count) pair: the recipient is the
-    // decision the activation opens, and the count is always the maximum --
-    // rested DON!! is dead for the turn wherever it sits, so moving both is
-    // never worse than moving one.
     const luffyLeader = requireAction(
       state,
       (action) =>
@@ -586,17 +573,9 @@ describe("ST31 rules", () => {
         action.attackerInstanceId === "p1-leader" &&
         action.targetInstanceId === "p2-leader",
     );
-    // Including what being hit costs: one of five Life cards is a different
-    // decision from the game, and "target is hit" priced them the same. And
-    // what declaring now gives up: a succeeding attack used to say nothing
-    // about the DON!! left in the cost area, because the note that does is
-    // attached to `donToReach`, which exists only while an attack falls short.
     expect(leaderAttack.summary).toBe(
       `Attack Fixture Blue Leader [FIX-LEADER-B] (Leader, 5000 power) with Monkey.D.Luffy [ST21-001] (Leader, 6000 power) (6000 attack vs 5000 defense: target is hit and the defender loses 1 of their 5 Life cards to their hand unless 1001 more Counter power is added, from any number of cards; the Leader can never block and is a legal target whether rested or active, so declaring here costs nothing beyond the attack itself; declaring now leaves ${state.players.p1.activeDon.length} active DON!! unspent, and each one given to this attacker first raises the requirement by 1000, to ${1001 + state.players.p1.activeDon.length * 1000} if all ${state.players.p1.activeDon.length} go here -- DON!! spread over other attackers raises theirs instead)`,
     );
-    // The declaration arithmetic, offered before the attack is declared: the
-    // power the engine would freeze, and the DON!! that would be wasted by
-    // declaring now rather than after the turn's gifts.
     expect(leaderAttack).toMatchObject({
       attackPower: 6000,
       targetPower: 5000,
@@ -609,18 +588,12 @@ describe("ST31 rules", () => {
       availablePlayCount: 0,
       eligibleAttackCount: expect.any(Number) as number,
     });
-    // Those same four numbers in the summary, because a caller that reads
-    // summaries -- the LLM agent's request is one -- saw only "End turn" and
-    // could not tell an expiring DON!! from a turn with nothing left in it.
     expect(pass?.summary).toContain(
       `giving up ${state.players.p1.activeDon.length} active DON!! (which expire unspent)`,
     );
     expect(pass?.summary).toContain("attacks declarable");
     expect(pass?.summary).not.toContain("playable");
 
-    // Spend every DON!! and both notes fall silent rather than saying zero: a
-    // line that reports nothing left behind is noise on every attack of every
-    // turn that ends with the cost area empty.
     state.players.p1.activeDon = [];
     const spent = getLegalActions(state, "p1");
     const spentAttack = spent.find(
@@ -905,7 +878,6 @@ describe("ST31 rules", () => {
       ),
     );
     expect(state.pendingEffect?.kind).toBe("bad-manners-counter");
-    // The one hand card, and the decline the printed "you may" allows.
     expect(
       getLegalActions(state, state.activePlayer)
         .filter((action) => action.type === "resolve-effect")
@@ -923,8 +895,6 @@ describe("ST31 rules", () => {
     state = resolved.state;
     expect(state.activeAttack?.counterPower).toBe(4000);
     expect(battleAttackPower(state)).toBe(8000);
-    // The cost card left a hand for a public trash, so its identity is a
-    // `card-moved` step both seats can read -- the opponent's modal shows it.
     expect(resolved.events).toContainEqual({
       type: "card-moved",
       playerId: "p2",

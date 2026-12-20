@@ -15,15 +15,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The OP-16 Purple Enel clauses `test/op16-enel.test.ts` never drives.
- *
- * That file is about the archetype's spine -- the six-card DON!! deck, the
- * ceiling, the Leader's ramp -- and uses most of the list as props: a Vassal is
- * a K.O. target, an Event is a hand card with a price. What is missing is each
- * of those cards' own printed text.
- */
-
 const DECK = "(Purple) Enel - Official Feature Deck";
 
 function effectOptions(state: GameState): string[] {
@@ -172,9 +163,6 @@ describe("OP15-067 Shura On Play", () => {
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "drawn",
     ]);
-    // Playing Shura rests 1 DON!! to pay its cost, and its own DON!! −1 sends
-    // that rested card back to the six-card DON!! deck -- which is the whole
-    // point of the ceiling this deck plays under.
     expect(game.state.players.p1.activeDon.length).toBe(donBefore - 1);
     expect(game.state.players.p1.restedDon).toHaveLength(0);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
@@ -239,8 +227,6 @@ describe("OP15-061 Ohm and OP15-066 Satori", () => {
       targetInstanceId: "p2-leader",
     });
 
-    // The clause is a decision, not a silent shuffle: the controller places
-    // each looked-at card top or bottom.
     expect(effectOptions(game.state).length).toBeGreaterThan(0);
     while (game.state.pendingEffect) {
       const options = game
@@ -286,7 +272,6 @@ describe("OP-16 Enel Counter Events", () => {
         game.play({ type: "resolve-effect" });
       }
 
-      // The Leader is named Enel, so it is the [Enel] card the clause reaches.
       expect(game.state.activeAttack?.counterPower).toBe(2000);
     },
   );
@@ -353,7 +338,6 @@ describe("OP15-078 Mamaragan Main", () => {
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "drawn",
     ]);
-    // Reiju is 5000 power with no Events in the trash; Jinbe's 6000 is out.
     expect(
       game.state.players.p2.board.map((card) => [card.instanceId, card.rested]),
     ).toEqual([

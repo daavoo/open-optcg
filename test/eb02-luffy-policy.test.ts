@@ -4,18 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * (Green/Purple) Monkey.D.Luffy's rules: when the Leader's DON!! −2 is worth
- * taking, which card the searches hand over, and which Characters the Counter
- * step defends.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const DECK = "(Green/Purple) Monkey.D.Luffy - Official Feature Deck";
-/** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
+// Katakuri opponent avoids matchup policy overrides ahead of EB02-010 rules.
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "EB02-010";
 
@@ -36,11 +26,6 @@ const optionIdOf = (action: LegalAction) =>
   action.type === "resolve-effect" ? action.optionId : action.type;
 
 describe("the Leader's DON!! −2", () => {
-  /**
-   * p1's Main Phase with eight DON!! on the field, four of them rested -- the
-   * two the Leader returns and the two it readies -- and an empty hand, so
-   * the activation is the only thing the turn has left to spend DON!! on.
-   */
   const atActivation = (seed: string, board: string[]) =>
     scenario()
       .decks(DECK, OPPONENT)
@@ -99,10 +84,6 @@ describe("the searches", () => {
 });
 
 describe("the Counter step", () => {
-  /**
-   * p2's Character swinging at `target` for 8000, with OP05-061 Uso-Hachi --
-   * a 2000 Counter -- in p1's hand and Life to spare.
-   */
   const atBody = (seed: string, target: string) =>
     scenario()
       .decks(DECK, OPPONENT)

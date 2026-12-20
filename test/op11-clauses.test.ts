@@ -8,20 +8,11 @@ import {
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * Clause-by-clause tests for OP11 cards no other file claims.
- *
- * The same shape as `test/op11.test.ts`: an ordinary ST31 vs ST32 game on a
- * bare table, with the OP11 card put into a hand, onto a board or into Life,
- * and each printed clause driven through the engine's own actions.
- */
-
 const DECKS = [
   "(Red) Monkey.D.Luffy - Starter Deck 31",
   "(Green) Roronoa Zoro - Starter Deck 32",
 ] as const;
 
-/** p1's Main Phase. */
 const table = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -29,7 +20,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2's Main Phase, for the clauses that answer p2's attacks. */
 const defending = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -63,11 +53,7 @@ function resolveAll(game: {
   }
 }
 
-/**
- * Answers a top-or-bottom placement with a caller-composed order: `atTop` is
- * every card (all on top) or 0 (all underneath) -- the cards all go to one end
- * (Bandai's OP15-066#1).
- */
+// atTop must be all or 0 because all cards go to one end (Bandai OP15-066#1).
 function placeInOrder(
   game: {
     action: (matcher: { type: "resolve-effect" }) => LegalAction;
@@ -84,7 +70,6 @@ function placeInOrder(
 const ids = (cards: readonly { instanceId: string }[]): string[] =>
   cards.map((card) => card.instanceId);
 
-/** p2 swings `attacker` into p1's Leader and lets every step pass to damage. */
 function swingIntoLife(game: {
   state: GameState;
   play: (matcher: Record<string, unknown>) => unknown;
@@ -107,17 +92,15 @@ describe("OP11-037 Ancient Weapon Poseidon", () => {
     const game = table("op11-037-main")
       .withHand("p1", [instance("poseidon", "OP11-037")])
       .withDeckTop("p1", [
-        instance("neptunian", "OP11-026"), // {Neptunian} Character
-        instance("fishman", "OP11-024"), // {Fish-Man Island} Character
-        instance("event", "OP11-039"), // {Fish-Man Island}, but an Event
+        instance("neptunian", "OP11-026"),
+        instance("fishman", "OP11-024"),
+        instance("event", "OP11-039"),
         instance("other", "ST32-004"),
         instance("fifth", "ST32-004"),
       ])
       .build();
 
     game.play({ type: "activate-main", cardNumber: "OP11-037" });
-    // Four looked at, so the fifth card is not on offer; the Event shares the
-    // type but is not a Character.
     expect(effectOptions(game.state).sort()).toEqual(
       ["done", "fishman", "neptunian"].sort(),
     );
@@ -152,8 +135,8 @@ describe('OP11-060 "Let\'s Crash This Wedding!!!"', () => {
   covers("OP11-060", "[Main]", "[Trigger]");
 
   const wedding = () => [
-    instance("other-wedding", "OP11-060"), // {Straw Hat Crew}, but its own name
-    instance("brook", "ST31-003"), // {Straw Hat Crew}
+    instance("other-wedding", "OP11-060"),
+    instance("brook", "ST31-003"),
     instance("rayleigh", "ST32-004"),
     instance("filler-a", "ST32-004"),
     instance("filler-b", "ST32-004"),
@@ -162,7 +145,7 @@ describe('OP11-060 "Let\'s Crash This Wedding!!!"', () => {
 
   it("searches 5 for a {Straw Hat Crew} card other than itself behind a multicolored Leader", () => {
     const game = table("op11-060-main")
-      .withLeader("p1", "OP11-040") // Blue/Purple
+      .withLeader("p1", "OP11-040")
       .withHand("p1", [instance("wedding", "OP11-060")])
       .withDeckTop("p1", wedding())
       .build();
@@ -202,7 +185,6 @@ describe('OP11-060 "Let\'s Crash This Wedding!!!"', () => {
       .withLife("p1", [instance("life-wedding", "OP11-060")])
       .withDeckTop("p1", wedding())
       .withBoard("p2", [character("attacker", "ST32-004")])
-      // 6000 into OP11-040's 6000, so the hit lands.
       .withGivenDon("p2", "attacker", 1)
       .build();
 
@@ -231,7 +213,6 @@ describe("OP11-083 Caribou", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP11-083" });
-    // Mandatory: no way to decline the cost.
     expect(effectOptions(game.state)).not.toContain("done");
     expect(effectOptions(game.state)).not.toContain("skip");
     game.play({ type: "resolve-effect", optionId: "a" });
@@ -274,11 +255,9 @@ describe("OP11-054 Nami", () => {
 
     game.play({ type: "play-card", cardNumber: "OP11-054" });
     expect(ids(game.state.players.p1.hand).sort()).toEqual(["d1", "d2", "d3"]);
-    // Exactly 2: the cost is not "up to".
     expect(effectOptions(game.state)).not.toContain("done");
     game.play({ type: "resolve-effect", optionId: "d1" });
     game.play({ type: "resolve-effect", optionId: "d3" });
-    // Both go to the same end; here, underneath.
     placeInOrder(game, [1, 0], 0);
 
     expect(ids(game.state.players.p1.hand)).toEqual(["d2"]);
@@ -367,12 +346,9 @@ describe("OP11-049 Carrot", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP11-049" });
-    // Nothing is added to hand: the only decision is where each card goes.
     expect(
       effectOptions(game.state).every((id) => id.startsWith("order:")),
     ).toBe(true);
-    // The three go to one end: a split point past the last card names no
-    // placement, and one between them divides the cards.
     const offer = game.action({ type: "resolve-effect" });
     expect(() => reorderAction(offer, [0, 1, 2], 4)).toThrow(/INVALID_SPLIT/);
     expect(() => reorderAction(offer, [0, 1, 2], 1)).toThrow(/INVALID_SPLIT/);
@@ -384,7 +360,6 @@ describe("OP11-049 Carrot", () => {
         }),
       ).toThrow();
     }
-    // All three underneath, "c" first.
     placeInOrder(game, [2, 0, 1], 0);
 
     const deck = ids(game.state.players.p1.deck);
@@ -456,7 +431,7 @@ describe("OP11-073 Charlotte Linlin", () => {
 
   it("has [Rush] behind a {Big Mom Pirates} Leader and not behind another", () => {
     const bigMom = table("op11-073-rush")
-      .withLeader("p1", "OP11-062") // Charlotte Katakuri, {Big Mom Pirates}
+      .withLeader("p1", "OP11-062")
       .withBoard("p1", [character("linlin", "OP11-073", { playedTurn: 11 })])
       .withBoard("p2", [character("target", "ST32-004", { rested: true })])
       .build();
@@ -491,7 +466,6 @@ describe("OP11-073 Charlotte Linlin", () => {
         character("attacker", "ST32-004"),
         character("second", "ST32-004"),
       ])
-      // ST32-004 Silvers Rayleigh costs 4.
       .withDeckTop("p2", [instance("their-top", "ST32-004")])
       .build();
     game.play({
@@ -515,7 +489,6 @@ describe("OP11-073 Charlotte Linlin", () => {
     expect(
       game.state.players.p1.leaderPowerModifiers.map((m) => m.amount),
     ).toEqual([2_000]);
-    // Revealed, not drawn: the card stays on top of p2's deck.
     expect(game.state.players.p2.deck[0]?.instanceId).toBe("their-top");
   });
 
@@ -569,7 +542,7 @@ describe("OP11-080 Gear Two", () => {
 
   it("rests 2 DON!! to add a rested DON!! behind a blue Leader", () => {
     const game = table("op11-080-main")
-      .withLeader("p1", "OP11-040") // Blue/Purple
+      .withLeader("p1", "OP11-040")
       .withHand("p1", [instance("gear", "OP11-080")])
       .withDonDeck("p1", 2)
       .build();
@@ -587,7 +560,6 @@ describe("OP11-080 Gear Two", () => {
     game.submit(offer);
     resolveAll(game);
 
-    // 1 for the Event, 2 rested as the cost, 1 added rested.
     expect(game.state.players.p1.activeDon.length).toBe(before.active - 3);
     expect(game.state.players.p1.restedDon.length).toBe(before.rested + 4);
     expect(game.state.players.p1.donDeck.length).toBe(before.deck - 1);
@@ -644,8 +616,8 @@ describe("OP11-114 Gum-Gum Fire-Fist Pistol Red Hawk", () => {
         ),
       )
       .withBoard("p2", [
-        character("five", "OP10-101"), // base cost 5
-        character("six", "OP11-055"), // base cost 6
+        character("five", "OP10-101"),
+        character("six", "OP11-055"),
       ]);
 
   it("rests 3 DON!! to K.O. a base-cost-5 Character at 5 combined Life", () => {
@@ -699,7 +671,6 @@ describe("OP11-114 Gum-Gum Fire-Fist Pistol Red Hawk", () => {
 describe('OP11-101 Capone"Gang"Bege', () => {
   covers("OP11-101", "[Blocker]", "static");
 
-  /** p1 holds Bege and a {Supernovas} body; p2 aims OP11-114's K.O. at one. */
   const hawked = (seed: string) =>
     table(seed)
       .withHand("p1", [instance("hawk", "OP11-114")])
@@ -714,8 +685,8 @@ describe('OP11-101 Capone"Gang"Bege', () => {
       ])
       .withBoard("p2", [
         character("bege", "OP11-101"),
-        character("urouge", "OP10-101"), // {Supernovas}, cost 5
-        character("rayleigh", "ST32-004"), // no {Supernovas}
+        character("urouge", "OP10-101"),
+        character("rayleigh", "ST32-004"),
       ]);
 
   const replaceOption = (game: { state: GameState }) =>
@@ -726,7 +697,6 @@ describe('OP11-101 Capone"Gang"Bege', () => {
 
     game.play({ type: "activate-main", cardNumber: "OP11-114" });
     game.play({ type: "resolve-effect", optionId: "urouge" });
-    // The replacement is p2's to take: "you may".
     expect(game.state.activePlayer).toBe("p2");
     const replace = replaceOption(game);
     expect(replace).toBeDefined();
@@ -760,7 +730,7 @@ describe('OP11-101 Capone"Gang"Bege', () => {
       .withBoard("p2", [
         character("bege", "OP11-101"),
         character("urouge", "OP10-101"),
-        character("apoo", "OP14-008"), // {Supernovas}, cost 3
+        character("apoo", "OP14-008"),
       ])
       .build();
 
@@ -806,10 +776,10 @@ describe('OP11-101 Capone"Gang"Bege', () => {
 
   it("does not answer a K.O. in battle", () => {
     const game = table("op11-101-battle")
-      .withBoard("p1", [character("attacker", "OP11-055")]) // 7000
+      .withBoard("p1", [character("attacker", "OP11-055")])
       .withBoard("p2", [
         character("bege", "OP11-101"),
-        character("urouge", "OP10-101", { rested: true }), // 7000
+        character("urouge", "OP10-101", { rested: true }),
       ])
       .build();
 
@@ -847,14 +817,13 @@ describe("OP11-118 Monkey.D.Luffy", () => {
   const swinging = (seed: string, hand = [instance("fodder", "ST31-003")]) =>
     table(seed)
       .withBoard("p1", [
-        // Played this turn: only [Rush] lets it attack.
         character("luffy", "OP11-118", { playedTurn: 11 }),
-        character("own-small", "ST31-003"), // cost 2, p1's own
+        character("own-small", "ST31-003"),
       ])
       .withHand("p1", hand)
       .withBoard("p2", [
-        character("small", "ST32-004"), // cost 4
-        character("big", "OP11-055"), // cost 6
+        character("small", "ST32-004"),
+        character("big", "OP11-055"),
       ])
       .withDon("p1", { rested: 2 })
       .build();
@@ -884,7 +853,6 @@ describe("OP11-118 Monkey.D.Luffy", () => {
     });
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "fodder" });
-    // Either side's Characters at cost 4 or less; Luffy itself is cost 8.
     expect(effectOptions(game.state).sort()).toEqual(
       ["done", "own-small", "small"].sort(),
     );
@@ -940,7 +908,7 @@ describe("OP11-040 Monkey.D.Luffy", () => {
   covers("OP11-040", "static");
 
   const deckTop = () => [
-    instance("hit", "ST31-003"), // {Straw Hat Crew}
+    instance("hit", "ST31-003"),
     instance("miss-a", "ST32-004"),
     instance("miss-b", "OP11-026"),
     instance("miss-c", "ST32-004"),
@@ -948,7 +916,6 @@ describe("OP11-040 Monkey.D.Luffy", () => {
     instance("sixth", "ST32-004"),
   ];
 
-  /** p1 ends turn 11 and p2 ends turn 12, so p1's turn 13 is starting. */
   const nextTurn = (seed: string, fieldDon = 10) => {
     const game = table(seed)
       .withLeader("p1", "OP11-040")
@@ -966,19 +933,15 @@ describe("OP11-040 Monkey.D.Luffy", () => {
 
     expect(game.state.turn).toBe(13);
     expect(game.state.activePlayer).toBe("p1");
-    // Asked before the Refresh Phase: nothing has been drawn yet.
     expect(game.state.players.p1.hand).toHaveLength(0);
     expect(effectOptions(game.state).sort()).toEqual(["apply", "skip"]);
     game.play({ type: "resolve-effect", optionId: "apply" });
 
-    // Five looked at, and only the {Straw Hat Crew} one can be added.
     expect(effectOptions(game.state).sort()).toEqual(["done", "hit"]);
     game.play({ type: "resolve-effect", optionId: "hit" });
-    // The four misses all go underneath, in the order picked.
     placeInOrder(game, [2, 0, 1, 3], 0);
 
     expect(game.state.pendingEffect).toBeNull();
-    // Then the turn goes on: the draw takes "sixth" off the top.
     expect(ids(game.state.players.p1.hand)).toEqual(["hit", "sixth"]);
     expect(ids(game.state.players.p1.deck.slice(-4)).sort()).toEqual([
       "miss-a",

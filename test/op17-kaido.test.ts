@@ -25,21 +25,9 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * OP-17 Purple Kaido: the DON!!-ramp list in
- * `packages/decks/src/op17-kaido-manifest.ts`.
- *
- * The set's own {Animal Kingdom Pirates} cards are covered card-by-card in
- * `test/op17.test.ts`. What lives here is the deck's four off-set identities --
- * EB-04's Kaido, King and Queen and OP07-077's search, none of which any other
- * shipped deck plays -- plus the printed keywords the list's OP17 bodies carry
- * and the composition claims the archetype is built on.
- */
-
 const DECK = "(Purple) Kaido - Official Feature Deck";
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
-/** The Kaido seat, at a turn where every DON!! it needs is already active. */
 function kaido(seed: string, turn = 10) {
   return scenario().decks(DECK, ST31).seed(seed).atTurn(turn, { active: "p1" });
 }
@@ -50,16 +38,7 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/**
- * Walks the defender's own decisions down to nothing, stopping the moment a
- * registered replacement is offered.
- *
- * Needed because the Kaido seat is never a passive defender: OP17-058's
- * `[On Your Opponent's Attack]` opens a target choice before the Block step on
- * every attack, so a test that simply passes through the battle is answering
- * the wrong prompt. Taking `done` declines that choice and leaves the battle
- * where the test wants it.
- */
+// OP17-058 opens a target choice before Block on every attack; take "done" to decline it and leave the battle at the tested step.
 function declineDefence(game: {
   state: GameState;
   legalActions: () => ReturnType<typeof getLegalActions>;
@@ -90,7 +69,6 @@ function declineDefence(game: {
   throw new Error("defence never settled");
 }
 
-/** Resolves whatever is pending, taking the first option each time. */
 function settle(game: { state: GameState; play: (m: never) => GameState }) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -108,9 +86,6 @@ describe("the OP-17 Purple Kaido deck list", () => {
   });
 
   it("is Standard-legal on every slot, and reaches back only as far as EB-04", () => {
-    // Bandai's list is OP-17 plus the two EB-04 ramp engines, so unlike the
-    // guide list it replaced there is no block-2 printing in it to rotate
-    // first. Every slot is block 3 or above.
     const manifest = requireSupportedDeck(DECK);
     for (const cardNumber of [
       manifest.leader,
@@ -127,12 +102,6 @@ describe("the OP-17 Purple Kaido deck list", () => {
   });
 
   it("spends 18 of its 50 slots on bodies costing 9 or more", () => {
-    // The archetype's whole plan and its whole weakness: the deck is built to
-    // reach a turn where these are castable, and until it does they are cards
-    // it cannot play. `EB04-032` Queen's [On Play] and OP17-063's static
-    // Counter are both printed answers to the same fact. Bandai's list carries
-    // three more of them than the guide list did -- OP17-062 and OP17-063 both
-    // go to four -- which is what the extra ramp is for.
     const manifest = requireSupportedDeck(DECK);
     const fatties = Object.entries(manifest.cards)
       .filter(([cardNumber]) => (requireKnownCard(cardNumber).cost ?? 0) >= 9)
@@ -141,13 +110,6 @@ describe("the OP-17 Purple Kaido deck list", () => {
   });
 
   it("keeps OP17-074 Yamato as its one body outside {Animal Kingdom Pirates}", () => {
-    // The trap `op17-xebec-manifest.ts` flags for OP08-051 Buckin, surviving
-    // into Bandai's own list: Yamato is printed {Land of Wano} and answers to
-    // none of the deck's tribal clauses -- not OP17-061's deploy, not the
-    // Leader-type gates on King, Queen, Sasaki, OP17-060 or OP17-078. It earns
-    // its four slots anyway because its own [On Play] ramp reads no type at
-    // all, and it is the only one of them on a [Blocker]. Anything else
-    // arriving off-tribe is a slot to question, which is what this asserts.
     const manifest = requireSupportedDeck(DECK);
     const offTribe = Object.keys(manifest.cards).filter(
       (cardNumber) =>
@@ -168,7 +130,6 @@ describe("EB04-032 Queen", () => {
       .bareTable()
       .withHand("p1", [
         instance("queen", "EB04-032"),
-        // A cost-10 Kaido: the brick the clause exists to convert.
         instance("brick", "OP17-062"),
       ])
       .withDeckTop("p1", copies(2, "OP17-076", "drawn"))
@@ -188,13 +149,10 @@ describe("EB04-032 Queen", () => {
   });
 
   it("EB04-032:boundary offers no trade with no tribal card in hand", () => {
-    // Without the printed-type gate this would prompt for a cost the hand
-    // cannot pay, and `optional` would have nothing behind its prompt.
     const game = kaido("eb04-032-boundary", 3)
       .bareTable()
       .withHand("p1", [
         instance("queen", "EB04-032"),
-        // ST18-001 Uso-Hachi is the deck's own non-tribal body.
         instance("offtribe", "ST18-001"),
       ])
       .withDeckTop("p1", copies(2, "OP17-076", "undrawn"))
@@ -220,7 +178,6 @@ describe("EB04-032 Queen", () => {
     game.play({ type: "activate-main", sourceInstanceId: "queen" });
 
     expect(game.state.players.p1.activeDon).toHaveLength(before - 2);
-    // The two rested by the cost, plus the one added rested from the deck.
     expect(game.state.players.p1.restedDon).toHaveLength(3);
     expect(game.state.players.p1.donDeck).toHaveLength(2);
   });
@@ -243,7 +200,6 @@ describe("EB04-031 King", () => {
     expect(game.state.players.p1.activeDon).toHaveLength(before + 1);
     expect(game.state.players.p1.restedDon).toHaveLength(1);
     expect(game.state.players.p1.donDeck).toHaveLength(2);
-    // `[Once Per Turn]`: the second activation is not on offer.
     expect(
       game
         .legalActions()
@@ -256,8 +212,6 @@ describe("EB04-031 King", () => {
   });
 
   it("EB04-031:boundary adds nothing while a second [King] is on the board", () => {
-    // "[printed text omitted -- pnpm card:text EB04-031]" -- two copies make neither usable,
-    // which is why the list runs four to see one rather than to stack them.
     const game = kaido("eb04-031-pair", 6)
       .bareTable()
       .withBoard("p1", [
@@ -267,10 +221,6 @@ describe("EB04-031 King", () => {
       .withDonDeck("p1", 4)
       .build();
 
-    // The offer itself is withheld: `bareGateCondition` reads the program's
-    // top-level `if` and a clause that would resolve to nothing is not put on
-    // the table, which is what stops a rules agent from spending the
-    // `[Once Per Turn]` on it.
     expect(
       game
         .legalActions()
@@ -287,8 +237,6 @@ describe("EB04-031 King", () => {
       .atTurn(11, { active: "p2" })
       .bareTable()
       .withBoard("p1", [character("king", "EB04-031", { rested: true })])
-      // ST31-002 is a 5-cost 6000: enough to beat King's 7000 with DON!! on it,
-      // so the DON!! given here is what makes the battle lethal.
       .withBoard("p2", [character("attacker", "ST31-002")])
       .withGivenDon("p2", "attacker", 2)
       .build();
@@ -326,8 +274,6 @@ describe("EB04-031 King", () => {
       .withBoard("p1", [character("king", "EB04-031", { rested: true })])
       .withBoard("p2", [character("attacker", "ST31-002")])
       .withGivenDon("p2", "attacker", 2)
-      // Every DON!! p1 owns goes back to the DON!! deck, so the cost is
-      // unpayable and the offer must be withheld rather than made for free.
       .withDonDeck("p1", 10)
       .build();
 
@@ -360,7 +306,6 @@ describe("EB04-030 Kaido", () => {
 
     expect(hasKeyword(game.state, "p1", "kaido", "Rush")).toBe(true);
     expect(game.state.players.p2.board[0]?.rested).toBe(true);
-    // [Rush] is the point of the clause: the body attacks the turn it lands.
     expect(
       game.action({
         type: "attack",
@@ -421,10 +366,7 @@ describe("OP07-077 We're Going to Claim the One Piece!!!", () => {
       ])
       .build();
 
-    // An Event with a `[Main]` program is offered as an activation, not as a
-    // plain `play-card`.
     game.play({ type: "activate-main", sourceInstanceId: "search" });
-    // Only the tribal card among the five is offered; the sixth is out of reach.
     expect(effectOptions(game.state)).toEqual(["king", "done"]);
     game.play({ type: "resolve-effect", optionId: "king" });
     settle(game);
@@ -432,7 +374,6 @@ describe("OP07-077 We're Going to Claim the One Piece!!!", () => {
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "king",
     ]);
-    // The other four go to the bottom, leaving the sixth card on top.
     expect(game.state.players.p1.deck[0]?.instanceId).toBe("deep");
   });
 
@@ -481,9 +422,7 @@ describe("OP17-076 Wo Ro Ro Ro Ro... I Think I've Sobered Up", () => {
       targetInstanceId: "p2-leader",
     });
     declineDefence(game);
-    // Measured here rather than before the attack: declining the Leader's own
-    // reaction is itself a decision that can move DON!!, and the number this
-    // asserts on is the Trigger's own `DON!! −1`.
+    // Capture donBefore after declineDefence because declining the Leader reaction can itself move DON!!.
     const donBefore = game.state.players.p2.donDeck.length;
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
     settle(game);
@@ -503,10 +442,7 @@ describe("the deck's printed keywords", () => {
     "%s blocks a declared attack and rests doing it",
     (cardNumber) => {
       const game = scenario()
-        // ST31 on both sides: the cards under test are the two [Blocker]
-        // bodies placed on the board, and the Kaido Leader's own
-        // `[On Your Opponent's Attack]` would open a choice before the Block
-        // step that has nothing to do with either of them.
+        // Use ST31 decks instead of Kaido so the Leader's [On Your Opponent's Attack] does not open a choice before Block.
         .decks(ST31, "(Green) Roronoa Zoro - Starter Deck 32")
         .seed(`kaido-blocker-${cardNumber}`)
         .atTurn(5, { active: "p1" })
@@ -536,7 +472,6 @@ describe("OP17-065 Queen's [Banish]", () => {
     const game = kaido("op17-065-banish", 10)
       .bareTable()
       .withBoard("p1", [character("queen", "OP17-065", { playedTurn: 1 })])
-      // A Life card that prints a Trigger, so the "[printed text omitted -- pnpm card:text OP17-065]" half of the keyword is what the assertions separate.
       .withLife("p2", [instance("banished", "OP17-076")])
       .build();
 
@@ -578,14 +513,6 @@ describe("OP17-069 Jack", () => {
   });
 });
 
-/**
- * The two `DON!! −N` clauses this deck reaches for while tapped out.
- *
- * `returnDonToDeck` pays the cost from rested DON!! first, so "[printed text omitted -- pnpm card:text <card>]" is payable with an empty cost area -- and both of these
- * clauses only ever come up with an empty cost area. Their gate used to read
- * `requires: { activeDon: 1 }`, which asked for a resource the cost does not
- * spend and switched both abilities off in the position they are printed for.
- */
 describe("the deck's DON!! −N clauses, paid from rested DON!!", () => {
   covers("OP17-058", "[On Your Opponent's Attack]");
   covers("OP17-063", "[Activate: Main]");
@@ -598,9 +525,6 @@ describe("the deck's DON!! −N clauses, paid from rested DON!!", () => {
       .bareTable()
       .withBoard("p2", [character("attacker", "ST31-002")])
       .withGivenDon("p2", "attacker", 2)
-      // The normal state of a ramp deck between turns: everything it added is
-      // on the field and rested, and nothing is left in the cost area. This is
-      // when [On Your Opponent's Attack] is the Leader's whole contribution.
       .withDon("p1", { rested: 10 })
       .build();
 
@@ -623,16 +547,11 @@ describe("the deck's DON!! −N clauses, paid from rested DON!!", () => {
     expect(game.state.players.p2.board[0]?.powerModifiers).toContainEqual(
       expect.objectContaining({ amount: -2000 }),
     );
-    // Paid out of the rested pile, not the empty active one.
     expect(game.state.players.p1.restedDon).toHaveLength(9);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
   });
 
   it("OP17-058:boundary lets the ramp deck decline the DON!! rather than pay it", () => {
-    // "[printed text omitted -- pnpm card:text OP17-058]" Both of this Leader's windows open on their own, on
-    // every attack either player declares, so a cost it could not refuse would
-    // hand a DON!! back every turn -- which halves the growth rate of a deck
-    // whose whole plan is the DON!! count.
     const game = scenario()
       .decks(DECK, ST31)
       .seed("op17-058-declined")
@@ -664,8 +583,6 @@ describe("the deck's DON!! −N clauses, paid from rested DON!!", () => {
 
     game.play({ type: "play-card", cardNumber: "OP17-063" });
     settle(game);
-    // "[printed text omitted -- pnpm card:text OP17-063]" is the only turn the K.O.
-    // can fire, and paying 10 for the body is what makes that turn tapped out.
     expect(game.state.players.p1.activeDon).toHaveLength(0);
 
     game.play({ type: "activate-main", sourceInstanceId: "kaido" });

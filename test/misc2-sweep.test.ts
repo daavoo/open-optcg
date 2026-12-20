@@ -14,24 +14,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Clause tests for registered cards that no other file drives: one per printed
- * clause, each taken to the decision through public actions. Printed text is
- * `pnpm card:text <card>`.
- *
- * Every position seats the two Red/Green starters and states the card under
- * test with a `with*` setter; where a clause is gated on a Leader, that Leader
- * is stated too.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" }).bareTable();
 
-/** p2 acting in its own Main Phase, for attacks aimed at p1. */
 const opponentTurn = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
@@ -44,7 +32,6 @@ function effectOptions(state: GameState): string[] {
 const ids = (cards: readonly { instanceId: string }[]): string[] =>
   cards.map((card) => card.instanceId);
 
-/** Decline the rest of an open effect wherever declining is offered. */
 function settleDeclining(game: Game) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -57,17 +44,12 @@ function settleDeclining(game: Game) {
   }
 }
 
-/** Take the apply branch of an `optional` prompt, if one is open. */
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 };
 
-/**
- * Accept a `DON!! -N` cost and answer the "which DON!! goes back" prompt it
- * opens.
- */
 const payDonMinus = (game: Game) => {
   applyOptional(game);
   let guard = 0;
@@ -80,7 +62,6 @@ const payDonMinus = (game: Game) => {
   }
 };
 
-/** Pick each of `targets` in turn, then close the choice if it stays open. */
 const pick = (game: Game, ...targets: string[]) => {
   for (const target of targets) {
     game.play({ type: "resolve-effect", optionId: target });
@@ -90,7 +71,6 @@ const pick = (game: Game, ...targets: string[]) => {
   }
 };
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const declineDefence = (game: Game) => {
   let guard = 0;
   while (game.state.phase === "block" || game.state.phase === "counter") {
@@ -109,7 +89,6 @@ const declineDefence = (game: Game) => {
   }
 };
 
-/** A p2 attack on p1's Leader, already in p1's Counter step. */
 const counterStep = {
   attackerPlayerId: "p2",
   defenderPlayerId: "p1",
@@ -119,10 +98,6 @@ const counterStep = {
   counterPower: 0,
 } as const;
 
-/**
- * p2 swings at p1's Leader and p1's only Life card is `cardNumber`; returns
- * with the Trigger window open.
- */
 const triggerFrom = (
   seed: string,
   cardNumber: string,
@@ -189,8 +164,6 @@ describe("printed Blockers", () => {
 
       expect(hasKeyword(game.state, "p1", "blocker", "Blocker")).toBe(true);
       attackLeader(game, "attacker", "p1");
-      // King, Black Maria and Ms. Wednesday answer the attack first; this case
-      // is about the block, so their reaction is declined.
       settleDeclining(game);
       game.play({ type: "block", blockerInstanceId: "blocker" });
 
@@ -322,7 +295,6 @@ describe("OP17-018 The Power to Destroy the World", () => {
 
     expect(game.state.players.p2.stage).toBeNull();
     expect(ids(game.state.players.p2.trash)).toContain("fullalead");
-    // The Event's cost of 1, then the 2 DON!! the clause rests.
     expect(game.state.players.p1.activeDon).toHaveLength(activeBefore - 3);
     expect(ids(game.state.players.p1.trash)).toContain("event");
   });
@@ -371,8 +343,6 @@ describe("OP17-028 Bonk Punch & Monster", () => {
   covers("OP17-028", "[On Play]");
 
   it("K.O.s a rested opposing Character whose current cost is 6 or less", () => {
-    // Kuma prints cost 5 and reads 8 on the field: "a cost of 6 or less" is
-    // the cost it has now, so Kuma is out of reach.
     const game = table("op17-028-on-play")
       .withHand("p1", [instance("bonk", "OP17-028")])
       .withBoard("p2", [
@@ -511,7 +481,6 @@ describe("OP17-047 Shiki", () => {
     const game = shikiTable("op17-047-end", 2);
 
     game.pass();
-    // The opponent's card, so the opponent chooses it.
     expect(game.state.pendingEffect).not.toBeNull();
     expect(game.state.activePlayer).toBe("p2");
     expect(effectOptions(game.state).sort()).toEqual(["p2-a", "p2-b"]);
@@ -764,7 +733,6 @@ describe("OP17-101 Caribou", () => {
 
     game.play({ type: "activate-main", summary: "[OP17-101]" });
     applyOptional(game);
-    // "From the top of your Life cards": the bottom card cannot pay.
     expect(effectOptions(game.state)).toEqual(["life-top"]);
     game.play({ type: "resolve-effect", optionId: "life-top" });
     pick(game, "rayleigh");
@@ -797,7 +765,6 @@ describe("OP17-101 Caribou Trigger", () => {
     game.play({ type: "resolve-trigger", optionId: "activate" });
     applyOptional(game);
     game.play({ type: "resolve-effect", optionId: "hand-0" });
-    // The attacker (cost 4) and Usopp (cost 5) are both in reach.
     expect(effectOptions(game.state)).toEqual(
       expect.arrayContaining(["attacker", "usopp"]),
     );
@@ -901,8 +868,7 @@ describe("EB01-026 Prince Bellett", () => {
   covers("EB01-026", "[When Attacking]");
 
   it("returns a cost-3 Character, either side's, with 1 or less cards in hand", () => {
-    // Every DON!! not given to Bellett is rested: [DON!! x1] asks about the
-    // one on the card, not about DON!! left to spend.
+    // All other DON!! are rested so [DON!! x1] is tested against attached DON!!, not unspent DON!!
     const game = table("eb01-026-bounce")
       .withBoard("p1", [
         character("bellett", "EB01-026"),
@@ -919,7 +885,6 @@ describe("EB01-026 Prince Bellett", () => {
 
     attackLeader(game, "bellett");
     const options = effectOptions(game.state);
-    // "Up to 1 Character" names no side.
     expect(options).toEqual(expect.arrayContaining(["maria", "own-brook"]));
     expect(options).not.toContain("jinbe");
     pick(game, "maria");
@@ -979,8 +944,6 @@ describe("EB01-034 Ms. Wednesday", () => {
     game.play({ type: "resolve-effect", optionId: "return-don:rested" });
     settleDeclining(game);
 
-    // A spent DON!! went back and a fresh one came out active, inside the
-    // opponent's attack where it can pay for a Counter.
     expect(p1().restedDon).toHaveLength(8);
     expect(p1().activeDon).toHaveLength(2);
     expect(p1().donDeck).toHaveLength(0);
@@ -1116,8 +1079,6 @@ describe("P-049 Usopp", () => {
 describe("OP07-056 Slave Arrow's +4000 target", () => {
   covers("OP07-056", "[Counter]");
 
-  // p2's Rayleigh swings at p1's Leader; p1 holds Slave Arrow with Brook to
-  // return and Jinbe on the board beside it.
   const slaveArrow = (seed: string) => {
     const game = opponentTurn(seed)
       .withHand("p1", [instance("arrow", "OP07-056")])
@@ -1162,7 +1123,6 @@ describe("OP07-056 Slave Arrow's +4000 target", () => {
     expect(currentPower(game.state, "p1", "jinbe")).toBe(10000);
     declineDefence(game);
 
-    // The Leader took the hit, and "during this battle" ended with it.
     expect(game.state.players.p1.life).toHaveLength(0);
     expect(currentPower(game.state, "p1", "jinbe")).toBe(6000);
   });
@@ -1175,9 +1135,6 @@ describe("a Life card paid from the top", () => {
   covers("OP15-100", "[On Play]");
   covers("OP15-109", "[On Play]");
 
-  // Each of these prints "from the top of your Life cards", so the bottom card
-  // is never offered -- unlike the "top or bottom" costs `lifeToHandCost`
-  // defaults to.
   const life = [
     instance("life-top", "ST31-003"),
     instance("life-bottom", "ST31-002"),

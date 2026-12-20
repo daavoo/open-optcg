@@ -4,16 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * (Blue) Buggy's rules: the Leader's [Activate: Main] before any hard cast,
- * which body the deck's free plays put down, which cards its draw-and-trash
- * spends, which Characters the Counter step defends, and the opening hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const BUGGY = "(Blue) Buggy - Official Feature Deck";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
@@ -29,7 +19,6 @@ async function chosen(
   return agent.chooseAction(observe(game.state, "p1"));
 }
 
-/** Ten active DON!! and a rested Leader, so nothing attacks first. */
 const table = (seed: string) =>
   scenario()
     .decks(BUGGY, OPPONENT)
@@ -44,7 +33,6 @@ const leaderActivation = (action: LegalAction) =>
 const optionIdOf = (action: LegalAction) =>
   action.type === "resolve-effect" ? action.optionId : action.type;
 
-/** Four Characters already at cost 5 or more: OP09-051's fifth stays. */
 const fourFiveCosts = () => [
   character("croc", "OP09-046", { playedTurn: 1 }),
   character("mihawk", "OP09-048", { playedTurn: 1 }),
@@ -91,7 +79,6 @@ describe("the Leader's activation", () => {
 });
 
 describe("which body the Leader puts down", () => {
-  /** The Leader activated and its trash cost paid, so the play is next. */
   const atThePlay = (seed: string, board: ReturnType<typeof fourFiveCosts>) => {
     const game = table(seed)
       .withBoard("p1", board)
@@ -143,10 +130,6 @@ describe("what the deck trashes", () => {
 });
 
 describe("the Counter step", () => {
-  /**
-   * p2's Character swinging at ST25-003 Crocodile & Mihawk (7000), with one
-   * 2000 Counter in p1's hand and Life to spare.
-   */
   const atCrocMihawk = (seed: string, attackPower: number) =>
     scenario()
       .decks(BUGGY, OPPONENT)

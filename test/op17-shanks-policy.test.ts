@@ -12,18 +12,6 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 import { resolveDeck } from "@one-piece-sim/decks";
 import { setTurnPlayer } from "./support/index.js";
 
-/**
- * OP-17 Green Shanks' deck policy.
- *
- * Each test pins one judgement the deck had no policy for at all: every
- * decision fell through to `chooseGenericRules`, which fires the first
- * `activate-main` it is offered whatever that activation costs.
- *
- * The opponent is ST34 so no matchup module can intercept, and because a
- * Character's card number on the opposing board is independent of that deck's
- * list -- the engine resolves printed text globally.
- */
-
 const SHANKS_LEADER = "OP17-020";
 
 const card = (instanceId: string, cardNumber: string) => ({
@@ -57,7 +45,6 @@ function submit(state: GameState, action: LegalAction): GameState {
   return applyAction(state, { ...action, revision: state.revision }).state;
 }
 
-/** Turn 6, Shanks to act, both boards cleared and ready to be posed. */
 function shanksState(): GameState {
   let state = createGame({
     gameId: "op17-shanks-policy",
@@ -106,10 +93,6 @@ const shanksAgent = () => new RegistryRulesAgent(SHANKS_LEADER);
 
 describe("OP17 Shanks deck policy", () => {
   it("does not pay the Leader's cost with nothing rested to freeze", async () => {
-    // The freeze target is `up to 1`, so the engine offers the activation
-    // against an all-active board and the cost -- a card out of hand -- is paid
-    // before the empty target choice. The generic policy fired it on turn 2 of
-    // a real game and trashed the deck's 10-cost finisher for nothing.
     const state = shanksState();
     state.players.p2.hand = [card("finisher", "OP17-022")];
     state.players.p2.activeDon = don("p2-don", 2);
@@ -122,8 +105,7 @@ describe("OP17 Shanks deck policy", () => {
   });
 
   it("freezes a rested Character worth denying", async () => {
-    // The hand card costs more than the DON!! on the field, so no play is on
-    // offer and the activation is the decision actually under test.
+    // OP17-022 costs more than 2 DON!! so no play competes with the Leader activation under test.
     const state = shanksState();
     state.players.p2.hand = [card("finisher", "OP17-022")];
     state.players.p2.activeDon = don("p2-don", 2);
@@ -141,9 +123,6 @@ describe("OP17 Shanks deck policy", () => {
   });
 
   it("does not rest four of its own cards for the Event's Main clause", async () => {
-    // OP17-038's printed [Main] cost is "rest 4 of your cards", Leader included.
-    // In a traced game the generic policy rested its whole board plus the
-    // Leader to rest one opposing Character. The card is kept for its [Counter].
     const state = shanksState();
     state.players.p2.hand = [card("event", "OP17-038")];
     state.players.p2.activeDon = don("p2-don", 4);
@@ -164,8 +143,6 @@ describe("OP17 Shanks deck policy", () => {
   });
 
   it("holds the 9-cost K.O. while every opposing Character is active", async () => {
-    // ST16-004 only shoots a *rested* Character, so into an all-active board
-    // its [On Play] is offered no target at all.
     const state = shanksState();
     state.players.p2.hand = [card("ko", "ST16-004"), card("body", "OP17-031")];
     state.players.p2.activeDon = don("p2-don", 9);
@@ -198,9 +175,6 @@ describe("OP17 Shanks deck policy", () => {
   });
 
   it("does not play a second Crone Oli while one is on the field", async () => {
-    // The replacement is gated on a copy being on the field and is not
-    // [Once Per Turn], so the first copy already taxes every removal. The
-    // second is a 0-power body bought with a 2000 Counter.
     const state = shanksState();
     state.players.p2.hand = [card("oli", "OP17-021")];
     state.players.p2.activeDon = don("p2-don", 1);

@@ -9,36 +9,11 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for EXTRA BOOSTER -MEMORIAL COLLECTION- [EB-01] and
- * EXTRA BOOSTER -ONE PIECE Anime 25th Collection- [EB-02], one case per
- * ruling, named by the Q&A id (`<card>#<n>`, in the order the PDF prints
- * them).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. A ruling the engine disagrees with is an `it.fails`
- * that says what the engine does instead: it turns green -- and so red under
- * `it.fails` -- the day the engine is fixed, which is the prompt to promote it.
- *
- * Three rulings name a card the pool does not carry (OP01-008 Cavendish,
- * OP02-049 Emporio.Ivankov, OP04-082 Kyros). Each case says which card stands
- * in for it and why the stand-in asks the same question.
- *
- * Source PDFs: https://en.onepiece-cardgame.com/pdf/qa_eb01.pdf and
- * https://en.onepiece-cardgame.com/pdf/qa_eb02.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- * Empty while every EB-01 and EB-02 ruling has one.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 in its own Main Phase on an empty table, all ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(ST31, ST32)
@@ -46,7 +21,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2 in its own Main Phase on an empty table, both sides' DON!! active. */
 const defending = (seed: string) =>
   scenario()
     .decks(ST31, ST32)
@@ -96,26 +70,22 @@ const activations = (game: Game, cardNumber: string) =>
         action.sourceCardNumber === cardNumber,
     );
 
-/** Takes the first offer at each step of whatever effect is open. */
 function settle(game: Game): void {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
 
-/** Takes the apply branch of an optional prompt, if the engine asks. */
 function applyOptional(game: Game): void {
   if (effectOptions(game).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 }
 
-/** Declines the Block and Counter steps, so a declared attack resolves. */
 function declineDefence(game: Game): void {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
   }
 }
 
-/** Declines the Block and Counter steps until the engine asks something. */
 function declineUntilAsked(game: Game): void {
   while (
     !game.state.pendingEffect &&
@@ -130,8 +100,6 @@ const ids = (cards: readonly { instanceId: string }[]): string[] =>
 
 describe("FAQ EB-01", () => {
   it("EB01-001#1: Oden's +1000 outlasts the {Land of Wano} Character that enabled it", () => {
-    // The condition is read when the [When Attacking] resolves; the +1000
-    // then lasts until the start of p1's next turn on its own.
     const game = table("faq-eb01-001-1")
       .withLeader("p1", "EB01-001")
       .withBoard("p1", [character("kinemon", "OP12-025")])
@@ -150,7 +118,6 @@ describe("FAQ EB-01", () => {
     settle(game);
     declineDefence(game);
     settle(game);
-    // 5000 printed, +1000 for the given DON!!, +1000 from the clause.
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(7000);
 
     game.pass();
@@ -160,8 +127,7 @@ describe("FAQ EB-01", () => {
     settle(game);
     expect(game.state.players.p1.board).toEqual([]);
 
-    // A given DON!! adds nothing on p2's turn (CR 6-5-5-2), so read the power
-    // without it: the clause's +1000 is what is left.
+    // CR 6-5-5-2: given DON!! grants no power on p2's turn, so pass false to isolate the clause's +1000
     expect(currentPower(game.state, "p1", "p1-leader", false)).toBe(6000);
   });
 
@@ -186,7 +152,6 @@ describe("FAQ EB-01", () => {
     declineDefence(game);
     settle(game);
 
-    // EB01-053 Gastino puts a p2 Character on top of p2's Life: 3 cards.
     game.play({ type: "play-card", cardNumber: "EB01-053" });
     game.play({ type: "resolve-effect", optionId: "banked" });
     settle(game);
@@ -242,8 +207,7 @@ describe("FAQ EB-01", () => {
   });
 
   describe("EB01-012 Cavendish", () => {
-    // OP01-008 Cavendish is not in the pool; OP10-105 Cavendish is another
-    // card named [Cavendish], which is all the ruling turns on.
+    // OP10-105 stands in for missing OP01-008 since EB01-012#1 only turns on the name [Cavendish]
     const cavendishLands = (
       seed: string,
       board: ReturnType<typeof character>[],
@@ -262,7 +226,6 @@ describe("FAQ EB-01", () => {
       const game = cavendishLands("faq-eb01-012-1", [
         character("other", "OP10-105"),
       ]);
-      // Ten DON!! less the five the play rested, and none set active again.
       expect(game.state.players.p1.activeDon).toHaveLength(5);
     });
 
@@ -317,9 +280,7 @@ describe("FAQ EB-01", () => {
   });
 
   it("EB01-022#1: Inazuma reads the hand as it resolves, after an earlier end-of-turn draw", () => {
-    // OP02-049 Emporio.Ivankov is not in the pool. A second Inazuma is the
-    // same question: an [End of Your Turn] draw of 2 resolves first, and this
-    // one checks the hand afterwards.
+    // Second EB01-022 stands in for missing OP02-049 to run an earlier [End of Your Turn] draw of 2
     const game = table("faq-eb01-022-1")
       .withBoard("p1", [
         character("inazuma-1", "EB01-022"),
@@ -358,7 +319,6 @@ describe("FAQ EB-01", () => {
   });
 
   describe("EB01-028 Gum-Gum Champion Rifle", () => {
-    /** p2 swings at p1's Leader; p1 holds the Counter, then declines blocks. */
     const rifleTable = (seed: string, leader: string) => {
       const game = defending(seed)
         .withLeader("p1", leader)
@@ -393,7 +353,6 @@ describe("FAQ EB-01", () => {
       expect(effectOptions(game, "p2").sort()).toEqual(["home-1", "home-2"]);
       game.play({ type: "resolve-effect", optionId: "home-2" });
       expect(ids(game.state.players.p2.hand)).toEqual(["home-2"]);
-      // The Counter step goes back to the defender.
       expect(game.state.phase).toBe("counter");
       expect(game.player).toBe("p1");
     });
@@ -481,8 +440,6 @@ describe("FAQ EB-01", () => {
     });
 
     it("EB01-038#2: a [Blocker] made the target cannot then use [Blocker]", () => {
-      // The Counter step comes after the Block step, so the window is gone.
-      // EB01-017 Blueno is a vanilla [Blocker].
       const game = redirect("faq-eb01-038-2", character("blueno", "EB01-017"));
       expect(game.state.activeAttack?.targetInstanceId).toBe("blueno");
       expect(blockers(game)).toEqual([]);
@@ -493,8 +450,6 @@ describe("FAQ EB-01", () => {
   });
 
   describe("EB01-040 Kyros", () => {
-    // Nothing in the pool is printed at cost 0, so EB01-046 Brook's −1
-    // makes one, as `test/eb01.test.ts` does.
     const kyrosTable = (seed: string, topFaceUp: boolean) => {
       const game = table(seed)
         .withLeader("p1", "EB01-040")
@@ -534,11 +489,7 @@ describe("FAQ EB-01", () => {
   });
 
   it("EB01-042#1: the played Character's [On Play] sees Scarlet's −2 cost", () => {
-    // OP04-082 Kyros is not in the pool. OP10-044 Cub is a cost-1 {Dressrosa}
-    // Character whose [On Play] bounces a cost-1-or-less Character, so it
-    // asks the same thing: its [On Play] resolves after Scarlet's whole
-    // effect, the −2 included. EB01-040 Kyros is the {Dressrosa} Leader Cub
-    // rests to pay.
+    // OP10-044 stands in for missing OP04-082 (cost-1 {Dressrosa} [On Play]); EB01-040 is the Leader rested to pay
     const game = table("faq-eb01-042-1")
       .withLeader("p1", "EB01-040")
       .withBoard("p1", [character("scarlet", "EB01-042")])
@@ -564,8 +515,6 @@ describe("FAQ EB-01", () => {
   });
 
   it("EB01-045#1: Brook's [Rush] stays after the cost-0 Character is gone", () => {
-    // EB01-046 Brook makes the cost-0 Character, and EB01-040 Kyros's
-    // Leader K.O.s it once EB01-045 Brook has landed.
     const game = table("faq-eb01-045-1")
       .withLeader("p1", "EB01-040")
       .withHand("p1", [
@@ -697,8 +646,6 @@ describe("FAQ EB-01", () => {
     });
 
     it("EB01-059#2: the [Trigger] counts Life after the damaged card has left", () => {
-      // 2 + 2 Life before the hit; the Trigger card itself has left p1's
-      // Life by the time it resolves, so the ceiling is 1 + 2 = 3.
       const game = defending("faq-eb01-059-2")
         .withLife("p1", [
           instance("kingdom", "EB01-059"),
@@ -799,7 +746,6 @@ describe("FAQ EB-02", () => {
 
     expect(fieldDonCount(game.state, "p1")).toBe(8);
     expect(game.state.players.p1.donDeck).toHaveLength(2);
-    // No DON!! set active beyond the six that already were, and no +1000.
     expect(game.state.players.p1.activeDon.length).toBeLessThanOrEqual(6);
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(5000);
   });
@@ -820,7 +766,6 @@ describe("FAQ EB-02", () => {
   });
 
   describe("EB02-011 Arlong", () => {
-    /** p1 plays Arlong under `leader` and locks p2's `lock`. */
     const arlongLocks = (
       seed: string,
       leader: string,
@@ -863,7 +808,6 @@ describe("FAQ EB-02", () => {
     });
 
     it("EB02-011#2: it cannot use an [Activate: Main] that rests it", () => {
-      // EB01-016 Bingoh's [Activate: Main] rests itself as its cost.
       const game = arlongLocks(
         "faq-eb02-011-2",
         "OP06-020",
@@ -932,8 +876,6 @@ describe("FAQ EB-02", () => {
   });
 
   describe("an all-names Leader satisfies a named-card condition", () => {
-    // SEALED-LUFFY is the pool's one Leader treated as having every card
-    // name; see `packages/cards/src/sealed-promo.ts`.
     const blockersUnder = (seed: string, leader: string, body: string) => {
       const game = table(seed)
         .withLeader("p2", leader)
@@ -972,7 +914,6 @@ describe("FAQ EB-02", () => {
   });
 
   describe("the 3-DON!! gate covers the play from hand", () => {
-    /** p2 plays `card` with `field` DON!! on its field. */
     const digTable = (seed: string, card: string, field: number) => {
       const game = defending(seed)
         .withDonDeck("p2", 10 - field)
@@ -1005,9 +946,7 @@ describe("FAQ EB-02", () => {
     });
 
     it("EB02-032#1: Iceburg with 2 DON!! on the field resolves nothing", () => {
-      // No [Galley-La Company] card is in the pool, so the play itself cannot
-      // be offered either way; what the ruling pins is that the gate covers
-      // the whole clause, so with 2 DON!! not even the look happens.
+      // No [Galley-La Company] card exists in pool, so the test pins that even the deck look is skipped at 2 DON!!
       const game = digTable("faq-eb02-032-1", "EB02-032", 2);
       expect(game.state.players.p2.deck).toHaveLength(7);
       expect(ids(game.state.players.p2.deck)[0]).toBe("p2-deck-1");
@@ -1016,7 +955,6 @@ describe("FAQ EB-02", () => {
   });
 
   it("EB02-015#1: the end-of-turn DON!! is set active after Bonney has left the field", () => {
-    // EB01-020 Chambres, under a {Supernovas} Leader, returns Bonney to hand.
     const game = table("faq-eb02-015-1")
       .withLeader("p1", "OP12-020")
       .withHand("p1", [
@@ -1135,11 +1073,6 @@ describe("FAQ EB-02", () => {
   });
 
   describe("EB02-030 And That's When Somebody Makes Fun of Their Friend's Dream!!!!", () => {
-    /**
-     * p2 swings at p1's Leader and p1 answers with the Counter. EB02-055
-     * Jinbe then arrives off p1's Life, EB02-019 Zoro rests it, and p2's
-     * Kin'emon attacks `target`.
-     */
     const dreamTable = (seed: string, target: string) => {
       const game = defending(seed)
         .withLeader("p1", "OP06-020")
@@ -1209,7 +1142,6 @@ describe("FAQ EB-02", () => {
 
   describe("EB02-035 Sanji & Pudding", () => {
     it("EB02-035#1: two separate DON!! −1 payments do not add a DON!!", () => {
-      // OP15-077 Lightning Dragon is a cost-0 [Main] with DON!! −1.
       const game = table("faq-eb02-035-1")
         .withBoard("p1", [character("pudding", "EB02-035")])
         .withHand("p1", copies(2, "OP15-077", "dragon"))
@@ -1265,7 +1197,6 @@ describe("FAQ EB-02", () => {
   });
 
   it("EB02-047#1: Blueno can play the CP Character it trashed from hand as the cost", () => {
-    // EB01-044 Funkfreed is a cost-1 {CP9} Character.
     const game = table("faq-eb02-047-1")
       .withBoard("p1", [character("blueno", "EB02-047")])
       .withHand("p1", [instance("funkfreed", "EB01-044")])
@@ -1359,11 +1290,8 @@ describe("FAQ EB-02", () => {
     const game = defending("faq-eb02-059-1")
       .withHand("p1", [
         instance("help", "EB02-059"),
-        // Purple, cost 6.
         instance("sanji-6", "OP07-064"),
-        // Red, cost 2.
         instance("sanji-red", "ST21-003"),
-        // Yellow, cost 5: the one the clause can play.
         instance("sanji-yellow", "EB02-054"),
       ])
       .withLife("p1", [instance("p1-life", "FIX-001")])
@@ -1391,8 +1319,6 @@ describe("FAQ EB-02", () => {
   });
 
   it("EB02-061#1: Luffy loses [Rush] once the opponent's DON!! drop to 4", () => {
-    // p2's EB01-034 Ms. Wednesday pays DON!! −1 when p1's Leader attacks, and
-    // p2's Leader is not {Baroque Works}, so nothing comes back.
     const game = table("faq-eb02-061-1")
       .withLeader("p1", "EB02-010")
       .withHand("p1", [instance("luffy", "EB02-061")])

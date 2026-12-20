@@ -14,27 +14,9 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * (Green/Yellow) Yamato: the list in
- * `packages/decks/src/op06-yamato-manifest.ts`.
- *
- * Two of the deck's fourteen slots -- OP06-104 Kikunojo and OP10-109 Basil
- * Hawkins -- were in the pool before it and are driven by `test/op16-nami.test.ts`
- * and `test/op10.test.ts`, so what is here is the thirteen identities this deck
- * is the first shipped list to reach.
- *
- * Almost every section below sets the *opponent's* Life total deliberately,
- * because that is the deck's own switch: at 4 or more Life the Triggers add a
- * card to hand and the Leader's activation is dead, and at 3 or less the same
- * Triggers put a body on the board for free. Both sides of that line are
- * tested for every clause that reads it -- a threshold tested from one side
- * only is a threshold that could be an unconditional effect.
- */
-
 const DECK = "(Green/Yellow) Yamato - Official Feature Deck";
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
-/** p1 on the turn, clear board, all ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -42,7 +24,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p1 defending, for the clauses that only fire under an attack. */
 const defending = (seed: string) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -50,14 +31,6 @@ const defending = (seed: string) =>
     .atTurn(12, { active: "p2" })
     .bareTable();
 
-/**
- * `count` Life cards, named.
- *
- * `bareTable()` empties both decks, so `withLife(player, count)` -- which
- * splices off the top of the deck -- has nothing to take. Every threshold in
- * this file is a Life *count*, so the identities do not matter; what matters is
- * that the count is the one the test says it is.
- */
 const life = (count: number, prefix: string) =>
   copies(count, "ST31-002", prefix);
 
@@ -67,7 +40,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function finish(game: {
   state: GameState;
   play: (matcher: { type: "resolve-effect" }) => unknown;
@@ -87,8 +59,6 @@ describe("OP06-022 Yamato (Leader)", () => {
   covers("OP06-022", "[Double Attack]");
 
   it("takes two Life cards on a successful attack", () => {
-    // The Leader has to out-power the target for the attack to connect at
-    // all: two given DON!! take 5000 to 7000 against ST31-001's 5000.
     const game = table("op06-022-double")
       .withLife("p2", life(4, "their-life"))
       .withGivenDon("p1", "p1-leader", 2)
@@ -114,7 +84,6 @@ describe("ST28-005 Yamato", () => {
       .withGivenDon("p1", "yamato", 2)
       .build();
 
-    // 0 printed power, +2000 from the DON!! themselves, +3000 from the clause.
     expect(currentPower(game.state, "p1", "yamato")).toBe(5000);
   });
 
@@ -128,8 +97,6 @@ describe("ST28-005 Yamato", () => {
   });
 
   it("loses the clause on the opponent's turn, DON!! and all", () => {
-    // "[Your Turn]": a 1-cost body that attacks as a 3000 defends as a 2000,
-    // which is why the list runs it for the search rather than for the body.
     const game = defending("st28-005-their-turn")
       .withBoard("p1", [character("yamato", "ST28-005")])
       .withGivenDon("p1", "yamato", 2)
@@ -183,7 +150,6 @@ describe("ST28-004 Kouzuki Momonosuke", () => {
   });
 
   it("is dead on the opponent's turn even at 2 Life", () => {
-    // "[Your Turn]": the buff is for attacking, not for surviving.
     const game = defending("st28-004-their-turn")
       .withBoard("p1", [character("momo", "ST28-004")])
       .withLife("p1", life(2, "own-life"))
@@ -202,14 +168,6 @@ describe("ST28-004 Kouzuki Momonosuke", () => {
   });
 });
 
-/**
- * p1 takes one damage from a p2 Leader attack, with `cardNumber` on top of
- * p1's Life and `opposingLife` cards left on p2's.
- *
- * Driven as a real attack rather than by assigning `pendingTrigger`: the whole
- * point of these four Triggers is the board state at the moment damage lands,
- * and `opposingLife` is the threshold every one of them reads.
- */
 const triggerFromLife = (
   seed: string,
   cardNumber: string,
@@ -218,8 +176,6 @@ const triggerFromLife = (
   const game = defending(seed)
     .withLife("p1", [instance("trigger-card", cardNumber)])
     .withLife("p2", life(opposingLife, "their-life"))
-    // 5000 printed plus two given DON!! beats p1's 5000 Leader, so the attack
-    // connects and the Life card turns over.
     .withGivenDon("p2", "p2-leader", 2)
     .build();
 
@@ -261,8 +217,6 @@ describe("OP06-110 Nekomamushi", () => {
       .map((action) => action.targetInstanceId);
 
     expect(targets).not.toContain("their-body");
-    // The Leader is still a legal target, so the absence above is the clause
-    // being off rather than the attack being illegal.
     expect(targets).toContain("p2-leader");
   });
 
@@ -280,10 +234,6 @@ describe("OP06-110 Nekomamushi", () => {
   it("only adds itself to hand at four opposing Life", () => {
     const game = triggerFromLife("op06-110-trigger-off", "OP06-110", 4);
 
-    // The engine reads the clause's own condition before it offers the
-    // Trigger, so "activate" is never on the table: the only thing left to
-    // answer is whether to skip, and the card takes the ordinary damage route
-    // into hand either way.
     expect(
       game
         .legalActions()
@@ -303,16 +253,6 @@ describe("OP06-110 Nekomamushi", () => {
 describe("OP06-109 Denjiro", () => {
   covers("OP06-109", "static", "[Trigger]");
 
-  /**
-   * The mirror, with Denjiro across the table from the Ashura Doji that is
-   * trying to K.O. it.
-   *
-   * Both sides run the list, which is the only board where this clause is
-   * reachable: ST28-001 is the deck's own removal, and it is the answer the
-   * immunity is priced against. Denjiro's "3 or less" is read against *its*
-   * opponent -- p1 -- and Ashura's "3 or more" against p2, so the two Life
-   * totals below are set independently and both matter.
-   */
   const acrossTheTable = (seed: string, donOnDenjiro: number) =>
     scenario()
       .decks(DECK, DECK)
@@ -387,7 +327,6 @@ describe("ST28-003 Kin'emon", () => {
 describe("ST28-001 Ashura Doji", () => {
   covers("ST28-001", "[On Play]");
 
-  /** p1 plays Ashura Doji into a board with one 4-cost body on it. */
   const play = (seed: string, opposingLife: number) => {
     const game = table(seed)
       .withBoard("p2", [character("their-body", "ST28-003")])
@@ -410,8 +349,6 @@ describe("ST28-001 Ashura Doji", () => {
   });
 
   it("goes dead at 2 opposing Life, which is where the rest of the deck wakes up", () => {
-    // The one clause in the list priced backwards. At 2 Life the Leader's
-    // activation and all four Triggers are live and this is not.
     const game = play("st28-001-off", 2);
 
     expect(game.state.pendingEffect).toBeNull();
@@ -429,8 +366,6 @@ describe("ST28-001 Ashura Doji", () => {
 
     game.play({ type: "play-card", cardNumber: "ST28-001" });
 
-    // "Up to 1": with no eligible target the clause resolves to nothing rather
-    // than offering the 6-cost body.
     expect(
       effectOptions(game.state).some((option) => option.includes("big-body")),
     ).toBe(false);
@@ -455,8 +390,6 @@ describe("ST28-002 Izo", () => {
   });
 
   it("trashes the Life card its Leader's damage takes, Trigger and all", () => {
-    // What [Banish] is for on this deck: the Leader's [Double Attack] takes two
-    // Life cards, and without Banish it hands back two Triggers.
     const game = table("st28-002-banish-damage")
       .withLife("p2", [
         instance("their-trigger-1", "ST28-003"),
@@ -488,8 +421,6 @@ describe("ST28-005 Yamato", () => {
     const game = table("st28-005-search")
       .withHand("p1", [instance("searcher", "ST28-005")])
       .withDeckTop("p1", [
-        // Four blanks and then the one legal hit, so the choice is forced and
-        // the "look at 5" depth is what finds it.
         instance("blank-1", "ST31-002"),
         instance("blank-2", "ST31-002"),
         instance("blank-3", "ST31-002"),
@@ -577,9 +508,6 @@ describe("OP06-107 Kouzuki Momonosuke", () => {
   });
 
   it("will not bury a Character of its own name, or an off-tribe one", () => {
-    // "[printed text omitted -- pnpm card:text <card>]" reads the printed *name*, so ST28-004
-    // is excluded as well -- a different card number, the same name. Carrot is
-    // in the deck and is {Minks} rather than {Land of Wano}.
     const game = table("op06-107-excluded")
       .withBoard("p1", [
         character("other-momo", "ST28-004"),
@@ -638,8 +566,6 @@ describe("OP08-023 Carrot", () => {
     const game = table("op08-023-ineligible")
       .withBoard("p2", [
         character("active-body", "ST31-002", { rested: false }),
-        // OP06-118 Roronoa Zoro, cost 9: the list's own finisher is the body
-        // its own rest-lock cannot answer in the mirror.
         character("too-big", "OP06-118", { rested: true }),
       ])
       .withHand("p1", [instance("carrot", "OP08-023")])
@@ -658,7 +584,6 @@ describe("OP08-023 Carrot", () => {
 describe("OP06-022 Yamato's rested-DON!! gift", () => {
   covers("OP06-022", "[Activate: Main]");
 
-  /** p1 with a body on the board and `rested` DON!! already spent this turn. */
   const spentTurn = (seed: string, opposingLife: number, rested: number) =>
     scenario()
       .decks(DECK, OPPONENT)
@@ -683,10 +608,7 @@ describe("OP06-022 Yamato's rested-DON!! gift", () => {
   it("is not offered at four opposing Life", () => {
     const game = spentTurn("op06-022-high-life", 4, 4);
 
-    // The offer exists -- the Leader has the clause and rested DON!! to spend
-    // -- but the clause's own condition is false, so taking it would burn the
-    // turn's one use for nothing. The engine offers it and it resolves to
-    // nothing; what is asserted is that no DON!! moves.
+    // Engine still offers activate-main when condition is false; if taken it resolves to a no-op, so assert no DON!! moves.
     if (game.legalActions().some((action) => action.type === "activate-main")) {
       game.play({ type: "activate-main" });
       finish(game);
@@ -756,10 +678,6 @@ describe("OP06-118 Roronoa Zoro", () => {
   });
 
   it("keeps a separate once-per-turn budget for each timing", () => {
-    // Attack, un-rest for 1, then un-rest again for 2: the printed clauses are
-    // two abilities, not one at two prices.
-    // p2 needs Life for the attack to be damage rather than a game win --
-    // `bareTable()` leaves both sides on none.
     const game = table("op06-118-both")
       .withBoard("p1", [character("zoro", "OP06-118")])
       .withLife("p2", life(2, "their-life"))
@@ -788,8 +706,7 @@ describe("OP06-118 Roronoa Zoro", () => {
   });
 
   it("does not offer the Main activation on one DON!!", () => {
-    // `bareTable()` empties the DON!! deck into the cost area, so the way to
-    // leave one active DON!! is to give the other nine away.
+    // bareTable() puts 10 active DON!! in the cost area, so 9 are attached to leave 1 active DON!!.
     const game = table("op06-118-poor")
       .withBoard("p1", [character("zoro", "OP06-118", { rested: true })])
       .withGivenDon("p1", "p1-leader", 9)
@@ -846,8 +763,6 @@ describe("PRB02-016 Otama", () => {
         ),
     ).toEqual([]);
 
-    // The cost rests the source, so a second use is barred by `sourceActive`
-    // rather than by a once-per-turn clause the card does not print.
     const rested = table("prb02-016-rested")
       .withBoard("p1", [character("otama", "PRB02-016", { rested: true })])
       .withLife("p1", life(2, "own-life"))
@@ -916,8 +831,6 @@ describe("OP06-115 You're the One Who Should Disappear.", () => {
     while (game.state.phase === "counter") game.pass();
     finish(game);
 
-    // 7000 attack against a Leader raised to 8000: the attack fails and the
-    // Life total holds. The trashed card is the price.
     expect(game.state.players.p1.life).toHaveLength(2);
     expect(game.state.players.p1.trash).toHaveLength(2);
   });
@@ -989,8 +902,6 @@ describe("ST28-004 Kouzuki Momonosuke's [Rush] purchase", () => {
 
     expect(hasKeyword(game.state, "p1", "momo", "Rush")).toBe(true);
     expect(currentPower(game.state, "p1", "momo")).toBe(8000);
-    // The DON!! stay on the field -- they move from the Character back into the
-    // cost area, rested, so they cannot be given again this turn.
     expect(game.state.players.p1.board[1]?.attachedDon).toEqual([]);
     expect(game.state.players.p1.restedDon).toHaveLength(2);
   });
@@ -1028,8 +939,6 @@ describe("ST28-004 Kouzuki Momonosuke's [Rush] purchase", () => {
   });
 
   it("eats into the Leader's own DON!! only once the Characters have none", () => {
-    // "[printed text omitted -- pnpm card:text <card>]": Characters first, so the
-    // Leader's attack power is the last thing the cost touches.
     const game = table("st28-004-leader-don")
       .withBoard("p1", [character("momo", "ST28-004")])
       .withGivenDon("p1", "p1-leader", 3)
@@ -1039,9 +948,6 @@ describe("ST28-004 Kouzuki Momonosuke's [Rush] purchase", () => {
     finish(game);
 
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
-    // 5000 printed, +1000 for the DON!! the cost left behind, and +1000 from
-    // this Character's own aura -- `bareTable()` leaves p1 on no Life, which
-    // is inside its "2 or less" gate.
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(7000);
   });
 

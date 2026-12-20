@@ -3,11 +3,6 @@ import { executeMechanicProgram } from "@one-piece-sim/engine-core";
 
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * `activate-trigger`, the node OP18-105 Spandam's [Trigger] runs another
- * card's [Trigger] through. The card-level case is in `op18-yellow.test.ts`;
- * these pin the node itself.
- */
 const position = (seed: string) =>
   scenario()
     .decks(
@@ -56,7 +51,6 @@ describe("activate-trigger", () => {
   it("runs the bound card's [Trigger] with that card as its source, leaving it in hand", () => {
     const { state, result } = run("activate-trigger-runs", "kaku");
 
-    // OP18-099's Trigger draws first, then stops at its removal choice.
     expect(state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "kaku",
       "vanilla",

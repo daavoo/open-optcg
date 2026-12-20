@@ -9,14 +9,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The (Blue/Black) Usopp feature deck, played through its own list.
- *
- * Bandai's write-up builds the deck on keeping {Dressrosa} bodies on the
- * board -- the Leader's +1 cost, two Sabos and Franky -- and on resting the
- * Leader or the Stage to dig and to K.O. Each clause is driven behind
- * OP10-042, the Leader the rest costs and Corrida Coliseum's gate read.
- */
 const DECK = "(Blue/Black) Usopp - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -30,7 +22,6 @@ const table = (seed: string, active: "p1" | "p2" = "p1") =>
 
 type Game = ReturnType<ReturnType<typeof table>["build"]>;
 
-/** Answer the pending effect with `optionId`, or its first offer if absent. */
 function answer(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -50,7 +41,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** The ids of the open decision's options. */
 const offers = (game: Game): string[] =>
   game
     .legalActions()
@@ -60,7 +50,6 @@ const offers = (game: Game): string[] =>
 const ids = (cards: readonly { instanceId: string }[]) =>
   cards.map((card) => card.instanceId);
 
-/** Whether `attacker` is offered an attack on `target`. */
 const canSwing = (game: Game, attacker: string, target: string): boolean =>
   game
     .legalActions()
@@ -72,7 +61,6 @@ const canSwing = (game: Game, attacker: string, target: string): boolean =>
         (action as { targetInstanceId?: string }).targetInstanceId === target,
     );
 
-/** Pass the Block and Counter windows without defending. */
 function noDefence(game: Game): void {
   let guard = 0;
   while (
@@ -156,19 +144,16 @@ describe("OP04-083 Sabo", () => {
         instance("late", "OP15-052"),
       ])
       .withHand("p2", [instance("seal", "OP06-019")])
-      // `bareTable` empties the deck, and p2 draws on the way into its turn.
+      // bareTable() empties decks; p2 needs a card to draw on turn change.
       .withDeckTop("p2", [instance("p2-draw", "ST32-005")])
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP04-083" });
     answer(game);
-    // A body played after the clause resolved is not one it named.
     game.play({ type: "play-card", cardNumber: "OP15-052" });
     answer(game);
     const turn = game.state.turn;
     for (const id of ["ideo", "sabo"]) {
-      // Through the opponent's turn, and no player named: the controller's
-      // own K.O. effects are stopped too, which Trebol's field does not say.
       expect(
         game.state.players.p1.board.find((card) => card.instanceId === id)
           ?.koImmuneToEffectsUntilTurn,
@@ -181,7 +166,6 @@ describe("OP04-083 Sabo", () => {
     ).toBeUndefined();
 
     game.pass();
-    // Ideo is a legal target for the Event, but the K.O. does nothing to it.
     game.play({ summary: "Activate Blue Dragon Seal Water Stream" });
     game.play({ type: "resolve-effect", optionId: "ideo" });
     answer(game);
@@ -212,7 +196,6 @@ describe("OP04-096 Corrida Coliseum", () => {
     const game = coliseum("op04-096-rush");
 
     expect(canSwing(game, "zoro", "oden")).toBe(true);
-    // Characters only -- not the Leader.
     expect(canSwing(game, "zoro", "p2-leader")).toBe(false);
   });
 
@@ -223,7 +206,6 @@ describe("OP04-096 Corrida Coliseum", () => {
   });
 
   it("does nothing behind a Leader without the {Dressrosa} type", () => {
-    // ST32-001 is a {Land of Wano} Leader.
     const game = coliseum("op04-096-other-leader", "ST32-001");
 
     expect(canSwing(game, "zoro", "oden")).toBe(false);
@@ -241,7 +223,6 @@ describe("OP10-049 Sabo", () => {
       ])
       .withHand("p2", [instance("kingdom", "EB01-059")])
       .build();
-    // The Leader's +1 puts Kyros at 8; the clause reads base cost.
     expect(
       effectiveCost(game.state, "p1", game.state.players.p1.board[1]!),
     ).toBe(8);
@@ -334,12 +315,9 @@ describe("OP10-057 Leo", () => {
     game.play({ type: "play-card", cardNumber: "OP10-057" });
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "p1-leader" });
-    // "Other than [Leo]", and {Dressrosa} only: neither the second Leo nor
-    // Oden is offered.
     expect(offers(game)).toEqual(["kyros", "rebecca", "zoro", "done"]);
     game.play({ type: "resolve-effect", optionId: "kyros" });
     game.play({ type: "resolve-effect", optionId: "rebecca" });
-    // The bottom-of-deck order, then the trash from hand.
     game.play((action) => action.type === "resolve-effect");
     game.play({ type: "resolve-effect", optionId: "spare" });
 
@@ -364,19 +342,15 @@ describe("OP10-058 Rebecca", () => {
       ])
       .build();
 
-    // The Leader's +1 is for Characters on the field: in hand Kyros is still
-    // 7, so "a cost of 7 or less" reaches the card Rebecca is played for.
     const kyros = game.state.players.p1.hand.find(
       (card) => card.instanceId === "kyros",
     )!;
     expect(effectiveCost(game.state, "p1", kyros)).toBe(7);
 
     game.play({ type: "play-card", cardNumber: "OP10-058" });
-    // Reveal both, then play Kyros active; Ideo follows rested.
     game.play({ type: "resolve-effect", optionId: "kyros" });
     game.play({ type: "resolve-effect", optionId: "ideo" });
     game.play({ type: "resolve-effect", optionId: "kyros" });
-    // Kyros's own [On Play] may bounce any Character, Ideo included.
     game.play({ type: "resolve-effect", optionId: "done" });
 
     const board = game.state.players.p1.board;

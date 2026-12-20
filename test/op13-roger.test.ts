@@ -14,15 +14,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The (Red/Purple) Gol.D.Roger feature deck, played through its own list.
- *
- * OP13-003's two clauses are what the fifty are built around: the DON!! the
- * Leader takes every DON!! Phase is what turns on the "any DON!! cards given"
- * gates across the list, and its -2000 below ten DON!! is what OP13-064
- * switches off. The Leader's tests reach the DON!! Phase by playing turns out;
- * the rest pin the printed clauses no other file claims, one test each.
- */
 const DECK = "(Red/Purple) Gol.D.Roger - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -35,7 +26,6 @@ const table = (seed: string) =>
 
 type Game = ReturnType<ReturnType<typeof table>["build"]>;
 
-/** Answer the pending effect with `optionId`, or its first offer if absent. */
 function answer(game: Game, ...preferred: string[]): void {
   while (game.state.pendingEffect) {
     const options = game
@@ -89,8 +79,6 @@ describe("OP13-003 Gol.D.Roger: -2000 power at nine DON!! or fewer", () => {
       .build();
     game.play({ type: "attach-don", targetInstanceId: "p1-leader" });
 
-    // Seven on the field, one of them on the Leader: still under ten, so the
-    // Leader is 5000 plus the 1000 its own DON!! gives on its turn.
     expect(fieldDonCount(game.state, "p1")).toBe(7);
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(6000);
   });
@@ -119,8 +107,6 @@ describe("OP13-003 Gol.D.Roger: a DON!! of each DON!! Phase goes to the Leader",
   it("takes one of turn 3's two DON!! -- going first, two to spend", () => {
     const game = opening("op13-003-turn-3").atTurn(3, { active: "p1" }).build();
 
-    // Bandai's own write-up: going first, the second turn has two DON!! to
-    // spend and the third on the Leader.
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
     expect(game.state.players.p1.activeDon).toHaveLength(2);
     expect(
@@ -148,11 +134,9 @@ describe("OP13-003 Gol.D.Roger: a DON!! of each DON!! Phase goes to the Leader",
       .atTurn(4, { active: "p2" })
       .build();
     expect(fourth.state.players.p2.leaderAttachedDon).toHaveLength(1);
-    // The Zoro Leader across the table takes nothing.
     expect(fourth.state.players.p1.leaderAttachedDon).toHaveLength(0);
   });
 
-  /** p1 at eight DON!! with two left in the DON!! deck, two turns from now. */
   const nextDonPhase = (seed: string) =>
     table(seed)
       .withDonDeck("p1", 2)
@@ -185,7 +169,6 @@ describe("OP13-003 Gol.D.Roger: a DON!! of each DON!! Phase goes to the Leader",
 describe("OP13-060 Amatsuki Toki", () => {
   covers("OP13-060", "static");
 
-  /** p2 about to K.O. a 4000-or-less Character of p1's with OP16-006. */
   const opponentRemoval = (seed: string) =>
     table(seed)
       .withHand("p2", [instance("shanks", "OP16-006")])
@@ -219,8 +202,6 @@ describe("OP13-060 Amatsuki Toki", () => {
 
   it("reaches a Former Roger Pirates body, a type that only includes the words", () => {
     const game = opponentRemoval("op13-060-former")
-      // Seven DON!! keeps Douglas Bullet at its printed 4000, inside the reach
-      // of OP16-006's K.O.
       .withDonDeck("p1", 3)
       .withBoard("p1", [
         character("toki", "OP13-060"),
@@ -278,8 +259,7 @@ describe("OP13-060 Amatsuki Toki", () => {
     expect(trashIds(offType.state, "p1")).toEqual(["brook"]);
   });
 
-  // Bandai's OP-13 Q&A (OP13-060#1): Toki may trash herself in place of her
-  // own K.O., and is then trashed rather than K.O.'d.
+  // Bandai OP-13 Q&A (OP13-060#1): Toki may trash herself in place of her own K.O., and is then trashed rather than K.O.'d.
   it("covers herself", () => {
     const self = opponentRemoval("op13-060-self")
       .withBoard("p1", [character("toki", "OP13-060")])
@@ -316,7 +296,6 @@ describe("OP13-061 Inuarashi", () => {
     game.play({ type: "play-card", cardNumber: "OP13-061" });
     answer(game, "apply", "small");
 
-    // Three rested to pay for Inuarashi, one more from the DON!! deck.
     expect(game.state.players.p1.restedDon).toHaveLength(restedBefore + 4);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
     expect(boardIds(game.state, "p2")).toEqual(["big"]);
@@ -351,7 +330,6 @@ describe("OP13-062 Crocus", () => {
     game.play({ type: "play-card", cardNumber: "OP13-062" });
     answer(game, "apply");
 
-    // Five paid, one back active.
     expect(game.state.players.p1.activeDon).toHaveLength(activeBefore - 5 + 1);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
   });
@@ -386,7 +364,6 @@ describe("OP13-062 Crocus", () => {
       .legalActions()
       .filter((action) => action.type === "resolve-effect")
       .map((action) => (action as { optionId?: string }).optionId);
-    // 5000 printed power is out of reach.
     expect(offered).not.toContain("big");
     answer(game, "apply", "small");
 
@@ -636,7 +613,6 @@ describe("OP13-075 Guess We'll Have Another Scrap", () => {
     answer(game, "apply");
 
     expect(game.state.players.p1.donDeck).toHaveLength(0);
-    // One for the Event, one for its price, and the ramped one arrives rested.
     expect(game.state.players.p1.restedDon).toHaveLength(3);
   });
 

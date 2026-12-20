@@ -3,12 +3,6 @@ import { getLegalActions, type GameState } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The OP-16 Nami clauses `test/op16-nami.test.ts` leaves out: the three printed
- * [Blocker]s, whose cards it only uses as fodder, and Dr. Hogback's two
- * recursion clauses.
- */
-
 const DECK = "(Blue/Yellow) Nami - Official Feature Deck";
 
 function effectOptions(state: GameState): string[] {
@@ -56,7 +50,6 @@ describe("OP14-110 Dr. Hogback", () => {
       .seed("op14-110-on-ko")
       .atTurn(5, { active: "p1" })
       .bareTable()
-      // 6000 power beats Hogback's 5000, so the battle K.O.s it.
       .withBoard("p1", [character("attacker", "ST31-002", { playedTurn: 1 })])
       .withBoard("p2", [character("hogback", "OP14-110", { rested: true })])
       .withTrash("p2", [
@@ -73,7 +66,6 @@ describe("OP14-110 Dr. Hogback", () => {
     game.pass();
     game.pass();
 
-    // Kumacy costs 1 and prints a [Trigger]; the 8-cost Moria is out of reach.
     expect(effectOptions(game.state)).toEqual(["kumacy", "done"]);
     game.play({ type: "resolve-effect", optionId: "kumacy" });
     expect(game.state.players.p2.board.map((card) => card.cardNumber)).toEqual([
@@ -105,8 +97,6 @@ describe("OP14-110 Dr. Hogback", () => {
       game.play({ type: "resolve-effect", optionId: "kumacy" });
     }
 
-    // "rested" is the Trigger's own word, and it is the difference between a
-    // free blocker and a free body.
     expect(game.state.players.p2.board).toMatchObject([
       { cardNumber: "OP14-102", rested: true },
     ]);
@@ -138,8 +128,6 @@ describe("OP14-104 Gecko Moria Trigger", () => {
     game.pass();
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
 
-    // Hogback costs 4; the 10-cost Newgate is not a candidate. Unlike
-    // Hogback's own Trigger, this one plays the body active.
     expect(effectOptions(game.state)).toEqual(["hogback", "done"]);
     game.play({ type: "resolve-effect", optionId: "hogback" });
     expect(game.state.players.p2.board).toMatchObject([

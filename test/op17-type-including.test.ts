@@ -8,15 +8,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP17's Whitebeard and Rocks packages print "a type including \"X\"", not
- * "{X} type": a {Whitebeard Pirates Allies}, {Former Whitebeard Pirates} or
- * {Former Rocks Pirates} card qualifies as much as a printed {X}. Each case
- * here uses one of those compound-typed bodies, which an exact type match
- * misses.
- */
-
-/** A bare table on turn 5, `active` to act, every DON!! active. */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario().seed(seed).atTurn(5, { active }).bareTable();
 
@@ -27,7 +18,6 @@ function offers(game: Game): string[] {
     .map((action) => action.optionId);
 }
 
-/** p2's Character attacks `target` on p1's side; p1 declines to block. */
 function attackedInCounterStep(game: Game, target: string): void {
   game.play({
     type: "attack",
@@ -51,7 +41,6 @@ describe("OP17-017 Ga Ha Ha Ha!! reaches a {Whitebeard Pirates Allies} body", ()
     attackedInCounterStep(game, "whitey");
 
     game.play({ type: "activate-counter-event", eventInstanceId: "gura" });
-    // The debuff half is a free choice; decline it so only the buff is read.
     while (game.state.pendingEffect) {
       game.play({ type: "resolve-effect", optionId: "done" });
     }

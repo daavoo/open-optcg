@@ -9,29 +9,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * STARTER DECK -Yellow Gecko Moria- [ST-29], as a whole-product import.
- *
- * `packages/cards/src/st29.ts` explains where the records come from; this file
- * holds the behaviour. Eight of the seventeen cards print a `[Trigger]` and
- * four of those put the card itself on the board for free, which is the
- * product: its Life stack is a second hand, and most of its other clauses open
- * as that stack shrinks.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter -- the documented
- * shape for a card outside a manifest, and why nothing here asserts on a win
- * rate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that only open on the opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -65,7 +48,6 @@ const boardCard = (game: Game, player: "p1" | "p2", instanceId: string) =>
 const boardNumbers = (game: Game, player: "p1" | "p2") =>
   game.state.players[player].board.map((card) => card.cardNumber);
 
-/** The Leader three of the product's Triggers name. */
 const LUFFY = "ST29-001";
 
 describe("ST29-001 Monkey.D.Luffy (Leader)", () => {
@@ -81,7 +63,6 @@ describe("ST29-001 Monkey.D.Luffy (Leader)", () => {
     game.play({ type: "attack", targetInstanceId: "p2-leader" });
     settle(game);
 
-    // One drawn and one trashed, so the hand is the size it was.
     expect(game.state.players.p1.hand).toHaveLength(handBefore);
     expect(game.state.players.p1.trash.length).toBeGreaterThan(0);
   });
@@ -119,9 +100,6 @@ describe("ST29-002 Usopp", () => {
   });
 
   it("reaches nothing once the opponent's Life has fallen below the cost", () => {
-    // The ceiling is the opponent's Life total, so the clause closes exactly as
-    // the deck's own Life payoffs open -- a 5-cost body is out of reach at two
-    // Life.
     const game = table("st29-002-narrow")
       .withHand("p1", [instance("usopp", "ST29-002")])
       .withBoard("p2", [character("victim", "ST29-013")])
@@ -264,9 +242,6 @@ describe("the three Triggers that play themselves behind the named Leader", () =
   );
 
   it("stays off the board behind another Leader", () => {
-    // The gate is the Leader's *name*: an {Egghead} Leader that is not this one
-    // fires none of the three, and the card joins the hand as an unactivated
-    // Life card would.
     const game = table("st29-self-play-wrong-leader")
       .withLeader("p2", "ST10-003")
       .withLife("p2", [instance("body", "ST29-005")])
@@ -276,9 +251,6 @@ describe("the three Triggers that play themselves behind the named Leader", () =
     declineDefence(game);
     settle(game);
 
-    // The engine withholds the *activate* branch of a Trigger whose program
-    // provably cannot change the state, so the only thing on offer is taking
-    // the Life card to hand.
     expect(
       game
         .legalActions("p2")
@@ -304,8 +276,6 @@ describe("ST29-007 Tony Tony.Chopper", () => {
     applyOptional(game);
     settle(game);
 
-    // One Life card out to hand and one card from hand back on top: the total
-    // is unchanged and the top of the stack is now a card its owner picked.
     expect(game.state.players.p2.life).toHaveLength(lifeBefore);
   });
 
@@ -350,9 +320,6 @@ describe("ST29-008 Nami", () => {
   });
 
   it("saves nothing once every Life card is already face-up", () => {
-    // The price is information, so it is payable only while there is a
-    // face-down Life card left to turn -- which is what keeps a replacement
-    // with no `[Once Per Turn]` from being free forever.
     const game = table("st29-008-spent")
       .withHand("p1", [instance("gatling", "ST10-016")])
       .withBoard("p2", [
@@ -464,8 +431,6 @@ describe("ST29-013 Rob Lucci", () => {
   covers("ST29-013", "[Trigger]");
 
   it("K.O.s a body inside both Life totals added together", () => {
-    // Both totals are read as the Trigger resolves: four of the attacker's own
-    // Life cards, and none left on the side that revealed it.
     const game = table("st29-013-trigger")
       .withLife("p1", 4)
       .withLife("p2", [instance("lucci", "ST29-013")])
@@ -520,7 +485,6 @@ describe("ST29-014 Roronoa Zoro", () => {
     settle(game);
 
     expect(boardCard(game, "p1", "zoro")?.attachedDon).toHaveLength(1);
-    // One card spent and one drawn: the hand is the size it was.
     expect(game.state.players.p1.hand).toHaveLength(1);
   });
 
@@ -590,8 +554,6 @@ describe("ST29-015 Raw Heat Strike", () => {
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
     settle(game);
 
-    // Activating the Trigger sends the Event to the trash rather than to hand,
-    // so the only card that arrives is the drawn one.
     expect(game.state.players.p2.hand).toHaveLength(handBefore + 1);
   });
 });
@@ -616,8 +578,6 @@ describe("ST29-016 Kizaru!!", () => {
   });
 
   it("is not offered behind another Leader", () => {
-    // The engine withholds an Event whose program provably cannot change the
-    // state, so a DON!! is never spent on a name gate that is closed.
     const game = table("st29-016-wrong-leader")
       .withLeader("p1", "ST10-003")
       .withHand("p1", [instance("kizaru", "ST29-016")])
@@ -695,8 +655,6 @@ describe("ST29-017 Iai Death Lion Song", () => {
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
     settle(game);
 
-    // Two drawn and one trashed, and the Event itself goes to the trash rather
-    // than to hand: net +1.
     expect(game.state.players.p2.hand).toHaveLength(handBefore + 1);
   });
 });

@@ -6,17 +6,6 @@ const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
 ).href;
 
-/**
- * Several cards answering one returned DON!! are put to the player in the
- * order they choose.
- *
- * The list is ST-26 with Charlotte Pudding and Eustass"Captain"Kid in place of
- * its two vanillas -- a deck a player builds in the editor, and the one this
- * prompt was asked for. The game is the rules agents playing it until a
- * `DON!! −N` wakes both the Leader and Kid. The pending effect names the first
- * of them as its source, so the title has to say what is being decided rather
- * than crediting that card.
- */
 test("simultaneous DON!!-returned clauses ask which resolves first", async ({
   page,
 }) => {
@@ -142,7 +131,6 @@ test("simultaneous DON!!-returned clauses ask which resolves first", async ({
 
   const modal = page.locator(".decision-modal");
   await expect(modal).toContainText("Choose which effect resolves first");
-  // One button per card, captioned with the verb alone: the face names it.
   const choices = modal.locator(".effect-card-choice");
   await expect(choices).toHaveCount(2);
   await expect(choices.locator(":scope > b")).toHaveText([
@@ -150,6 +138,5 @@ test("simultaneous DON!!-returned clauses ask which resolves first", async ({
     "Resolve first",
   ]);
   await choices.filter({ hasText: 'Eustass"Captain"Kid' }).click();
-  // The Leader is the last one left, so it resolves without a question.
   await expect(modal).not.toContainText("Choose which effect resolves first");
 });

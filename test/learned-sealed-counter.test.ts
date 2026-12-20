@@ -100,15 +100,12 @@ function character(
 describe("counter phase over-counter guard", () => {
   it("stops offering ordinary Counter cards once the defense already exceeds the attack", () => {
     const state = scenario();
-    // p1 attacks p2's Leader with a 6000-power attacker (OP17-002 Atmos).
-    // p2's Leader (FIX-LEADER-B) is 5000, so the shortfall is
-    // 6000 - 5000 + 1 = 1001.
-    state.players.p1.board = [character("attacker", "OP17-002")]; // 6000 power
+    state.players.p1.board = [character("attacker", "OP17-002")];
     state.players.p2.hand = [
-      { instanceId: "c1", cardNumber: "OP17-072" }, // counter 1000
-      { instanceId: "c2", cardNumber: "OP17-072" }, // counter 1000
-      { instanceId: "c3", cardNumber: "OP17-024" }, // counter 1000
-      { instanceId: "c4", cardNumber: "OP17-021" }, // counter 2000
+      { instanceId: "c1", cardNumber: "OP17-072" },
+      { instanceId: "c2", cardNumber: "OP17-072" },
+      { instanceId: "c3", cardNumber: "OP17-024" },
+      { instanceId: "c4", cardNumber: "OP17-021" },
     ];
 
     let after = submit(
@@ -121,7 +118,6 @@ describe("counter phase over-counter guard", () => {
           action.targetInstanceId === "p2-leader",
       ),
     );
-    // p1 passes block (no blockers), then p2 is in the counter phase.
     after = submit(
       after,
       requireAction(after, (action) => action.type === "pass"),
@@ -129,12 +125,9 @@ describe("counter phase over-counter guard", () => {
     expect(after.phase).toBe("counter");
     expect(after.activePlayer).toBe("p2");
 
-    // Before any counter, all four cards are offered.
     let legal = getLegalActions(after, "p2");
     expect(legal.filter((action) => action.type === "counter")).toHaveLength(4);
 
-    // Spend the single 2000-counter card (c4): 5000 + 2000 = 7000 > 6000, so
-    // the defense now exceeds the attack and the shortfall is 0.
     after = submit(
       after,
       requireAction(
@@ -144,8 +137,6 @@ describe("counter phase over-counter guard", () => {
     );
     expect(after.phase).toBe("counter");
 
-    // The engine must no longer offer the remaining ordinary Counter cards --
-    // they would add nothing. Only pass-counter (and any Counter Events) remain.
     legal = getLegalActions(after, "p2");
     expect(legal.filter((action) => action.type === "counter")).toHaveLength(0);
     expect(
@@ -158,14 +149,10 @@ describe("counter phase over-counter guard", () => {
 
   it("keeps only the Counter Events that do something besides add power", () => {
     const state = scenario();
-    // The same 6000 attack into a 5000 Leader, but p2 holds two Counter
-    // Events and a 2000-Counter card to get past the threshold with.
     state.players.p1.board = [character("attacker", "OP17-002")];
     state.players.p2.hand = [
-      { instanceId: "c1", cardNumber: "OP17-021" }, // counter 2000
-      // OP17-078: +4000 with no `target` filter, so it reaches this Leader
-      // regardless of who it is -- unlike OP17-036, which only matters
-      // behind a Shanks Leader and would otherwise never be offered at all.
+      { instanceId: "c1", cardNumber: "OP17-021" },
+      // OP17-078 has no target filter so it reaches FIX-LEADER-B (unlike OP17-036, which requires a Shanks Leader).
       { instanceId: "power-only", cardNumber: "OP17-078" },
       { instanceId: "and-a-debuff", cardNumber: "OP17-017" },
     ];
@@ -185,7 +172,6 @@ describe("counter phase over-counter guard", () => {
       requireAction(after, (action) => action.type === "pass"),
     );
 
-    // While the attack still lands, both Events are on offer.
     const contested = getLegalActions(after, "p2").filter(
       (action) => action.type === "activate-counter-event",
     );
@@ -202,9 +188,6 @@ describe("counter phase over-counter guard", () => {
       ),
     );
 
-    // Past the threshold, OP17-036 would only raise a defense that already
-    // holds. OP17-017 also gives the attacker -2000 power for the turn, which
-    // outlives this battle, so it stays.
     const settled = getLegalActions(after, "p2").filter(
       (action) => action.type === "activate-counter-event",
     );

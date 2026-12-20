@@ -1,7 +1,3 @@
-/**
- * Which WebGPU adapter the learned model takes: a hardware one, never the
- * browser's software renderer.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestGpuDevice } from "@one-piece-sim/agents/scorer";
 

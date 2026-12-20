@@ -10,15 +10,6 @@ import {
 } from "@one-piece-sim/decks";
 import { trainingManifest } from "../ml/bridge/decks.js";
 
-/**
- * Each Leader's best-measured build, shipped as its Community list.
- *
- * Every card these lists play is driven in its set's card tests; what this
- * file holds is that each is the list the shelf and the picker expect: a
- * Standard-legal fifty on the Community shelf, its Leader's recommended list
- * over the product or feature deck that shares the Leader, which stays on its
- * own shelf unmarked.
- */
 const LISTS: ReadonlyArray<readonly [list: string, other: string | null]> = [
   [
     "(Yellow) Monkey.D.Luffy - 1st Place Store Battle 2026-07-15",
@@ -209,10 +200,6 @@ describe.each(LISTS)("%s", (list, other) => {
 });
 
 describe("the Community lists the new builds replace", () => {
-  // Each of these was its Leader's Community list, and a shelf with two lists
-  // of one Leader would be two identical tiles. The old lists leave the catalog
-  // and stay training lists under their ids, which the meta field,
-  // checkpoints and their variants name.
   it.each([
     ["(Purple) Enel - 1st Place EU Championship 26-27 S1", "OP15-058"],
     ["(Yellow) Vegapunk - 1st Place Store Battle", "OP07-097"],

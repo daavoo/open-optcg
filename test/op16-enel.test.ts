@@ -44,11 +44,6 @@ function submit(
   return applyAction(state, { ...action!, revision: state.revision }).state;
 }
 
-/**
- * Answers the `DON!! −N` pool choice, taking whichever DON!! the engine offers
- * first -- which is the cheapest, so this reproduces what it used to do
- * automatically before the controller was given the choice.
- */
 function placeReturnedDon(state: GameState): GameState {
   let next = state;
   while (next.pendingEffect?.kind === "return-don") {
@@ -127,9 +122,6 @@ describe("DON!! −N as a cost", () => {
     state.players.p1.hand = [{ instanceId: "ohm", cardNumber: "OP15-061" }];
     state.players.p1.donDeck = [];
 
-    // Ohm costs its 1 DON!! to play; that DON!! is rested rather than gone, so
-    // the DON!! −1 is still payable and the optional draw is offered. What must
-    // not happen is the draw arriving without the cost.
     const played = submit(
       state,
       (action) =>
@@ -141,7 +133,6 @@ describe("DON!! −N as a cost", () => {
       (action) => action.type === "resolve-effect",
     );
     expect(offered.length).toBeGreaterThan(0);
-    // Declining leaves the DON!! on the field and draws nothing.
     const declined = submit(
       played,
       (action) =>
@@ -168,7 +159,6 @@ describe("DON!! −N as a cost", () => {
         action.type === "resolve-effect" && action.optionId !== "skip",
     );
 
-    // One DON!! left the field for the DON!! deck, and the draw happened.
     expect(state.players.p1.donDeck).toHaveLength(donDeckBefore + 1);
     expect(state.players.p1.hand).toHaveLength(1);
   });
@@ -206,7 +196,6 @@ describe("the DON!! ceiling gates five cards", () => {
     const state = scenario();
     state.players.p1.board = [character("enel", "OP15-118")];
     state.players.p1.activeDon = ["d1", "d2"];
-    // 8000 printed, +2000 while at 6 or less DON!! on the field.
     expect(currentPower(state, "p1", "enel")).toBe(10_000);
     state.players.p1.activeDon.push("d3", "d4", "d5", "d6", "d7");
     expect(currentPower(state, "p1", "enel")).toBe(8_000);
@@ -223,7 +212,6 @@ describe("removal immunity", () => {
       character("enel", "OP15-118"),
       character("ohm", "OP15-061"),
     ];
-    // ST31-005 Franky's On Play K.O.s; any opponent K.O. effect will do.
     state.players.p2.board = [character("ryuma", "OP15-036")];
     state.players.p1.board[1]!.rested = true;
 
@@ -236,7 +224,6 @@ describe("removal immunity", () => {
     const koOptions = getLegalActions(state, state.activePlayer).filter(
       (action) => action.type === "resolve-effect",
     );
-    // Ohm is offered; the immune Enel is not.
     expect(koOptions.some((action) => action.optionId === "ohm")).toBe(true);
     expect(koOptions.some((action) => action.optionId === "enel")).toBe(false);
   });
@@ -254,13 +241,8 @@ describe("Events carry the card that sources them", () => {
 
     expect(activation).toBeDefined();
     if (activation?.type !== "activate-main") throw new Error("wrong type");
-    // Without this a policy could only tell one Event from another by parsing
-    // the opaque optionId.
     expect(activation.sourceCardNumber).toBe("OP15-075");
     expect(activation.sourceInstanceId).toBe("thor");
-    // The [Main] half only. The [Counter] half is a different action offered in
-    // a different phase, and printing both invites spending the card now for a
-    // line that belongs to the opponent's turn.
     if (!hasPrintedText()) {
       expect(activation.summary).toBe("Activate El Thor [OP15-075]");
     } else
@@ -286,9 +268,6 @@ describe("Events carry the card that sources them", () => {
 
     expect(activation).toBeDefined();
     if (activation?.type !== "activate-main") throw new Error("wrong type");
-    // "Activate Enel" named the Leader, OP15-060 and OP15-118 alike and priced
-    // none of them. An LLM playtest spent a turn defending with two of these as
-    // Blockers it had never bought.
     if (!hasPrintedText()) {
       expect(activation.summary).toBe("Activate Enel [OP15-060]");
     } else
@@ -303,8 +282,6 @@ describe("Events carry the card that sources them", () => {
     let state = scenario();
     state.players.p1.activeDon = ["d1", "d2"];
     state.players.p1.hand = [{ instanceId: "thor", cardNumber: "OP15-075" }];
-    // El Thor buffs one of your own cards first, then K.O.s; give the buff a
-    // target so both halves of the program present a real choice.
     state.players.p1.board = [character("ohm", "OP15-061")];
     state.players.p2.board = [character("nami", "OP01-016")];
     const donDeckBefore = state.players.p1.donDeck.length;
@@ -316,8 +293,6 @@ describe("Events carry the card that sources them", () => {
         action.sourceCardNumber === "OP15-075",
     );
     expect(state.players.p1.donDeck).toHaveLength(donDeckBefore + 1);
-    // Decline the power buff (a min-0 `choose` offers a confirm/"done" option
-    // rather than a skip), then take the K.O.
     state = submit(
       state,
       (action) =>
@@ -363,11 +338,6 @@ describe("Events carry the card that sources them", () => {
     state.players.p1.activeDon = ["d1", "d2"];
     state.players.p1.hand = [{ instanceId: "thor", cardNumber: "OP15-075" }];
     state.players.p1.board = [character("ohm", "OP15-061")];
-    // A 3000-power Sanji the opponent gave 2 DON!! on their own turn. The DON!!
-    // stays attached until their next Refresh Phase but grants power only
-    // during their turn, so on this turn Sanji is 3000 -- inside El Thor's
-    // "3000 power or less". Counting the stale DON!! read it as 5000 and made
-    // the K.O. half of the Event resolve against an empty target list.
     state.players.p2.board = [
       character("sanji", "OP10-005", { attachedDon: ["od1", "od2"] }),
     ];
@@ -393,8 +363,6 @@ describe("Events carry the card that sources them", () => {
         action.option.card.instanceId === "sanji",
     );
     expect(sanji, "Sanji was not offered as a K.O. target").toBeDefined();
-    // The power printed on the option is what an LLM reasons over, so it has to
-    // agree with the filter that let the option through.
     if (sanji?.option.kind !== "card") throw new Error("wrong option shape");
     expect(sanji.option.currentPower).toBe(3_000);
 
@@ -406,7 +374,6 @@ describe("Events carry the card that sources them", () => {
         action.option.card.instanceId === "sanji",
     );
     expect(state.players.p2.board).toHaveLength(0);
-    // The DON!! it was holding goes back to its owner rather than vanishing.
     expect(state.players.p2.restedDon).toContain("od1");
   });
 
@@ -435,10 +402,6 @@ describe("Events carry the card that sources them", () => {
       revision: state.revision,
     });
 
-    // Holding a Character down changes nothing anyone can see: it stays rested,
-    // keeps its power and its text, and simply fails to stand up a turn later.
-    // Without this step the opponent's whole play read as "activated Lightning
-    // Dragon, drew a card" and the Character looked ordinarily rested.
     const prevented = applied.events.find(
       (event) => event.type === "refresh-prevented",
     );
@@ -451,7 +414,6 @@ describe("Events carry the card that sources them", () => {
       sourceCardNumber: "OP15-077",
     });
 
-    // And the board the other player is shown says why their Character is stuck.
     const held = observe(applied.state, "p2").self.board.find(
       (card) => card.instanceId === "nami",
     );
@@ -460,20 +422,16 @@ describe("Events carry the card that sources them", () => {
 
   it("still counts DON!! given this turn when the controller is targeting", () => {
     const state = scenario();
-    // Same board, but now it is the Sanji player's turn: the given DON!! is
-    // live, so a "3000 power or less" clause must not reach it.
     setTurnPlayer(state, "p2");
     state.players.p2.board = [
       character("sanji", "OP10-005", { attachedDon: ["od1", "od2"] }),
     ];
 
-    // 3000 printed + 3000 from its own [Your Turn] clause + 2000 given DON!!.
     expect(currentPower(state, "p2", "sanji")).toBe(8_000);
   });
 });
 
 describe("the Enel Leader ability", () => {
-  /** Legal only for the seat whose own second turn the player-turn count is. */
   const rampLegalOn = (turn: number, seat: "p1" | "p2") => {
     const state = scenario();
     state.turn = turn;
@@ -489,9 +447,7 @@ describe("the Enel Leader ability", () => {
   };
 
   it("waits for the controller's own second turn, from either seat", () => {
-    // `turn` counts player-turns, so turns 1 and 2 are the two players' first
-    // turns and turns 3 and 4 are their seconds. Reading the count as a game
-    // turn instead let the player going second ramp a full turn early.
+    // state.turn counts player-turns (1-2 are each player's first turn; 3-4 are their second)
     expect(rampLegalOn(1, "p1")).toBe(false);
     expect(rampLegalOn(2, "p2")).toBe(false);
     expect(rampLegalOn(3, "p1")).toBe(true);
@@ -499,12 +455,6 @@ describe("the Enel Leader ability", () => {
   });
 
   it("prices the gift on the action, and only where a recipient is named", () => {
-    // `donGift` is what `rested-don-gift` keys on. Every other gift in the pool
-    // is a `give-rested-don` choice and reaches a policy as `resolve-effect`
-    // with the field set; this one is hard-coded here, and without the field the
-    // format module was silent for the only deck whose Leader prints the clause.
-    // The no-Characters variant gives nothing -- the DON!! stay in the cost area
-    // -- so it must not claim to.
     const state = scenario();
     state.turn = 5;
     setTurnPlayer(state, "p1");
@@ -534,10 +484,6 @@ describe("the Enel Leader ability", () => {
   });
 
   it("reports the DON!! it pulls, with or without a body to give them to", () => {
-    // The five DON!! leave the DON!! deck without going through the `add-don`
-    // node that usually reports them, so the ramp that is this Leader's whole
-    // plan happened between events. With nobody to give the four to there was
-    // no `don-attached` either, and the activation emitted nothing at all.
     const activate = (board: ReturnType<typeof character>[]): PublicEvent[] => {
       const state = scenario();
       state.turn = 5;
@@ -578,9 +524,6 @@ describe("the Enel Leader ability", () => {
         rested: true,
         sourceCardNumber: "OP15-058",
       },
-      // Named as the Leader's doing, not as a bare attachment: a step naming
-      // no source ends the run a reader groups under the card that caused it,
-      // and the gift is the half of this clause most worth seeing.
       {
         type: "don-attached",
         playerId: "p1",
@@ -632,9 +575,7 @@ describe("the Enel Leader ability", () => {
   });
 
   it("activates on an empty DON!! deck to give rested DON!! away", () => {
-    // Comprehensive Rules 8-4-4-1: "up to" lets the player choose 0, so an
-    // empty DON!! deck adds nothing and the give clause still resolves. Giving
-    // to a newly played finisher is legal even though it cannot attack yet.
+    // CR 8-4-4-1: "up to" allows choosing 0 on an empty DON!! deck; newly played Characters are legal recipients
     let state = scenario();
     state.players.p1.board = [character("enel", "OP15-118")];
     state.players.p1.donDeck = [];
@@ -653,7 +594,6 @@ describe("the Enel Leader ability", () => {
         ?.attachedDon,
     ).toHaveLength(4);
     expect(state.players.p1.restedDon).toHaveLength(2);
-    // 8000 printed, +2000 under the six-or-less ceiling, +1000 per given DON!!.
     expect(currentPower(state, "p1", "enel")).toBe(14_000);
   });
 
@@ -676,7 +616,6 @@ describe("the Enel Leader ability", () => {
   it("pulls DON!! out of the deck and gives four to a Character", () => {
     let state = scenario();
     state.players.p1.board = [character("ohm", "OP15-061")];
-    // The DON!! deck refills as `DON!! −N` costs are paid; give it five.
     state.players.p1.donDeck = ["a", "b", "c", "d", "e"];
     state.players.p1.activeDon = [];
 
@@ -696,14 +635,7 @@ describe("the Enel Leader ability", () => {
   });
 
   it("still ramps with an empty board, where there is nobody to give to", () => {
-    // "[printed text omitted -- pnpm card:text <card>]" gives zero when
-    // there is nobody to give to -- 8-4-4-1, the same "up to" reading that lets
-    // the add clauses resolve off an empty DON!! deck -- and the two add clauses
-    // above it still resolve. This used to be offered once per Character on the
-    // board and so was not offered at all on an empty board, which cost the
-    // deck its whole ramp for the turn: the ability is [Once Per Turn], and
-    // 23.3% of benchmarked games reached the seat's own turn 2 with no
-    // Character out.
+    // CR 8-4-4-1: "up to" allows giving 0 on an empty board so the preceding add-DON!! clauses still resolve
     let state = scenario();
     state.players.p1.board = [];
     state.players.p1.donDeck = ["a", "b", "c", "d", "e"];
@@ -716,18 +648,12 @@ describe("the Enel Leader ability", () => {
         action.type === "activate-main" && action.optionId === "enel-leader",
     );
 
-    // One active from the first clause, four rested from the second, and none
-    // given away: the DON!! stay in the cost area and come back active at the
-    // next Refresh Phase.
     expect(state.players.p1.activeDon).toHaveLength(1);
     expect(state.players.p1.restedDon).toHaveLength(4);
     expect(state.players.p1.donDeck).toHaveLength(0);
   });
 
   it("offers nothing on an empty board once the DON!! deck is spent", () => {
-    // The other half of the gate: with no Characters *and* an empty DON!! deck
-    // there is nothing to add and nobody to give to, so the activation really is
-    // inert and stays off the action list.
     const state = scenario();
     state.players.p1.board = [];
     state.players.p1.donDeck = [];
@@ -818,8 +744,6 @@ describe("OP15-118 Enel's search is a private look", () => {
       (action) =>
         action.type === "play-card" && action.cardInstanceId === "enel",
     );
-    // Six of the seven DON!! paid the cost, so the `DON!! −1` on top of it can
-    // come from either pool and the controller is asked which.
     state = submit(
       state,
       (action) =>
@@ -849,7 +773,6 @@ describe("OP15-118 Enel's search is a private look", () => {
       sourceCardNumber: "OP15-118",
       visibleTo: "p1",
     });
-    // The card went to the searcher's hand, and only their observation names it.
     expect(state.players.p1.hand.map((card) => card.instanceId)).toContain(
       deckTop.instanceId,
     );
@@ -859,10 +782,6 @@ describe("OP15-118 Enel's search is a private look", () => {
 
   it("keeps reveal-style searches public", () => {
     let state = scenario();
-    // ST31-005 Thousand Sunny prints "[printed text omitted -- pnpm card:text ST31-005]": the
-    // added card is public knowledge, so no visibleTo marks it private. Seed
-    // the deck top with a Straw Hat Crew card so the search has something to
-    // take from a deck that otherwise contains none.
     state.players.p1.activeDon = ["d1", "d2"];
     state.players.p1.hand = [{ instanceId: "sunny", cardNumber: "ST31-005" }];
     state.players.p1.deck.unshift({
@@ -935,7 +854,6 @@ describe("OP09-072 Franky", () => {
     expect(state.players.p1.trash.map((card) => card.instanceId)).toContain(
       "spare",
     );
-    // Played Franky and trashed the spare out of a hand of two, then drew two.
     expect(state.players.p1.hand).toHaveLength(2);
   });
 
@@ -965,8 +883,6 @@ describe("OP09-072 Franky", () => {
         action.type === "resolve-effect" && action.optionId === "skip",
     );
 
-    // Playing Franky rests its 4 DON!! but leaves them on the field; declining
-    // returns none of them and trashes nothing.
     expect(state.players.p1.donDeck).toHaveLength(donDeckBefore);
     expect(fieldDonCount(state, "p1")).toBe(6);
     expect(state.players.p1.hand.map((card) => card.instanceId)).toEqual([
@@ -986,9 +902,6 @@ describe("OP09-072 Franky", () => {
         action.type === "play-card" && action.cardInstanceId === "franky",
     );
 
-    // The trash is half the cost, so with nothing to trash the effect is not
-    // on the table at all -- paying the DON!! for no draw is not a choice the
-    // controller should be offered.
     expect(
       getLegalActions(state, "p1").filter(
         (action) => action.type === "resolve-effect",
@@ -1032,7 +945,6 @@ describe("OP15-060 Enel, the second 6-cost finisher", () => {
     );
 
     expect(state.players.p1.board[0]?.blockerUntilTurn).toBe(state.turn + 1);
-    // DON!! −1 returns a card to the DON!! deck, and the discard is paid.
     expect(state.players.p1.donDeck).toHaveLength(donDeckBefore + 1);
     expect(state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "keep",
@@ -1044,13 +956,8 @@ describe("OP15-060 Enel, the second 6-cost finisher", () => {
     let state = scenario();
     state.players.p1.board = [character("enel", "OP15-060")];
 
-    // The [Blocker] is printed inside the [Activate: Main] clause that sells
-    // it, so an untouched Enel has no keyword to offer. A playtest match let it
-    // block a 6000-power attack on the turn after it was played, with no
-    // activation anywhere in the trace.
     expect(hasKeyword(state, "p1", "enel", "Blocker")).toBe(false);
 
-    // It is a legal blocker the moment the ability resolves, and not before.
     state.players.p1.activeDon = ["d1", "d2"];
     state.players.p1.hand = [{ instanceId: "pitch", cardNumber: "OP15-075" }];
     state = submit(
@@ -1077,13 +984,10 @@ describe("OP15-060 Enel, the second 6-cost finisher", () => {
           action.sourceCardNumber === "OP15-060",
       );
 
-    // No DON!! on the field: the DON!! −1 cannot be paid.
     state.players.p1.activeDon = [];
     state.players.p1.hand = [{ instanceId: "pitch", cardNumber: "OP15-075" }];
     expect(activation(state)).toHaveLength(0);
 
-    // "Then, trash 1 card from your hand" follows the colon, so an empty hand
-    // does not withhold the [Blocker].
     state.players.p1.activeDon = ["d1"];
     state.players.p1.hand = [];
     expect(activation(state).length).toBeGreaterThan(0);
@@ -1104,8 +1008,6 @@ describe("OP15-063 Gedatsu", () => {
       character("small", "OP15-061"),
     ];
 
-    // Battle destruction is a K.O. like any other, so Gedatsu's [On K.O.]
-    // answers the attack that killed it.
     state = submit(
       state,
       (action) =>
@@ -1180,9 +1082,6 @@ describe("OP15-074 Varie", () => {
 
 describe("OP16-073 Borsalino cannot be cast behind this Leader", () => {
   it("costs more than the six-card DON!! deck can ever put on the field", () => {
-    // The guide recommends 1-2 copies as a DON!! extender. It is not a weak
-    // card here, it is an unplayable one: the Leader rewrites the DON!! deck to
-    // 6 cards, and every DON!! on the field comes from that deck.
     expect(cardFacts("OP15-058").donDeckSize).toBe(6);
     expect(cardFacts("OP16-073").cost).toBe(7);
 
@@ -1211,7 +1110,6 @@ describe("OP16-073 Borsalino cannot be cast behind this Leader", () => {
 });
 
 describe("the Counter step prices what it is defending", () => {
-  /** The trace-4 endgame: an 8000 Leader attack into a 1-Life Enel Leader. */
   function battle(hand: readonly { instanceId: string; cardNumber: string }[]) {
     let state = scenario();
     setTurnPlayer(state, "p2");
@@ -1242,9 +1140,6 @@ describe("the Counter step prices what it is defending", () => {
       .filter((action) => action.type === "activate-counter-event")
       .map((action) => action.summary);
 
-    // 1000 + 2000 against a 3001 shortfall. An LLM spent both, reading "+2000"
-    // against "2001" as enough, and lost the Life card with an empty hand. The
-    // arithmetic Counter *cards* already carried says so outright.
     expect(summaries).toHaveLength(2);
     for (const summary of summaries) {
       expect(summary).toContain("the hand cannot reach it");
@@ -1263,8 +1158,6 @@ describe("the Counter step prices what it is defending", () => {
       action.actionId.endsWith("pass-counter"),
     );
 
-    // At 1 Life a successful attack takes the Life card into hand; only a hit
-    // at 0 Life ends the game. The model called this one "otherwise lethal".
     expect(pass?.summary).toContain(
       "the defender loses 1 of their 1 Life card to their hand",
     );
@@ -1299,9 +1192,6 @@ describe("the Counter step prices what it is defending", () => {
       }).state;
     }
 
-    // Kiten raises "1 of your [Enel] cards", and Ohm is not one, so it adds
-    // nothing at all -- the hand cannot spend it for any benefit, and it is
-    // not offered.
     const kiten = getLegalActions(state, "p1").find(
       (action) => action.type === "activate-counter-event",
     );

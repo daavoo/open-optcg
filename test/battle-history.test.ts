@@ -70,17 +70,12 @@ describe("match history", () => {
         ],
       }),
     );
-    // Opened to answer "what just happened", so the newest line is the first.
     expect(html.indexOf("drew")).toBeLessThan(html.indexOf("Setup complete"));
-    // The numbers still count forwards, because they number the match.
     expect(html).toContain('class="history-ordinal">1</span>');
     expect(html).toContain('class="history-ordinal">2</span>');
   });
 
   it("gives an entry a standing Reset, naming the point and its cost", () => {
-    // The row used to be the button, with an icon at zero opacity until the
-    // pointer was on it: the one thing a reader could do here was invisible,
-    // and reading a line meant risking the match.
     const html = renderHistoryList(
       model({
         steps: [
@@ -91,17 +86,11 @@ describe("match history", () => {
       }),
     );
     expect(html).not.toContain('<button class="history-entry"');
-    // The confirm is told which entry it is winding back to, and how many
-    // entries that discards -- it covers the list it was clicked in.
     expect(html).toContain('data-history-discards="2"');
     expect(html).toContain('data-history-label="Opponent drew 1 card."');
   });
 
   it("puts one Reset on an action, not one on each of its entries", () => {
-    // The turn handover is one `pass`: it ends the turn and then refreshes and
-    // draws for the next one, and those steps sit under the next turn's
-    // heading. Two entries, one action, one place to wind back to -- the
-    // second button would have been the first button again.
     const html = renderHistoryList(
       model({
         steps: [
@@ -113,13 +102,10 @@ describe("match history", () => {
       }),
     );
     expect(html.split('data-history-action="1"')).toHaveLength(2);
-    // ...and it is the entry that names the action that carries it.
     const reset = html.indexOf('data-history-action="1"');
     expect(html.lastIndexOf("ended the turn", reset)).toBeGreaterThan(
       html.lastIndexOf("You drew", reset),
     );
-    // Both halves of the handover survive that reset, so neither is counted
-    // among what it discards.
     expect(html).toContain('data-history-discards="1"');
   });
 
@@ -133,11 +119,6 @@ describe("match history", () => {
   });
 
   it("carries no `data-action`, which the board binds to performAction", () => {
-    // `[data-action]` is bound over the whole document to perform the engine
-    // action it names. A history row that carried it turned every click on a
-    // line into `act("6")` -- the action *count* read as an action id -- and
-    // the board raised "Unknown action: 6". Nothing this file renders may use
-    // that attribute name.
     const html = renderHistoryList(
       model({
         steps: [
@@ -151,14 +132,11 @@ describe("match history", () => {
       }),
     );
     expect(html).not.toContain("data-action=");
-    // The reset target is still there, under a name of this surface's own.
     expect(html).toContain('data-history-action="4"');
     expect(html).toContain('data-history-group="4"');
   });
 
   it("leaves the steps inside a fold as text, with no reset of their own", () => {
-    // A reveal is not a decision anyone can go back to: it is part of the play
-    // above it, and that play is the one reset target the action has.
     const html = renderHistoryList(
       model({
         steps: [
@@ -179,8 +157,6 @@ describe("match history", () => {
   });
 
   it("draws one action as one entry, with its steps folded under it", () => {
-    // OP17-080 Usopp: one play, three reveals, and the cards it moved -- seven
-    // rows with seven reset buttons, all of which reset to the same point.
     const html = renderHistoryList(
       model({
         steps: [
@@ -193,8 +169,6 @@ describe("match history", () => {
     );
     expect(html.split('data-history-group="4"')).toHaveLength(2);
     expect(html).toContain("<summary>3 more steps</summary>");
-    // The play names the entry; what it caused is one click away, in the order
-    // it happened.
     const headline = html.indexOf("played Usopp");
     expect(headline).toBeLessThan(html.indexOf("3 more steps"));
     expect(html.indexOf("revealed Wang Zhi")).toBeLessThan(
@@ -203,12 +177,6 @@ describe("match history", () => {
   });
 
   it("indents a row for the other seat, and for nothing else", () => {
-    // Rows used to be indented for a second reason -- sharing a card number
-    // with the entry before them, read as "this finished what that started".
-    // It fired on 15% of entries across a dozen unrelated shapes, and because
-    // the list runs backwards it indented a row under something drawn *below*
-    // it. The row's own text names the card it came from, which is what the
-    // indent was gesturing at.
     const html = renderHistoryList(
       model({
         steps: [
@@ -221,8 +189,6 @@ describe("match history", () => {
     );
     expect(html).not.toContain("continues");
     expect(html).toContain("(via Usopp [OP17-080])");
-    // Its own action, so its own reset target -- the point a player most wants
-    // back, where the choice is offered again.
     expect(html).toContain('data-history-group="5"');
     expect(html).toContain('data-history-action="4"');
   });
@@ -241,9 +207,6 @@ describe("match history", () => {
     expect(html).toContain("<b>Setup</b>");
     expect(html).toContain("<b>Turn 1</b><span>Opponent</span>");
     expect(html).toContain("<b>Turn 2</b><span>You</span>");
-    // The handover is one action, but the steps it opens the next turn with
-    // belong under that turn's heading rather than folded into the turn that
-    // ended. Two entries of one action -- and so one reset between them.
     expect(html.split('data-history-group="2"')).toHaveLength(3);
     expect(html).not.toContain('data-history-action="2"');
     expect(html.indexOf("Turn 2")).toBeLessThan(html.indexOf("ended the turn"));
@@ -267,17 +230,11 @@ describe("match history", () => {
         ],
       }),
     );
-    // The opponent's ability fired on the viewer's own turn, and is still the
-    // opponent's row: the band says whose turn it is, the entry says who moved.
     expect(html).toContain('class="history-band mine"');
     expect(html).toContain('class="history-group theirs"');
   });
 
   it("draws a battle as one entry, led by the attack that opened it", () => {
-    // Declaring, countering and resolving are three actions, and three rows
-    // read as three things that happened -- with the defender's Counter, played
-    // on the attacker's turn, sat between two of the attacker's rows as though
-    // it were a move of its own. They are one exchange.
     const html = renderHistoryList(
       model({
         steps: [
@@ -317,8 +274,6 @@ describe("match history", () => {
         ],
       }),
     );
-    // One row for the exchange, titled by the attack, with the answer and the
-    // outcome folded under it.
     expect(html).toContain("Opponent attacked your Leader");
     expect(html).toContain("<summary>2 more steps</summary>");
     const fold = html.slice(
@@ -327,8 +282,6 @@ describe("match history", () => {
     );
     expect(fold).toContain("countered with");
     expect(fold).toContain("stopped");
-    // One reset, and it is the declaration's: wind back there and the Counter
-    // is offered again. The two actions inside the exchange offer none.
     expect(html).toContain('data-history-action="1"');
     expect(html).not.toContain('data-history-action="2"');
     expect(html).not.toContain('data-history-action="3"');
@@ -354,8 +307,6 @@ describe("match history", () => {
         ],
       }),
     );
-    // Folded inside the attack that caused it, the one line anyone opens the
-    // history for would be the one line nothing shows.
     expect(html).not.toContain("more step");
     expect(html.indexOf("won by life")).toBeLessThan(
       html.indexOf("dealt the final hit"),
@@ -374,8 +325,6 @@ describe("match history", () => {
   });
 
   it("puts a decision's calls under the step it produced", () => {
-    // The list runs backwards in time, so "under" is where the reasoning that
-    // came *before* the step belongs.
     const html = renderHistoryList(
       model({
         steps: [step(drew, 1), step(ended, 2)],
@@ -395,7 +344,6 @@ describe("match history", () => {
       }),
     );
     expect(html.split('class="history-calls"')).toHaveLength(2);
-    // Both steps of the action are above the one block.
     expect(html.indexOf("drew")).toBeLessThan(html.indexOf("pass-turn"));
   });
 
@@ -432,11 +380,6 @@ describe("match history", () => {
   });
 
   it("shows the turn plan above the reasoning, in one fold", () => {
-    // The two answer different questions -- the plan is the turn the seat
-    // believes it is playing, the sentence is why this step of it is being
-    // taken now -- and a turn that fell apart shows it as a plan that changed
-    // between consecutive calls with nothing on the board to explain it. That
-    // is only readable if both are in the history.
     const html = renderHistoryList(
       model({
         steps: [step(drew, 1)],
@@ -464,8 +407,6 @@ describe("match history", () => {
     expect(html).toContain("<summary>LLM plan and reasoning</summary>");
     expect(html).toContain("<li>attack op-leader with leader</li>");
     expect(html).toContain("<li>attack op-leader with board-1</li>");
-    // Plan first, sentence second, and the plan labelled: a bare list of steps
-    // beside a bare sentence says nothing about which is which.
     expect(html.indexOf("Turn plan")).toBeLessThan(
       html.indexOf("attack op-leader with leader"),
     );
@@ -486,7 +427,6 @@ describe("match history", () => {
               request: { model: "test", input: [] },
               response: {
                 output_text: JSON.stringify({
-                  // A Counter step: no plan of this seat's to state.
                   turnPlan: [],
                   actionIds: ["draw-a-card"],
                   reasoning: "Nothing reaches.",
@@ -509,8 +449,6 @@ describe("match history", () => {
           call({
             actionCount: 1,
             actionId: "draw-a-card",
-            // What a provider returning no summary of its own used to leave
-            // stamped on the record: the answer's own reasoning.
             reasoning: "Draw, then curve out.",
             rawExchange: {
               request: { model: "test", input: [] },
@@ -606,8 +544,6 @@ describe("match history", () => {
   });
 
   it("gives the modal its name and nothing else to read", () => {
-    // The step and entry counts, and the line explaining the ordering, were
-    // two rows of chrome above a list that says all of it by being the list.
     const html = renderHistoryHeader(
       model({ steps: [step(drew, 1)], records: [call({ actionCount: 1 })] }),
     );

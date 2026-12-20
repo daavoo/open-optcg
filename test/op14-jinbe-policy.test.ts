@@ -4,15 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * (Blue) Jinbe's rules: when the Leader trades a card for its gift, which card
- * pays, whose Character the bounce returns, and the opening hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const JINBE = "(Blue) Jinbe - Official Feature Deck";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
@@ -52,7 +43,6 @@ describe("the Leader's gift", () => {
     const game = table("jinbe-no-rested")
       .withBoard("p1", [character("arlong", "OP14-042", { playedTurn: 1 })])
       .withHand("p1", [instance("chew", "OP14-050")])
-      // No active DON!!, so nothing in hand competes with the activation.
       .withDonDeck("p1", 10)
       .build();
 
@@ -64,7 +54,6 @@ describe("the Leader's gift", () => {
   });
 
   it("trades a card for the gift while a Fish-Man can still attack below the opposing Leader", async () => {
-    // Two rested DON!! and no active ones, so nothing competes with the gift.
     const game = table("jinbe-gift")
       .withBoard("p1", [character("arlong", "OP14-042", { playedTurn: 1 })])
       .withHand("p1", [instance("chew", "OP14-050")])
@@ -76,8 +65,6 @@ describe("the Leader's gift", () => {
   });
 
   it("stops once every attacker is past the opposing Leader", async () => {
-    // The Leader's own swing is spent, so only the 7000 Fisher Tiger is left
-    // to receive the gift, and it is already past 5000 + 2000.
     const game = table("jinbe-gift-done")
       .withRestedLeader("p1")
       .withBoard("p1", [character("tiger", "OP14-054", { playedTurn: 1 })])
@@ -94,8 +81,6 @@ describe("the Leader's gift", () => {
   });
 
   it("keeps a short hand for Counters rather than lift a Leader that already connects", async () => {
-    // The Leader at 5000 already hits the opposing 5000, so the gift is only a
-    // margin, and with five cards in hand that margin is not worth one.
     const short = (count: number) =>
       table(`jinbe-floor-${String(count)}`)
         .withHand(
@@ -125,7 +110,6 @@ describe("the Leader's gift", () => {
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
 
     expect(describeAction(await chosen(game))).toBe("chew");
-    // First offered is hand order, which puts the refill first.
     expect(describeAction(await chosen(game, ["op14-jinbe-pitch"]))).toBe(
       "tiger",
     );

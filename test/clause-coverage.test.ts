@@ -8,14 +8,6 @@ import {
 } from "../tools/clause-coverage.js";
 import { covers } from "./support/index.js";
 
-/**
- * The gate behind the project's rule that a card is not implemented until a
- * scenario test drives the engine to each of its printed clauses.
- *
- * It lives in the suite rather than only in `pnpm coverage:clauses` so that
- * `pnpm verify` fails on a card added without tests, which is the moment the
- * evidence is cheapest to write.
- */
 describe("clause coverage", () => {
   const requirements = clauseCoverage();
 
@@ -30,11 +22,8 @@ describe("clause coverage", () => {
   });
 
   it("fails a claim the card does not print", () => {
-    // ST31-003 Brook prints one [Opponent's Turn] clause and nothing else.
     expect(printedClauses("ST31-003")).toEqual(["[Opponent's Turn]"]);
-    // Built rather than written literally: the static scanner reads `covers()`
-    // string literals off this file too, and would take a spelled-out bad claim
-    // as a real one.
+    // Constructed dynamically so the static scanner does not treat this unprinted covers() call as a real coverage claim.
     const unprinted: ClauseId = ["[On", "Play]"].join(" ") as ClauseId;
     expect(() => {
       covers("ST31-003", unprinted);

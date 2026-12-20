@@ -14,25 +14,11 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The 2nd-place Indonesia Regional Final Koby list, played through its own
- * fifty behind OP11-001.
- *
- * Hibari, both Kujyaku halves of EB03-041, the EB04 Helmeppo and Koby, Smoker &
- * Tashigi, Prince Grus, OP11-092 Helmeppo, Ace & Sabo & Luffy and PRB02-001's
- * [When Attacking] are driven in their own set files. What this file adds is
- * the rest of the list's printed clauses, each behind the Koby Leader, and the
- * Leader's two halves as the deck uses them: a {SWORD} body attacking a
- * Character the turn it lands, and a small {Navy} body surviving the
- * opponent's removal for three trash cards.
- */
 const DECK = "(Red/Black) Koby - Top 16 Wolverhampton Regional 2026-07-19";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 const LEADER = "OP11-001";
-/** A Leader with no {Navy} type, for the clauses that ask for one. */
 const OTHER_LEADER = "ST32-001";
 
-/** p1 in its own Main Phase, every DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -41,7 +27,6 @@ const table = (seed: string) =>
     .bareTable()
     .withLeader("p1", LEADER);
 
-/** p2's turn, for the clauses that open on the opponent's turn. */
 const defending = (seed: string) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -56,7 +41,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answer every open prompt with the first of `preferred` offered, else the first offer. */
 function answer(game: Game, ...preferred: string[]): void {
   while (game.state.pendingEffect) {
     const options = game
@@ -74,7 +58,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
@@ -93,7 +76,6 @@ const attackTargets = (game: Game, attacker: string) =>
     )
     .map((action) => (action as { targetInstanceId: string }).targetInstanceId);
 
-/** p2's Leader swinging at p1's Leader, stopped in the step named. */
 const leaderAttack = {
   attackerPlayerId: "p2",
   defenderPlayerId: "p1",
@@ -116,7 +98,6 @@ describe("OP11-001 Koby: {SWORD} bodies attack Characters the turn they land", (
     game.play({ type: "play-card", cardNumber: "OP11-013" });
     game.play({ type: "play-card", cardNumber: "OP11-096" });
 
-    // Ripper is {Navy} but not {SWORD}: the Leader's aura passes it by.
     expect(attackTargets(game, "grus")).toEqual(["rayleigh"]);
     expect(attackTargets(game, "ripper")).toEqual([]);
 
@@ -135,7 +116,6 @@ describe("OP11-001 Koby: {SWORD} bodies attack Characters the turn they land", (
 });
 
 describe("OP11-001 Koby: the removal replacement", () => {
-  /** p2 plays EB04-018 Megalo at p1's rested `body`, with `trashed` in p1's trash. */
   const atMegalo = (seed: string, body: string, trashed: number) => {
     const game = defending(seed)
       .withBoard("p1", [
@@ -198,13 +178,11 @@ describe("OP11-004 Kujyaku", () => {
     const offered = effectOptions(game.state);
     expect(offered).toEqual(expect.arrayContaining(["doll", "ripper", "fist"]));
     expect(offered).not.toContain("other-kujyaku");
-    // Ace & Sabo & Luffy is {Goa Kingdom}, not {Navy}.
     expect(offered).not.toContain("asl");
 
     answer(game, "doll");
 
     expect(ids(game.state.players.p1.hand)).toEqual(["doll"]);
-    // The sixth card was never looked at, so it is the new top.
     expect(game.state.players.p1.deck[0]?.instanceId).toBe("sixth");
     expect(ids(game.state.players.p1.deck.slice(-4)).sort()).toEqual(
       ["other-kujyaku", "asl", "ripper", "fist"].sort(),
@@ -229,8 +207,6 @@ describe("OP11-004 Kujyaku", () => {
     expect(currentPower(game.state, "p1", "hibari")).toBe(6000);
   });
 
-  // The trash is the price, so Kujyaku is gone before the +1000 picks its
-  // target: alone on the board it was reported live because it counted itself.
   it("reports the activation as selecting nothing when it is alone", () => {
     const game = table("op11-004-activate-alone")
       .withBoard("p1", [character("kujyaku", "OP11-004", { playedTurn: 1 })])
@@ -278,7 +254,6 @@ describe("OP11-008 Doll", () => {
     answer(game, "apply", "fodder", "rayleigh");
 
     expect(ids(game.state.players.p1.trash)).toEqual(["fodder"]);
-    // 5000 printed, less 6000: the engine reads the deficit, not a floor.
     expect(currentPower(game.state, "p2", "rayleigh")).toBe(-1000);
   });
 
@@ -384,7 +359,6 @@ describe("OP11-096 Ripper", () => {
 describe("OP11-097 After All These Years I'm Losing My Edge!!!", () => {
   covers("OP11-097", "[Counter]");
 
-  /** The Counter Event in hand against p2's Leader, with `fill` filler plus Helmeppo in the trash. */
   const atCounter = (seed: string, fill: number) =>
     defending(seed)
       .withHand("p1", [instance("edge", "OP11-097")])
@@ -396,9 +370,7 @@ describe("OP11-097 After All These Years I'm Losing My Edge!!!", () => {
       .withActiveAttack(leaderAttack, "counter")
       .build();
 
-  // The Event counts itself. Comprehensive rules 2-7-3, 7-1-3-2-2 and 8-4-2
-  // trash an Event to activate it, so it is in the trash before its effect
-  // reads the count: nine cards there beforehand make ten.
+  // CR 2-7-3, 7-1-3-2-2, 8-4-2: activating an Event trashes it first, so it counts toward the trash threshold.
   it("gives the Leader +1000 and returns a black 3-cost when nine cards and the Event make ten", () => {
     const game = atCounter("op11-097-full", 7);
 
@@ -409,7 +381,6 @@ describe("OP11-097 After All These Years I'm Losing My Edge!!!", () => {
       answer(game, "p1-leader", "helmeppo");
     }
 
-    // Doll is red and a 4-cost; Helmeppo is the only card the clause reaches.
     expect(options.flat()).not.toContain("doll");
     expect(ids(game.state.players.p1.hand)).toEqual(["helmeppo"]);
     expect(ids(game.state.players.p1.trash)).toContain("edge");

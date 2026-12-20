@@ -13,28 +13,11 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for OP-15, cards OP15-001 to OP15-059, one case per
- * ruling, named by the Q&A id (`<card>#<n>`, in the order the PDF prints them).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. A ruling the engine disagrees with is an `it.fails`
- * that says what the engine does instead: it turns green -- and so red under
- * `it.fails` -- the day the engine is fixed, which is the prompt to promote it.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/faq_op15-eb04.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** An empty table on p1's turn, late enough for every DON!! to be out. */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(ST31, ST32)
@@ -49,7 +32,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Takes the first offer at each step of whatever effect is open. */
 function settle(game: Game): void {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
@@ -73,11 +55,6 @@ const activations = (game: Game, instanceId: string) =>
         action.sourceInstanceId === instanceId,
     );
 
-/**
- * The payoff that gives a rested DON!! of either player to that DON!!'s
- * owner's Leader or Character, reached from p1's turn with rested DON!! on
- * both sides.
- */
 function ownerGiftTable(seed: string, source: string, cardNumber: string) {
   return table(seed)
     .withBoard("p1", [character(source, cardNumber)])
@@ -90,11 +67,6 @@ function ownerGiftTable(seed: string, source: string, cardNumber: string) {
     .build();
 }
 
-/**
- * Asserts that `source`'s `[Activate: Main]` gives none of p1's DON!! away:
- * either it is not offered, or every way through it leaves p1's DON!! where
- * they were.
- */
 function expectNoGift(game: Game, source = "source"): void {
   const offered = activations(game, source);
   if (offered.length === 0) return;
@@ -111,7 +83,6 @@ function expectNoGift(game: Game, source = "source"): void {
 }
 
 describe("FAQ OP15-001 Krieg (Leader)", () => {
-  /** p2's turn; Krieg holds a DON!! from his own turn. */
   const kriegTable = (seed: string, board: ReturnType<typeof character>[]) =>
     table(seed, "p2")
       .withLeader("p1", "OP15-001")
@@ -124,7 +95,6 @@ describe("FAQ OP15-001 Krieg (Leader)", () => {
     const empty = kriegTable("faq-op15-001-1", []);
     expect(currentPower(empty.state, "p2", "target")).toBe(5000);
 
-    // Control: one {East Blue} Character is enough to switch it on.
     const eastBlue = kriegTable("faq-op15-001-1-control", [
       character("gin", "OP15-007"),
     ]);
@@ -132,17 +102,11 @@ describe("FAQ OP15-001 Krieg (Leader)", () => {
   });
 });
 
-/**
- * OP15-003 Alvida and OP15-017 Morgan print the same `[Activate: Main]`: a
- * price paid with one of the opponent's rested DON!!, and a gift of a rested
- * DON!! to its owner's own Leader or Character.
- */
 describe.each([
   ["OP15-003", "Alvida"],
   ["OP15-017", "Morgan"],
 ])("FAQ %s %s", (cardNumber) => {
   const prefix = cardNumber.toLowerCase();
-  /** Activates the clause and pays its price with `victim`. */
   const payPrice = (seed: string) => {
     const game = ownerGiftTable(seed, "source", cardNumber);
     game.play({ type: "activate-main", sourceInstanceId: "source" });
@@ -163,7 +127,6 @@ describe.each([
       ]),
     );
 
-    // One of the opponent's rested DON!! onto one of their Characters.
     game.play({ type: "resolve-effect", optionId: "other" });
     expect(given(game, "p2", "other")).toBe(1);
     expect(game.state.players.p2.restedDon).toHaveLength(1);
@@ -186,8 +149,6 @@ describe.each([
 
   it(`${cardNumber}#3: a DON!! never crosses to the other player's cards`, () => {
     const game = payPrice(`faq-${prefix}-3`);
-    // Choosing an opposing card takes the DON!! from the opponent's pile,
-    // never from the activating player's.
     game.play({ type: "resolve-effect", optionId: "victim" });
     expect(game.state.players.p1.restedDon).toHaveLength(2);
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(0);
@@ -196,8 +157,6 @@ describe.each([
   });
 
   it(`${cardNumber}#4: no gift of your own DON!! without an opposing Character or an opposing rested DON!!`, () => {
-    // The price cannot be paid, so the gift it buys never happens: either
-    // the activation is not offered, or taking it moves no DON!! at all.
     const noCharacters = table(`faq-${prefix}-4-board`)
       .withBoard("p1", [character("source", cardNumber)])
       .withDon("p1", { rested: 2 })
@@ -271,7 +230,6 @@ describe("FAQ OP15-009 Koby", () => {
   });
 
   it("OP15-009#2: one −2000 keeps both Characters one effect removes together", () => {
-    // OP09-018 Get Out of Here! K.O.s two Characters totalling 4000 power.
     const game = table("faq-op15-009-2", "p2")
       .withBoard("p1", [
         character("koby", "OP15-009"),
@@ -287,7 +245,6 @@ describe("FAQ OP15-009 Koby", () => {
       game.play({ type: "resolve-effect", optionId: "done" });
     }
     expect(game.player).toBe("p1");
-    // One payment is all that is offered: there is no "pay twice" option.
     expect(
       effectOptions(game).filter((option) => option.startsWith("replace:")),
     ).toHaveLength(1);
@@ -357,7 +314,6 @@ describe("FAQ OP15-010 Nezumi", () => {
     const game = ownerGiftTable("faq-op15-010-3", "nezumi", "OP15-010");
     game.play({ type: "activate-main", sourceInstanceId: "nezumi" });
     game.play({ type: "resolve-effect", optionId: "nezumi" });
-    // Nezumi's DON!! came from p1's own pile; p2's is untouched.
     expect(given(game, "p1", "nezumi")).toBe(1);
     expect(game.state.players.p1.restedDon).toHaveLength(1);
     expect(game.state.players.p2.restedDon).toHaveLength(3);
@@ -365,7 +321,6 @@ describe("FAQ OP15-010 Nezumi", () => {
 });
 
 describe("FAQ OP15-012 Buggy", () => {
-  /** p1's Buggy swings at p2's Leader with rested DON!! on both sides. */
   const buggySwings = (
     seed: string,
     p2Board: ReturnType<typeof character>[] = [character("victim", "ST32-004")],
@@ -398,9 +353,7 @@ describe("FAQ OP15-012 Buggy", () => {
   });
 
   it("OP15-012#2: a DON!! given to an opposing [DON!! x1] card switches its ability on for them", () => {
-    // OP01-078 Boa Hancock is not in the card pool; OP15-053 Rebecca gains
-    // [Blocker] at [DON!! x1], which is the same question -- whether a DON!!
-    // Buggy hands the opponent counts toward their own card's [DON!! xN].
+    // OP15-053 substitutes for OP01-078 (not in card pool) to test an opposing [DON!! x1] card.
     const game = buggySwings("faq-op15-012-2", [
       character("rebecca", "OP15-053"),
     ]);
@@ -464,7 +417,6 @@ describe("FAQ OP15-015 Higuma", () => {
       .build();
     expect(game.state.players.p2.restedDon).toHaveLength(0);
     game.play({ type: "play-card", cardNumber: "OP15-015" });
-    // The give, with nothing to give: no DON!! is chosen.
     game.play({ type: "resolve-effect", optionId: "done" });
     expect(given(game, "p2", "carrier")).toBe(1);
     game.play({ type: "resolve-effect", optionId: "carrier" });
@@ -474,7 +426,6 @@ describe("FAQ OP15-015 Higuma", () => {
 });
 
 describe("FAQ OP15-023 Arlong", () => {
-  /** bareTable() leaves every other DON!! active. */
   const arlongTable = (seed: string, don: { p1Rested?: number }) =>
     table(seed)
       .withBoard("p1", [character("arlong", "OP15-023")])
@@ -486,7 +437,6 @@ describe("FAQ OP15-023 Arlong", () => {
       .withDon("p2", { rested: 1 })
       .build();
 
-  /** Activates Arlong and pays its price with `victim`. */
   const payPrice = (game: Game) => {
     game.play({ type: "activate-main", sourceInstanceId: "arlong" });
     game.play({ type: "resolve-effect", optionId: "victim" });
@@ -505,7 +455,6 @@ describe("FAQ OP15-023 Arlong", () => {
   });
 
   it("OP15-023#2: an active DON!! may be given", () => {
-    // p2's one rested DON!! went on the price; only active ones are left.
     const game = arlongTable("faq-op15-023-2", {});
     payPrice(game);
     expect(game.state.players.p2.restedDon).toHaveLength(0);
@@ -588,7 +537,6 @@ describe("FAQ OP15-028 Meowban Brothers", () => {
       .build();
 
   it("OP15-028#1: an active DON!! of the opponent's may be given", () => {
-    // bareTable() leaves every DON!! active.
     const game = meowbanTable("faq-op15-028-1");
     expect(game.state.players.p2.restedDon).toHaveLength(0);
     game.play({ type: "play-card", cardNumber: "OP15-028" });
@@ -606,7 +554,6 @@ describe("FAQ OP15-028 Meowban Brothers", () => {
   });
 });
 
-/** Declines the block and Counter steps until the battle resolves. */
 function declineDefence(game: Game): void {
   let guard = 0;
   while (
@@ -620,9 +567,6 @@ function declineDefence(game: Game): void {
 
 describe("FAQ OP15-002 Lucy (Leader)", () => {
   it("OP15-002#1: an Event activated by its [Trigger] does not count for the draw", () => {
-    // The only way to take damage on your own turn: p2's EB03-055 Nico Robin
-    // deals 1 damage from its [Opponent's Turn] [On K.O.], and p1's Life card
-    // is OP13-020 Meteor Fist, a 3-cost Event whose [Trigger] activates it.
     const game = table("faq-op15-002-1")
       .withLeader("p1", "OP15-002")
       .withBoard("p1", [character("sabo", "OP15-046")])
@@ -640,7 +584,6 @@ describe("FAQ OP15-002 Lucy (Leader)", () => {
       targetInstanceId: "robin",
     });
     declineDefence(game);
-    // Robin's optional damage to p1, then p1's Trigger.
     let guard = 0;
     while (game.state.pendingEffect || game.state.pendingTrigger) {
       if (guard++ > 20) throw new Error("the K.O. never settled");
@@ -655,7 +598,6 @@ describe("FAQ OP15-002 Lucy (Leader)", () => {
         );
       game.submit(apply ?? game.legalActions()[0]!);
     }
-    // The Trigger did activate the Event: its −5000 landed.
     expect(ids(game.state.players.p1.trash)).toContain("fist");
     expect(currentPower(game.state, "p2", "bystander")).toBe(-1000);
     expect(game.player).toBe("p1");
@@ -671,7 +613,6 @@ describe("FAQ OP15-002 Lucy (Leader)", () => {
 });
 
 describe("FAQ OP15-020 Fire Fist", () => {
-  // Fire Fist trashes as much as it can: the one card goes, the K.O. does not.
   it("OP15-020#1: with one card in hand, one may be trashed but nothing is K.O.'d", () => {
     const game = table("faq-op15-020-1")
       .withHand("p1", [
@@ -683,7 +624,6 @@ describe("FAQ OP15-020 Fire Fist", () => {
 
     game.play({ type: "activate-main", sourceCardNumber: "OP15-020" });
     game.play({ type: "resolve-effect", optionId: "victim" });
-    // The −8000 put the victim at 0 or less; the K.O. is what is at stake.
     expect(currentPower(game.state, "p2", "victim")).toBeLessThanOrEqual(0);
     expect(effectOptions(game)).toContain("apply");
     game.play({ type: "resolve-effect", optionId: "apply" });
@@ -709,8 +649,6 @@ describe("FAQ OP15-021 Just Watch Me, Ace!!!", () => {
 
 describe("FAQ OP15-022 Brook (Leader)", () => {
   it("OP15-022#1: a deck refilled after reaching 0 still loses at the end of the turn", () => {
-    // OP15-041 Orlumbus's price puts a Character back under the deck after
-    // Brook has milled it to 0.
     const game = table("faq-op15-022-1")
       .withLeader("p1", "OP15-022")
       .withBoard("p1", [
@@ -825,8 +763,6 @@ describe("FAQ OP15-038 It's an Order! Do Not Defy Me!!!", () => {
     game.play({ type: "resolve-effect", optionId: "marked" });
     game.pass();
 
-    // p2's Refresh Phase returned the two DON!! -- the Character now has
-    // fewer than 2 -- and it stayed rested anyway.
     expect(game.state.turnPlayerId).toBe("p2");
     expect(given(game, "p2", "marked")).toBe(0);
     expect(game.state.players.p2.board[0]?.rested).toBe(true);
@@ -969,7 +905,6 @@ describe("FAQ OP15-058 Enel (Leader)", () => {
     fieldDonCount(game.state, "p1") + game.state.players.p1.donDeck.length;
 
   it("OP15-058#1: negating the Leader leaves the DON!! deck at six", () => {
-    // OP13-064 Gol.D.Roger negates its own controller's Leader.
     const game = scenario()
       .decks(ENEL, ST31)
       .seed("faq-op15-058-1")

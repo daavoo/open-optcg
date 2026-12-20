@@ -7,18 +7,11 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * OP-12 cards that are registered but that no other file drives: one
- * `describe` per card, one case per printed clause. Run
- * `pnpm card:text <card>` for the wording each case checks against.
- */
-
 const DECKS = [
   "(Red) Monkey.D.Luffy - Starter Deck 31",
   "(Green) Roronoa Zoro - Starter Deck 32",
 ] as const;
 
-/** p1's main phase on an empty table with all ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -26,7 +19,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2's main phase, for the clauses p1 answers on the opponent's turn. */
 const defending = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -95,7 +87,6 @@ describe("OP12-008 Shanks", () => {
     expect(effectOptions(game.state).sort()).toEqual(["apply", "skip"]);
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "fuel" });
-    // The Leader is a legal target beside the Characters.
     expect(effectOptions(game.state)).toEqual(
       expect.arrayContaining(["p2-leader", "attacker", "second"]),
     );
@@ -106,14 +97,12 @@ describe("OP12-008 Shanks", () => {
     expect(game.state.players.p1.hand).toHaveLength(0);
     expect(currentPower(game.state, "p2", "attacker")).toBe(4_000);
 
-    // The debuff is turn-scoped, so it outlasts the battle.
     while (game.state.activeAttack || game.state.pendingEffect) {
       if (game.state.pendingEffect) game.play({ type: "resolve-effect" });
       else game.pass();
     }
     expect(currentPower(game.state, "p2", "attacker")).toBe(4_000);
 
-    // [Once Per Turn]: the second attack opens no prompt.
     game.play({
       type: "attack",
       attackerInstanceId: "second",
@@ -144,22 +133,19 @@ describe("OP12-029 Shimotsuki Kouzaburou", () => {
     const game = table("op12-029")
       .withHand("p1", [instance("kouzaburou", "OP12-029")])
       .withBoard("p2", [
-        character("one-drop", "OP07-067"), // cost 1
-        character("two-drop", "OP05-083"), // cost 2
-        character("three-drop", "OP05-012"), // cost 3
+        character("one-drop", "OP07-067"),
+        character("two-drop", "OP05-083"),
+        character("three-drop", "OP05-012"),
       ])
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP12-029" });
-    // The cost-3 body is outside the rest's ceiling.
     expect(effectOptions(game.state).sort()).toEqual([
       "done",
       "one-drop",
       "two-drop",
     ]);
     game.play({ type: "resolve-effect", optionId: "one-drop" });
-    // The rest feeds the K.O.: the 1-drop it just rested is the only rested
-    // Character, and the active 2-drop is no candidate.
     expect(effectOptions(game.state).sort()).toEqual(["done", "one-drop"]);
     game.play({ type: "resolve-effect", optionId: "one-drop" });
     resolveAll(game);
@@ -191,13 +177,13 @@ describe("OP12-036 Roronoa Zoro", () => {
 
   it("gains +1000 behind a <Slash> Leader and nothing behind another", () => {
     const slash = table("op12-036-power")
-      .withLeader("p1", "OP12-020") // <Slash>
+      .withLeader("p1", "OP12-020")
       .withBoard("p1", [character("zoro", "OP12-036")])
       .build();
     expect(currentPower(slash.state, "p1", "zoro")).toBe(6_000);
 
     const special = table("op12-036-power-off")
-      .withLeader("p1", "OP12-040") // <Special>
+      .withLeader("p1", "OP12-040")
       .withBoard("p1", [character("zoro", "OP12-036")])
       .build();
     expect(currentPower(special.state, "p1", "zoro")).toBe(5_000);
@@ -207,7 +193,7 @@ describe("OP12-036 Roronoa Zoro", () => {
     const game = defending("op12-036-slash-battle")
       .withLeader("p1", "OP12-020")
       .withBoard("p1", [character("zoro", "OP12-036", { rested: true })])
-      .withBoard("p2", [character("attacker", "ST14-010")]) // <Slash>, 7000
+      .withBoard("p2", [character("attacker", "ST14-010")])
       .build();
 
     game.play({
@@ -227,7 +213,7 @@ describe("OP12-036 Roronoa Zoro", () => {
     const strike = defending("op12-036-strike-battle")
       .withLeader("p1", "OP12-020")
       .withBoard("p1", [character("zoro", "OP12-036", { rested: true })])
-      .withBoard("p2", [character("attacker", "OP05-065")]) // <Strike>, 8000
+      .withBoard("p2", [character("attacker", "OP05-065")])
       .build();
     strike.play({
       type: "attack",
@@ -259,8 +245,6 @@ describe("OP12-036 Roronoa Zoro", () => {
   });
 
   it("cannot be played from hand by an effect, though it is still played normally", () => {
-    // EB03-024 Nefeltari Vivi's [On Play] plays a {Straw Hat Crew} Character
-    // of cost 5 or less from hand -- Zoro's type, under its ceiling.
     const game = table("op12-036-effect-play")
       .withHand("p1", [
         instance("vivi", "EB03-024"),
@@ -283,8 +267,6 @@ describe("OP12-036 Roronoa Zoro", () => {
       ])
       .build();
     alone.play({ type: "play-card", cardNumber: "EB03-024" });
-    // Zoro is the only body the selector matches, and it is barred, so no
-    // choice is asked at all.
     expect(effectOptions(alone.state)).not.toContain("zoro");
     resolveAll(alone);
     expect(ids(alone.state.players.p1.hand)).toEqual(["zoro"]);
@@ -302,7 +284,7 @@ describe("OP12-053 Borsalino", () => {
 
   it("gains [Blocker] and +1000 on the opponent's turn behind a {Navy} Leader", () => {
     const theirTurn = defending("op12-053-their-turn")
-      .withLeader("p1", "OP12-040") // {Navy}
+      .withLeader("p1", "OP12-040")
       .withBoard("p1", [character("borsalino", "OP12-053")])
       .build();
     expect(hasKeyword(theirTurn.state, "p1", "borsalino", "Blocker")).toBe(
@@ -318,7 +300,7 @@ describe("OP12-053 Borsalino", () => {
     expect(currentPower(ownTurn.state, "p1", "borsalino")).toBe(5_000);
 
     const offType = defending("op12-053-off-type")
-      .withLeader("p1", "OP12-020") // not {Navy}
+      .withLeader("p1", "OP12-020")
       .withBoard("p1", [character("borsalino", "OP12-053")])
       .build();
     expect(hasKeyword(offType.state, "p1", "borsalino", "Blocker")).toBe(false);
@@ -326,10 +308,8 @@ describe("OP12-053 Borsalino", () => {
   });
 
   it("trashes a hand card instead of leaving the field to the opponent's effect, once per turn", () => {
-    // ST10-016 Gum-Gum Kong Gatling: p2's own Event, K.O.ing a Character of
-    // 7000 power or less -- the opponent's effect the replacement answers.
     const game = defending("op12-053-replacement")
-      .withLeader("p1", "OP05-041") // {Navy}, nothing that reads a trash
+      .withLeader("p1", "OP05-041")
       .withBoard("p1", [character("borsalino", "OP12-053")])
       .withHand("p1", [
         instance("fuel", "ST31-003"),
@@ -347,7 +327,6 @@ describe("OP12-053 Borsalino", () => {
     };
 
     gatling();
-    // The decision is Borsalino's controller's.
     expect(game.state.pendingEffect?.playerId).toBe("p1");
     const replace = effectOptions(game.state).find((option) =>
       option.startsWith("replace:"),
@@ -360,7 +339,6 @@ describe("OP12-053 Borsalino", () => {
     expect(game.state.players.p1.trash).toHaveLength(1);
     expect(game.state.players.p1.hand).toHaveLength(1);
 
-    // [Once Per Turn]: the second K.O. this turn goes through.
     gatling();
     resolveAll(game);
     expect(game.state.players.p1.board).toHaveLength(0);
@@ -374,10 +352,10 @@ describe("OP12-058 I Will Make Whitebeard the King of the Pirates", () => {
 
   it("plays a revealed {Whitebeard Pirates} Character off the top with [Rush]", () => {
     const game = table("op12-058-hit")
-      .withLeader("p1", "OP08-002") // {Whitebeard Pirates}
+      .withLeader("p1", "OP08-002")
       .withHand("p1", [instance("event", "OP12-058")])
       .withDeckTop("p1", [
-        instance("jozu", "OP09-049"), // {Whitebeard Pirates}, cost 4
+        instance("jozu", "OP09-049"),
         instance("next", "ST31-003"),
       ])
       .build();
@@ -484,7 +462,6 @@ describe("OP12-118 Jewelry Bonney", () => {
   });
 
   it("with 8 rested cards draws 2, trashes 1 and sets a DON!! active", () => {
-    // Three rested DON!! plus the five Bonney's cost rests make eight.
     const game = table("op12-118-on-play")
       .withDon("p1", { rested: 3 })
       .withHand("p1", [

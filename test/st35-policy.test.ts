@@ -77,29 +77,12 @@ function policyState(): GameState {
   return state;
 }
 
-/**
- * The DON!! pool a turn-5 position would actually hold.
- *
- * `policyState` sets `turn` by hand, which never runs a Refresh, so the pool
- * stays at the one card the opening deal left -- and OP13-019's activation is
- * offered only at five or more active DON!!.
- */
 function withDon(state: GameState, active: number): GameState {
   const pool = state.players.p1.donDeck.splice(0, active);
   state.players.p1.activeDon = [...state.players.p1.activeDon, ...pool];
   return state;
 }
 
-/**
- * The same position with only one kind of decision on offer.
- *
- * Every rule in `ST35_RULES` is a `rank` within one action type or a `veto` of
- * one action, so what each claims is "of these candidates, this one" -- never
- * "developing beats attaching DON!! right now", which is a cross-type judgement
- * no `rank` can express. Asserting the whole band's chosen action would test the
- * format fundamentals instead, and they legitimately prefer an attachment in a
- * turn-5 position with six DON!! down.
- */
 function offering(
   observation: GameObservation,
   keep: (type: LegalAction["type"]) => boolean,
@@ -207,19 +190,9 @@ describe("ST35 matchup smoke tests", () => {
     expect(action).toMatchObject({ type: "resolve-effect", optionId: "skip" });
   });
 
-  /**
-   * p2 attacking one of ST35's Characters with an exactly-matching body, so the
-   * shortfall is 1 and `economicalCharacterSave` is satisfied; a 2000-Counter
-   * sits in ST35's hand. Whether it gets spent is then purely a question of
-   * whether the target is in `ST35_PROTECTED_CARDS`.
-   *
-   * No DON!! is given to the Leader, so Sabo's `[DON!! x1]` aura is off and both
-   * defenders read their printed 5000.
-   */
   function counteringFor(defender: string): GameState {
     let state = policyState();
     setTurnPlayer(state, "p2");
-    // Rested, because only a rested Character is a legal attack target.
     state.players.p1.board = [
       { ...character("defender", defender), rested: true },
     ];
@@ -243,10 +216,6 @@ describe("ST35 matchup smoke tests", () => {
   }
 
   it("spends a Counter card to keep an aura enabler alive", async () => {
-    // OP12-093 Morley is printed at cost 4 and reaches the cost 8 that switches
-    // on Sabo's team-wide +1000 only through its own static `+4 cost`, so the
-    // body on the field is the aura. Before the deck passed a protected set at
-    // all, `chooseGenericCounter` defaulted to an empty one and this was a pass.
     const action = await new St35RulesAgent().chooseAction(
       observe(counteringFor("OP12-093"), "p1"),
     );
@@ -258,8 +227,6 @@ describe("ST35 matchup smoke tests", () => {
   });
 
   it("does not spend one on a replaceable body", async () => {
-    // OP13-005 Inazuma has the same 5000 power and the same 2000 Counter, and is
-    // not an aura enabler -- so the identical battle resolves the other way.
     const action = await new St35RulesAgent().chooseAction(
       observe(counteringFor("OP13-005"), "p1"),
     );
@@ -267,13 +234,6 @@ describe("ST35 matchup smoke tests", () => {
     expect(action).toMatchObject({ type: "pass" });
   });
 
-  /**
-   * OP13-019's `[Main]` rests four DON!! for a −3000 and a K.O. of 3000 or
-   * less, and the engine offers it only at five or more active DON!!. So the
-   * question the rule answers is whether anything is in range at all; 6000 is
-   * the ceiling, since the two halves may name different Characters.
-   */
-  /** ST31-004 Monkey.D.Luffy's printed power, the figure the modifier adjusts. */
   const TARGET_PRINTED_POWER = 9_000;
 
   function aceEventState(targetPower: number): GameState {
@@ -320,16 +280,10 @@ describe("ST35 matchup smoke tests", () => {
       ),
     );
 
-    // With the activation vetoed and nothing else on offer, ending the turn is
-    // the survivor -- which is the veto's whole claim: those four DON!! stay
-    // active, and the Event stays in hand for its `[Counter]` half.
     expect(action).toMatchObject({ type: "pass" });
   });
 
   it("recycles with Koala rather than spending Ace's four DON!!, and aims the DON!! at the Leader", async () => {
-    // Both activations offered at once, which is the position the old ladder's
-    // "Koala before Ace, and never the other way round" comment was about: the
-    // two used to share one unordered `find` and the Event always won it.
     const state = aceEventState(6_000);
     state.players.p1.board = [character("koala", "OP13-081")];
     state.players.p1.trash = state.players.p1.deck.splice(0, 1);
@@ -343,9 +297,6 @@ describe("ST35 matchup smoke tests", () => {
       type: "activate-main",
       sourceCardNumber: "OP13-081",
     });
-    // The `[DON!! x1]` aura reads DON!! on the *Leader*; a DON!! given to a
-    // Character does not satisfy it. The recipient is a choice the activation
-    // opens, so aiming it is the second half of the rule.
     let next = applyAction(state, {
       ...action,
       revision: state.revision,
@@ -368,11 +319,6 @@ describe("ST35 matchup smoke tests", () => {
   });
 
   it("lands the cost-8 body the aura needs ahead of a bigger non-enabler", async () => {
-    // OP13-017 Monkey.D.Dragon is the deck's biggest body at 7000 and is *not*
-    // an enabler: printed at 6 with no static cost text, it stops at 6. OP12-093
-    // Morley is a 5000 printed at 4 that reaches 8 through its own `+4 cost`, so
-    // it is the play that switches the Leader's team-wide +1000 on. Power alone
-    // picks Dragon; this is the one claim the old CARD_PRIORITY table encoded.
     const state = withDon(policyState(), 6);
     state.players.p1.hand = [
       { instanceId: "dragon", cardNumber: "OP13-017" },
@@ -390,9 +336,6 @@ describe("ST35 matchup smoke tests", () => {
   });
 
   it("develops the biggest body once the aura is already switched on", async () => {
-    // Same hand, but a cost-8 Morley is already on the field, so the aura's
-    // Character half is satisfied and a second enabler adds nothing. The gate
-    // closes and the total-order power rule takes over.
     const state = withDon(policyState(), 6);
     state.players.p1.board = [character("enabler", "OP12-093")];
     state.players.p1.hand = [
@@ -411,14 +354,6 @@ describe("ST35 matchup smoke tests", () => {
   });
 
   it("applies none of its rules to the other OP13-004 deck", async () => {
-    // OP13-004 fronts two shipped decks and `registerPolicy` keys on the
-    // Leader, so an ungated rule list pilots the OP-17 Elbaph list as well.
-    // Ungated it did, and measurably: the ST-35 mirror column moves the wrong
-    // way, because the *opponent* seat picks these rules up on top of
-    // `op13-sabo`'s. The
-    // gate is asserted on the modules rather than on a chosen action, because
-    // what went wrong was scope and not a preference. OP17-091 is one of the
-    // cards that identify that list.
     const elbaph = policyState();
     elbaph.players.p1.hand = [{ instanceId: "elbaph", cardNumber: "OP17-091" }];
     const context = policyContext(observe(elbaph, "p1"));
@@ -427,14 +362,10 @@ describe("ST35 matchup smoke tests", () => {
       .map((module) => module.id);
 
     expect(applicable.filter((id) => id.startsWith("st35#"))).toEqual([]);
-    // `st35-defense` carries its own guard instead of an `applies`, the same
-    // shape the whole ladder used to have, so it stays in the applicable list
-    // and declines when asked.
     const defense = policiesForDeck(LEADERS.ST35).find(
       (module) => module.id === "st35-defense",
     );
     expect(defense?.decide?.(context)).toBeUndefined();
-    // And the gate is a gate, not a blanket: ST-35's own hand keeps them all.
     const own = policyContext(observe(policyState(), "p1"));
     expect(
       policiesForDeck(LEADERS.ST35)

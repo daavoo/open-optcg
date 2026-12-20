@@ -4,16 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * (Green/Yellow) Shirahoshi's rules: the Leader's play before any hard cast
- * and which body it plays, where the turn's DON!! goes, which cards are held
- * until the Leader's Life card can pay for them, and the opening hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const SHIRAHOSHI = "(Green/Yellow) Shirahoshi - Official Feature Deck";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";

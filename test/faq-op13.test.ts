@@ -15,20 +15,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for OP-13 "Carrying On His Will", one case per
- * ruling, named by the Q&A id (`<card>#<n>`, in the order the PDF prints them).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. A ruling the engine disagrees with is an `it.fails`
- * that says what the engine does instead: it turns green -- and so red under
- * `it.fails` -- the day the engine is fixed, which is the prompt to promote it.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/qa_op13.pdf
- */
-
-/** Rulings with no engine decision and no observable consequence to assert. */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
@@ -47,7 +33,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first option. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -62,7 +47,6 @@ function settle(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Answers "apply" until a prompt offers something other than apply/skip/done. */
 function untilChoice(game: Game): void {
   let guard = 0;
   while (
@@ -80,7 +64,6 @@ function untilChoice(game: Game): void {
   }
 }
 
-/** The replacement offer whose summary names `label`, if any. */
 const replacement = (game: Game, label: string) =>
   game
     .legalActions()
@@ -102,7 +85,6 @@ const attack = (game: Game, attacker: string, target: string) =>
     targetInstanceId: target,
   });
 
-/** Passes the Block and Counter steps until the Life Trigger is offered. */
 function toTrigger(game: Game): void {
   let guard = 0;
   while (!game.state.pendingTrigger) {
@@ -111,7 +93,6 @@ function toTrigger(game: Game): void {
   }
 }
 
-/** Plays out whatever is left of the battle with no answers. */
 function finishBattle(game: Game): void {
   let guard = 0;
   while (
@@ -150,11 +131,6 @@ const table = (p1: string, p2: string, seed: string) =>
 const defending = (p1: string, p2: string, seed: string) =>
   scenario().decks(p1, p2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
-/**
- * p2 plays OP16-006 Shanks and spends its [On Play] -- rest 2 DON!!, K.O. a
- * Character with 4000 power or less -- on `target`: the opponent's effect a
- * K.O. replacement answers.
- */
 function shanksKo(game: Game, target: string): void {
   game.play({ type: "play-card", cardNumber: "OP16-006" });
   game.play({ type: "resolve-effect", optionId: "apply" });
@@ -163,11 +139,9 @@ function shanksKo(game: Game, target: string): void {
 
 describe("FAQ OP-13 red", () => {
   it("OP13-001#1: the Leader's [On Your Opponent's Attack] is spent before a [Counter] drops the active DON!! to 5", () => {
-    // One DON!! given to the Leader for its [DON!! x1]; six left active.
     const game = defending(LUFFY, ZORO, "faq-op13-001-1")
       .withGivenDon("p1", "p1-leader", 1)
       .withDonDeck("p1", 3)
-      // OP13-077's [Counter] costs 1.
       .withHand("p1", [instance("counter", "OP13-077")])
       .withBoard("p2", [character("attacker", "OP11-003")])
       .build();
@@ -175,7 +149,7 @@ describe("FAQ OP-13 red", () => {
 
     attack(game, "attacker", "p1-leader");
     expect(effectOptions(game, "p1")).not.toContain("apply");
-    game.pass(); // no block
+    game.pass();
     game.play({ type: "activate-counter-event", eventInstanceId: "counter" });
     settle(game);
 
@@ -186,8 +160,6 @@ describe("FAQ OP-13 red", () => {
   });
 
   it("OP13-002#1 / OP13-002#2: a [Trigger] resolves before the Leader's damage draw, with no choice of order", () => {
-    // OP13-109 Jewelry Bonney's [Trigger] draws 2 and trashes 1: if the
-    // Leader's draw came first, the trash would choose among three cards.
     const game = defending(ACE, ZORO, "faq-op13-002-1")
       .withGivenDon("p1", "p1-leader", 1)
       .withLife("p1", [instance("bonney", "OP13-109")])
@@ -245,9 +217,9 @@ describe("FAQ OP-13 red", () => {
     const game = table(ST31, ZORO, "faq-op13-012-1")
       .withHand("p1", [instance("vivi", "OP13-012")])
       .withDeckTop("p1", [
-        instance("cheap-vivi", "OP13-012"), // {Alabasta}, cost 1
-        instance("koza", "EB01-004"), // {Alabasta}, cost 2
-        instance("brook", "OP13-034"), // {Straw Hat Crew}, cost 3
+        instance("cheap-vivi", "OP13-012"),
+        instance("koza", "EB01-004"),
+        instance("brook", "OP13-034"),
         instance("filler", "OP10-054"),
       ])
       .build();
@@ -261,7 +233,6 @@ describe("FAQ OP-13 red", () => {
   });
 
   it("OP13-017#1: Dragon may take its -2000 at 2000 power", () => {
-    // OP13-020 Meteor Fist takes the 7000 Dragon to 2000 first.
     const game = defending(ST31, ZORO, "faq-op13-017-1")
       .withBoard("p1", [character("dragon", "OP13-017")])
       .withHand("p2", [
@@ -287,13 +258,11 @@ describe("FAQ OP-13 red", () => {
 
 describe("FAQ OP-13 green", () => {
   it("OP13-023#1: Uta K.O.'d the turn its [On Play] ran cannot play a cost-5 Character", () => {
-    // p2's Life is OP11-018 Honesty Impact, whose [Trigger] K.O.s a Character
-    // with 6000 power or less: Uta, on the turn it was played.
     const game = table(ZORO, ST31, "faq-op13-023-1")
       .withHand("p1", [
         instance("uta", "OP13-023"),
-        instance("koby", "OP13-025"), // cost 5
-        instance("brook", "OP13-034"), // cost 3
+        instance("koby", "OP13-025"),
+        instance("brook", "OP13-034"),
       ])
       .withLife("p2", [instance("honesty", "OP11-018")])
       .build();
@@ -306,7 +275,6 @@ describe("FAQ OP-13 green", () => {
     game.play({ type: "resolve-effect", optionId: "uta" });
     expect(ids(game.state.players.p1.trash)).toContain("uta");
 
-    // The choice still lists Koby; the play itself is what the ban refuses.
     expect(game.state.pendingEffect?.playerId).toBe("p1");
     game.play({ type: "resolve-effect", optionId: "koby" });
     settle(game);
@@ -316,9 +284,6 @@ describe("FAQ OP-13 green", () => {
   });
 
   it("OP13-028#1: after Shanks, a Character can still be played from hand by an effect", () => {
-    // EB03-062 Trafalgar Law trashes a hand card and itself, adds the deck's
-    // top card to Life, then plays a [Trafalgar Law] of cost 7 or less from
-    // hand.
     const game = table(ZORO, ST31, "faq-op13-028-1")
       .withBoard("p1", [character("eb-law", "EB03-062")])
       .withHand("p1", [
@@ -363,7 +328,6 @@ describe("FAQ OP-13 green", () => {
   });
 
   describe("OP13-032 Nico Robin: cannot be rested", () => {
-    /** p1 plays Robin and locks `target` on p2's board. */
     const robinLocks = (
       seed: string,
       target: string,
@@ -400,8 +364,6 @@ describe("FAQ OP-13 green", () => {
     });
 
     it("OP13-032#2: the locked Character cannot pay a rest-this-Character [Activate: Main]", () => {
-      // OP13-015 Makino rests herself to give a [Monkey.D.Luffy] +2000; p2's
-      // ST31 Leader is one.
       const game = robinLocks("faq-op13-032-2", "makino", [
         character("makino", "OP13-015"),
       ]);
@@ -419,7 +381,6 @@ describe("FAQ OP-13 green", () => {
     });
 
     it("OP13-032#3: the locked Character cannot [Blocker]", () => {
-      // OP13-120 Sabo has [Blocker] and costs 6.
       const game = robinLocks("faq-op13-032-3", "sabo", [
         character("sabo", "OP13-120"),
       ]);
@@ -433,8 +394,6 @@ describe("FAQ OP-13 green", () => {
     });
 
     it("OP13-032#4: the locked Character cannot be rested by another card's effect", () => {
-      // OP13-038 Gum-Gum Elephant Gun rests a Character with a cost of 5 or
-      // less; OP11-003 Usopp costs 5.
       const game = robinLocks("faq-op13-032-4", "usopp", [
         character("usopp", "OP11-003"),
       ]);
@@ -454,7 +413,6 @@ describe("FAQ OP-13 green", () => {
   });
 
   it("OP13-033#1: Franky's [On K.O.] reaches the opponent's Stage and DON!! cards", () => {
-    // p2's Leader rests to attack, which leaves a Stage and ten active DON!!.
     const game = defending(ZORO, ST31, "faq-op13-033-1")
       .withBoard("p1", [character("franky", "OP13-033", { rested: true })])
       .withStage("p2", instance("village", "OP13-022"))
@@ -484,7 +442,6 @@ describe("FAQ OP-13 green", () => {
 
 describe("FAQ OP-13 blue", () => {
   describe("OP13-042 Edward.Newgate", () => {
-    /** Newgate is played with nine rested DON!! and one more to pay with. */
     const newgate = (seed: string) => {
       const game = table(ST31, ZORO, seed)
         .withHand("p1", [instance("newgate", "OP13-042")])
@@ -617,8 +574,8 @@ describe("FAQ OP-13 purple", () => {
   it("OP13-064#1: Roger's -2000 does not reach a Character played on the opponent's next turn", () => {
     const game = table(ROGER, ZORO, "faq-op13-064-1")
       .withHand("p1", [instance("roger", "OP13-064")])
-      .withBoard("p2", [character("hack", "OP05-012")]) // 5000
-      .withHand("p2", [instance("gilly", "OP10-054")]) // 5000
+      .withBoard("p2", [character("hack", "OP05-012")])
+      .withHand("p2", [instance("gilly", "OP10-054")])
       .withDeckTop("p1", copies(2, "OP10-054", "p1-deck"))
       .withDeckTop("p2", copies(2, "OP05-012", "p2-deck"))
       .build();
@@ -637,7 +594,6 @@ describe("FAQ OP-13 purple", () => {
   });
 
   it("OP13-077#1: a 5000-base Character shrunk to 0 is not a 4000-or-less-base target", () => {
-    // OP13-020 Meteor Fist takes OP05-012 Hack (5000 base) to 0 first.
     const game = table(ROGER, ZORO, "faq-op13-077-1")
       .withGivenDon("p1", "p1-leader", 1)
       .withHand("p1", [
@@ -645,8 +601,8 @@ describe("FAQ OP-13 purple", () => {
         instance("top", "OP13-077"),
       ])
       .withBoard("p2", [
-        character("hack", "OP05-012"), // 5000
-        character("bb", "OP08-035"), // 4000
+        character("hack", "OP05-012"),
+        character("bb", "OP08-035"),
       ])
       .build();
 
@@ -683,13 +639,10 @@ describe("FAQ OP-13 black", () => {
       const imu = state.players.p1;
 
       expect(imu.stage?.cardNumber).toBe("OP13-099");
-      // The first player is fixed by the game's creation, which comes first.
       const order = state.events.map((event) => event.type);
       expect(order.indexOf("game-created")).toBeLessThan(
         order.indexOf("card-played"),
       );
-      // Out of the fifty before the hand was dealt: the five in hand came from
-      // the other forty-nine.
       expect(imu.hand).toHaveLength(5);
       expect(
         [...imu.hand, ...imu.deck, ...imu.life].map((card) => card.cardNumber),
@@ -697,7 +650,6 @@ describe("FAQ OP-13 black", () => {
       expect(state.phase).toBe("mulligan");
     });
 
-    // p2 goes first here, so p2's Stage is played before p1's.
     it("OP13-079#2: with Imu on both sides, the player going first plays their Stage first", () => {
       for (const first of ["p1", "p2"] as const) {
         const stagePlays = setupEvents(first)
@@ -713,8 +665,6 @@ describe("FAQ OP-13 black", () => {
     });
 
     it("OP13-079#3: the Leader's '?' attribute is not <Strike>", () => {
-      // OP13-025 Koby sets a DON!! active behind a {FILM} Leader or a <Strike>
-      // one; Imu is neither.
       const play = (leader: string, seed: string) => {
         const game = table(IMU, REBECCA, seed)
           .withLeader("p1", leader)
@@ -726,13 +676,12 @@ describe("FAQ OP-13 black", () => {
       };
 
       expect(play("OP13-079", "faq-op13-079-3")).toBe(5);
-      // OP13-001 Monkey.D.Luffy is <Strike>.
       expect(play("OP13-001", "faq-op13-079-3-control")).toBe(4);
     });
 
     it("OP13-079#4: the [Activate: Main] may trash a hand card that is not {Celestial Dragons}", () => {
       const game = table(IMU, REBECCA, "faq-op13-079-4")
-        .withHand("p1", [instance("outsider", "OP10-054")]) // {Dressrosa}
+        .withHand("p1", [instance("outsider", "OP10-054")])
         .withDeckTop("p1", [instance("drawn", "OP13-089")])
         .build();
 
@@ -765,7 +714,7 @@ describe("FAQ OP-13 black", () => {
   it("OP13-084#1: Ju Peter sets Five Elders' base power to 7000", () => {
     const game = table(IMU, REBECCA, "faq-op13-084-1")
       .withBoard("p1", [
-        character("elders", "OP13-082"), // 12000
+        character("elders", "OP13-082"),
         character("jupeter", "OP13-084"),
       ])
       .withTrash("p1", copies(10, "OP10-054", "mill"))
@@ -789,7 +738,6 @@ describe("FAQ OP-13 black", () => {
   });
 
   it("OP13-098#1: the [Main] cannot K.O. a cost-6 Stage", () => {
-    // OP06-041 The Ark Noah is a cost-6 Stage.
     const game = table(IMU, REBECCA, "faq-op13-098-1")
       .withHand("p1", [instance("never", "OP13-098")])
       .withStage("p2", instance("ark", "OP06-041"))
@@ -814,7 +762,6 @@ describe("FAQ OP-13 yellow", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP13-109" });
-    // The Leader's [Once Per Turn] reaction is optional, so it asks first.
     game.play({ type: "resolve-effect", optionId: "apply" });
     expect(effectOptions(game)).toContain("bonney");
     game.play({ type: "resolve-effect", optionId: "bonney" });
@@ -829,7 +776,7 @@ describe("FAQ OP-13 yellow", () => {
       .withLife("p1", copies(3, "OP10-054", "life"))
       .withLife("p2", copies(2, "OP10-054", "p2-life"))
       .withDeckTop("p1", [instance("drawn", "OP10-054")])
-      .withBoard("p2", [character("bb", "OP08-035")]) // cost 2
+      .withBoard("p2", [character("bb", "OP08-035")])
       .build();
 
     if (canActivate(game, "edison")) {
@@ -870,8 +817,6 @@ describe("FAQ OP-13 yellow", () => {
   });
 
   it("OP13-109#1: with the top Life card already face-up, Bonney cannot pay her replacement", () => {
-    // OP10-060 Barrier-Barrier Pistol puts a Character with 6000 power or less
-    // at the bottom of its owner's deck. The second Life card is face-down.
     const game = table(ST31, ZORO, "faq-op13-109-1")
       .withHand("p1", [instance("barrier", "OP10-060")])
       .withBoard("p2", [character("bonney", "OP13-109")])
@@ -908,9 +853,6 @@ describe("FAQ OP-13 yellow", () => {
   });
 
   it("OP13-118#1: behind a mono-green Leader, a cost-6 Character can follow Luffy, and no DON!! is set active", () => {
-    // Six DON!! pay for Luffy and four stay active, which is too few to pay
-    // for a 5-cost; EB03-062 Trafalgar Law's [Activate: Main] costs no DON!!
-    // and plays OP12-106 Trafalgar Law (base cost 6) from hand.
     const game = table(ZORO, ST31, "faq-op13-118-1")
       .withBoard("p1", [character("eb-law", "EB03-062")])
       .withHand("p1", [
@@ -931,14 +873,13 @@ describe("FAQ OP-13 yellow", () => {
   });
 
   describe("OP13-119 Portgas.D.Ace", () => {
-    /** p1 holds Ace with a rested DON!! to give; p2 has a cost-4 body out and a cost-3 one in hand. */
     const aceTable = (seed: string, p2Leader?: string) => {
       let builder = table(ST31, ZORO, seed)
         .withHand("p1", [instance("ace", "OP13-119")])
         .withDon("p1", { rested: 1 })
         .withLife("p1", copies(2, "OP10-054", "p1-life"))
-        .withBoard("p2", [character("victim", "OP08-035")]) // cost 2
-        .withHand("p2", [instance("theirs", "OP10-054")]); // cost 3
+        .withBoard("p2", [character("victim", "OP08-035")])
+        .withHand("p2", [instance("theirs", "OP10-054")]);
       if (p2Leader) builder = builder.withLeader("p2", p2Leader);
       return builder;
     };
@@ -970,11 +911,7 @@ describe("FAQ OP-13 yellow", () => {
       expect(ids(game.state.players.p2.hand)).toEqual(["theirs"]);
     });
 
-    // Bonney's replacement keeps her on the field, so nothing reached the
-    // hand and p2 is not offered a Character to play.
     it("OP13-119#2: a return replaced by another effect gives the opponent no play", () => {
-      // OP13-109 Jewelry Bonney (cost 5) turns a Life card face-up instead of
-      // leaving the field to the opponent's effect.
       const game = table(ST31, ZORO, "faq-op13-119-2-replaced")
         .withHand("p1", [instance("ace", "OP13-119")])
         .withDon("p1", { rested: 1 })
@@ -1009,7 +946,6 @@ describe("FAQ OP-13 yellow", () => {
         .withBoard("p2", [character("victim", "OP08-035")])
         .withHand("p2", [instance("theirs", "OP10-054")])
         .build();
-      // Ace's own cost rests six; give nothing back first.
       game.play({ type: "play-card", cardNumber: "OP13-119" });
       untilChoice(game);
       game.play({ type: "resolve-effect", optionId: "victim" });
@@ -1038,7 +974,7 @@ describe("FAQ OP-13 black (SEC)", () => {
     const game = table(ST31, ZORO, "faq-op13-120-1")
       .withBoard("p1", [
         character("sabo", "OP13-120"),
-        character("shanks", "OP13-028"), // cost 10
+        character("shanks", "OP13-028"),
       ])
       .build();
 

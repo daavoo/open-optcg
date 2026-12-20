@@ -13,24 +13,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's OP-18 Q&A for the red cards, one case per ruling. The cards'
- * ordinary behaviour is in `op18-red.test.ts`; these pin the corner each
- * ruling settles. Q1504 (all three Karoo keywords at 7000) and Q1505 (a lone
- * Kung Fu Jugon counts itself) are pinned there already.
- *
- * SEALED-LUFFY is the pool's one Leader treated as having every card name,
- * type and attribute, which Q1506 and Q1507 are about.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that open on p1's opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -53,7 +41,6 @@ const ids = (cards: readonly { instanceId: string }[]): string[] =>
 const power = (game: Game, player: "p1" | "p2", instanceId: string) =>
   currentPower(game.state, player, instanceId);
 
-/** p1 defending, with p2's 6000 attacker swinging at the p1 Leader. */
 const counterStep = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -89,7 +76,6 @@ describe("OP18-001 Karoo (Leader)", () => {
       .build();
     const handBefore = game.state.players.p1.hand.length;
 
-    // OP17-016 Rakuyo: K.O. up to 2 Characters with 2000 base power or less.
     game.play({ type: "play-card", cardNumber: "OP17-016" });
     pick(game, "igaram");
     pick(game, "igaram-2");
@@ -186,10 +172,8 @@ describe("OP18-017 Roronoa Zoro", () => {
       .withHand("p2", [instance("water-stream", "OP06-019")])
       .build();
 
-    // OP06-019: K.O. up to 1 Character with 5000 power or less.
     game.play({ type: "activate-main", sourceInstanceId: "water-stream" });
     pick(game, "zoro");
-    // Zoro is both the Character the K.O. names and the replacement's source.
     expect(effectOptions(game.state)).toEqual(["ko:zoro", "replace:zoro"]);
     pick(game, "replace:zoro");
     settle(game);

@@ -9,15 +9,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The (Black) Crocodile feature deck, played through its own list.
- *
- * Every printed clause of the fifty already has a test in `op14.test.ts`, on a
- * neutral ST31/ST32 board. What this file adds is the lines Bandai's write-up
- * builds the deck around, each driven through OP14-079's [Activate: Main]:
- * the Leader K.O.s one of your own {Baroque Works} Characters to drop an
- * opposing Character to 0 cost, and the rest of the list reads that 0.
- */
 const DECK = "(Black) Crocodile - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -38,7 +29,6 @@ function effectOptions(game: Game): string[] {
     .map((action) => (action as { optionId?: string }).optionId ?? "");
 }
 
-/** Answer the pending effect with `optionId`, or its first offer if absent. */
 function answer(game: Game, ...preferred: string[]): void {
   while (game.state.pendingEffect) {
     const options = game
@@ -56,7 +46,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Spend `fodder` on the Leader to give `target` -10 cost, milling two. */
 function drain(game: Game, fodder: string, target: string): void {
   game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
   game.play({ type: "resolve-effect", optionId: fodder });
@@ -80,7 +69,6 @@ const attackTargets = (game: Game, attackerInstanceId: string) =>
 const boardIds = (state: GameState, playerId: "p1" | "p2") =>
   state.players[playerId].board.map((card) => card.instanceId);
 
-/** A card's cost where it stands, printed cost plus every modifier. */
 const costOn = (game: Game, playerId: "p1" | "p2", instanceId: string) => {
   const card = game.state.players[playerId].board.find(
     (entry) => entry.instanceId === instanceId,
@@ -106,14 +94,12 @@ describe("OP14-079 Crocodile: K.O. a Baroque Works body, drain a Character to 0"
       .build();
 
     drain(game, "bentham", "rayleigh");
-    // Effective cost is not floored, so a 4-cost reads -6; every "cost of 0"
-    // selector the deck prints is a `maxCost: 0` and takes it.
+    // Effective cost is not floored (4-cost reads -6), so assert <= 0; maxCost: 0 selectors still match it.
     expect(costOn(game, "p2", "rayleigh")).toBeLessThanOrEqual(0);
     expect(game.state.players.p1.trash.map((card) => card.instanceId)).toEqual(
       expect.arrayContaining(["bentham", "milled-1", "milled-2"]),
     );
 
-    // Mr.2's [On K.O.] reaches both hand and trash, and not Mr.2 itself.
     expect(effectOptions(game)).toEqual(
       expect.arrayContaining(["mr1", "milled-1", "milled-2"]),
     );
@@ -123,8 +109,6 @@ describe("OP14-079 Crocodile: K.O. a Baroque Works body, drain a Character to 0"
 
     expect(boardIds(game.state, "p1")).toEqual(["mr1"]);
     expect(game.state.players.p2.board[0]?.rested).toBe(true);
-    // Played this turn, and still offered the rested 0-cost Character -- not
-    // the Leader, since the permission is to attack Characters only.
     expect(attackTargets(game, "mr1")).toEqual(["rayleigh"]);
 
     game.play({
@@ -136,7 +120,6 @@ describe("OP14-079 Crocodile: K.O. a Baroque Works body, drain a Character to 0"
       game.pass();
     }
 
-    // A battle K.O. is not removal by an effect, so the Leader's ban leaves it.
     expect(boardIds(game.state, "p2")).toEqual([]);
   });
 
@@ -171,8 +154,6 @@ describe("OP14-120 Crocodile under the Leader: K.O.'d as the cost, back out of t
     drain(game, "croc", "oars");
     expect(costOn(game, "p2", "oars")).toBeLessThanOrEqual(0);
 
-    // [On K.O.]: trash one from hand to play this Character card from the
-    // trash, and its [On Play] runs again.
     answer(game, "apply", "fodder", "oars");
 
     expect(boardIds(game.state, "p1")).toEqual(["croc"]);
@@ -182,7 +163,6 @@ describe("OP14-120 Crocodile under the Leader: K.O.'d as the cost, back out of t
     expect(game.state.players.p2.board[0]?.cannotAttackUntilTurn).toBe(
       game.state.turn + 1,
     );
-    // The opponent now has a 0-cost Character, so the [On Play] draws.
     expect(handIds(game.state, "p1")).toEqual(["drawn"]);
   });
 });
@@ -192,8 +172,6 @@ describe("OP14-096 Ground Death reaches a drained Character of any printed cost"
 
   it("negates an 8-cost Character once the Leader has drained it", () => {
     const game = table("op14-crocodile-ground-death")
-      // Mr.3 has no [On K.O.] to answer, and its replacement is only live on
-      // the opponent's turn, so the Leader's K.O. of it goes through.
       .withBoard("p1", [character("galdino", "OP14-092")])
       .withHand("p1", [instance("event", "OP14-096")])
       .withBoard("p2", [character("oars", "OP14-101")])
@@ -235,14 +213,12 @@ describe("OP14-094 Mr.5 reads the Character the Leader drained", () => {
       .build();
 
     drain(game, "drophy", "rayleigh");
-    // MerryChristmas' [On K.O.] draws one; the opponent has no Stage.
     answer(game);
     const handBefore = game.state.players.p1.hand.length;
 
     game.play({ type: "play-card", cardNumber: "OP14-094" });
     answer(game);
 
-    // -1 for Mr.5 itself, +2 drawn, -1 trashed.
     expect(game.state.players.p1.hand.length).toBe(handBefore);
     expect(boardIds(game.state, "p1")).toEqual(["gem"]);
   });
@@ -266,7 +242,6 @@ describe("OP14-086 Miss Doublefinger raises cost on the field only", () => {
     expect(costOn(game, "p1", "bentham")).toBe(6);
     drain(game, "bentham", "rayleigh");
 
-    // Mr.2 plus the two milled cards make ten in the trash.
     expect(game.state.players.p1.trash.length).toBe(10);
     expect(effectOptions(game)).toContain("mr1");
     game.play({ type: "resolve-effect", optionId: "mr1" });

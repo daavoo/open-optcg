@@ -6,11 +6,6 @@ import {
   type SavedGame,
 } from "@one-piece-sim/engine-core";
 
-/**
- * A host that checkpoints games -- to survive a restart or move a game to
- * another server -- stores `save`'s value as JSON and hands it to `restore`.
- * The resumed game must be the same game, move for move.
- */
 function startedGame(seed: string, moves: number) {
   const service = new GameService();
   let view = service.create({
@@ -39,7 +34,6 @@ describe("GameService save and restore", () => {
     let original = before;
     expect(copy.stateHash).toBe(original.stateHash);
 
-    // Both copies take the same choices to the end: every view must agree.
     for (let step = 0; original.phase !== "finished" && step < 5000; step++) {
       const choice = original.legalActions.at(-1)!.actionId;
       original = service.act(original.gameId, original.revision, choice);

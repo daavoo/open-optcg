@@ -14,23 +14,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP-18's Purple cards, OP18-060 to OP18-078.
- *
- * No shipped list plays them, so every position seats two starter decks on a
- * bare table and puts the card under test in a zone with a `with*` setter.
- * The fillers are vanilla: OP18-062 (a 10000 body), OP18-073 (a 7000
- * {Water Seven}) and OP11-003 (a 6000 {Straw Hat Crew}).
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 in its own Main Phase on a bare table, ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" }).bareTable();
 
-/** p2 in its own Main Phase, for the clauses that answer the opponent. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
@@ -43,15 +32,10 @@ function effectOptions(state: GameState): string[] {
 const pick = (game: Game, optionId: string) =>
   game.play({ type: "resolve-effect", optionId });
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
 
-/**
- * Take an `optional` prompt's apply branch if one is open, then answer the
- * DON!! −N payment's "which DON!!" question with a rested one, when asked.
- */
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) pick(game, "apply");
   payDon(game);
@@ -92,7 +76,6 @@ const activations = (game: Game, cardNumber: string) =>
         action.sourceCardNumber === cardNumber,
     );
 
-/** Pass the block and Counter steps, stopping at any prompt the battle raises. */
 const passDefence = (game: Game) => {
   while (
     (game.state.phase === "block" || game.state.phase === "counter") &&
@@ -119,8 +102,6 @@ describe("OP18-060 Saint Gunko (Leader) trash-play watcher", () => {
     game.play({ type: "play-card", cardNumber: "OP18-065" });
     applyOptional(game);
     pick(game, "killingham");
-    // Killingham's own [On Play] (it is p1's turn) and the Leader's draw both
-    // follow; decline the DON!! −1 and pay the trash with a drawn card.
     while (game.state.pendingEffect) {
       const options = effectOptions(game.state);
       if (options.includes("skip")) pick(game, "skip");
@@ -134,8 +115,6 @@ describe("OP18-060 Saint Gunko (Leader) trash-play watcher", () => {
   });
 
   it("answers only once per turn", () => {
-    // Two Killinghams K.O.'d on p2's turn, each paying its own [On K.O.] to
-    // come back: two plays from the trash, one draw.
     const game = defending("op18-060-once")
       .withLeader("p1", "OP18-060")
       .withDeckTop("p1", copies(4, "OP11-003", "drawn"))
@@ -202,7 +181,6 @@ describe("OP18-060 Saint Gunko (Leader) DON!! activation", () => {
     expect(ids(game.state.players.p1.trash)).toEqual(["fuel"]);
     expect(game.state.players.p1.activeDon).toHaveLength(active + 1);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
-    // [Once Per Turn].
     expect(activations(game, "OP18-060")).toHaveLength(0);
   });
 
@@ -276,7 +254,6 @@ describe("OP18-063 Kiwi & Mozu", () => {
 
     expect(game.state.players.p1.stage).toBeNull();
     expect(ids(game.state.players.p1.trash)).toContain("sunny");
-    // Three DON!! paid for the play, one more added rested.
     expect(game.state.players.p1.restedDon).toHaveLength(rested + 3 + 1);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
   });
@@ -319,7 +296,7 @@ describe("OP18-064 Saint Killingham On Play", () => {
         character("kin", "ST32-001"),
         character("oimo", "OP18-062"),
       ])
-      // p2 draws on the turn the lock is read; a bare table has no deck.
+      // bareTable() clears decks, so p2 needs deckTop cards to draw on the turn the lock is read.
       .withDeckTop("p2", copies(2, "OP11-003", "p2-drawn"))
       .build();
     const don = fieldDon(game.state);
@@ -349,7 +326,6 @@ describe("OP18-064 Saint Killingham On Play", () => {
   });
 
   it("does nothing when played on the opponent's turn", () => {
-    // Played back from the trash by its own [On K.O.], on p2's turn.
     const game = defending("op18-064-opp-turn")
       .withBoard("p1", [character("killingham", "OP18-064", { rested: true })])
       .withBoard("p2", [
@@ -434,7 +410,6 @@ describe("OP18-065 Saint Gunko", () => {
     applyOptional(game);
     expect(effectOptions(game.state)).not.toContain("usopp");
     pick(game, "killingham");
-    // Killingham's own [On Play] follows; decline it.
     if (effectOptions(game.state).includes("skip")) pick(game, "skip");
     settle(game);
 
@@ -612,7 +587,6 @@ describe("OP18-068 Senor Pink K.O. replacement", () => {
     expect(ids(game.state.players.p1.board)).toEqual(["pink"]);
     expect(fieldDon(game.state)).toBe(don - 1);
 
-    // A second K.O. the same turn finds the use spent.
     game.play({
       type: "attack",
       attackerInstanceId: "attacker-2",
@@ -739,7 +713,6 @@ describe("OP18-071 Trebol removal replacement", () => {
   });
 
   it("answers once per turn", () => {
-    // Two On Play K.O.s at two cost-2 {Donquixote Pirates} bodies.
     const game = defending("op18-071-once")
       .withBoard("p1", [
         character("trebol", "OP18-071"),
@@ -863,7 +836,6 @@ describe("OP18-072 The Franky Family", () => {
 
     expect(game.state.players.p1.stage).toBeNull();
     expect(currentPower(game.state, "p2", "tbone", false)).toBe(4000);
-    // [Once Per Turn].
     expect(activations(game, "OP18-072")).toHaveLength(0);
   });
 
@@ -1050,7 +1022,6 @@ describe("OP18-076 Shark Submerge 3", () => {
   });
 
   it("leaves a Leader above 5000 power unbuffed", () => {
-    // OP13-003 is a 7000 Leader on a full DON!! field.
     const game = defending("op18-076-big-leader")
       .withLeader("p1", "OP13-003")
       .withStage("p1", instance("shark", "OP18-076"))

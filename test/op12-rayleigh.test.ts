@@ -8,13 +8,6 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * Bandai's (Red) Silvers Rayleigh feature deck, OP12-001: the clauses its
- * fifty brings into the coverage gate. OP12-003, OP12-004 and OP12-016 are
- * driven in `test/op12.test.ts`, OP12-015 and OP12-018 in
- * `test/op17-luffy-ace.test.ts`.
- */
-
 const RAYLEIGH = "(Red) Silvers Rayleigh - Official Feature Deck";
 const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -40,7 +33,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answer each pending prompt with `preferred` where it is offered, else the first option. */
 function resolveAll(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -55,7 +47,6 @@ function resolveAll(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Answer the next prompts with `ids` in order, then settle the rest by default. */
 function answer(game: Game, ...ids: string[]): void {
   for (const optionId of ids) game.play({ type: "resolve-effect", optionId });
   resolveAll(game);
@@ -76,8 +67,6 @@ describe("OP12-001 Silvers Rayleigh's deck-construction rule", () => {
     const manifest = deckManifests[RAYLEIGH]!;
     expect(validateDeck(manifest).errors).toEqual([]);
 
-    // OP12-011 Duval is a red Character costing exactly 5: one copy in place
-    // of a Buggy is the one error.
     const barred = {
       ...manifest,
       cards: { ...manifest.cards, "OP12-012": 1, "OP12-011": 1 },
@@ -96,7 +85,7 @@ describe("OP12-001 Silvers Rayleigh's [Activate: Main]", () => {
     const game = table("op12-001")
       .withBoard("p1", [
         character("hancock", "OP12-014"),
-        character("big", "OP12-002"), // Edward.Newgate, 6000 base power
+        character("big", "OP12-002"),
       ])
       .withHand("p1", twoEvents())
       .build();
@@ -104,13 +93,11 @@ describe("OP12-001 Silvers Rayleigh's [Activate: Main]", () => {
     game.play({ type: "activate-main", summary: "Activate Silvers Rayleigh" });
     game.play({ type: "resolve-effect", optionId: "event-1" });
     game.play({ type: "resolve-effect", optionId: "event-2" });
-    // The 6000 body is not a legal target; Hancock is.
     expect(effectOptions(game.state)).not.toContain("big");
     resolveAll(game, "hancock");
 
     expect(currentPower(game.state, "p1", "hancock")).toBe(5_000);
     expect(game.state.players.p1.hand).toHaveLength(2);
-    // Once per turn.
     expect(
       game
         .legalActions()
@@ -152,7 +139,7 @@ describe("OP12-006 Shakuyaku and OP12-014 Boa Hancock's [On Play] search", () =>
       const game = table(`${cardNumber}-search`)
         .withHand("p1", [instance("searcher", cardNumber)])
         .withDeckTop("p1", [
-          instance("top-1", "ST32-004"), // green, not eligible
+          instance("top-1", "ST32-004"),
           instance("haki", "OP12-017"),
           instance("top-3", "ST32-004"),
           instance("top-4", "ST32-004"),
@@ -165,7 +152,6 @@ describe("OP12-006 Shakuyaku and OP12-014 Boa Hancock's [On Play] search", () =>
       resolveAll(game, "haki");
 
       expect(handNumbers(game)).toEqual(["OP12-017"]);
-      // The five looked at are at the bottom: the sixth card is now the top.
       expect(game.state.players.p1.deck[0]?.instanceId).toBe("sixth");
     });
   }
@@ -191,7 +177,7 @@ describe("OP12-007 Shanks's [On Play]", () => {
       .withHand("p1", [instance("shanks", "OP12-007")])
       .withBoard("p1", [
         character("oden", "OP12-004"),
-        character("hancock", "OP12-014"), // not Roger Pirates
+        character("hancock", "OP12-014"),
       ])
       .build();
 
@@ -312,7 +298,7 @@ describe("OP12-017 Color of Observation Haki's [Main]", () => {
     const game = table("op12-017")
       .withHand("p1", [instance("observation", "OP12-017")])
       .withDeckTop("p1", [
-        instance("cheap", "OP12-006"), // cost 1: not eligible
+        instance("cheap", "OP12-006"),
         instance("luffy", "OP12-015"),
         instance("top-3", "ST32-004"),
         instance("top-4", "ST32-004"),
@@ -326,7 +312,6 @@ describe("OP12-017 Color of Observation Haki's [Main]", () => {
     const p1 = game.state.players.p1;
     expect(p1.leaderAttachedDon).toHaveLength(1);
     expect(p1.activeDon).toHaveLength(activeBefore - 1);
-    // Shakuyaku costs 1, so Luffy is the only card of the four it may take.
     expect(handNumbers(game)).toEqual(["OP12-015"]);
   });
 
@@ -344,7 +329,6 @@ describe("OP12-017 Color of Observation Haki's [Main]", () => {
     game.play({ type: "activate-main", cardNumber: "OP12-017" });
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "p1-leader" });
-    // The cost-1 Character is still not on offer; the 0-cost Event is.
     expect(effectOptions(game.state)).not.toContain("cheap");
     resolveAll(game, "supreme");
 
@@ -372,8 +356,6 @@ describe("the [Silvers Rayleigh] Events' active DON!! price", () => {
   ];
 
   it("offers none of the three with no active DON!!", () => {
-    // The DON!! are all rested: the payoff used to resolve for an attach that
-    // moved nothing.
     const game = table("op12-rayleigh-don-price-0")
       .withDonDeck("p1", 10)
       .withDon("p1", { rested: 4 })
@@ -407,9 +389,6 @@ describe("OP12-019 Color of Arms Haki", () => {
     game.play({ type: "activate-main", cardNumber: "OP12-019" });
     answer(game, "apply", "p1-leader", "hancock");
 
-    // The DON!! lands on the Leader's own pile. A bound Leader used to be
-    // looked up on the board, so the DON!! went back unspent and the +1000
-    // resolved for free.
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
     expect(currentPower(game.state, "p1", "hancock")).toBe(4_000);
   });

@@ -8,17 +8,6 @@ import { requireKnownCard } from "@one-piece-sim/cards";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The OP-17 clauses `test/op17.test.ts` leaves untested.
- *
- * That file is organised per card and per timed clause, so what is missing here
- * is mostly the other kind of printed text: the keywords, the untimed cost and
- * Counter layers, and the handful of Events whose halves nothing drives. Each
- * keyword is tested by the thing it changes -- blocking, or attacking the turn
- * the card is played -- rather than by `hasKeyword` alone, because the keyword
- * being visible and the keyword being usable have come apart before.
- */
-
 const SHANKS = "(Green) Shanks - Official Feature Deck";
 const XEBEC = "(Blue) Rocks.D.Xebec - Official Feature Deck";
 const ELBAPH = "(Black) Monkey.D.Luffy - Official Feature Deck";
@@ -68,7 +57,6 @@ describe("OP17-022 Shanks Rush", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP17-022" });
-    // Its own [On Play] resolves first: 2 DON!! active, then rest everything.
     while (game.state.pendingEffect) {
       game.play({ type: "resolve-effect" });
     }
@@ -101,8 +89,6 @@ describe("OP17 printed Rush: Character", () => {
         .build();
 
       game.play({ type: "play-card", cardNumber });
-      // Decline every part of the [On Play] that follows; this case is about
-      // the keyword, and each card words its "no thanks" differently.
       while (game.state.pendingEffect) {
         const options = game
           .legalActions()
@@ -178,7 +164,6 @@ describe("OP17 Elbaph +12 cost layer", () => {
       expect(boardCost(cardNumber, ELBAPH, `op17-cost-${cardNumber}`)).toBe(
         printed + 12,
       );
-      // No Leader condition on this half, so a Red Leader changes nothing.
       expect(
         boardCost(
           cardNumber,
@@ -218,11 +203,9 @@ describe("OP17-119 Loki cost and defensive power", () => {
     expect(
       effectiveCost(game.state, "p1", game.state.players.p1.board[0]!),
     ).toBe((printed.cost ?? 0) + 12);
-    // The power half is gated on whose turn it is, so it is absent here...
     expect(currentPower(game.state, "p1", "loki", false)).toBe(
       printed.power ?? 0,
     );
-    // ...and live once the turn passes to its controller's opponent.
     game.pass();
     expect(currentPower(game.state, "p1", "loki", false)).toBe(
       (printed.power ?? 0) + 3000,
@@ -240,7 +223,6 @@ describe("OP17-118 Rocks.D.Xebec hand Counter", () => {
       .atTurn(4, { active: "p2" })
       .bareTable()
       .withHand("p1", [instance("xebec", "OP17-118")])
-      // Gloriosa prints no Counter, so the gate still holds.
       .withBoard("p1", [character("gloriosa", "OP17-046")])
       .withBoard("p2", [character("attacker", "ST31-002")])
       .withActiveAttack(
@@ -271,7 +253,6 @@ describe("OP17-118 Rocks.D.Xebec hand Counter", () => {
       .atTurn(4, { active: "p2" })
       .bareTable()
       .withHand("p1", [instance("xebec", "OP17-118")])
-      // Fugar prints a 2000 Counter, which switches the clause off.
       .withBoard("p1", [character("fugar", "OP17-026")])
       .withBoard("p2", [character("attacker", "ST31-002")])
       .withActiveAttack(
@@ -331,8 +312,6 @@ describe("OP08-051 Buckin On Play", () => {
 
     game.play({ type: "play-card", cardNumber: "OP08-051" });
 
-    // "Up to 1" over an empty candidate set: the clause has to finish on its
-    // own rather than wait for a choice that can never be offered.
     expect(game.state.pendingEffect).toBeNull();
     expect(game.state.players.p1.board.map((card) => card.cardNumber)).toEqual([
       "OP17-042",
@@ -428,7 +407,6 @@ describe("OP17-084 Tony Tony.Chopper On Play", () => {
       .seed("op17-084-on-play")
       .atTurn(5, { active: "p1" })
       .bareTable()
-      // Dorry's own +12 puts it at 17, which is what the condition reads.
       .withBoard("p1", [character("dorry", "OP17-085", { playedTurn: 1 })])
       .withHand("p1", [instance("chopper", "OP17-084")])
       .withBoard("p2", [character("blocker", "ST31-002")])
@@ -443,7 +421,6 @@ describe("OP17-084 Tony Tony.Chopper On Play", () => {
       attackerInstanceId: "dorry",
       targetInstanceId: "p2-leader",
     });
-    // The Blocker is on the board and active, and still cannot be offered.
     expect(
       game.legalActions("p2").filter((action) => action.type === "block"),
     ).toEqual([]);
@@ -553,8 +530,6 @@ describe("OP17-098 Gum-Gum Kong Gun Main", () => {
     game.play({ type: "resolve-effect", optionId: "jinbe" });
     game.play({ type: "resolve-effect", optionId: "brook" });
 
-    // The 7-cost Luffy is out of reach. Seven DON!! end up rested: the six the
-    // clause asks for, plus the one the Event itself costs.
     expect(game.state.players.p2.board.map((card) => card.instanceId)).toEqual([
       "big-luffy",
     ]);
@@ -566,18 +541,7 @@ describe("OP17-085 Dorry / OP17-092 Brogy: the restriction half of the clause", 
   covers("OP17-085", "[On Play]");
   covers("OP17-092", "[On Play]");
 
-  /**
-   * "[printed text omitted -- pnpm card:text OP17-092]" is the second
-   * sentence of the same printed [On Play], which is why the per-clause gate
-   * cannot see it on its own: `test/op17.test.ts` covers the first sentence
-   * from an empty board with one copy of each giant, where the recursion runs
-   * out of targets before the restriction has to hold.
-   *
-   * The position that broke was a full Character area with copies in hand
-   * *and* trash: the nested play routes through the area-replacement offer, the
-   * body trashed to make room is a legal target again, and the two giants
-   * played each other until the benchmark's action cap stopped the game.
-   */
+  // Requires full board plus copies in hand and trash so area-replacement trashing would create an infinite play loop if unguarded.
   const giantChain = () =>
     scenario()
       .decks(ELBAPH, "(Red) Monkey.D.Luffy - Starter Deck 31")
@@ -605,9 +569,6 @@ describe("OP17-085 Dorry / OP17-092 Brogy: the restriction half of the clause", 
     const game = giantChain();
     game.play({ type: "play-card", cardInstanceId: "dorry" });
 
-    // Every decision the chain hands back, taken in the order it is offered --
-    // the same fall-through a policy takes. The cap is half the assertion:
-    // before the fix each pass round the loop added two more plays.
     let decisions = 0;
     while (game.state.pendingEffect !== null) {
       decisions += 1;
@@ -615,13 +576,8 @@ describe("OP17-085 Dorry / OP17-092 Brogy: the restriction half of the clause", 
       game.play({ type: "resolve-effect" });
     }
 
-    // Exactly three: room for Dorry, Dorry's [On Play] naming Brogy, room for
-    // Brogy. Brogy's own [On Play] is not offered at all -- the restriction is
-    // already in force, so an "up to 1" it could not carry out is not a
-    // decision anyone has to step through.
     expect(decisions).toBe(3);
 
-    // One hop: Dorry, and the one Brogy its [On Play] plays.
     const board = game.state.players.p1.board.map((card) => card.cardNumber);
     expect(board.filter((cardNumber) => cardNumber === "OP17-085")).toEqual([
       "OP17-085",
@@ -639,9 +595,6 @@ describe("OP17-057 Fullalead", () => {
   covers("OP17-057", "[On Your Opponent's Attack]");
 
   it("rests itself and trashes a card to add +1000 to the battle", () => {
-    // The official list's answer to a deck whose Characters print no Counter:
-    // a Stage that turns a card in hand into +1000, once a turn, because
-    // resting is the cost and a Stage refreshes only on its controller's turn.
     const game = scenario()
       .decks("(Red) Monkey.D.Luffy - Starter Deck 31", XEBEC)
       .seed("op17-057-fullalead")

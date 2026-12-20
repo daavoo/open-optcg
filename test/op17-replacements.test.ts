@@ -8,24 +8,9 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP17's five "instead" replacements, driven through the three removal paths
- * that offer a registered one: the `knock-out` node, the `move` node (a bounce),
- * and battle destruction.
- *
- * The removals are real cards:
- *  - OP09-018 Get Out of Here!: K.O. up to 2 Characters totalling 4000 power --
- *    the one removal here that takes two Characters at the same time.
- *  - OP09-058 Special Muggy Ball: return a cost-6-or-less Character to hand.
- *  - OP17-009 Haruta: [On Play] K.O. a Character with 2000 base power or less.
- *  - OP17-105 Charlotte Chiffon: [On Play] return a Character with a [Trigger].
- *
- * p1 defends throughout; p2 is the turn player.
- */
 const table = (seed: string) =>
   scenario().seed(seed).atTurn(3, { active: "p2" }).bareTable();
 
-/** The ids of p1's options at the open decision. */
 function offers(game: Game): string[] {
   return game
     .legalActions()
@@ -33,7 +18,6 @@ function offers(game: Game): string[] {
     .map((action) => (action as { optionId: string }).optionId);
 }
 
-/** p2 casts OP09-018 and picks `targets` off p1's board. */
 function getOutOfHere(game: Game, targets: readonly string[]): void {
   game.play({ summary: "Activate Get Out of Here!" });
   for (const target of targets) {
@@ -44,13 +28,11 @@ function getOutOfHere(game: Game, targets: readonly string[]): void {
   }
 }
 
-/** p2 casts OP09-058 at `target`. */
 function muggyBall(game: Game, target: string): void {
   game.play({ summary: "Activate Special Muggy Ball" });
   game.play({ type: "resolve-effect", optionId: target });
 }
 
-/** p2 attacks `target` with `attacker`, and p1 takes the hit undefended. */
 function attackUndefended(game: Game, attacker: string, target: string) {
   game.play({
     type: "attack",
@@ -89,7 +71,6 @@ describe("OP17-015 Marco", () => {
     expect(offers(game)).toEqual(["ko:fossa", "replace:marco"]);
     game.play({ type: "resolve-effect", optionId: "replace:marco" });
     while (game.state.pendingEffect && game.state.activePlayer === "p1") {
-      // Marco's own [On K.O.] asks for a Whitebeard Pirates card it cannot pay.
       game.play({ type: "resolve-effect" });
     }
 
@@ -110,7 +91,6 @@ describe("OP17-015 Marco", () => {
       game.play({ type: "resolve-effect" });
     }
 
-    // K.O.'d, not returned: the trash, not the hand.
     expect(zoneIds(game, "p1", "hand")).toEqual([]);
     expect(zoneIds(game, "p1", "trash")).toEqual(["marco"]);
   });
@@ -166,7 +146,6 @@ describe("OP17-021 Crone Oli", () => {
     game.play({ type: "resolve-effect", optionId: "oli" });
     expect(offers(game)).toEqual(["ko:oli", "replace:oli"]);
     game.play({ type: "resolve-effect", optionId: "replace:oli" });
-    // The Character rested is a free choice, Oli herself included.
     expect(offers(game)).toEqual(expect.arrayContaining(["oli", "fugar"]));
     game.play({ type: "resolve-effect", optionId: "fugar" });
 
@@ -222,7 +201,7 @@ describe("OP17-021 Crone Oli", () => {
     const game = table("op17-021-unrelated")
       .withHand("p2", [instance("gooh", "OP09-018")])
       .withBoard("p1", [
-        character("fossa", "OP17-010"), // {Whitebeard Pirates}
+        character("fossa", "OP17-010"),
         character("oli", "OP17-021"),
       ])
       .build();
@@ -331,7 +310,7 @@ describe("OP17-043 Ganzui", () => {
     const game = table("op17-043-battle")
       .withHand("p1", copies(2, "OP17-010", "fuel"))
       .withBoard("p1", [character("ganzui", "OP17-043", { rested: true })])
-      .withBoard("p2", [character("attacker", "OP17-022")]) // 12000
+      .withBoard("p2", [character("attacker", "OP17-022")])
       .build();
 
     attackUndefended(game, "attacker", "ganzui");
@@ -451,16 +430,13 @@ describe("OP17-095 Roronoa Zoro", () => {
       game.play({ type: "resolve-effect", optionId: id });
     }
 
-    // One payment: the second Character is not asked about again.
     expect(game.state.pendingEffect).toBeNull();
     expect(boardIds(game, "p1")).toEqual(["zoro", "sanji"]);
     expect(zoneIds(game, "p1", "trash")).toHaveLength(3);
   });
 
   it("one bury protects both Characters Gravity Blade places at the bottom", () => {
-    // The same Q&A Q2 reading on the `move` path a bury takes. Gravity Blade
-    // picks up to 2 Characters from either board, so both targets are p1's and
-    // the one payment saves both; the deck order the owner chose is moot.
+    // Bandai Q&A Q2: one replacement payment covers all Characters moved by the same effect.
     const game = table("op17-095-gravity")
       .withHand("p2", [instance("gravity", "OP06-058")])
       .withTrash("p1", copies(6, "OP17-010", "dead"))
@@ -489,10 +465,7 @@ describe("OP17-095 Roronoa Zoro", () => {
   });
 
   it("declining the offer for one target is not a second chance at the other", () => {
-    // One removal is one event, so a protector's controller decides once. With
-    // Zoro covering both targets, declining his replacement for Sanji must not
-    // leave a fresh offer for Usopp: the player would pay 3 for a single save
-    // of a removal Q&A Q2 says is all-or-nothing.
+    // Bandai Q&A Q2: multi-target removal is all-or-nothing, so declining once skips remaining targets.
     const game = table("op17-095-decline")
       .withHand("p2", [instance("gravity", "OP06-058")])
       .withTrash("p1", copies(6, "OP17-010", "dead"))
@@ -513,7 +486,6 @@ describe("OP17-095 Roronoa Zoro", () => {
     expect(offers(game)).toEqual(["remove:sanji", "replace:zoro"]);
     game.play({ type: "resolve-effect", optionId: "remove:sanji" });
 
-    // Both Characters leave; the offer does not come back for Usopp.
     expect(offers(game)).toEqual([]);
     expect(boardIds(game, "p1")).toEqual(["zoro"]);
     expect(
@@ -525,10 +497,6 @@ describe("OP17-095 Roronoa Zoro", () => {
   });
 
   it("answers OP06-058's [Trigger] taking a Character to the bottom", () => {
-    // A Trigger is an effect, so the same "removed from the field by your
-    // opponent's effect" reading answers it. The Replacement is offered here
-    // rather than skipped because the Trigger's own program is a `move`; the
-    // hand-written branch it replaced took the card off the board itself.
     covers("OP06-058", "[Trigger]");
     const game = scenario()
       .seed("op17-095-gravity-trigger")

@@ -84,8 +84,6 @@ describe("generic mechanic programs", () => {
       },
     );
 
-    // The same card number is eligible from hand and not from the board: the
-    // type half of the disjunction belongs to the board alone.
     const options = getMechanicChoiceOptions(state, result.pending!);
     expect(options).toEqual(expect.arrayContaining(["dragon", "any"]));
     expect(options).not.toContain("outsider");
@@ -194,10 +192,7 @@ describe("generic mechanic programs", () => {
       seed: "mechanic-min-power",
     });
     const source = { instanceId: "sanji", cardNumber: "ST21-003" };
-    // Same Straw Hat Crew seat twice, different current power: Brook is 3000
-    // base but carries three DON!! to clear a 6000 floor, while Sanji stays at
-    // 3000 -- a bare Brook would inherit +3000 from its own given-DON layer
-    // once the carrier's DON!! count on the field, so the two share one static.
+    // Uses Sanji instead of a second Brook so the bare 3000-power target does not inherit the carrier's DON!! static buff.
     state.players.p1.board = [
       {
         instanceId: "carrier",
@@ -260,9 +255,6 @@ describe("generic mechanic programs", () => {
   });
 
   it("measures a Leader against a power bound at the power it has, not the power it prints", () => {
-    // A Leader reaches a selector as a bare pseudo-card. Its given DON!! and
-    // modifiers still move its power, and "Leader or Characters with 6000
-    // power or more" (EB05-001) reads that number.
     const game = scenario()
       .decks(
         "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -310,7 +302,6 @@ describe("generic mechanic programs", () => {
         : [];
     };
 
-    // A printed 5000 with two DON!! given on its own turn is a 7000.
     expect(leaderOptions({ minCurrentPower: 7_000 })).toContain("p1-leader");
     expect(leaderOptions({ maxCurrentPower: 5_000 })).not.toContain(
       "p1-leader",
@@ -340,7 +331,6 @@ describe("generic mechanic programs", () => {
       effect: { kind: "give-rested-don", player: "self", count: 1 },
     };
 
-    // The choice offers the Leader, the Character, and decline.
     let result = executeMechanicProgram(
       state,
       { sourcePlayerId: "p1", source },
@@ -352,7 +342,6 @@ describe("generic mechanic programs", () => {
       "skip",
     ]);
 
-    // Give to the Character: exactly one rested DON!! moves and attaches.
     result = resolveMechanicChoice(state, result.pending!, "target");
     expect(result.pending).toBeNull();
     expect(state.players.p1.restedDon).toEqual(["r2"]);
@@ -368,7 +357,6 @@ describe("generic mechanic programs", () => {
       count: 1,
     });
 
-    // Give the next one to the Leader.
     result = executeMechanicProgram(
       state,
       { sourcePlayerId: "p1", source },
@@ -413,7 +401,6 @@ describe("generic mechanic programs", () => {
     expect(state.players.p1.restedDon).toEqual(["r1"]);
     expect(state.players.p1.leaderAttachedDon).toEqual([]);
 
-    // No rested DON!!: the node offers no choice and changes nothing.
     state.players.p1.restedDon = [];
     result = executeMechanicProgram(
       state,
@@ -433,8 +420,6 @@ describe("generic mechanic programs", () => {
     });
     const source = { instanceId: "wyper", cardNumber: "OP15-114" };
     state.players.p1.restedDon = ["r1"];
-    // A {Sky Island} Leader, a {Sky Island} Character, and a non-Sky Island
-    // Character: the printed text names "[printed text omitted -- pnpm card:text OP15-114]", so only the first two may be offered.
     state.players.p1.leaderCardNumber = "OP15-058";
     state.players.p1.board = [
       {
@@ -468,14 +453,12 @@ describe("generic mechanic programs", () => {
       { sourcePlayerId: "p1", source },
       program,
     );
-    // The non-Sky Island Kumacy is excluded; the Sky Island Leader is offered.
     expect(getMechanicChoiceOptions(state, result.pending!)).toEqual([
       "p1-leader",
       "ohm",
       "skip",
     ]);
 
-    // Giving to the Leader works through the same path as an unfiltered node.
     result = resolveMechanicChoice(state, result.pending!, "p1-leader");
     expect(result.pending).toBeNull();
     expect(state.players.p1.leaderAttachedDon).toEqual(["r1"]);
@@ -491,8 +474,6 @@ describe("generic mechanic programs", () => {
     });
     const source = { instanceId: "nojiko", cardNumber: "EB05-057" };
     state.players.p1.restedDon = ["r1"];
-    // A <Wisdom> Leader, a <Slash>/<Wisdom> Character, a <Strike> one, and a
-    // <Strike> one handed <Special> for the turn (EB05-057's filter).
     state.players.p1.leaderCardNumber = "FIX-LEADER-VEGAPUNK";
     const body = (
       instanceId: string,
@@ -578,7 +559,6 @@ describe("generic mechanic programs", () => {
       "take-damage",
     ]);
 
-    // Taking the damage deals it, without asking a second time.
     result = resolveMechanicChoice(state, result.pending!, "take-damage");
     expect(result.pending).toBeNull();
     expect(state.players.p2.life).toHaveLength(lifeBefore - 1);
@@ -587,11 +567,6 @@ describe("generic mechanic programs", () => {
 });
 
 describe("field-don-versus with a margin", () => {
-  /**
-   * EB05-033 Nico Robin's gate: at least `by` fewer DON!! on the field than
-   * the opponent. Read on both sides of the boundary, and with `by` absent so
-   * the bare "fewer" every earlier caller prints still means one.
-   */
   const drawsAt = (own: number, other: number, by?: number): boolean => {
     const state = createGame({
       gameId: "mechanic-don-margin",

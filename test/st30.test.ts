@@ -9,24 +9,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * STARTER DECK -Yellow Charlotte Katakuri- [ST-30], as a whole-product import.
- *
- * `packages/cards/src/st30.ts` explains where the records come from; this file
- * holds the behaviour. The product is a wall of Characters printed at exactly
- * 6000: nine of its seventeen cards name that number, as a search target, as a
- * cost, as a condition or as the board a protection covers.
- *
- * Three identities were in the pool before the product was and are tested with
- * the lists that play them -- the Leader, ST30-012 and ST30-014 -- so what is
- * here is the other fourteen.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter -- the documented
- * shape for a card outside a manifest, and why nothing here asserts on a win
- * rate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -66,7 +48,6 @@ const boardCard = (game: Game, player: "p1" | "p2", instanceId: string) =>
 const handNumbers = (game: Game, player: "p1" | "p2") =>
   game.state.players[player].hand.map((card) => card.cardNumber);
 
-/** One of the product's 6000s, as a plain body with no text of its own. */
 const sixThousand = (id: string) => character(id, "ST30-005");
 
 describe("ST30-002 Inazuma", () => {
@@ -141,7 +122,6 @@ describe("ST30-004 Emporio.Ivankov", () => {
     game.play({ type: "resolve-effect", optionId: "show2" });
     settle(game);
 
-    // Two shown and kept, three drawn, two trashed: net +1 on a hand of two.
     expect(game.state.players.p1.hand).toHaveLength(3);
     expect(game.state.players.p1.trash).toHaveLength(2);
   });
@@ -439,8 +419,6 @@ describe("ST30-011 Buggy", () => {
     settle(game);
 
     expect(boardCard(game, "p2", "saved")).toBeDefined();
-    // The protector survives paying -- the only cost in the registry that
-    // leaves it on the board -- but it has spent its turn, so it cannot block.
     expect(boardCard(game, "p2", "buggy")?.rested).toBe(true);
   });
 
@@ -533,7 +511,6 @@ describe("ST30-016 Can You Still Fight, Luffy?!", () => {
     settle(game);
 
     expect(game.state.activeAttack?.counterPower).toBe(3_000);
-    // One Event spent and one card drawn: the hand is one smaller.
     expect(game.state.players.p1.hand).toHaveLength(handBefore);
   });
 

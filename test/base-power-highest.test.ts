@@ -10,27 +10,11 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Comprehensive Rules 4-9-2-1: "If there are several effects that set a base
- * power to a certain value, and those effects all affect the same card, if the
- * values differ, apply the effect with the highest value."
- *
- * Bandai's OP17 Q&A rules both directions on the Leader: OP17-008 Jozu's 8000
- * lifts a Leader whose base power another effect already set to 7000, and
- * OP17-043 Ganzui's 6000 leaves that 7000 in place. The 7000 here is EB04-004
- * Zeff's, which sets it on any Leader until the end of the opponent's next End
- * Phase -- the same duration Jozu and Ganzui print.
- *
- * Because the highest *live* setter applies rather than the latest, a lower
- * one that outlasts a higher one takes over when the higher one lapses. The
- * Character case pins that half: every Leader setter in the pool that could
- * sit under a shorter one ends at the same End Phase as it.
- */
+// CR 4-9-2-1 & Bandai OP17 Q&A: highest live base-power setter applies; Character case tests shorter-vs-longer duration overlap.
 
 const DECK = "(Red) Edward.Newgate - Official Feature Deck";
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
-/** p1 on OP17-001 Edward.Newgate (a 5000), in its own Main Phase. */
 const table = (seed: string) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -41,7 +25,6 @@ const table = (seed: string) =>
     .withDeckTop("p1", copies(3, "ST31-003", "p1-deck"))
     .withDeckTop("p2", copies(3, "ST31-003", "p2-deck"));
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -50,7 +33,6 @@ function settle(game: Game) {
   }
 }
 
-/** Run the defence out: no block, no Counter, the Life card to hand. */
 function declineDefence(game: Game) {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
@@ -70,7 +52,6 @@ function declineDefence(game: Game) {
   }
 }
 
-/** Swing EB04-004 Zeff at the opposing Leader: p1's Leader becomes 7000. */
 function zeffSetsSeven(game: Game) {
   game.play({
     type: "attack",
@@ -108,21 +89,16 @@ describe("rule 4-9-2-1: the highest base-power setter applies", () => {
       settle(game);
 
       expect(currentPower(game.state, "p1", "p1-leader")).toBe(7_000);
-      // The event says the 6000 was outranked rather than announcing a base
-      // the board is not at.
       expect(basePowerEvents(game).at(-1)).toMatchObject({
         sourceCardNumber: "OP17-043",
         basePower: 6_000,
         outrankedBy: 7_000,
       });
 
-      // Both last until the end of p2's turn, so the 7000 still wins there.
       game.pass();
       expect(game.state.activePlayer).toBe("p2");
       expect(currentPower(game.state, "p1", "p1-leader")).toBe(7_000);
 
-      // Past both windows, printed power again, with nothing left stored on
-      // the Leader.
       game.pass();
       expect(currentPower(game.state, "p1", "p1-leader")).toBe(5_000);
       expect(game.state.players.p1.leaderBasePowers).toBeUndefined();
@@ -185,16 +161,11 @@ describe("rule 4-9-2-1: the highest base-power setter applies", () => {
     covers("OP06-009", "[On Block]");
 
     it("keeps the higher of two setters, then the lower once it lapses", () => {
-      // p2's turn. OP16-106's Trigger sets Shuraiya to 7000 for this turn;
-      // Shuraiya's own [On Block] then copies the opposing Leader's 5000
-      // through p1's next turn. 7000 is the higher, so it applies now; on p1's
-      // turn only the 5000 is left, and it -- not the printed 4000 -- applies.
       const game = scenario()
         .decks(DECK, OPPONENT)
         .seed("base-power-character-setters")
         .atTurn(12, { active: "p2" })
         .bareTable()
-        // OP16-106's Trigger asks for a {Blackbeard Pirates} Leader.
         .withLeader("p1", "OP16-080")
         .withBoard("p1", [character("shuraiya", "OP06-009")])
         .withBoard("p2", [
@@ -203,7 +174,7 @@ describe("rule 4-9-2-1: the highest base-power setter applies", () => {
         ])
         .withGivenDon("p2", "first", 2)
         .withLife("p1", [
-          instance("life-wolf", "OP16-106"), // the top card
+          instance("life-wolf", "OP16-106"),
           instance("life-under", "ST31-003"),
         ])
         .build();

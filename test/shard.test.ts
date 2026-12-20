@@ -18,11 +18,6 @@ describe("shard splitting", () => {
   });
 
   describe("composeShard", () => {
-    // What makes a matrix run safe: each machine takes a shard of the field and
-    // then forks over its own cores, so the workers are shards of a shard. If
-    // composition were approximate, six machines running four workers would
-    // between them play some matchups twice and miss others, and the merged
-    // table would be quietly wrong rather than loudly short.
     it("is the shard of a shard", () => {
       const outer = { index: 1, count: 6 };
       const slice = shardGroups(FIELD, outer);

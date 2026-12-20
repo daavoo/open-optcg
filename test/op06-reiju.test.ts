@@ -2,26 +2,10 @@ import { describe, expect, it } from "vitest";
 import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The Blue/Purple Vinsmoke Reiju Community list, the 2025-09-27 Regional
- * build, played through its own fifty.
- *
- * Most of the list's clauses are driven in `test/op06.test.ts` and
- * `test/op07.test.ts`. What this file adds is the two {GERMA} searchers that no
- * other test claims -- OP10-063 Sanji and OP11-047 Reiju, each behind this
- * Leader and behind one their gate refuses -- and the line the deck is built
- * on: a small sibling's DON!! −1 into its namesake, which the Leader turns into
- * a card.
- */
 const LIST = "(Blue/Purple) Vinsmoke Reiju - Top 32 Regional 2025-09-27";
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
-/** OP12-081 Koala: a {Revolutionary Army} Leader, neither GERMA nor Vinsmoke. */
 const OTHER_LEADER = "OP12-081";
 
-/**
- * Five cards to look at, two of them {GERMA} (OP06-064 Niji and the OP06-079
- * Stage), and a sixth below them that the look never reaches.
- */
 const LOOK = [
   instance("look-1", "ST31-002"),
   instance("look-niji", "OP06-064"),
@@ -41,14 +25,12 @@ const table = (seed: string) =>
 
 type Game = ReturnType<ReturnType<typeof table>["build"]>;
 
-/** The `resolve-effect` option ids open right now. */
 const offered = (game: Game) =>
   game
     .legalActions()
     .filter((action) => action.type === "resolve-effect")
     .map((action) => (action as { optionId?: string }).optionId);
 
-/** Answer every open prompt with the first of `preferred` offered, else the first offer. */
 function answer(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -90,7 +72,6 @@ describe("OP06-042 Vinsmoke Reiju: a sibling's DON!! −1 is a card", () => {
     expect(p1.donDeck).toHaveLength(donBefore + 1);
     expect(ids(p1.board)).toEqual(["big-reiju"]);
     expect(ids(p1.trash)).toContain("small-reiju");
-    // 9 DON!! against the opponent's 10 meets the big Reiju's condition.
     expect(ids(p1.hand).sort()).toEqual(
       ["leader-draw", "reiju-draw-1", "reiju-draw-2"].sort(),
     );
@@ -107,7 +88,6 @@ describe("OP10-063 Vinsmoke Sanji", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP10-063" });
-    // Black Maria is an {Animal Kingdom Pirates} body: not on offer.
     expect(offered(game)).toEqual(["look-niji", "look-stage", "done"]);
     game.play({ type: "resolve-effect", optionId: "look-niji" });
     answer(game);

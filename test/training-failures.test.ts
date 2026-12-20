@@ -8,12 +8,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Positions the System-1 trainer's self-play reached and the engine could not
- * finish, reduced to the cards that cause them. Each test names the error the
- * training run logged in `failed-games.jsonl`.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -26,10 +20,7 @@ const pendingSource = (game: Game) =>
     : undefined;
 
 describe("effect damage from several queued [On K.O.]s", () => {
-  // Nami Feature vs mon: OP08-119 Kaido & Linlin's DON!! −10 K.O.d three
-  // EB03-055 Nico Robin at once. The first Robin's damage parked the Life card
-  // for its Trigger check, the second Robin's [On K.O.] opened before that
-  // check, and its damage threw PENDING_TRIGGER_ALREADY_OPEN.
+  // Regression for PENDING_TRIGGER_ALREADY_OPEN when OP08-119 K.O.s multiple EB03-055 Robins at once.
   it("answers each damage's [Trigger] before the next Robin resolves", () => {
     const game = scenario()
       .decks(P1, P2)
@@ -41,8 +32,6 @@ describe("effect damage from several queued [On K.O.]s", () => {
         character("robin-a", "EB03-055", { rested: true }),
         character("robin-b", "EB03-055", { rested: true }),
       ])
-      // Kaido & Linlin banks this card as p1's top Life, so it is the card the
-      // first Robin's damage reveals.
       .withDeckTop("p1", [instance("trigger-a", "EB03-020")])
       .withLife("p1", [instance("trigger-b", "EB03-020")])
       .withLife("p2", copies(3, "FIX-001", "p2-life"))
@@ -62,8 +51,6 @@ describe("effect damage from several queued [On K.O.]s", () => {
       expect.arrayContaining(["robin-a", "robin-b"]),
     );
 
-    // The first Robin: p2 deals the damage, and p1 is asked about its Trigger
-    // before anything else happens.
     expect(pendingSource(game)).toBe("EB03-055");
     game.play({ type: "resolve-effect", optionId: "apply" });
     expect(game.state.phase).toBe("trigger");
@@ -75,7 +62,6 @@ describe("effect damage from several queued [On K.O.]s", () => {
     }
     expect(ids(game.state.players.p1.trash)).toContain("trigger-a");
 
-    // Then the second Robin, and its own Trigger check.
     expect(pendingSource(game)).toBe("EB03-055");
     expect(game.player).toBe("p2");
     game.play({ type: "resolve-effect", optionId: "apply" });
@@ -91,11 +77,7 @@ describe("effect damage from several queued [On K.O.]s", () => {
 });
 
 describe("an [Activate: Main] whose only question is its own cost", () => {
-  // The trainer's games that hit the 1,500-action cap: a pilot activated
-  // OP11-070 Charlotte Pudding (or EB03-016 Kouzuki Hiyori), declined the
-  // "You may" cost at the apply/skip prompt that followed, which changed
-  // nothing, and was offered the same activation again, hundreds of times in
-  // one turn. Activating is the choice to pay, so no such prompt is raised.
+  // Regression for 1,500-action infinite loop when declining a 'You may' activation cost left the ability reusable.
   const activations = (game: Game) =>
     game
       .legalActions()
@@ -120,7 +102,6 @@ describe("an [Activate: Main] whose only question is its own cost", () => {
     expect(activations(game)).toEqual(["pudding-a", "pudding-b"]);
 
     game.play({ type: "activate-main", sourceInstanceId: "pudding-a" });
-    // No apply/skip for the cost: only "which DON!! goes back", if anything.
     expect(
       game
         .legalActions()
@@ -135,7 +116,6 @@ describe("an [Activate: Main] whose only question is its own cost", () => {
         (card) => card.instanceId === "pudding-a",
       )?.rested,
     ).toBe(true);
-    // The rested Pudding is spent; the other one is still there to use.
     expect(activations(game)).toEqual(["pudding-b"]);
   });
 

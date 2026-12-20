@@ -5,7 +5,6 @@ import {
 } from "../packages/web/src/diagnostics.js";
 import type { MatchTrace } from "../packages/web/src/controller.js";
 
-/** Only the fields these tests read; the exported shape is wider. */
 interface DiagnosticsLine {
   kind?: string;
   llm?: {
@@ -155,8 +154,6 @@ describe("diagnostics reads every transport's exchange", () => {
       response: { candidates: [{ content: { parts: [{ text: DECISION }] } }] },
     });
     expect(decision?.llm?.chosen).toEqual(["r5:pass"]);
-    // The prompt is not in the request, so the export says where it went
-    // rather than reporting the decision as having had no system prompt.
     expect(header?.llm?.systemPrompt).toContain("cachedContents/abc");
     expect(decision?.llm?.observation).toBeDefined();
   });

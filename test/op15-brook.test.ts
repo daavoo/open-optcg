@@ -8,15 +8,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The (Green/Black) Brook feature deck: the clauses its fifty brings into the
- * coverage gate.
- *
- * Built on the Brook deck against the Rebecca deck with `bareTable()` emptying
- * both, so each position holds only the cards its clause needs. OP15-089
- * Franky pads the trash: a vanilla {Straw Hat Crew} Character from the deck's
- * own fifty, so a trash count is the only thing it changes.
- */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(
@@ -53,7 +44,6 @@ describe("OP15-085 Tony Tony.Chopper's recursion", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "chopper" });
 
-    // Neither another [Tony Tony.Chopper] nor a non-Character is offered.
     expect(offeredOptions(game)).toEqual(["luffy", "done"]);
     game.play({ type: "resolve-effect", optionId: "luffy" });
 
@@ -65,9 +55,6 @@ describe("OP15-085 Tony Tony.Chopper's recursion", () => {
   });
 
   it("is offered on a Chopper that has already attacked", () => {
-    // The cost trashes Chopper and does not rest it, so a rested Chopper
-    // can pay it. This pins the bug where the activation required an active
-    // source and vanished once Chopper had swung.
     const game = table("brook-chopper-rested")
       .withBoard("p1", [character("chopper", "OP15-085", { rested: true })])
       .withTrash("p1", [instance("luffy", "OP15-092")])
@@ -81,7 +68,6 @@ describe("OP15-085 Tony Tony.Chopper's recursion", () => {
 
   it("still trashes itself but adds nothing under a Leader without the type", () => {
     const game = table("brook-chopper-off")
-      // OP15-001 Krieg is East Blue/Krieg Pirates, not {Straw Hat Crew}.
       .withLeader("p1", "OP15-001")
       .withBoard("p1", [character("chopper", "OP15-085")])
       .withTrash("p1", [instance("luffy", "OP15-092")])
@@ -107,8 +93,7 @@ describe("OP15-095 Gum-Gum Storm", () => {
       .withTrash("p1", copies(trash, "OP15-089", "franky"))
       .build();
 
-  // 8-4-2 trashes an Event before its effect resolves, so Gum-Gum Storm is
-  // one of its own 15: fourteen in the trash is enough, and thirteen is not.
+  // CR 8-4-2 trashes an Event before resolution, so 14 in trash + itself reaches 15.
   it("[Main] gives a {Straw Hat Crew} Character +3000 once it makes 15 in the trash", () => {
     const game = mainPosition("brook-storm-main", 14);
     const activeBefore = game.state.players.p1.activeDon.length;
@@ -120,13 +105,10 @@ describe("OP15-095 Gum-Gum Storm", () => {
     expect(game.state.players.p1.board[0]?.powerModifiers).toContainEqual(
       expect.objectContaining({ amount: 3000 }),
     );
-    // One DON!! for the cost and one rested for the clause.
     expect(game.state.players.p1.activeDon).toHaveLength(activeBefore - 2);
   });
 
   it("[Main] is not offered when it would make only 14", () => {
-    // The whole program is gated on the count, so the engine withholds an
-    // Event that would be trashed for nothing rather than offer it.
     const game = mainPosition("brook-storm-main-short", 13);
 
     expect(
@@ -166,7 +148,6 @@ describe("OP15-095 Gum-Gum Storm", () => {
   });
 
   it("[Counter] is not offered when it would make only 14", () => {
-    // A Counter Event that would add no power is withheld, as the [Main] is.
     const game = counterPosition("brook-storm-counter-short", 13);
     attackLeader(game);
 

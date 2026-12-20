@@ -10,18 +10,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { instance, scenario } from "./support/index.js";
 
-/**
- * The TCG Match Making EB05 Nico Robin list, the Community list behind the
- * EB05-010 Leader.
- *
- * Every card it plays is driven in the EB-05 and per-set card tests already;
- * what this file holds is that the list is the one the shelf and the policy
- * expect: a Standard-legal fifty under EB05-010, on the Tournaments shelf,
- * and kept by `eb05-robin-policy.ts` on a digger or an early body -- not on
- * the 0-cost Counter Event the generic keep would accept, nor on the cheap
- * Nico Olvia and Nojiko.
- */
-
 const LIST = "(Green/Yellow) Nico Robin - TCG Match Making EB05 2026-11-12 #4";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
@@ -101,8 +89,6 @@ describe("the opening hand", () => {
   });
 
   it("ships a Wisdom List hand whose only cheap cards are Olvia and Nojiko", async () => {
-    // The training list under the same Leader; the policy keys on the Leader,
-    // so the same rule decides its hands.
     expect(
       await decision([
         "EB05-056",

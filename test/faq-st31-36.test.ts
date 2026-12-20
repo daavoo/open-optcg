@@ -15,29 +15,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for the starter decks ST-31 through ST-36, one case per
- * ruling, named by the Q&A id (`<card>#<n>`, in the order each PDF prints them
- * for that card).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to.
- *
- * Source PDFs:
- * - https://en.onepiece-cardgame.com/pdf/qa_st-31.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-32.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-33.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-34.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-35.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-36.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert, or
- * whose position no card in the pool can create. Empty while every ST-31 to
- * ST-36 ruling has one.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
@@ -47,7 +24,6 @@ const ST34 = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const ST35 = "(Red/Black) Sabo - Starter Deck 35";
 const ST36 = "(Yellow) Eustass Kid - Starter Deck 36";
 
-/** An empty table on one player's turn, late enough for every DON!! to be out. */
 const table = (
   seed: string,
   active: "p1" | "p2" = "p1",
@@ -66,7 +42,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first option. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -104,7 +79,6 @@ const canAttack = (game: Game, attacker: string, target?: string) =>
         (target === undefined || action.targetInstanceId === target),
     );
 
-/** Declines the Block and Counter steps until the battle resolves. */
 function declineDefence(game: Game): void {
   let guard = 0;
   while (
@@ -140,8 +114,6 @@ const activations = (game: Game, instanceId: string) =>
 const lifeFaces = (game: Game, player: "p1" | "p2") =>
   game.state.players[player].life.map((card) => card.faceUp ?? false);
 
-// --- ST-31 ---------------------------------------------------------------------
-
 describe("FAQ ST31-002 Jinbe", () => {
   it("ST31-002#1: the [On Play] can put Thousand Sunny on the field", () => {
     const game = table("faq-st31-002-1")
@@ -162,7 +134,6 @@ describe("FAQ ST31-002 Jinbe", () => {
 });
 
 describe("FAQ ST31-003 Brook", () => {
-  /** p2's turn; p1 holds Brook and a 2000 ally carrying one DON!!. */
   const brook = (seed: string, onLeader: number) =>
     table(seed, "p2", [ST31, ST34])
       .withBoard("p1", [
@@ -176,11 +147,9 @@ describe("FAQ ST31-003 Brook", () => {
 
   it("ST31-003#1: DON!! given to the Leader and to other Characters count toward the three", () => {
     const game = brook("faq-st31-003-1", 2).build();
-    // Brook carries none himself: two on the Leader and one on the ally.
     expect(boardCard(game, "p1", "brook")?.attachedDon ?? []).toHaveLength(0);
     expect(currentPower(game.state, "p1", "brook")).toBe(6_000);
     attack(game, "baron", "p1-leader");
-    // Decline Baron's K.O. so the count stays at three.
     settle(game, "skip");
     expect(blockers(game, "p1")).toContain("brook");
   });
@@ -194,8 +163,6 @@ describe("FAQ ST31-003 Brook", () => {
   });
 
   it("ST31-003#2: a [When Attacking] that drops the count to two takes the block away for that attack", () => {
-    // ST34-005 Baron Tamago & Pekoms K.O.s the 2000 ally as it attacks, and
-    // the ally's DON!! goes back to p1's cost area.
     const game = brook("faq-st31-003-2", 2).build();
     attack(game, "baron", "p1-leader");
     expect(effectOptions(game)).toContain("ally");
@@ -210,7 +177,6 @@ describe("FAQ ST31-003 Brook", () => {
 });
 
 describe("FAQ ST31-004 Monkey.D.Luffy", () => {
-  /** Luffy played this turn, carrying no DON!! himself. */
   const luffy = (seed: string, onLeader: number) =>
     table(seed)
       .withBoard("p1", [
@@ -234,12 +200,8 @@ describe("FAQ ST31-004 Monkey.D.Luffy", () => {
   });
 });
 
-// --- ST-32 ---------------------------------------------------------------------
-
 describe("FAQ ST32-003 Dracule Mihawk", () => {
   it("ST32-003#1: a cost-6 <Slash> Character cannot be played, a cost-5 one can", () => {
-    // OP12-020 Roronoa Zoro is a <Slash> Leader; ST32-002 Kouzuki Oden is a
-    // cost-5 <Slash> Character and a second Mihawk a cost-6 one.
     const game = table("faq-st32-003-1", "p1", [ST32, ST31])
       .withLeader("p1", "OP12-020")
       .withHand("p1", [
@@ -284,8 +246,6 @@ describe("FAQ ST32-005 Roronoa Zoro", () => {
   });
 });
 
-// --- ST-33 ---------------------------------------------------------------------
-
 describe("FAQ ST33-001 Koby", () => {
   it("ST33-001#1: with no other card in hand there is no draw", () => {
     const game = table("faq-st33-001-1", "p1", [ST33, ST31])
@@ -302,7 +262,6 @@ describe("FAQ ST33-001 Koby", () => {
 });
 
 describe("FAQ ST33-002 Sakazuki", () => {
-  /** p1's Sakazuki attacks; p2 holds `opponentHand` cards. */
   const sakazuki = (seed: string, ownHand: number, opponentHand: number) =>
     table(seed, "p1", [ST31, ST31])
       .withBoard("p1", [character("sakazuki", "ST33-002")])
@@ -361,8 +320,6 @@ describe("FAQ ST33-003 Smoker", () => {
 
 describe("FAQ ST33-004 Borsalino", () => {
   it("ST33-004#1: a hand card trashed by the opponent's effect prices Borsalino 3 lower that turn", () => {
-    // p1's ST33-002 Sakazuki makes p2, holding six, trash one of them; p2
-    // picks the card and keeps Borsalino.
     const game = table("faq-st33-004-1", "p1", [ST31, ST33])
       .withBoard("p1", [character("sakazuki", "ST33-002")])
       .withHand("p1", [instance("cost", "FIX-001")])
@@ -376,7 +333,6 @@ describe("FAQ ST33-004 Borsalino", () => {
 
     attack(game, "sakazuki", "p2-leader");
     game.play({ type: "resolve-effect", optionId: "cost" });
-    // p2, not p1, makes the choice.
     expect(effectOptions(game, "p1")).toEqual([]);
     expect(effectOptions(game, "p2")).toContain("theirs-1");
     game.play({ type: "resolve-effect", optionId: "theirs-1" });
@@ -392,7 +348,6 @@ describe("FAQ ST33-004 Borsalino", () => {
   });
 
   it("ST33-004#1 (control): a hand card trashed by its controller's own effect does price it at 3", () => {
-    // ST33-001 Koby's cost trashes a hand card by p1's own effect.
     const game = table("faq-st33-004-1-control", "p1", [ST31, ST31])
       .withHand("p1", [
         instance("koby", "ST33-001"),
@@ -409,13 +364,8 @@ describe("FAQ ST33-004 Borsalino", () => {
   });
 });
 
-// --- ST-34 ---------------------------------------------------------------------
-
 describe("FAQ ST34-001 Charlotte Katakuri", () => {
   it("ST34-001#1: after one Katakuri gives DON!! back, a second return the same turn brings none from the other", () => {
-    // OP11-062 Charlotte Katakuri is a {Big Mom Pirates} Leader whose
-    // [When Attacking] DON!! −1 is the first return; ST34-005 Baron Tamago &
-    // Pekoms' [When Attacking] DON!! −1 is the second.
     const game = table("faq-st34-001-1", "p1", [ST34, ST31])
       .withLeader("p1", "OP11-062")
       .withBoard("p1", [
@@ -431,7 +381,6 @@ describe("FAQ ST34-001 Charlotte Katakuri", () => {
 
     attack(game, "p1-leader", "p2-leader");
     settle(game, "apply", "return-don:active");
-    // One back to the DON!! deck, one back out of it, rested.
     expect(fieldDonCount(game.state, "p1")).toBe(10);
     expect(game.state.players.p1.donDeck).toHaveLength(0);
     declineDefence(game);
@@ -449,8 +398,6 @@ describe("FAQ ST34-001 Charlotte Katakuri", () => {
 
   covers("ST34-005", "[When Attacking]");
   it("ST34-005: the DON!! −1 can be paid with no Character to K.O., and Katakuri answers the return", () => {
-    // Not a ruling: "K.O. up to 1" is no condition on paying the cost, and
-    // the DON!! that goes back is what ST34-001's clause waits for.
     const game = table("faq-st34-005-no-target", "p1", [ST34, ST31])
       .withLeader("p1", "OP11-062")
       .withBoard("p1", [
@@ -466,15 +413,12 @@ describe("FAQ ST34-001 Charlotte Katakuri", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     settle(game, "return-don:active");
 
-    // One back to the DON!! deck, and the only one there back out, rested.
     expect(fieldDonCount(game.state, "p1")).toBe(10);
     expect(game.state.players.p1.donDeck).toHaveLength(0);
     expect(game.state.phase).toBe("block");
   });
 
   it("ST34-001 (Leader type): behind a Leader without {Big Mom Pirates} a return brings nothing back", () => {
-    // Not a ruling: the printed Leader check, which ST34-001#1's position
-    // passes. ST31-001 is a {Straw Hat Crew} Leader.
     const game = table("faq-st34-001-leader", "p1", [ST34, ST31])
       .withLeader("p1", "ST31-001")
       .withBoard("p1", [
@@ -530,7 +474,6 @@ describe("FAQ ST34-002 Charlotte Cracker", () => {
 });
 
 describe("FAQ ST34-004 Charlotte Linlin", () => {
-  /** p2 on ST34 in its own Main Phase, ten DON!! active. */
   const linlin = (seed: string) =>
     table(seed, "p2", [ST31, ST34])
       .withHand("p2", [
@@ -540,8 +483,6 @@ describe("FAQ ST34-004 Charlotte Linlin", () => {
       .withDeckTop("p2", copies(3, "ST34-003", "p2-deck"));
 
   it("ST34-004#1: a later setter to a higher value wins over the 0", () => {
-    // OP16-106 Sanjuan.Wolf's [Trigger], under a {Blackbeard Pirates} Leader
-    // (OP16-080), sets base power 7000 after Linlin has set 0.
     const game = linlin("faq-st34-004-1")
       .withLeader("p1", "OP16-080")
       .withBoard("p1", [character("target", "ST31-003")])
@@ -573,9 +514,6 @@ describe("FAQ ST34-004 Charlotte Linlin", () => {
   });
 
   it("ST34-004 (DON!! −4 beside OP17-062 Kaido): the DON!! Kaido sets active is not offered as one that went back", () => {
-    // Not a ruling: all ten DON!! are rested by Linlin's cost, so the four
-    // that go back are rested ones. Kaido then adds one active and sets one
-    // active, and neither was an active DON!! when the −4 was paid.
     const game = linlin("faq-st34-004-kaido")
       .withBoard("p2", [character("kaido", "OP17-062")])
       .withLife("p2", copies(2, "FIX-001", "p2-life"))
@@ -608,8 +546,6 @@ describe("FAQ ST34-004 Charlotte Linlin", () => {
     expect(currentPower(game.state, "p1", "target")).toBe(3_000);
   });
 });
-
-// --- ST-35 ---------------------------------------------------------------------
 
 describe("FAQ ST35-003 Karasu", () => {
   const karasu = (seed: string, opponentHand: number) =>
@@ -650,10 +586,7 @@ describe("FAQ ST35-003 Karasu", () => {
   });
 });
 
-// --- ST-36 ---------------------------------------------------------------------
-
 describe("FAQ ST36-001 Cavendish", () => {
-  /** p2's 4000 attacker K.O.s p1's rested Cavendish in battle. */
   const cavendish = (seed: string, hand: number) => {
     const game = table(seed, "p2", [ST36, ST31])
       .withBoard("p1", [character("cavendish", "ST36-001", { rested: true })])
@@ -689,8 +622,6 @@ describe("FAQ ST36-001 Cavendish", () => {
 
 describe("FAQ ST36-002 Killer", () => {
   it("ST36-002#1: played by its [Trigger] on the opponent's turn, the [On Play] adds no Life", () => {
-    // OP10-099 Eustass"Captain"Kid is a {Kid Pirates} Leader; p2 at 3 Life
-    // opens the [Trigger].
     const game = table("faq-st36-002-1", "p2", [ST36, ST31])
       .withLeader("p1", "OP10-099")
       .withLife("p1", [
@@ -730,7 +661,6 @@ describe("FAQ ST36-002 Killer", () => {
 });
 
 describe("FAQ ST36-003 Scratchmen Apoo", () => {
-  /** p2 takes p1's top Life card, Apoo, with p1 on `leader`. */
   const apoo = (seed: string, leader: string) => {
     const game = table(seed, "p2", [ST36, ST31])
       .withLeader("p1", leader)
@@ -747,7 +677,6 @@ describe("FAQ ST36-003 Scratchmen Apoo", () => {
   };
 
   it("ST36-003#1: under a non-{Supernovas} Leader the [Trigger] still draws, and the Leader's base power stays", () => {
-    // ST21-001 Monkey.D.Luffy is not a {Supernovas} Leader.
     const game = apoo("faq-st36-003-1", "ST21-001");
     expect(game.state.pendingTrigger?.card.instanceId).toBe("apoo");
     expect(triggerOptions(game)).toContain("activate");
@@ -791,7 +720,6 @@ describe("FAQ ST36-004 Bartolomeo", () => {
 
 describe('FAQ ST36-005 Eustass"Captain"Kid', () => {
   it("ST36-005#1: with both edge Life cards face-down the redirect is not offered", () => {
-    // The middle card is face-up, but only the top or bottom can pay.
     const game = table("faq-st36-005-1", "p2", [ST36, ST31])
       .withLeader("p1", "OP10-099")
       .withBoard("p1", [
@@ -845,8 +773,6 @@ describe('FAQ ST36-005 Eustass"Captain"Kid', () => {
 
   it("ST36-005#2: with both edge Life cards face-up the [Activate: Main] is not offered", () => {
     const game = kidMain("faq-st36-005-2", true);
-    // No face-down edge card to turn, so the activation is not offered: it
-    // would spend the turn's use on nothing.
     expect(activations(game, "kid")).toHaveLength(0);
 
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(0);

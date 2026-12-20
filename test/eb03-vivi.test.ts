@@ -10,17 +10,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The (Red/Blue) Nefeltari Vivi feature deck: the clauses its fifty brings
- * into the coverage gate, and the Leader line the deck is built around.
- *
- * `test/eb03.test.ts` already drives the EB-03 half of the list; what is here
- * is the four clauses from other sets no shipped deck had claimed, and the
- * Leader's [Rush] and −2000 against the deck's own [On Play] bodies.
- *
- * Built on the Vivi deck against the Rebecca deck with `bareTable()` emptying
- * both, so each position holds only the cards its clause needs.
- */
 const VIVI = "(Red/Blue) Nefeltari Vivi - Official Feature Deck";
 const REBECCA = "(Blue) Rebecca - Official Feature Deck";
 
@@ -43,7 +32,6 @@ const effectOptions = (game: Game) =>
         : [],
     );
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 const settle = (game: Game) => {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 };
@@ -55,15 +43,10 @@ describe("OP13-012 Nefeltari Vivi", () => {
     table(seed)
       .withHand("p1", [instance("digger", "OP13-012")])
       .withDeckTop("p1", [
-        // {Alabasta}, cost 5: offered.
         instance("nami", "EB03-006"),
-        // {Goa Kingdom}: neither type.
         instance("brothers", "OP13-007"),
-        // {Alabasta} but cost 1, under the printed "cost of 2 or more".
         instance("small-vivi", "OP13-012"),
-        // {Straw Hat Crew}, cost 4: offered.
         instance("chopper", "OP10-011"),
-        // The fifth card, outside the four looked at.
         instance("fifth", "EB03-024"),
       ])
       .build();
@@ -114,10 +97,8 @@ describe("OP13-054 Yamato", () => {
     const handBefore = game.state.players.p1.hand.length;
 
     game.play({ type: "play-card", cardNumber: "OP13-054" });
-    // Playing Yamato rested five DON!!, so there is one to give.
     settle(game);
 
-    // One card left hand to be played, two came in.
     expect(game.state.players.p1.hand).toHaveLength(handBefore - 1 + 2);
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
   });
@@ -170,8 +151,6 @@ describe("OP10-011 Tony Tony.Chopper", () => {
     );
     while (game.state.phase === "counter") game.pass();
 
-    // A 5000 attacker into a 6000 blocker: Chopper stays, rested, and the
-    // Leader took nothing.
     expect(ids(game.state.players.p1.board)).toEqual(["chopper"]);
     expect(game.state.players.p1.board[0]?.rested).toBe(true);
     expect(game.state.players.p1.life).toHaveLength(lifeBefore);
@@ -212,7 +191,6 @@ describe("EB03-001 Nefeltari Vivi's line with the deck's [On Play] bodies", () =
   it("shrinks an 8000 body into reach of Benn.Beckman's 6000-or-less trash", () => {
     const game = table("eb03-001-beckman")
       .withHand("p1", [instance("beckman", "OP09-009")])
-      // EB03-026 Boa Hancock, an 8000 body with no protection of its own.
       .withBoard("p2", [character("big", "EB03-026")])
       .build();
 

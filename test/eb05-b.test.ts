@@ -14,25 +14,9 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * EXTRA BOOSTER -ONE PIECE HEROINES EDITION vol.2- [EB-05], Blue and Purple:
- * EB05-021 to EB05-040.
- *
- * `packages/cards/src/eb05.ts` explains where the records come from. EB05-026
- * and EB05-032 print no text; every other card in the range has a case per
- * printed clause here, and Bandai's rulings for them are in
- * `test/faq-eb05-b.test.ts`.
- *
- * No shipped list plays these, so every position seats two starter decks on
- * an empty table and places the cards under test with `with*` setters. The
- * Leader is set wherever a clause gates on one, and every gate has a case
- * behind a Leader that fails it.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** A Leader with no type, name or text any card here reads. */
 const PLAIN_LEADER = "FIX-LEADER-B";
 const IMPEL_DOWN_LEADER = "EB01-021";
 const VINSMOKE_LEADER = "OP06-042";
@@ -41,7 +25,6 @@ const NAVY_LEADER = "OP05-041";
 const DONQUIXOTE_LEADER = "OP14-060";
 const NAMI_LEADER = "P-117";
 
-/** An empty table on p1's turn 11, all ten DON!! active on both sides. */
 const table = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -51,7 +34,6 @@ const table = (seed: string) =>
     .withLeader("p1", PLAIN_LEADER)
     .withDeckTop("p1", copies(10, "ST31-002", "deck"));
 
-/** The same table on p2's turn 12, for the clauses that defend. */
 const defending = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -68,7 +50,6 @@ function effectOptions(game: Game): string[] {
     .map((action) => action.optionId);
 }
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -77,7 +58,6 @@ function settle(game: Game): void {
   }
 }
 
-/** Take the apply branch of an `optional` prompt, if one is open. */
 function applyOptional(game: Game): void {
   if (effectOptions(game).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
@@ -130,10 +110,6 @@ const playOffered = (game: Game, instanceId: string): boolean =>
         action.type === "play-card" && action.cardInstanceId === instanceId,
     );
 
-/**
- * Answer a `DON!! −N` prompt for which pile pays, rested first, so the
- * active DON!! a test counts afterwards are untouched.
- */
 function returnDon(game: Game): void {
   let guard = 0;
   while (effectOptions(game).some((id) => id.startsWith("return-don:"))) {
@@ -148,7 +124,6 @@ function returnDon(game: Game): void {
   }
 }
 
-/** A battle on p1's Leader in its Counter step, p2 attacking with a 6000. */
 const counterStep = (seed: string) =>
   defending(seed)
     .withBoard("p2", [character("attacker", "ST31-002")])
@@ -164,7 +139,6 @@ const counterStep = (seed: string) =>
       "counter",
     );
 
-/** p1 attacks p2's Leader with `attacker`; p2's top Life card is `life`. */
 const flipLifeTrigger = (game: Game) => {
   game.play({
     type: "attack",
@@ -176,8 +150,6 @@ const flipLifeTrigger = (game: Game) => {
   }
   game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
 };
-
-// --- EB05-021 Alvida ----------------------------------------------------------
 
 describe("EB05-021 Alvida", () => {
   covers("EB05-021", "[On Play]");
@@ -192,7 +164,6 @@ describe("EB05-021 Alvida", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "EB05-021" });
-    // Two drawn before the pick: the deck's top cards are now in hand.
     expect(ids(game.state.players.p1.hand)).toEqual(
       expect.arrayContaining(["deck-1", "deck-2"]),
     );
@@ -200,8 +171,6 @@ describe("EB05-021 Alvida", () => {
     settle(game);
 
     expect(ids(game.state.players.p1.board)).toEqual(["alvida", "croc"]);
-    // Nine DON!! for Alvida, one left: enough for a 1-cost body, but the
-    // lock is up for the rest of the turn.
     expect(playOffered(game, "later")).toBe(false);
   });
 
@@ -268,7 +237,6 @@ describe("EB05-021 Alvida", () => {
     game.pass();
     game.pass();
 
-    // "During this turn": back on p1's next turn the same card plays.
     expect(game.state.activePlayer).toBe("p1");
     expect(playOffered(game, "later")).toBe(true);
   });
@@ -314,8 +282,6 @@ describe("EB05-021 Alvida's attack", () => {
   });
 });
 
-// --- EB05-022 Octopako --------------------------------------------------------
-
 describe("EB05-022 Octopako", () => {
   covers("EB05-022", "[On K.O.]");
 
@@ -341,8 +307,6 @@ describe("EB05-022 Octopako", () => {
   });
 });
 
-// --- EB05-023 Osome -----------------------------------------------------------
-
 describe("EB05-023 Osome", () => {
   covers("EB05-023", "[On Play]");
 
@@ -357,7 +321,6 @@ describe("EB05-023 Osome", () => {
 
     game.play({ type: "play-card", cardNumber: "EB05-023" });
     applyOptional(game);
-    // Only Events are on offer for the cost.
     expect(effectOptions(game)).not.toContain("body");
     pick(game, "event-1");
     pick(game, "event-2");
@@ -404,8 +367,6 @@ describe("EB05-023 Osome", () => {
     expect(ids(game.state.players.p1.hand)).toEqual(["event-1", "event-2"]);
   });
 });
-
-// --- EB05-024 Little Sadi -----------------------------------------------------
 
 describe("EB05-024 Little Sadi", () => {
   covers("EB05-024", "static");
@@ -482,8 +443,6 @@ describe("EB05-024 Little Sadi", () => {
   });
 });
 
-// --- EB05-025 Domino ----------------------------------------------------------
-
 describe("EB05-025 Domino", () => {
   covers("EB05-025", "[On Play]");
 
@@ -548,8 +507,6 @@ describe("EB05-025 Domino's Trigger", () => {
   });
 });
 
-// --- EB05-027 Hibari ----------------------------------------------------------
-
 describe("EB05-027 Hibari", () => {
   covers("EB05-027", "[On Play]");
 
@@ -568,7 +525,6 @@ describe("EB05-027 Hibari", () => {
     expect(ids(game.state.players.p1.hand)).toEqual(["deck-3"]);
     expect(ids(game.state.players.p1.trash)).toEqual(["deck-1", "deck-2"]);
     expect(game.state.players.p2.board).toHaveLength(0);
-    // Under its owner's deck, not this player's.
     expect(game.state.players.p2.deck.at(-1)?.instanceId).toBe("baby5");
   });
 
@@ -609,8 +565,6 @@ describe("EB05-027 Hibari", () => {
   });
 });
 
-// --- EB05-028 Boa Hancock -----------------------------------------------------
-
 describe("EB05-028 Boa Hancock", () => {
   covers("EB05-028", "[On Play]");
 
@@ -640,8 +594,6 @@ describe("EB05-028 Boa Hancock", () => {
     expect(game.state.players.p2.trash).toHaveLength(0);
   });
 });
-
-// --- EB05-029 Kimono Sleeve Cage ----------------------------------------------
 
 describe("EB05-029 Kimono Sleeve Cage", () => {
   covers("EB05-029", "[Main]");
@@ -733,8 +685,6 @@ describe("EB05-029 Kimono Sleeve Cage's Trigger", () => {
     );
   });
 });
-
-// --- EB05-030 Take Care, Everybody. -------------------------------------------
 
 describe("EB05-030 Take Care, Everybody.", () => {
   covers("EB05-030", "[Main]");
@@ -828,8 +778,6 @@ describe("EB05-030 Take Care, Everybody.'s Counter", () => {
   });
 });
 
-// --- EB05-031 Vinsmoke Reiju --------------------------------------------------
-
 describe("EB05-031 Vinsmoke Reiju", () => {
   covers("EB05-031", "[On Play]");
 
@@ -847,8 +795,7 @@ describe("EB05-031 Vinsmoke Reiju", () => {
 
     expect(fieldDon(game.state, "p1")).toBe(9);
     expect(game.state.players.p1.trash).toHaveLength(10);
-    // Twelve in the deck: ten milled, and OP06-042's own Leader draws one
-    // for the returned DON!!.
+    // OP06-042 Leader draws 1 when Reiju returns a DON!!, leaving 1 of 12 in deck after milling 10.
     expect(game.state.players.p1.deck).toHaveLength(1);
   });
 
@@ -923,13 +870,10 @@ describe("EB05-031 Vinsmoke Reiju's activation", () => {
       .withGivenDon("p2", "sengoku", 2)
       .build();
 
-    // 9000 now, but the clause reads base power.
     expect(currentPower(game.state, "p2", "sengoku")).toBe(9000);
     expect(activateOffered(game, "reiju")).toBe(false);
   });
 });
-
-// --- EB05-033 Nico Robin ------------------------------------------------------
 
 describe("EB05-033 Nico Robin", () => {
   covers("EB05-033", "[On Play]");
@@ -941,7 +885,6 @@ describe("EB05-033 Nico Robin", () => {
       .withHand("p1", [instance("robin", "EB05-033")])
       .build();
 
-    // Four on the field against the opponent's ten: exactly six fewer.
     expect(fieldDon(game.state, "p1")).toBe(4);
     game.play({ type: "play-card", cardNumber: "EB05-033" });
     pick(game, "deck-1");
@@ -950,7 +893,6 @@ describe("EB05-033 Nico Robin", () => {
 
     expect(ids(game.state.players.p1.hand)).toEqual(["deck-3"]);
     expect(fieldDon(game.state, "p1")).toBe(8);
-    // Robin's own cost rested one; the four added are rested too.
     expect(game.state.players.p1.restedDon).toHaveLength(5);
   });
 
@@ -981,8 +923,6 @@ describe("EB05-033 Nico Robin", () => {
     expect(fieldDon(game.state, "p1")).toBe(4);
   });
 });
-
-// --- EB05-034 Sugar -----------------------------------------------------------
 
 describe("EB05-034 Sugar", () => {
   covers("EB05-034", "[On Play]");
@@ -1019,8 +959,6 @@ describe("EB05-034 Sugar", () => {
   });
 });
 
-// --- EB05-035 Speed -----------------------------------------------------------
-
 describe("EB05-035 Speed", () => {
   covers("EB05-035", "[On Play]");
 
@@ -1048,7 +986,6 @@ describe("EB05-035 Speed", () => {
       "fourtricks",
     ]);
     expect(fieldDon(game.state, "p1")).toBe(9);
-    // The other three go to the bottom.
     expect(ids(game.state.players.p1.deck.slice(-3)).sort()).toEqual([
       "mizerka",
       "top-1",
@@ -1094,8 +1031,6 @@ describe("EB05-035 Speed", () => {
   });
 });
 
-// --- EB05-036 Tsuru -----------------------------------------------------------
-
 describe("EB05-036 Tsuru", () => {
   covers("EB05-036", "[On Play]");
 
@@ -1111,7 +1046,6 @@ describe("EB05-036 Tsuru", () => {
 
     expect(ids(game.state.players.p1.hand)).toEqual(["deck-1"]);
     expect(fieldDon(game.state, "p1")).toBe(9);
-    // Four paid for Tsuru, one added rested.
     expect(game.state.players.p1.restedDon).toHaveLength(5);
   });
 
@@ -1128,8 +1062,6 @@ describe("EB05-036 Tsuru", () => {
     expect(fieldDon(game.state, "p1")).toBe(8);
   });
 });
-
-// --- EB05-037 Black Maria -----------------------------------------------------
 
 describe("EB05-037 Black Maria", () => {
   covers("EB05-037", "[On Play]");
@@ -1168,8 +1100,6 @@ describe("EB05-037 Black Maria", () => {
   });
 });
 
-// --- EB05-038 Russian ---------------------------------------------------------
-
 describe("EB05-038 Russian", () => {
   covers("EB05-038", "[On Play]");
 
@@ -1203,8 +1133,6 @@ describe("EB05-038 Russian", () => {
     expect(currentPower(game.state, "p1", "other")).toBe(before);
   });
 });
-
-// --- EB05-039 Pink Hornet -----------------------------------------------------
 
 describe("EB05-039 Pink Hornet", () => {
   covers("EB05-039", "[Main]");
@@ -1251,8 +1179,6 @@ describe("EB05-039 Pink Hornet's Counter", () => {
   });
 });
 
-// --- EB05-040 You Need Me, Don't You?! ----------------------------------------
-
 describe("EB05-040 You Need Me, Don't You?!", () => {
   covers("EB05-040", "[Main]");
 
@@ -1269,7 +1195,6 @@ describe("EB05-040 You Need Me, Don't You?!", () => {
     settle(game);
 
     expect(ids(game.state.players.p1.hand)).toEqual(["deck-2", "deck-3"]);
-    // Paid from the active pile: the rested four are untouched.
     expect(game.state.players.p1.restedDon).toHaveLength(4);
     expect(game.state.players.p1.activeDon).toHaveLength(5);
   });

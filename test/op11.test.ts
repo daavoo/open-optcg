@@ -10,14 +10,6 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * OP11 "A Fist of Divine Speed", imported whole.
- *
- * Same shape as `test/op10.test.ts`: the set ships in no deck, so its cards are
- * put into a hand or onto a board of an otherwise ordinary game, and what is
- * asserted is the printed clause together with the boundary it draws.
- */
-
 const table = (seed: string) =>
   scenario()
     .decks(
@@ -80,8 +72,6 @@ describe("OP11-002 Ain", () => {
   it("debuffs a body into range of its own K.O.", () => {
     const game = table("op11-002")
       .withHand("p1", [instance("ain", "OP11-002")])
-      // OP11-030 Shirahoshi is a 0-power body; the debuff takes it below 0 and
-      // the K.O. reaches it. A 1000-power body would not be reachable.
       .withBoard("p2", [
         character("small", "OP11-030"),
         character("big", "ST32-004"),
@@ -90,7 +80,6 @@ describe("OP11-002 Ain", () => {
 
     game.play({ type: "play-card", cardNumber: "OP11-002" });
     game.play({ type: "resolve-effect", optionId: "small" });
-    // Only the debuffed body is at 0 power or less.
     expect(effectOptions(game.state)).toEqual(["small", "done"]);
     game.play({ type: "resolve-effect", optionId: "small" });
     resolveAll(game);
@@ -108,8 +97,8 @@ describe("OP11-013 Prince Grus", () => {
     const game = table("op11-013")
       .withBoard("p1", [character("grus", "OP11-013", { playedTurn: 1 })])
       .withBoard("p2", [
-        character("small", "OP11-029"), // 4000 printed, but a Blocker at 4000?
-        character("blocker", "OP10-012"), // 2000-power Blocker
+        character("small", "OP11-029"),
+        character("blocker", "OP10-012"),
       ])
       .build();
 
@@ -117,8 +106,6 @@ describe("OP11-013 Prince Grus", () => {
     resolveAll(game);
 
     const board = game.state.players.p2.board;
-    // "[printed text omitted -- pnpm card:text OP10-012]": the 2000 body
-    // is locked and the 4000 one is not.
     expect(
       board.find((card) => card.instanceId === "blocker")
         ?.blockerDisabledUntilTurn,
@@ -140,11 +127,10 @@ describe('OP11\'s "can also attack active Characters" package', () => {
         character("borsalino", "OP11-014"),
         character("swinger", "OP11-092", { playedTurn: 1 }),
       ])
-      .withLeader("p1", "OP11-001") // {Navy}: the grant names the type
+      .withLeader("p1", "OP11-001")
       .withBoard("p2", [character("active", "ST32-004")])
       .build();
 
-    // Before the grant, an active Character is not a legal target at all.
     expect(
       game.summaries().filter((summary) => summary.includes("Attack")),
     ).not.toContain(expect.stringContaining("active"));
@@ -156,8 +142,6 @@ describe('OP11\'s "can also attack active Characters" package', () => {
     game.play({ type: "resolve-effect", optionId: "swinger" });
     resolveAll(game);
 
-    // One more attack is on offer than before: the same attacker, now able to
-    // point at the active body.
     expect(
       game.legalActions().filter((action) => action.type === "attack"),
     ).toHaveLength(before);
@@ -196,7 +180,6 @@ describe("OP11-074 Streusen", () => {
   it("rests a Character when the guessed cost matches the revealed card", () => {
     const game = table("op11-074")
       .withBoard("p1", [character("streusen", "OP11-074")])
-      // ST32-004 costs 4, so "guess 4" is the branch that pays out.
       .withDeckTop("p2", [instance("their-top", "ST32-004")])
       .withBoard("p2", [character("victim", "ST32-005")])
       .build();
@@ -242,7 +225,7 @@ describe("OP11-092 Helmeppo", () => {
         instance("helmeppo", "OP11-092"),
         instance("fodder", "ST31-003"),
       ])
-      .withTrash("p1", [instance("borrowed", "OP11-013")]) // {Navy}/{SWORD}, cost 1
+      .withTrash("p1", [instance("borrowed", "OP11-013")])
       .withDeckTop("p1", [instance("drawn", "ST31-003")])
       .build();
 
@@ -258,8 +241,6 @@ describe("OP11-092 Helmeppo", () => {
 
     game.pass();
 
-    // "at the end of this turn": the borrowed Character is at the bottom of the
-    // deck, and Helmeppo itself stays on the board.
     expect(
       game.state.players.p1.board.map((card) => card.instanceId),
     ).not.toContain("borrowed");
@@ -283,7 +264,6 @@ describe("OP11-107 Topknot Neptunian", () => {
     resolveAll(game);
 
     expect(game.state.players.p1.life[0]?.faceUp).toBeFalsy();
-    // Still rested: the clause pays at the *end* of the turn, not now.
     expect(
       game.state.players.p1.board.find((card) => card.instanceId === "topknot")
         ?.rested,
@@ -317,7 +297,6 @@ describe("OP11-107 Topknot Neptunian", () => {
 describe("OP11-043 Vinsmoke Ichiji", () => {
   covers("OP11-043", "[On Your Opponent's Attack]");
 
-  /** p2 declares a real attack, so the defender's reaction ladder runs. */
   const attacked = (seed: string, ownBoard: ReturnType<typeof character>[]) => {
     const game = defending(seed)
       .withBoard("p1", ownBoard)
@@ -342,19 +321,15 @@ describe("OP11-043 Vinsmoke Ichiji", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
 
     expect(game.state.activeAttack?.counterPower).toBe(1_000);
-    // "[printed text omitted -- pnpm card:text OP11-044]": the price of the buff.
     expect(game.state.players.p1.trash).toHaveLength(2);
   });
 
   it("is not offered at all with one off-type Character on the board", () => {
     const game = attacked("op11-043-mixed", [
       character("ichiji", "OP11-043"),
-      character("offtype", "ST31-003"), // {Straw Hat Crew}: no "GERMA"
+      character("offtype", "ST31-003"),
     ]);
 
-    // "[printed text omitted -- pnpm card:text ST31-003]" -- read as an
-    // offer gate rather than inside the program, so a clause that would do
-    // nothing is never pushed at the defender.
     expect(effectOptions(game.state)).not.toContain("apply");
   });
 
@@ -382,8 +357,6 @@ describe("OP11-088 Shu", () => {
       .withBoard("p1", [character("shu", "OP11-088")])
       .withBoard("p2", [character("attacker", attacker, { playedTurn: 1 })])
       .build();
-    // The *Character* has to be the one that declares: the clause names one,
-    // and p2's Leader is a legal attacker too.
     game.play({
       type: "attack",
       attackerInstanceId: "attacker",
@@ -393,7 +366,6 @@ describe("OP11-088 Shu", () => {
   };
 
   it("answers a <Slash> Character with +5000", () => {
-    // ST32-005 Roronoa Zoro is <Slash>.
     const game = attackedBy("op11-088", "ST32-005");
 
     expect(effectOptions(game.state)).toContain("apply");
@@ -402,7 +374,6 @@ describe("OP11-088 Shu", () => {
   });
 
   it("is not offered against an attacker of another attribute", () => {
-    // OP11-013 Prince Grus is <Special>.
     const game = attackedBy("op11-088-special", "OP11-013");
 
     expect(effectOptions(game.state)).not.toContain("apply");
@@ -414,7 +385,7 @@ describe("OP11-023 Arlong", () => {
 
   it("costs 3 less behind a {Fish-Man} Leader, at low Life, against a rested board", () => {
     const game = table("op11-023")
-      .withLeader("p1", "OP11-021") // Jinbe: {Fish-Man}
+      .withLeader("p1", "OP11-021")
       .withLife("p1", [
         instance("life-1", "ST31-003"),
         instance("life-2", "ST31-003"),
@@ -426,8 +397,6 @@ describe("OP11-023 Arlong", () => {
       .withDon("p2", { rested: 3 })
       .build();
 
-    // Two rested Characters plus three rested DON!! is five rested cards, which
-    // is the printed threshold.
     expect(playCostFromHand(game.state, "p1", "OP11-023", 7)).toBe(4);
   });
 
@@ -451,8 +420,6 @@ describe("OP11-077 Randolph", () => {
         character("randolph", "OP11-077"),
         character("linlin", "OP11-073"),
       ])
-      // OP11-063 Little Sadi's [On Play] pays DON!! −1, which is what raises the
-      // signal this reaction reads.
       .withHand("p1", [instance("sadi", "OP11-063")])
       .build();
 
@@ -461,11 +428,8 @@ describe("OP11-077 Randolph", () => {
     const before = effectiveCost(game.state, "p1", linlin());
 
     game.play({ type: "play-card", cardNumber: "OP11-063" });
-    // OP11-063 Little Sadi's own `DON!! −1`, which is what returns the DON!!.
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", summary: "active DON" });
-    // Randolph's reaction: which {Big Mom Pirates} body is
-    // protected is the decision, and both it and Linlin qualify.
     game.play({ type: "resolve-effect", optionId: "linlin" });
     resolveAll(game);
 
@@ -542,12 +506,7 @@ describe("OP11-019 Glorp Web!!", () => {
   covers("OP11-019", "[Counter]");
 
   it("counts the attacker's given DON!! toward its 6000-power rider", () => {
-    // The Counter step belongs to the defender, but the *turn* is still the
-    // attacker's, so the DON!! given to the attacker is paying out: a 5000
-    // Rayleigh with one DON!! given is the "[printed text omitted -- pnpm card:text OP11-019]"
-    // the rider asks for. Reading whose turn it is off `activePlayer` -- the
-    // seat holding the decision -- inverted both sides here and dropped the
-    // rider against a board that plainly met it.
+    // Regression: during Counter step the turn is still the attacker's, not activePlayer's (which inverted given DON!!).
     const game = defending("op11-019")
       .withHand("p1", [instance("glorp", "OP11-019")])
       .withBoard("p2", [character("attacker", "ST32-004")])

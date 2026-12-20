@@ -6,26 +6,6 @@ const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
 ).href;
 
-/**
- * A Leader's `[Activate: Main]`, reported to the player who clicked it.
- *
- * A Leader never leaves the board, so its activation has no card movement to
- * stand in for a report: OP16-022 Monkey.D.Luffy stands two rested DON!! back
- * up, and the only thing on screen that changes is the DON!! row. The payoff
- * is `activate-don`, which the board does not narrate, and the panel that
- * exists for exactly this question only ever ran off an `ability-triggered`
- * marker -- which a clause the player activated is deliberately outside.
- *
- * Driven to a real position rather than a constructed one: turn 3 of a game
- * the rules agents played out, stopped on the action before the one the
- * Green/Blue policy chose -- Mr.2 Bon Clay is the only Character on the board,
- * an {Impel Down} body, and it rested the two DON!! that paid for it. Clicked
- * rather than replayed, because the panel is derived from the events of an
- * action this page took.
- *
- * The activation that stops for a cost first (OP14-020's rest) is pinned in
- * `test/battle-ui.test.ts`, where the marker has to survive the suspension.
- */
 test("a Leader's activation reports what it did to the player who clicked it", async ({
   page,
 }) => {
@@ -63,13 +43,10 @@ test("a Leader's activation reports what it did to the player who clicked it", a
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(savedMatch)),
   });
-  // Loading asks what the file is for; these drive the piloting half.
   await page.locator("#trace-pilot").click();
 
-  // Nothing yet: the position was restored, not played into.
   await expect(page.locator(".opponent-action-modal")).toHaveCount(0);
 
-  // `.last()` is this player's side of the mat; `.first()` is the opponent's.
   await page
     .locator(".mat-leader")
     .last()
@@ -79,10 +56,8 @@ test("a Leader's activation reports what it did to the player who clicked it", a
   await page.getByRole("button", { name: /Activate: Main/ }).click();
 
   const notice = page.locator(".opponent-action-modal");
-  // Titled for a clause the player asked for, not "Fired on its own".
   await expect(notice).toContainText("Ability resolved");
   await expect(notice).toContainText("Set 2 DON!! active");
-  // One face for the Leader, with its step beside it.
   await expect(notice.locator(".opponent-action-single")).toHaveCount(1);
   await expect(
     notice.locator(".opponent-action-single .single-action"),

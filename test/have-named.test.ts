@@ -8,22 +8,13 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * "If you have [Name]" reads every card the player has on the field: Leader,
- * Characters and Stage. A Leader treated as having every card name therefore
- * answers for the named partner on its own (Bandai's OP15-064#1, OP16-025#1,
- * OP16-057#1). Each case pairs the every-name position with a control whose
- * Leader does not carry the name, so the Leader is shown to be what turns the
- * clause on.
- */
+// Bandai FAQ OP15-064#1, OP16-025#1, OP16-057#1: every-name Leader satisfies "If you have [Name]" on its own.
 
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** The sealed-format Leader treated as a card with every name, type and attribute. */
 const ALL_NAMES = "SEALED-LUFFY";
 
-/** An empty table on p1's turn, late enough for every DON!! to be out. */
 const table = (seed: string, leader: string | null) => {
   const builder = scenario()
     .decks(ST31, ST32)
@@ -40,7 +31,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first option. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -62,7 +52,6 @@ const onBoard = (game: Game, player: "p1" | "p2", id: string): boolean =>
   game.state.players[player].board.some((card) => card.instanceId === id);
 
 describe("OP05-103 Kotori with an every-name Leader", () => {
-  // ST32-004 costs 4, so four opponent Life cards put it in reach.
   const kotori = (seed: string, leader: string | null) => {
     const game = table(seed, leader)
       .withHand("p1", [instance("kotori", "OP05-103")])
@@ -92,7 +81,6 @@ describe("OP05-103 Kotori with an every-name Leader", () => {
 });
 
 describe("OP08-004 Kuromarimo with an every-name Leader", () => {
-  // OP05-103 is a 3000-power body, inside the 3000-or-less ceiling.
   const kuromarimo = (seed: string, leader: string | null) => {
     const game = table(seed, leader)
       .withHand("p1", [instance("kuromarimo", "OP08-004")])

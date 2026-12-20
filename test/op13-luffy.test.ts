@@ -8,21 +8,10 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The OP13-001 Leader, and the clauses that arrived with the first
- * (Red/Green) Monkey.D.Luffy list behind it.
- *
- * A card only enters the clause-coverage gate once a deck ships it, and that
- * list was the first to run the OP13-001 Leader, OP13-027 Sanji, OP13-118
- * Monkey.D.Luffy and OP15-035 Laboon. The scenarios sit behind the Leader's
- * Community list; each places the cards it needs.
- */
-
 const LUFFY =
   "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2";
 const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1, behind OP13-001, in its own Main Phase with ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(LUFFY, ZORO)
@@ -30,7 +19,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2 attacking into the OP13-001 Leader. */
 const defending = (seed: string) =>
   scenario()
     .decks(LUFFY, ZORO)
@@ -60,7 +48,6 @@ describe("OP13-001 Monkey.D.Luffy (Leader)", () => {
   covers("OP13-001", "[On Your Opponent's Attack]");
 
   it("rests the DON!! chosen for +2000 apiece on the Leader", () => {
-    // One given to the Leader for the [DON!! x1], three left active.
     const game = defending("op13-001-rest-two")
       .withGivenDon("p1", "p1-leader", 1)
       .withDonDeck("p1", 6)
@@ -68,10 +55,8 @@ describe("OP13-001 Monkey.D.Luffy (Leader)", () => {
       .build();
 
     attack(game, "p1-leader");
-    // "You may": declining keeps the DON!! for a [Counter] Event.
     expect(effectOptions(game.state)).toEqual(["apply", "skip"]);
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // Branches that cannot be paid are not offered: three active DON!!, three.
     expect(effectOptions(game.state)).toEqual(["rest-1", "rest-2", "rest-3"]);
     game.play({ type: "resolve-effect", optionId: "rest-2" });
     settle(game);
@@ -98,9 +83,6 @@ describe("OP13-001 Monkey.D.Luffy (Leader)", () => {
   });
 
   it("is not offered for a Character outside the crew", () => {
-    // OP15-035 Laboon is an {Animal}: "this Leader or up to 1 of your {Straw
-    // Hat Crew} type Characters" cannot reach it, so resting DON!! would buy
-    // nothing.
     const game = defending("op13-001-animal")
       .withGivenDon("p1", "p1-leader", 1)
       .withDonDeck("p1", 6)
@@ -158,7 +140,6 @@ describe("OP13-027 Sanji", () => {
   covers("OP13-027", "[On Play]", "[End of Your Turn]");
 
   it("sets two DON!! active on play", () => {
-    // Five left active to pay the 5 cost, four already spent.
     const game = table("op13-027-on-play")
       .withDonDeck("p1", 5)
       .withDon("p1", { rested: 4 })
@@ -168,7 +149,6 @@ describe("OP13-027 Sanji", () => {
     game.play({ type: "play-card", cardNumber: "OP13-027" });
     settle(game);
 
-    // Five paid the cost and two came back: two active, seven rested.
     expect(game.state.players.p1.activeDon).toHaveLength(2);
     expect(game.state.players.p1.restedDon).toHaveLength(7);
   });
@@ -183,7 +163,6 @@ describe("OP13-027 Sanji", () => {
     game.pass();
     settle(game);
 
-    // p1's DON!! at the start of p2's turn: the one Sanji set active.
     expect(game.state.players.p1.activeDon).toHaveLength(1);
     expect(game.state.players.p1.restedDon).toHaveLength(2);
   });
@@ -196,8 +175,6 @@ describe("OP13-118 Monkey.D.Luffy", () => {
     const game = table("op13-118-on-play")
       .withHand("p1", [
         instance("luffy", "OP13-118"),
-        // OP13-027 Sanji is a 5-cost body, exactly on the line; OP14-031
-        // Nami at 4 is under it.
         instance("sanji", "OP13-027"),
         instance("nami", "OP14-031"),
       ])
@@ -206,7 +183,6 @@ describe("OP13-118 Monkey.D.Luffy", () => {
     game.play({ type: "play-card", cardNumber: "OP13-118" });
     settle(game);
 
-    // Six of ten paid the cost and four came back.
     expect(game.state.players.p1.activeDon).toHaveLength(8);
     const plays = game
       .summaries("p1")
@@ -286,7 +262,6 @@ describe("OP15-035 Laboon", () => {
     game.play({ type: "resolve-effect", optionId: "laboon" });
     settle(game);
 
-    // OP13-027 Sanji is a 7000 base-power body: exactly on the line.
     expect(game.state.players.p1.board.map((card) => card.instanceId)).toEqual([
       "laboon",
       "threatened",
@@ -295,7 +270,6 @@ describe("OP15-035 Laboon", () => {
   });
 
   it("does not reach a Character above 7000 base power", () => {
-    // EB04-007 Roronoa Zoro is a 9000 body.
     const game = defending("op15-035-too-big")
       .withHand("p2", [instance("shiryu", "OP14-048")])
       .withBoard("p1", [

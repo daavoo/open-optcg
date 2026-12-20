@@ -10,19 +10,9 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP-18's Green cards, OP18-021 through OP18-040 and OP18-118, one block per
- * card and per printed clause. Most of the colour exists to set the Green
- * Luffy Leader active again, so many of these cases are about a rested Leader
- * standing back up and about what holds it down through a Refresh Phase.
- *
- * OP18-035 Michael & Hoichael prints no text and has nothing to test.
- */
-
 const GREEN_LUFFY = "OP18-022";
 const FRANKY_LEADER = "OP18-021";
 
-/** p1's turn on a bare table, with every DON!! it has active. */
 const ownTurn = (seed: string, turn = 5) =>
   scenario()
     .seed(seed)
@@ -33,7 +23,6 @@ const ownTurn = (seed: string, turn = 5) =>
     .withDeckTop("p1", copies(6, "OP18-035", "p1-deck"))
     .withDeckTop("p2", copies(6, "OP18-035", "p2-deck"));
 
-/** p2's turn on a bare table: p1 is the defender. */
 const theirTurn = (seed: string, turn = 4) =>
   scenario()
     .seed(seed)
@@ -44,7 +33,6 @@ const theirTurn = (seed: string, turn = 4) =>
     .withDeckTop("p1", copies(6, "OP18-035", "p1-deck"))
     .withDeckTop("p2", copies(6, "OP18-035", "p2-deck"));
 
-/** The ids of the open decision's options. */
 function offers(game: Game): string[] {
   return game
     .legalActions()
@@ -52,7 +40,6 @@ function offers(game: Game): string[] {
     .map((action) => (action as { optionId: string }).optionId);
 }
 
-/** Passes the block and Counter steps until the battle is over. */
 function finishBattle(game: Game): void {
   let guard = 0;
   while (
@@ -64,7 +51,6 @@ function finishBattle(game: Game): void {
   }
 }
 
-/** Ends the turn and answers nothing else on the way. */
 function endTurn(game: Game): void {
   game.pass();
 }
@@ -173,7 +159,6 @@ describe("OP18-021 Franky (Leader) [Activate: Main]", () => {
       game.state.players.p1.activeDon.length +
         game.state.players.p1.restedDon.length,
     ).toBe(donBefore - 1);
-    // [Once Per Turn]: the second Stage in hand is not a second offer.
     expect(
       game
         .legalActions()
@@ -185,8 +170,6 @@ describe("OP18-021 Franky (Leader) [Activate: Main]", () => {
     ).toBe(false);
   });
 
-  // The play is a play: the Stage's own [On Play] resolves. A Stage put out by
-  // an effect used to land without it, so the Leader's Sunny never drew.
   it("resolves the played Stage's own [On Play]", () => {
     const game = ownTurn("op18-021-stage-on-play")
       .withLeader("p1", FRANKY_LEADER)
@@ -203,7 +186,6 @@ describe("OP18-021 Franky (Leader) [Activate: Main]", () => {
     const p1 = game.state.players.p1;
     expect(p1.stage?.instanceId).toBe("sunny");
     expect(game.state.pendingEffect).toBeNull();
-    // Draw 1, then one rested DON!!: the one the Leader returned comes back.
     expect(p1.deck).toHaveLength(deckBefore - 1);
     expect(p1.hand).toHaveLength(1);
     expect(p1.restedDon).toHaveLength(restedBefore + 1);
@@ -215,9 +197,6 @@ describe("OP18-021 Franky (Leader) [Activate: Main]", () => {
     ).toBe(true);
   });
 
-  // OP13-118 Luffy bars Characters of base cost 5 or more for the turn; a
-  // Stage is not a Character, so the Leader still plays a 5-cost one. The ban
-  // used to swallow the choice, and the DON!! went back for nothing.
   it("plays a 5-cost Stage after OP13-118 Luffy's Character ban", () => {
     const game = ownTurn("op18-021-under-op13-118")
       .withLeader("p1", FRANKY_LEADER)
@@ -231,7 +210,6 @@ describe("OP18-021 Franky (Leader) [Activate: Main]", () => {
     game.play({ type: "play-card", cardNumber: "OP13-118" });
     while (game.state.pendingEffect) game.pass();
     game.play({ type: "activate-main", summary: "[OP18-021]" });
-    // Which DON!! goes back is its own choice first; any one will do.
     const offersStage = () =>
       game
         .legalActions()
@@ -285,7 +263,6 @@ describe("OP18-022 Monkey.D.Luffy (Leader) [When Attacking]", () => {
     expect(game.state.players.p1.leaderRested).toBe(false);
     finishBattle(game);
 
-    // A second attack: [Once Per Turn] asks nothing this time.
     game.play({
       type: "attack",
       attackerInstanceId: "p1-leader",
@@ -299,7 +276,6 @@ describe("OP18-022 Monkey.D.Luffy (Leader) [When Attacking]", () => {
     endTurn(game);
     expect(game.state.turnPlayerId).toBe("p1");
     expect(game.state.players.p1.leaderRested).toBe(true);
-    // Held for one Refresh only.
     endTurn(game);
     endTurn(game);
     expect(game.state.players.p1.leaderRested).toBe(false);
@@ -349,7 +325,6 @@ describe("OP18-023 Gaimon [On Play]", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP18-023" });
-    // Gaimon is {East Blue} too; the Character without the type is not offered.
     expect(offers(game)).toEqual(expect.arrayContaining(["buggy", "gaimon"]));
     expect(offers(game)).not.toContain("body");
     game.play({ type: "resolve-effect", optionId: "buggy" });
@@ -419,7 +394,6 @@ describe("OP18-025 Gonbe [End of Your Turn]", () => {
 describe("OP18-026 Sanji", () => {
   covers("OP18-026", "static");
 
-  /** p2 casts OP09-058 Special Muggy Ball at `target`. */
   const muggyBall = (game: Game, target: string) => {
     game.play({ summary: "Activate Special Muggy Ball" });
     game.play({ type: "resolve-effect", optionId: target });
@@ -509,7 +483,6 @@ describe("OP18-027 Zoro & Sogeking", () => {
       .withBoard("p1", [character("zoro", "OP18-027")])
       .build();
 
-    // Printed 5000: no 7000 base on its controller's own turn.
     expect(leaderPower(game)).toBe(5000);
   });
 });
@@ -635,7 +608,6 @@ describe("OP18-029 Tony Tony.Chopper", () => {
     expect(boardCard(game, "p1", "chopper")?.rested).toBe(false);
     finishBattle(game);
 
-    // The second swing asks nothing: [Once Per Turn].
     game.play({
       type: "attack",
       attackerInstanceId: "chopper",
@@ -651,8 +623,6 @@ describe("OP18-029 Tony Tony.Chopper", () => {
   });
 
   it("spends its [Once Per Turn] when it gives none of its DON!!", () => {
-    // "skip" answers "up to 3" with zero and Chopper still restands, so an
-    // unspent use let it attack and restand without end.
     const game = ownTurn("op18-029-give-none")
       .withDon("p1", { rested: 3 })
       .withBoard("p1", [character("chopper", "OP18-029")])
@@ -779,7 +749,6 @@ describe("OP18-031 Nico Robin [End of Your Turn]", () => {
     const restedBefore = game.state.players.p1.restedDon.length;
 
     endTurn(game);
-    // Usopp is not {Water Seven}.
     expect(offers(game)).toContain("chimney");
     expect(offers(game)).not.toContain("usopp");
     game.play({ type: "resolve-effect", optionId: "chimney" });
@@ -834,8 +803,8 @@ describe("OP18-032 Buggy [On K.O.]", () => {
     game.play({ type: "resolve-effect", optionId: "attacker" });
     finishBattle(game);
 
-    endTurn(game); // p2's turn ends
-    endTurn(game); // p1's turn ends
+    endTurn(game);
+    endTurn(game);
     expect(game.state.turnPlayerId).toBe("p2");
     expect(boardCard(game, "p2", "attacker")?.rested).toBe(true);
   });
@@ -917,7 +886,6 @@ describe("OP18-034 Franky [On Play]", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP18-034" });
-    // OP18-035 is {Water Seven} only.
     expect(offers(game)).not.toContain("body");
     game.play({ type: "resolve-effect", optionId: "usopp" });
     game.play({ type: "resolve-effect", optionId: "target" });
@@ -1087,7 +1055,6 @@ describe("OP18-039 Gum-Gum Giant Axe [Counter]", () => {
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 
     expect(game.state.activeAttack?.counterPower).toBe(2000);
-    // The Event left the hand and one card came in.
     expect(game.state.players.p1.hand).toHaveLength(handBefore);
   });
 

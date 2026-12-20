@@ -8,35 +8,23 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * Clause-by-clause tests for the OP11 Purple, Black and Yellow cards no other
- * file claims.
- *
- * The same shape as `test/op11-clauses.test.ts`: an ordinary ST31 vs ST32 game
- * on a bare table, with the OP11 card put into a hand, onto a board or into
- * Life, and each printed clause driven through the engine's own actions.
- */
-
 const DECKS = [
   "(Red) Monkey.D.Luffy - Starter Deck 31",
   "(Green) Roronoa Zoro - Starter Deck 32",
 ] as const;
 
-/** Vanilla bodies, one per cost step the clauses below draw a line at. */
 const COST_2 = "ST31-003";
 const COST_3 = "OP10-054";
 const COST_4 = "ST32-004";
 const COST_5 = "ST14-010";
 const COST_7 = "OP10-050";
 
-/** Leaders that carry the type or name a clause asks about. */
-const IMPEL_DOWN_LEADER = "OP16-041"; // Buggy, {Impel Down}
-const BIG_MOM_LEADER = "OP11-062"; // Charlotte Katakuri, {Big Mom Pirates}
-const ROBIN_LEADER = "OP09-062"; // Nico Robin
-const NAVY_LEADER = "OP12-040"; // Kuzan, {Navy}
+const IMPEL_DOWN_LEADER = "OP16-041";
+const BIG_MOM_LEADER = "OP11-062";
+const ROBIN_LEADER = "OP09-062";
+const NAVY_LEADER = "OP12-040";
 const SHIRAHOSHI_LEADER = "OP11-022";
 
-/** p1's Main Phase. */
 const table = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -44,7 +32,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2's Main Phase, for the clauses that answer p2's attacks. */
 const defending = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -77,7 +64,6 @@ function resolveAll(game: Game): void {
   }
 }
 
-/** Takes `optionId` when it is on offer; an elided `optional` is skipped. */
 function take(game: Game, ...optionIds: string[]): void {
   for (const optionId of optionIds) {
     if (effectOptions(game.state).includes(optionId)) {
@@ -86,11 +72,7 @@ function take(game: Game, ...optionIds: string[]): void {
   }
 }
 
-/**
- * Answers a top-or-bottom placement: `order` names the cards first to last,
- * and `atTop` is every card (all on top) or 0 (all underneath) -- the cards
- * all go to one end (Bandai's OP15-066#1).
- */
+// Cards placed on deck top/bottom all go to one end (Bandai OP15-066#1).
 function placeInOrder(
   game: Game,
   order: readonly string[],
@@ -123,7 +105,6 @@ const hasActivation = (game: Game, name: string): boolean =>
         action.type === "activate-main" && action.summary.includes(name),
     );
 
-/** p2 swings `attacker` into p1's Leader and lets every step pass to damage. */
 function swingIntoLife(game: Game): void {
   game.play({
     type: "attack",
@@ -135,7 +116,6 @@ function swingIntoLife(game: Game): void {
   }
 }
 
-/** p1 swings `attacker` into p2's Leader and lets every step pass to damage. */
 function hitTheirLife(game: Game, attacker = "attacker"): void {
   game.play({
     type: "attack",
@@ -266,7 +246,6 @@ describe("OP11-069 Charlotte Brulee", () => {
 
     expect(ids(game.state.players.p1.hand)).toEqual(["top"]);
     expect(ids(game.state.players.p1.life)).toEqual(["under"]);
-    // 3 rested for Brulee, 1 added active.
     expect(game.state.players.p1.activeDon.length).toBe(activeBefore - 3 + 1);
     expect(game.state.players.p1.donDeck.length).toBe(1);
   });
@@ -308,8 +287,8 @@ describe("OP11-070 Charlotte Pudding", () => {
     const game = table("op11-070-on-play")
       .withHand("p1", [instance("pudding", "OP11-070")])
       .withDeckTop("p1", [
-        instance("brulee", "OP11-069"), // {Big Mom Pirates}, cost 3
-        instance("another-pudding", "OP11-070"), // {Big Mom Pirates}, cost 1
+        instance("brulee", "OP11-069"),
+        instance("another-pudding", "OP11-070"),
         instance("brook", COST_2),
         instance("a", COST_4),
         instance("b", COST_4),
@@ -344,9 +323,7 @@ describe("OP11-070 Charlotte Pudding", () => {
 
     expect(game.state.players.p1.donDeck.length).toBe(donDeckBefore + 1);
     expect(game.state.players.p1.board[0]?.rested).toBe(true);
-    // Looked at, not moved.
     expect(game.state.players.p2.deck[0]?.instanceId).toBe("their-top");
-    // Not once per turn, but the rest is a cost a rested Pudding cannot pay.
     expect(hasActivation(game, "Pudding")).toBe(false);
   });
 });
@@ -368,7 +345,6 @@ describe("OP11-072 Charlotte Mont-d'or", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "montdor" });
     take(game, "apply");
-    // p2 picks which two, and the order they go under in.
     expect(game.state.pendingEffect?.playerId).toBe("p2");
     game.play({ type: "resolve-effect", optionId: "t3" });
     game.play({ type: "resolve-effect", optionId: "t1" });
@@ -485,9 +461,9 @@ describe("OP11-076 Hannyabal", () => {
       .withLeader("p1", IMPEL_DOWN_LEADER)
       .withHand("p1", [
         instance("hannyabal", "OP11-076"),
-        instance("galdino", "ST30-014"), // {Impel Down}, cost 2
-        instance("big", "OP16-056"), // {Impel Down}, cost 4
-        instance("brook", COST_2), // cost 2, not {Impel Down}
+        instance("galdino", "ST30-014"),
+        instance("big", "OP16-056"),
+        instance("brook", COST_2),
       ])
       .build();
 
@@ -581,7 +557,6 @@ describe("OP11-084 Kuzan", () => {
       targetInstanceId: "p2-leader",
     });
     expect(effectOptions(game.state)).toContain("p1-leader");
-    // Not a {Navy} card on p2's side.
     expect(effectOptions(game.state)).not.toContain("active");
     game.play({ type: "resolve-effect", optionId: "p1-leader" });
     resolveAll(game);
@@ -601,8 +576,8 @@ describe("OP11-085 Kurozumi Orochi", () => {
     const game = table("op11-085")
       .withHand("p1", [instance("orochi", "OP11-085")])
       .withTrash("p1", [
-        instance("sarahebi", "OP11-087"), // {SMILE}, cost 5
-        instance("mizerka", "OP12-092"), // {SMILE}, cost 6
+        instance("sarahebi", "OP11-087"),
+        instance("mizerka", "OP12-092"),
         instance("brook", COST_2),
       ])
       .build();
@@ -633,7 +608,6 @@ describe("OP11-086 Coribou", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP11-086" });
-    // Mandatory: no way to decline.
     expect(effectOptions(game.state).sort()).toEqual(["a", "b"]);
     game.play({ type: "resolve-effect", optionId: "b" });
     resolveAll(game);
@@ -646,8 +620,8 @@ describe("OP11-086 Coribou", () => {
     const game = table("op11-086-activate")
       .withBoard("p1", [character("coribou", "OP11-086")])
       .withTrash("p1", [
-        instance("caribou-4", "OP07-023"), // [Caribou], cost 4
-        instance("caribou-5", "OP17-101"), // [Caribou], cost 5
+        instance("caribou-4", "OP07-023"),
+        instance("caribou-5", "OP17-101"),
       ])
       .build();
 
@@ -708,7 +682,7 @@ describe("OP11-091 Berry Good", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP11-091" });
-    // As many as possible (rule 8-4-4-1), and still p2's pick of the order.
+    // CR 8-4-4-1: play as many as possible; p2 picks the order.
     expect(game.state.pendingEffect?.playerId).toBe("p2");
     expect(effectOptions(game.state).sort()).toEqual(["e1", "e2"]);
     game.play({ type: "resolve-effect", optionId: "e2" });
@@ -730,16 +704,16 @@ describe("OP11-095 Monkey.D.Garp", () => {
     table(seed)
       .withHand("p1", [instance("garp", "OP11-095")])
       .withTrash("p1", [
-        instance("n1", "ST33-001"), // {Navy}
-        instance("n2", "ST33-003"), // {Navy}
-        instance("n3", "OP12-047"), // {Navy}
+        instance("n1", "ST33-001"),
+        instance("n2", "ST33-003"),
+        instance("n3", "OP12-047"),
         instance("brook", COST_2),
       ])
       .withBoard("p2", [character("seven", COST_7), character("five", COST_5)]);
 
   it("buries 3 {Navy} cards, gives the Leader a rested DON!!, and K.O.s with a 9-cost Character out", () => {
     const game = garp("op11-095")
-      .withBoard("p1", [character("zoro", "OP06-118")]) // cost 9
+      .withBoard("p1", [character("zoro", "OP06-118")])
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP11-095" });
@@ -757,7 +731,6 @@ describe("OP11-095 Monkey.D.Garp", () => {
       "n2",
       "n3",
     ]);
-    // 8 rested to play Garp, one of them given to the Leader.
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
     expect(game.state.players.p1.restedDon).toHaveLength(7);
     expect(ids(game.state.players.p2.board)).toEqual(["five"]);
@@ -881,7 +854,7 @@ describe("OP11-102 Camie", () => {
   it("trashes the top Life card on each side when p2 activates a [Trigger]", () => {
     const game = raid("op11-102-trigger", 0)
       .withLife("p2", [
-        instance("trigger", "OP11-098"), // Blue Hole, [Trigger]
+        instance("trigger", "OP11-098"),
         instance("theirs-1", COST_4),
         instance("theirs-2", COST_4),
       ])
@@ -946,7 +919,7 @@ describe("OP11-104 Shirley", () => {
       .withHand("p1", [instance("shirley", "OP11-104")])
       .withLife("p1", [instance("life-1", COST_2, { faceUp: true })])
       .withDeckTop("p1", [
-        instance("camie", "OP11-102"), // {Fish-Man Island}
+        instance("camie", "OP11-102"),
         instance("brook", COST_2),
         instance("rayleigh", COST_4),
         instance("fourth", COST_4),
@@ -961,7 +934,7 @@ describe("OP11-104 Shirley", () => {
     expect(effectOptions(game.state)).toContain("camie");
     expect(effectOptions(game.state)).not.toContain("brook");
     game.play({ type: "resolve-effect", optionId: "camie" });
-    // The rest all go to one end (Bandai's OP15-066#1); here, underneath.
+    // Bandai ruling OP15-066#1: remaining cards all go to one end of deck.
     placeInOrder(game, ["rayleigh", "brook"], 0);
 
     expect(game.state.players.p1.life[0]?.faceUp).toBeFalsy();
@@ -1135,9 +1108,9 @@ describe("OP11-117 Fish-Man Island", () => {
       .withStage("p1", instance("island", "OP11-117"))
       .withLife("p1", [instance("life-1", COST_2), instance("life-2", COST_2)])
       .withBoard("p1", [
-        character("neptunian", "OP11-027"), // {Neptunian}
-        character("camie", "OP11-102"), // {Merfolk}
-        character("surume", "OP11-032"), // {Animal}/{Fish-Man Island} only
+        character("neptunian", "OP11-027"),
+        character("camie", "OP11-102"),
+        character("surume", "OP11-032"),
       ]);
 
   it("turns a Life card face-up for +1000 on a {Neptunian}, {Fish-Man} or {Merfolk} Character", () => {

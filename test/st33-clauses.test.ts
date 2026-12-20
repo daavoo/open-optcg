@@ -7,15 +7,6 @@ import {
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The ST33 clauses `test/st33.test.ts` does not drive through the engine.
- *
- * Several of them are exercised there only as agent decisions -- the test hands
- * `St33RulesAgent` a `pendingEffect` it assembled itself and asserts which
- * option it picks, which is evidence about the policy and not about the clause.
- * These drive the same clauses from a played card.
- */
-
 const DECK = "(Blue) Kuzan - Starter Deck 33";
 
 function effectOptions(state: GameState): string[] {
@@ -42,7 +33,6 @@ describe("EB04-026 Bluegrass On Play", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "EB04-026" });
-    // Nami costs 1 and Brook 2, so only Nami is in reach.
     expect(effectOptions(game.state)).toEqual(["nami", "done"]);
     game.play({ type: "resolve-effect", optionId: "nami" });
 
@@ -90,7 +80,6 @@ describe("OP12-043 Kuzan", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP12-043" });
-    // The hand cost is optional, so declining it is offered alongside paying.
     game.play({ type: "resolve-effect", optionId: "fodder" });
     game.play({ type: "resolve-effect", optionId: "blocker" });
 
@@ -99,8 +88,6 @@ describe("OP12-043 Kuzan", () => {
     ]);
     expect(game.state.pendingEffect).toBeNull();
 
-    // The lock is what the clause buys: on their turn, that Character cannot
-    // declare an attack.
     game.pass();
     const attackers = game
       .legalActions("p2")
@@ -111,8 +98,6 @@ describe("OP12-043 Kuzan", () => {
   });
 
   it("OP12-043:boundary gains its +1 field cost only at five cards in hand", () => {
-    // The layer raises the cost of the *Character*, which is what "cost 8 or
-    // more" effects read; it deliberately leaves the play cost at 6.
     const boardCost = (hand: number): number | undefined => {
       const game = scenario()
         .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
@@ -165,11 +150,8 @@ describe("OP12-057 Ice Block Pheasant Peck", () => {
       .build();
 
     game.play({ type: "activate-counter-event", eventInstanceId: "ice-block" });
-    // The Leader is the only card that can take the +4000, so the engine grants
-    // it without a decision and asks only for the trash.
     expect(game.state.activeAttack?.counterPower).toBe(4000);
     game.play({ type: "resolve-effect", optionId: "fodder" });
-    // The discard is the printed cost's second half, not optional: "[printed text omitted -- pnpm card:text <card>]"
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual(
       [],
     );
@@ -198,25 +180,18 @@ describe("OP12-057 Ice Block Pheasant Peck", () => {
     game.pass();
     expect(game.state.phase).toBe("trigger");
 
-    // Taking the Trigger rather than the Life card, then paying its optional
-    // trash to draw.
     game.play({ type: "resolve-trigger", optionId: "activate" });
     game.play({ type: "resolve-effect", optionId: "fodder" });
-    // The trigger draw, not the Life card: taking the Trigger trashes it.
     expect(game.state.players.p2.hand.map((card) => card.instanceId)).toContain(
       "drawn",
     );
     expect(
       game.state.players.p2.hand.map((card) => card.instanceId),
     ).not.toContain("fodder");
-    // The Trigger card itself goes to the trash with the card it charged.
     expect(game.state.players.p2.trash.map((card) => card.instanceId)).toEqual([
       "life-trigger",
       "fodder",
     ]);
-    // The Trigger interrupted p1's attack; resolving it hands the turn back.
-    // The draw arm of the trash step used to skip the handback, leaving p2
-    // active in their opponent's Main phase with a full set of legal attacks.
     expect(game.state.activePlayer).toBe("p1");
     expect(game.state.phase).toBe("main");
     expect(game.state.turnPlayerId).toBe("p1");
@@ -285,7 +260,6 @@ describe("ST33-002 Sakazuki On K.O.", () => {
       .seed("st33-002-on-ko")
       .atTurn(5, { active: "p1" })
       .bareTable()
-      // 6000 power beats Sakazuki's 5000, so the battle K.O.s it.
       .withBoard("p1", [character("attacker", "ST31-002", { playedTurn: 1 })])
       .withBoard("p2", [character("sakazuki", "ST33-002", { rested: true })])
       .withHand("p2", [
@@ -303,8 +277,6 @@ describe("ST33-002 Sakazuki On K.O.", () => {
     game.pass();
     game.pass();
 
-    // The K.O.'d card's controller chooses, and only the cost-4 body is in
-    // reach -- Garp costs 6. The free play spends no DON!!.
     expect(effectOptions(game.state)).toEqual(["bluegrass", "skip"]);
     game.play({ type: "resolve-effect", optionId: "bluegrass" });
     expect(game.state.players.p2.board.map((card) => card.cardNumber)).toEqual([
@@ -330,9 +302,6 @@ describe("OP12-046 Zephyr(Navy) Activate: Main", () => {
       ])
       .build();
 
-    // One offer, not one per target: the target is the choice the activation
-    // opens. Jinbe costs 5 and the 7-cost Luffy is out of reach, so it is the
-    // only card that choice can name.
     const activations = game
       .legalActions()
       .filter((action) => action.type === "activate-main");
@@ -348,7 +317,6 @@ describe("OP12-046 Zephyr(Navy) Activate: Main", () => {
     expect(game.state.players.p2.hand.map((card) => card.cardNumber)).toContain(
       "ST31-002",
     );
-    // The cost is the Character itself.
     expect(game.state.players.p1.board).toEqual([]);
     expect(game.state.players.p1.trash.map((card) => card.cardNumber)).toEqual([
       "OP12-046",

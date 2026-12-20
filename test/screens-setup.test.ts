@@ -32,14 +32,12 @@ describe("setup screen render", () => {
   it("renders the lobby form, a picker per seat, and the matchup dialog", () => {
     const html = render(stubContext());
     expect(html).toContain('id="setup-form"');
-    // The deck a seat is set to travels in a hidden field beside its button.
     expect(html).toContain('id="p1-deck"');
     expect(html).toContain('id="p2-deck"');
     expect(html).toContain('data-open-picker="p1"');
     expect(html).toContain('data-open-picker="p2"');
     expect(html).toContain('id="p1-deck-picker"');
     expect(html).toContain('id="p2-deck-picker"');
-    // Pilot, starting player and seed all moved off the form into one dialog.
     expect(html).toContain('id="matchup-config"');
     expect(html).toContain('id="open-matchup-config"');
     expect(html).toContain("match-fixed-seed");
@@ -48,9 +46,6 @@ describe("setup screen render", () => {
 
   it("prints the versus mark between the Leaders and the board's own hub", () => {
     const html = render(stubContext());
-    // The seam between the two seats is the versus mark; the controls are the
-    // board's cluster, in the board's own order -- configure, the command
-    // cell, the trace cell. The paper and the callout are gone.
     const seam = html.indexOf('class="lobby-vs"');
     expect(seam).toBeGreaterThan(html.indexOf('data-seat="p1"'));
     expect(seam).toBeLessThan(html.indexOf('data-seat="p2"'));
@@ -61,11 +56,8 @@ describe("setup screen render", () => {
     expect(html.indexOf('class="hub-face hub-play"')).toBeLessThan(
       html.indexOf("hub-load hub-trace"),
     );
-    // Three cells, as on the board: simulating the pairing is asked for from
-    // the play cell, not offered as a cell of its own.
     expect(html).not.toContain("hub-analytics");
     expect(html).not.toContain('id="open-analytics"');
-    // Start is the command cell: one word, named by what it does.
     expect(html).toContain(
       '<span class="hub-command"><button class="hub-face hub-play" title="Start match" aria-label="Start match" type="submit">Play</button></span>',
     );
@@ -89,10 +81,6 @@ describe("setup screen render", () => {
     expect(render(stubContext())).not.toContain("above-marker");
   });
 
-  // The lobby *is* the landing page, so the brand above it was the app's name
-  // printed over its own front door -- a mark and a wordmark competing with the
-  // two Leaders and the honeycomb that are the page. The other menu screens
-  // keep their topbar, and it is still their way home.
   it("prints no topbar: the page is the brand", () => {
     const html = render(stubContext());
     expect(html).not.toContain("setup-topbar");
@@ -102,8 +90,6 @@ describe("setup screen render", () => {
     expect(html).not.toContain('data-lucide="home"');
   });
 
-  // The rules agents are a development tool, reached from the CLI: the app
-  // plays the opponent with the learned model and offers no choice of pilot.
   it("plays the opponent with the learned model, and offers no pilot choice", () => {
     const html = render(stubContext({ scorerAvailable: () => true }));
     expect(html).toContain(
@@ -124,13 +110,9 @@ describe("setup screen render", () => {
 
   it("puts the builder in your picker, first", () => {
     const html = render(stubContext());
-    // One empty slot per seat's grid, and it is a tile in the grid rather than
-    // a button on the form.
     expect(html.match(/deck-tile-builder/g)).toHaveLength(2);
     expect(html).toContain('data-edit-deck="p1"');
     expect(html).toContain("Build and save your own deck");
-    // A shipped Leader opens its builds instead of the editor; a copy of one
-    // is opened from there.
     expect(html).not.toContain(
       'data-edit-deck="p1" data-deck-id="(Red) Monkey.D.Luffy - Starter Deck 31"',
     );
@@ -158,19 +140,16 @@ describe("setup screen render", () => {
 });
 
 describe("who plays each seat", () => {
-  /** The lobby with `pilots` chosen, as clicks on the two headings leave it. */
   function withPilots(p1: SeatPilot, p2: SeatPilot): SetupContext {
     return stubContext({ seatPilots: { p1, p2 } });
   }
 
   it("makes each heading the choice, with one word in force", () => {
     const html = render(stubContext());
-    // The heading is the choice alone: the seats carry no name.
     expect(html).not.toContain("Player one");
     expect(html).not.toContain("Player two");
     expect(html).toContain('data-seat-pilot="p1"');
     expect(html).toContain('data-seat-pilot="p2"');
-    // Yours by default, and theirs an agent's.
     expect(html).toContain(
       '<button class="seat-pilot-option picked" type="button" data-seat-pilot="p1" data-pilot="you"',
     );
@@ -181,13 +160,10 @@ describe("who plays each seat", () => {
 
   it("hands both seats to agents, and asks what they are for", () => {
     const html = render(withPilots("ai", "ai"));
-    // The config is assembled from these fields on submit, so they are what
-    // decides whether anybody is playing -- not the heading that wrote them.
     expect(html).toContain(
       '<input type="hidden" id="p1-controller" value="rules" />',
     );
     expect(html).toContain('class="hub-face hub-play" title="AI vs AI"');
-    // One game to watch, or a run at one of the analytics page's sizes.
     expect(html).toContain('id="agents-choice"');
     expect(html).toContain('id="agents-watch"');
     expect(html).toContain('id="agents-simulate" data-games="100"');
@@ -211,7 +187,6 @@ describe("who plays each seat", () => {
     expect(html).toContain(
       '<input type="hidden" id="p1-controller" value="scorer" />',
     );
-    // The learned model is the opponent's pilot too.
     expect(html).toContain(
       '<input type="hidden" id="p2-controller" value="scorer" />',
     );

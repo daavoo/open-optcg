@@ -95,11 +95,9 @@ describe("card text rendering", () => {
   });
 
   it("does not split combined markers or inline references", () => {
-    // `[On Play]/[On K.O.]` is one printed marker.
     expect(
       renderCardText("[On Play]/[On K.O.] Lock a Character."),
     ).not.toContain("<br>");
-    // A [Trigger] mentioned as a card attribute is not a new clause.
     expect(
       renderCardText(
         "[On K.O.] Play 1 Character with a [Trigger] other than [Dr. Hogback].",

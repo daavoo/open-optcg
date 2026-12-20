@@ -6,29 +6,12 @@ const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
 ).href;
 
-/**
- * The apply/skip pair of an optional effect, on the screen that draws it.
- *
- * Both buttons used to read "Apply optional effect" and "Don't apply optional
- * effect" -- the same two strings for every ability in the pool. A recorded
- * game has an LLM seat declining OP09-062 Nico Robin's ramp, the deck's whole
- * ramp, having invented an effect to decline: those two strings were all it
- * was given. The heading names the card, so the buttons name what is being
- * decided -- the clause, or, in a build with no text pack like this one, its
- * printed marker.
- *
- * Asserted here rather than only in `test/op09-robin.test.ts` because the
- * shortening that takes the card's name back off the button is the web's, and
- * a label nothing renders is a label nobody checks.
- */
 test("an optional effect's buttons say which clause is being decided", async ({
   page,
 }) => {
   await page.goto(appUrl);
   await expect(page.locator("#setup-form")).toBeVisible();
 
-  // Turn 3 of a real game on the OP-17 Robin list, stopped one action before
-  // the Leader swing that raises OP09-062's [When Attacking] ramp.
   const savedMatch = {
     version: 1,
     config: {
@@ -67,7 +50,6 @@ test("an optional effect's buttons say which clause is being decided", async ({
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(savedMatch)),
   });
-  // Loading asks what the file is for; these drive the piloting half.
   await page.locator("#trace-pilot").click();
 
   await page.locator('[data-instance="p1-leader"]').click();

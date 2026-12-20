@@ -33,9 +33,6 @@ describe("mechanic registry merge", () => {
   });
 
   it("merges the shipped set modules into the registries the engine reads", () => {
-    // A guard on the split itself: every card the coverage ratchet counts has to
-    // come out of a set module, so a module dropped from `index.ts` fails here
-    // rather than as a silently unimplemented card.
     expect(onPlayPrograms.size).toBeGreaterThan(80);
     expect(mechanicProgramCards().size).toBeGreaterThan(150);
   });

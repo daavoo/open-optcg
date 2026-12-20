@@ -9,13 +9,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * STARTER DECK -Baroque Works- [ST-38] behaviour tests.
- *
- * Covers every printed clause across ST38-001 through ST38-017 through public
- * engine actions.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -104,16 +97,13 @@ describe("ST38-001 Mr.0(Crocodile)", () => {
 
     const handBefore = game.state.players.p1.hand.length;
     game.play({ type: "activate-main", cardNumber: "ST38-001" });
-    // ST32-001 is cost 1 non-Baroque Works, so only ST38-006 is eligible.
     expect(effectOptions(game.state)).toContain("sac");
     expect(effectOptions(game.state)).not.toContain("cheap");
     game.play({ type: "resolve-effect", optionId: "sac" });
     settle(game);
 
     expect(boardIds(game, "p1")).not.toContain("sac");
-    // 1 draw from ST38-001 + 2 draws from ST38-006 [On K.O.].
     expect(game.state.players.p1.hand.length).toBe(handBefore + 3);
-    // Once Per Turn: no second activation this turn.
     expect(
       getLegalActions(game.state, "p1").some(
         (a) => a.type === "activate-main" && a.sourceInstanceId === "p1-leader",
@@ -144,10 +134,8 @@ describe("ST38-003 Ms. All Sunday", () => {
     );
 
     const baseOppPower = currentPower(game.state, "p2", "opp-b1");
-    // K.O. Ms. All Sunday with ST38-001 Leader.
     game.play({ type: "activate-main", cardNumber: "ST38-001" });
     game.play({ type: "resolve-effect", optionId: "sunday" });
-    // Another Ms. All Sunday is excluded; ally (ST38-002) is eligible.
     expect(effectOptions(game.state)).toContain("ally");
     expect(effectOptions(game.state)).not.toContain("sunday-copy");
     game.play({ type: "resolve-effect", optionId: "ally" });
@@ -179,7 +167,6 @@ describe("ST38-004", () => {
     game.play({ type: "resolve-effect", optionId: "opp-two-1" });
     expect(boardIds(game, "p2")).not.toContain("opp-two-1");
 
-    // K.O. ST38-004 via ST38-017 (skip opponent K.O., K.O. own ST38-004).
     game.play({ type: "activate-main", cardNumber: "ST38-017" });
     game.play({ type: "resolve-effect", optionId: "done" });
     game.play({ type: "resolve-effect", optionId: "bouncer" });
@@ -209,13 +196,11 @@ describe("ST38-005 Miss Doublefinger(Zala)", () => {
     settle(game);
     expect(boardIds(game, "p1")).toContain("zala");
 
-    // Trigger [On K.O.] via Leader.
     game.play({ type: "activate-main", cardNumber: "ST38-001" });
     game.play({ type: "resolve-effect", optionId: "zala" });
     settle(game);
     expect(boardIds(game, "p1")).not.toContain("zala");
 
-    // Blocker check on opponent's turn.
     const def = defending("st38-005-block")
       .withBoard("p1", [character("zala-blk", "ST38-005")])
       .build();
@@ -244,7 +229,6 @@ describe("ST38-006", () => {
     game.play({ type: "activate-main", cardNumber: "ST38-001" });
     game.play({ type: "resolve-effect", optionId: "draw2" });
     settle(game);
-    // +1 from ST38-001 Leader, +2 from ST38-006 [On K.O.].
     expect(game.state.players.p1.hand.length).toBe(before + 3);
   });
 });
@@ -292,7 +276,6 @@ describe("ST38-008 Mr.0(Crocodile)", () => {
     settle(game);
     expect(boardIds(game, "p1")).toContain("revive");
 
-    // K.O. Crocodile via Leader and choose K.O. branch.
     game.play({ type: "activate-main", cardNumber: "ST38-001" });
     game.play({ type: "resolve-effect", optionId: "croc" });
     game.play({ type: "resolve-effect", optionId: "ko-opponent" });
@@ -396,7 +379,6 @@ describe("ST38-012", () => {
     expect(currentPower(game.state, "p1", "mr4")).toBe(base + 2000);
     expect(game.state.players.p1.trash.length).toBe(0);
 
-    // Persists into opponent's turn.
     game.pass();
     expect(currentPower(game.state, "p1", "mr4")).toBe(base + 2000);
   });

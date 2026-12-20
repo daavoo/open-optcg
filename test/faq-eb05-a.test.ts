@@ -2,19 +2,6 @@ import { describe, expect, it } from "vitest";
 import { currentPower } from "@one-piece-sim/engine-core";
 import { character, instance, scenario, type Game } from "./support/index.js";
 
-/**
- * Bandai's card Q&A for EB-05's Red and Green cards (EB05-001 to EB05-020, and
- * EB05-061), one case per ruling, named by the Q&A id (`<card>#<n>`, in the
- * order the Q&A lists them for that card).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, paraphrased.
- *
- * Source: Bandai's Japanese card Q&A for EB-05 (published 2026-10-23, Q1475 to
- * Q1494). The English Q&A PDF for the set had not been published when these
- * were written.
- */
-
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -46,7 +33,6 @@ const applyOptional = (game: Game) => {
   if (effectOptions(game).includes("apply")) pick(game, "apply");
 };
 
-/** Pass the block and Counter steps, stopping at any prompt the battle raises. */
 const passDefence = (game: Game) => {
   while (
     (game.state.phase === "block" || game.state.phase === "counter") &&
@@ -143,10 +129,8 @@ describe("FAQ EB05-010 Nico Robin", () => {
   it("EB05-010#1: a <Wisdom> [Blocker] whose [Blocker] was switched off still counts as having it, so its K.O. banks nothing", () => {
     const game = table("faq-eb05-010-1", "p2")
       .withLeader("p1", "EB05-010")
-      // OP05-052 Maynard is a <Wisdom> [Blocker].
       .withBoard("p1", [character("maynard", "OP05-052", { rested: true })])
       .withBoard("p2", [
-        // OP16-063 Kuzan's activation stops a Character activating [Blocker].
         character("kuzan", "OP16-063", { playedTurn: 1 }),
         character("attacker", "ST31-002", { playedTurn: 1 }),
       ])

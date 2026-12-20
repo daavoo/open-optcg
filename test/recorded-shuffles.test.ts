@@ -1,8 +1,3 @@
-/**
- * Recorded shuffles: a game dealt somewhere else is dealt the same way here.
- * `createGame` is given the order each shuffle left the cards in, and deals
- * that order in place of the seed's.
- */
 import { describe, expect, it } from "vitest";
 import {
   applyAction,
@@ -39,7 +34,6 @@ function decide(state: GameState, decision: "keep" | "mulligan"): GameState {
 const numbers = (cards: readonly { cardNumber: string }[]): string[] =>
   cards.map((card) => card.cardNumber);
 
-/** A deck's cards in an order no seed was asked for: the list, reversed. */
 const reversed = (deckId: string): string[] =>
   [...resolveDeck(deckId).cards].reverse();
 
@@ -69,8 +63,6 @@ describe("recorded shuffles", () => {
     state = decide(state, "mulligan");
     expect(numbers(state.players.p1.hand)).toEqual(mulligan.slice(0, 5));
     state = decide(state, "keep");
-    // Life is dealt off the top one card at a time, so the deck's top card is
-    // the bottom of Life.
     expect(numbers(state.players.p1.life)).toEqual(
       mulligan.slice(5, 10).reverse(),
     );
@@ -95,8 +87,6 @@ describe("recorded shuffles", () => {
   });
 
   it("keeps the seed's other shuffles where they were", () => {
-    // P2's mulligan draws on the RNG after P1's shuffles. Recording P1's must
-    // not move it.
     const seeded = decide(
       decide(game({ p1: [], p2: [] }), "mulligan"),
       "mulligan",

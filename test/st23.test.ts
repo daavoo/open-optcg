@@ -12,31 +12,14 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * STARTER DECK -Shanks- [ST-23].
- *
- * `packages/engine-core/src/mechanics/st23.ts` explains where the records come
- * from: four exclusives are new here (ST23-001/002/003/005), the Leader and
- * the OP-09 slots are driven by `test/op09.test.ts`, and ST23-004 by the
- * format tests it arrived with.
- *
- * Every position seats two format starter decks and puts the card under test
- * in a zone with a `with*` setter. The Red-Haired gates read the Leader, so
- * those cases set OP09-001 Shanks (a {Red-Haired Pirates} Leader) with
- * `withLeader`; the starter's own ST31-001 Luffy is the off-type Leader.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 const RED_HAIRED_LEADER = "OP09-001";
-/** A Leader named Uta, of no {Red-Haired Pirates} type. */
 const UTA_LEADER = "OP06-001";
 
-/** p1 acting at 10 DON!!, both boards bare. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" }).bareTable();
 
-/** p2 acting, so p1's cards are the ones defending. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
@@ -47,10 +30,6 @@ function offered(game: Game): string[] {
     .map((action) => action.optionId);
 }
 
-/**
- * Answers every pending prompt: the first of `picks` on offer (each used
- * once), else `apply`, else whatever is offered first.
- */
 function drive(game: Game, ...picks: string[]) {
   const queue = [...picks];
   for (let guard = 0; guard < 40 && game.state.pendingEffect; guard++) {
@@ -162,8 +141,6 @@ describe("ST23-002 Shanks", () => {
     drive(game);
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(before + 2000);
 
-    // Still there while the opponent attacks into it, and set to lapse at
-    // the end of that turn: turn 12 is theirs, the first after this one.
     while (game.state.turn === 11) game.pass();
     expect(game.state.turnPlayerId).toBe("p2");
     expect(currentPower(game.state, "p1", "p1-leader", false)).toBe(
@@ -219,7 +196,6 @@ describe("ST23-003 Benn.Beckman", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "ST23-003" });
-    // 5000 is out of reach, so only the 4000 body is offered.
     drive(game, "fodder", "small");
 
     expect(boardIds(game, "p2")).toEqual(["big"]);

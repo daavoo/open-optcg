@@ -13,22 +13,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The seven five-card supplements -- ST-15, ST-16, ST-17, ST-19, ST-20, ST-24
- * and ST-27 -- as whole-product imports.
- *
- * One file, because they are one shape: a five-card box that extends a deck
- * already in the pool. For ST-16, ST-24 and ST-27 most of each product was
- * already programmed with the list that plays it, and what was left was two or
- * three cards each; the four added later were in the pool as nothing but a
- * block icon, so all twenty of their clauses are here.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter -- the documented
- * shape for a card outside a manifest, and why nothing here asserts on a win
- * rate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -168,8 +152,6 @@ describe("ST16-003 Charlotte Katakuri", () => {
   covers("ST16-003", "static");
 
   it("gains 2000 behind a {FILM} Leader on a spent board", () => {
-    // Six rested cards counts the cost area too, which is what makes the
-    // threshold reachable: no board of Characters gets to six on its own.
     const game = table("st16-003-on")
       .withLeader("p1", "ST16-004")
       .withBoard("p1", [character("kata", "ST16-003")])
@@ -254,7 +236,6 @@ describe('ST24-001 Capone"Gang"Bege', () => {
     game.play({ type: "play-card", cardNumber: "ST24-001" });
     settle(game);
 
-    // One drawn and one trashed, and the Bege itself has left the hand.
     expect(game.state.players.p1.hand).toHaveLength(handBefore - 1);
     expect(game.state.players.p1.trash.length).toBeGreaterThan(0);
   });
@@ -402,8 +383,6 @@ describe("ST27-002 Catarina Devon", () => {
   });
 
   it("draws nothing off its own self-trash", () => {
-    // The printed word is trash, not K.O., so this card's own [On K.O.] draw
-    // does not fire when it pays with itself.
     const game = table("st27-002-no-draw")
       .withLeader("p1", "OP09-093")
       .withBoard("p1", [character("devon", "ST27-002")])
@@ -467,7 +446,6 @@ describe("ST27-004 Sanjuan.Wolf", () => {
       )
       .build();
 
-    // Nine cards is two whole steps of four, so +2 on a printed 4.
     expect(
       effectiveCost(
         game.state,
@@ -526,14 +504,6 @@ const declineDefence = (game: Game) => {
 const boardNumbers = (game: Game, player: "p1" | "p2") =>
   game.state.players[player].board.map((card) => card.cardNumber);
 
-/**
- * Takes the default answer to each pending decision until `optionId` is on
- * offer, then picks it.
- *
- * A clause that places cards back in a chosen order asks one question per card
- * before it reaches the step under test, and none of those answers matter to
- * what is being asserted.
- */
 const resolveUntil = (game: Game, optionId: string) => {
   while (
     game.state.pendingEffect &&
@@ -559,8 +529,6 @@ describe("ST15-001 Atmos", () => {
     declineDefence(game);
     settle(game);
 
-    // Thatch's own "then add 1 card from the top of your Life cards to your
-    // hand" is the clause the price is aimed at, and it no longer resolves.
     game.play({ type: "play-card", cardNumber: "ST15-004" });
     settle(game);
 
@@ -568,9 +536,6 @@ describe("ST15-001 Atmos", () => {
   });
 
   it("costs nothing behind a Whitebeard Leader of another name", () => {
-    // The gate is the Leader's *name*, not its type, which is the difference
-    // between this clause and ST15-004's: Marco's deck runs the same Life-to-
-    // hand engine and never pays this price.
     const game = table("st15-001-wrong-leader")
       .withLeader("p1", "OP08-002")
       .withBoard("p1", [character("atmos", "ST15-001")])
@@ -703,7 +668,6 @@ describe("ST15-004 Thatch", () => {
 
     expect(currentPower(game.state, "p2", "target")).toBe(3_000);
     expect(game.state.players.p1.life).toHaveLength(lifeBefore - 1);
-    // One card out of hand to play it, one in off the Life stack.
     expect(game.state.players.p1.hand).toHaveLength(handBefore);
   });
 
@@ -763,9 +727,6 @@ describe("ST15-005 Portgas.D.Ace", () => {
   });
 
   it("shrinks by 2000 instead of leaving the field", () => {
-    // ST11-003 Backlight K.O.s a rested body at cost 5 or less, which is
-    // exactly this one -- and `removal: "off-field"` is the printed "removed
-    // from the field", so a bounce would raise the same prompt.
     const game = table("st15-005-save")
       .withLeader("p1", "ST11-001")
       .withHand("p1", [instance("backlight", "ST11-003")])
@@ -783,9 +744,6 @@ describe("ST15-005 Portgas.D.Ace", () => {
   });
 
   it("dies to a second removal the same turn", () => {
-    // The printed `[Once Per Turn]`, and the price compounding is the reason
-    // for it: the body that survived is a 4000, so the next answer is cheaper
-    // than the first.
     const game = table("st15-005-spent")
       .withLeader("p1", "ST11-001")
       .withHand("p1", [
@@ -824,7 +782,6 @@ describe("ST17-001 Crocodile", () => {
     game.play({ type: "resolve-effect", optionId: "warlord" });
     settle(game);
 
-    // One card out to play it, two drawn, one back on top of the deck.
     expect(game.state.players.p1.hand).toHaveLength(handBefore);
   });
 
@@ -864,8 +821,6 @@ describe("ST17-002 Trafalgar Law", () => {
   });
 
   it("pays the cost and gets nothing behind a Leader of another type", () => {
-    // The Leader gate sits on the payoff, exactly where the printed "If" does:
-    // the Character is returned either way.
     const game = table("st17-002-wrong-leader")
       .withHand("p1", [instance("law", "ST17-002")])
       .withBoard("p1", [character("fuel", "ST17-003")])
@@ -956,7 +911,6 @@ describe("ST17-005 Marshall.D.Teach", () => {
     settle(game);
 
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(2);
-    // The card is stacked, not trashed: it is the next draw.
     expect(game.state.players.p1.deck).toHaveLength(deckBefore + 1);
   });
 
@@ -1266,7 +1220,6 @@ describe("ST20-001 Charlotte Katakuri", () => {
     settle(game);
 
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
-    // The Life card stays in the stack: what is spent is the information.
     expect(game.state.players.p1.life).toHaveLength(lifeBefore);
     expect(
       game.state.players.p1.life.filter((card) => card.faceUp),
@@ -1411,7 +1364,6 @@ describe("ST20-005 Charlotte Linlin", () => {
     game.play({ type: "resolve-effect", optionId: "hand" });
     settle(game);
 
-    // A hand of two is the whole hand, so both go without a pick to make.
     expect(game.state.players.p2.hand).toHaveLength(0);
   });
 
@@ -1455,7 +1407,6 @@ describe("ST20-005 Charlotte Linlin", () => {
     game.play({ type: "resolve-effect", optionId: "life" });
     settle(game);
 
-    // Trashed, not dealt as damage: no Trigger fires and nothing reaches hand.
     expect(game.state.players.p2.life).toHaveLength(lifeBefore - 1);
     expect(game.state.players.p2.hand).toHaveLength(2);
   });

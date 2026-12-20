@@ -15,28 +15,9 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * (Purple) Sengoku: the list in
- * `packages/decks/src/op16-sengoku-manifest.ts`.
- *
- * Four of the deck's thirteen slots -- OP16-060's Leader ability and the
- * `[On Play]`/`[Activate: Main]` halves of Kuzan, Sakazuki and Garp -- came
- * into the pool with the set and are driven by `test/op16.test.ts`; Mamaragan
- * arrived with the Enel list and is driven by `test/op16-enel.test.ts`. What is
- * here is the nine identities this deck is the first shipped list to reach.
- *
- * Every DON!! clause below asserts the *whole* movement, not just the addition:
- * where the card prints a rest cost the rested count is checked too, and where
- * it prints a Leader condition the position is built twice, once behind
- * OP16-060 and once behind a Leader without the {Navy} type. A ramp clause
- * tested only for the DON!! it adds is a clause that could be ignoring both its
- * cost and its condition.
- */
-
 const DECK = "(Purple) Sengoku - Official Feature Deck";
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
-/** p1 on the turn behind OP16-060, clear board, all ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -44,16 +25,8 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/**
- * The same position behind a Leader without the {Navy} type.
- *
- * Half the deck's clauses read "If your Leader has the {Navy} type", and the
- * only way to show the check is live is to fail it -- `withLeader` swaps in
- * ST31's Red Luffy, whose types share nothing with the Navy shell.
- */
 const offType = (seed: string) => table(seed).withLeader("p1", "ST31-001");
 
-/** p1 defending, for the clauses that only fire under an attack. */
 const defending = (seed: string) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -67,13 +40,6 @@ function options(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/**
- * p1 defending a 6000-power attack on their Leader, at the Counter step.
- *
- * The Counter clause is only offered against an attack that would otherwise
- * connect, so the attacker carries given DON!! -- a bare ST31 body reads as
- * 3000 against a 5000 Leader and the engine correctly never asks.
- */
 function counterBattle(seed: string, board: ReturnType<typeof character>[]) {
   const game = defending(seed)
     .withBoard("p1", board)
@@ -92,7 +58,6 @@ function counterBattle(seed: string, board: ReturnType<typeof character>[]) {
   return game;
 }
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function finish(game: {
   state: GameState;
   play: (matcher: { type: "resolve-effect" }) => unknown;
@@ -108,9 +73,6 @@ describe("(Purple) Sengoku deck list", () => {
   });
 
   it("runs the 7-cost Admirals its DON!! deck can actually reach", () => {
-    // The mirror of `test/op16-enel.test.ts`'s Borsalino case: there the
-    // Leader prints a six-card DON!! deck and a 7-cost is uncastable, here the
-    // Leader prints ten and the whole list is built to fill it.
     const game = table("op16-sengoku-seven-cost")
       .withHand("p1", [instance("borsalino", "OP16-073")])
       .build();
@@ -141,7 +103,6 @@ describe("OP16-064 Koby", () => {
     expect(game.state.players.p1.hand).toEqual([
       expect.objectContaining({ instanceId: "tsuru" }),
     ]);
-    // The four it did not take are at the bottom, not in the trash.
     expect(game.state.players.p1.trash).toEqual([]);
     expect(game.state.players.p1.deck.slice(-4)).toEqual(
       expect.arrayContaining([
@@ -161,7 +122,6 @@ describe("OP16-064 Koby", () => {
 
     game.play({ type: "play-card", cardNumber: "OP16-064" });
 
-    // {Navy} and in the five, and still not on offer -- "other than [Koby]".
     expect(options(game.state)).not.toContain("koby-2");
   });
 });
@@ -185,7 +145,6 @@ describe("OP16-067 Tsuru", () => {
     game.play({ type: "resolve-effect", optionId: "garp" });
     finish(game);
 
-    // The discard is not optional, so the hand nets zero: one found, one gone.
     expect(game.state.players.p1.trash).toHaveLength(1);
     expect(game.state.players.p1.hand).toHaveLength(1);
   });
@@ -202,8 +161,6 @@ describe("OP16-067 Tsuru", () => {
     game.play({ type: "play-card", cardNumber: "OP16-067" });
     game.play({ type: "resolve-effect", optionId: "garp" });
 
-    // The search resolved before the discard chose, so Garp is in hand and
-    // eligible -- which is the only reason an empty hand is not a stuck effect.
     expect(options(game.state)).toContain("garp");
   });
 });
@@ -224,10 +181,8 @@ describe("OP16-066 Sengoku", () => {
     game.play({ type: "play-card", cardNumber: "OP16-066" });
     finish(game);
 
-    // Five of the seven on the field pay for it, and two more arrive rested.
     expect(game.state.players.p1.restedDon).toHaveLength(7);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
-    // Drew two and trashed two, so the one card it was held with survives.
     expect(game.state.players.p1.trash).toHaveLength(2);
     expect(game.state.players.p1.hand).toHaveLength(1);
   });
@@ -242,8 +197,6 @@ describe("OP16-066 Sengoku", () => {
     game.play({ type: "play-card", cardNumber: "OP16-066" });
     finish(game);
 
-    // The printed "Then" continues the conditional, so the draw and the
-    // discard go with the DON!!: none of it happens.
     expect(game.state.players.p1.donDeck).toHaveLength(3);
     expect(game.state.players.p1.hand).toEqual([]);
     expect(game.state.players.p1.trash).toEqual([]);
@@ -263,8 +216,6 @@ describe("OP16-070 Donquixote Rosinante", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     finish(game);
 
-    // Two of the seven pay for the body, two more rest as the cost, and one
-    // arrives rested: no active DON!! this turn, one more card on the field.
     expect(game.state.players.p1.activeDon).toHaveLength(3);
     expect(game.state.players.p1.restedDon).toHaveLength(5);
     expect(fieldDonCount(game.state, "p1")).toBe(8);
@@ -294,9 +245,6 @@ describe("OP16-070 Donquixote Rosinante", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     finish(game);
 
-    // The Leader check sits after the colon, so the DON!! rests either way --
-    // this is the one clause in the deck a wrong Leader makes strictly worse
-    // than declining.
     expect(game.state.players.p1.donDeck).toHaveLength(3);
     expect(game.state.players.p1.activeDon).toHaveLength(3);
   });
@@ -322,7 +270,6 @@ describe("OP16-073 Borsalino", () => {
     game.play({ type: "play-card", cardNumber: "OP16-073" });
     finish(game);
 
-    // All seven on the field pay for it; one comes back active, one rested.
     expect(game.state.players.p1.activeDon).toHaveLength(1);
     expect(game.state.players.p1.restedDon).toHaveLength(8);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
@@ -341,8 +288,6 @@ describe("OP16-073 Borsalino", () => {
 
     const borsalino = game.state.players.p1.board[0];
     expect(borsalino?.rested).toBe(false);
-    // The keyword outlasts the opponent's turn, which is what makes the
-    // clause a defence rather than a refresh.
     expect(hasKeyword(game.state, "p1", "borsalino", "Blocker")).toBe(true);
     expect(borsalino?.attachedDon).toEqual([]);
   });
@@ -383,7 +328,6 @@ describe('OP16-076 "The Three Admirals!!"', () => {
     for (const id of ["kuzan", "sakazuki", "borsalino"]) {
       expect(currentPower(game.state, "p1", id)).toBe(10000);
     }
-    // One DON!! for the Event and three more rested as its cost.
     expect(game.state.players.p1.restedDon).toHaveLength(4);
   });
 
@@ -396,16 +340,12 @@ describe('OP16-076 "The Three Admirals!!"', () => {
     finish(game);
     game.play({ summary: "Resolve battle" });
 
-    // 6000 of attack against a 5000 Leader plus 4000: the attack fails and the
-    // Life card stays where it is.
     expect(game.state.players.p1.life).toHaveLength(1);
   });
 
   it("is not offered in the Counter step with no Admiral on the board", () => {
     const game = counterBattle("op16-076-counter-empty", []);
 
-    // The clause is conditional, and adds nothing without an Admiral out, so
-    // the hand cannot spend it for any benefit here.
     const counter = game
       .legalActions()
       .find((action) => action.type === "activate-counter-event");
@@ -431,7 +371,6 @@ describe('OP16-077 "Buddha" Sengoku', () => {
     game.play({ type: "resolve-effect", optionId: "tsuru" });
     finish(game);
 
-    // Two found, one pitched: the Event replaces itself and then some.
     expect(game.state.players.p1.hand).toHaveLength(1);
     expect(
       game.state.players.p1.trash.map((card) => card.cardNumber),

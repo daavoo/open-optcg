@@ -10,27 +10,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's OP-18 card Q&A for the Blue, Purple and Yellow cards, one `it` per
- * ruling, named by its Q number. Rulings an existing card test already pins
- * are not repeated here.
- *
- * Bodies used for their printed facts alone:
- *  - OP18-043 Accelegator: vanilla Baroque Works, cost 4, 6000.
- *  - OP10-050: a vanilla 9000 to attack with.
- *  - OP10-031 / OP10-089: vanilla cost 5 / cost 6 bodies.
- *  - OP11-003: a vanilla {Straw Hat Crew}; OP18-073: a vanilla {Water Seven}.
- *  - FIX-001 / FIX-002: vanilla fixtures with no type the cards read.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase on a bare table, ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" }).bareTable();
 
-/** p2 acting, so p1 is the one answering. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
@@ -43,7 +28,6 @@ function effectOptions(state: GameState): string[] {
 const pick = (game: Game, optionId: string) =>
   game.play({ type: "resolve-effect", optionId });
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -65,7 +49,6 @@ const attack = (game: Game, attacker: string, target: string) =>
     targetInstanceId: target,
   });
 
-/** Declines the Block and Counter steps until the battle resolves. */
 function declineDefence(game: Game) {
   let guard = 0;
   while (
@@ -110,7 +93,6 @@ describe("OP18-041 Ms. All Sunday (Q1522, Q1523)", () => {
     attack(game, "attacker", "gator");
     declineDefence(game);
 
-    // p1 is never asked: the card is drawn and the discard is already p2's.
     expect(ids(game.state.players.p1.hand)).toEqual(["deck-1"]);
     expect(game.state.activePlayer).toBe("p2");
     expect(effectOptions(game.state)).toEqual(["p2-0", "p2-1"]);
@@ -137,7 +119,6 @@ describe("OP18-046 Mr.0 & Ms. All Sunday (Q1525)", () => {
       expect.arrayContaining(["leader-0", "leader-1", "leader-2"]),
     );
     pick(game, "leader-1");
-    // Two each to Character a, one to Character b, none to Mr.0.
     pick(game, "a");
     pick(game, "done");
     expect(effectOptions(game.state)).not.toContain("a");
@@ -207,7 +188,6 @@ describe("OP18-054 Mr.8 & Ms. Monday (Q1527)", () => {
   covers("OP18-054", "[Opponent's Turn]");
 
   it("Q1527: saves itself from the opponent's effect by trashing a card", () => {
-    // OP09-058 Special Muggy Ball: a cost-6-or-less bounce.
     const game = defending("op18-faq-1527")
       .withBoard("p1", [character("mr8", "OP18-054")])
       .withHand("p1", [instance("fodder", "FIX-001")])
@@ -254,7 +234,6 @@ describe("OP18-071 Trebol (Q1530)", () => {
   covers("OP18-071", "static");
 
   it("Q1530: returns 1 DON!! instead of itself leaving to the opponent's effect", () => {
-    // OP10-046 Kyros: an [On Play] K.O.
     const game = defending("op18-faq-1530")
       .withBoard("p1", [character("trebol", "OP18-071")])
       .withHand("p2", [instance("kyros", "OP10-046")])
@@ -294,8 +273,6 @@ describe("OP18-076 Shark Submerge 3 (Q1531)", () => {
   covers("OP18-076", "[On Your Opponent's Attack]");
 
   it("Q1531: a 6000 Leader brought down to 5000 by an effect qualifies", () => {
-    // OP13-002 is a 6000 Leader; EB05-001 Jewelry Bonney's [Activate: Main]
-    // gives it −1000 before p2 attacks.
     const game = defending("op18-faq-1531")
       .withLeader("p1", "OP13-002")
       .withStage("p1", instance("shark", "OP18-076"))
@@ -343,7 +320,6 @@ describe("OP18-078 Mini-Merry (Q1532)", () => {
       expect.arrayContaining(["c", "d"]),
     );
     pick(game, "c");
-    // The fourth pick closes the choice: Character d is never a fifth.
     expect(game.state.pendingEffect).toBeNull();
 
     const p1 = game.state.players.p1;
@@ -374,10 +350,7 @@ describe("OP18-117 Buster Call (Q1539)", () => {
       .withBoard("p2", [character("theirs", "OP18-113")])
       .build();
 
-    // Bandai lets the Event be cast for nothing; the engine withholds an Event
-    // whose only outcome is spending its cost, so the ruling's "nothing
-    // happens" is the absence of the offer. The board, the deck and the trash
-    // are untouched either way -- no wipe, no Vice Admirals.
+    // Engine withholds zero-outcome Events, so Bandai's "nothing happens" ruling is asserted as absence of the play offer.
     expect(
       game
         .legalActions()

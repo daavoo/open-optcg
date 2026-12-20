@@ -10,15 +10,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The card bugs OPTCGSim's 1.42a-1.44a patch notes (Aug-Oct 2026) say they
- * fixed, held against this engine: one case per note, named by the patch that
- * carried it. Each case drives the engine to the position the note describes
- * and asserts what the printed text says should happen there. A note whose
- * behaviour another file already pins is not repeated here.
- */
-
-/** A bare table on turn 11, `active` to act, every DON!! active. */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .seed(seed)
@@ -43,7 +34,6 @@ function attack(game: Game, attacker: string, target: string): void {
   });
 }
 
-/** Passes the Block and Counter steps with no defence. */
 function undefended(game: Game): void {
   while (
     (game.state.phase === "block" || game.state.phase === "counter") &&
@@ -85,8 +75,6 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
 
   covers("OP17-112", "[Your Turn]");
   it("OPTCGSim 1.43a: OP17-112 Charlotte Linlin still sets a negated 4000 [Trigger] Character to 8000", () => {
-    // OP17-114 prints 4000 and a [Trigger]. Negation strips that Character's
-    // own text; Linlin's clause is hers, so it still reaches the body.
     const game = table("optcgsim-op17-112")
       .withBoard("p1", [
         character("linlin", "OP17-112"),
@@ -108,8 +96,6 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
 
   covers("OP17-034", "[Activate: Main]");
   it("OPTCGSim 1.43a: OP17-034 Rockstar does not count DON!! given to the opponent's Leader on its own turn", () => {
-    // DON!! given to a card adds power only on its owner's turn, so on
-    // Rockstar's turn a 5000 Leader carrying one is still a 5000 Leader.
     const game = table("optcgsim-op17-034")
       .withLeader("p1", "OP17-020")
       .withBoard("p1", [character("rockstar", "OP17-034")])
@@ -175,8 +161,6 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
 
   covers("OP17-018", "[Counter]");
   it("OPTCGSim 1.44a: OP17-018 counts Characters of more than 8000 base power too", () => {
-    // OP06-007 Shanks prints 12000 and OP07-044 Mihawk 10000: neither is
-    // exactly 8000, and both are "8000 base power or more".
     const game = table("optcgsim-op17-018", "p2")
       .withHand("p1", [instance("event", "OP17-018")])
       .withBoard("p1", [
@@ -199,9 +183,6 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
 
   covers("EB02-030", "[Counter]");
   it("OPTCGSim 1.43a: EB02-030's hand trash does not draw for the OP12-040 Kuzan Leader", () => {
-    // Kuzan draws for a hand card trashed by a {Navy} card's effect. The card
-    // saved here is {Navy}, but the effect paying for it is EB02-030's, and
-    // EB02-030 is not {Navy}.
     const game = table("optcgsim-eb02-030-kuzan", "p2")
       .withLeader("p1", "OP12-040")
       .withHand("p1", [
@@ -275,8 +256,6 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
 
   covers("OP08-057", "[Activate: Main]");
   it("OPTCGSim 1.43a: OP08-057 King returns DON!! only once activated, and declining to activate costs nothing", () => {
-    // Declining is not activating: the DON!! −2 is paid by the activation
-    // itself, so a player who backs out simply never takes the action.
     const game = table("optcgsim-op08-057")
       .withLeader("p1", "OP08-057")
       .withBoard("p2", [character("target", "FIX-002")])
@@ -291,7 +270,6 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
 
   covers("EB03-038", "[Main]");
   it("OPTCGSim 1.43a: EB03-038 checks the DON!! counts before ramping", () => {
-    // p1 has 8 DON!! on the field to p2's 5: "equal to or less" fails.
     const game = table("optcgsim-eb03-038")
       .withHand("p1", [instance("event", "EB03-038")])
       .withBoard("p1", [character("germa", "OP10-063")])
@@ -312,7 +290,6 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
 
   covers("OP13-118", "[On Play]");
   it("OPTCGSim 1.43a: OP13-118 Luffy's lock leaves a cost-5 Stage playable", () => {
-    // OP12-081 Koala is a Black/Yellow Leader; OP05-040 is a cost-5 Stage.
     const game = table("optcgsim-op13-118")
       .withLeader("p1", "OP12-081")
       .withHand("p1", [
@@ -330,7 +307,6 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
       .filter((action) => action.type === "play-card")
       .map((action) => action.cardInstanceId);
     expect(plays).toContain("stage");
-    // OP05-050 Hina is base cost 3, under the lock's 5.
     expect(plays).toContain("big");
     game.play({ type: "play-card", cardNumber: "OP05-040" });
     expect(game.state.players.p1.stage?.instanceId).toBe("stage");
@@ -339,8 +315,6 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
   covers("OP17-015", "[On K.O.]");
   covers("OP12-081", "static");
   it("OPTCGSim 1.42a: OP17-015 Marco playing himself from the trash answers the OP12-081 Koala Leader", () => {
-    // Marco's [On K.O.] is a Character's effect playing a Character, which is
-    // the second of the two plays Koala's clause watches for.
     const game = table("optcgsim-op17-015-koala", "p2")
       .withLeader("p2", "OP12-081")
       .withBoard("p1", [character("marco", "OP17-015", { rested: true })])
@@ -374,8 +348,7 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
 
   covers("OP15-070", "[Opponent's Turn]");
   it("OPTCGSim 1.44a: OP15-070 Fuza reaches a Leader named [Shura]", () => {
-    // SEALED-LUFFY answers to every card name, so it is a [Shura] Leader --
-    // the only one in the pool. "All of your [Shura] cards" includes it.
+    // SEALED-LUFFY counts as every card name and is the only [Shura] Leader in the pool.
     const game = table("optcgsim-op15-070", "p2")
       .withLeader("p1", "SEALED-LUFFY")
       .withBoard("p1", [character("fuza", "OP15-070")])
@@ -419,8 +392,6 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
 
   covers("OP17-023", "static");
   it("OPTCGSim 1.44a: two negated OP17-023 Namis cannot save a Character between them", () => {
-    // p2's OP09-018 Get Out of Here! K.O.s Sanji, a {Straw Hat Crew}
-    // Character each Nami would otherwise rest herself to save.
     const game = table("optcgsim-negated-savers", "p2")
       .withHand("p2", [instance("gooh", "OP09-018")])
       .withBoard("p1", [

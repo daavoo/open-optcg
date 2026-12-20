@@ -33,8 +33,6 @@ function stubContext(
   };
 }
 
-/** A finished run: `count` games, both turn orders, the first deck winning
-    every game it went first in. */
 function finishedRun(count: number): AnalyticsGame[] {
   return Array.from({ length: count }, (_, index) => {
     const luffyFirst = index % 2 === 0;
@@ -55,22 +53,18 @@ describe("simulate matchup screen", () => {
   it("shows the lobby's two decks and one button, with no results yet", () => {
     const html = render(emptyState(), stubContext());
     expect(html).toContain("Simulate matchup");
-    // By the Leader and its colours, not the id.
     expect(html).toContain(`<b>${escapeHtml(deckDisplayName(LUFFY))}</b>`);
     expect(html).toContain(`<b>${escapeHtml(deckDisplayName(KID))}</b>`);
     expect(html).not.toContain(LUFFY);
     expect(DEFAULT_RUN_GAMES).toBe(100);
     expect(html).toMatch(/id="sim-run">.*Run 100 games<\/button>/s);
-    // The three sizes, the default pressed.
     for (const games of RUN_GAME_OPTIONS) {
       expect(html).toContain(`data-run-games="${games}"`);
     }
     expect(html).toMatch(/data-run-games="100" aria-pressed="true"/);
     expect(html).toMatch(/data-run-games="500" aria-pressed="false"/);
-    // The decks are the lobby's: nothing here changes them.
     expect(html).not.toContain('id="p1-deck"');
     expect(html).not.toContain("<select");
-    // The deck's name alone: no Leader, number, colours or format under it.
     expect(html).not.toContain("Standard");
     expect(html).not.toContain("matchup-verdict");
   });
@@ -87,7 +81,6 @@ describe("simulate matchup screen", () => {
     const state = emptyState();
     state.running = true;
     state.progress = { completed: 50, total: 100 };
-    // Half the games are in -- one whole turn order -- and still none is shown.
     state.pending = finishedRun(50);
     const html = render(state, stubContext());
     expect(html).toContain("50 / 100");
@@ -106,21 +99,17 @@ describe("simulate matchup screen", () => {
     );
     expect(html).toContain('class="turn-order"');
     expect(html).toContain('class="impact-columns"');
-    // The sections the page no longer carries.
     expect(html).not.toContain("matchup-facts");
     expect(html).not.toContain("How it ends");
     expect(html).not.toContain("field-strip");
     expect(html).not.toContain("Simulated in this browser");
     expect(html).not.toContain("Turn-order swing");
     expect(html).not.toContain("biggest win-rate split");
-    // Run again is the same button.
     expect(html).toContain('id="sim-run"');
   });
 
   it("lists every card, with the wins of each way it was used", () => {
     const state = emptyState();
-    // Luffy's ST31-001: cast in the 50 games it goes first (all won), used as
-    // a Counter in 10 of those and in the 50 it goes second (all lost).
     state.result = {
       pair: `${LUFFY}|${KID}|rules`,
       games: finishedRun(100).map((game, index) => {
@@ -142,7 +131,6 @@ describe("simulate matchup screen", () => {
     expect(html).toContain(
       "played in 50, won 100% · as a Counter in 60, won 17% · both in 10",
     );
-    // The card held and never used is in the full list, not only the top.
     const all = html.slice(html.indexOf('class="impact-all"'));
     expect(all).toContain("Every card <small>2 drawn or used</small>");
     expect(all).toContain('data-inspect-card="ST31-002"');
@@ -165,13 +153,9 @@ describe("simulate matchup screen", () => {
         render(state, stubContext()),
       )![1]!;
     };
-    // 66% is the top band's point estimate, but its range's near end is not:
-    // 59-72% over a 200-game run, and 56-75% over 100.
     expect(chip(132, 200)).toBe("Favoured");
     expect(chip(66, 100)).toBe("Slight edge");
-    // 58% of 100 still reaches below an even game.
     expect(chip(58, 100)).toBe("Too close to call");
-    // The same rate over four times the games has picked a side.
     expect(chip(232, 400)).toBe("Slight edge");
     expect(chip(80, 100)).toBe("Strongly favoured");
     expect(chip(20, 100)).toBe("Heavily unfavoured");
@@ -231,7 +215,6 @@ describe("simulate matchup screen", () => {
     const ctx = stubContext({ scorerAvailable: () => true });
     expect(render(emptyState(), ctx)).not.toContain("Heuristics");
     const state = emptyState();
-    // A run the rules agents played is not the learned model's result.
     state.result = { pair: `${LUFFY}|${KID}|rules`, games: finishedRun(100) };
     expect(render(state, ctx)).not.toContain("matchup-verdict");
     state.result = { pair: `${LUFFY}|${KID}|scorer`, games: finishedRun(100) };

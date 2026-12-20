@@ -71,10 +71,6 @@ function scenario(): GameState {
     Object.assign(state.players[playerId], {
       hand: [],
       deck: [],
-      // Not empty: a seat on 0 Life loses to the next attack that connects, so
-      // `lethal-close` reads a board built this way as a turn to end the game on
-      // and removes every play. Both seats hold Life so the position poses the
-      // ordinary turn these tests are about.
       life: Array.from({ length: 4 }, (_, index) =>
         card(`${playerId}-life-${index}`, "ST34-005"),
       ),
@@ -199,8 +195,6 @@ describe("implemented ST34 rules", () => {
       ),
     );
 
-    // Face-down Life is a bare instance: `faceUp` is written only when true,
-    // so setup-dealt and effect-added Life cards have one representation.
     expect(state.players.p1.life).toContainEqual(card("life", "ST34-003"));
     expect(observe(state, "p2").self.board[0]?.currentPower).toBe(0);
   });
@@ -247,8 +241,6 @@ describe("implemented ST34 rules", () => {
   it("offers Pudding and conditional Anana as Blockers", () => {
     const state = scenario();
     state.phase = "block";
-    // p1 acts -- it is defending -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     state.players.p1.board = [
@@ -432,8 +424,6 @@ describe("implemented ST34 rules", () => {
   it("resolves the successful guess Counter Event", () => {
     let state = scenario();
     state.phase = "counter";
-    // p1 acts -- it is defending -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     state.players.p1.hand = [card("event", "OP11-079")];
@@ -471,8 +461,6 @@ describe("implemented ST34 rules", () => {
   it("resolves Event Triggers and both On K.O. free-play effects", () => {
     let state = scenario();
     state.phase = "trigger";
-    // p1 acts -- it is resolving its own Trigger -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     state.players.p1.deck = [card("draw", "ST34-003")];
@@ -519,9 +507,6 @@ describe("implemented ST34 rules", () => {
       "opponent-don-3",
       "opponent-don-4",
     ];
-    // P-090 Smoothie is an "[Opponent's Turn]" free-play, so the fabricated
-    // attack has to bring the turn it implies with it: p2 is attacking, which
-    // only ever happens on p2's turn.
     state.turnPlayerId = "p2";
     state.activeAttack = fabricatedAttack(state, {
       attackerPlayerId: "p2",
@@ -579,8 +564,6 @@ describe("implemented ST34 rules", () => {
 
     state = scenario();
     state.phase = "trigger";
-    // p1 acts -- it is defending -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     state.players.p1.activeDon = [];
@@ -705,8 +688,6 @@ describe("implemented ST34 rules", () => {
       ),
     );
 
-    // The look is had and the DON!! paid, but the Character being attacked
-    // is not the card the power was given to.
     expect(state.activeAttack?.counterPower).toBe(0);
   });
 

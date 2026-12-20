@@ -7,19 +7,11 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * One scenario per printed clause of the OP10 cards that shipped with mechanics
- * but no test claiming them. Each case drives the engine to the decision the
- * clause opens, through public actions, and asserts on what it moved; the
- * printed wording is `pnpm card:text <card>`.
- */
-
 const DECKS = [
   "(Red) Monkey.D.Luffy - Starter Deck 31",
   "(Green) Roronoa Zoro - Starter Deck 32",
 ] as const;
 
-/** p1's turn, clear board, all ten DON!! active on both sides. */
 const table = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -27,7 +19,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2's turn, clear board: p1 is the defending seat. */
 const theirTurn = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -49,7 +40,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Settles the pending effect, taking each of `preferred` when it is offered. */
 function answer(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -69,7 +59,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Passes the Block and Counter steps so a declared attack resolves. */
 function undefended(game: Game): void {
   let guard = 0;
   while (
@@ -85,7 +74,6 @@ const leaderActivation = (action: { type: string }): boolean =>
   action.type === "activate-main" &&
   (action as { sourceInstanceId?: string }).sourceInstanceId === "p1-leader";
 
-/** p2 declares an attack on p1's Leader with `attacker`. */
 function attackLeader(game: Game, attacker = "attacker"): void {
   game.play({
     type: "attack",
@@ -102,9 +90,9 @@ describe("OP10-001 Smoker (Leader)", () => {
       turn(seed)
         .withLeader("p1", "OP10-001")
         .withBoard("p1", [
-          character("nami", "OP10-013"), // {Punk Hazard}, 7000
-          character("sengoku", "OP10-031"), // {Navy}, 7000
-          character("urouge", "OP10-101"), // neither, 7000
+          character("nami", "OP10-013"),
+          character("sengoku", "OP10-031"),
+          character("urouge", "OP10-101"),
         ])
         .build();
 
@@ -112,7 +100,6 @@ describe("OP10-001 Smoker (Leader)", () => {
     expect(currentPower(theirs.state, "p1", "nami")).toBe(8000);
     expect(currentPower(theirs.state, "p1", "sengoku")).toBe(8000);
     expect(currentPower(theirs.state, "p1", "urouge")).toBe(7000);
-    // The Leader is not one of "your Characters".
     expect(currentPower(theirs.state, "p1", "p1-leader")).toBe(5000);
 
     const mine = build("op10-001-aura-own", table);
@@ -135,20 +122,18 @@ describe("OP10-001 Smoker (Leader)", () => {
 
     expect(game.state.players.p1.restedDon).toHaveLength(1);
     expect(game.state.players.p1.activeDon).toHaveLength(4);
-    // [Once Per Turn]: the Leader is not offered a second time.
     expect(game.legalActions().filter(leaderActivation)).toEqual([]);
   });
 
   it("sets nothing active without a Character at 7000 power", () => {
     const game = table("op10-001-main-gate")
       .withLeader("p1", "OP10-001")
-      .withBoard("p1", [character("killer", "OP10-106")]) // 5000
+      .withBoard("p1", [character("killer", "OP10-106")])
       .withDonDeck("p1", 10)
       .withDon("p1", { active: 2, rested: 3 })
       .build();
 
     const offered = game.legalActions().find(leaderActivation);
-    // Either withheld or a no-op; what it may not do is set DON!! active.
     if (offered) {
       game.submit(offered);
       answer(game);
@@ -176,7 +161,6 @@ describe("OP10-018 Ten-Layer Igloo", () => {
     answer(game);
 
     expect(game.state.activeAttack?.counterPower).toBe(3000);
-    // Turn-scoped, on the card: the attacker swings for 5000 - 2000.
     expect(currentPower(game.state, "p2", "attacker")).toBe(3000);
     expect(ids(game.state.players.p1.trash)).toEqual(["igloo"]);
   });
@@ -196,7 +180,6 @@ describe("OP10-018 Ten-Layer Igloo", () => {
 
     expect(currentPower(game.state, "p1", "mine")).toBe(8000);
     game.pass();
-    // "during this turn": gone once p2's turn ends.
     expect(currentPower(game.state, "p1", "mine")).toBe(7000);
   });
 });
@@ -223,7 +206,6 @@ describe("OP10-025 Enel", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP10-025" });
-    // Exactly two, and the three just drawn are among the choices.
     expect(effectOptions(game.state)).toEqual(
       expect.arrayContaining(["kept", "d1", "d2", "d3"]),
     );
@@ -262,9 +244,9 @@ describe("OP10-029 Dracule Mihawk", () => {
     const game = table("op10-029")
       .withHand("p1", [instance("mihawk", "OP10-029")])
       .withBoard("p1", [
-        character("lucci", "OP09-038", { rested: true }), // ODYSSEY, 4
-        character("adio", "OP09-023", { rested: true }), // ODYSSEY, 9
-        character("nami", "OP10-013", { rested: true }), // not ODYSSEY
+        character("lucci", "OP09-038", { rested: true }),
+        character("adio", "OP09-023", { rested: true }),
+        character("nami", "OP10-013", { rested: true }),
       ])
       .build();
 
@@ -350,7 +332,6 @@ describe("OP10-037 Lim", () => {
 
     expect(game.state.turnPlayerId).toBe("p2");
     expect(onBoard(game, "p1", "lucci")?.rested).toBe(false);
-    // Only {ODYSSEY}: Nami stays rested through the opponent's turn.
     expect(onBoard(game, "p1", "nami")?.rested).toBe(true);
   });
 });
@@ -362,17 +343,15 @@ describe("OP10-041 Radio Knife", () => {
     const game = table("op10-041-main")
       .withHand("p1", [instance("knife", "OP10-041")])
       .withBoard("p2", [
-        character("mihawk", "ST32-003"), // cost 6
-        character("oden", "ST32-002", { rested: true }), // cost 5
-        character("teach", "ST27-005", { rested: true }), // cost 7
+        character("mihawk", "ST32-003"),
+        character("oden", "ST32-002", { rested: true }),
+        character("teach", "ST27-005", { rested: true }),
       ])
       .build();
 
     game.play({ type: "activate-main", sourceCardNumber: "OP10-041" });
-    // The rest: cost 6 or less, so the cost-7 body is not on offer.
     expect(effectOptions(game.state)).not.toContain("teach");
     game.play({ type: "resolve-effect", optionId: "mihawk" });
-    // The K.O.: rested and cost 5 or less -- Mihawk is rested now but costs 6.
     expect(effectOptions(game.state)).toEqual(["oden", "done"]);
     game.play({ type: "resolve-effect", optionId: "oden" });
     answer(game);
@@ -384,8 +363,8 @@ describe("OP10-041 Radio Knife", () => {
   it("rests a cost-4 Character off a Life card", () => {
     const game = theirTurn("op10-041-trigger")
       .withBoard("p2", [
-        character("attacker", "ST32-002", { playedTurn: 1 }), // cost 5
-        character("rayleigh", "ST32-004"), // cost 4
+        character("attacker", "ST32-002", { playedTurn: 1 }),
+        character("rayleigh", "ST32-004"),
       ])
       .withLife("p1", [instance("life-knife", "OP10-041")])
       .build();
@@ -408,8 +387,8 @@ describe("OP10-055 Marco", () => {
     const game = theirTurn("op10-055")
       .withBoard("p1", [character("marco", "OP10-055")])
       .withBoard("p2", [
-        character("attacker", "ST32-003", { playedTurn: 1 }), // 7000, cost 6
-        character("zoro", "ST32-005"), // cost 1
+        character("attacker", "ST32-003", { playedTurn: 1 }),
+        character("zoro", "ST32-005"),
       ])
       .build();
     attackLeader(game);
@@ -418,7 +397,6 @@ describe("OP10-055 Marco", () => {
     expect(game.state.activeAttack?.targetInstanceId).toBe("marco");
     undefended(game);
 
-    // Cost 4 or less: the 6-cost attacker is not offered.
     expect(effectOptions(game.state)).toEqual(["zoro", "done"]);
     game.play({ type: "resolve-effect", optionId: "zoro" });
     answer(game);
@@ -439,7 +417,7 @@ describe("OP10-066 Giolla", () => {
       .withBoard("p2", [
         character("attacker", "ST32-004", { playedTurn: 1 }),
         character("second", "ST32-005", { playedTurn: 1 }),
-        character("big", "ST32-003"), // cost 6
+        character("big", "ST32-003"),
       ])
       .build();
     attackLeader(game);
@@ -454,7 +432,6 @@ describe("OP10-066 Giolla", () => {
 
     undefended(game);
     answer(game);
-    // A second attack this turn: the once-per-turn use is spent.
     game.play({
       type: "attack",
       attackerInstanceId: "p2-leader",
@@ -500,7 +477,6 @@ describe("OP10-076 Baby 5", () => {
 
     expect(ids(game.state.players.p1.trash)).toEqual(["pitch"]);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
-    // Three rested to play Baby 5, one added active.
     expect(game.state.players.p1.activeDon).toHaveLength(activeBefore - 3 + 1);
   });
 
@@ -553,7 +529,6 @@ describe("OP10-082 Kuzan", () => {
       .build();
 
     game.play({ type: "activate-main", cardNumber: "OP09-058" });
-    // Choosing it is legal; the bounce simply cannot move it.
     game.play({ type: "resolve-effect", optionId: "kuzan" });
     answer(game);
 
@@ -565,9 +540,9 @@ describe("OP10-082 Kuzan", () => {
     const game = table("op10-082-main")
       .withBoard("p1", [character("kuzan", "OP10-082")])
       .withTrash("p1", [
-        instance("kuzan-2", "OP10-082"), // "other than [Kuzan]"
-        instance("wolf", "OP10-084"), // cost 5
-        instance("teach", "ST27-005"), // cost 7
+        instance("kuzan-2", "OP10-082"),
+        instance("wolf", "OP10-084"),
+        instance("teach", "ST27-005"),
       ])
       .withDeckTop("p1", [instance("draw", "ST31-003")])
       .build();
@@ -607,8 +582,8 @@ describe("OP10-086 Shiryu", () => {
       .withLeader("p1", "OP09-081")
       .withHand("p1", [instance("shiryu", "OP10-086")])
       .withBoard("p2", [
-        character("small", "OP09-007"), // cost 3
-        character("big", "ST32-004"), // cost 4
+        character("small", "OP09-007"),
+        character("big", "ST32-004"),
       ])
       .build();
 
@@ -659,9 +634,9 @@ describe("OP10-106 Killer", () => {
       .withBoard("p1", [character("killer", "OP10-106", { rested: true })])
       .withBoard("p2", [character("attacker", "ST32-003", { playedTurn: 1 })])
       .withDeckTop("p1", [
-        instance("heat", "OP09-007"), // {Kid Pirates}
-        instance("brook", "ST31-003"), // neither
-        instance("urouge", "OP10-101"), // {Supernovas}
+        instance("heat", "OP09-007"),
+        instance("brook", "ST31-003"),
+        instance("urouge", "OP10-101"),
         instance("under", "ST31-002"),
       ])
       .build();
@@ -681,7 +656,6 @@ describe("OP10-106 Killer", () => {
     answer(game);
 
     expect(ids(game.state.players.p1.hand)).toEqual(["heat"]);
-    // The rest go under the card that was never looked at.
     expect(ids(game.state.players.p1.deck)[0]).toBe("under");
     expect(ids(game.state.players.p1.deck).slice(1).sort()).toEqual([
       "brook",
@@ -787,9 +761,9 @@ describe("OP10-115 Let's Meet Again in the New World", () => {
   it("K.O.s a Character whose cost is within the opponent's Life count", () => {
     const game = theirTurn("op10-115-trigger")
       .withBoard("p2", [
-        character("attacker", "ST32-004", { playedTurn: 1 }), // cost 4
-        character("oden", "ST32-002"), // cost 5
-        character("zoro", "ST32-005"), // cost 1
+        character("attacker", "ST32-004", { playedTurn: 1 }),
+        character("oden", "ST32-002"),
+        character("zoro", "ST32-005"),
       ])
       .withLife("p2", [
         instance("t1", "ST32-002"),
@@ -803,7 +777,6 @@ describe("OP10-115 Let's Meet Again in the New World", () => {
     undefended(game);
 
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
-    // Four Life: cost 4 and below.
     expect(effectOptions(game.state)).toEqual(
       expect.arrayContaining(["attacker", "zoro"]),
     );
@@ -823,8 +796,8 @@ describe("OP10-119 Trafalgar Law", () => {
       .withLeader("p1", "OP10-022")
       .withHand("p1", [
         instance("law", "OP10-119"),
-        instance("urouge", "OP10-101"), // {Supernovas}
-        instance("brook", "ST31-003"), // not
+        instance("urouge", "OP10-101"),
+        instance("brook", "ST31-003"),
       ])
       .withLife("p1", [instance("old-life", "ST31-002")])
       .build();
@@ -835,10 +808,8 @@ describe("OP10-119 Trafalgar Law", () => {
     answer(game);
 
     const life = game.state.players.p1.life;
-    // Index 0 is the top of the Life area.
     expect(ids(life)).toEqual(["urouge", "old-life"]);
     expect(life[0]?.faceUp).not.toBe(true);
-    // Seven rested to pay for Law, one of them now given to the Leader.
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
     expect(game.state.players.p1.restedDon).toHaveLength(6);
   });

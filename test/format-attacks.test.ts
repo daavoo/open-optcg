@@ -1,9 +1,3 @@
-/**
- * The format rules about attacking.
- *
- * One of the files `format-heuristics.ts` is the map of -- see that file for
- * what lives where. A test belongs beside the rule it drives.
- */
 import { describe, expect, it } from "vitest";
 import {
   createPressThroughBlockersModule,
@@ -16,10 +10,6 @@ import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 import { createRulesAgent } from "../packages/cli/src/agent-factory.js";
 
-/**
- * The turn the opponent has no Life left. Reported from a real game: the seat
- * stood in front of a defenceless Leader and spent the turn playing cards.
- */
 describe("lethal close", () => {
   const module = createLethalCloseModule();
   // `bareTable()` empties the deck, so a Life *count* would deal nothing.
@@ -29,12 +19,6 @@ describe("lethal close", () => {
     instance("p1-life-3", "ST31-003"),
   ];
 
-  /**
-   * ST-31 facing a Leader with no Life and no Blocker, holding one Character
-   * that is 1000 short of the Leader's power and one 5-cost body in hand. Two
-   * DON!! is the whole budget, which is what makes the two uses of it exclusive:
-   * the play spends both, and the attack needs one.
-   */
   function defencelessLeader(
     options: { don?: number; blockers?: number } = {},
   ) {
@@ -46,24 +30,17 @@ describe("lethal close", () => {
       .seed("format-lethal-close")
       .bareTable()
       .atTurn(9, { active: "p1" })
-      // 5000 power, so a 3000 Brook is one DON!! short of winning the battle.
       .withLeader("p2", "ST21-001")
       .withBoard("p1", [character("p1-brook", "ST31-003")])
       .withBoard(
         "p2",
         Array.from({ length: options.blockers ?? 0 }, (_, index) =>
-          // ST31-002 Jinbe prints [Blocker]; the deck is irrelevant to whether
-          // the body can absorb an attack.
           character(`p2-blocker-${index}`, "ST31-002"),
         ),
       )
-      // Brook again: a 2-cost body, so the play and the attack want the same
-      // two DON!! and only one of them can have it.
       .withHand("p1", [instance("p1-hand-brook", "ST31-003")])
       .withLife("p2", [])
       .withLife("p1", LIFE_CARDS)
-      // The Leader has already swung, so the Character is the only attacker and
-      // the one DON!! it needs has nowhere else useful to go.
       .withRestedLeader("p1")
       .withDonDeck("p1", 10 - (options.don ?? 2))
       .build();
@@ -85,10 +62,6 @@ describe("lethal close", () => {
     module.veto?.(policyContext(observation), act);
 
   it("leaves the development plays alone, which was measured rather than argued", () => {
-    // The obvious companion rule -- "spend no DON!! on a body while a kill is
-    // live" -- is not here, and its absence is a result rather than an
-    // oversight. See `createLethalCloseModule` for the two arms that measured
-    // it and what each cost.
     const observation = defencelessLeader();
     expect(
       vetoOf(observation, actionOf(observation, "play-card")),
@@ -103,9 +76,6 @@ describe("lethal close", () => {
   });
 
   it("expresses no preference between the attachments, only that one be made", () => {
-    // Ranking the attachment that closes the attacker's battle lost twelve
-    // games and won none; `createLethalCloseModule` records why. The module is
-    // subtractive on `pass` alone, and leaves who gets the DON!! to the deck.
     const observation = defencelessLeader();
     const context = policyContext(observation);
     const attachments = observation.legalActions.filter(
@@ -153,11 +123,6 @@ describe("lethal close", () => {
     ).toBeUndefined();
   });
 
-  /**
-   * The turn that prompted the rule, driven end to end. Brook is 1000 short of
-   * the Leader it faces and the seat holds two DON!!; before this module the
-   * ladder attached neither to it and ended the turn.
-   */
   it("closes the game rather than ending the turn one DON!! short", async () => {
     const game = scenario()
       .decks(
@@ -188,15 +153,6 @@ describe("lethal close", () => {
 });
 
 describe("pressing the Leader through the Blockers", () => {
-  /**
-   * The traced turn 10, at the decision after the first swing was blocked.
-   *
-   * p2 holds three bodies that each out-power the 5000 opposing Leader and a
-   * Leader of its own at 8000, against one Blocker that can still block -- the
-   * Jinbe rested itself blocking, which is what made it a `threat-removal`
-   * target and what makes the K.O. a detour. Every DON!! is already on the
-   * Leader, so the next decision is the attack rather than an attachment.
-   */
   const pressTurn = (life: number) =>
     scenario()
       .decks(
@@ -206,8 +162,7 @@ describe("pressing the Leader through the Blockers", () => {
       .seed("format-press-through")
       .atTurn(10, { active: "p2" })
       .bareTable()
-      // Explicit cards: `bareTable()` empties the deck a Life count would be
-      // dealt from.
+      // Explicit cards required because bareTable() empties the deck a Life count would draw from.
       .withLife(
         "p1",
         Array.from({ length: life }, (_, index) =>
@@ -215,7 +170,6 @@ describe("pressing the Leader through the Blockers", () => {
         ),
       )
       .withBoard("p1", [
-        // Blocked already this turn, so it cannot block again (CR 6-2-3).
         character("jinbe", "OP05-066", { rested: true }),
         character("blocker", "ST26-002"),
       ])
@@ -266,8 +220,6 @@ describe("pressing the Leader through the Blockers", () => {
   });
 
   it("leaves the K.O. alone once the press no longer empties the Life", () => {
-    // Four swings, one of which the standing Blocker absorbs, against 4 Life:
-    // the press stops finishing the stack and the removal is a trade again.
     const observation = observe(pressTurn(4).state, "p2");
     const onJinbe = attacksOn(observation, "jinbe")[0]!;
     expect(

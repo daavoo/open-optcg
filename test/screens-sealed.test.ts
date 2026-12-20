@@ -92,7 +92,6 @@ describe("the sealed builder's auto-build", () => {
     expect(validateSealedDeck({ cards: deck }, state.run!.pool).errors).toEqual(
       [],
     );
-    // Every copy left in the sideboard is worth no more than the weakest kept.
     const value = (card: string) => SEALED_CARD_VALUES.OP18![card] ?? 0;
     const kept = Object.keys(deck).map(value);
     const left = [...playablePoolCards(state.run!.pool)]
@@ -137,15 +136,10 @@ describe("sealed screen render", () => {
     expect(html).toContain(
       'data-pick-expansion="OP15"\n      aria-pressed="true"',
     );
-    // The choice card shows the pick, not the default.
     expect(html).toContain(escapeHtml(requireSealedExpansion("OP15").title));
   });
 
   it("corrects a stored pick that names no expansion this build ships", () => {
-    // OP09 rather than a set code that might later be imported whole: the
-    // scenario is a stored pick from a build that offered something this one does
-    // not, and OP09 is in the pool only as the identities a few community decks
-    // play. It was OP13 here until OP13 became an expansion.
     const state = emptyState();
     state.expansion = "OP09";
     const html = renderLobby(state, stubContext());
@@ -176,10 +170,6 @@ describe("sealed screen render", () => {
     );
   });
 
-  /**
-   * The strongest pilot the build can actually offer, which is the reasoning
-   * the 1v1 lobby's default follows.
-   */
   describe("the opponent a fresh run defaults to", () => {
     const opened = (ctx: Partial<SealedContext>) => {
       const state = emptyState();
@@ -198,8 +188,6 @@ describe("sealed screen render", () => {
   });
 
   it("falls back to the rules agent when the learned model never arrives", () => {
-    // The hosted page fetches the model after it draws, so a run can begin on
-    // the learned model and then lose it.
     const state = runningState();
     state.run!.opponentController = "scorer";
     normalizeOpponentController(

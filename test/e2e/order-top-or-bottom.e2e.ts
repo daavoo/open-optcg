@@ -6,23 +6,12 @@ const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
 ).href;
 
-/**
- * The ordering composer on a "top or bottom" placement offers both ends.
- *
- * The engine offers such a placement as two actions, one per end, and the
- * composer drew only the first -- the bottom -- behind a single "Place them in
- * this order" button, so OP18-053 Mr.7 & Miss.Father'sDay, OP15-066 Satori and
- * every other "top or bottom of the deck" clause could never keep the cards on
- * top from the app.
- */
 test("a top-or-bottom placement offers both ends, in the composed order", async ({
   page,
 }) => {
   await page.goto(appUrl);
   await expect(page.locator("#setup-form")).toBeVisible();
 
-  // Turn 5 of a rules-vs-rules game, stopped at p1's OP15-066 Satori placing
-  // Vinsmoke Reiju and Gamma Knife.
   const savedMatch = {
     version: 1,
     config: {
@@ -120,7 +109,6 @@ test("a top-or-bottom placement offers both ends, in the composed order", async 
   await expect(top).toHaveAttribute("data-action", "r59:effect:order:0,1|2");
   await expect(bottom).toHaveAttribute("data-action", "r59:effect:order:0,1|0");
 
-  // Both ends carry the order the arrows compose, not only the first.
   await modal
     .getByRole("button", { name: "Move Vinsmoke Reiju later" })
     .click();

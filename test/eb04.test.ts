@@ -15,49 +15,15 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * EXTRA BOOSTER -EGGHEAD CRISIS- [EB-04], as a whole-set import.
- *
- * `packages/cards/src/eb04.ts` explains where the records come from; this file
- * is what holds the behaviour. Fifteen of the set's 61 identities were already
- * in the pool as cards four decks happen to play, and those are driven by the
- * files that shipped them -- `test/eb04-bonney.test.ts` for the nine on the
- * feature deck, `test/op17-kaido.test.ts` for EB04-030/031/032, and
- * `test/op16-nami.test.ts` and `test/op17-luffy-ace.test.ts` for the rest.
- * What is here is the other 46, plus the two engine rules the import needed.
- *
- * ## The two rules the set added
- *
- * `attackBlocked` on `StaticAbility` (EB04-005, EB04-051) and `requires` on
- * `ReplacementProgram` (EB04-044). Both exist because a printed clause could
- * not otherwise be expressed, and both are tested from the card rather than
- * from the primitive -- a rule that fires in a unit test and never in a game is
- * not support.
- *
- * ## Why no deck
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter. That is the
- * documented shape for a card outside a manifest, and it is also why nothing
- * here asserts on win rates: the set import changes no shipped deck's list.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that only open on the opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
-/**
- * The Leader carrying the identities EB-04's gates name and the pool prints
- * none of. See its record in `packages/cards/src/index.ts`; every use here is
- * paired with a case behind ST31's own Leader, which has none of them.
- */
 const TYPED_LEADER = "FIX-LEADER-EB04";
 
 function effectOptions(state: GameState): string[] {
@@ -66,33 +32,17 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
 
-/**
- * Take the apply branch of an `optional` prompt, if one is open.
- *
- * The engine elides the apply/skip prompt where declining and applying are
- * indistinguishable, so a test that always plays `"apply"` is asserting on the
- * prompt rather than on the card. This asks.
- */
+// Engine elides apply/skip when indistinguishable; guard with includes("apply") instead of assuming the prompt opens.
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 };
 
-/**
- * Take a removal replacement that has been offered.
- *
- * The prompt is a pair -- the plain removal and the "instead" -- so a test that
- * settles the effect generically takes the removal and proves nothing about the
- * replacement. Matched on the option's own id, which is keyed by the
- * *protector* rather than by the threatened card: EB04-043 guards its
- * teammates, so the two are not the same instance.
- */
 const takeReplacement = (game: Game, protectorInstanceId: string) => {
   game.play({
     type: "resolve-effect",
@@ -100,15 +50,6 @@ const takeReplacement = (game: Game, protectorInstanceId: string) => {
   });
 };
 
-/**
- * Decline the block and Counter steps, so a declared attack resolves -- and
- * take the plain Life card if the damage turns a `[Trigger]` over.
- *
- * The second half is not optional: a hit on the Leader can flip a Life card
- * whose Trigger the *defender* is then asked about, and a test about the
- * attacker has no business answering it. Adding it to hand is the neutral
- * answer.
- */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
@@ -153,8 +94,6 @@ const activateOffered = (
           sourceInstanceId,
     );
 
-// --- [On Play] --------------------------------------------------------------
-
 describe("EB04-006 Moda", () => {
   covers("EB04-006", "[On Play]");
 
@@ -175,8 +114,6 @@ describe("EB04-006 Moda", () => {
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toContain(
       "stage",
     );
-    // The other six go to the bottom, so nothing is lost and the next draw is
-    // not one of them.
     expect(game.state.players.p1.deck.slice(-6)).toHaveLength(6);
   });
 
@@ -190,8 +127,6 @@ describe("EB04-006 Moda", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "EB04-006" });
-    // Nothing eligible, so the engine skips the add step rather than prompting
-    // with only a decline -- and the Stage is still the eighth card down.
     expect(effectOptions(game.state)).not.toContain("stage");
     settle(game);
 
@@ -201,8 +136,6 @@ describe("EB04-006 Moda", () => {
   });
 
   it("looks for the Stage by name rather than by its shared type", () => {
-    // Moda is itself {Lulucia Kingdom}, so a type filter would find a second
-    // copy of Moda. The name is what makes this a one-of tutor.
     const game = table("eb04-006-name")
       .withHand("p1", [instance("moda", "EB04-006")])
       .withDeckTop("p1", [
@@ -239,9 +172,6 @@ describe("EB04-010 Lulucia Kingdom", () => {
   });
 
   it("sets the base, so DON!! the owner gives it still counts", () => {
-    // "Set the power to 0" is a replacement rather than removal: a 0-power body
-    // carrying two DON!! is a 2000, which is the difference between this Stage
-    // and a K.O.
     const game = table("eb04-010-base")
       .withHand("p1", [instance("stage", "EB04-010")])
       .withBoard("p2", [character("jinbe", "ST31-002")])
@@ -273,7 +203,6 @@ describe("EB04-010 Lulucia Kingdom's aura", () => {
   it("gives a base-cost-1 body +5000 while defending", () => {
     const game = defending("eb04-010-aura")
       .withStage("p1", instance("stage", "EB04-010"))
-      // OP01-016 Nami is a 1-cost 2000.
       .withBoard("p1", [character("nami", "OP01-016")])
       .build();
 
@@ -294,7 +223,6 @@ describe("EB04-010 Lulucia Kingdom's aura", () => {
       .withStage("p1", instance("stage", "EB04-010"))
       .withBoard("p1", [
         character("nami", "OP01-016"),
-        // ST31-003 Brook is a 2-cost: one over the line.
         character("brook", "ST31-003"),
       ])
       .build();
@@ -318,8 +246,6 @@ describe("EB04-011 Scaled Neptunian", () => {
   it("draws one per Neptunian and then trashes the same number", () => {
     const game = table("eb04-011-two")
       .withHand("p1", [instance("scaled", "EB04-011")])
-      // EB04-016 is the set's other {Neptunian}: with the played body that is
-      // two, so two cards in and two cards out.
       .withBoard("p1", [character("bird", "EB04-016", { playedTurn: 1 })])
       .build();
 
@@ -328,7 +254,6 @@ describe("EB04-011 Scaled Neptunian", () => {
     game.play({ type: "play-card", cardNumber: "EB04-011" });
     settle(game);
 
-    // One card left hand to be played, two drew, two trashed.
     expect(game.state.players.p1.hand).toHaveLength(handBefore - 1);
     expect(game.state.players.p1.trash.length - trashBefore).toBe(2);
   });
@@ -346,9 +271,6 @@ describe("EB04-011 Scaled Neptunian", () => {
   });
 
   it("draws every card before trashing any of them", () => {
-    // The printed "Then" is the whole card: at two Neptunians the hand the
-    // trash is paid from is the hand the draws produced, so a player holding
-    // nothing else still keeps a card. Interleaving would leave them at zero.
     const game = table("eb04-011-order")
       .withHand("p1", [instance("scaled", "EB04-011")])
       .withBoard("p1", [character("bird", "EB04-016", { playedTurn: 1 })])
@@ -395,8 +317,6 @@ describe("EB04-013 Carrot", () => {
   });
 
   it("restands the Leader even with no Minks Character to pick", () => {
-    // Two quantifiers in one sentence: the Characters are "up to 2" and the
-    // Leader is not qualified at all.
     const game = table("eb04-013-leader-only")
       .withLeader("p1", TYPED_LEADER)
       .withHand("p1", [instance("carrot", "EB04-013")])
@@ -430,8 +350,6 @@ describe("EB04-017 Mystoms", () => {
       .withLeader("p1", TYPED_LEADER)
       .withHand("p1", [
         instance("mystoms", "EB04-017"),
-        // EB04-019 is an Event, so only the Character qualifies; EB04-013 is
-        // {Minks} at cost 8, one the ceiling excludes.
         instance("carrot", "EB04-013"),
         instance("eleclaw", "EB04-019"),
         instance("small-minks", "EB04-017"),
@@ -441,9 +359,6 @@ describe("EB04-017 Mystoms", () => {
     game.play({ type: "play-card", cardNumber: "EB04-017" });
     settle(game);
 
-    // Nothing in hand is a {Minks} Character at 5 cost or less: EB04-013 is
-    // {Minks} at 8, EB04-019 is an Event, and a second Mystoms is a 6-drop --
-    // so the free play finds nothing and only the played body is on the board.
     expect(boardIds(game.state, "p1")).toEqual(["mystoms"]);
   });
 
@@ -476,8 +391,7 @@ describe("EB04-017 Mystoms' aura", () => {
       .build();
 
     const jinbe = game.state.players.p2.board[0]!;
-    // ST31-002 Jinbe is a printed 5-drop, and each of the two Mystoms gives
-    // its own −1 (copies of an aura stack: Bandai's P-027#2).
+    // Bandai ruling P-027#2: copies of an aura stack (each Mystoms gives -1 to 5-drop Jinbe).
     expect(effectiveCost(game.state, "p2", jinbe)).toBe(3);
   });
 
@@ -526,7 +440,6 @@ describe("EB04-018 Megalo", () => {
     settle(game);
 
     expect(boardIds(game.state, "p2")).toEqual([]);
-    // The rest is the cost, so the body that paid it is rested on the board.
     expect(
       game.state.players.p1.board.find((card) => card.instanceId === "megalo")
         ?.rested,
@@ -540,8 +453,6 @@ describe("EB04-018 Megalo", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "EB04-018" });
-    // The optional offer is still made -- the cost is the player's to pay --
-    // but there is no target behind it.
     settle(game);
 
     expect(boardIds(game.state, "p2")).toEqual(["vista"]);
@@ -550,7 +461,6 @@ describe("EB04-018 Megalo", () => {
   it("cannot reach a printed 9000", () => {
     const game = table("eb04-018-too-big")
       .withHand("p1", [instance("megalo", "EB04-018")])
-      // EB04-013 Carrot is a printed 9000: one thousand over the line.
       .withBoard("p2", [
         character("carrot", "EB04-013", { rested: true, playedTurn: 1 }),
       ])
@@ -563,12 +473,6 @@ describe("EB04-018 Megalo", () => {
   });
 
   it("is not held off by DON!! the opponent gave the body", () => {
-    // "8000 power or less" is read after modifiers -- but DON!! given to a
-    // Character only adds power on its *controller's* turn, so on this turn
-    // the 8000 is still an 8000 and the K.O. lands. That is the rule
-    // `donPowerApplies` states, and pinning it here is what stops a future
-    // reading of `maxCurrentPower` quietly making the opponent's spent DON!!
-    // into removal protection.
     const game = table("eb04-018-donned")
       .withHand("p1", [instance("megalo", "EB04-018")])
       .withBoard("p2", [
@@ -600,7 +504,6 @@ describe("EB04-021 Igaram", () => {
     game.play({ type: "play-card", cardNumber: "EB04-021" });
     settle(game);
 
-    // One out to be played, two in, one trashed.
     expect(game.state.players.p1.hand).toHaveLength(handBefore);
     expect(game.state.players.p1.trash.length - trashBefore).toBe(1);
   });
@@ -645,8 +548,6 @@ describe("EB04-022 Issho", () => {
   });
 
   it("spends the cards and gets nothing off a hand of five", () => {
-    // The gate is inside the cost: "you may trash: if they have 6 or more"
-    // pays first and checks second, so a miscount costs the cards.
     const game = table("eb04-022-short")
       .withHand("p1", [
         instance("issho", "EB04-022"),
@@ -675,7 +576,6 @@ describe("EB04-022 Issho", () => {
     game.play({ type: "play-card", cardNumber: "EB04-022" });
     settle(game);
 
-    // Unpayable, so the payoff is unreachable rather than free.
     expect(game.state.players.p2.hand).toHaveLength(6);
   });
 });
@@ -699,8 +599,6 @@ describe("EB04-023 Chaka & Pell", () => {
   });
 
   it("cannot draw once the Leader has already attacked", () => {
-    // "Your active Leader" is a precondition, not decoration: an 8-drop that
-    // wants to develop before swinging.
     const game = table("eb04-023-rested")
       .withHand("p1", [instance("chaka", "EB04-023")])
       .withRestedLeader("p1")
@@ -745,8 +643,6 @@ describe("EB04-025 Nefeltari Vivi", () => {
   });
 
   it("bottoms a card even when the free play finds nothing", () => {
-    // The discard is unconditional and has no "up to", so the two are
-    // sequenced rather than nested.
     const game = table("eb04-025-discard-only")
       .withHand("p1", [instance("vivi", "EB04-025")])
       .withHand("p2", [instance("theirs", "ST32-002")])
@@ -768,8 +664,6 @@ describe("EB04-025 Nefeltari Vivi", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "EB04-025" });
-    // Only the opponent's discard is left to resolve: the second Vivi is not
-    // an eligible free play, so the chain stops.
     expect(effectOptions(game.state)).toEqual(["theirs"]);
     settle(game);
 
@@ -815,14 +709,11 @@ describe("EB04-033 Groggy Monsters", () => {
     game.play({ type: "play-card", cardNumber: "EB04-033" });
     settle(game);
 
-    // `DON!! −1` returns one to the DON!! deck, so the field total drops.
     expect(fieldDon()).toBe(donBefore - 1);
     expect(boardIds(game.state, "p2")).toEqual([]);
   });
 
   it("reads printed power, so DON!! does not save a 6000", () => {
-    // "6000 base power or less" -- the printed number, so the K.O. lands
-    // through the DON!! the owner gave it.
     const game = table("eb04-033-base-power")
       .withHand("p1", [instance("groggy", "EB04-033")])
       .withBoard("p1", [
@@ -876,9 +767,6 @@ describe("EB04-036 Foxy", () => {
   });
 
   it("returns the DON!! and gets neither half behind another Leader", () => {
-    // The printed "Then" sits inside the Leader-gated sentence, so a Foxy
-    // played behind the wrong Leader pays and gets nothing -- not the rest for
-    // free.
     const game = table("eb04-036-wrong-leader")
       .withHand("p1", [instance("foxy", "EB04-036")])
       .withBoard("p2", [character("jinbe", "ST31-002")])
@@ -935,9 +823,6 @@ describe('EB04-039 Eustass"Captain"Kid', () => {
   covers("EB04-039", "[On Play]");
 
   it("adds an active DON!! from the DON!! deck", () => {
-    // `withDonDeck` puts two back: by turn 11 a real game has all ten on the
-    // field, and a clause that adds one from the deck has nothing to add.
-    // Eight active is exactly enough for the 7-cost body.
     const game = table("eb04-039-on-play")
       .withHand("p1", [instance("kid", "EB04-039")])
       .withDonDeck("p1", 2)
@@ -947,16 +832,13 @@ describe('EB04-039 Eustass"Captain"Kid', () => {
     game.play({ type: "play-card", cardNumber: "EB04-039" });
     settle(game);
 
-    // Seven rested to pay for the body, and the DON!! this clause adds arrives
-    // active beside the one left over.
     expect(game.state.players.p1.donDeck).toHaveLength(1);
     expect(game.state.players.p1.activeDon).toHaveLength(2);
     expect(game.state.players.p1.restedDon).toHaveLength(7);
   });
 
   it("adds nothing once the DON!! deck is empty", () => {
-    // The printed "up to 1" is what makes this legal rather than an error, and
-    // turn eleven is when it matters: every DON!! is already on the field.
+    // Relies on table() being turn 11 so all 10 DON!! are on the field and the DON!! deck is empty.
     const game = table("eb04-039-empty-don-deck")
       .withHand("p1", [instance("kid", "EB04-039")])
       .build();
@@ -1026,8 +908,6 @@ describe("EB04-048 Rob Lucci", () => {
   });
 
   it("offers itself as the Character to trash", () => {
-    // "1 of your Characters" includes this one, and nothing narrows it: a
-    // Lucci that trashes itself for a card is a line the text allows.
     const game = table("eb04-048-self")
       .withHand("p1", [instance("lucci", "EB04-048")])
       .build();
@@ -1050,7 +930,6 @@ describe("EB04-048 Rob Lucci's trash scaling", () => {
       .build();
 
     const lucci = game.state.players.p1.board[0]!;
-    // Eleven cards is two whole steps, not two and a fifth.
     expect(currentPower(game.state, "p1", "lucci")).toBe(6000 + 2000);
     expect(effectiveCost(game.state, "p1", lucci)).toBe(4 + 4);
   });
@@ -1075,14 +954,11 @@ describe("EB04-048 Rob Lucci's trash scaling", () => {
   });
 });
 
-// --- statics with no timing window -----------------------------------------
-
 describe("EB04-003 Smoker & Tashigi", () => {
   covers("EB04-003", "[Opponent's Turn]", "[Rush]");
 
   it("rewrites a Navy Leader's base power to 7000 on defence", () => {
     const game = defending("eb04-003-navy")
-      // OP10-001 Smoker, a {Navy} Leader printed at 5000.
       .withLeader("p1", "OP10-001")
       .withBoard("p1", [character("pair", "EB04-003", { playedTurn: 1 })])
       .build();
@@ -1181,8 +1057,6 @@ describe("EB04-005 Trafalgar Law", () => {
   });
 
   it("reads printed power, so DON!! on a small body does not open it", () => {
-    // A punish for a developed board: printed power is what "developed" means,
-    // so two DON!! on a 1000 is not a second 5000.
     const game = table("eb04-005-printed-power")
       .withBoard("p1", [character("law", "EB04-005", { playedTurn: 1 })])
       .withBoard("p2", [
@@ -1220,7 +1094,6 @@ describe("EB04-046 Doll", () => {
     const helmeppo = game.state.players.p1.board.find(
       (card) => card.instanceId === "helmeppo",
     )!;
-    // EB04-047 is a printed 3-drop and is {Navy}.
     expect(effectiveCost(game.state, "p1", helmeppo)).toBe(5);
   });
 
@@ -1272,10 +1145,8 @@ describe("EB04-051 Emet", () => {
   });
 
   it("attacks once a 12000 is on either board", () => {
-    // The printed clause names no side, so the opponent's giant opens it too.
     const game = table("eb04-051-open")
       .withBoard("p1", [character("emet", "EB04-051", { playedTurn: 1 })])
-      // EB04-061 Monkey.D.Luffy is a printed 12000.
       .withBoard("p2", [character("luffy", "EB04-061")])
       .build();
 
@@ -1296,10 +1167,6 @@ describe("EB04-057 Vegapunk", () => {
   covers("EB04-057", "static");
 
   it("makes its yellow Scientist teammates immune at two Life", () => {
-    // Driven through a real K.O. rather than through the immunity predicate:
-    // EB04-018 Megalo, from the other side of the table, is an opponent's
-    // effect that K.O.s a rested body at 8000 or less, and a 0-power Vegapunk
-    // is squarely inside that. The protected teammate is simply not offered.
     const game = defending("eb04-057-immune")
       .withLife("p1", 2)
       .withBoard("p1", [
@@ -1311,9 +1178,6 @@ describe("EB04-057 Vegapunk", () => {
 
     game.play({ type: "play-card", cardNumber: "EB04-018" });
     applyOptional(game);
-    // The body is still *offered*: immunity is enforced where the removal
-    // resolves, not where the target is chosen, which is how every other
-    // immunity in the pool reads. So the K.O. is aimed and does nothing.
     game.play({ type: "resolve-effect", optionId: "other" });
     settle(game);
 
@@ -1343,8 +1207,6 @@ describe("EB04-057 Vegapunk", () => {
       .withLife("p1", 2)
       .withBoard("p1", [
         character("vegapunk", "EB04-057", { rested: true, playedTurn: 1 }),
-        // OP01-016 Nami is red and no {Scientist}, so the aura's filter leaves
-        // it out however low the Life total is.
         character("nami", "OP01-016", { rested: true, playedTurn: 1 }),
       ])
       .withHand("p2", [instance("megalo", "EB04-018")])
@@ -1355,8 +1217,6 @@ describe("EB04-057 Vegapunk", () => {
     game.play({ type: "resolve-effect", optionId: "nami" });
     settle(game);
 
-    // Nami is gone and the Vegapunk beside it is not, off the same effect --
-    // which is the aura's filter doing the work rather than the Life gate.
     expect(boardIds(game.state, "p1")).toEqual(["vegapunk"]);
   });
 
@@ -1378,14 +1238,11 @@ describe("EB04-057 Vegapunk", () => {
   });
 });
 
-// --- [Activate: Main] -------------------------------------------------------
-
 describe("EB04-012 Kikunojo", () => {
   covers("EB04-012", "[Activate: Main]");
 
   it("restands a Land of Wano Leader the turn it lands", () => {
     const game = table("eb04-012-restand")
-      // OP06-022 Yamato, a {Land of Wano} Leader.
       .withLeader("p1", "OP06-022")
       .withHand("p1", [instance("kiku", "EB04-012")])
       .withRestedLeader("p1")
@@ -1399,17 +1256,12 @@ describe("EB04-012 Kikunojo", () => {
   });
 
   it("does nothing from a body that was not played this turn", () => {
-    // `[Once Per Turn]` alone would let a Kikunojo sitting on the board
-    // restand the Leader every turn after the one it arrived on.
     const game = table("eb04-012-old-body")
       .withLeader("p1", "OP06-022")
       .withBoard("p1", [character("kiku", "EB04-012", { playedTurn: 1 })])
       .withRestedLeader("p1")
       .build();
 
-    // The condition is the program's whole gate, so the engine withholds the
-    // activation rather than offering one that would spend the once-per-turn
-    // budget for nothing.
     expect(activateOffered(game, "p1", "kiku")).toBe(false);
     expect(game.state.players.p1.leaderRested).toBe(true);
   });
@@ -1423,8 +1275,6 @@ describe("EB04-012 Kikunojo", () => {
     game.play({ type: "play-card", cardNumber: "EB04-012" });
     settle(game);
 
-    // Two conditions, both printed, and neither implies the other: played this
-    // turn is satisfied here and the Leader's type is not.
     expect(activateOffered(game, "p1", "kiku")).toBe(false);
     expect(game.state.players.p1.leaderRested).toBe(true);
   });
@@ -1497,8 +1347,6 @@ describe("EB04-016 Bird Neptunian", () => {
     settle(game);
 
     expect(game.state.players.p1.activeDon).toHaveLength(7);
-    // The lock is the limit, so the second copy is no longer offered even
-    // though neither is `[Once Per Turn]`.
     expect(activateOffered(game, "p1", "second")).toBe(false);
   });
 });
@@ -1565,8 +1413,6 @@ describe("EB04-024 Terracotta", () => {
   });
 
   it("does not rest itself when the hand cannot pay", () => {
-    // The hand payment is the outer cost and the rest sits inside its payoff,
-    // so an empty hand costs nothing at all.
     const game = table("eb04-024-unpayable")
       .withBoard("p1", [character("terracotta", "EB04-024", { playedTurn: 1 })])
       .withHand("p1", [])
@@ -1581,8 +1427,6 @@ describe("EB04-036 Foxy's activation", () => {
   covers("EB04-036", "[Activate: Main]");
 
   it("adds a rested DON!! behind any Leader", () => {
-    // Ungated, unlike this card's `[On Play]`: the ramp works behind any
-    // Leader and the removal does not.
     const game = table("eb04-036-activate")
       .withBoard("p1", [character("foxy", "EB04-036", { playedTurn: 1 })])
       .withDonDeck("p1", 1)
@@ -1602,7 +1446,6 @@ describe('EB04-039 Eustass"Captain"Kid\'s activation', () => {
   it("trashes itself to play a Kid Pirates body of cost 5 or less", () => {
     const game = table("eb04-039-activate")
       .withBoard("p1", [character("kid", "EB04-039", { playedTurn: 1 })])
-      // OP10-106 Killer is {Kid Pirates} at cost 3.
       .withHand("p1", [instance("killer", "OP10-106")])
       .build();
 
@@ -1618,8 +1461,6 @@ describe('EB04-039 Eustass"Captain"Kid\'s activation', () => {
   });
 
   it("plays nothing out of the trash", () => {
-    // "From your hand" -- one word apart from EB04-047, and the difference
-    // between the two activations.
     const game = table("eb04-039-hand-only")
       .withBoard("p1", [character("kid", "EB04-039", { playedTurn: 1 })])
       .withTrash("p1", [instance("killer", "OP10-106")])
@@ -1640,10 +1481,8 @@ describe("EB04-045 Ginny", () => {
       .withBoard("p1", [
         character("ginny", "EB04-045", { playedTurn: 1 }),
         character("kuma", "EB04-055", { playedTurn: 1 }),
-        // EB04-023 Chaka & Pell is a cost-8 body.
         character("chaka", "EB04-023", { playedTurn: 1 }),
       ])
-      // The opponent's 8-drop counts too: the clause names no side.
       .withBoard("p2", [character("carrot", "EB04-013")])
       .build();
 
@@ -1652,7 +1491,6 @@ describe("EB04-045 Ginny", () => {
     game.play({ type: "resolve-effect", optionId: "kuma" });
     settle(game);
 
-    // EB04-055 is a printed 5000.
     expect(currentPower(game.state, "p1", "kuma")).toBe(6000);
   });
 
@@ -1678,7 +1516,6 @@ describe("EB04-047 Helmeppo", () => {
   it("trashes itself to replay a SWORD body out of the trash", () => {
     const game = table("eb04-047-trash")
       .withBoard("p1", [character("helmeppo", "EB04-047", { playedTurn: 1 })])
-      // OP11-013 Prince Grus is {SWORD} at cost 1.
       .withTrash("p1", [instance("grus", "OP11-013")])
       .build();
 
@@ -1691,8 +1528,6 @@ describe("EB04-047 Helmeppo", () => {
   });
 
   it("cannot replay the copy of itself it just trashed", () => {
-    // The cost lands this card in the very zone the payoff reads, which is why
-    // the name exclusion is not decoration.
     const game = table("eb04-047-exclusion")
       .withBoard("p1", [character("helmeppo", "EB04-047", { playedTurn: 1 })])
       .build();
@@ -1707,8 +1542,6 @@ describe("EB04-047 Helmeppo", () => {
     ]);
   });
 });
-
-// --- [Main] Events ----------------------------------------------------------
 
 describe("EB04-008 Distorted Future", () => {
   covers("EB04-008", "[Main]");
@@ -1734,8 +1567,6 @@ describe("EB04-008 Distorted Future", () => {
       .withBoard("p2", [character("jinbe", "ST31-002")])
       .build();
 
-    // The Life gate is the program's whole condition, so the Event is not even
-    // offered: a 1-cost card spent for nothing is worse than a card held.
     expect(eventOffered(game, "EB04-008")).toBe(false);
     expect(currentPower(game.state, "p2", "jinbe")).toBe(6000);
   });
@@ -1747,7 +1578,6 @@ describe("EB04-009 It's My Student's Farewell. I Want It to Be Proper.", () => {
   it("gives an active DON!! to a Rayleigh for −2000", () => {
     const game = table("eb04-009-main")
       .withHand("p1", [instance("event", "EB04-009")])
-      // ST32-004 Silvers Rayleigh, the named Character the cost is paid into.
       .withBoard("p1", [character("rayleigh", "ST32-004", { playedTurn: 1 })])
       .withBoard("p2", [character("jinbe", "ST31-002")])
       .build();
@@ -1759,7 +1589,6 @@ describe("EB04-009 It's My Student's Farewell. I Want It to Be Proper.", () => {
     settle(game);
 
     expect(currentPower(game.state, "p2", "jinbe")).toBe(4000);
-    // The DON!! is given, not spent: it stays on the field as power.
     expect(
       game.state.players.p1.board.find((card) => card.instanceId === "rayleigh")
         ?.attachedDon,
@@ -1772,10 +1601,7 @@ describe("EB04-009 It's My Student's Farewell. I Want It to Be Proper.", () => {
       .withBoard("p2", [character("jinbe", "ST31-002")])
       .build();
 
-    // Not offered at all: the shared Rayleigh-Event gate asks for a
-    // [Silvers Rayleigh] on the field before the Event can be activated
-    // (Bandai's OP12-016#2 / OP12-017#2 / OP12-019#2 rulings on the same
-    // clause).
+    // Bandai OP12-016#2 / OP12-017#2 / OP12-019#2 rulings: Event cannot be activated without [Silvers Rayleigh] on the field.
     expect(
       game
         .legalActions()
@@ -1803,8 +1629,6 @@ describe("EB04-019 Eleclaw", () => {
 
     const jinbe = game.state.players.p2.board[0]!;
     expect(effectiveCost(game.state, "p2", jinbe)).toBe(2);
-    // "1 of your cards" reaches the Leader, which is what makes the cost
-    // payable on an empty board.
     expect(game.state.players.p1.leaderRested).toBe(true);
   });
 
@@ -1830,7 +1654,6 @@ describe("EB04-029 I Heard the Sound...of a Lady's Teardrops Falling", () => {
 
   it("digs three for a Sanji or an Event and trashes the rest", () => {
     const game = table("eb04-029-main")
-      // OP12-041 Sanji, the named Leader.
       .withLeader("p1", "OP12-041")
       .withHand("p1", [instance("event", "EB04-029")])
       .withDeckTop("p1", [
@@ -1847,8 +1670,6 @@ describe("EB04-029 I Heard the Sound...of a Lady's Teardrops Falling", () => {
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toContain(
       "sanji",
     );
-    // The leftovers are trashed rather than bottomed: a miss costs three cards
-    // of deck.
     expect(game.state.players.p1.trash.map((card) => card.instanceId)).toEqual(
       expect.arrayContaining(["filler-a", "filler-b"]),
     );
@@ -1880,8 +1701,6 @@ describe("EB04-040 Flame Dragon Torch", () => {
     game.play({ type: "resolve-effect", optionId: "jinbe" });
     settle(game);
 
-    // EB04-030 is a printed 9000, and the Event itself costs one DON!! on top
-    // of the six it rests.
     expect(currentPower(game.state, "p1", "kaido")).toBe(12000);
     expect(
       game.state.players.p2.board.find((card) => card.instanceId === "jinbe")
@@ -1925,7 +1744,6 @@ describe("EB04-041 Stealth Black", () => {
       .withDonDeck("p1", 7)
       .build();
 
-    // Two gates and the DON!! one is false, so the offer is withheld.
     expect(eventOffered(game, "EB04-041")).toBe(false);
     expect(boardIds(game.state, "p1")).toEqual([]);
   });
@@ -1946,17 +1764,13 @@ describe("EB04-049 Finger Pistol Yellow Lotus", () => {
     game.play({ type: "resolve-effect", optionId: "jinbe" });
     settle(game);
 
-    // Two off the deck plus the Event itself.
     expect(game.state.players.p1.trash.length - trashBefore).toBe(3);
     expect(boardIds(game.state, "p2")).toEqual([]);
   });
 
   it("reads base cost, so a discounted 6-drop is out of range", () => {
-    // "Base cost of 5 or less" is the printed number, which is the whole
-    // reason `maxBaseCost` and `maxCost` are different fields.
     const game = table("eb04-049-base-cost")
       .withHand("p1", [instance("event", "EB04-049")])
-      // ST32-003 Dracule Mihawk is a printed 6-drop.
       .withBoard("p2", [character("mihawk", "ST32-003")])
       .build();
 
@@ -1992,7 +1806,6 @@ describe("EB04-050 I'll Whip You Into Shape. ♡", () => {
             (action as { targetInstanceId?: string }).targetInstanceId,
         );
 
-    // An active Character is not a legal target before the Event resolves.
     expect(targets()).toEqual(["p2-leader"]);
 
     game.play({ type: "activate-main", summary: "[EB04-050]" });
@@ -2021,13 +1834,9 @@ describe("EB04-060 Gum-Gum Hawk Gatling", () => {
     applyOptional(game);
     settle(game);
 
-    // One Life card into hand, the Egghead body out of it and onto Life: the
-    // Life total is unchanged and the hand is down by the Event and the body.
     expect(game.state.players.p1.life).toHaveLength(2);
     expect(game.state.players.p1.hand).toHaveLength(handBefore - 1);
     expect(game.state.players.p1.life[0]?.instanceId).toBe("sanji");
-    // Face-up, which is the opposite of every other Life-stacking clause: the
-    // opponent can see the Trigger coming and this deck can plan around it.
     expect(game.state.players.p1.life[0]?.faceUp).toBe(true);
     expect(currentPower(game.state, "p2", "jinbe")).toBe(5000);
   });
@@ -2044,8 +1853,6 @@ describe("EB04-060 Gum-Gum Hawk Gatling", () => {
     game.play({ type: "activate-main", summary: "[EB04-060]" });
     settle(game);
 
-    // The payoff is nested inside the cost, so an empty Life area buys
-    // nothing rather than getting the swap free.
     expect(game.state.players.p1.life).toHaveLength(0);
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toContain(
       "sanji",
@@ -2053,9 +1860,6 @@ describe("EB04-060 Gum-Gum Hawk Gatling", () => {
   });
 });
 
-// --- [Counter] Events -------------------------------------------------------
-
-/** p1 defending, with an attack open at the Counter step. */
 const counterStep = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -2085,8 +1889,6 @@ describe("EB04-008 Distorted Future's Counter", () => {
   covers("EB04-008", "[Counter]");
 
   it("gives the Leader +3000 whatever the Life total is", () => {
-    // Unconditional, unlike the `[Main]` half: at five Life the removal half
-    // is dead and this one is not, which is what keeps the slot live.
     const game = openAttack(
       counterStep("eb04-008-counter").withHand("p1", [
         instance("event", "EB04-008"),
@@ -2100,8 +1902,6 @@ describe("EB04-008 Distorted Future's Counter", () => {
   });
 
   it("is not offered while a Character is the one being attacked", () => {
-    // `target: { isLeader: true }` is printed: the buff names the Leader, so a
-    // blocked attack gets none of it -- and cannot be spent for any benefit.
     const game = openAttack(
       counterStep("eb04-008-blocked")
         .withHand("p1", [instance("event", "EB04-008")])
@@ -2121,8 +1921,6 @@ describe("EB04-009's Counter", () => {
   covers("EB04-009", "[Counter]");
 
   it("reaches a Character with no Rayleigh anywhere", () => {
-    // The disjunction: any Character qualifies, and the Leader only if it is
-    // the named one.
     const game = openAttack(
       counterStep("eb04-009-counter-character")
         .withHand("p1", [instance("event", "EB04-009")])
@@ -2158,7 +1956,6 @@ describe("EB04-019 Eleclaw's Counter", () => {
     const game = openAttack(
       counterStep("eb04-019-counter")
         .withHand("p1", [instance("event", "EB04-019")])
-        // EB04-017 Mystoms is {Minks}.
         .withBoard("p1", [character("minks", "EB04-017")]),
       "minks",
     ).build();
@@ -2189,13 +1986,10 @@ describe("EB04-020 Shark Brick Fist's Counter", () => {
   covers("EB04-020", "[Counter]");
 
   it("buffs a Fish-Man in the battle and restands another one", () => {
-    // The restand is what makes a 1-cost Counter worth more than the 3000 it
-    // prints: on the opponent's turn an active Fish-Man is a second blocker.
     const game = openAttack(
       counterStep("eb04-020-counter")
         .withHand("p1", [instance("event", "EB04-020")])
         .withBoard("p1", [
-          // EB04-015 Jinbe and EB04-033 Groggy Monsters are both {Fish-Man}.
           character("jinbe", "EB04-015"),
           character("groggy", "EB04-033", { rested: true }),
         ]),
@@ -2251,8 +2045,6 @@ describe("EB04-029's Counter", () => {
   });
 
   it("buys nothing with no second card to trash", () => {
-    // The card out of hand is the price, so a hand holding only the Event
-    // itself cannot reach the buff.
     const game = openAttack(
       counterStep("eb04-029-counter-broke")
         .withHand("p1", [instance("event", "EB04-029")])
@@ -2288,8 +2080,6 @@ describe("EB04-040 Flame Dragon Torch's Counter", () => {
     settle(game);
 
     expect(game.state.activeAttack?.counterPower).toBe(4000);
-    // The Event's own cost rests a DON!! and leaves it on the field; only the
-    // `DON!! −1` goes back to the DON!! deck.
     expect(fieldDon()).toBe(donBefore - 1);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
   });
@@ -2312,8 +2102,6 @@ describe("EB04-050's Counter", () => {
   });
 });
 
-// --- [When Attacking], [On Block], [On Your Opponent's Attack] -------------
-
 describe("EB04-004 Zeff", () => {
   covers("EB04-004", "[When Attacking]");
 
@@ -2329,8 +2117,6 @@ describe("EB04-004 Zeff", () => {
 
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(7000);
     game.pass();
-    // "Until the end of your opponent's next End Phase": still up while they
-    // attack into it, which is what the clause is for.
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(7000);
   });
 });
@@ -2345,7 +2131,6 @@ describe("EB04-016 Bird Neptunian's attack", () => {
         character("scaled", "EB04-011", { playedTurn: 1 }),
         character("third", "EB04-016", { playedTurn: 1 }),
       ])
-      // EB04-023 Chaka & Pell is a cost-8 body: exactly on the line.
       .withBoard("p2", [character("chaka", "EB04-023")])
       .build();
 
@@ -2399,9 +2184,6 @@ describe("EB04-022 Issho's attack", () => {
   });
 
   it("does nothing with no DON!! on it", () => {
-    // `[DON!! x1]` reads the DON!! given to this Character, not the field
-    // total, so a 5-cost 7000 has to be pushed to 8000 before its trick is
-    // live.
     const game = table("eb04-022-attacking-no-don")
       .withBoard("p1", [character("issho", "EB04-022", { playedTurn: 1 })])
       .withHand("p1", [instance("fodder", "ST31-002")])
@@ -2481,8 +2263,6 @@ describe("EB04-034 Charlotte Pudding", () => {
   });
 
   it("spends the card and gets nothing at three Events", () => {
-    // The gate is inside the cost: "you may trash: if you have 4 or more"
-    // pays first and checks second, so a miscount costs the card.
     const game = defending("eb04-034-reaction-short")
       .withBoard("p1", [character("pudding", "EB04-034")])
       .withHand("p1", [instance("fodder", "ST31-002")])
@@ -2506,9 +2286,6 @@ describe("EB04-034 Charlotte Pudding", () => {
   });
 });
 
-// --- [Trigger] and [On K.O.] ----------------------------------------------
-
-/** p2 holds the card under test, so p1's attack turns its Life card over. */
 const triggering = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
@@ -2524,13 +2301,6 @@ const flipLifeTrigger = (game: Game) => {
   game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
 };
 
-/**
- * Attack into the Life card and assert the Trigger is not offered at all.
- *
- * A Trigger whose program would do nothing is withheld rather than presented
- * and resolved for nothing, so "the clause did not fire" and "the clause was
- * never on the table" are different claims and this is the second.
- */
 const expectNoTriggerOffer = (game: Game) => {
   game.play({
     type: "attack",
@@ -2553,7 +2323,6 @@ describe("EB04-020 Shark Brick Fist's Trigger", () => {
     const game = triggering("eb04-020-trigger")
       .withBoard("p1", [
         character("attacker", "ST31-002", { playedTurn: 1 }),
-        // OP10-036 Perona is a printed 4-drop.
         character("perona", "OP10-036", { playedTurn: 1 }),
       ])
       .withLife("p2", [instance("life-event", "EB04-020")])
@@ -2578,8 +2347,6 @@ describe("EB04-020 Shark Brick Fist's Trigger", () => {
     flipLifeTrigger(game);
     settle(game);
 
-    // ST31-002 Jinbe is a printed 5-drop: one over the ceiling, and the only
-    // body on the board.
     expect(game.state.players.p1.board[0]?.rested).toBe(true);
     expect(
       game.state.players.p1.board[0]?.cannotRestUntilTurn ?? -1,
@@ -2594,8 +2361,6 @@ describe("EB04-027 Boa Hancock's Trigger", () => {
     const game = triggering("eb04-027-trigger")
       .withBoard("p1", [character("attacker", "ST31-002", { playedTurn: 1 })])
       .withLife("p2", [instance("life-hancock", "EB04-027")])
-      // OP07-107 Franky is a 5000 with a [Trigger]; ST31-002 Jinbe is a 6000
-      // with none, so neither its power nor its lack of a Trigger qualifies.
       .withHand("p2", [
         instance("franky", "OP07-107"),
         instance("jinbe", "ST31-002"),
@@ -2636,8 +2401,6 @@ describe("EB04-041 Stealth Black's Trigger", () => {
     flipLifeTrigger(game);
     settle(game);
 
-    // Two drawn and one trashed. Activating a Trigger sends the flipped Life
-    // card to the trash rather than to hand, which is the price of using it.
     expect(game.state.players.p2.hand).toHaveLength(handBefore + 1);
     expect(
       game.state.players.p2.trash.map((card) => card.instanceId),
@@ -2649,9 +2412,6 @@ describe("EB04-049 Finger Pistol Yellow Lotus's Trigger", () => {
   covers("EB04-049", "[Trigger]");
 
   it("runs the [Main] effect without paying the 4 cost", () => {
-    // "Activate this card's [Main] effect": a Trigger activates the effect,
-    // not the card, which is what makes a 4-cost Event the set's best Life
-    // card.
     const game = triggering("eb04-049-trigger")
       .withBoard("p1", [
         character("attacker", "ST31-002", { playedTurn: 1 }),
@@ -2666,10 +2426,7 @@ describe("EB04-049 Finger Pistol Yellow Lotus's Trigger", () => {
     game.play({ type: "resolve-effect", optionId: "victim" });
     settle(game);
 
-    // OP10-036 Perona is a printed 4-drop, inside the base-cost ceiling.
     expect(boardIds(game.state, "p1")).toEqual(["attacker"]);
-    // The mill is the cost and is still paid off the Trigger, and the flipped
-    // Life card joins it -- three cards for a K.O. and no DON!! at all.
     expect(game.state.players.p2.trash.length - trashBefore).toBe(3);
   });
 });
@@ -2689,11 +2446,8 @@ describe("EB04-051 Emet's Trigger", () => {
     flipLifeTrigger(game);
     settle(game);
 
-    // Both of the opponent's Characters, not a chosen one: mandatory text with
-    // no choice in it.
     expect(currentPower(game.state, "p1", "attacker")).toBe(3000);
     expect(currentPower(game.state, "p1", "other")).toBe(3000);
-    // The flip emptied the Life area, so the body arrives free.
     expect(boardIds(game.state, "p2")).toContain("life-emet");
   });
 
@@ -2730,8 +2484,6 @@ describe("EB04-055 Bartholomew Kuma's Trigger", () => {
     flipLifeTrigger(game);
     settle(game);
 
-    // Three and one is four: inside the printed five-or-less total, which is
-    // one number across the table rather than one player's.
     expect(boardIds(game.state, "p2")).toContain("life-kuma");
   });
 
@@ -2791,9 +2543,7 @@ describe("EB04-015 Jinbe", () => {
       .withBoard("p1", [
         character("jinbe", "EB04-015", { rested: true, playedTurn: 1 }),
       ])
-      // OP11-021 Jinbe is a {Fish-Man} Leader.
       .withLeader("p1", "OP11-021")
-      // ST32-002 Kouzuki Oden is green at cost 5.
       .withHand("p1", [instance("oden", "ST32-002")])
       .withBoard("p2", [character("carrot", "EB04-013", { playedTurn: 1 })])
       .build();
@@ -2810,8 +2560,6 @@ describe("EB04-015 Jinbe", () => {
     settle(game);
 
     expect(boardIds(game.state, "p1")).toEqual(["oden"]);
-    // "1 of your cards" reaches the Leader, which is what makes the cost
-    // payable on the turn this body was the board's last card.
     expect(game.state.players.p1.leaderRested).toBe(true);
   });
 
@@ -2854,7 +2602,6 @@ describe("EB04-055 Bartholomew Kuma's On K.O.", () => {
       .withBoard("p1", [
         character("kuma", "EB04-055", { rested: true, playedTurn: 1 }),
       ])
-      // EB04-045 Ginny is {Revolutionary Army} at cost 1.
       .withHand("p1", [instance("ginny", "EB04-045")])
       .withBoard("p2", [character("carrot", "EB04-013", { playedTurn: 1 })])
       .build();
@@ -2868,26 +2615,21 @@ describe("EB04-055 Bartholomew Kuma's On K.O.", () => {
     game.play({ type: "resolve-effect", optionId: "ginny" });
     settle(game);
 
-    // No Leader gate and no cost, unlike this card's `[Trigger]`.
     expect(boardIds(game.state, "p1")).toEqual(["ginny"]);
   });
 });
-
-// --- the signal-driven clauses and the removal replacements ----------------
 
 describe("EB04-035 Hitokiri Kamazo", () => {
   covers("EB04-035", "[Your Turn]", "[Blocker]");
 
   it("replaces a returned DON!! behind a Kid Pirates Leader", () => {
     const game = table("eb04-035-reaction")
-      // OP10-099 Eustass"Captain"Kid, a {Kid Pirates} Leader.
       .withLeader("p1", "OP10-099")
       .withBoard("p1", [
         character("kamazo", "EB04-035", { playedTurn: 1 }),
         character("foxy-a", "EB04-037", { playedTurn: 1 }),
         character("foxy-b", "EB04-037", { playedTurn: 1 }),
       ])
-      // EB04-033's `DON!! −1` is what raises the signal this watches.
       .withHand("p1", [instance("groggy", "EB04-033")])
       .withDonDeck("p1", 1)
       .build();
@@ -2896,7 +2638,6 @@ describe("EB04-035 Hitokiri Kamazo", () => {
     game.play({ type: "play-card", cardNumber: "EB04-033" });
     settle(game);
 
-    // The DON!! −1 returned one and this clause added one back, rested.
     expect(game.state.players.p1.restedDon.length).toBeGreaterThanOrEqual(1);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
   });
@@ -2915,7 +2656,6 @@ describe("EB04-035 Hitokiri Kamazo", () => {
     game.play({ type: "play-card", cardNumber: "EB04-033" });
     settle(game);
 
-    // The returned DON!! went back and nothing came out to replace it.
     expect(game.state.players.p1.donDeck).toHaveLength(2);
   });
 
@@ -2937,8 +2677,6 @@ describe("EB04-044 Koby", () => {
         character("koby", "EB04-044", { playedTurn: 1 }),
         character("attacker", "ST31-004", { playedTurn: 1 }),
       ])
-      // ST31-004 Monkey.D.Luffy is a 9000 and OP01-016 Nami a 2000, so the
-      // battle K.O.s the defender.
       .withBoard("p2", [character("nami", "OP01-016", { rested: true })])
       .build();
 
@@ -2956,8 +2694,6 @@ describe("EB04-044 Koby", () => {
   });
 
   it("draws nothing when its own Character is the one K.O.'d", () => {
-    // `movedOwner: "opponent"` is the whole point: every earlier rule of this
-    // shape watches its own controller's cards.
     const game = defending("eb04-044-own-body")
       .withBoard("p1", [
         character("koby", "EB04-044", { playedTurn: 1 }),
@@ -2980,13 +2716,11 @@ describe("EB04-044 Koby", () => {
 
   it("survives an opponent's removal behind a Navy Leader", () => {
     const game = defending("eb04-044-replacement")
-      // OP10-001 Smoker, whose type includes "Navy".
       .withLeader("p1", "OP10-001")
       .withBoard("p1", [
         character("koby", "EB04-044", { rested: true, playedTurn: 1 }),
       ])
       .withHand("p1", [instance("fodder", "ST31-002")])
-      // EB04-018 Megalo K.O.s a rested body at 8000 or less; Koby is a 7000.
       .withHand("p2", [instance("megalo", "EB04-018")])
       .build();
 
@@ -3003,14 +2737,12 @@ describe("EB04-044 Koby", () => {
   });
 
   it("survives losing a battle behind a Navy Leader", () => {
-    // The clause names no source, so a lost fight is a removal it answers.
     const game = defending("eb04-044-battle")
       .withLeader("p1", "OP10-001")
       .withBoard("p1", [
         character("koby", "EB04-044", { rested: true, playedTurn: 1 }),
       ])
       .withHand("p1", [instance("fodder", "ST31-002")])
-      // ST31-004 Monkey.D.Luffy is a 9000 against Koby's 7000.
       .withBoard("p2", [character("attacker", "ST31-004", { playedTurn: 1 })])
       .build();
 
@@ -3019,8 +2751,6 @@ describe("EB04-044 Koby", () => {
       attackerInstanceId: "attacker",
       targetInstanceId: "koby",
     });
-    // The offer opens inside the Counter step, so the step is passed only
-    // until it does.
     while (
       !game.state.pendingEffect &&
       (game.state.phase === "block" || game.state.phase === "counter")
@@ -3038,8 +2768,6 @@ describe("EB04-044 Koby", () => {
   });
 
   it("survives OP11-092 Helmeppo's end-of-turn bottom-deck", () => {
-    // Its own controller's effect: Helmeppo plays Koby from the trash and
-    // places it at the bottom of the deck at the end of the turn.
     const game = table("eb04-044-helmeppo")
       .withLeader("p1", "OP10-001")
       .withHand("p1", [
@@ -3076,8 +2804,6 @@ describe("EB04-044 Koby", () => {
   });
 
   it("is not protected behind a Leader whose type has no Navy in it", () => {
-    // The `requires` gate on the replacement, from the other side. Without it
-    // this body would be protected behind every Leader in the format.
     const game = defending("eb04-044-no-navy")
       .withBoard("p1", [
         character("koby", "EB04-044", { rested: true, playedTurn: 1 }),
@@ -3090,8 +2816,6 @@ describe("EB04-044 Koby", () => {
     applyOptional(game);
     game.play({ type: "resolve-effect", optionId: "koby" });
 
-    // Not even offered: the gate is checked where the replacement becomes
-    // eligible, so there is no "instead" to decline.
     expect(effectOptions(game.state)).not.toContain("replace:koby");
     settle(game);
 
@@ -3106,7 +2830,6 @@ describe("EB04-043 Kaku's replacement", () => {
     const game = defending("eb04-043-replacement")
       .withBoard("p1", [
         character("kaku", "EB04-043", { playedTurn: 1 }),
-        // EB04-045 Ginny is black at base cost 1, inside the printed filter.
         character("ginny", "EB04-045", { rested: true, playedTurn: 1 }),
       ])
       .withTrash("p1", copies(3, "ST31-002", "junk"))
@@ -3124,8 +2847,6 @@ describe("EB04-043 Kaku's replacement", () => {
   });
 
   it("protects the body printing it as well as its teammates", () => {
-    // `protects` filters the threatened card, and Kaku (black, base cost 3)
-    // matches its own filter -- which `excludesSelf` would wrongly deny.
     const game = defending("eb04-043-self")
       .withBoard("p1", [
         character("kaku", "EB04-043", { rested: true, playedTurn: 1 }),
@@ -3156,8 +2877,6 @@ describe("EB04-043 Kaku's replacement", () => {
     applyOptional(game);
     game.play({ type: "resolve-effect", optionId: "kaku" });
 
-    // An offer whose cost cannot be paid is worse than no offer: taking it
-    // would cancel the K.O. for free.
     expect(effectOptions(game.state)).not.toContain("replace:kaku");
     settle(game);
 

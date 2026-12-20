@@ -2,15 +2,6 @@ import { describe, expect, it } from "vitest";
 import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The 1st-place Blue Kuzan list from Bandai Hiroshima.
- *
- * The cards it shares with the ST-33 precon are driven in `test/st33.test.ts`.
- * What this file holds is that the list is the one the shelf and the policy
- * expect, and the clauses of the OP-12 cards it is the first shipped deck to
- * play: OP12-044 Sakazuki, OP12-051 Hina and OP12-056 Monkey.D.Garp.
- */
-
 const LIST = "(Blue) Kuzan - 1st Place Bandai Hiroshima";
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
 

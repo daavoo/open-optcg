@@ -8,11 +8,6 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, scenario } from "./support/index.js";
 
-/**
- * Written against `test/support` -- the builder reaches turn 3 and turn 4 by
- * passing, so "only on its controller's turn" is checked against two positions
- * a real game produces rather than by reassigning `activePlayer`.
- */
 function board(cardNumber: string, turn: number): GameState {
   return scenario()
     .decks("(Red) Monkey.D.Luffy - Starter Deck 31", "FIXTURE-BLUE")

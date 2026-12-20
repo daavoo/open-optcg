@@ -10,19 +10,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { instance, scenario } from "./support/index.js";
 
-/**
- * The TCG Match Making EB05 Donquixote Rosinante list, the Community list
- * behind the OP12-061 Leader.
- *
- * Every card it plays is driven in its set's card tests already; what this
- * file holds is that the list is the one the shelf and the policy expect: a
- * Standard-legal fifty under OP12-061, on the Tournaments shelf, and kept by
- * `op12-rosinante-policy.ts` on a searcher or a 4-cost Law -- not on the
- * Counter Events or the 2-cost Gum-Gum Lightning the generic keep would
- * accept. FlyestRaven's ChinoizeCup #125 list, a training list now, is piloted
- * by the same rule.
- */
-
 const LIST =
   "(Purple/Yellow) Donquixote Rosinante - TCG Match Making EB05 2026-11-12 #9";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */

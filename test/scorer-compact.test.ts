@@ -1,14 +1,3 @@
-/**
- * The small scorer's in-app half: the compact encoding of a decision, the
- * CPU forward pass, and the seat that plays it.
- *
- * The trained weights are a personal-build asset and never in the repo, so
- * the model is checked on a tiny pack with deterministic weights: what must
- * hold for any weights -- probabilities over exactly the offered options,
- * unchanged by the order the options or cards arrive in -- and that the seat
- * finishes a real game choosing only legal actions. ml's
- * `bridge/parity-compact.ts` checks a trained pack against MLX.
- */
 import { describe, expect, it } from "vitest";
 import { createGame, observe } from "@one-piece-sim/engine-core";
 import { cardRegistry } from "@one-piece-sim/cards";
@@ -75,10 +64,7 @@ const ROWS = new Map(
 );
 const CARDS = [...ROWS.keys()];
 
-/** A one-layer, width-8 model's tensors from a fixed sequence, each a
-    multiple of 2^-10 so float16 holds it exactly; `zones` is its zone table,
-    `globals` the global numbers it reads, `options` its option numbers and
-    `cardNumbers` its card numbers. */
+// Weights are multiples of 2^-10 so float16 holds them exactly.
 function tinyTensors(
   zones: number = ZONES.length,
   globals: number = GLOBAL_NUMBERS,
@@ -115,7 +101,6 @@ function tinyTensors(
   add("card.weight", [CARDS.length + 1, d]);
   add("zone.weight", [zones, d]);
   add("type.weight", [11, d]);
-  // A model before version 8 has no face-down kind.
   add("kind.weight", [
     options > V4_OPTION_NUMBERS ? KINDS.length : V7_KINDS,
     d,
@@ -141,9 +126,6 @@ function tinyTensors(
 
 const TINY_CONFIG = { d: 8, layers: 1, heads: 2, cards: CARDS.length };
 
-/** `tinyTensors` as a model; 16 zones is a model of the version-1 encoding,
-    31 global numbers one of the version-2 encoding, 28 option numbers one of
-    the version-3 encoding, 20 card numbers one of the version-4 encoding. */
 function tinyModel(
   zones: number = ZONES.length,
   globals: number = GLOBAL_NUMBERS,
@@ -196,9 +178,7 @@ describe("compact scorer encoding", () => {
         expect(ptr).toBeLessThan(decision.cards.length);
       }
     }
-    // Every visible card resolves to a row of the card table.
     for (const row of decision.cards) expect(row[0]).toBeGreaterThanOrEqual(0);
-    // The Leader's attack points at my Leader (zone 0) and theirs (zone 4).
     const attack = offered.findIndex(
       (action) =>
         action.type === "attack" &&
@@ -209,7 +189,6 @@ describe("compact scorer encoding", () => {
     const [, , attacker, target] = decision.options[attack]!;
     expect(decision.cards[attacker!]![1]).toBe(0);
     expect(decision.cards[target!]![1]).toBe(4);
-    // Giving Brook a DON!! points at Brook, a board card of mine (zone 2).
     const give = offered.findIndex(
       (action) =>
         action.type === "attach-don" && action.targetInstanceId === "brook",
@@ -221,7 +200,6 @@ describe("compact scorer encoding", () => {
   });
 });
 
-/** Copies per card number of a catalog deck: what its pilot knows of it. */
 function listOf(deckId: string): Record<string, number> {
   const list: Record<string, number> = {};
   for (const number of resolveDeck(deckId).cards)
@@ -263,9 +241,7 @@ describe("compact scorer encoding, version 2", () => {
         row[1] === zoneOf("my-unseen") && row[0] === ROWS.get("ST31-003"),
     );
     expect(inView("ST31-003")).toBeGreaterThan(0);
-    // Column 8 of a plain row is its count.
     expect(brook?.[2 + 8]).toBe(own["ST31-003"]! - inView("ST31-003"));
-    // A seat that is not told its list writes no unseen tokens of its own.
     const blind = compactDecision(observation, offered, ROWS);
     expect(blind.cards.some((row) => row[1] === zoneOf("my-unseen"))).toBe(
       false,
@@ -300,7 +276,6 @@ describe("compact scorer encoding, version 2", () => {
       seed: "scorer-compact-history",
       startingPlayer: "p1",
     });
-    // p2 attacks my Leader whenever it can; everything else takes the first offer.
     for (let step = 0; step < 2000 && state.phase !== "finished"; step += 1) {
       const view = observe(state, state.activePlayer);
       if (view.viewer === "p1") {
@@ -330,7 +305,6 @@ describe("compact scorer encoding, version 2", () => {
               row[0] === ROWS.get(view.opponent.leader.cardNumber),
           );
           expect(attacker).toBeDefined();
-          // Column 11 counts the attacks that went at my Leader.
           expect(attacker![2 + 11]).toBeGreaterThanOrEqual(1);
           return;
         }
@@ -371,10 +345,6 @@ describe("compact scorer encoding, version 2", () => {
   });
 });
 
-/**
- * p1 on the ST-26 list at its second ST26-005 `[When Attacking]` of the turn:
- * the first has set the Leader to 7000 and spent OP09-061's refund.
- */
 function secondLuffyPayment() {
   const game = scenario()
     .decks(
@@ -423,11 +393,8 @@ describe("compact scorer encoding, version 3", () => {
         V2_GLOBAL_NUMBERS,
         V4_GLOBAL_NUMBERS,
       );
-    // OP09-061 prints 5000; the opponent's ST32 Leader prints none of either.
     const theirs = observation.opponent.leader.power / 1000;
     expect(tail(before)).toEqual([5, 0, theirs, 0]);
-    // After the first payment: 7000 in force, the refund spent -- the two
-    // facts that make the second payment worth nothing.
     expect(tail(observation)).toEqual([7, 1, theirs, 0]);
   });
 
@@ -453,18 +420,13 @@ describe("compact scorer encoding, version 3", () => {
       observation.legalActions,
       ROWS,
     );
-    // Column 0 of a history row is the highest power, 8 the count.
     const token = (zone: (typeof ZONES)[number], number: string) =>
       decision.cards.find(
         (row) => row[1] === zoneOf(zone) && row[0] === ROWS.get(number),
       );
-    // Both Luffys declared, at 7000.
     expect(token("my-attacker", "ST26-005")?.[2 + 8]).toBe(2);
     expect(token("my-attacker", "ST26-005")?.[2]).toBe(7);
-    // The first payment's two DON!!, named by the card that returned them.
     expect(token("my-don-returned", "ST26-005")?.[2 + 8]).toBe(2);
-    // OP09-061's refund answered it: the once-per-turn the second payment
-    // would otherwise be hoping for.
     expect(token("my-activated", "OP09-061")?.[2 + 8]).toBe(1);
     expect(token("my-played", "ST26-005")).toBeUndefined();
   });
@@ -544,8 +506,6 @@ describe("compact scorer encoding, version 3", () => {
   });
 });
 
-/** EB02-061 Luffy's `[When Attacking]` prompt: return 2 active DON!! to set
-    it active and add the top Life card to hand. */
 function luffyRestand() {
   const game = scenario()
     .decks(
@@ -565,7 +525,6 @@ function luffyRestand() {
   return observe(game.state, "p1");
 }
 
-/** [type, kind, ptr1, ptr2, row] come before an option's numbers. */
 const OPTION_INDEX = 5;
 
 describe("compact scorer encoding, version 4", () => {
@@ -621,16 +580,12 @@ describe("compact scorer encoding, version 4", () => {
   });
 });
 
-/** The version-5 global numbers: [timed, called, turns left / 3, turns to
-    the call / 10], then [held DON!!, extra turns, On Play negated] for me
-    and for the opponent. */
 const v5Globals = (observation: ReturnType<typeof observe>) =>
   compactDecision(observation, observation.legalActions, ROWS).global.slice(
     V4_GLOBAL_NUMBERS,
     45,
   );
 
-/** The card row of `instanceId`'s token, after [row, zone]. */
 function cardNumbersOf(
   observation: ReturnType<typeof observe>,
   zone: (typeof ZONES)[number],
@@ -645,7 +600,6 @@ function cardNumbersOf(
   return row.slice(2);
 }
 
-/** A Thousand Sunny in p1's Stage area, ready to rest for its gift. */
 function sunnyPosition() {
   return scenario()
     .decks(
@@ -681,7 +635,6 @@ describe("compact scorer encoding, version 5", () => {
   });
 
   it("carries each side's On Play negation", () => {
-    // OP09-081 Marshall.D.Teach's own text: his side never gets an [On Play].
     const game = scenario()
       .withLeader("p1", "OP09-081")
       .atTurn(3, { active: "p1" })
@@ -705,7 +658,6 @@ describe("compact scorer encoding, version 5", () => {
     const mine = cardNumbersOf(after, "my-stage", "ST31-005");
     expect(mine[3]).toBe(1);
     expect(mine[9]).toBe(after.self.stage?.dormantAbility ? 1 : 0);
-    // Across the table: rested is public, the dormant reason is not.
     const theirs = cardNumbersOf(
       observe(game.state, "p2"),
       "op-stage",
@@ -717,14 +669,12 @@ describe("compact scorer encoding, version 5", () => {
 
   it("marks a Blocker the card's own text can switch on", () => {
     const { observation } = battlePosition();
-    // ST31-003 Brook prints a conditional [Blocker].
     const brook = cardNumbersOf(observation, "my-board", "ST31-003");
     const conditional = brook.slice(
       CARD_CONDITIONAL_COLUMN,
       CARD_CONDITIONAL_COLUMN + 6,
     );
     expect(conditional).toEqual([1, 0, 0, 0, 0, 0]);
-    // A Leader with nothing conditional writes zeros there.
     const leader = cardNumbersOf(
       observation,
       "op-leader",
@@ -736,8 +686,6 @@ describe("compact scorer encoding, version 5", () => {
   });
 
   it("writes a hand card's granted Counter as its change from the printed one", () => {
-    // OP16-118 Portgas.D.Ace makes every 8000-power Character in hand a 2000
-    // Counter; OP17-008 Jozu prints none.
     const game = scenario()
       .decks(
         "(Red) Edward.Newgate - Official Feature Deck",
@@ -764,7 +712,6 @@ describe("compact scorer encoding, version 5", () => {
   });
 
   it("expects a list for a Leader the catalog has no deck for", () => {
-    // OP09-022 Lim fronts no catalog deck; tournament lists give it a prior.
     expect(
       Object.values(deckManifests).some((m) => m.leader === "OP09-022"),
     ).toBe(false);
@@ -824,7 +771,6 @@ describe("compact scorer encoding, version 5", () => {
       V4_CARD_NUMBERS,
     );
     expect(model.score(decision).probs).toEqual(model.score(v4).probs);
-    // And the Stage's flag reaches a version-5 model.
     const v5 = tinyModel();
     const unrested = {
       ...decision,
@@ -836,10 +782,6 @@ describe("compact scorer encoding, version 5", () => {
   });
 });
 
-/**
- * p1 on the ST-31 list, its Thousand Sunny ready to rest, against Spandam with
- * `life` as p2's Life, top first; my own Life's top card is face up too.
- */
 function lifeTopPosition(life: ReturnType<typeof instance>[]) {
   return scenario()
     .decks(
@@ -862,7 +804,6 @@ function lifeTopPosition(life: ReturnType<typeof instance>[]) {
     .build();
 }
 
-/** Every life-up token of `zone`, as [card number, count, Life top flag]. */
 function lifeUpTokens(
   observation: ReturnType<typeof observe>,
   zone: "my-life-up" | "op-life-up",
@@ -889,7 +830,6 @@ describe("compact scorer encoding, version 6", () => {
       ["OP18-109", 1, 1],
       ["OP18-101", 1, 0],
     ]);
-    // Face-up Life is public: p2 reads the same two facts across the table.
     const theirs = observe(game.state, "p2");
     expect(lifeUpTokens(theirs, "op-life-up")).toEqual([["ST31-002", 1, 1]]);
     expect(lifeUpTokens(theirs, "my-life-up")).toEqual([
@@ -911,8 +851,6 @@ describe("compact scorer encoding, version 6", () => {
   });
 
   it("flags the shared token when the top card's number is face up lower down too", () => {
-    // One token a card number, as version 5 wrote it: the count says two are
-    // face up, the flag that one of them is next.
     const game = lifeTopPosition([
       instance("their-top", "OP18-109", { faceUp: true }),
       instance("their-next", "OP18-103"),
@@ -946,8 +884,6 @@ describe("compact scorer encoding, version 6", () => {
       instance("their-next", "OP18-103"),
       instance("their-third", "OP18-109", { faceUp: true }),
     ]);
-    // A rested Stage: version 5 already wrote its flags, so a version-5
-    // model keeps them, as only a version-4 one has them cleared.
     game.play({ type: "activate-main", sourceCardNumber: "ST31-005" });
     game.play({ optionId: "p1-leader" });
     const observation = observe(game.state, "p1");
@@ -972,8 +908,6 @@ describe("compact scorer encoding, version 6", () => {
       V5_CARD_NUMBERS,
     );
     expect(model.score(decision)).toEqual(model.score(v5));
-    // Both of those pass through the model's own reading, so the Stage's flag
-    // is checked to reach it: a cleared one would score the same either way.
     const unrested = {
       ...v5,
       cards: v5.cards.map((row) =>
@@ -983,7 +917,6 @@ describe("compact scorer encoding, version 6", () => {
       ),
     };
     expect(model.score(v5).probs).not.toEqual(model.score(unrested).probs);
-    // And the flag reaches a version-6 model.
     const v6 = tinyModel();
     const unflagged = {
       ...decision,
@@ -998,8 +931,6 @@ describe("compact scorer encoding, version 6", () => {
 describe("compact scorer encoding, version 8", () => {
   const LUFFY = "(Green/Blue) Monkey.D.Luffy - Official Feature Deck";
   const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
-  /** p2's ST31-004, played turns ago, held down by OP16-056 Mr.3 until turn
-      6: a healthy Character with an attack lock. */
   function lockedPosition() {
     const game = scenario()
       .decks(LUFFY, ZORO)
@@ -1080,7 +1011,6 @@ describe("compact scorer encoding, version 8", () => {
         ),
       ]);
     }
-    // A hand card's power, which no earlier column gave.
     const hand = decision.cards.filter((row) => row[1] === zoneOf("my-hand"));
     expect(hand.some((row) => row[2 + CARD_PRINTED_COLUMN + 1]! > 0)).toBe(
       true,
@@ -1115,7 +1045,6 @@ describe("compact scorer encoding, version 8", () => {
     );
     expect(second![2]).toBeGreaterThanOrEqual(0);
     expect(third![2]).toBe(-1);
-    // The two K.O. branches name the same action, so only the pointer differs.
     const bits = (row: number[]) =>
       row.slice(5 + OPTION_MODE_COLUMN, 5 + OPTION_MODE_COLUMN + 8);
     expect(bits(first!)).toEqual(bits(second!));
@@ -1167,8 +1096,6 @@ describe("compact scorer encoding, version 8", () => {
       },
     ] as LegalAction[];
     const decision = compactDecision(observation, offered, ROWS);
-    // What version 6 wrote: no board facts on a Character that is not sick,
-    // no pointer on a mode, and a face-down pick as "other" with no numbers.
     const v6: CompactDecision = {
       ...decision,
       cards: decision.cards.map((row) =>
@@ -1202,7 +1129,6 @@ describe("compact scorer encoding, version 8", () => {
       V6_CARD_NUMBERS,
     );
     expect(model.score(decision)).toEqual(model.score(v6));
-    // And a version-8 model reads the lock: clearing it changes its scores.
     const v8 = tinyModel();
     const unlocked = {
       ...decision,
@@ -1230,7 +1156,6 @@ describe("compact scorer model", () => {
 
   it("scores a batch as it scores each decision alone", async () => {
     const other = compactDecision(observation, offered.slice(0, 2), ROWS);
-    // Every stage's work stacked over the three, as a GPU pass runs it.
     const batch = await model.scoreMany([decision, other, decision], (stage) =>
       model.runOnCpu(stage),
     );
@@ -1253,7 +1178,6 @@ describe("compact scorer model", () => {
     model.score(reversed).probs.forEach((p, k) => {
       expect(p).toBeCloseTo(back[k]!, 6);
     });
-    // Reverse the cards too, re-pointing every option at its card's new index.
     const C = decision.cards.length;
     const moved = (ptr: number) => (ptr < 0 ? ptr : C - 1 - ptr);
     const shuffled: CompactDecision = {
@@ -1303,7 +1227,6 @@ describe("compact scorer seat", () => {
   });
 });
 
-/** Float16 bits of a value float16 holds exactly (see `tinyTensors`). */
 function halfBits(x: number): number {
   if (x === 0) return 0;
   const sign = x < 0 ? 0x8000 : 0;
@@ -1315,7 +1238,6 @@ function halfBits(x: number): number {
   );
 }
 
-/** Tensors as a pack's float16 blob and its entries. */
 function packed(tensors: Map<string, Tensor>) {
   const entries: Record<string, { offset: number; shape: number[] }> = {};
   let offset = 0;
@@ -1346,7 +1268,6 @@ describe("compact scorer deck adapter", () => {
     cards: CARDS,
     ...packed(tinyTensors()),
   };
-  // A rank-1 update of one block layer: a (in 8, rank 1), b (rank 1, out 24).
   const a = new Float32Array(8).map((_, i) => (i - 3) / 8);
   const b = new Float32Array(24).map((_, j) => ((j % 5) - 2) / 4);
   const adapter = (over: Partial<CompactAdapter> = {}): CompactAdapter => ({
@@ -1420,7 +1341,6 @@ describe("compact scorer deck adapter", () => {
     expect(adapted.probs).not.toEqual(
       loadCompact(pack, adapter()).score(decision).probs,
     );
-    // The base pack is untouched for the next seat.
     expect(loadCompact(pack).score(decision)).toEqual(
       new CompactModel(TINY_CONFIG, tinyTensors(), CARDS).score(decision),
     );
@@ -1450,7 +1370,6 @@ describe("compact scorer deck adapter", () => {
       },
     });
     expect(adapterFor([wide], list(50))).toBe(wide);
-    // A different build of the same Leader still gets it.
     expect(adapterFor([wide], list(0))).toBe(wide);
     expect(
       adapterFor([wide], { ...list(50), leader: "ST21-001" }),
@@ -1475,7 +1394,6 @@ describe("compact scorer deck adapter", () => {
     expect(adapterFor([scoped], { leader: mon.leader, cards: own })).toBe(
       scoped,
     );
-    // One slot changed, or the same Leader's other list, is not that list.
     expect(
       adapterFor([scoped], {
         leader: mon.leader,
@@ -1488,7 +1406,6 @@ describe("compact scorer deck adapter", () => {
         cards: { ...own, "ST26-003": 1 },
       }),
     ).toBeUndefined();
-    // A Leader-wide adapter still plays the seats the scoped one passes on.
     const wide = adapter({
       deck: { id: "mon-wide", leader: mon.leader, cards: { "OP09-069": 4 } },
     });

@@ -14,30 +14,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * ST-26 "Monkey.D.Luffy", the Purple/Black starter deck.
- *
- * Fifteen identities, and only nine of them are new: the deck's OP09 slots
- * were already in the pool with the set, and they are driven by
- * `test/op09.test.ts`. What is here is the five ST26 exclusives, the three
- * OP-05 Straw Hats and ST14-010 Brook, which prints nothing at all.
- *
- * Every position seats the deck itself rather than a pair of starters. That is
- * deliberate for this file: four of the five exclusives pay `DON!! −2`, and the
- * Leader OP09-061 refunds it -- so a test that seated a neutral Leader would be
- * asserting on a cost the deck never actually pays. The Leader's own `+1 cost`
- * aura is live whenever it has DON!! attached, which is why the cost cases
- * below say which side of that they are on.
- */
-
 const ST26 = "(Purple/Black) Monkey.D.Luffy - Starter Deck 26";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** ST-26 acting in its own Main Phase, with the full ten DON!! available. */
 const table = (seed: string) =>
   scenario().decks(ST26, OPPONENT).seed(seed).atTurn(11, { active: "p1" });
 
-/** The opponent acting, for the clauses that only open on their turn. */
 const defending = (seed: string) =>
   scenario().decks(ST26, OPPONENT).seed(seed).atTurn(12, { active: "p2" });
 
@@ -47,14 +29,12 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Take the apply branch of an `optional` prompt, if one is open. */
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 };
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
@@ -65,9 +45,7 @@ describe("ST26-003 Nico Robin", () => {
   it("returns 2 DON!! for 1 active one, and the Leader refunds the pair", () => {
     const game = table("st26-robin")
       .withHand("p1", [instance("robin", "ST26-003")])
-      // Four DON!! back in the deck, so both the card's "add 1" and the
-      // Leader's "add 2" have somewhere to draw from. At a full ten on the
-      // field the DON!! deck is empty and the refund silently caps.
+      // Needs >= 3 cards in DON!! deck so Robin's add-1 and the Leader's add-2 do not cap.
       .withDonDeck("p1", 4)
       .build();
     const before = game.state.players.p1;
@@ -79,12 +57,6 @@ describe("ST26-003 Nico Robin", () => {
     settle(game);
 
     const after = game.state.players.p1;
-    // Two returned, one added active by Robin, and the Leader's once-per-turn
-    // clause answers the same return with one more active and one rested. The
-    // 3 DON!! the body itself cost are rested, not gone.
-    // Two returned and three added back -- one by Robin, two by the Leader --
-    // so the DON!! deck is one lighter and the field one heavier than before
-    // the 3-cost body was paid for.
     expect(after.donDeck.length).toBe(deckBefore - 1);
     expect(after.activeDon.length + after.restedDon.length).toBe(
       fieldBefore + 1,
@@ -102,10 +74,6 @@ describe("ST26-003 Nico Robin", () => {
     const fieldBefore = before.activeDon.length + before.restedDon.length;
 
     game.play({ type: "play-card", cardNumber: "ST26-003" });
-    // The whole clause is one `optional`: the DON!! -2 and the add are paid
-    // and taken together, so declining leaves the DON!! deck untouched. The
-    // Leader's own refund is keyed to DON!! being *returned*, so declining
-    // costs that too -- which is the reason a player would ever say no here.
     expect(effectOptions(game.state)).toContain("skip");
     game.play({ type: "resolve-effect", optionId: "skip" });
     settle(game);
@@ -120,7 +88,6 @@ describe("ST26-003 Nico Robin", () => {
 describe("OP09-061 Monkey.D.Luffy (Leader), the DON!!-return refund", () => {
   covers("OP09-061", "[Your Turn]");
 
-  /** Answer the "how many DON!! go back" prompt at a chosen count. */
   const returnCount = (game: Game, count: number) => {
     game.play({
       type: "resolve-effect",
@@ -131,8 +98,7 @@ describe("OP09-061 Monkey.D.Luffy (Leader), the DON!!-return refund", () => {
   const zoroReturning = (seed: string, count: number) => {
     const game = table(seed)
       .withHand("p1", [instance("zoro", "OP09-076")])
-      // Four back in the DON!! deck, so both the card's own "add 1" and the
-      // Leader's "add 2" have somewhere to draw from.
+      // Needs >= 3 cards in DON!! deck so OP09-076's add-1 and the Leader's add-2 do not cap.
       .withDonDeck("p1", 4)
       .build();
     game.play({ type: "play-card", cardNumber: "OP09-076" });
@@ -143,10 +109,6 @@ describe("OP09-061 Monkey.D.Luffy (Leader), the DON!!-return refund", () => {
   };
 
   it("pays two DON!! back when two are returned, and nothing when one is", () => {
-    // The line Bandai's own guide for this Leader opens with: use OP09-076 to
-    // "deliberately return more than two DON!! cards" and the refund pays for
-    // it. Returning one is the same card with the refund switched off, which
-    // is what makes this the deck's central decision rather than a detail.
     const one = zoroReturning("st26-refund-one", 1);
     const two = zoroReturning("st26-refund-two", 2);
 
@@ -154,16 +116,7 @@ describe("OP09-061 Monkey.D.Luffy (Leader), the DON!!-return refund", () => {
       game.state.players.p1.activeDon.length +
       game.state.players.p1.restedDon.length;
 
-    // Returning one: pay 1, add 1 active -- the field is level. Returning two:
-    // pay 2, add 1 active from the card and 1 active + 1 rested from the
-    // Leader, so the field is one *up* on the cheaper line.
     expect(fieldOf(two) - fieldOf(one)).toBe(1);
-    // The same fact read off the other pile, which is where the refund is
-    // unambiguous: returning one takes one out of the DON!! deck and puts one
-    // back, so it is level, while returning two takes two out and puts three
-    // back. The rested count is *not* the assertion to make -- the payment
-    // comes off the rested pile first, so both lines end with the same number
-    // of rested DON!! for different reasons.
     expect(
       one.state.players.p1.donDeck.length - two.state.players.p1.donDeck.length,
     ).toBe(1);
@@ -186,8 +139,6 @@ describe("OP09-061 Monkey.D.Luffy (Leader), the DON!!-return refund", () => {
       game.state.players.p1.activeDon.length +
       game.state.players.p1.restedDon.length;
 
-    // ST26-003 pays a fixed DON!! -2, which is also "2 or more returned" -- but
-    // the Leader's clause is [Once Per Turn] and has already paid.
     game.play({ type: "play-card", cardNumber: "ST26-003" });
     applyOptional(game);
     settle(game);
@@ -195,9 +146,6 @@ describe("OP09-061 Monkey.D.Luffy (Leader), the DON!!-return refund", () => {
       game.state.players.p1.activeDon.length +
       game.state.players.p1.restedDon.length;
 
-    // 3 rested paying the body, 2 returned, 1 added active by Robin, and no
-    // refund: the field is down by the two that went back plus the three the
-    // body cost, and up by Robin's one.
     expect(afterSecond).toBeLessThan(afterFirst);
   });
 });
@@ -234,8 +182,6 @@ describe("ST26-004 General Franky", () => {
     applyOptional(game);
     settle(game);
 
-    // The body still arrives, and the DON!! is not asked for on an empty
-    // board -- the "up to 2" is satisfied by naming nothing.
     expect(
       game.state.players.p1.board.map((card) => card.cardNumber),
     ).toContain("ST26-004");
@@ -273,9 +219,6 @@ describe("ST26-002 Tony Tony.Chopper", () => {
   it("offers the opponent's DON!! as the other half of the same choice", () => {
     const game = table("st26-chopper-don")
       .withHand("p1", [instance("chopper", "ST26-002")])
-      // Nothing at cost 1 or less on the board, so the Character half of the
-      // choice is empty and only the DON!! half is left. That is the shape the
-      // card is actually played in on turn three.
       .withBoard("p2", [character("big", "ST26-004")])
       .build();
     const activeBefore = game.state.players.p2.activeDon.length;
@@ -305,8 +248,6 @@ describe("ST26-001 Soba Mask", () => {
       (card) => card.instanceId === "soba",
     )!;
 
-    // Printed 7, and no DON!! on the Leader, so the Leader's own +1 cost aura
-    // is off and the discount is the only layer.
     expect(effectiveCost(game.state, "p1", soba)).toBe(2);
   });
 
@@ -325,8 +266,6 @@ describe("ST26-001 Soba Mask", () => {
   it("is not discounted by a body under 7000 base power", () => {
     const game = table("st26-soba-small")
       .withHand("p1", [instance("soba", "ST26-001")])
-      // OP09-070 Nami is a 2000 [Straw Hat Crew] body and no Sanji at all; the
-      // gate reads the name and the base power, and this fails both.
       .withBoard("p1", [character("nami", "OP09-070")])
       .build();
     const soba = game.state.players.p1.hand.find(
@@ -350,8 +289,6 @@ describe("ST26-001 Soba Mask", () => {
     settle(game);
 
     const board = game.state.players.p1.board.map((card) => card.instanceId);
-    // Both San-Gorou go: the clause is "all of your", not "up to". Brook stays,
-    // and Soba Mask itself answers to neither name so it never bounces itself.
     expect(board).not.toContain("san-gorou-1");
     expect(board).not.toContain("san-gorou-2");
     expect(board).toContain("brook");
@@ -373,7 +310,6 @@ describe("ST26-005 Monkey.D.Luffy", () => {
     const game = table("st26-luffy-on-play")
       .withHand("p1", [instance("luffy", "ST26-005")])
       .build();
-    // OP09-061 is a printed 5000 Leader, so the clause is worth +2000 here.
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(5000);
 
     game.play({ type: "play-card", cardNumber: "ST26-005" });
@@ -386,20 +322,14 @@ describe("ST26-005 Monkey.D.Luffy", () => {
   it("is not offered while the opponent has fewer than 5 DON!!", () => {
     const game = table("st26-luffy-gate")
       .withHand("p1", [instance("luffy", "ST26-005")])
-      // Six DON!! back in their deck leaves four on their field, one under the
-      // printed gate.
       .withDonDeck("p2", 6)
       .build();
 
     game.play({ type: "play-card", cardNumber: "ST26-005" });
 
-    // The gate is outside the DON!! −2, so the two DON!! are never offered for
-    // a clause that would resolve to nothing.
     expect(effectOptions(game.state)).not.toContain("apply");
     settle(game);
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(5000);
-    // And nothing was paid: the two DON!! are still on the field, rested by
-    // the 6-cost body rather than returned to the DON!! deck.
     expect(
       game.state.players.p1.activeDon.length +
         game.state.players.p1.restedDon.length,
@@ -419,8 +349,6 @@ describe("ST26-005 Monkey.D.Luffy", () => {
 
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(7000);
 
-    // "Until the end of your opponent's next End Phase": still 7000 while they
-    // attack into it, which is what makes the clause defensive.
     while (game.state.turn === 11) game.pass();
     expect(game.state.turnPlayerId).toBe("p2");
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(7000);
@@ -466,9 +394,6 @@ describe("OP05-070 Fra-Nosuke", () => {
   it("gains [Rush] with a DON!! on it and eight on the field", () => {
     const game = table("st26-franosuke-rush")
       .withBoard("p1", [character("fra", "OP05-070")])
-      // Eight on the field, one of them given to Fra-Nosuke: the DON!! it
-      // gives itself is still on the field, so the two gates are met by the
-      // same eight cards.
       .withDonDeck("p1", 2)
       .withGivenDon("p1", "fra", 1)
       .build();

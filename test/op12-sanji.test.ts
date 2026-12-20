@@ -13,14 +13,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The (Blue/Purple) Sanji feature deck, played through its own list.
- *
- * Bandai's write-up builds the deck on the Leader turning one returned DON!! a
- * turn into a free {Straw Hat Crew} Event, and on Characters that read the
- * number of Events in the trash. Each clause is driven behind OP12-041, the
- * Leader the [Sanji] gates name.
- */
 const DECK = "(Blue/Purple) Sanji - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -34,7 +26,6 @@ const table = (seed: string, active: "p1" | "p2" = "p1") =>
 
 type Game = ReturnType<ReturnType<typeof table>["build"]>;
 
-/** Answer the pending effect with `optionId`, or its first offer if absent. */
 function answer(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -54,7 +45,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** The ids of the open decision's options. */
 const offers = (game: Game): string[] =>
   game
     .legalActions()
@@ -73,7 +63,6 @@ const fieldDon = (state: GameState, player: "p1" | "p2") =>
     0,
   );
 
-/** Events for the trash, which is what half the deck counts. */
 const events = (count: number, prefix = "event") =>
   copies(count, "OP12-079", prefix);
 
@@ -89,17 +78,14 @@ describe("OP12-041 Sanji (Leader)", () => {
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
     answer(game, "apply", "concasser");
 
-    // One DON!! back to the deck, and none of the Event's own cost paid.
     expect(game.state.players.p1.donDeck).toHaveLength(1);
     expect(game.state.players.p1.activeDon).toHaveLength(9);
-    // Concasser's [Main] ran: a draw behind a [Sanji] Leader.
     expect(ids(game.state.players.p1.hand)).toEqual(["drawn"]);
     expect(ids(game.state.players.p1.trash)).toEqual(["concasser"]);
   });
 
   it("is not offered with no qualifying Event in hand", () => {
     const game = table("op12-041-no-event")
-      // A {Straw Hat Crew} Character, not an Event.
       .withHand("p1", [instance("sanji", "OP12-070")])
       .build();
 
@@ -190,7 +176,6 @@ describe("OP12-072 Zeff", () => {
       .seed("op12-072-other-leader")
       .atTurn(11, { active: "p1" })
       .bareTable()
-      // OP09-061 Monkey.D.Luffy: a Purple Leader that is not [Sanji].
       .withLeader("p1", "OP09-061")
       .withHand("p1", [
         instance("zeff", "OP12-072"),
@@ -204,8 +189,6 @@ describe("OP12-072 Zeff", () => {
     game.play({ type: "activate-main", cardNumber: "OP09-077" });
     answer(game, "apply", "zoro");
 
-    // Lightning's DON!! −2 was paid -- its K.O. landed -- and OP09-061's own
-    // Leader put the two back, so the DON!! deck is no witness here.
     expect(game.state.players.p2.board).toEqual([]);
     expect(hasKeyword(game.state, "p1", "zeff", "Rush")).toBe(false);
   });
@@ -247,14 +230,11 @@ describe("OP12-059 Concasser", () => {
     });
     answer(game, "p1-leader");
 
-    // A [Counter] Event's boost is battle power, carried on the attack.
     expect(game.state.activeAttack?.counterPower).toBe(4000);
     expect(ids(game.state.players.p1.trash)).toContain("concasser");
   });
 
-  // Concasser is itself in the trash by the time its [Counter] resolves, so
-  // three other Events already make four (Bandai's OP12-059#1 ruling); two
-  // are one short.
+  // Bandai OP12-059#1: Concasser is already in trash on resolution, so 3 other Events make 4.
   it("gives nothing with only 2 other Events in the trash", () => {
     const game = table("op12-059-counter-short", "p2")
       .withHand("p1", [instance("concasser", "OP12-059")])
@@ -326,8 +306,6 @@ describe("OP12-062 Vinsmoke Sora", () => {
     game.play({ type: "play-card", cardNumber: "OP12-062" });
     answer(game);
 
-    // Sora costs 1, paid by resting one active DON!!; the added one is the
-    // second rested.
     expect(game.state.players.p1.donDeck).toHaveLength(0);
     expect(game.state.players.p1.restedDon).toHaveLength(2);
     expect(ids(game.state.players.p1.hand)).toEqual(["drawn"]);
@@ -421,11 +399,7 @@ describe("OP12-070 Sanji", () => {
     const power = (count: number) => {
       const game = table(`op12-070-power-${count}`)
         .withBoard("p1", [character("sanji", "OP12-070")])
-        .withTrash("p1", [
-          ...events(count),
-          // A Character in the trash is not an Event.
-          instance("body", "OP12-062"),
-        ])
+        .withTrash("p1", [...events(count), instance("body", "OP12-062")])
         .build();
       return currentPower(game.state, "p1", "sanji");
     };
@@ -498,7 +472,6 @@ describe("OP12-074 Patty", () => {
 
     expect(ids(game.state.players.p1.trash)).toEqual(["giant"]);
     expect(game.state.players.p1.donDeck).toHaveLength(0);
-    // Ten on the field: six active after Patty's 3 rested and the added one.
     expect(fieldDon(game.state, "p1")).toBe(10);
     expect(game.state.players.p1.activeDon).toHaveLength(7);
   });
@@ -521,8 +494,7 @@ describe("OP12-078 Brochette Blow", () => {
     expect(currentPower(game.state, "p2", "oden")).toBe(3000);
   });
 
-  // Ahead on DON!!, neither the draw nor the −3000 happens (Bandai's
-  // OP12-078#1 ruling), so the Event has nothing to do and is not offered.
+  // Bandai OP12-078#1: ahead on DON!!, neither draw nor -3000 happens, so the Event is not offered.
   it("does nothing while ahead on DON!!", () => {
     const game = table("op12-078-ahead")
       .withDonDeck("p2", 4)

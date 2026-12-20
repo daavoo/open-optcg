@@ -92,8 +92,6 @@ describe("what a model call says", () => {
   });
 
   it("still reads a plan an older trace wrote under `plan`", () => {
-    // The field was renamed to match the answer's own; a trace exported before
-    // that is still the artefact a bug report arrives as.
     const summary = callSummary(
       record({
         actionId: "a",
@@ -113,8 +111,6 @@ describe("what a model call says", () => {
   });
 
   it("treats an empty turn plan as no plan", () => {
-    // Every own-turn answer carries the field, and a Counter step's is empty:
-    // a heading over nothing would appear on most calls in the match.
     const summary = callSummary(
       record({
         actionId: "a",
@@ -155,8 +151,6 @@ describe("what a model call says", () => {
   });
 
   it("reads it out of a legacy trace's normalized response too", () => {
-    // A normalized payload puts the fields at the top level of the response
-    // rather than inside the provider's output text.
     const summary = callSummary(
       record({
         actionId: "a",
@@ -171,8 +165,6 @@ describe("what a model call says", () => {
   });
 
   it("does not print a legacy trace's aliased summary twice", () => {
-    // Before the split, a provider that returned no summary left the answer's
-    // own reasoning stamped on the record as if it were one.
     const summary = callSummary(
       record({
         actionId: "a",

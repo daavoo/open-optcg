@@ -8,24 +8,9 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP18-001 Karoo, the Leader, edge by edge. The ordinary aura and the K.O.
- * draw are in `op18-red.test.ts` and Bandai's Q1503 is in
- * `op18-faq-red.test.ts`; these pin what the printed text implies beyond
- * them: both types, not either; [Rush] used from hand; the +1000 on either
- * turn; the draw on either turn, by battle and by effect, for the
- * controller's own {Alabasta} Characters only; [Once Per Turn] spent and
- * refreshed; a trash or a bounce is not a K.O.; and a negated Leader.
- *
- * Cards: OP18-003 Sea Cat is a vanilla {Animal}/{Alabasta}, OP07-030 Pappag
- * an {Animal} with no Camie to switch its text on, OP18-002 Igaram an
- * {Alabasta} that is not an {Animal}.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -33,7 +18,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .withLeader("p1", "OP18-001");
 
-/** p2 acting, p1 holding the Karoo Leader. */
 const defending = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -48,7 +32,6 @@ function settle(game: Game) {
   }
 }
 
-/** Play OP06-081 Absalom, pay its cost and K.O. `target` with it. */
 function absalomKo(game: Game, target: string) {
   game.play({ type: "play-card", cardNumber: "OP06-081" });
   for (let step = 0; game.state.pendingEffect; step++) {
@@ -94,7 +77,6 @@ const attackOffered = (game: Game, attackerInstanceId: string) =>
           attackerInstanceId,
     );
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const passDefence = (game: Game) => {
   for (
     let step = 0;
@@ -107,7 +89,6 @@ const passDefence = (game: Game) => {
   }
 };
 
-/** A card on top of p1's deck, so a draw is the draw of that card. */
 const marked = instance("drawn", "FIX-001");
 
 describe("OP18-001 Karoo's aura: who it reaches", () => {
@@ -124,11 +105,9 @@ describe("OP18-001 Karoo's aura: who it reaches", () => {
 
     expect(power(game, "p1", "seacat")).toBe(7000);
     expect(rush(game, "p1", "seacat")).toBe(true);
-    // {Animal} only.
     expect(power(game, "p1", "pappag")).toBe(0);
     expect(rush(game, "p1", "pappag")).toBe(false);
     expect(attackOffered(game, "pappag")).toBe(false);
-    // {Alabasta} only.
     expect(power(game, "p1", "igaram")).toBe(2000);
     expect(rush(game, "p1", "igaram")).toBe(false);
     expect(attackOffered(game, "igaram")).toBe(false);
@@ -195,8 +174,6 @@ describe("OP18-001 Karoo's K.O. draw: what counts", () => {
   covers("OP18-001", "static");
 
   it("draws on its own turn when an effect K.O.s its {Alabasta} Character", () => {
-    // OP06-081 Absalom: return 2 trash cards to K.O. up to 1 Character with a
-    // cost of 2 or less -- either side, so it can take p1's own Igaram.
     const game = table("karoo-own-turn-effect-ko")
       .withBoard("p1", [character("igaram", "OP18-002")])
       .withHand("p1", [instance("absalom", "OP06-081")])
@@ -214,9 +191,6 @@ describe("OP18-001 Karoo's K.O. draw: what counts", () => {
   });
 
   it("draws on the opponent's turn when an effect K.O.s its {Alabasta} Character", () => {
-    // OP17-016 Rakuyo: K.O. up to 2 of the opponent's Characters with 2000
-    // base power or less -- one target here, so Q1503's "at once" is not in
-    // play.
     const game = defending("karoo-opp-turn-effect-ko")
       .withBoard("p1", [character("igaram", "OP18-002")])
       .withHand("p2", [instance("rakuyo", "OP17-016")])
@@ -267,7 +241,6 @@ describe("OP18-001 Karoo's K.O. draw: what counts", () => {
   });
 
   it("does not draw when its {Alabasta} Character is trashed rather than K.O.'d", () => {
-    // OP09-009 Benn.Beckman trashes: a move to the trash that is not a K.O.
     const game = defending("karoo-trashed")
       .withBoard("p1", [character("igaram", "OP18-002")])
       .withHand("p2", [instance("beckman", "OP09-009")])
@@ -284,7 +257,6 @@ describe("OP18-001 Karoo's K.O. draw: what counts", () => {
   });
 
   it("does not draw when its {Alabasta} Character is returned to hand", () => {
-    // OP10-046 Kyros returns up to 1 Character with a cost of 5 or less.
     const game = table("karoo-bounced")
       .withBoard("p1", [character("igaram", "OP18-002")])
       .withHand("p1", [instance("kyros", "OP10-046")])
@@ -362,12 +334,10 @@ describe("OP18-001 Karoo's K.O. draw: [Once Per Turn]", () => {
     expect(trashIds(game)).toEqual(
       expect.arrayContaining(["igaram", "igaram-2"]),
     );
-    // One draw for two K.O.s on p2's turn.
     expect(game.state.players.p1.hand).toHaveLength(2);
 
     game.pass();
     expect(game.state.turnPlayerId).toBe("p1");
-    // The Draw Phase card.
     expect(game.state.players.p1.hand).toHaveLength(3);
     const deckTop = game.state.players.p1.deck[0]!.instanceId;
 

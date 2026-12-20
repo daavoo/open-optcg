@@ -10,29 +10,11 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's Q&A for the EB-05 extra booster's Black and Yellow cards (EB05-041
- * to EB05-060), one case per ruling, named by the Q&A id (`<card>#<n>`, in the
- * order the Q&A prints that card's rulings).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to.
- *
- * Source: Bandai's Japanese card Q&A for EB-05, published 2026-10-23
- * (Q1485-Q1492). The English Q&A PDF for the set had not been published when
- * these were written; the cases paraphrase the Japanese rulings.
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** An empty table on one player's turn, late enough for every DON!! to be out. */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(ST31, ST32)
@@ -46,7 +28,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -74,7 +55,6 @@ const attack = (game: Game, attacker: string, target: string) =>
     targetInstanceId: target,
   });
 
-/** Declines the Block and Counter steps until the battle resolves. */
 function declineDefence(game: Game): void {
   let guard = 0;
   while (
@@ -156,7 +136,6 @@ describe("EB05-052 Gloriosa", () => {
   });
 
   it("EB05-052#2: trashing her replaces both points of a [Double Attack]", () => {
-    // P-028 Portgas.D.Ace is a vanilla [Double Attack].
     const game = gloriosa("faq-eb05-052-2", "P-028")
       .withLife("p1", copies(3, "FIX-001", "p1-life"))
       .withDeckTop("p1", copies(2, "FIX-002", "p1-deck"))
@@ -198,8 +177,6 @@ describe("EB05-052 Gloriosa", () => {
 
     attack(game, "attacker", "robin");
     declineDefence(game);
-    // Robin's controller takes the "you may deal 1 damage", on their
-    // opponent's turn; the damaged player then answers the replacement.
     pick(game, "apply");
     expect(game.state.activePlayer).toBe("p1");
     expect(effectOptions(game.state)).toEqual(
@@ -219,7 +196,6 @@ describe("EB05-057 Nojiko", () => {
       .withLeader("p1", "FIX-LEADER-ODEN")
       .withBoard("p1", [
         character("nojiko", "EB05-057"),
-        // OP12-055 Mohji & Cabaji prints <Slash> and <Wisdom>.
         character("mohji", "OP12-055"),
       ])
       .withDon("p1", { rested: 1 })
@@ -238,11 +214,6 @@ describe("EB05-057 Nojiko", () => {
 });
 
 describe("EB05-059 Charlotte Pudding!!", () => {
-  /**
-   * p1 with OP17-107 Charlotte Daifuku rested, and optionally OP17-112
-   * Charlotte Linlin, whose `[Your Turn]` aura makes a 4000-base Character
-   * with a [Trigger] an 8000-base one; p2 with an 8000 to attack it with.
-   */
   const pudding = (seed: string, withLinlin: boolean) =>
     table(seed)
       .withHand("p1", [instance("pudding", "EB05-059")])

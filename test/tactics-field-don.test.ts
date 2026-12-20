@@ -4,14 +4,6 @@ import { tactics } from "@one-piece-sim/agents/local";
 
 import { character, scenario } from "./support/index.js";
 
-/**
- * `Tactics.fieldDon` against `Tactics.donOnField`.
- *
- * The two answer different questions and the printed clauses ask the second:
- * "the number of DON!! cards on your field" counts DON!! given to a Leader or
- * Character, which the spendable pool does not. Rosinante's catch-up ramp was
- * gated on the wrong one for weeks because the vocabulary had only the pool.
- */
 describe("Tactics counts DON!! the way the cards do", () => {
   it("includes DON!! given to the Leader and to Characters in fieldDon only", () => {
     const game = scenario()
@@ -31,8 +23,6 @@ describe("Tactics counts DON!! the way the cards do", () => {
     const observation = observe(game.state, "p1");
     const t = tactics(observation);
 
-    // `bareTable()` starts every DON!! active, so the pool is whatever the
-    // setters left in it; the claim is about what each count includes.
     expect(t.donOnField).toBe(
       observation.self.activeDon + observation.self.restedDon,
     );

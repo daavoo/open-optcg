@@ -69,7 +69,6 @@ describe("sample slots", () => {
     expect(offerSample(held, sample(LUFFY, KID, "first", 7))).toBe(true);
     expect(offerSample(held, sample(LUFFY, KID, "first", 9))).toBe(false);
     expect(offerSample(held, sample(LUFFY, KID, "first", 3))).toBe(true);
-    // A loss for Luffy going first is Kid's win going second: another slot.
     expect(offerSample(held, sample(LUFFY, KID, "second", 8))).toBe(true);
     expect([...held.values()].map((game) => game.order).sort()).toEqual([3, 8]);
   });
@@ -148,8 +147,6 @@ describe("sample download", () => {
       download.missing,
     );
 
-    // Each file is the board's own trace format, and replays to the win its
-    // slot names.
     for (const entry of manifest.games) {
       const match = parseExportedMatch(strFromU8(entries[entry.file]!));
       const replayed = BrowserGameController.load(match).activeObservation;

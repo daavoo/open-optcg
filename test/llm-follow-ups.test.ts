@@ -9,18 +9,7 @@ import { LlmAgent, expandFollowUps } from "@one-piece-sim/agents/llm";
 import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
 import { scenario, type Game } from "./support/index.js";
 
-/**
- * One position, two chains worth telling apart.
- *
- * Xebec's Leader prints "[printed text omitted -- pnpm card:text <card>]", so an attack suspends into two
- * choices the seat can already see: whether to pay, and which card pays. The
- * same hand holds Streusen, whose On Play looks into the deck -- the chain
- * folding must refuse.
- *
- * The seed's numeric suffix is the search that found it: the official list runs
- * Streusen 2-of rather than the pre-release list's 4-of, so the opening hand
- * that holds one is a property of this particular shuffle, not of the deck.
- */
+// Specific seed puts 2-of Streusen (OP17-050) in the opening hand alongside Xebec's attack choice.
 function xebecTurn(): Game {
   return scenario()
     .decks(
@@ -33,7 +22,6 @@ function xebecTurn(): Game {
     .build();
 }
 
-/** The planner a runner binds before every decision. */
 function plannerFor(game: Game): Plan {
   return (actionId) => simulateLine(game.state, actionId, "p1");
 }
@@ -61,8 +49,6 @@ describe("follow-up sequences", () => {
       "mechanic-choice of OP17-039",
     ]);
 
-    // The point of simulating rather than guessing: the offered IDs are the
-    // ones the engine hands out, not lookalikes to be matched heuristically.
     game.submit(attack);
     expect(getLegalActions(game.state, "p1").map((a) => a.actionId)).toEqual(
       offer.then[0]!.options.map((option) => option.actionId),
@@ -77,10 +63,6 @@ describe("follow-up sequences", () => {
     const game = xebecTurn();
     const play = game.action({ cardNumber: "OP17-050" });
 
-    // The chain exists and it is a real decision -- it is excluded because of
-    // what it saw, not because there was nothing to fold. Streusen's first
-    // question names no card -- which end of the deck both go to -- but it is
-    // asked after a private look at them, and folding it would commit blind.
     const line = plannerFor(game)(play.actionId)!;
     const options = line.observation.legalActions;
     expect(
@@ -104,9 +86,6 @@ describe("follow-up sequences", () => {
     const game = xebecTurn();
     const attack = game.action({ type: "attack" });
     const offer = requireOffer(game, attack.actionId);
-    // The apply/skip pair, picked as "not the skip": the apply half is
-    // labelled with the card and its clause, and only the skip half is
-    // phrased as a refusal.
     const apply = offer.then[0]!.options.find(
       (option) => !option.summary.startsWith("Don't"),
     )!;
@@ -145,9 +124,6 @@ describe("follow-up sequences", () => {
     const game = xebecTurn();
     const attack = game.action({ type: "attack" });
     const offer = requireOffer(game, attack.actionId);
-    // The apply/skip pair, picked as "not the skip": the apply half is
-    // labelled with the card and its clause, and only the skip half is
-    // phrased as a refusal.
     const apply = offer.then[0]!.options.find(
       (option) => !option.summary.startsWith("Don't"),
     )!;
@@ -180,9 +156,6 @@ describe("follow-up sequences", () => {
     );
     game.submit(game.action({ summary: "Activate Rocks.D.Xebec [OP17-039]" }));
 
-    // The board the sequence was answered against is gone: this decision no
-    // longer offers the step that was queued, so the rest of the plan goes with
-    // it rather than being replayed into a choice nobody made.
     const diverged = observationFor(game);
     const withoutFirstTrash = {
       ...diverged,
@@ -236,10 +209,6 @@ describe("follow-up sequences", () => {
     const skip = "r5:effect:skip";
     const cardOnTheOtherBranch = offer.then[1]!.options[0]!.actionId;
 
-    // Step 2 exists only after step 1 is answered `apply`, so this answer names
-    // a card for a step its own previous pick closed. The ID is not invented --
-    // the offer listed it for that step -- which is the case the instructions
-    // promise stops the sequence and hands the decision back.
     let calls = 0;
     const agent = new LlmAgent({
       async complete() {
@@ -256,8 +225,6 @@ describe("follow-up sequences", () => {
     agent.usePlanner(plannerFor(game));
     const action = await agent.chooseAction(observationFor(game));
 
-    // The attack is taken and the steps up to the divergence are kept; nothing
-    // is replayed past it, and no round is spent telling the model so.
     expect(action.actionId).toBe(attack.actionId);
     expect(calls).toBe(1);
 

@@ -8,18 +8,11 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * A second sweep of OP-13 cards that are registered but that no other file
- * drives: one `describe` per card, one case per printed clause. Run
- * `pnpm card:text <card>` for the wording each case checks against.
- */
-
 const DECKS = [
   "(Red) Monkey.D.Luffy - Starter Deck 31",
   "(Green) Roronoa Zoro - Starter Deck 32",
 ] as const;
 
-/** p1's main phase on an empty table with all ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -27,7 +20,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2's main phase, for the clauses p1 answers on the opponent's turn. */
 const defending = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -52,7 +44,6 @@ function resolveAll(game: Game): void {
   }
 }
 
-/** Plays out whatever is left of the current battle with no answers. */
 function finishBattle(game: Game): void {
   let guard = 0;
   while (
@@ -68,7 +59,6 @@ function finishBattle(game: Game): void {
   }
 }
 
-/** Declares an attack and passes the defender's Blocker step. */
 function attack(game: Game, attacker: string, target: string): void {
   game.play({
     type: "attack",
@@ -78,7 +68,6 @@ function attack(game: Game, attacker: string, target: string): void {
   if (game.state.phase === "block") game.pass();
 }
 
-/** Passes the Counter step until the Life Trigger is offered. */
 function toTrigger(game: Game): void {
   while (game.state.phase === "counter") game.pass();
   expect(game.state.pendingTrigger).toBeTruthy();
@@ -109,17 +98,17 @@ describe("OP13-051 Boa Hancock", () => {
   };
 
   it("draws 2 behind a [Boa Hancock] Leader", () => {
-    const game = koHancock("op13-051-name", "OP07-038"); // Blue, Boa Hancock
+    const game = koHancock("op13-051-name", "OP07-038");
     expect(ids(game.state.players.p1.hand)).toEqual(["draw-1", "draw-2"]);
   });
 
   it("draws 2 behind a multicolored Leader", () => {
-    const game = koHancock("op13-051-multi", "OP13-002"); // Red/Blue Ace
+    const game = koHancock("op13-051-multi", "OP13-002");
     expect(ids(game.state.players.p1.hand)).toEqual(["draw-1", "draw-2"]);
   });
 
   it("draws nothing behind a single-colour Leader of another name", () => {
-    const game = koHancock("op13-051-mono"); // ST31's Red Luffy
+    const game = koHancock("op13-051-mono");
     expect(game.state.players.p1.hand).toHaveLength(0);
   });
 });
@@ -131,8 +120,8 @@ describe("OP13-053 Marshall.D.Teach", () => {
     const game = table("op13-053")
       .withBoard("p1", [
         character("teach", "OP13-053"),
-        character("doma", "EB01-005"), // {Whitebeard Pirates Allies}
-        character("hack", "OP05-012"), // not the type
+        character("doma", "EB01-005"),
+        character("hack", "OP05-012"),
       ])
       .withDeckTop("p1", [instance("drawn", "ST31-003")])
       .withLife("p2", [instance("p2-life", "ST32-002")])
@@ -145,7 +134,6 @@ describe("OP13-053 Marshall.D.Teach", () => {
     });
     expect(effectOptions(game.state).sort()).toEqual(["apply", "skip"]);
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // "Including" reaches {Whitebeard Pirates Allies}; Hack is not the type.
     expect(effectOptions(game.state)).not.toContain("hack");
     expect(effectOptions(game.state)).toContain("doma");
     game.play({ type: "resolve-effect", optionId: "doma" });
@@ -156,7 +144,6 @@ describe("OP13-053 Marshall.D.Teach", () => {
     expect(hasKeyword(game.state, "p1", "teach", "Banish")).toBe(true);
 
     finishBattle(game);
-    // [Banish]: the Life card is trashed rather than added to the hand.
     expect(game.state.players.p2.life).toHaveLength(0);
     expect(ids(game.state.players.p2.trash)).toEqual(["p2-life"]);
     expect(ids(game.state.players.p2.hand)).not.toContain("p2-life");
@@ -194,9 +181,9 @@ describe("OP13-055 Rakuyo", () => {
   const swing = (seed: string, handSize: number) => {
     const game = table(seed)
       .withBoard("p1", [
-        character("rakuyo", "OP13-055"), // 4000
-        character("oars", "OP13-056"), // 7000, {Whitebeard Pirates Allies}
-        character("hack", "OP05-012"), // 5000, not the type
+        character("rakuyo", "OP13-055"),
+        character("oars", "OP13-056"),
+        character("hack", "OP05-012"),
       ])
       .withHand(
         "p1",
@@ -272,8 +259,8 @@ describe("OP13-059 Brilliant Punk", () => {
       .withHand("p1", [instance("punk", "OP13-059")])
       .withBoard("p1", [character("jozu", "OP09-049")])
       .withBoard("p2", [
-        character("six", "OP11-068"), // cost 6
-        character("seven", "OP09-067"), // cost 7
+        character("six", "OP11-068"),
+        character("seven", "OP09-067"),
       ])
       .build();
 
@@ -331,17 +318,15 @@ describe("OP13-069 Tom", () => {
     const game = table("op13-069")
       .withHand("p1", [instance("tom", "OP13-069")])
       .withTrash("p1", [
-        instance("geoise", "OP05-097"), // Stage, cost 1
-        instance("birdcage", "OP05-040"), // Stage, cost 5
-        instance("hack", "OP05-012"), // a Character
+        instance("geoise", "OP05-097"),
+        instance("birdcage", "OP05-040"),
+        instance("hack", "OP05-012"),
       ])
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP13-069" });
     expect(effectOptions(game.state).sort()).toEqual(["apply", "skip"]);
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // Which DON!! goes back is the payer's pick; the cost-area total is what
-    // the clause prices.
     game.play({ type: "resolve-effect", optionId: "return-don:active" });
     expect(effectOptions(game.state).sort()).toEqual(["done", "geoise"]);
     game.play({ type: "resolve-effect", optionId: "geoise" });
@@ -377,9 +362,9 @@ describe("OP13-074 Hera", () => {
     const game = table("op13-074")
       .withHand("p1", [
         instance("hera", "OP13-074"),
-        instance("nitro", "OP08-107"), // {Homies}, 2000
-        instance("napoleon", "OP13-070"), // {Homies}, 7000
-        instance("usopp", "OP07-099"), // 2000, not the type
+        instance("nitro", "OP08-107"),
+        instance("napoleon", "OP13-070"),
+        instance("usopp", "OP07-099"),
       ])
       .build();
 
@@ -389,7 +374,6 @@ describe("OP13-074 Hera", () => {
     resolveAll(game);
 
     expect(ids(game.state.players.p1.board)).toEqual(["hera", "nitro"]);
-    // Only Hera's own 4 was paid.
     expect(game.state.players.p1.activeDon).toHaveLength(6);
   });
 });
@@ -402,9 +386,9 @@ describe("OP13-077 Go All the Way to the Top!!", () => {
       .withGivenDon("p1", "p1-leader", 1)
       .withHand("p1", [instance("top", "OP13-077")])
       .withBoard("p2", [
-        character("bb", "OP08-035"), // 4000
-        character("usopp", "OP07-099"), // 2000
-        character("hack", "OP05-012"), // 5000
+        character("bb", "OP08-035"),
+        character("usopp", "OP07-099"),
+        character("hack", "OP05-012"),
       ])
       .build();
 
@@ -418,7 +402,6 @@ describe("OP13-077 Go All the Way to the Top!!", () => {
 
     expect(ids(game.state.players.p2.board)).toEqual(["hack"]);
     expect(ids(game.state.players.p2.trash).sort()).toEqual(["bb", "usopp"]);
-    // One for the Event and three for the clause.
     expect(game.state.players.p1.restedDon).toHaveLength(4);
   });
 
@@ -428,8 +411,6 @@ describe("OP13-077 Go All the Way to the Top!!", () => {
       .withBoard("p2", [character("usopp", "OP07-099")])
       .build();
 
-    // The gate is the program's outermost condition, and the engine withholds
-    // an Event whose gate is false rather than resolve it to nothing.
     expect(
       game.summaries().some((summary) => summary.includes("Go All the Way")),
     ).toBe(false);
@@ -448,7 +429,6 @@ describe("OP13-077 Go All the Way to the Top!!", () => {
     expect(game.state.activeAttack?.counterPower).toBe(3_000);
 
     finishBattle(game);
-    // At 0 Life a hit would end the game.
     expect(game.state.winner ?? null).toBeNull();
   });
 });
@@ -464,8 +444,8 @@ describe("OP13-078 Oro Jackson", () => {
   it("adds a rested DON!! once when the opponent's effect removes Roger Pirates Characters", () => {
     const game = oro("op13-078-effect")
       .withBoard("p1", [
-        character("shanks", "OP13-065"), // {Roger Pirates}, 2000
-        character("buggy", "OP12-012"), // {Roger Pirates}, 2000
+        character("shanks", "OP13-065"),
+        character("buggy", "OP12-012"),
       ])
       .withGivenDon("p2", "p2-leader", 1)
       .withHand("p2", [instance("top", "OP13-077")])
@@ -479,7 +459,6 @@ describe("OP13-078 Oro Jackson", () => {
     resolveAll(game);
 
     expect(game.state.players.p1.board).toHaveLength(0);
-    // [Once Per Turn]: two removals, one DON!!.
     expect(game.state.players.p1.donDeck).toHaveLength(1);
     expect(game.state.players.p1.restedDon).toHaveLength(restedBefore + 1);
   });
@@ -522,7 +501,7 @@ describe("OP13-094 York", () => {
     const game = table("op13-094")
       .withHand("p1", [instance("york", "OP13-094")])
       .withBoard("p1", [
-        character("jalmac", "OP13-085"), // {Celestial Dragons}, 4000
+        character("jalmac", "OP13-085"),
         character("hack", "OP05-012"),
       ])
       .build();
@@ -556,16 +535,15 @@ describe("OP13-102 Edison", () => {
       ])
       .withDeckTop("p1", [instance("drawn", "ST31-003")])
       .withBoard("p2", [
-        character("bb", "OP08-035"), // cost 2
-        character("hack", "OP05-012"), // cost 3
-        character("usopp", "OP11-003"), // cost 5
+        character("bb", "OP08-035"),
+        character("hack", "OP05-012"),
+        character("usopp", "OP11-003"),
       ])
       .build();
 
   it("trashes itself to draw 1 at equal Life, then rests a cost-3-or-less Character", () => {
     const game = edison("op13-102-equal", 2);
     game.play({ type: "activate-main", summary: "Edison" });
-    // Activating is the "you may": the trash and the draw are already done.
     expect(ids(game.state.players.p1.board)).toHaveLength(0);
     expect(ids(game.state.players.p1.hand)).toEqual(["drawn"]);
     expect(effectOptions(game.state).sort()).toEqual(["bb", "done", "hack"]);
@@ -785,7 +763,6 @@ describe("OP13-114 S-Snake", () => {
     expect(ids(game.state.players.p1.board)).toEqual(["snake"]);
     expect(ids(game.state.players.p1.trash)).toEqual(["fuel"]);
 
-    // Its own [On Play], off the Life card that is left.
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "life-2" });
     game.play({ type: "resolve-effect", optionId: "attacker" });
@@ -848,7 +825,6 @@ describe("OP13-115 Paper Art Afterimage", () => {
 
     finishBattle(game);
     expect(game.state.winner ?? null).toBeNull();
-    // "During this turn": still on after the battle, gone when it ends.
     expect(currentPower(game.state, "p1", "hack")).toBe(6_000);
     game.pass();
     expect(currentPower(game.state, "p1", "hack")).toBe(5_000);
@@ -903,9 +879,8 @@ describe("OP13-120 Sabo", () => {
       .withDon("p1", { rested: 2 })
       .withBoard("p1", [
         character("sabo", "OP13-120"),
-        character("hack", "OP05-012"), // cost 3
+        character("hack", "OP05-012"),
       ])
-      // Something to draw on the two turns the duration is followed through.
       .withDeckTop("p1", [instance("p1-draw", "ST31-003")])
       .withDeckTop("p2", [instance("p2-draw", "ST32-002")])
       .build();
@@ -920,7 +895,6 @@ describe("OP13-120 Sabo", () => {
     expect(effectiveCost(game.state, "p1", hack())).toBe(5);
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
     expect(game.state.players.p1.restedDon).toHaveLength(1);
-    // [Once Per Turn].
     expect(
       game
         .legalActions()
@@ -940,7 +914,6 @@ describe("OP13-120 Sabo", () => {
   });
 });
 
-/** Settles the pending effect up to its first card choice. */
 function resolveUntilChoice(game: Game): void {
   let guard = 0;
   while (

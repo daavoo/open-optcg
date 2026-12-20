@@ -10,19 +10,9 @@ type EffectAction = Extract<LegalAction, { type: "resolve-effect" }>;
 type Grants = NonNullable<EffectAction["grants"]>;
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * OP17-084 Chopper's `[On Play]` offers `[Unblockable]` to any of your
- * Characters. The generic fallback took the first non-skip option, and the first
- * one was the rested 12-cost giant that is on the board to switch Chopper's own
- * condition on. The keyword expired unused, in a position where giving it to
- * Sanji wins the game past two Blockers.
- */
 describe("a turn-scoped keyword grant goes where it can be used", () => {
   covers("OP17-084", "[On Play]");
 
-  /**
-   * A giant that will not attack again, and one Character that will.
-   */
   function chopperOnPlay() {
     return scenario()
       .decks(
@@ -32,8 +22,7 @@ describe("a turn-scoped keyword grant goes where it can be used", () => {
       .seed("keyword-grant")
       .atTurn(7, { active: "p1" })
       .withBoard("p1", [
-        // Rested, so it cannot attack again this turn -- and it is offered
-        // first, which is the whole of how this went wrong.
+        // Keep rodo (rested) first so a naive first-option fallback picks it instead of sanji.
         character("rodo", "OP17-094", { rested: true, playedTurn: 5 }),
         character("sanji", "OP17-082", { playedTurn: 5 }),
       ])
@@ -53,11 +42,6 @@ describe("a turn-scoped keyword grant goes where it can be used", () => {
     expect("optionId" in chosen ? chosen.optionId : undefined).toBe("sanji");
   });
 
-  /**
-   * The offer has to carry what the choice buys, or no policy can reason about
-   * it: `option` said which card, and nothing said the card was about to be
-   * handed a keyword that expires with the turn.
-   */
   it("states the keyword and its scope on the offer", () => {
     const game = chopperOnPlay();
     game.play({ type: "play-card", cardNumber: "OP17-084" });
@@ -75,11 +59,6 @@ describe("a turn-scoped keyword grant goes where it can be used", () => {
   });
 });
 
-/**
- * The rule in isolation, for the cases no shipped card reaches from a scenario
- * as cheaply: [Rush] inverts the preference, and three kinds of grant are none
- * of this rule's business.
- */
 describe("chooseKeywordGrantTarget", () => {
   function boardCard(
     instanceId: string,
@@ -100,8 +79,6 @@ describe("chooseKeywordGrantTarget", () => {
       currentPower: 5000,
       powerModifiers: [],
       staticPowerModifiers: [],
-      // Nothing here holds a keyword unless a case says so; a grant target is
-      // chosen from what the card *lacks*.
       effectiveKeywords: [],
       ...overrides,
     };
@@ -116,7 +93,6 @@ describe("chooseKeywordGrantTarget", () => {
     } as unknown as GameObservation;
   }
 
-  /** The chosen option's id, without asserting which action variant it is. */
   function chosen(decision: { action: LegalAction } | undefined) {
     const action = decision?.action;
     return action && "optionId" in action ? action.optionId : undefined;
@@ -186,7 +162,6 @@ describe("chooseKeywordGrantTarget", () => {
     expect(chosen(decision)).toBe("ready");
   });
 
-  /** [Rush] is read by a Character that *is* summoning-sick: that is the point. */
   it("inverts for [Rush], which is what cures summoning sickness", () => {
     const rush: Grants = { keyword: "Rush", expiresThisTurn: true };
     const decision = chooseKeywordGrantTarget(
@@ -208,12 +183,6 @@ describe("chooseKeywordGrantTarget", () => {
     ).toBeUndefined();
   });
 
-  /**
-   * [Blocker] is read on the opponent's turn, so whether a turn-scoped grant of
-   * it is live depends on whose turn it is -- which this rule does not know
-   * enough to say. A grant that outlives the turn is likewise not its business:
-   * the mistake it exists to stop is the unrecoverable one.
-   */
   it("declines to have an opinion about [Blocker], or a lasting grant", () => {
     expect(
       chooseKeywordGrantTarget(observation([boardCard("ready")]), [

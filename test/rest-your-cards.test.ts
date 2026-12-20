@@ -7,18 +7,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * "Rest N of your cards" and "rest up to N of your opponent's cards" reach the
- * active DON!! as well as the Leader, Characters and Stage.
- *
- * Bandai's OP-14 Q&A rules it for OP14-020 Mihawk, OP14-024 Kin'emon and
- * OP14-029 Tashigi (`test/faq-op14-eb04.test.ts`); the cards here print the
- * same words in other sets. Every position leaves a DON!! as the only active
- * card on the side in question, so the clause either reaches it or does
- * nothing.
- */
-
-/** p1 to act, both sides bare, every DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks("FIXTURE-RED", "FIXTURE-BLUE")
@@ -26,7 +14,6 @@ const table = (seed: string) =>
     .atTurn(3, { active: "p1" })
     .bareTable();
 
-/** Takes the first offer of every open prompt that is not a decline. */
 const settle = (game: Game): void => {
   let guard = 0;
   while (game.state.pendingEffect && guard < 20) {
@@ -108,8 +95,6 @@ describe("an opponent's active DON!! is one of their cards", () => {
 
 describe("a player's own active DON!! is one of their cards", () => {
   it("OP17-021 Crone Oli's replacement can be paid by resting a DON!!", () => {
-    // p2's ST10-016 Gum-Gum Kong Gatling K.O.s Oli; p1's Leader is rested and
-    // Oli is its only Character, so a DON!! is all that can pay.
     const game = scenario()
       .decks("FIXTURE-RED", "FIXTURE-BLUE")
       .seed("rest-your-cards-crone-oli")

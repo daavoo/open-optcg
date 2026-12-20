@@ -9,30 +9,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * STARTER DECK -Green/Blue Roronoa Zoro & Sanji- [ST-12], as a whole-product
- * import.
- *
- * `packages/cards/src/st12.ts` explains where the records come from; this file
- * holds the behaviour. Seventeen cards across two colours, and the split is the
- * product: Green rests bodies out of the way and Blue pays for the board off
- * the top of its own deck, and the Leader converts one into the other by
- * returning a spent body to buy a second attack.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter -- the documented
- * shape for a card outside a manifest, and why nothing here asserts on a win
- * rate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that only open on the opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -204,8 +186,6 @@ describe("ST12-003 Dracule Mihawk", () => {
   });
 
   it("does nothing with three Characters already out", () => {
-    // The card counts itself once it has arrived, so "2 or less" means two
-    // other bodies at most -- a board of three is already past the gate.
     const game = table("st12-003-ahead")
       .withHand("p1", [
         instance("mihawk", "ST12-003"),
@@ -399,11 +379,8 @@ describe("ST12-011 Sanji", () => {
     declineDefence(game);
     settle(game);
 
-    // 3000 printed, 1000 from the DON!! and 2000 from the clause.
     expect(currentPower(game.state, "p1", "sanji")).toBe(6_000);
 
-    // The window is the point: the buff is still on the body through the whole
-    // of the opponent's turn, so the 3000 that attacked defends as a 6000.
     game.pass();
     expect(currentPower(game.state, "p1", "sanji")).toBe(6_000);
   });
@@ -466,7 +443,6 @@ describe("ST12-013 Zeff", () => {
     game.play({ type: "play-card", cardNumber: "ST12-013" });
     settle(game);
 
-    // A look is not a draw: every card is still in the deck afterwards.
     expect(game.state.players.p1.deck).toHaveLength(deckBefore);
   });
 
@@ -539,10 +515,6 @@ describe("ST12-016 Lion Strike", () => {
   });
 
   it("rests a body from the Counter window", () => {
-    // The Leader is a printed target and is unreachable in this window: an
-    // attacking Leader is already rested, and `canRest` withholds it. What the
-    // Counter half is really for is resting the *next* attacker before it
-    // declares.
     const game = defending("st12-016-counter")
       .withHand("p1", [instance("strike", "ST12-016")])
       .withBoard("p2", [character("second", "ST12-008")])

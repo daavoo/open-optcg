@@ -9,29 +9,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * PREMIUM BOOSTER [PRB-02], as a whole-set import.
- *
- * `packages/cards/src/prb02.ts` explains where the records come from; this file
- * holds the behaviour. Four of the set's 18 identities were already in the pool
- * as cards a community deck plays -- PRB02-008 Marco, PRB02-014 Sabo, PRB02-015
- * Shiryu and PRB02-016 Otama -- and their clauses are driven from the tests of
- * the decks that play them, so what is here is the other eleven.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter -- the documented
- * shape for a card outside a manifest, and why nothing here asserts on a win
- * rate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clause that only opens on the opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -41,24 +24,16 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
 
-/**
- * Take the apply branch of an `optional` prompt, if one is open.
- *
- * The engine elides the apply/skip prompt where declining and applying are
- * indistinguishable, so asking is more robust than hard-coding `"apply"`.
- */
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 };
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
@@ -100,9 +75,6 @@ describe("PRB02-001 Koby", () => {
   });
 
   it("reads base power, so a buffed 2000 body is still a legal target", () => {
-    // The printed text says "base power": a Character handed DON!! for the turn
-    // is over the ceiling by current power and under it by the number the
-    // clause actually asks about.
     const game = table("prb02-001-base-power")
       .withBoard("p1", [character("koby", "PRB02-001")])
       .withBoard("p2", [character("buffed", "FIX-001")])
@@ -122,8 +94,6 @@ describe("PRB02-001 Koby", () => {
   });
 
   it("draws even when there is nothing to K.O.", () => {
-    // "Then" starts a new sentence with its own condition, so the draw does not
-    // hang off the K.O. having found a target.
     const game = table("prb02-001-draw-only")
       .withBoard("p1", [character("koby", "PRB02-001")])
       .withHand("p1", [instance("spare", "FIX-001")])
@@ -182,15 +152,10 @@ describe("PRB02-003 Lucky.Roux", () => {
     expect(
       game.state.players.p1.trash.map((card) => card.cardNumber),
     ).toContain("EB03-053");
-    // Two drawn for the one card spent: net +1 on a hand that had the fuel.
     expect(game.state.players.p1.hand.length).toBe(2);
   });
 
   it("draws nothing when the hand has no 6000-power Character to spend", () => {
-    // An `[On Play]` cost has no `requires` gate to withhold the offer -- that
-    // field is on the battle tables, where a forecast depends on it -- so the
-    // apply branch is still offered and fizzles on a `choose` that finds
-    // nothing. What matters is that it costs the player nothing.
     const game = table("prb02-003-no-fuel")
       .withHand("p1", [
         instance("roux", "PRB02-003"),
@@ -303,9 +268,6 @@ describe("PRB02-005 Monkey.D.Luffy", () => {
   });
 
   it("costs the opponent a DON!! even though they ended the turn active", () => {
-    // The half `hold-don-from-refresh` cannot express: p2 has nothing rested
-    // when the clause resolves, so a refresh-time hold would book nothing. The
-    // rest is taken from the pool they actually reach their Main Phase with.
     const game = table("prb02-005-spent")
       .withLeader("p1", "EB04-001")
       .withHand("p1", [instance("luffy", "PRB02-005")])
@@ -334,8 +296,6 @@ describe("PRB02-005 Monkey.D.Luffy", () => {
   });
 
   it("[Your Turn] holds nothing when it is played on the opponent's turn", () => {
-    // OP13-023 Uta's [On K.O.] plays a cost-5-or-less Character from hand, so
-    // K.O.'d in p2's battle it puts Luffy on the field on p2's turn.
     const game = defending("prb02-005-their-turn")
       .withLeader("p1", "EB04-001")
       .withBoard("p1", [character("uta", "OP13-023", { rested: true })])
@@ -358,8 +318,6 @@ describe("PRB02-005 Monkey.D.Luffy", () => {
     expect(game.state.players.p1.board.map((card) => card.instanceId)).toEqual([
       "luffy",
     ]);
-    // p2 has 7 or fewer DON!! and the Leader is multicolored, so only the
-    // turn keeps the clause from booking a rest.
     const p2 = game.state.players.p2;
     expect(p2.activeDon.length + p2.restedDon.length).toBeLessThanOrEqual(7);
     expect(game.state.players.p2.donRestedAtNextMain ?? 0).toBe(0);
@@ -474,8 +432,6 @@ describe("PRB02-010 Charlotte Pudding", () => {
   });
 
   it("still pays the DON!! when the gate is shut", () => {
-    // The cost buys the attempt, not the outcome: the printed order puts
-    // "DON!! −2" before the condition.
     const game = table("prb02-010-gate-shut")
       .withHand("p1", [instance("pudding", "PRB02-010")])
       .build();
@@ -498,8 +454,6 @@ describe("PRB02-011 Donquixote Doflamingo", () => {
   covers("PRB02-011", "[On Play]");
 
   it("adds a rested DON!! behind a multicolored Leader", () => {
-    // By turn 11 every DON!! is already on the field, so the DON!! deck has to
-    // be refilled for an "add from your DON!! deck" clause to have a card.
     const game = table("prb02-011-ramp")
       .withLeader("p1", "EB04-001")
       .withHand("p1", [instance("doffy", "PRB02-011")])
@@ -509,8 +463,6 @@ describe("PRB02-011 Donquixote Doflamingo", () => {
     game.play({ type: "play-card", cardNumber: "PRB02-011" });
     settle(game);
 
-    // One of the two DON!! put back has left the deck, and it landed rested:
-    // five of the six rested are the card's own 5-cost, the sixth is the ramp.
     expect(game.state.players.p1.donDeck).toHaveLength(1);
     expect(game.state.players.p1.restedDon).toHaveLength(6);
   });
@@ -524,7 +476,6 @@ describe("PRB02-011 Donquixote Doflamingo", () => {
     game.play({ type: "play-card", cardNumber: "PRB02-011" });
     settle(game);
 
-    // The DON!! deck is untouched, and the only rested DON!! are the 5-cost.
     expect(game.state.players.p1.donDeck).toHaveLength(2);
     expect(game.state.players.p1.restedDon).toHaveLength(5);
   });
@@ -589,8 +540,6 @@ describe("PRB02-013 Gecko Moria", () => {
   });
 
   it("reaches a 4-cost body the Thriller Bark type does not cover", () => {
-    // The Leader gate asks about the *Leader's* type; the trash is narrowed by
-    // cost alone, so the deck's off-type bodies are legal targets.
     const game = table("prb02-013-off-type")
       .withLeader("p1", "OP06-080")
       .withHand("p1", [instance("moria", "PRB02-013")])

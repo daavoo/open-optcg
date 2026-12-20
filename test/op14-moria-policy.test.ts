@@ -4,17 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * (Black/Yellow) Gecko Moria's rules: whether the Leader's [Activate: Main] is
- * worth taking and which of your own bodies it K.O.s, whether its
- * [When Attacking] is worth three cards, which body comes back from the trash,
- * which Characters the Counter step defends, and the opening hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const MORIA = "(Black/Yellow) Gecko Moria - Official Feature Deck";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
@@ -36,8 +25,6 @@ const table = (seed: string) =>
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable()
-    // No DON!! to spend and a rested Leader, so the activation is the only
-    // thing on offer besides ending the turn.
     .withDonDeck("p1", 10)
     .withRestedLeader("p1");
 
@@ -158,10 +145,6 @@ describe("which body comes back from the trash", () => {
 });
 
 describe("the Counter step", () => {
-  /**
-   * p2's Character swinging at OP14-104 Gecko Moria (10000), with one Kumacy
-   * -- a 2000 Counter -- in p1's hand and Life to spare.
-   */
   const atMoria = (seed: string, attackPower: number) =>
     scenario()
       .decks(MORIA, OPPONENT)

@@ -18,7 +18,6 @@ const config: MatchConfig = {
   startingPlayer: "random",
 };
 
-/** A trace as `ml/sys1/traces.py` writes one. */
 function trainerTrace(): string {
   const header = {
     kind: "header",
@@ -48,7 +47,6 @@ function trainerTrace(): string {
   return [
     header,
     decision(0, "p1"),
-    // A line that is not a decision is not an action and must not shift the rest.
     { kind: "llm-error", timestamp: "t", turn: 1, player: "p2", error: "e" },
     decision(1, "p1", note),
     decision(2, "p2"),
@@ -119,7 +117,6 @@ describe("feedbackJsonl", () => {
       actions: ["r0:x", "r1:x", "r2:x"],
       checkpoint: "checkpoints/play",
     });
-    // In play order, whatever order they were flagged in.
     expect(lines.slice(1).map((line) => line["actionIndex"])).toEqual([1, 2]);
     expect(lines[1]).toMatchObject({
       kind: "flag",

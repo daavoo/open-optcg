@@ -27,7 +27,6 @@ const leaders = [
   ...new Set(SELECTABLE_DECK_IDS.map((id) => deckManifests[id]!.leader)),
 ];
 
-/** The Leader tiles in the order the grid prints them. */
 const leaderTiles = (html: string): string[] =>
   [...html.matchAll(/data-pick-deck="p1"[^>]*data-leader="([^"]+)"/g)].map(
     (match) => match[1]!,
@@ -84,7 +83,6 @@ describe("the picker's two sections", () => {
     for (const deckId of group!.deckIds) {
       expect(findDeckManifest(deckId)).toBeDefined();
     }
-    // Without rates a Leader's first build is its recommended shipped list.
     const luffy = deckManifests[LUFFY_ST31]!.leader;
     expect(group!.deckIds).toContain(recommendedDeckFor(luffy));
     expect(group!.deckIds).not.toContain(LUFFY_ST31);

@@ -108,7 +108,6 @@ describe("leaderBuildOptions", () => {
       const sets = options.map((option) => cardSet(option.id));
       expect(new Set(sets).size).toBe(sets.length);
     }
-    // Two lists with the same cards at other counts: the rated one stays.
     const [first, ...rest] = [
       shippedSpandam,
       ...spandamBuilds.map((build) => build.id),
@@ -209,7 +208,6 @@ describe("renderDeckBuilds", () => {
     const build = deckBuildsFor(SPANDAM).find(
       (entry) => entry.id === chosen.id,
     );
-    // The id carries the label; nothing the player reads does.
     if (build) {
       expect(html.replace(/"[^"]*"/g, "")).not.toContain(
         escapeHtml(build.label),

@@ -7,11 +7,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * ST01-011 Brook, ST-01's one card in the pool: a block-1 starter card
- * reprinted in block 4, which the current Sabo (OP13-004) field plays.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 

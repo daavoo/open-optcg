@@ -76,7 +76,6 @@ describe("home screen render", () => {
     expect(html).toContain("home-mode-text");
     expect(html).toContain("home-mode-name");
     expect(html).toContain("1v1 match");
-    // Nothing to paint, so no image element and no anchor to fill.
     expect(html).not.toContain("data-mode-art");
     expect(html).not.toContain("<img");
   });
@@ -98,7 +97,6 @@ describe("home screen render", () => {
     );
     expect(html).toContain('data-mode-art="--art-mode-1v1"');
     expect(html).toContain('<img class="home-mode-card" alt="1v1 match" />');
-    // The painting carries all of this, so the page draws none of it.
     expect(html).not.toContain("home-mode-name");
     expect(html).not.toContain("home-mode-text");
     expect(html).not.toContain('home-mode-art"');
@@ -166,8 +164,6 @@ describe("home screen render", () => {
     const html = render(
       ctx({ resumable: () => ({ turn: 7, p1Deck: "A", p2Deck: "B" }) }),
     );
-    // A dialog rather than a banner in the layout: the lobby behind it is the
-    // page, and the question is answered once, either way.
     expect(html).toContain('id="resume-dialog"');
     expect(html).toContain("app-dialog-backdrop");
     expect(html).toContain('data-close-dialog="resume-dialog"');

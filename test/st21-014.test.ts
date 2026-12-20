@@ -3,11 +3,6 @@ import { getLegalActions, hasKeyword } from "@one-piece-sim/engine-core";
 import { cardFacts, requireKnownCard } from "@one-piece-sim/cards";
 import { character, scenario, type Game } from "./support/index.js";
 
-/**
- * Written against `test/support`. `[When Attacking]` gifts a rested DON!!, so
- * every scenario here is "an empty table, this many rested DON!!, attack" --
- * `bareTable()` states that premise once instead of assembling it per test.
- */
 function table(options: { rested?: number; board?: string[] } = {}): Game {
   let builder = scenario()
     .decks("(Red) Monkey.D.Luffy - Starter Deck 31", "FIXTURE-BLUE")
@@ -46,7 +41,6 @@ describe("ST21-014 Monkey.D.Luffy", () => {
     expect(cardFacts("ST21-014").cost).toBe(5);
     expect(cardFacts("ST21-014").power).toBe(6000);
     expect(cardFacts("ST21-014").counter).toBe(0);
-    // Unconditional printed Rush is derived from text.
     expect(cardFacts("ST21-014").keywords).toContain("Rush");
   });
 
@@ -70,8 +64,6 @@ describe("ST21-014 Monkey.D.Luffy", () => {
 
     game.play({ type: "attack", attackerInstanceId: "luffy" });
 
-    // The [When Attacking] gift suspends before the Block window: options are
-    // the Leader, every Character (including Luffy himself), and decline.
     expect(effectOptions(game)).toEqual([
       "p1-leader",
       "luffy",
@@ -138,7 +130,6 @@ describe("ST21-014 Monkey.D.Luffy", () => {
 
     game.play({ type: "attack", attackerInstanceId: "luffy" });
 
-    // No rested DON!! to give: the attack goes straight to the Block window.
     expect(effectOptions(game)).toEqual([]);
     expect(game.state.pendingEffect).toBeNull();
     expect(game.state.players.p1.leaderAttachedDon).toEqual([]);

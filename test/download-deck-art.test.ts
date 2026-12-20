@@ -39,18 +39,13 @@ describe("deck art downloader", () => {
       parseOptions(["(Red) Monkey.D.Luffy - Starter Deck 31", "--raw"]).raw,
     ).toBe(true);
 
-    // Converted: one extension for every card, whatever its source format.
     expect(artExtension("ST31-001")).toBe(".webp");
     expect(artExtension(SEALED_LEADER)).toBe(".webp");
-    // --raw keeps what the source serves: PNG from Bandai's cardlist, JPEG for
-    // the one sealed Leader with no Bandai listing.
     expect(artExtension("ST31-001", true)).toBe(".png");
     expect(artExtension(SEALED_LEADER, true)).toBe(".jpg");
   });
 
   it("re-encodes fetched art as WebP", async () => {
-    // A card-sized image with flat colour, which is the case PNG handles best;
-    // if WebP wins here it wins by more on real art.
     const png = await sharp({
       create: {
         width: 480,
@@ -64,8 +59,6 @@ describe("deck art downloader", () => {
 
     const converted = await convertArt(png);
 
-    // RIFF....WEBP -- the container magic the build's `image/webp` media type
-    // promises the browser.
     expect(converted.subarray(0, 4).toString("latin1")).toBe("RIFF");
     expect(converted.subarray(8, 12).toString("latin1")).toBe("WEBP");
     expect((await sharp(converted).metadata()).width).toBe(480);
@@ -76,8 +69,6 @@ describe("deck art downloader", () => {
     const options = parseOptions(["--all"]);
     expect(options.all).toBe(true);
     expect(options.deckIds).toEqual([]);
-    // A deck and --all are different destinations, so naming both is a mistake
-    // rather than a merge.
     expect(() =>
       parseOptions(["(Red) Monkey.D.Luffy - Starter Deck 31", "--all"]),
     ).toThrow("Usage:");
@@ -86,16 +77,11 @@ describe("deck art downloader", () => {
   it("covers the deck editor's full catalog, not just registered decks", () => {
     const numbers = supportedCardNumbers();
 
-    // A format deck card is included.
     expect(numbers).toContain("ST31-001");
-    // A playable card that is not in any registered deck manifest (ST21-003 is
-    // implemented but unregistered) is included too -- that is the point of the
-    // flat download.
     expect(numbers).toContain("ST21-003");
     expect(numbers).toContain("ST21-014");
     expect(numbers).toContain("ST21-015");
     expect(numbers).toContain("OP10-005");
-    // Fixture identities have no official art and are excluded.
     expect(numbers.some((number) => number.startsWith("FIX-"))).toBe(false);
   });
 

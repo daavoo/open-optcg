@@ -187,7 +187,6 @@ describe("match replay flywheel", () => {
     expect(knownHandRatio).toBe(0.5);
     expect(backfilled.instances["p0-c1"]!.code).toBe("OP18-004");
     expect(backfilled.instances["p0-c2"]!.code).toBe("hidden");
-    // Deck, Life, and opponent hand must stay hidden.
     expect(backfilled.instances["p0-c10"]!.code).toBe("hidden");
     expect(backfilled.instances["p0-c20"]!.code).toBe("hidden");
     expect(backfilled.instances["p1-c1"]!.code).toBe("hidden");
@@ -251,15 +250,15 @@ describe("match replay flywheel", () => {
     expect(s!.playedRows).toEqual([42]);
     expect(s!.attacksByUnit["p0-c1"]).toBe(6000);
     expect(s!.threat).toHaveLength(12);
-    expect(s!.threat[0]).toBeCloseTo(0.25); // 1 / 4 cards played
-    expect(s!.threat[1]).toBeCloseTo(0.4); // 4 / 10 don spent
-    expect(s!.threat[2]).toBe(1); // rush attacker (played & attacked same turn)
-    expect(s!.threat[4]).toBe(1); // removed our character
-    expect(s!.threat[5]).toBeCloseTo(1 / 6); // 1 attack
+    expect(s!.threat[0]).toBeCloseTo(0.25);
+    expect(s!.threat[1]).toBeCloseTo(0.4);
+    expect(s!.threat[2]).toBe(1);
+    expect(s!.threat[4]).toBe(1);
+    expect(s!.threat[5]).toBeCloseTo(1 / 6);
     expect(s!.threat[6]).toBeCloseTo(6000 / 15000);
-    expect(s!.threat[8]).toBeCloseTo(1 / 6); // 1 attack at leader
-    expect(s!.threat[9]).toBeCloseTo(0.2); // 1 / 5 life lost
-    expect(s!.threat[11]).toBe(1); // has_next_opp_turn
+    expect(s!.threat[8]).toBeCloseTo(1 / 6);
+    expect(s!.threat[9]).toBeCloseTo(0.2);
+    expect(s!.threat[11]).toBe(1);
   });
 
   it("parses human-vs-human spectator wire logs with no observer seat", () => {

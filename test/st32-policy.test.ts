@@ -15,17 +15,7 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 import { resolveDeck } from "@one-piece-sim/decks";
 import { setTurnPlayer } from "./support/index.js";
 
-/**
- * ST32's deck policy, which pilots every matchup except ST31.
- *
- * These pin the four judgements the previous version got wrong, each of which
- * cost measurable win rate rather than merely reading oddly. See
- * `analysis/st32-policy-2026-08-08.md` for the numbers.
- *
- * The opponent is ST34 throughout so the ST31 matchup module never intercepts;
- * a Character's card number on the opposing board is independent of that
- * deck list, because the engine resolves card text globally.
- */
+// Opponent deck is ST34 (not ST31) so the ST31 matchup module does not intercept.
 
 const card = (instanceId: string, cardNumber: string) => ({
   instanceId,
@@ -58,7 +48,6 @@ function submit(state: GameState, action: LegalAction): GameState {
   return applyAction(state, { ...action, revision: state.revision }).state;
 }
 
-/** Turn 6 with ST32 on the play and both boards cleared, ready to be posed. */
 function st32State(): GameState {
   let state = createGame({
     gameId: "st32-policy",
@@ -105,8 +94,6 @@ const don = (prefix: string, count: number): string[] =>
 
 describe("ST32 deck policy", () => {
   it("develops before putting DON!! on the Leader", async () => {
-    // Six DON!! pays for Tashigi with one to spare, so the old ladder attached
-    // three to the Leader first and then had only three left to develop with.
     const state = st32State();
     state.players.p2.hand = [card("tashigi", "OP12-031")];
     state.players.p2.activeDon = don("p2-don", 6);
@@ -121,16 +108,6 @@ describe("ST32 deck policy", () => {
     });
   });
 
-  /**
-   * Ryuma against Tashigi, with each one's clause live in turn.
-   *
-   * Ryuma already sits at the top of the ordinal value table, so its gate is not
-   * what decides "Ryuma or filler" -- it decides Ryuma against the deck's *other*
-   * gated engine pieces, which is the only comparison where the rule can pay.
-   * The two clauses read opposite states of the same body: Ryuma K.O.s a
-   * *rested* Character at cost 4 or less, Tashigi wants an *unrested* one to rest.
-   * So one ST34-002 (a cost-4 body) poses the choice both ways.
-   */
   function ryumaVersusTashigi(rested: boolean): GameState {
     const state = st32State();
     state.players.p2.hand = [
@@ -154,9 +131,6 @@ describe("ST32 deck policy", () => {
   });
 
   it("loads the Leader with Tashigi instead when the body is not rested yet", async () => {
-    // The same board with the body active: Ryuma's K.O. has no target, Tashigi
-    // has something to rest, and the play flips. That gate is what the rule is
-    // worth.
     const action = await new St32RulesAgent().chooseAction(
       observe(ryumaVersusTashigi(false), "p2"),
     );
@@ -168,9 +142,6 @@ describe("ST32 deck policy", () => {
   });
 
   it("holds Mihawk until its free play has something to bring with it", async () => {
-    // ST32-003 Mihawk free-plays a cost-5 follow-up, so it is two bodies for one
-    // play -- and a 7000 with no text otherwise. The rule that gates it is the
-    // largest single contribution in this deck's play ordering.
     const withFollowUp = st32State();
     withFollowUp.players.p2.hand = [
       card("mihawk", "ST32-003"),
@@ -182,10 +153,6 @@ describe("ST32 deck policy", () => {
       await new St32RulesAgent().chooseAction(observe(withFollowUp, "p2")),
     ).toMatchObject({ type: "play-card", cardInstanceId: "mihawk" });
 
-    // Mihawk outranks Perona on the value table, so with the follow-up in hand
-    // the gate and the table agree. Swap the follow-up for a card Mihawk cannot
-    // free-play and the gate shuts; Tashigi, which the table ranks above
-    // Mihawk, is then the play.
     const alone = st32State();
     alone.players.p2.hand = [
       card("mihawk", "ST32-003"),
@@ -200,11 +167,6 @@ describe("ST32 deck policy", () => {
   });
 
   it("does not spend the turn resting a body instead of loading the Leader", async () => {
-    // Pins a refutation. The old `scoreSt32Play` gave ST32-004 a +40 bonus
-    // whenever an unrested cost-2 body was on the table, which is almost any
-    // board -- so the deck reached for cheap filler over Tashigi, whose three
-    // rested DON!! to the Leader are permanent where a rest lasts one turn.
-    // Priced as its own rule, that bonus is a clear loss, and it is gone.
     const state = st32State();
     state.players.p2.hand = [
       card("tashigi", "OP12-031"),
@@ -224,8 +186,6 @@ describe("ST32 deck policy", () => {
   });
 
   it("pays a cost before activating Kuina, because Kuina spends rested DON!!", async () => {
-    // Kuina gives the Leader up to three DON!! *from the rested pool*, so
-    // activating it before anything has been paid for gives the Leader nothing.
     const state = st32State();
     state.players.p2.board = [character("kuina", "OP12-026")];
     state.players.p2.hand = [card("kawamatsu", "OP12-023")];
@@ -257,8 +217,6 @@ describe("ST32 deck policy", () => {
   });
 
   it("trashes the least valuable card rather than the most expensive one", async () => {
-    // Kin'emon draws two and trashes one. Ranking the options by cost answered
-    // "which card do I lose?" with "the best one in hand".
     const state = st32State();
     state.players.p2.hand = [
       card("ryuma", "OP15-036"),
@@ -282,10 +240,6 @@ describe("ST32 deck policy", () => {
   });
 
   it("battles a Character it cannot beat to earn the Leader restand", async () => {
-    // The engine records `battled-character` when the attack is declared, before
-    // it compares power, so a lost battle still buys a second Leader attack.
-    // A 9000 defender against an 8000 Leader is exactly the case the old
-    // viable-attacks filter threw away.
     const state = st32State();
     state.players.p2.leaderAttachedDon = don("p2-attached", 3);
     state.players.p1.board = [
@@ -303,18 +257,7 @@ describe("ST32 deck policy", () => {
   });
 
   it("keeps the restand battle in front of the ladder under the archetype layer", async () => {
-    // The same judgement as the test above, asked of the agent the app and the
-    // benchmark actually run: `St32RulesAgent` is the deck policy on its own,
-    // and the strategy layer only exists on the registry agent. `aggro`'s
-    // `press-leader` and `red-aggro`'s `press-unless-lost` both rank the attack
-    // on the opposing Leader, and they narrow the candidates *before* the
-    // ladder runs -- so the ladder was choosing a Character battle from a list
-    // that no longer had one in it.
-    //
-    // The board is the one from `open-optcg-trace(14).jsonl` at p2's turn 5: a
-    // Leader holding its three DON!! at 8000, and one rested 4000 Character
-    // with a base cost of 3 -- below the cost 4 that would hand the decision to
-    // the format-wide `threat-removal` rule instead.
+    // Target Character must have base cost < 4 so format-wide threat-removal does not preempt the St32 ladder.
     const state = st32State();
     state.players.p2.leaderAttachedDon = don("p2-attached", 3);
     state.players.p1.board = [character("robin", "ST26-003", { rested: true })];
@@ -330,8 +273,6 @@ describe("ST32 deck policy", () => {
   });
 
   it("takes Life with the Leader when the restand is out of reach", async () => {
-    // Same board, but without three DON!! attached there is no ability to earn,
-    // so battling a 9000 body would be a rested Leader for nothing.
     const state = st32State();
     state.players.p1.board = [
       character("big-luffy", "ST31-004", { rested: true }),

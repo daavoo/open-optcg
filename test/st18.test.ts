@@ -9,28 +9,9 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * ST-18 "Monkey.D.Luffy", the Purple Land of Wano starter deck.
- *
- * Fifteen identities, and five of them are new: the Leader OP05-060 and the
- * eight OP-05 slots came into the pool with the set and are driven by
- * `test/op05.test.ts`, and P-041 prints nothing at all. What is here is the
- * five ST18 exclusives, ST18-001 excepted -- it reached the pool with the
- * OP-12 [Trafalgar Law] package and is driven by
- * `test/op12-rosinante-clauses.test.ts`,
- * which is where the interaction it was written for lives.
- *
- * Every position seats the deck itself. That matters more here than usual:
- * four of the five clauses below read "8 or more DON!! cards on your field",
- * and the number a position leaves on the field is the whole test. `table()`
- * is ten DON!! out and `shortOfEight()` is seven, so each case says which side
- * of the line it is on.
- */
-
 const ST18 = "(Purple) Monkey.D.Luffy - Starter Deck 18";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** ST-18 in its own Main Phase with all ten DON!! on the field. */
 const table = (seed: string) =>
   scenario()
     .decks(ST18, OPPONENT)
@@ -38,10 +19,8 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** The same turn with three DON!! back in the DON!! deck: seven on the field. */
 const shortOfEight = (seed: string) => table(seed).withDonDeck("p1", 3);
 
-/** The opponent acting, for the [Blocker] window. */
 const defending = (seed: string) =>
   scenario()
     .decks(ST18, OPPONENT)
@@ -55,14 +34,12 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Take the apply branch of an `optional` prompt, if one is open. */
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 };
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
@@ -83,8 +60,6 @@ describe("ST18-002 O-Nami", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "ST18-002" });
-    // The trash comes first, so the only card it can name is the one the hand
-    // already held -- neither drawn card is in hand yet to be discarded.
     expect(effectOptions(game.state)).toEqual(["spare"]);
     game.play({ type: "resolve-effect", optionId: "spare" });
     settle(game);
@@ -179,8 +154,6 @@ describe("ST18-004 Zoro-Juurou", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "ST18-004" });
-    // Only the purple {Straw Hat Crew} card among the five is offered; the
-    // green bodies beside it are the right category and the wrong colour.
     expect(effectOptions(game.state)).toEqual(["d3", "done"]);
     game.play({ type: "resolve-effect", optionId: "d3" });
     settle(game);
@@ -188,8 +161,6 @@ describe("ST18-004 Zoro-Juurou", () => {
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "d3",
     ]);
-    // The sixth card was never looked at, so it is still the top of the deck
-    // and the other four are underneath it.
     expect(game.state.players.p1.deck[0]?.instanceId).toBe("d6");
     expect(game.state.players.p1.deck).toHaveLength(5);
   });
@@ -209,10 +180,7 @@ describe("ST18-005 Luffy-Tarou", () => {
 
     game.play({ type: "play-card", cardNumber: "ST18-005" });
     applyOptional(game);
-    // Seven of the ten were spent on Luffy-Tarou itself, so the DON!! -1 is
-    // paid out of the rested pile.
     game.play({ type: "resolve-effect", optionId: "return-don:rested" });
-    // P-041 is a purple {Straw Hat Crew} Character too, and costs 10.
     expect(effectOptions(game.state)).toEqual(["cheap", "done"]);
     game.play({ type: "resolve-effect", optionId: "cheap" });
 
@@ -220,7 +188,6 @@ describe("ST18-005 Luffy-Tarou", () => {
       "luffy-tarou",
       "cheap",
     ]);
-    // Seven paid for Luffy-Tarou and one returned to the DON!! deck.
     expect(game.state.players.p1.donDeck).toHaveLength(1);
   });
 

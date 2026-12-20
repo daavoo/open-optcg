@@ -9,32 +9,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for BOOSTER PACK -WINGS OF THE CAPTAIN- [OP-06], one
- * case per ruling, named by the Q&A id (`<card>#<n>`, in the order the PDF
- * prints the questions for that card).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. Names and comments paraphrase the ruling; the
- * repository holds none of Bandai's text. A ruling the engine disagrees with is
- * an `it.fails` that says what the engine does instead: it turns green -- and
- * so red under `it.fails` -- the day the engine is fixed.
- *
- * Where a ruling names a card the pool does not hold (ST03-017, ST03-003,
- * OP01-006, OP02-004, OP02-114, OP04-083, OP01-041), the position uses a card
- * the pool does hold that does the same thing, and says which.
- *
- * Positions are built on the fixture decks: FIX-001 (cost 1, 2000, Counter
- * +1000) and FIX-002 (cost 2, 4000) print nothing, so nothing else on the board
- * can be the reason a case passes.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/qa_op06.pdf
- */
-
-/**
- * Rulings with no position the pool can drive the engine to, with the reason.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {
   "OP06-054#1":
     "Borsalino's hand would have to grow by a net card after it blocks, and " +
@@ -49,7 +23,6 @@ export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {
     "on a self-negated OP06-083 Oars in OP06-083#4.",
 };
 
-/** p1 to act in its Main Phase, both sides bare, all ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks("FIXTURE-RED", "FIXTURE-BLUE")
@@ -57,7 +30,6 @@ const table = (seed: string) =>
     .atTurn(3, { active: "p1" })
     .bareTable();
 
-/** p2 to act in its Main Phase, for the clauses read on p1's defence. */
 const defending = (seed: string) =>
   scenario()
     .decks("FIXTURE-RED", "FIXTURE-BLUE")
@@ -68,7 +40,6 @@ const defending = (seed: string) =>
 const lifeCards = (owner: string, count: number) =>
   copies(count, "FIX-001", `${owner}-life`);
 
-/** Cards for a deck a draw or a turn change will read. */
 const deckCards = (owner: string, count: number) =>
   copies(count, "FIX-002", `${owner}-deck`);
 
@@ -87,11 +58,6 @@ function effectOptions(game: Game): string[] {
     .map((action) => action.optionId);
 }
 
-/**
- * Picks one card in an open effect choice, by instance id. A card taken from
- * the top of face-down Life is offered as its place, not by name, so the id is
- * what identifies it.
- */
 const choose = (game: Game, instanceId: string): void => {
   game.play(
     (action) =>
@@ -102,14 +68,12 @@ const choose = (game: Game, instanceId: string): void => {
   );
 };
 
-/** Takes the apply branch of an `optional` prompt, if one is open. */
 const apply = (game: Game): void => {
   if (effectOptions(game).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 };
 
-/** Takes the first offer at each step of whatever effect is open. */
 function settle(game: Game): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -118,7 +82,6 @@ function settle(game: Game): void {
   }
 }
 
-/** Declines the rest of an open effect wherever declining is offered. */
 function decline(game: Game): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -131,7 +94,6 @@ function decline(game: Game): void {
   }
 }
 
-/** Passes the defender's Block and Counter windows and any Trigger. */
 function noDefence(game: Game): void {
   let guard = 0;
   while (
@@ -173,10 +135,6 @@ const activationOffered = (game: Game, cardNumber: string): boolean =>
 
 describe("FAQ OP-06: Red", () => {
   it("OP06-002#1: Inazuma counted down below 7000 by a Counter Event deals its damage without [Banish]", () => {
-    // OP08-019 Munch-Munch Mutation stands in for "an Event's [Counter] that
-    // lowers the attacker". Four DON!! make Inazuma a 9000 with [Banish]; the
-    // Counter takes it to 6000, which still beats the 5000 Leader, so the
-    // damage is dealt and the question is only what it does to the Life card.
     const game = table("faq-op06-002-1")
       .withBoard("p1", [character("inazuma", "OP06-002")])
       .withGivenDon("p1", "inazuma", 4)
@@ -186,7 +144,7 @@ describe("FAQ OP-06: Red", () => {
     expect(hasKeyword(game.state, "p1", "inazuma", "Banish")).toBe(true);
 
     attack(game, "inazuma", "p2-leader");
-    game.pass(); // no block
+    game.pass();
     game.play({ type: "activate-counter-event", cardNumber: "OP08-019" });
     choose(game, "inazuma");
     decline(game);
@@ -194,13 +152,10 @@ describe("FAQ OP-06: Red", () => {
     expect(hasKeyword(game.state, "p1", "inazuma", "Banish")).toBe(false);
     noDefence(game);
 
-    // Without [Banish] the Life card goes to the hand, not the trash.
     expect(ids(game.state.players.p2.hand)).toContain("p2-life");
     expect(ids(game.state.players.p2.trash)).not.toContain("p2-life");
   });
 
-  // The {FILM} Character that pays is chosen when the turn ends, from what is
-  // on the field then (`at-end-of-turn-effect`).
   it("OP06-006#1: Saga leaving the field after its [When Attacking] still costs another {FILM} Character at the end of the turn", () => {
     const game = table("faq-op06-006-1")
       .withBoard("p1", [
@@ -220,13 +175,11 @@ describe("FAQ OP-06: Red", () => {
     decline(game);
     noDefence(game);
 
-    // A sixth Character needs room: Saga is the one that goes.
     game.play({ type: "play-card", cardNumber: "FIX-002" });
     choose(game, "saga");
     decline(game);
     expect(ids(game.state.players.p1.board)).not.toContain("saga");
 
-    // The turn ends, and the one {FILM} Character left is the one that pays.
     game.pass();
     choose(game, "film");
     expect(ids(game.state.players.p1.board)).not.toContain("film");
@@ -259,7 +212,6 @@ describe("FAQ OP-06: Red", () => {
       attack(game, "p2-leader", "p1-leader");
       game.play({ type: "block", blockerInstanceId: "shuraiya" });
       settle(game);
-      // The copy is of base power: 5000, not the attacking 8000.
       expect(currentPower(game.state, "p1", "shuraiya")).toBe(5_000);
 
       game.play({ type: "counter", cardInstanceId: "counter" });
@@ -277,7 +229,7 @@ describe("FAQ OP-06: Red", () => {
       settle(game);
       expect(currentPower(game.state, "p1", "shuraiya")).toBe(5_000);
 
-      game.pass(); // no block
+      game.pass();
       game.play({ type: "counter", cardInstanceId: "counter" });
       expect(currentPower(game.state, "p1", "shuraiya")).toBe(5_000);
     });
@@ -290,8 +242,8 @@ describe("FAQ OP-06: Red", () => {
       .build();
 
     attack(game, "p2-leader", "p1-leader");
-    game.pass(); // no block
-    game.pass(); // no Counter
+    game.pass();
+    game.pass();
     game.play({ type: "resolve-trigger", optionId: "activate" });
     settle(game);
 
@@ -319,8 +271,6 @@ describe("FAQ OP-06: Red", () => {
     choose(game, "film-2");
     settle(game);
 
-    // Both cards paid into one battle: +2000 on the card being attacked, and
-    // no choice to split it.
     expect(ids(game.state.players.p1.trash)).toEqual(["film-1", "film-2"]);
     expect(game.state.activeAttack?.counterPower).toBe(2_000);
   });
@@ -331,7 +281,6 @@ describe("FAQ OP-06: Red", () => {
         character("first", "FIX-002"),
         character("second", "FIX-001"),
       ])
-      // OP06-083 Oars prints 7000, so the second sentence is live.
       .withBoard("p2", [character("big", "OP06-083")])
       .withHand("p1", [instance("gatling", "OP06-018")])
       .build();
@@ -348,7 +297,6 @@ describe("FAQ OP-06: Red", () => {
 
 describe("FAQ OP-06: Green", () => {
   it("OP06-023#1: the Leader Arlong locks comes back active at its Refresh and still cannot attack", () => {
-    // Also pinned by test/op06.test.ts, "OP06-023 Arlong".
     const game = table("faq-op06-023-1")
       .withHand("p1", [
         instance("arlong", "OP06-023"),
@@ -372,7 +320,6 @@ describe("FAQ OP-06: Green", () => {
   });
 
   describe("OP06-024 Ikaros Much", () => {
-    /** p1 behind OP06-020 Hody Jones, Ikaros and `extra` in hand. */
     const ikaros = (seed: string, extra: string) =>
       table(seed)
         .withLeader("p1", "OP06-020")
@@ -383,10 +330,7 @@ describe("FAQ OP-06: Green", () => {
         .withLife("p1", lifeCards("p1", 3))
         .build();
 
-    // The pool's OP06-034 record still carries the printed {Fish-Man} type;
-    // Bandai's errata (2024-12-06) made Hyouzou {Merfolk}, which is what puts
-    // him outside this clause. The record is generated by `pnpm
-    // reference:fetch`, so the fix is a refetch, not an edit here.
+    // Bandai 2024-12-06 errata made OP06-034 Hyouzou {Merfolk}; pool still has {Fish-Man} until pnpm reference:fetch updates it.
     it.fails("OP06-024#1: Ikaros cannot play OP06-034 Hyouzou", () => {
       const game = ikaros("faq-op06-024-1", "OP06-034");
       game.play({ type: "play-card", cardNumber: "OP06-024" });
@@ -407,7 +351,6 @@ describe("FAQ OP-06: Green", () => {
 
   describe("OP06-026 Koushirou", () => {
     it("OP06-026#1: after the [On Play], no other attacker may target the Leader that turn", () => {
-      // Also pinned by test/op06.test.ts, "OP06-026 Koushirou".
       const game = table("faq-op06-026-1")
         .withHand("p1", [instance("koushirou", "OP06-026")])
         .withBoard("p1", [
@@ -458,7 +401,6 @@ describe("FAQ OP-06: Green", () => {
   });
 
   it("OP06-028#1: Zeo with no DON!! set active still costs the Life card", () => {
-    // Every DON!! is already active, so there is none to set active.
     const game = table("faq-op06-028-1")
       .withLeader("p1", "OP06-020")
       .withBoard("p1", [character("zeo", "OP06-028")])
@@ -492,7 +434,6 @@ describe("FAQ OP-06: Green", () => {
   });
 
   describe("OP06-038 The Billion-fold World Trichiliocosm", () => {
-    /** p2's Leader swings at p1's; p1 holds the Counter Event. */
     const counterTable = (seed: string) =>
       defending(seed)
         .withHand("p1", [instance("trichiliocosm", "OP06-038")])
@@ -500,7 +441,7 @@ describe("FAQ OP-06: Green", () => {
 
     const counterWith = (game: Game) => {
       attack(game, "p2-leader", "p1-leader");
-      game.pass(); // no block
+      game.pass();
       game.play({
         type: "activate-counter-event",
         cardNumber: "OP06-038",
@@ -518,8 +459,6 @@ describe("FAQ OP-06: Green", () => {
     });
 
     it("OP06-038#2: DON!! given to the Leader are not rested cards", () => {
-      // After paying: 4 rested DON!!, the rested Leader and one rested
-      // Character make 6; the 3 DON!! given to the Leader would make 9.
       const game = counterTable("faq-op06-038-2")
         .withDon("p1", { rested: 3 })
         .withRestedLeader("p1")
@@ -535,7 +474,6 @@ describe("FAQ OP-06: Green", () => {
 describe("FAQ OP-06: Blue", () => {
   describe("OP06-042 Vinsmoke Reiju (Leader)", () => {
     it("OP06-042#1: a DON!! the opponent's effect returns on your turn still draws", () => {
-      // OP14-065 Senor Pink's [On K.O.] makes its K.O.er return a DON!!.
       const game = table("faq-op06-042-1")
         .withLeader("p1", "OP06-042")
         .withBoard("p1", [character("attacker", "FIX-002")])
@@ -564,15 +502,12 @@ describe("FAQ OP-06: Blue", () => {
 
       game.play({ type: "activate-main", summary: "OP06-068" });
       apply(game);
-      // Pay DON!! −1 and trash OP06-068, then pick the trash copy.
       let guard = 0;
       while (game.state.pendingEffect) {
         if (guard++ > 20) throw new Error("activation never settled");
         if (effectOptions(game).includes("big-reiju")) {
           choose(game, "big-reiju");
         } else if (effectOptions(game).includes("reaction:big-reiju")) {
-          // The Leader's draw and OP06-069's [On Play] were both set off by
-          // the one activation, so p1 orders them: the [On Play] first.
           game.play({ type: "resolve-effect", optionId: "reaction:big-reiju" });
         } else {
           game.play({ type: "resolve-effect" });
@@ -590,20 +525,16 @@ describe("FAQ OP-06: Blue", () => {
       .withBoard("p2", [character("big", "FIX-002", { rested: true })])
       .withHand("p1", [instance("fodder", "FIX-001")])
       .build();
-    // FIX-002 is cost 2: with it on the field the activation is there...
     expect(activationOffered(game, "OP06-043")).toBe(true);
 
     const bare = table("faq-op06-043-1-none")
       .withBoard("p1", [character("aramaki", "OP06-043")])
       .withHand("p1", [instance("fodder", "FIX-001")])
       .build();
-    // ...and with nothing to bury it is not.
     expect(activationOffered(bare, "OP06-043")).toBe(false);
   });
 
   it("OP06-044#1: Gion's [Your Turn] resolves after the Event's own draw", () => {
-    // OP06-059 White Snake stands in for ST03-017: a Counter Event that draws.
-    // p2 holds only the Event, so the card Gion takes is the one it drew.
     const game = table("faq-op06-044-1")
       .withBoard("p1", [character("gion", "OP06-044")])
       .withGivenDon("p1", "gion", 1)
@@ -613,7 +544,7 @@ describe("FAQ OP-06: Blue", () => {
       .build();
 
     attack(game, "gion", "p2-leader");
-    game.pass(); // no block
+    game.pass();
     game.play({ type: "activate-counter-event", cardNumber: "OP06-059" });
     settle(game);
 
@@ -622,7 +553,6 @@ describe("FAQ OP-06: Blue", () => {
   });
 
   describe("OP06-048 Zeff", () => {
-    /** p1 behind OP15-001 Krieg ({East Blue}), Zeff on the board. */
     const zeffTable = (seed: string) =>
       table(seed)
         .withLeader("p1", "OP15-001")
@@ -634,15 +564,14 @@ describe("FAQ OP-06: Blue", () => {
         .withDeckTop("p1", deckCards("p1", 8));
 
     it("OP06-048#1: an Event's [Trigger] on your turn does not open Zeff", () => {
-      // OP06-116 Reject's [Trigger] draws a card for p2.
       const game = zeffTable("faq-op06-048-1")
         .withLife("p2", [instance("reject", "OP06-116")])
         .withDeckTop("p2", deckCards("p2", 2))
         .build();
 
       attack(game, "attacker", "p2-leader");
-      game.pass(); // no block
-      game.pass(); // no Counter
+      game.pass();
+      game.pass();
       game.play({ type: "resolve-trigger", optionId: "activate" });
       settle(game);
 
@@ -652,8 +581,6 @@ describe("FAQ OP-06: Blue", () => {
     });
 
     it("OP06-048#2: Zeff's mill on a [Blocker] resolves before that Blocker's [On Block]", () => {
-      // OP05-036 Monet stands in for ST03-003 Crocodile: a [Blocker] whose
-      // [On Block] reaches Zeff (it rests a cost-4-or-less Character).
       const game = zeffTable("faq-op06-048-2")
         .withBoard("p2", [character("monet", "OP05-036")])
         .withLife("p2", lifeCards("p2", 3))
@@ -661,12 +588,10 @@ describe("FAQ OP-06: Blue", () => {
 
       attack(game, "attacker", "p2-leader");
       game.play({ type: "block", blockerInstanceId: "monet" });
-      // Zeff's optional mill is p1's to answer first.
       expect(game.player).toBe("p1");
       apply(game);
       settle(game);
       expect(game.state.players.p1.trash).toHaveLength(4);
-      // Then Monet's [On Block] still lands on Zeff.
       settle(game);
       expect(
         game.state.players.p1.board.find((card) => card.instanceId === "zeff")
@@ -676,7 +601,6 @@ describe("FAQ OP-06: Blue", () => {
   });
 
   it("OP06-051#1: the opponent picks the Character Tsuru returns", () => {
-    // Also pinned by test/op06.test.ts, "OP06-051 Tsuru".
     const game = table("faq-op06-051-1")
       .withHand("p1", [
         instance("tsuru", "OP06-051"),
@@ -769,7 +693,6 @@ describe("FAQ OP-06: Blue", () => {
   });
 });
 
-/** Answers a `DON!! −N` cost's "which DON!! goes back" prompts. */
 function payDonMinus(game: Game): void {
   let guard = 0;
   while (
@@ -781,7 +704,6 @@ function payDonMinus(game: Game): void {
   }
 }
 
-/** Plays OP06-074 Zephyr from p1's hand, pays DON!! −1 and names `target`. */
 function zephyr(game: Game, target: string): void {
   game.play({ type: "play-card", cardNumber: "OP06-074" });
   apply(game);
@@ -792,8 +714,6 @@ function zephyr(game: Game, target: string): void {
 
 describe("FAQ OP-06: Purple", () => {
   it("OP06-061#1: Ichiji's debuff and [Rush] stay after the DON!! count stops qualifying", () => {
-    // 9 DON!! each: level, so the clause resolves. OP07-066 Tony Tony.Chopper
-    // then adds one to p1's field, which puts p1 ahead.
     const game = table("faq-op06-061-1")
       .withDonDeck("p1", 1)
       .withDonDeck("p2", 1)
@@ -831,8 +751,6 @@ describe("FAQ OP-06: Purple", () => {
   });
 
   it("OP06-072#1: Cosette cannot block once the attacker's [When Attacking] narrows the DON!! gap", () => {
-    // p1 holds 8 DON!! to p2's 10: two behind, so Cosette is a [Blocker].
-    // ST10-013 Eustass"Captain"Kid pays DON!! −1 when it attacks.
     const game = defending("faq-op06-072-1")
       .withLeader("p1", "OP06-042")
       .withBoard("p1", [character("cosette", "OP06-072")])
@@ -856,8 +774,6 @@ describe("FAQ OP-06: Purple", () => {
 
   describe("OP06-074 Zephyr (Navy)", () => {
     it("OP06-074#1: negation leaves a +1000 from another card in place", () => {
-      // p2's OP06-006 Saga gave itself +1000 until p2's next turn, which holds
-      // it at 6000 -- above the K.O. ceiling -- through p1's turn.
       const game = defending("faq-op06-074-1")
         .withBoard("p2", [
           character("saga", "OP06-006"),
@@ -876,7 +792,6 @@ describe("FAQ OP-06: Purple", () => {
       game.pass();
       choose(game, "schneider");
       expect(game.state.activePlayer).toBe("p1");
-      // The DON!! still on Saga adds nothing on p1's turn.
       expect(currentPower(game.state, "p2", "saga", false)).toBe(6_000);
 
       zephyr(game, "saga");
@@ -886,7 +801,6 @@ describe("FAQ OP-06: Purple", () => {
     });
 
     it("OP06-074#2: a Character negated and K.O.'d does not run its [On K.O.]", () => {
-      // OP14-065 Senor Pink's [On K.O.] would send one of p1's DON!! back.
       const game = table("faq-op06-074-2")
         .withHand("p1", [instance("zephyr", "OP06-074")])
         .withBoard("p2", [character("pink", "OP14-065")])
@@ -895,13 +809,10 @@ describe("FAQ OP-06: Purple", () => {
       zephyr(game, "pink");
 
       expect(ids(game.state.players.p2.trash)).toContain("pink");
-      // The one DON!! Zephyr paid is the only one back in the DON!! deck.
       expect(game.state.players.p1.donDeck).toHaveLength(1);
     });
 
     it("OP06-074#3: a 7000 base shrunk to 5000 or less by another card is K.O.'d", () => {
-      // OP08-019 Munch-Munch Mutation's [Main] stands in for OP01-006 Otama;
-      // OP06-083 Oars is the 7000 base.
       const game = table("faq-op06-074-3")
         .withHand("p1", [
           instance("mutation", "OP08-019"),
@@ -920,9 +831,6 @@ describe("FAQ OP-06: Purple", () => {
     });
 
     it("OP06-074#4: a Character another card protects from K.O. by effects is negated but not K.O.'d", () => {
-      // OP10-070 Trebol's [On Play] stands in for OP04-083 Sabo: p2's
-      // Characters with 1000 base power or less cannot be K.O.'d by p1's
-      // effects through p1's turn.
       const game = defending("faq-op06-074-4")
         .withHand("p2", [instance("trebol", "OP10-070")])
         .withBoard("p2", [character("ratchet", "OP06-014")])
@@ -940,8 +848,6 @@ describe("FAQ OP-06: Purple", () => {
     });
 
     it("OP06-074#5: negating the Character does not take back the +2000 its [On Play] gave the Leader", () => {
-      // EB04-007 Roronoa Zoro stands in for OP02-004 Edward.Newgate: +2000 on
-      // its Leader through p1's turn.
       const game = defending("faq-op06-074-5")
         .withHand("p2", [instance("zoro", "EB04-007")])
         .withHand("p1", [instance("zephyr", "OP06-074")])
@@ -980,7 +886,6 @@ describe("FAQ OP-06: Purple", () => {
   });
 });
 
-/** Activates OP06-083 Oars, paying with the {Thriller Bark Pirates} `fodder`. */
 function negateOars(game: Game, fodder: string): void {
   game.play({ type: "activate-main", summary: "OP06-083" });
   apply(game);
@@ -1040,13 +945,12 @@ describe("FAQ OP-06: Black", () => {
       expect(hasKeyword(game.state, "p1", "oars", "Banish")).toBe(true);
 
       attack(game, "oars", "p2-leader");
-      game.pass(); // no block
+      game.pass();
       expect(
         game.legalActions().some((action) => action.type === "resolve-trigger"),
       ).toBe(false);
       noDefence(game);
 
-      // No Trigger, and the Life card is trashed rather than taken.
       expect(ids(game.state.players.p2.trash)).toContain("p2-life");
       expect(game.state.players.p2.hand).toHaveLength(0);
     });
@@ -1069,8 +973,6 @@ describe("FAQ OP-06: Black", () => {
     });
 
     it("OP06-083#4: a negated Oars is not a Character with no base effect", () => {
-      // EB03-009 Makino buffs a Character with no base effect; FIX-001 prints
-      // none, so the activation has a target and is offered.
       const game = table("faq-op06-083-4")
         .withBoard("p1", [
           character("oars", "OP06-083"),
@@ -1111,7 +1013,6 @@ describe("FAQ OP-06: Black", () => {
 
       game.play({ type: "play-card", cardNumber: "OP06-086" });
       choose(game, "only");
-      // No question about which card comes in rested: there is no other card.
       expect(
         effectOptions(game).some(
           (id) => id === "rest-small" || id === "rest-big",
@@ -1171,9 +1072,7 @@ describe("FAQ OP-06: Black", () => {
       settle(game);
 
       expect(ids(game.state.players.p1.trash)).toContain("ryuma");
-      // Ryuma's [On Play] would have K.O.'d the rested victim.
       expect(ids(game.state.players.p2.board)).toEqual(["victim"]);
-      // Taralan's still ran: three cards milled.
       expect(game.state.players.p1.trash).toHaveLength(4);
     });
   });
@@ -1196,7 +1095,6 @@ describe("FAQ OP-06: Black", () => {
 
   describe("OP06-092 Brook", () => {
     it("OP06-092#1: a Character trashed by Brook does not run its [On K.O.]", () => {
-      // OP14-065 Senor Pink's [On K.O.] would send one of p1's DON!! back.
       const game = table("faq-op06-092-1")
         .withHand("p1", [instance("brook", "OP06-092")])
         .withBoard("p2", [character("pink", "OP14-065")])
@@ -1212,7 +1110,6 @@ describe("FAQ OP-06: Black", () => {
     });
 
     it("OP06-092#2: Brook can trash a Character that cannot be K.O.'d by effects", () => {
-      // OP09-086 Jesus Burgess stands in for OP02-114 Borsalino.
       const game = table("faq-op06-092-2")
         .withHand("p1", [instance("brook", "OP06-092")])
         .withBoard("p2", [character("burgess", "OP09-086")])
@@ -1246,7 +1143,6 @@ describe("FAQ OP-06: Black", () => {
 });
 
 describe("FAQ OP-06: Yellow", () => {
-  /** p1 holds `cardNumber` on the board and p2 a cost-1 Stage. */
   const stageTable = (seed: string, cardNumber: string) =>
     table(seed)
       .withBoard("p1", [character("payer", cardNumber)])
@@ -1269,9 +1165,6 @@ describe("FAQ OP-06: Yellow", () => {
   });
 
   it("OP06-103#1: a Character pushed below 0 power is not one with 0 power", () => {
-    // p2's OP11-009 Nico Robin leaves p1's 0-power OP06-014 Ratchet at −2000
-    // through p1's next turn. OP06-072 Cosette, also printed at 0, is the
-    // eligible control.
     const game = defending("faq-op06-103-1")
       .withBoard("p2", [character("robin", "OP11-009")])
       .withGivenDon("p2", "robin", 2)
@@ -1331,8 +1224,6 @@ describe("FAQ OP-06: Yellow", () => {
   });
 
   it("OP06-107#1: Momonosuke cannot add another card named Kouzuki Momonosuke", () => {
-    // ST28-004 stands in for OP01-041: a {Land of Wano} Kouzuki Momonosuke
-    // with another card number. OP06-104 Kikunojo is the eligible control.
     const game = table("faq-op06-107-1")
       .withHand("p1", [instance("momo", "OP06-107")])
       .withBoard("p1", [
@@ -1389,8 +1280,8 @@ describe("FAQ OP-06: Yellow", () => {
     expect(game.state.players.p1.hand).toHaveLength(0);
 
     attack(game, "p2-leader", "p1-leader");
-    game.pass(); // no block
-    game.pass(); // no Counter
+    game.pass();
+    game.pass();
     game.play({ type: "resolve-trigger", optionId: "activate" });
     apply(game);
     settle(game);

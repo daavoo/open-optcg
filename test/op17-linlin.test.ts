@@ -3,29 +3,15 @@ import { currentPower } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * OP-17 Yellow Charlotte Linlin: the {Big Mom Pirates} feature deck in
- * `packages/decks/src/op17-linlin-manifest.ts`.
- *
- * Most of the fifty was already driven by `test/op17.test.ts`, which covers
- * the set card by card. What lives here is the five identities the list
- * brought into the coverage gate with it -- the Leader, Katakuri, Cracker,
- * Mont-d'or and the Event -- and each is posed on the decision the deck
- * actually makes with it rather than on the clause read straight off.
- */
-
 const DECK = "(Yellow) Charlotte Linlin - Official Feature Deck";
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
-/** The Linlin seat on its own turn, with every DON!! it needs active. */
 const linlin = (seed: string, turn = 9) =>
   scenario().decks(DECK, ST31).seed(seed).atTurn(turn, { active: "p1" });
 
-/** The Linlin seat defending, which is where its [Trigger] half lives. */
 const defending = (seed: string, turn = 8) =>
   scenario().decks(DECK, ST31).seed(seed).atTurn(turn, { active: "p2" });
 
-/** Walk a battle past the Block and Counter steps, which are not under test. */
 const declineDefence = (game: {
   state: { phase: string };
   pass: () => unknown;
@@ -52,7 +38,6 @@ describe("OP17-099 Charlotte Linlin, the Leader", () => {
     game.play({ type: "attack", targetInstanceId: "p2-leader" });
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "paid" });
-    // The opponent is the one who picks the branch, so this decision is theirs.
     expect(game.state.pendingEffect?.playerId).toBe("p2");
     game.play({
       type: "resolve-effect",
@@ -61,8 +46,6 @@ describe("OP17-099 Charlotte Linlin, the Leader", () => {
     game.play({ type: "resolve-effect", optionId: "milled" });
     game.play({ type: "resolve-effect", optionId: "banked" });
 
-    // Two cards out of the attacker's hand -- the cost and the mill -- for one
-    // Life card off the top of its own deck.
     expect(game.state.players.p1.hand).toHaveLength(0);
     expect(game.state.players.p1.life.length).toBe(lifeBefore + 1);
     expect(game.state.players.p1.life[0]?.instanceId).toBe("banked");
@@ -96,11 +79,7 @@ describe("OP17-099 Charlotte Linlin, the Leader", () => {
     ).toContain("paid");
   });
 
-  /**
-   * Bandai's OP-17 Q&A: the card is picked at random, without looking. The
-   * engine RNG picks it, so no one is asked, and the same seed and actions
-   * take the same card on every replay.
-   */
+  // Bandai OP-17 Q&A: "without looking" means RNG picks the card with no player choice.
   function discardAtRandom(seed: string) {
     const game = linlin(seed)
       .withHand("p1", [instance("paid", "OP17-113")])
@@ -124,8 +103,6 @@ describe("OP17-099 Charlotte Linlin, the Leader", () => {
 
     expect(["a", "b", "c", "d"]).toContain(trashed);
     expect(game.state.players.p2.hand).toHaveLength(3);
-    // Neither seat has a card choice left from the Leader: the pick was the
-    // RNG's, which is what "without looking" leaves to a simulator.
     for (const seat of ["p1", "p2"] as const) {
       expect(
         game
@@ -138,7 +115,6 @@ describe("OP17-099 Charlotte Linlin, the Leader", () => {
       ).toBe(false);
     }
 
-    // Deterministic: the same seed and actions trash the same card.
     expect(
       discardAtRandom("op17-099-random").state.players.p2.trash.at(-1)
         ?.instanceId,
@@ -184,7 +160,6 @@ describe("OP17-103 Charlotte Katakuri", () => {
 
     expect(game.state.players.p1.life.length).toBe(lifeBefore + 1);
     expect(game.state.players.p1.life[0]?.instanceId).toBe("banked");
-    // ST31-002 Jinbe is a printed 6000.
     expect(currentPower(game.state, "p2", "victim")).toBe(3000);
   });
 
@@ -203,8 +178,6 @@ describe("OP17-103 Charlotte Katakuri", () => {
     declineDefence(game);
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
 
-    // The body arrives; its [On Play] is gated [Your Turn] and this is not one,
-    // so the Life card stays on the deck and nothing is debuffed.
     expect(
       game.state.players.p1.board.map((card) => card.instanceId),
     ).toContain("life-katakuri");
@@ -264,7 +237,6 @@ describe("OP17-104 Charlotte Cracker", () => {
     expect(
       game.state.players.p1.board.map((card) => card.instanceId),
     ).toContain("life-cracker");
-    // [Your Turn] is the whole condition, so the DON!! cost is never offered.
     expect(game.state.pendingEffect).toBeNull();
     expect(game.state.players.p1.deck[0]?.instanceId).toBe("unbanked");
   });
@@ -294,7 +266,6 @@ describe("OP17-111 Charlotte Mont-d'or", () => {
     game.play({ type: "resolve-effect", optionId: "cheap-2" });
 
     expect(game.state.players.p2.board).toHaveLength(0);
-    // Revealed, not spent: both cards are still in hand afterwards.
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual(
       expect.arrayContaining(["reveal-1", "reveal-2"]),
     );
@@ -311,8 +282,6 @@ describe("OP17-111 Charlotte Mont-d'or", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP17-111" });
-    // The offer is still made -- the reveal is a choice inside it -- but two
-    // qualifying cards do not exist, so the K.O. is never reached.
     game.play({ type: "resolve-effect", optionId: "apply" });
 
     expect(game.state.pendingEffect).toBeNull();
@@ -372,8 +341,6 @@ describe("OP17-115, the deck's Event", () => {
     while (game.state.phase === "block") game.pass();
     game.play({ type: "activate-counter-event", cardNumber: "OP17-115" });
 
-    // Named: the Leader is a [Charlotte Linlin], and the Streusen standing
-    // beside it is not, so the whole 4000 lands on the card being attacked.
     expect(game.state.activeAttack?.counterPower).toBe(4_000);
   });
 });

@@ -8,28 +8,15 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Block-1 identities a later printing keeps Standard-legal, imported so the
- * tournament lists that play them can be built: ST02-007, OP03-008, OP03-048,
- * OP03-097 and ST06-008 reprinted in block 4 on the PRB-02 page, and OP02-013
- * through its Super Parallel `X` printing. No shipped deck runs them.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, every DON!! active, empty zones. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" }).bareTable();
 
-/** p2 acting, so p1 is the defender. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
-/**
- * Resolves the pending effect, taking each named option the first time it is
- * offered and otherwise `apply` or the first option.
- */
 function drive(game: Game, ...picks: string[]) {
   const queue = [...picks];
   for (let guard = 0; guard < 40 && game.state.pendingEffect; guard++) {
@@ -171,14 +158,12 @@ describe("OP03-008 Buggy", () => {
   };
 
   it("is not K.O.'d in battle by a <Slash> attacker", () => {
-    // ST14-010 Brook: 7000, <Slash>, against Buggy's 3000.
     const game = attackBuggy("op03-008-slash", "ST14-010");
 
     expect(boardCard(game, "p1", "buggy")).toBeDefined();
   });
 
   it("is K.O.'d in battle by an attacker of any other attribute", () => {
-    // OP05-065 San-Gorou: 8000, <Strike>.
     const game = attackBuggy("op03-008-strike", "OP05-065");
 
     expect(boardCard(game, "p1", "buggy")).toBeUndefined();

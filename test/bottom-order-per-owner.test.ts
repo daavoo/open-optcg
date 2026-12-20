@@ -7,20 +7,11 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Cards placed at the bottom of a deck "in any order" are ordered by their
- * owner.
- *
- * Bandai's OP-05 Q&A rules it for OP05-058 It's a Waste of Human Life!!,
- * which buries both sides' Characters: each owner orders their own, the turn
- * player first (`test/faq-op05.test.ts`, OP05-058#2). OP17-041 Wang Zhi
- * prints the same for the opponent's Characters it buries.
- */
+// Per Bandai OP-05 Q&A OP05-058#2, each owner orders their own bottom-decked cards (turn player first).
 
 const ids = (cards: readonly { instanceId: string }[]): string[] =>
   cards.map((card) => card.instanceId);
 
-/** The cards the open `order-to-bottom` offer lists, in its order. */
 const orderOffer = (game: Game): string[] => {
   const offer = game
     .legalActions()
@@ -34,7 +25,6 @@ const orderOffer = (game: Game): string[] => {
   return offer.option.cards.map((card) => card.instanceId);
 };
 
-/** Submits the open order offer with its cards in `order`. */
 const reorder = (game: Game, order: string): void => {
   const offer = game
     .legalActions()
@@ -54,8 +44,7 @@ const reorder = (game: Game, order: string): void => {
 
 describe("the owner orders the cards placed under their deck", () => {
   it("OP17-041 Wang Zhi's opponent orders their own Characters", () => {
-    // OP17-094 Rodo and FIX-001 both print cost 1, and are different cards,
-    // so the order is a real decision.
+    // Both characters must be cost 1 and distinct cards so the bottom-deck order is a real decision.
     const game = scenario()
       .decks("FIXTURE-RED", "FIXTURE-BLUE")
       .seed("bottom-order-wang-zhi")

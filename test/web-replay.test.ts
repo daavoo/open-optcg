@@ -17,7 +17,6 @@ const config: MatchConfig = {
   startingPlayer: "p1",
 };
 
-/** A whole game played by two rules agents, as a trace would record it. */
 async function playedMatch(actions = 40): Promise<BrowserGameController> {
   const controller = new BrowserGameController(config);
   const agents = {
@@ -43,7 +42,6 @@ describe("replayTurnStarts", () => {
     expect(starts.map((start) => start.turn)).toEqual([
       ...new Set(starts.map((start) => start.turn)),
     ]);
-    // Turns run upwards, and each starts after the one before it.
     for (const [index, start] of starts.entries()) {
       if (index === 0) continue;
       expect(start.turn).toBeGreaterThan(starts[index - 1]!.turn);
@@ -59,18 +57,13 @@ describe("replayTurnStarts", () => {
 
     for (const start of starts) {
       expect(checkpoints[start.actionCount]?.turn).toBe(start.turn);
-      // Winding a match back to that point leaves the engine on that turn,
-      // which is what jumping to a turn promises. A fresh controller per jump,
-      // because a rewind drops the actions it wound past.
+      // Fresh controller per iteration because rewindTo truncates later actions.
       const controller = BrowserGameController.load(saved);
       expect(controller.rewindTo(start.actionCount).turn).toBe(start.turn);
     }
   });
 
   it("is jumped around in from the file, not from the match", async () => {
-    // Rewinding truncates the controller's own action list, so what a replay
-    // plays forward has to be the file's list -- which is why the replay state
-    // keeps it rather than reading it back off the match.
     const played = await playedMatch();
     const saved = played.save();
     const controller = BrowserGameController.load(saved);
@@ -105,15 +98,12 @@ describe("takeoverConfig", () => {
 
     expect(taken.p2Controller).toBe("human");
     expect(taken.p1Controller).toBe("rules");
-    // Everything the position depends on is untouched, so the actions played
-    // so far still replay into the new match.
     expect(taken.seed).toBe(config.seed);
     expect(taken.startingPlayer).toBe(config.startingPlayer);
     expect(taken.p1Deck).toBe(config.p1Deck);
   });
 
   it("gives a rules agent the seat it cannot pilot", () => {
-    // Two human seats in one page is a seat nothing here can play.
     expect(
       takeoverConfig({ ...config, p2Controller: "human" }, "p1").p2Controller,
     ).toBe("rules");
@@ -125,8 +115,6 @@ describe("takeoverConfig", () => {
     const resumed = new BrowserGameController(takeoverConfig(config, "p1"));
     for (const actionId of played) resumed.act(actionId);
 
-    // The same position, reached the same way: only who is to pilot it next
-    // has changed.
     expect(resumed.activeObservation.stateHash).toBe(
       watched.activeObservation.stateHash,
     );

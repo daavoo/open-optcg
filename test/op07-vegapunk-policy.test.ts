@@ -4,8 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-/** (Yellow) Vegapunk's rules: the opening hand. */
-
 const VEGAPUNK = "(Yellow) Vegapunk - 1st Place Store Battle 2026-06-19";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
@@ -24,7 +22,6 @@ async function chosen(
 const decisionOf = (action: LegalAction) =>
   action.type === "mulligan-decision" ? action.decision : action.type;
 
-/** Four {Egghead} bodies the Leader can play, none of which finds the next card. */
 const bodies = [
   instance("shaka", "OP07-101"),
   instance("atlas", "OP07-098"),
@@ -58,7 +55,6 @@ describe("the opening hand", () => {
   });
 });
 
-/** Late enough that every DON!! is on the field, with nothing else in the way. */
 const table = (seed: string) =>
   scenario()
     .decks(VEGAPUNK, OPPONENT)
@@ -133,7 +129,6 @@ describe("a Leader hit onto a banked body", () => {
       ])
       .withHand("p1", [instance("atlas", "OP07-098")])
       .withBoard("p1", [character("shaka", "OP07-101")])
-      // p2 draws to start its turn, and bareTable() left its deck empty.
       .withDeckTop("p2", [instance("their-draw", "ST34-002")])
       .build();
     game.play({ type: "activate-main", summary: LEADER });
@@ -145,7 +140,6 @@ describe("a Leader hit onto a banked body", () => {
       attackerInstanceId: "p2-leader",
       targetInstanceId: "p1-leader",
     });
-    // Katakuri's Leader offers its DON!! return on the attack.
     while (game.state.activePlayer === "p2") game.play({ summary: "Skip" });
 
     expect(game.state.phase).toBe("block");

@@ -43,8 +43,6 @@ describe("resumable simulation", () => {
     const line = simulateLine(state, first.actionId, seat);
     expect(line).toBeDefined();
     expect(line?.viewer).toBe(seat);
-    // A second step must be reachable, which is the whole point over
-    // simulateAction returning a bare observation.
     const second = line?.observation.legalActions[0];
     expect(second).toBeDefined();
     expect(line?.advance(second!.actionId)).toBeDefined();
@@ -82,7 +80,6 @@ describe("resumable simulation", () => {
     let line = simulateLine(state, action.actionId, seat);
     for (let depth = 0; depth < 5 && line; depth += 1) {
       expect(line.observation.viewer).toBe(seat);
-      // The opponent's hand is never itemised, at any depth.
       expect(line.observation.opponent).not.toHaveProperty("hand");
       line = line.advanceDefault();
     }

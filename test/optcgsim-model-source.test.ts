@@ -20,7 +20,6 @@ function cacheDir(): string {
   return mkdtempSync(join(tmpdir(), "optcgsim-model-"));
 }
 
-/** A release source that counts every call, so a cache hit is provable. */
 function fakeSource(
   releases: ReleaseInfo[],
   options: { fail?: boolean } = {},
@@ -35,8 +34,6 @@ function fakeSource(
     },
     async download(url: string) {
       source.downloads += 1;
-      // The bytes a real release serves: the pack for the pack asset, an
-      // adapter whose base matches it for an adapter asset.
       const body = url.includes("adapter") ? adapter("base") : pack("base");
       return new TextEncoder().encode(JSON.stringify(body));
     },
@@ -55,7 +52,6 @@ describe("resolveModel", () => {
       join(directory, "scorer-adapter-op09.json"),
       JSON.stringify(adapter("base")),
     );
-    // An adapter over another pack is ignored, not misapplied.
     writeFileSync(
       join(directory, "scorer-adapter-other.json"),
       JSON.stringify(adapter("other")),
@@ -93,8 +89,6 @@ describe("resolveModel", () => {
 
     const second = await resolveModel({ cacheDir: directory, source });
     expect(second.release).toBe("model-v2");
-    // The listing happens every launch (that is how a new release is found);
-    // the twelve-megabyte pack does not.
     expect(source.downloads).toBe(2);
   });
 
@@ -111,7 +105,6 @@ describe("resolveModel", () => {
 
     const model = await resolveModel({ cacheDir: directory, source });
 
-    // Numeric run order, not string order: v10 is newer than v2.
     expect(model.release).toBe("model-v10");
     expect(source.downloads).toBe(0);
   });
@@ -154,7 +147,6 @@ describe("resolveModel", () => {
 
   it("refuses a text-scorer pack", async () => {
     const directory = cacheDir();
-    // The text scorer's pack carries no `kind`; the compact one's does.
     writeFileSync(
       join(directory, "scorer-model.json"),
       JSON.stringify({ version: 1, source: "text-scorer" }),

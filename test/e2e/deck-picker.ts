@@ -1,11 +1,5 @@
 import type { Page } from "@playwright/test";
 
-/**
- * Show one list of a Leader in an open picker's builds view. A Leader's tile
- * deals whichever of its lists the model ranks first, so a test that needs a
- * particular list -- a starter deck a seeded game was written against -- goes
- * through the Leader's builds and presses that one.
- */
 export async function showBuild(
   page: Page,
   seat: "p1" | "p2",
@@ -21,7 +15,6 @@ export async function showBuild(
     .click();
 }
 
-/** Open a copy of a Leader's first build in the deck editor. */
 export async function editBuild(
   page: Page,
   seat: "p1" | "p2",

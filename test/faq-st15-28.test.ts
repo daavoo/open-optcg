@@ -13,41 +13,13 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for the starter decks ST-15 through ST-28, one case per
- * ruling, named by the Q&A id (`<card>#<n>`, in the order each PDF prints them
- * for that card).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to.
- *
- * Source PDFs:
- * - https://en.onepiece-cardgame.com/pdf/qa_st-15-20.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-21.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-22.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-23-28.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert, or
- * whose position no card in the pool can create.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
-/**
- * Cards these PDFs rule on that are not in the engine's card pool at all. Every
- * card the four PDFs rule on is in the pool; the two other cards they name and
- * the pool lacks, OP01-047 Trafalgar Law and OP04-069 Mr.2.Bon.Kurei(Bentham),
- * are only the means to a position, and each case says which pool card stands
- * in for it.
- */
 export const NOT_IN_POOL: Readonly<Record<string, string>> = {};
 
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** An empty table on one player's turn, late enough for every DON!! to be out. */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(ST31, ST32)
@@ -62,7 +34,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first option. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -77,7 +48,6 @@ function settle(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Answers "apply" and DON!! payments until a prompt offers a real choice. */
 function untilChoice(game: Game): void {
   let guard = 0;
   while (
@@ -97,7 +67,6 @@ function untilChoice(game: Game): void {
   }
 }
 
-/** Takes the "choose nothing" answer of an up-to choice. */
 function chooseNothing(game: Game): void {
   const options = effectOptions(game);
   const none = ["done", "skip"].find((id) => options.includes(id));
@@ -119,7 +88,6 @@ const attack = (game: Game, attacker: string, target: string) =>
     targetInstanceId: target,
   });
 
-/** Declines the Block and Counter steps until the battle resolves. */
 function declineDefence(game: Game): void {
   let guard = 0;
   while (
@@ -140,7 +108,6 @@ const activations = (game: Game, instanceId: string) =>
         action.sourceInstanceId === instanceId,
     );
 
-/** Activates the card if the engine offers it, and settles whatever follows. */
 function activateIfOffered(
   game: Game,
   instanceId: string,
@@ -169,10 +136,7 @@ const givenDon = (game: Game, player: "p1" | "p2") => {
   );
 };
 
-// --- ST-15 ---------------------------------------------------------------------
-
 describe("FAQ ST15-004 Thatch", () => {
-  // ST22-001 Ace & Newgate is a Leader whose type includes Whitebeard Pirates.
   it("ST15-004#1: with no Life it can still be played, and the −2000 still lands", () => {
     const game = table("faq-st15-004-1")
       .withLeader("p1", "ST22-001")
@@ -218,11 +182,8 @@ describe("FAQ ST15-004 Thatch", () => {
   });
 });
 
-// --- ST-16 ---------------------------------------------------------------------
-
 describe("FAQ ST16-002 Gordon", () => {
   it("ST16-002#1: two {Music} cards buy +2000 for one card, not +1000 each for two", () => {
-    // ST11-003 and ST11-004 are {Music} Events; OP16-032 Boa Hancock attacks.
     const game = table("faq-st16-002-1", "p2")
       .withBoard("p1", [
         character("gordon", "ST16-002"),
@@ -252,7 +213,6 @@ describe("FAQ ST16-002 Gordon", () => {
       "music-a",
       "music-b",
     ]);
-    // No second recipient is ever asked for.
     expect(later.flat()).not.toContain("ally");
     expect(later.flat()).not.toContain("gordon");
     expect(game.state.activeAttack?.counterPower).toBe(2_000);
@@ -262,7 +222,6 @@ describe("FAQ ST16-002 Gordon", () => {
 });
 
 describe("FAQ ST16-003 Charlotte Katakuri", () => {
-  // OP06-001 Uta is a {FILM} Leader.
   const katakuri = (seed: string, rested: boolean) =>
     table(seed)
       .withLeader("p1", "OP06-001")
@@ -282,8 +241,6 @@ describe("FAQ ST16-003 Charlotte Katakuri", () => {
   });
 });
 
-// --- ST-17 ---------------------------------------------------------------------
-
 describe("FAQ ST17-001 Crocodile", () => {
   const crocodile = (seed: string, top: string) =>
     table(seed)
@@ -296,7 +253,6 @@ describe("FAQ ST17-001 Crocodile", () => {
       .build();
 
   it("ST17-001#1: a revealed {The Seven Warlords of the Sea} card is one of the two drawn, then one hand card goes on top", () => {
-    // ST17-003 Buggy is a {The Seven Warlords of the Sea} card.
     const game = crocodile("faq-st17-001-1", "ST17-003");
     game.play({ type: "play-card", cardNumber: "ST17-001" });
     untilChoice(game);
@@ -354,14 +310,11 @@ describe("FAQ ST17-002 Trafalgar Law", () => {
   });
 
   it("ST17-002#1 (control): behind a Warlords Leader the bounce is offered", () => {
-    // OP14-040 Jinbe is a {The Seven Warlords of the Sea} Leader.
     const { game, offered } = law("faq-st17-002-1-control", "OP14-040");
     expect(offered).toContain("small");
     expect(ids(game.state.players.p2.hand)).toEqual(["small"]);
   });
 });
-
-// --- ST-18 ---------------------------------------------------------------------
 
 describe("FAQ ST18-002 O-Nami", () => {
   it("ST18-002#1: with an empty hand and 8 DON!! on the field it still draws two", () => {
@@ -379,12 +332,8 @@ describe("FAQ ST18-002 O-Nami", () => {
   });
 });
 
-// --- ST-19 ---------------------------------------------------------------------
-
 describe("FAQ ST19-003 Tashigi", () => {
-  // ST27-002 Catarina Devon is a 1-cost whose [On K.O.] draws its owner a card.
   it("ST19-003#1: a Character trashed by the activation does not fire its [On K.O.]", () => {
-    // OP10-001 is a [Smoker] Leader, so the [On Play] −4 takes Devon to 0.
     const game = table("faq-st19-003-1")
       .withLeader("p1", "OP10-001")
       .withHand("p1", [instance("tashigi", "ST19-003")])
@@ -402,7 +351,6 @@ describe("FAQ ST19-003 Tashigi", () => {
   });
 
   it("ST19-003#1 (control): a K.O. of the same Character does fire it", () => {
-    // ST27-005 Marshall.D.Teach K.O.s a cost-3-or-less Character.
     const game = table("faq-st19-003-1-control")
       .withBoard("p1", [character("teach", "ST27-005")])
       .withBoard("p2", [character("devon", "ST27-002")])
@@ -416,7 +364,6 @@ describe("FAQ ST19-003 Tashigi", () => {
   });
 
   it("ST19-003#2: behind a Leader that is not [Smoker] it still trashes a cost-0 Character", () => {
-    // ST19-005 Monkey.D.Garp's −1 takes Devon to 0.
     const game = table("faq-st19-003-2")
       .withBoard("p1", [character("garp", "ST19-005")])
       .withTrash("p1", [instance("fuel", "FIX-001")])
@@ -490,8 +437,6 @@ describe("FAQ ST19-005 Monkey.D.Garp", () => {
   });
 });
 
-// --- ST-20 ---------------------------------------------------------------------
-
 describe("FAQ ST20-001 Charlotte Katakuri", () => {
   const katakuri = (seed: string, topFaceUp: boolean) =>
     table(seed)
@@ -522,7 +467,6 @@ describe("FAQ ST20-001 Charlotte Katakuri", () => {
 });
 
 describe("FAQ ST20-002 Charlotte Cracker", () => {
-  // p2's ST15-002 Edward.Newgate rests to K.O. a 5000-or-less Character.
   const knockedOut = (seed: string, life: number) => {
     const game = table(seed, "p2")
       .withBoard("p1", [character("cracker", "ST20-002")])
@@ -611,8 +555,6 @@ describe("FAQ ST20-005 Charlotte Linlin", () => {
   });
 });
 
-// --- ST-21 ---------------------------------------------------------------------
-
 const blockOffered = (game: Game, blocker: string) =>
   game
     .legalActions()
@@ -623,8 +565,6 @@ const blockOffered = (game: Game, blocker: string) =>
 
 describe("FAQ ST21-003 Sanji", () => {
   it("ST21-003#1: once the selected Character's attack is over, another attacker can be blocked", () => {
-    // ST21-014 Monkey.D.Luffy is a 6000 {Straw Hat Crew}; ST10-014 Wire is
-    // the opposing [Blocker].
     const game = table("faq-st21-003-1")
       .withHand("p1", [instance("sanji", "ST21-003")])
       .withBoard("p1", [
@@ -654,7 +594,6 @@ describe("FAQ ST21-003 Sanji", () => {
 });
 
 describe("FAQ ST21-015 Roronoa Zoro", () => {
-  /** p2's OP16-032 Boa Hancock (9000) K.O.s a rested Zoro in battle. */
   const zoroKnockedOut = (
     seed: string,
     hand: ReturnType<typeof instance>[],
@@ -674,7 +613,6 @@ describe("FAQ ST21-015 Roronoa Zoro", () => {
   };
 
   it("ST21-015#1: another [Roronoa Zoro] in hand is not a legal play", () => {
-    // OP01-025 is a red 5000 [Roronoa Zoro]; ST21-003 Sanji a red 3000.
     const game = zoroKnockedOut("faq-st21-015-1", [
       instance("other-zoro", "OP01-025"),
       instance("sanji", "ST21-003"),
@@ -710,7 +648,6 @@ describe("FAQ ST21-015 Roronoa Zoro", () => {
 
 describe("FAQ ST21-017 Gum-Gum Mole Pistol", () => {
   it("ST21-017#1: the −5000 and the K.O. may land on two different Characters", () => {
-    // ST21-014 Monkey.D.Luffy is the 6000 the K.O. half asks for.
     const game = table("faq-st21-017-1")
       .withBoard("p1", [character("luffy", "ST21-014")])
       .withHand("p1", [instance("pistol", "ST21-017")])
@@ -732,9 +669,6 @@ describe("FAQ ST21-017 Gum-Gum Mole Pistol", () => {
   });
 });
 
-// --- ST-22 ---------------------------------------------------------------------
-
-/** p2's OP07-011 Bluejam, given a DON!!, K.O.s a 2000-or-less body as it attacks. */
 const bluejamAttack = (seed: string, defender: string, defenderId: string) => {
   const game = table(seed, "p2")
     .withBoard("p1", [character(defenderId, defender)])
@@ -749,10 +683,6 @@ const bluejamAttack = (seed: string, defender: string, defenderId: string) => {
   return game;
 };
 
-/**
- * Plays the battle's opening prompts: Bluejam's K.O. lands on `victim` (or on
- * nothing), and any prompt `watched` raises is recorded and declined.
- */
 function openingPrompts(game: Game, victim: string | null, watched: string) {
   const seen: string[][] = [];
   let guard = 0;
@@ -802,7 +732,6 @@ describe("FAQ ST22-002 Izo", () => {
   });
 });
 
-/** ST22-008 Decalvan Brothers' type includes "Whitebeard Pirates". */
 const WHITEBEARD_CARD = "ST22-008";
 
 const revealDeck = (hit: boolean) => [
@@ -844,10 +773,6 @@ describe("FAQ ST22-003 Edward.Newgate", () => {
 });
 
 describe("FAQ ST22-005 Kouzuki Oden", () => {
-  /**
-   * p2 shrinks Oden with ST21-017 Gum-Gum Mole Pistol, then K.O.s it with
-   * ST15-002 Edward.Newgate's activation: an opposing effect removing it.
-   */
   const odenRemoved = (seed: string, hand: number) => {
     const game = table(seed, "p2")
       .withBoard("p1", [character("oden", "ST22-005")])
@@ -991,13 +916,6 @@ describe("FAQ ST22-016 Take That Back!! Take Back What You Said!!", () => {
   });
 });
 
-// --- ST-23 ---------------------------------------------------------------------
-
-/**
- * p2 attacks p1's Leader and the top Life card is OP06-057, whose [Trigger]
- * plays a Character with a cost of exactly 2 from hand -- the pool's stand-in
- * for the OP01-047 Trafalgar Law these rulings name.
- */
 const costTwoTrigger = (
   seed: string,
   board: ReturnType<typeof character>[],
@@ -1022,7 +940,6 @@ const costTwoTrigger = (
 
 describe("FAQ ST23-001 Uta", () => {
   const utaPrice = (seed: string, given: number) => {
-    // ST21-014 Monkey.D.Luffy is printed at 6000.
     const game = table(seed)
       .withBoard("p1", [character("luffy", "ST21-014")])
       .withGivenDon("p1", "luffy", given)
@@ -1046,7 +963,6 @@ describe("FAQ ST23-001 Uta", () => {
     expect(price).toBe(6);
   });
 
-  // ST22-003 Edward.Newgate is printed at 10000, so it counts on either turn.
   it("ST23-001#2: with a 10000 Character out, Uta counts as cost 2 for a cost-2 play effect", () => {
     const { game, offered } = costTwoTrigger(
       "faq-st23-001-2",
@@ -1068,13 +984,6 @@ describe("FAQ ST23-001 Uta", () => {
 });
 
 describe("FAQ ST23-002 Shanks", () => {
-  /**
-   * OP17-005 Edward.Newgate makes p1's monocolored Leader's base power 8000;
-   * p2's OP06-009 Shuraiya (printed 4000) then blocks and copies that base
-   * power until p2's next turn. OP04-069, the card the ruling names, is not in
-   * the pool; this is the same "an effect raised its base power to 8000" on a
-   * card that is.
-   */
   it("ST23-002#1: an opposing Character whose base power an effect raised to 8000 turns the −3 on", () => {
     const game = table("faq-st23-002-1")
       .withHand("p1", [
@@ -1100,7 +1009,6 @@ describe("FAQ ST23-002 Shanks", () => {
   });
 
   it("ST23-002#1 (control): a Character printed at 8000 turns it on", () => {
-    // ST15-002 Edward.Newgate is printed at 8000.
     const game = table("faq-st23-002-1-control")
       .withHand("p1", [instance("shanks", "ST23-002")])
       .withBoard("p2", [character("newgate", "ST15-002")])
@@ -1109,11 +1017,8 @@ describe("FAQ ST23-002 Shanks", () => {
   });
 });
 
-// --- ST-24 ---------------------------------------------------------------------
-
 describe("FAQ ST24-002 Kid & Killer", () => {
   it("ST24-002#1: the DON!! it sets active can pay for the Bonney Leader's ➀ in the same attack", () => {
-    // OP07-019 Jewelry Bonney is p1's Leader; every p1 DON!! is rested.
     const game = table("faq-st24-002-1", "p2")
       .withLeader("p1", "OP07-019")
       .withBoard("p1", [character("kk", "ST24-002")])
@@ -1211,11 +1116,6 @@ describe("FAQ ST24-004 Law & Bepo", () => {
 });
 
 describe("FAQ ST24-005 X.Drake", () => {
-  /**
-   * p1 plays Drake with its last active DON!! (or all but `spareDon` of them)
-   * beside a rested EB03-018 Tashigi, whose [End of Your Turn] needs an
-   * active DON!! to rest.
-   */
   const drakeTurnEnd = (seed: string, spareDon: number) => {
     const game = table(seed)
       .withBoard("p1", [character("tashigi", "EB03-018", { rested: true })])
@@ -1269,12 +1169,8 @@ describe("FAQ ST24-005 X.Drake", () => {
   });
 });
 
-// --- ST-25 ---------------------------------------------------------------------
-
 describe("FAQ ST25-003 Crocodile & Mihawk", () => {
   it("ST25-003#1: one card trashed saves it and another {Cross Guild} Character K.O.'d at the same time", () => {
-    // p2's ST21-017 Gum-Gum Mole Pistol takes it to 2000; OP05-007 Sabo then
-    // K.O.s it and OP09-056 Mr.3(Galdino) (2000) together.
     const game = table("faq-st25-003-1", "p2")
       .withBoard("p1", [
         character("cm", "ST25-003"),
@@ -1311,8 +1207,6 @@ describe("FAQ ST25-003 Crocodile & Mihawk", () => {
   });
 });
 
-// --- ST-26 ---------------------------------------------------------------------
-
 describe("FAQ ST26-001 Soba Mask", () => {
   const sobaPrice = (seed: string, board: ReturnType<typeof character>[]) => {
     const game = table(seed)
@@ -1323,21 +1217,18 @@ describe("FAQ ST26-001 Soba Mask", () => {
   };
 
   it("ST26-001#1: a [Sanji] with 6000 base power does not discount it", () => {
-    // OP07-064 Sanji is printed at 6000.
     expect(sobaPrice("faq-st26-001-1", [character("sanji", "OP07-064")])).toBe(
       7,
     );
   });
 
   it("ST26-001#1 (control): a [Sanji] with 7000 base power does", () => {
-    // OP09-065 Sanji is printed at 7000.
     expect(
       sobaPrice("faq-st26-001-1-control", [character("sanji", "OP09-065")]),
     ).toBe(2);
   });
 
   it("ST26-001#2: a big [San-Gorou] and a big [Sanji] together still give only −5", () => {
-    // OP05-065 San-Gorou is printed at 8000.
     expect(
       sobaPrice("faq-st26-001-2", [
         character("sangorou", "OP05-065"),
@@ -1368,7 +1259,6 @@ describe("FAQ ST26-001 Soba Mask", () => {
 
 describe("FAQ ST26-005 Monkey.D.Luffy", () => {
   it("ST26-005#1: resolved twice in a turn, the Leader's base power is 7000", () => {
-    // OP08-001 Tony Tony.Chopper is a multicolored {Straw Hat Crew} Leader.
     const game = table("faq-st26-005-1")
       .withLeader("p1", "OP08-001")
       .withBoard("p1", [character("swinger", "ST26-005")])
@@ -1385,19 +1275,14 @@ describe("FAQ ST26-005 Monkey.D.Luffy", () => {
     declineDefence(game);
     settle(game);
 
-    // 6 to play it, and two DON!! −2 paid.
     const seat = game.state.players.p1;
     expect(seat.activeDon.length + seat.restedDon.length).toBe(6);
     expect(currentPower(game.state, "p1", "p1-leader", false)).toBe(7_000);
   });
 });
 
-// --- ST-27 ---------------------------------------------------------------------
-
 describe("FAQ ST27-002 Catarina Devon", () => {
   it("ST27-002#1: trashing itself is not a K.O., so its [On K.O.] does not draw", () => {
-    // OP09-081 Marshall.D.Teach is a {Blackbeard Pirates} Leader. That the
-    // same [On K.O.] does draw on a real K.O. is ST19-003#1's control.
     const game = table("faq-st27-002-1")
       .withLeader("p1", "OP09-081")
       .withBoard("p1", [character("devon", "ST27-002")])
@@ -1458,12 +1343,8 @@ describe("FAQ ST27-005 Marshall.D.Teach", () => {
   });
 });
 
-// --- ST-28 ---------------------------------------------------------------------
-
 describe("FAQ ST28-004 Kouzuki Momonosuke", () => {
   it("ST28-004#1: the two DON!! may be one from a Character and one from the Leader", () => {
-    // The Character holds two, so taking one from each is a choice, not the
-    // only way to pay.
     const game = table("faq-st28-004-1")
       .withBoard("p1", [
         character("momo", "ST28-004"),
@@ -1473,7 +1354,6 @@ describe("FAQ ST28-004 Kouzuki Momonosuke", () => {
       .withGivenDon("p1", "p1-leader", 1)
       .build();
     game.play({ type: "activate-main", sourceInstanceId: "momo" });
-    // One pick per DON!!: the Character first, then the Leader.
     expect(effectOptions(game)).toEqual(["p1-leader", "ally"]);
     game.play({ type: "resolve-effect", optionId: "ally" });
     expect(effectOptions(game)).toEqual(["p1-leader", "ally"]);

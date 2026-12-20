@@ -6,26 +6,12 @@ const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
 ).href;
 
-/**
- * The order the two panels of a `DON!! −N` come up in.
- *
- * The engine pays the cost before it asks which DON!! paid it: it takes the
- * cheapest off the field, runs the clause, and raises the pool prompt once the
- * action has resolved. OP09-061 Monkey.D.Luffy answers returned DON!! with two
- * of them back, so the "Fired on its own" panel reporting that refund arrived
- * on top of the composer -- the consequence of a payment on screen before the
- * payment had been made. Ordering lives in `absorbAction`, which no unit test
- * can reach, and the panel that was in the way is the one thing a screenshot
- * of this position shows.
- */
 test("a DON!! payment is named before the Leader's answer to it is reported", async ({
   page,
 }) => {
   await page.goto(appUrl);
   await expect(page.locator("#setup-form")).toBeVisible();
 
-  // Turn 6 of a real game on the ST-26 Luffy list, stopped on the [On Play] of
-  // ST26-003 Nico Robin -- the `DON!! −2` the Leader is watching for.
   const savedMatch = {
     version: 1,
     config: {
@@ -78,11 +64,9 @@ test("a DON!! payment is named before the Leader's answer to it is reported", as
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(savedMatch)),
   });
-  // Loading asks what the file is for; these drive the piloting half.
   await page.locator("#trace-pilot").click();
 
-  // Clicked rather than replayed: the panel is derived from the events of an
-  // action this page took, so a position restored from a trace has none.
+  // Must trigger the action live rather than loading a post-action trace, as the notice panel only renders from live action events.
   await page.getByRole("button", { name: "[On Play]: DON!! −2" }).click();
 
   await expect(page.locator(".decision-modal")).toContainText(
@@ -94,10 +78,6 @@ test("a DON!! payment is named before the Leader's answer to it is reported", as
   const notice = page.locator(".opponent-action-modal");
   await expect(notice).toContainText("Fired on its own");
 
-  // The Leader's refund, drawn beside the Leader that paid it. The step that
-  // announced the clause is not a row of its own: it draws the same face. Nor
-  // are the two DON!! two rows -- one clause acting twice through one card is
-  // that card's face once, with both verbs beside it.
   const single = notice.locator(".opponent-action-single");
   await expect(single).toHaveCount(1);
   await expect(single.locator(".single-action")).toContainText([

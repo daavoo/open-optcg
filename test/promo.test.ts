@@ -14,26 +14,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The `P-` promos, as a whole-page import.
- *
- * `packages/cards/src/p.ts` explains where the records come from. These are
- * not a set: 109 identities printed one at a time across five blocks, in event
- * packs, tournament kits and magazine inserts -- five of them read off the
- * PRB-02 page, which is the only English printing they have, and the six
- * listed beside other products are in `test/promo-other-products.test.ts`. So this file is a list of
- * unrelated cards rather than a reading of a product, and it is grouped by the
- * shape of the clause instead.
- *
- * Eight of the 98 were in the pool before the import and are driven from the
- * tests of the decks that play them.
- *
- * No shipped list plays the rest, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter -- the documented
- * shape for a card outside a manifest, and why nothing here asserts on a win
- * rate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -90,8 +70,6 @@ const costOf = (game: Game, player: "p1" | "p2", instanceId: string) =>
       (card) => card.instanceId === instanceId,
     )!,
   );
-
-// --- keywords behind a DON!! count -----------------------------------------
 
 describe("the promos that buy a keyword with their own DON!!", () => {
   covers("P-001", "static");
@@ -155,7 +133,6 @@ describe("P-113 Jewelry Bonney", () => {
       .withGivenDon("p1", "bonney", 2)
       .build();
 
-    // 4000 printed, the two DON!! it is holding, and the clause's 2000.
     expect(currentPower(game.state, "p1", "bonney")).toBe(8_000);
     game.play({ type: "attack", targetInstanceId: "p1-leader" });
     expect(
@@ -193,8 +170,6 @@ describe("P-113 Jewelry Bonney", () => {
     expect(boardCard(game, "p1", "victim")).toBeUndefined();
   });
 });
-
-// --- surviving a fight ------------------------------------------------------
 
 describe("the promos that cannot lose a fight to a named attacker", () => {
   covers("P-007", "static");
@@ -240,8 +215,6 @@ describe("the promos that cannot lose a fight to a named attacker", () => {
   });
 
   it("P-025 survives a Character without <Special> but not the Leader", () => {
-    // The inverted reading: the attribute it names is the one that gets
-    // through, and the Leader is outside the clause either way.
     const game = defending("p025-character")
       .withBoard("p1", [{ ...character("smoker", "P-025"), rested: true }])
       .withGivenDon("p1", "smoker", 1)
@@ -260,8 +233,6 @@ describe("the promos that cannot lose a fight to a named attacker", () => {
     expect(boardCard(game, "p1", "smoker")).toBeDefined();
   });
 });
-
-// --- power that moves with the board ---------------------------------------
 
 describe("the promos whose power reads the board", () => {
   covers("P-006", "[Your Turn]");
@@ -401,8 +372,6 @@ describe("P-027 General Franky", () => {
   });
 
   it("answers to the second name it prints", () => {
-    // The other sentence is a name the card also has, which is a derived fact
-    // rather than a layer: a clause that names [Franky] reaches this card.
     const game = table("p027-alias")
       .withBoard("p1", [character("franky", "P-027")])
       .build();
@@ -440,9 +409,6 @@ describe("P-104 Shanks", () => {
   covers("P-104", "static");
 
   it("cannot be removed while a cost area is full at ten", () => {
-    // P-055's bury names no cost and no power, which is what it takes to reach
-    // an 8-cost 10000 at all -- and "removed from the field" covers a bury as
-    // well as a K.O., which is what this clause answers.
     const game = table("p104-immune")
       .withHand("p1", [
         instance("luffy", "P-055"),
@@ -452,9 +418,7 @@ describe("P-104 Shanks", () => {
       .withBoard("p2", [character("shanks", "P-104")])
       .build();
 
-    // `atTurn(11)` leaves p1 on all ten DON!!, which is the either-field
-    // reading the clause takes: a mirror where both decks ramp switches it on
-    // for both copies.
+    // atTurn(11) gives p1 (not p2) 10 DON!! to verify the either-field condition.
     game.play({ type: "play-card", cardNumber: "P-055" });
     applyOptional(game);
     game.play({ type: "resolve-effect", optionId: "a" });
@@ -485,8 +449,6 @@ describe("P-104 Shanks", () => {
     expect(boardCard(game, "p2", "shanks")).toBeUndefined();
   });
 });
-
-// --- [On Play] and [On K.O.] ------------------------------------------------
 
 describe("P-009 Trafalgar Law", () => {
   covers("P-009", "[On Play]");
@@ -580,7 +542,6 @@ describe("P-043 Monkey.D.Luffy", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "P-043" });
-    // "1 Character" names no side, so both boards are on offer.
     expect(effectOptions(game.state)).toContain("mine");
     game.play({ type: "resolve-effect", optionId: "theirs" });
     settle(game);
@@ -606,7 +567,6 @@ describe("P-046 Yamato", () => {
     applyOptional(game);
     settle(game);
 
-    // Two cards went under the deck and two came back: the count is the point.
     expect(game.state.players.p1.hand).toHaveLength(2);
   });
 
@@ -721,8 +681,6 @@ describe("P-082 Crocodile", () => {
     game.play({ type: "play-card", cardNumber: "P-082" });
     settle(game);
 
-    // The Leader gate is closed behind this Leader, so nothing moves -- the
-    // case below is the one that fires.
     expect(game.state.players.p2.deck.length).toBe(deckBefore);
     expect(boardCard(game, "p2", "victim")).toBeDefined();
   });
@@ -857,7 +815,6 @@ describe("P-102 Nami", () => {
     game.play({ type: "play-card", cardNumber: "P-102" });
     settle(game);
 
-    // Four DON!! rested to pay for the play, two set back active: net −2.
     expect(game.state.players.p1.activeDon).toHaveLength(activeBefore - 2);
   });
 });
@@ -875,7 +832,6 @@ describe("P-103 Portgas.D.Ace", () => {
     game.play({ type: "play-card", cardNumber: "P-103" });
     settle(game);
 
-    // Two in, two back under the deck, and the Ace itself has left the hand.
     expect(game.state.players.p1.hand).toHaveLength(handBefore - 1);
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
   });
@@ -1003,8 +959,6 @@ describe("P-071 Marco", () => {
     expect(handNumbers(game, "p2")).toContain("P-071");
   });
 });
-
-// --- [Activate: Main] and the Events ---------------------------------------
 
 describe("P-005 Kaido", () => {
   covers("P-005", "[Activate: Main]");
@@ -1217,16 +1171,12 @@ describe("P-081 Dracule Mihawk", () => {
       .withHand("p1", [instance("next", "P-082")])
       .build();
 
-    // The return is the cost and the count is the effect, so the three blue
-    // {Cross Guild} bodies the clause wants are the ones left *after* Mihawk
-    // has gone back to hand.
     game.play({ type: "activate-main", cardNumber: "P-081" });
     applyOptional(game);
     game.play({ type: "resolve-effect", optionId: "next" });
     settle(game);
 
     expect(handNumbers(game, "p1")).toContain("P-081");
-    // Two were already out and the clause played a third.
     expect(boardNumbers(game, "p1").filter((n) => n === "P-082")).toHaveLength(
       3,
     );
@@ -1262,7 +1212,6 @@ describe("P-002 I Smell Adventure!!!", () => {
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
     settle(game);
 
-    // Every card goes under the deck and the same number comes back.
     expect(game.state.players.p2.hand).toHaveLength(handBefore);
   });
 });
@@ -1360,9 +1309,6 @@ describe("the three {Music} Events behind the [Uta] Leader", () => {
   });
 
   it("P-058 sets them active immediately off a Life card", () => {
-    // A Trigger resolves on the other player's turn, so the end this clause
-    // would wait for is theirs -- the bodies are wanted for the block in front
-    // of them.
     const game = table("p058-trigger")
       .withLife("p2", [instance("event", "P-058")])
       .withBoard("p2", [{ ...character("film", "P-013"), rested: true }])
@@ -1414,8 +1360,6 @@ describe("P-059 The World's Continuation", () => {
     expect(boardCard(game, "p1", "a")).toBeUndefined();
   });
 });
-
-// --- battle windows ---------------------------------------------------------
 
 describe("the promos that act on the swing", () => {
   covers("P-019", "[When Attacking]");
@@ -1502,7 +1446,6 @@ describe("the promos that act on the swing", () => {
       .withBoard("p2", [character("small", "ST21-002")])
       .build();
 
-    // Sengoku's aura drops a 2-cost body to 0, which is the line this reads.
     expect(costOf(game, "p2", "small")).toBe(0);
     game.play({
       type: "attack",
@@ -1658,7 +1601,6 @@ describe("P-083 Shanks", () => {
     settle(game);
 
     expect(currentPower(game.state, "p2", "victim")).toBe(before - 1_000);
-    // One Character spent and one card drawn: the hand is the size it was.
     expect(game.state.players.p1.hand).toHaveLength(1);
   });
 });
@@ -1701,8 +1643,6 @@ describe("P-100 Marshall.D.Teach", () => {
     });
     settle(game);
 
-    // A negated Character runs none of its own text, printed keywords
-    // included, so the [Blocker] cannot be activated.
     expect(
       game.legalActions("p2").some((action) => action.type === "block"),
     ).toBe(false);
@@ -1747,8 +1687,6 @@ describe("P-155 Trafalgar Law", () => {
     expect(boardNumbers(game, "p2")).toContain("P-155");
   });
 });
-
-// --- [End of Your Turn] and the markerless watchers -------------------------
 
 describe("the promos that act as the turn closes", () => {
   covers("P-010", "[End of Your Turn]");
@@ -1970,9 +1908,6 @@ describe("P-117 Nami (Leader)", () => {
   covers("P-117", "static");
 
   it("wins the game when its own deck runs out", () => {
-    // Every other Leader loses here. `winsOnEmptyDeck` is checked at the
-    // Refresh draw, before the loss, because the printed clause does not say
-    // the player survives -- it says they have already won.
     const game = table("p117-win")
       .withLeader("p1", "P-117")
       .allowPartialState()
@@ -1997,9 +1932,7 @@ describe("P-117 Nami (Leader)", () => {
     const trashBefore = game.state.players.p1.trash.length;
     game.play({ type: "attack", targetInstanceId: "p2-leader" });
     declineDefence(game);
-    // The Life card the attack took has a [Trigger]. The Leader's clause
-    // waits until the Damage Step is over (OP05-098#1 in Bandai's OP-05 Q&A
-    // rules the same for Enel's), so p2 answers the Trigger first.
+    // Per Bandai OP05-098#1, the Damage Step Trigger resolves before the Leader's post-damage clause.
     if (game.state.phase === "trigger") {
       game.play({ type: "resolve-trigger", optionId: "skip" });
     }
@@ -2010,8 +1943,6 @@ describe("P-117 Nami (Leader)", () => {
   });
 
   it("mills nothing off a Character's attack", () => {
-    // The printed clause names this Leader's own attack, and a Character's
-    // attack moves a Life card in exactly the same shape.
     const game = table("p117-character-attack")
       .withLeader("p1", "P-117")
       .withDon("p1", { leaderAttached: 1 })
@@ -2033,11 +1964,6 @@ describe("P-117 Nami (Leader)", () => {
 });
 
 describe("the five identities printed only on the PRB-02 page", () => {
-  // P-044, P-063, P-073, P-074 and P-075 appear on no promo list of their own,
-  // so the promo `setSeries` entry reads two files to reach them. P-084 Buggy
-  // is the sixth and is still unimported: its only English print is OP-17's
-  // `SP CARD`, a collector treatment rather than a printable rarity.
-
   describe("P-044 Sabo", () => {
     covers("P-044", "static");
 
@@ -2055,7 +1981,6 @@ describe("the five identities printed only on the PRB-02 page", () => {
         .allowPartialState()
         .build();
 
-      // 4000 printed, 1000 from the DON!! itself and 2000 from the clause.
       expect(currentPower(game.state, "p1", "sabo")).toBe(7_000);
     });
 
@@ -2078,8 +2003,6 @@ describe("the five identities printed only on the PRB-02 page", () => {
     });
 
     it("holds through the opponent's turn", () => {
-      // The clause names no window, unlike P-050 Sanji's, so the body defends
-      // at 6000 as well as attacking at one.
       const game = defending("p044-defending")
         .withBoard("p1", [
           { ...character("sabo", "P-044"), attachedDon: ["p1-don-0"] },
@@ -2175,7 +2098,6 @@ describe("the five identities printed only on the PRB-02 page", () => {
       expect(
         game.state.players.p1.hand.map((card) => card.cardNumber),
       ).toContain("P-074");
-      // A look is not a draw: the deck is the size it was.
       expect(game.state.players.p1.deck).toHaveLength(deckBefore);
     });
   });

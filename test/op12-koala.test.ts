@@ -3,15 +3,6 @@ import { effectiveCost, hasKeyword } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The (Black/Yellow) Koala feature deck, played through its own list.
- *
- * The Leader, Hack, Sabo, Belo Betty, Morley, Kuma and Hair Removal Fist were
- * already covered elsewhere. What this file adds is the rest of the fifty's
- * printed clauses, each behind OP12-081, and the line Bandai's write-up builds
- * the deck around: 4-cost {Revolutionary Army} bodies that count as 8 for the
- * Leader's draw.
- */
 const DECK = "(Black/Yellow) Koala - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -25,7 +16,6 @@ const table = (seed: string) =>
 
 type Game = ReturnType<ReturnType<typeof table>["build"]>;
 
-/** Answer every open prompt with the first of `preferred` offered, else the first offer. */
 function answer(game: Game, ...preferred: string[]): void {
   while (game.state.pendingEffect) {
     const options = game
@@ -43,24 +33,18 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** The `resolve-effect` option ids open right now. */
 const offered = (game: Game) =>
   game
     .legalActions()
     .filter((action) => action.type === "resolve-effect")
     .map((action) => (action as { optionId?: string }).optionId);
 
-/**
- * Take the apply branch of an `optional` prompt, if one is open: the engine
- * elides the prompt where applying and declining are indistinguishable.
- */
 const applyOptional = (game: Game) => {
   if (offered(game).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 };
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
@@ -254,7 +238,6 @@ describe("OP12-094 Monkey.D.Dragon", () => {
       game.play({ type: "resolve-effect", optionId: paid });
     }
     game.play({ type: "resolve-effect", optionId: "kuma" });
-    // Kuma's own [On Play] is optional too; leave it unpaid.
     answer(game, "skip");
 
     expect(ids(game.state.players.p1.board)).toEqual(["dragon", "kuma"]);
@@ -277,7 +260,6 @@ describe("OP12-094 Monkey.D.Dragon", () => {
     game.play({ type: "play-card", cardNumber: "OP12-094" });
     answer(game);
 
-    // Robin is not {Revolutionary Army}, so the cost is short and nothing comes back.
     expect(ids(game.state.players.p1.board)).toEqual(["dragon"]);
     expect(ids(game.state.players.p1.trash)).toEqual(
       expect.arrayContaining(["ra-a", "robin", "ra-b"]),

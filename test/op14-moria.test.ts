@@ -9,15 +9,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The (Black/Yellow) Gecko Moria feature deck, played through its own list.
- *
- * Every printed clause of the fifty already has a test, most of them on a
- * neutral board or behind OP16 Nami. What this file adds is the lines Bandai's
- * write-up builds the deck around, each behind OP14-080: the Leader K.O.ing a
- * {Thriller Bark Pirates} body whose [On K.O.] puts something back, and the
- * [Trigger]s and Gecko Morias that play the trash back out.
- */
 const DECK = "(Black/Yellow) Gecko Moria - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -31,7 +22,6 @@ const table = (seed: string) =>
 
 type Game = ReturnType<ReturnType<typeof table>["build"]>;
 
-/** Answer the pending effect with `optionId`, or its first offer if absent. */
 function answer(game: Game, ...preferred: string[]): void {
   while (game.state.pendingEffect) {
     const options = game
@@ -49,7 +39,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Spend `fodder` on the Leader's [Activate: Main]. */
 function spend(game: Game, fodder: string): void {
   game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
   game.play({ type: "resolve-effect", optionId: fodder });
@@ -64,7 +53,6 @@ const boardIds = (state: GameState, playerId: "p1" | "p2") =>
 const trashIds = (state: GameState, playerId: "p1" | "p2") =>
   state.players[playerId].trash.map((card) => card.instanceId);
 
-/** Is `id` barred from attacking through the opponent's next turn? */
 const locked = (game: Game, id: string) =>
   (boardCard(game.state, "p2", id)?.cannotAttackUntilTurn ?? 0) >
   game.state.turn;
@@ -84,14 +72,10 @@ describe("OP14-080 Gecko Moria: K.O. a Thriller Bark body that puts one back", (
     spend(game, "hogback");
     answer(game, "perona", "killer");
 
-    // The board did not shrink: Hogback went, Perona came back, active.
     expect(boardIds(game.state, "p1")).toEqual(["perona"]);
     expect(boardCard(game.state, "p1", "perona")?.rested).toBe(false);
     expect(trashIds(game.state, "p1")).toEqual(["hogback"]);
     expect(locked(game, "killer")).toBe(true);
-    // Hogback's [On K.O.] is an automatic effect raised while the Leader's
-    // clause was resolving, so it waits for that clause to finish: the +1000
-    // went to the board as it stood after the K.O., which Perona was not on.
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(6000);
     expect(currentPower(game.state, "p1", "perona")).toBe(5000);
   });
@@ -99,7 +83,6 @@ describe("OP14-080 Gecko Moria: K.O. a Thriller Bark body that puts one back", (
   it("finds nothing to play when the trash holds no [Trigger] Character", () => {
     const game = table("op14-moria-hogback-empty")
       .withBoard("p1", [character("hogback", "OP14-110")])
-      // Spider Mice prints no [Trigger], so Hogback cannot reach it.
       .withTrash("p1", [instance("mice", "OP14-081")])
       .build();
 
@@ -199,7 +182,6 @@ describe("The Gecko Morias behind OP14-080", () => {
     const attachedBefore = game.state.players.p1.leaderAttachedDon.length;
     game.play({ type: "play-card", cardNumber: "PRB02-013" });
     game.play({ type: "resolve-effect", optionId: "hogback" });
-    // Hogback is a legal recipient too, now that it is on the field.
     game.play({ type: "resolve-effect", optionId: "p1-leader" });
 
     expect(boardCard(game.state, "p1", "hogback")?.rested).toBe(true);

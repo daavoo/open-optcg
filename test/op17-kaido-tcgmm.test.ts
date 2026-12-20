@@ -5,12 +5,6 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * The TCG Match Making EB05 Kaido list, the Community list behind OP17-058,
- * and the rules the Kaido policy gained for the field lists' cards that
- * Bandai's feature deck does not run. OP08-074 Black Maria is the OP-17
- * tournament list's (a training list now); the board below places it.
- */
 const LEADER = "OP17-058";
 const DECK = "(Purple) Kaido - TCG Match Making EB05 2026-11-12 #5";
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
@@ -36,7 +30,6 @@ describe("the TCG Match Making EB05 Kaido list", () => {
 });
 
 describe("OP08-074 Black Maria's activation", () => {
-  /** Black Maria on the board and nothing else to do with the turn. */
   function blackMariaTurn(ownField: number, opponentField: number) {
     return kaidoTurn()
       .withBoard("p1", [character("maria", "OP08-074", { playedTurn: 7 })])
@@ -57,8 +50,6 @@ describe("OP08-074 Black Maria's activation", () => {
   });
 
   it("does not activate from ahead, where the return gives the lead back", async () => {
-    // Ten DON!! against six: the five rested DON!! have nowhere to go, and the
-    // end of the turn returns four of this deck's own to level the fields.
     const game = blackMariaTurn(10, 6);
 
     const action = await agent().chooseAction(observe(game.state, "p1"));
@@ -71,7 +62,6 @@ describe("OP08-074 Black Maria's activation", () => {
 });
 
 describe("OP15-078 Mamaragan cast in the Main phase", () => {
-  /** Mamaragan in hand, a 5000-or-less body across the table to rest. */
   function mamaraganTurn(ownField: number) {
     return kaidoTurn()
       .withHand("p1", [instance("mamaragan", "OP15-078")])
@@ -81,7 +71,6 @@ describe("OP15-078 Mamaragan cast in the Main phase", () => {
   }
 
   it("is held while two DON!! off the field would leave it under six next turn", async () => {
-    // Four DON!! now, two returned, two drawn next turn: four, not six.
     const game = mamaraganTurn(4);
 
     const action = await agent().chooseAction(observe(game.state, "p1"));
@@ -106,10 +95,6 @@ describe("OP15-078 Mamaragan cast in the Main phase", () => {
 
 describe("OP07-077's search", () => {
   it("takes King over the cost-10 finisher on the turn the curve wants it", async () => {
-    // King is what the curve is built on; a cost-10 body is drawn into anyway.
-    // Five DON!!, the field a turn-2-or-3 search is cast on -- and one that
-    // cannot pay for the cost-10 [Blocker], so `search-blocker` has no castable
-    // Blocker to prefer and the deck's own table decides.
     const game = kaidoTurn()
       .withDonDeck("p1", 5)
       .withHand("p1", [instance("search", "OP07-077")])

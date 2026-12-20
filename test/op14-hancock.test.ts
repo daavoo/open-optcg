@@ -10,18 +10,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The (Blue/Yellow) Boa Hancock feature deck: the clauses its fifty brings
- * into the coverage gate.
- *
- * `test/op14.test.ts` already drives the Leader and the OP-14 half of the
- * list, and the PRB-02, EB-04 and OP-07 Hancocks have their own files; what is
- * here is the two OP-13 cards no shipped deck had claimed, OP13-113 Lilith and
- * OP13-052 Boa Marigold.
- *
- * Built on the Hancock deck against the Vivi deck with `bareTable()` emptying
- * both, so each position holds only the cards its clause needs.
- */
 const HANCOCK = "(Blue/Yellow) Boa Hancock - Official Feature Deck";
 const VIVI = "(Red/Blue) Nefeltari Vivi - Official Feature Deck";
 
@@ -44,12 +32,10 @@ const effectOptions = (game: Game) =>
         : [],
     );
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 const settle = (game: Game) => {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 };
 
-/** Pass the opponent's attack into p1's Leader through block and Counter. */
 const takeAHit = (game: Game) => {
   game.pass();
   game.play({
@@ -66,15 +52,10 @@ describe("OP13-113 Lilith", () => {
   covers("OP13-113", "[On Play]", "[Trigger]");
 
   const deckTop = [
-    // A [Trigger]: offered.
     instance("shakuyaku", "OP14-107"),
-    // A [Trigger], but named Lilith: excluded by name.
     instance("second-lilith", "OP13-113"),
-    // No [Trigger]: not offered.
     instance("marigold", "OP13-052"),
-    // A [Trigger]: offered.
     instance("rayleigh", "OP14-108"),
-    // The fifth card, outside the four looked at.
     instance("fifth", "OP14-114"),
   ];
 
@@ -146,11 +127,8 @@ describe("OP13-052 Boa Marigold", () => {
 
   const hand = [
     instance("marigold", "OP13-052"),
-    // A [Boa Hancock] of cost 6: offered.
     instance("hancock-6", "OP07-051"),
-    // A [Boa Hancock] of cost 9: over the printed "cost of 6 or less".
     instance("hancock-9", "OP14-112"),
-    // Cost 6 but not named [Boa Hancock].
     instance("rayleigh", "OP14-108"),
   ];
 
@@ -169,7 +147,6 @@ describe("OP13-052 Boa Marigold", () => {
     settle(game);
 
     expect(ids(game.state.players.p1.board)).toEqual(["marigold", "hancock-6"]);
-    // The play is the effect's, so no further DON!! was rested for it.
     expect(game.state.players.p1.activeDon).toHaveLength(activeDon);
   });
 

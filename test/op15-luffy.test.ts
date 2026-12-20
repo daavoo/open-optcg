@@ -14,14 +14,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The (Yellow) Monkey.D.Luffy feature deck: the clauses its fifty brings into
- * the coverage gate -- the OP15-098 Leader's Life-for-a-body replacement,
- * OP15-119 Luffy's [Rush] and reveal, and OP15-116's two halves.
- *
- * Built on the Luffy deck against the (Blue) Rebecca deck, with `bareTable()`
- * emptying both, so each position holds only the cards its clause needs.
- */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(
@@ -41,14 +33,12 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Take the apply branch of an `optional` prompt, if one is open. */
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 };
 
-/** Answer every open prompt by declining it, or with its first option. */
 function settleDeclining(game: Game) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -61,7 +51,6 @@ function settleDeclining(game: Game) {
   }
 }
 
-/** p2's Character swinging at one of p1's, already in its Counter step. */
 const attackOn = (targetInstanceId: string, attackPower = 9000) =>
   ({
     attackerPlayerId: "p2",
@@ -89,7 +78,7 @@ describe("OP15-098 Monkey.D.Luffy (Leader)", () => {
       .withActiveAttack(attackOn("zoro"), "counter")
       .build();
 
-    game.pass(); // no Counter; the battle resolves
+    game.pass();
 
     const replacement = replacementOption(game);
     expect(replacement).toBeDefined();
@@ -124,9 +113,7 @@ describe("OP15-098 Monkey.D.Luffy (Leader)", () => {
 
   it("does not guard a Character outside {Sky Island}, or one under 6000 base power", () => {
     for (const [label, cardNumber] of [
-      // 8000 power, but {Straw Hat Crew} only.
       ["robin", "EB03-055"],
-      // {Sky Island}, but 4000 printed power.
       ["ganfall", "OP15-102"],
     ] as const) {
       const game = table(`op15-098-outside-${label}`, "p2")
@@ -170,7 +157,6 @@ describe("OP15-119 Monkey.D.Luffy", () => {
 
     const six = at(6);
     expect(hasKeyword(six.state, "p1", "luffy", "Rush")).toBe(true);
-    // The [Blocker] its text names is the opponent's.
     expect(hasKeyword(six.state, "p1", "luffy", "Blocker")).toBe(false);
     expect(
       six
@@ -197,7 +183,6 @@ describe("OP15-119 Monkey.D.Luffy", () => {
   it("grows by the revealed Life card's cost when the opponent blocks", () => {
     const game = table("op15-119-blocker")
       .withBoard("p1", [character("luffy", "OP15-119")])
-      // A 7-cost on top of Life: +7000.
       .withLife("p1", [instance("life-top", "OP15-109")])
       .withBoard("p2", [character("blocker", "OP06-032")])
       .build();
@@ -211,14 +196,12 @@ describe("OP15-119 Monkey.D.Luffy", () => {
     applyOptional(game);
 
     expect(currentPower(game.state, "p1", "luffy")).toBe(14_000);
-    // A reveal moves nothing: the card is still the top of Life.
     expect(ids(game.state.players.p1.life)).toEqual(["life-top"]);
   });
 
   it("grows again for each Event, and stays unchanged on 0 Life", () => {
     const game = table("op15-119-event")
       .withBoard("p1", [character("luffy", "OP15-119")])
-      // A 1-cost on top of Life: +1000 an answer.
       .withLife("p1", [instance("life-top", "OP15-108")])
       .withHand("p2", [
         instance("counter-a", "OP06-038"),
@@ -238,8 +221,6 @@ describe("OP15-119 Monkey.D.Luffy", () => {
     });
     if (game.state.phase === "block") game.pass();
     game.play({ type: "activate-counter-event", cardNumber: "OP06-038" });
-    // The reveal is Luffy's controller's to take, though the defender's Event
-    // raised it -- and the battle goes back to the defender's Counter step.
     expect(game.state.activePlayer).toBe("p1");
     applyOptional(game);
     settleDeclining(game);
@@ -250,7 +231,6 @@ describe("OP15-119 Monkey.D.Luffy", () => {
     game.play({ type: "activate-counter-event", cardNumber: "OP06-038" });
     applyOptional(game);
     settleDeclining(game);
-    // No `[Once Per Turn]`: the second Event pays again.
     expect(currentPower(game.state, "p1", "luffy")).toBe(12_000);
 
     const empty = table("op15-119-no-life")

@@ -79,9 +79,5 @@ describe("format six-deck matchup matrix", () => {
         await play(right, left, `format-${left}-${right}-b`);
       }
     }
-    // 42 full games. Vitest's 5s default is a unit-test budget, and this ran
-    // inside it on a developer machine and outside it on a two-core CI runner,
-    // which is a red main rather than a real failure. Same allowance as the
-    // other whole-format simulations here (effect-options, sealed-analysis).
   }, 60_000);
 });

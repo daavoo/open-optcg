@@ -9,25 +9,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for the first four starter decks (ST-01 to ST-04), one
- * case per ruling, named by the Q&A id (`<card>#<n>`, in the order the PDF
- * prints them for that card).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to.
- *
- * Of the 66 rulings only five are on cards in the pool: ST01-011 Brook and
- * ST02-007 Jewelry Bonney, the two block-1 starter cards a block-4 reprint
- * keeps Standard-legal. The rest are listed in `NOT_IN_POOL`.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/qa_st-01-st-04.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const notImported = (card: string, set: string, kept: string): string =>
@@ -41,9 +22,6 @@ const st02 = (card: string) =>
 const st03 = (card: string) => neverImported(card, "ST-03");
 const st04 = (card: string) => neverImported(card, "ST-04");
 
-/**
- * Cards this PDF rules on that are not in the engine's card pool at all.
- */
 export const NOT_IN_POOL: Readonly<Record<string, string>> = {
   "ST01-001#1": st01("ST01-001 Monkey.D.Luffy (Leader)"),
   "ST01-001#2": st01("ST01-001 Monkey.D.Luffy (Leader)"),
@@ -111,7 +89,6 @@ export const NOT_IN_POOL: Readonly<Record<string, string>> = {
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** An empty table on one player's turn, late enough for every DON!! to be out. */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(ST31, ST32)
@@ -126,7 +103,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first option. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -141,7 +117,6 @@ function settle(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Answers "apply" until a prompt offers something other than apply/skip/done. */
 function untilChoice(game: Game): void {
   let guard = 0;
   while (
@@ -174,7 +149,6 @@ const activations = (game: Game, instanceId: string) =>
         action.sourceInstanceId === instanceId,
     );
 
-/** Submits the pending `order-to-bottom` offer with `order` in place of the default. */
 function orderToBottom(game: Game, order: string): string[] {
   const offer = game
     .legalActions()
@@ -203,10 +177,7 @@ describe("FAQ ST-01 to ST-04: cards outside the pool", () => {
   });
 });
 
-// --- ST-01 -------------------------------------------------------------------
-
 describe("FAQ ST01-011 Brook", () => {
-  /** Brook in hand, a Character beside the Leader, and two rested DON!!. */
   const playBrook = (seed: string) => {
     const game = table(seed)
       .withHand("p1", [instance("brook", "ST01-011")])
@@ -233,14 +204,11 @@ describe("FAQ ST01-011 Brook", () => {
 
   it("ST01-011#2: both DON!! go to one recipient; they cannot be split between two", () => {
     const game = playBrook("faq-st01-011-2");
-    // Every offer names a single recipient: there is no option pairing the
-    // Leader with a Character, or two Characters.
     for (const option of effectOptions(game)) {
       expect(["p1-leader", "ally", "brook", "skip"]).toContain(
         option.replace(/^give:(.+):\d+$/, "$1"),
       );
     }
-    // Giving one to the Leader ends the effect: no second recipient is asked.
     game.play({ type: "resolve-effect", optionId: "give:p1-leader:1" });
     expect(game.state.pendingEffect).toBeNull();
 
@@ -250,11 +218,8 @@ describe("FAQ ST01-011 Brook", () => {
   });
 });
 
-// --- ST-02 -------------------------------------------------------------------
-
 describe("FAQ ST02-007 Jewelry Bonney", () => {
   it("ST02-007#1: a {Supernovas} card that is not green can be added", () => {
-    // OP10-101 Urouge is a yellow {Supernovas} Character.
     const game = table("faq-st02-007-1")
       .withBoard("p1", [character("bonney", "ST02-007")])
       .withDeckTop("p1", [
@@ -271,10 +236,7 @@ describe("FAQ ST02-007 Jewelry Bonney", () => {
     expect(ids(game.state.players.p1.hand)).toEqual(["urouge"]);
   });
 
-  /**
-   * Bonney digs five cards with no {Supernovas} among them, distinct so the
-   * order under the deck is a real choice, and the rest go under in `order`.
-   */
+  // Distinct cards required so bottom-deck ordering offers a real choice.
   const digNothing = (seed: string, order?: string) => {
     const game = table(seed)
       .withBoard("p1", [character("bonney", "ST02-007")])
@@ -299,7 +261,6 @@ describe("FAQ ST02-007 Jewelry Bonney", () => {
         )
     ) {
       if (guard++ > 10) throw new Error("the cards were never ordered");
-      // Nothing qualifies, so no looked-at card may be taken.
       expect(
         effectOptions(game).filter((option) => option.startsWith("looked")),
       ).toEqual([]);

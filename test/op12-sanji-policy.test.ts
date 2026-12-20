@@ -4,16 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * (Blue/Purple) Sanji's rules: which Event the Leader's DON!! −1 activates and
- * whether there is one worth it, which half of Boeuf Burst to take, and the
- * opening hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const SANJI = "(Blue/Purple) Sanji - Official Feature Deck";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
@@ -35,8 +25,6 @@ const table = (seed: string) =>
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable()
-    // One DON!! for the Leader's −1 and a rested Leader, so the activation is
-    // the only thing on offer besides ending the turn.
     .withDonDeck("p1", 9)
     .withRestedLeader("p1");
 
@@ -48,9 +36,7 @@ const optionIdOf = (action: LegalAction) =>
 
 describe("the Leader's activation", () => {
   it("is not offered with only a Gum-Gum Giant to activate", () => {
-    // OP09-078 prints only a [Counter], and the Leader activates a [Main]
-    // (Bandai's OP12-041#5 ruling): the engine withholds the activation, so
-    // there is nothing for the gate to decline.
+    // Per Bandai OP12-041#5, Leader only activates [Main] Events, so a [Counter]-only Event (OP09-078) is withheld by the engine.
     const game = table("sanji-gate")
       .withHand("p1", [instance("giant", "OP09-078")])
       .build();

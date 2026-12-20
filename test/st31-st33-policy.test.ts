@@ -168,8 +168,6 @@ describe("ST31 vs ST33 matchup policy", () => {
       type: "activate-main",
       optionId: "mechanic-main:p1-leader",
     });
-    // The amount is not this decision's to make any more: the clause gives
-    // what the rested pile holds, up to two. Only the recipient is still open.
     expect(agent.lastDecision?.reasons.join(" ")).toContain("every rested DON");
   });
 });

@@ -16,32 +16,14 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for OP-15, cards OP15-060 to OP15-119, one case per
- * ruling, named by the Q&A id (`<card>#<n>`, in the order the PDF prints them).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. A ruling the engine disagrees with is an `it.fails`
- * that says what the engine does instead: it turns green -- and so red under
- * `it.fails` -- the day the engine is fixed, which is the prompt to promote it.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/faq_op15-eb04.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 const ENEL = "(Purple) Enel - Official Feature Deck";
 
-/** The sealed-format Leader treated as a card with every name, type and attribute. */
 const ALL_NAMES = "SEALED-LUFFY";
 
-/** An empty table on one player's turn, late enough for every DON!! to be out. */
 const table = (seed: string, active: "p1" | "p2" = "p1", p1Deck = ST31) =>
   scenario()
     .decks(p1Deck, ST32)
@@ -56,7 +38,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first option. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -71,7 +52,6 @@ function settle(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Answers "apply" until a prompt offers something other than apply/skip/done. */
 function untilChoice(game: Game): void {
   let guard = 0;
   while (
@@ -102,7 +82,6 @@ const attack = (game: Game, attacker: string, target: string) =>
     targetInstanceId: target,
   });
 
-/** Declines the Block and Counter steps until the battle resolves. */
 function declineDefence(game: Game): void {
   let guard = 0;
   while (
@@ -114,7 +93,6 @@ function declineDefence(game: Game): void {
   }
 }
 
-/** Passes the Block and Counter steps until the Life Trigger is offered. */
 function toTrigger(game: Game): void {
   let guard = 0;
   while (!game.state.pendingTrigger) {
@@ -135,7 +113,6 @@ const activations = (game: Game, instanceId: string) =>
 const replacements = (game: Game) =>
   effectOptions(game).filter((option) => option.startsWith("replace:"));
 
-/** Every DON!! p1 has given to its Leader or a Character. */
 const givenDon = (game: Game) =>
   game.state.players.p1.leaderAttachedDon.length +
   game.state.players.p1.board.reduce(
@@ -143,10 +120,6 @@ const givenDon = (game: Game) =>
     0,
   );
 
-/**
- * p2 plays OP09-018 Get Out of Here! at two of p1's 2000-power Characters at
- * once -- one effect removing two Characters together.
- */
 function removeTwo(
   seed: string,
   board: BoardCard[],
@@ -173,7 +146,6 @@ function removeTwo(
   return game;
 }
 
-/** p2 plays OP17-014 Whitey Bay at one of p1's 2000-base-power Characters. */
 function removeOne(
   seed: string,
   board: BoardCard[],
@@ -206,11 +178,6 @@ describe("FAQ OP15-060 Enel", () => {
   });
 });
 
-/**
- * OP15-064 Kotori and OP15-072 Hotori each ask for the other two of the trio
- * by name; a Leader that answers to every name is not one of them on the
- * board, and Bandai rules the effect resolves anyway.
- */
 describe("FAQ OP15-064 Kotori", () => {
   it("OP15-064#1: under an every-name Leader, with no [Satori] or [Hotori], the rest still lands", () => {
     const game = table("faq-op15-064-1")
@@ -221,7 +188,6 @@ describe("FAQ OP15-064 Kotori", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "kotori" });
     untilChoice(game);
-    // The costs were paid: two DON!! returned and the Character rested.
     expect(fieldDonCount(game.state, "p1")).toBe(8);
     expect(boardCard(game, "p1", "kotori")?.rested).toBe(true);
     expect(effectOptions(game)).toContain("target");
@@ -236,7 +202,6 @@ describe("FAQ OP15-066 Satori", () => {
   it("OP15-066#1: the two cards looked at go to the same end of the deck", () => {
     const game = table("faq-op15-066-1")
       .withBoard("p1", [character("satori", "OP15-066")])
-      // 6 DON!! on the field turns the [When Attacking] on.
       .withDonDeck("p1", 4)
       .withDeckTop("p1", [
         instance("first", "FIX-001"),
@@ -249,7 +214,6 @@ describe("FAQ OP15-066 Satori", () => {
 
     attack(game, "satori", "p2-leader");
     untilChoice(game);
-    // Try to split them: one to the bottom, the other left on top.
     if (effectOptions(game).includes("first")) {
       game.play({ type: "resolve-effect", optionId: "first" });
     }
@@ -289,7 +253,6 @@ describe("FAQ OP15-069 Nola", () => {
       ["nola", "deckhand"],
     );
     expect(game.player).toBe("p1");
-    // One payment is all that is offered: there is no "return two" option.
     expect(replacements(game)).toHaveLength(1);
     game.play({ type: "resolve-effect", optionId: replacements(game)[0]! });
     settle(game);
@@ -299,10 +262,6 @@ describe("FAQ OP15-069 Nola", () => {
   });
 });
 
-/**
- * OP15-070 Fuza and OP15-071 Holly reach every card of theirs bearing a name,
- * and a Leader that answers to every name is one of those cards.
- */
 describe("FAQ OP15-070 Fuza", () => {
   it("OP15-070#1: an every-name Leader gains [Unblockable] and is a 6000 on the opponent's turn", () => {
     const own = table("faq-op15-070-1")
@@ -347,7 +306,6 @@ describe("FAQ OP15-072 Hotori", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "hotori" });
     untilChoice(game);
-    // The costs were paid: two DON!! returned and the Character rested.
     expect(fieldDonCount(game.state, "p1")).toBe(8);
     expect(boardCard(game, "p1", "hotori")?.rested).toBe(true);
     expect(effectOptions(game)).toContain("target");
@@ -360,8 +318,6 @@ describe("FAQ OP15-072 Hotori", () => {
 
 describe("FAQ OP15-073 Yama", () => {
   it("OP15-073#1: a {Vassals} Character costing 2 is not offered", () => {
-    // No [Heavenly Warriors] in the pool costs more than 1; OP05-106 Shura is
-    // a 2-cost {Vassals}, and OP15-067 Shura the 1-cost control.
     const game = table("faq-op15-073-1")
       .withHand("p1", [
         instance("yama", "OP15-073"),
@@ -377,11 +333,6 @@ describe("FAQ OP15-073 Yama", () => {
   });
 });
 
-/**
- * OP15-074 to OP15-078: each `[Main]` is a DON!! −N Event whose later half
- * finds nothing to choose. Bandai rules the DON!! is paid and the draw or buff
- * before it still happens. Played under the Enel Leader, on its six DON!!.
- */
 describe("FAQ OP15-074 to OP15-078, the Enel Events", () => {
   const enelTable = (seed: string, event: string) =>
     table(seed, "p1", ENEL)
@@ -444,7 +395,6 @@ describe("FAQ OP15-074 to OP15-078, the Enel Events", () => {
   });
 });
 
-/** p2's 5000-power Rayleigh beats a rested p1 Character in battle. */
 function koInBattle(
   seed: string,
   victim: BoardCard,
@@ -521,7 +471,6 @@ describe("FAQ OP15-080 Oars", () => {
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(10_000);
     expect(currentPower(game.state, "p1", "oars")).toBe(0);
 
-    // Control: a 10000-power OP14-104 Gecko Moria Character does.
     const control = table("faq-op15-080-2-control")
       .withBoard("p1", [
         character("oars", "OP15-080"),
@@ -625,13 +574,11 @@ describe("FAQ OP15-092 Monkey.D.Luffy", () => {
       .withBoard("p1", [character("luffy", "OP15-092")])
       .withTrash("p1", copies(30, "FIX-001", "trashed"))
       .build();
-    // 9000 base from the first tier, +1000 from the third.
     expect(currentPower(own.state, "p1", "luffy")).toBe(10_000);
     expect(effectiveCost(own.state, "p1", own.state.players.p1.board[0]!)).toBe(
       17,
     );
 
-    // The second tier, read on the opponent's turn.
     const theirs = table("faq-op15-092-1-theirs", "p2")
       .withBoard("p1", [character("luffy", "OP15-092")])
       .withTrash("p1", copies(30, "FIX-001", "trashed"))
@@ -753,9 +700,6 @@ describe("FAQ OP15-097 I Find It Embarrassing as a Human Being", () => {
       .build();
     attack(fromLife, "attacker", "p1-leader");
     toTrigger(fromLife);
-    // The engine withholds a Trigger activation that would resolve nothing,
-    // so the inert activation may not be on offer at all; either way the
-    // lock must not land.
     const activate = fromLife
       .legalActions("p1")
       .some(
@@ -776,7 +720,6 @@ describe("FAQ OP15-097 I Find It Embarrassing as a Human Being", () => {
 
 describe("FAQ OP15-098 Monkey.D.Luffy (Leader)", () => {
   it("OP15-098#1: one Life card keeps two {Sky Island} 6000s an opposing effect removes together", () => {
-    // OP08-119 Kaido & Linlin K.O.s every other Character at once.
     const game = table("faq-op15-098-1", "p2")
       .withLeader("p1", "OP15-098")
       .withBoard("p1", [
@@ -824,7 +767,6 @@ describe("FAQ OP15-098 Monkey.D.Luffy (Leader)", () => {
 });
 
 describe("FAQ OP15-099 Urouge", () => {
-  /** Activates Urouge if it is offered at all, and answers every prompt. */
   const tryUrouge = (game: Game) => {
     const offered = activations(game, "urouge");
     if (offered.length === 0) return;
@@ -929,11 +871,7 @@ describe("FAQ OP15-105 Jewelry Bonney", () => {
   });
 });
 
-/**
- * The PDF files this ruling under OP15-106, but the card it asks about --
- * Jewelry Bonney's replacement that keeps a Character on the field -- is OP15-105;
- * OP15-106 is Octoballoon, which prints no replacement.
- */
+// Bandai's FAQ PDF misfiles OP15-105 Jewelry Bonney's ruling under OP15-106 (Octoballoon).
 describe("FAQ OP15-106 (Jewelry Bonney, OP15-105)", () => {
   it("OP15-106#1: Bonney's replacement also covers Bonney itself", () => {
     const game = removeOne(
@@ -1038,7 +976,6 @@ describe("FAQ OP15-116 Gum-Gum Golden Rifle", () => {
   });
 
   it("OP15-116#2: under a Leader outside {Straw Hat Crew} nothing is banked or trashed", () => {
-    // OP15-001 Krieg is an {East Blue} Leader.
     const game = table("faq-op15-116-2")
       .withLeader("p1", "OP15-001")
       .withHand("p1", [
@@ -1048,8 +985,6 @@ describe("FAQ OP15-116 Gum-Gum Golden Rifle", () => {
       .withLife("p1", [instance("life-top", "FIX-001")])
       .withDeckTop("p1", [instance("banked", "FIX-002")])
       .build();
-    // The engine may withhold an activation that resolves nothing; if it is
-    // offered, it must change nothing.
     const offered = game
       .legalActions()
       .filter(
@@ -1069,13 +1004,11 @@ describe("FAQ OP15-116 Gum-Gum Golden Rifle", () => {
 });
 
 describe("FAQ OP15-119 Monkey.D.Luffy", () => {
-  /** p1's Luffy on 7000 printed power, with `life` as its Life. */
   const luffyBoard = [character("luffy", "OP15-119")];
 
   it("OP15-119#1: a face-up top Life card is revealed all the same, for its cost", () => {
     const game = table("faq-op15-119-1")
       .withBoard("p1", luffyBoard)
-      // A 7-cost on top of Life, already face-up: +7000.
       .withLife("p1", [instance("shown", "OP15-109", { faceUp: true })])
       .withBoard("p2", [character("blocker", "OP06-032")])
       .build();
@@ -1131,12 +1064,10 @@ describe("FAQ OP15-119 Monkey.D.Luffy", () => {
     game.play({ type: "play-card", cardNumber: "EB03-031" });
     settle(game, "apply", "bulls", "life-top");
 
-    // The Event's [Main] did resolve: its draw landed.
     expect(ids(game.state.players.p2.hand)).toContain("p2-deck-1");
     expect(currentPower(game.state, "p1", "luffy")).toBe(7000);
   });
 
-  /** p1's Luffy hits p2's Leader, whose top Life card is `trigger`. */
   const triggerOnHit = (
     seed: string,
     trigger: string,
@@ -1156,8 +1087,7 @@ describe("FAQ OP15-119 Monkey.D.Luffy", () => {
   };
 
   it("OP15-119#4: an Event activating its own [Trigger] does not count", () => {
-    // OP10-079 God Thread's [Trigger] adds a DON!! and touches no Character;
-    // two DON!! left in p2's DON!! deck give it one to add.
+    // p2 needs DON!! in its DON!! deck so OP10-079's Trigger resolves (adding DON!! without touching Character power).
     const game = triggerOnHit("faq-op15-119-4", "OP10-079", (builder) =>
       builder.withDonDeck("p2", 2),
     );
@@ -1167,8 +1097,7 @@ describe("FAQ OP15-119 Monkey.D.Luffy", () => {
   });
 
   it("OP15-119#5: a [Trigger] that activates the Event's [Main] does not count", () => {
-    // OP15-097's [Trigger] activates its own [Main]; on 10 trash cards it
-    // locks Luffy, a base-cost-5 Character, which moves no power.
+    // p2 needs 10 trash cards so OP15-097's Trigger/Main resolves on cost-5 Luffy without changing its power.
     const game = triggerOnHit("faq-op15-119-5", "OP15-097", (builder) =>
       builder.withTrash("p2", copies(10, "FIX-001", "p2-trashed")),
     );

@@ -2,13 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { covers, instance, scenario } from "./support/index.js";
 
-/**
- * The two ST36 clauses `test/st36.test.ts` never reaches: Killer's [On Play] --
- * that file only drives its [Trigger] -- and the [Main] half of OP13-116, whose
- * [Trigger] is defined as "activate this card's [Main] effect" and so cannot be
- * evidence for it.
- */
-
 const DECK = "(Yellow) Eustass Kid - Starter Deck 36";
 
 describe("ST36-002 Killer On Play", () => {
@@ -28,7 +21,6 @@ describe("ST36-002 Killer On Play", () => {
     game.play({ type: "play-card", cardNumber: "ST36-002" });
     game.play({ type: "resolve-effect", optionId: "apply" });
 
-    // The card goes on *top* of Life, so it is the next one damage takes.
     expect(game.state.players.p1.life.map((card) => card.instanceId)).toEqual([
       "banked",
       "life-1",
@@ -85,8 +77,6 @@ describe("OP13-116 The One Who Is the Most Free Is the Pirate King!!! Main", () 
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "hit",
     ]);
-    // The four Events are not Characters, so only the Character was reachable;
-    // the rest go to the bottom and the sixth card was never seen.
     expect(game.state.players.p1.deck[0]?.instanceId).toBe("untouched");
     expect(
       game.state.players.p1.deck.slice(-4).map((card) => card.instanceId),

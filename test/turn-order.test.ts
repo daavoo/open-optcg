@@ -40,7 +40,6 @@ describe("turn order", () => {
   it("records the seat an agent's roll produced, so a replay is not rolled again", async () => {
     const settled = await settleTurnOrder(config());
     expect(settled.startingPlayer).not.toBe("random");
-    // A config that already names the seat is not rolled for a second time.
     expect(await settleTurnOrder(settled)).toBe(settled);
   });
 

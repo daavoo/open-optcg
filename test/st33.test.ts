@@ -224,11 +224,7 @@ describe("ST33 rules", () => {
 
     state.handTrashedByEffectOnTurn = { p1: state.turn };
     const discounted = observe(state, "p1").self.hand[0]!;
-    // The printed number stays put -- the played body is still a 6-cost
-    // Character -- and the price the seat is being offered sits beside it.
     expect(discounted).toMatchObject({ cost: 6, currentCost: 3 });
-    // Reading the price must not spend the look: the discount is still there
-    // for the play itself, and for every later observation.
     expect(observe(state, "p1").self.hand[0]!.currentCost).toBe(3);
   });
 
@@ -315,8 +311,6 @@ describe("ST33 rules", () => {
   it("recognizes Koby, Borsalino, and Saul as Blockers", () => {
     const state = scenario();
     state.phase = "block";
-    // p1 acts -- it is defending -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     state.players.p1.board = [
@@ -342,8 +336,6 @@ describe("ST33 rules", () => {
   covers("OP12-046", "[On Play]");
   it("batches Zephyr's two discards before Kuzan draws twice", () => {
     let state = scenario();
-    // Three cost cards, so which two go is a real choice: with exactly two the
-    // clause is `exhaustive` and both are taken without asking.
     state.players.p1.hand = [
       card("zephyr", "OP12-046"),
       card("cost-a", "OP12-045"),
@@ -433,9 +425,6 @@ describe("ST33 rules", () => {
           action.type === "resolve-effect" && action.optionId === "navy-b",
       ),
     );
-    // The Kuzan Leader's draw for the trashed card waits for Sengoku's own
-    // effect: the look takes the five cards that were on top, and the draw
-    // is the sixth.
     expect(state.players.p1.hand.map((item) => item.instanceId)).toEqual([
       "navy-a",
       "navy-b",
@@ -501,8 +490,6 @@ describe("ST33 rules", () => {
           action.optionId.startsWith("mechanic-event:"),
       ),
     );
-    // "You may trash 1 card from your hand" is an `optional` around the cost,
-    // so the yes/no comes first and the card is picked second.
     state = submit(
       state,
       requireAction(
@@ -578,10 +565,7 @@ describe("ST33 rules", () => {
 
   it("returns an opposing target with a spent Zephyr", async () => {
     const state = scenario();
-    // Turn 3's own DON!!, not the helper's ten: with ten in the cost area a
-    // 1000-power Koby can be lifted over the opposing Leader, so `dead-attachment`
-    // lets the attachment through and the ladder takes it ahead of the
-    // activation this test is about.
+    // Cap active DON!! at 3 so the agent cannot buff Koby over the opposing Leader instead of activating Zephyr.
     state.players.p1.activeDon = state.players.p1.activeDon.slice(0, 3);
     state.players.p1.leaderRested = true;
     state.players.p1.board = [
@@ -619,14 +603,10 @@ describe("ST33 rules", () => {
     });
   });
 
-  // The discard comes after the +4000 and is no cost: Ice Block is
-  // activatable as the only card in hand (Bandai's OP12-057#1 ruling, pinned
-  // in `test/faq-op12.test.ts`).
+  // Bandai ruling OP12-057#1: discard is post-+4000 effect (not cost), so Ice Block activates as only card in hand.
   it("offers Ice Block as the only card in hand", () => {
     const state = scenario();
     state.phase = "counter";
-    // p1 acts -- it is defending -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     state.players.p1.hand = [card("ice-block", "OP12-057")];
@@ -650,8 +630,6 @@ describe("ST33 rules", () => {
   it("uses Ice Block when +3000 would be insufficient", async () => {
     const state = scenario();
     state.phase = "counter";
-    // p1 acts -- it is defending -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     state.players.p1.life = [];
@@ -680,12 +658,6 @@ describe("ST33 rules", () => {
     });
   });
 
-  // The three below pin the `effectKind` split. Before it, ST33 identified a
-  // search result as "the option carries an optionCardNumber", which held only
-  // while the engine set that field on the search branches alone. When
-  // `getEffectOptions` began setting it for every option naming a card, that
-  // branch answered every effect decision by strategic priority, highest first
-  // -- so "which card do I trash?" was answered with the best card in hand.
   it("trashes the least valuable card rather than the best one in hand", async () => {
     let state = scenario();
     state.players.p1.hand = [
@@ -720,8 +692,7 @@ describe("ST33 rules", () => {
       card("cost", "OP12-045"),
     ];
     state.players.p1.deck = [card("leader-draw", "OP12-052")];
-    // Board order puts the unranked body first, so taking the first offered
-    // option and choosing the real threat give different answers.
+    // Place the unranked body first on board so picking the first option diverges from choosing the real threat.
     state.players.p2.board = [
       character("cheap", "OP12-052"),
       character("threat", "ST31-001"),

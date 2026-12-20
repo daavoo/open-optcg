@@ -9,25 +9,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's (Green/Purple) Monkey.D.Luffy feature deck, behind EB02-010.
- *
- * Every card in the fifty but one was already programmed and tested by the
- * EB-02, OP-05 and ST-18 imports. OP03-072 Gum-Gum Jet Gatling is the one the
- * list brought into the pool, and its two clauses are tested here, beside the
- * line Bandai builds the deck around: the Leader's DON!! −2 refunded by
- * Sanji & Pudding, which leaves the field DON!! at or under the opponent's so
- * Franky's ramp turns on.
- */
-
 const P1 = "(Green/Purple) Monkey.D.Luffy - Official Feature Deck";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, so p1 is the defender. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -137,8 +124,6 @@ describe("the deck's DON!! return line", () => {
       .withLeader("p1", "EB02-010")
       .withBoard("p1", [character("pair", "EB02-035")])
       .withHand("p1", [instance("franky", "EB02-037")])
-      // Eight DON!! on p1's field against seven: Franky's "equal to or less"
-      // is off until the Leader gives two back.
       .withDonDeck("p1", 2)
       .withDonDeck("p2", 3)
       .build();
@@ -148,13 +133,11 @@ describe("the deck's DON!! return line", () => {
     game.play({ type: "activate-main", cardNumber: "EB02-010" });
     applyOptional(game);
     settle(game);
-    // Two back to the DON!! deck, one refunded active by Sanji & Pudding.
     expect(fieldDon(game, "p1")).toBe(7);
 
     game.play({ type: "play-card", cardNumber: "EB02-037" });
     applyOptional(game);
     settle(game);
-    // Franky paid three and added one more, rested.
     expect(fieldDon(game, "p1")).toBe(8);
     expect(game.state.players.p1.restedDon).toHaveLength(4);
   });

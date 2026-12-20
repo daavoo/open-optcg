@@ -3,15 +3,6 @@ import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
 import { hasKeyword } from "@one-piece-sim/engine-core";
 import { character, covers, scenario } from "./support/index.js";
 
-/**
- * The OP-08 Purple/Yellow Charlotte Pudding Open OPTCG list.
- *
- * `op08.test.ts`, `st34.test.ts` and the OP-17 Linlin and Robin decks' tests
- * drive every card the list shares with them. OP11-067 Charlotte Katakuri is
- * the one identity with a clause no other shipped deck plays, so its two are
- * driven here.
- */
-
 const LIST = "(Purple/Yellow) Charlotte Pudding - Open OPTCG";
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
@@ -42,7 +33,6 @@ describe("OP11-067 Charlotte Katakuri", () => {
       .build();
 
     game.pass();
-    // The 2-cost OP08-062 is below the cost floor and is never offered.
     expect(
       game
         .legalActions()

@@ -4,18 +4,7 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * (Blue/Purple) Vinsmoke Reiju's rules: the opening hand, the DON!! parity
- * sequencing its [On Play]s read, OP06-065 Niji's bullet, and which card pays
- * a hand cost.
- *
- * Each judgement is pinned twice -- once as the decision the seat makes, and
- * once with the rule disabled -- so the test states what the generic ladder
- * would have done as well as what the rule does.
- */
-
 const REIJU = "(Blue/Purple) Vinsmoke Reiju - Top 32 Regional 2025-09-27";
-/** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP06-042";
 
@@ -32,7 +21,6 @@ async function chosen(
 const decisionOf = (action: LegalAction) =>
   action.type === "mulligan-decision" ? action.decision : action.type;
 
-/** The four non-openers every hand below shares: two big namesakes, Black Maria and Chopper. */
 const FILLER = [
   instance("big-ichiji", "OP06-061"),
   instance("big-niji", "OP06-065"),
@@ -70,11 +58,6 @@ describe("the opening hand", () => {
   });
 });
 
-/**
- * A late-game table with `p1Field` DON!! active for the Reiju seat and
- * `p2Field` on the opponent's field, so the parity the [On Play]s read is set
- * by the position rather than by the turn count.
- */
 const table = (seed: string, p1Field: number, p2Field: number) =>
   scenario()
     .decks(REIJU, OPPONENT)

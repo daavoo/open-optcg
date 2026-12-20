@@ -15,31 +15,13 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for OP-16, one case per ruling, named by the Q&A id
- * (`<card>#<n>`, in the order the PDF prints them for that card -- OP16-040 and
- * OP16-048 each have a second ruling appended at the end of the PDF, and it is
- * numbered after the first).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/qa_op16.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** The sealed-format Leader treated as a card with every name, type and attribute. */
 const ALL_NAMES = "SEALED-LUFFY";
 
-/** An empty table on one player's turn, late enough for every DON!! to be out. */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(ST31, ST32)
@@ -54,7 +36,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first option. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -69,7 +50,6 @@ function settle(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Answers "apply" until a prompt offers something other than apply/skip/done. */
 function untilChoice(game: Game): void {
   let guard = 0;
   while (
@@ -100,7 +80,6 @@ const attack = (game: Game, attacker: string, target: string) =>
     targetInstanceId: target,
   });
 
-/** Declines the Block and Counter steps until the battle resolves. */
 function declineDefence(game: Game): void {
   let guard = 0;
   while (
@@ -112,7 +91,6 @@ function declineDefence(game: Game): void {
   }
 }
 
-/** Passes the Block and Counter steps until the Life Trigger is offered. */
 function toTrigger(game: Game): void {
   let guard = 0;
   while (!game.state.pendingTrigger) {
@@ -124,17 +102,12 @@ function toTrigger(game: Game): void {
 const replacements = (game: Game) =>
   effectOptions(game).filter((option) => option.startsWith("replace:"));
 
-/**
- * A hand holding one Character at 7000, one at exactly 8000 and one at 9000:
- * OP16-008 Squard, OP16-005 Thatch and OP16-035 Roronoa Zoro.
- */
 const powerLadder = (): CardInstance[] => [
   instance("seven", "OP16-008"),
   instance("eight", "OP16-005"),
   instance("nine", "OP16-035"),
 ];
 
-/** Plays `cardNumber` from hand beside the power ladder and walks to its first card choice. */
 function playBesideLadder(seed: string, cardNumber: string): Game {
   const game = table(seed)
     .withHand("p1", [instance("played", cardNumber), ...powerLadder()])
@@ -146,7 +119,6 @@ function playBesideLadder(seed: string, cardNumber: string): Game {
   return game;
 }
 
-/** p2's 9000-power Zoro beats a rested p1 Character in battle. */
 function koInBattle(
   seed: string,
   board: BoardCard[],
@@ -164,11 +136,6 @@ function koInBattle(
   return game;
 }
 
-/**
- * Each Red Whitebeard card that asks for an 8000-power Character in hand
- * names an exact number, not a floor: Bandai answers the same question for
- * each card that prints it.
- */
 describe("FAQ OP-16 Red: 8000 power is exact", () => {
   it("OP16-002#1: Izo's reveal takes only an 8000, not a 7000 or a 9000", () => {
     const game = playBesideLadder("faq-op16-002-1", "OP16-002");
@@ -255,8 +222,6 @@ describe("FAQ OP-16 Red: 8000 power is exact", () => {
   });
 
   it("OP16-019#1: Let's Show 'Em plays only Whitebeard 8000s", () => {
-    // OP08-047 Jozu (7000) and OP16-003 Newgate (10000) are both Whitebeard
-    // Pirates, so power is the only thing keeping them out.
     const game = table("faq-op16-019-1")
       .withHand("p1", [
         instance("event", "OP16-019"),
@@ -300,8 +265,6 @@ describe("FAQ OP16-001 Portgas.D.Ace", () => {
 
 describe("FAQ OP16-003 Edward.Newgate", () => {
   it("OP16-003#2: a Leader that already has [Double Attack] keeps it and still gets +2000", () => {
-    // OP16-039 Gum-Gum Twin Jet Pistol gives the OP16-022 Luffy Leader
-    // [Double Attack] before Newgate arrives.
     const game = table("faq-op16-003-2")
       .withLeader("p1", "OP16-022")
       .withHand("p1", [
@@ -348,8 +311,6 @@ describe("FAQ OP16-008 Squard", () => {
 
 describe("FAQ OP16-018 Rockstar", () => {
   it("OP16-018#1: with no 6000+ Character in hand, nothing else may be trashed and the K.O. stands", () => {
-    // OP16-012 Benn.Beckman is the {Red-Haired Pirates} Character, and
-    // OP16-009 Speed Jil (5000) the only card in hand.
     const game = koInBattle(
       "faq-op16-018-1",
       [
@@ -376,7 +337,6 @@ describe("FAQ OP16-022 Monkey.D.Luffy", () => {
     expect(game.state.players.p1.board).toHaveLength(0);
     expect(game.state.players.p1.restedDon).toHaveLength(2);
 
-    // Either answer satisfies the ruling: not offered, or offered and empty.
     const offered = game
       .legalActions()
       .some(
@@ -393,11 +353,6 @@ describe("FAQ OP16-022 Monkey.D.Luffy", () => {
   });
 });
 
-/**
- * OP16-025 Bunkov and OP16-029 Antlerkov each look for the other by name. A
- * Leader treated as having every card name is a card on the field with that
- * name, and Bandai rules the play goes ahead without the partner.
- */
 describe("FAQ OP16-025 Bunkov and OP16-029 Antlerkov", () => {
   const pairAttack = (seed: string, cardNumber: string, partner?: string) => {
     const game = (
@@ -456,8 +411,6 @@ describe("FAQ OP16-026 Emporio.Ivankov", () => {
 
 describe("FAQ OP16-033 Morley", () => {
   it("OP16-033#1: an active Morley may rest itself as one of the two cards", () => {
-    // p2's OP16-008 Squard trashes its own OP16-003 Newgate (10000 base) to
-    // K.O. the active Morley.
     const game = table("faq-op16-033-1", "p2")
       .withBoard("p1", [character("morley", "OP16-033")])
       .withBoard("p2", [character("newgate", "OP16-003")])
@@ -482,12 +435,6 @@ describe("FAQ OP16-033 Morley", () => {
   });
 });
 
-/**
- * OP16-034 Monkey.D.Luffy counts Characters by card name: a card that is also
- * treated as other names (EB04-038 Rosinante & Law) is still one card with a
- * name, and two copies of it share that name. Luffy prints 0 power, and the
- * one DON!! given to it is +1000 on its own.
- */
 describe("FAQ OP16-034 Monkey.D.Luffy", () => {
   const luffyWith = (seed: string, others: BoardCard[]) =>
     table(seed)
@@ -534,7 +481,6 @@ describe("FAQ OP16-035 Roronoa Zoro", () => {
       .withBoard("p2", [character("target", "FIX-001")])
       .build();
     game.play({ type: "play-card", cardNumber: "OP16-035" });
-    // Decline the rest.
     const decline = effectOptions(game).find((option) =>
       ["done", "skip"].includes(option),
     );
@@ -552,10 +498,6 @@ describe("FAQ OP16-035 Roronoa Zoro", () => {
   });
 });
 
-/**
- * OP16-040 Gum-Gum Hammer Rifle asks for [Monkey.D.Luffy] and [Mr.3(Galdino)]
- * on its controller's side. Checked by letting p2's next Refresh Phase run.
- */
 describe("FAQ OP16-040 Gum-Gum Hammer Rifle", () => {
   const rifle = (
     seed: string,
@@ -573,7 +515,6 @@ describe("FAQ OP16-040 Gum-Gum Hammer Rifle", () => {
   };
 
   it("OP16-040#1: the opponent's [Mr.3(Galdino)] does not count, so nothing is locked", () => {
-    // The ST31 Leader is the [Monkey.D.Luffy]; the Mr.3 is on p2's side.
     const game = rifle("faq-op16-040-1", (builder) =>
       builder.withBoard("p2", [
         character("galdino", "OP16-037"),
@@ -595,7 +536,6 @@ describe("FAQ OP16-040 Gum-Gum Hammer Rifle", () => {
   });
 });
 
-/** Passes the Block step, leaving p1 in the Counter step of p2's attack. */
 function toCounterStep(game: Game): void {
   let guard = 0;
   while (game.state.phase === "block" && game.state.pendingEffect === null) {
@@ -607,8 +547,6 @@ function toCounterStep(game: Game): void {
 
 describe("FAQ OP16-041 Buggy", () => {
   it("OP16-041#1: an {Impel Down} Character trashed to make room for a sixth is not a removal it answers", () => {
-    // OP16-044 Emporio.Ivankov is the {Impel Down} Character trashed by the
-    // five-Character limit when FIX-002 is played.
     const game = table("faq-op16-041-1")
       .withLeader("p1", "OP16-041")
       .withDon("p1", { leaderAttached: 1 })
@@ -660,8 +598,7 @@ describe("FAQ OP16-041 Buggy", () => {
 
 describe("FAQ OP16-045 Crocodile", () => {
   it("OP16-045#1: Crocodile may return itself to pay for the 2-cost play", () => {
-    // FIX-002 on the board is a second cost-2 Character, so the cost is
-    // offered at all; OP16-025 Bunkov is the {Impel Down} 2-cost in hand.
+    // FIX-002 is required as a second cost-2 Character so the cost is offered.
     const game = table("faq-op16-045-1")
       .withBoard("p1", [character("other", "FIX-002")])
       .withHand("p1", [
@@ -708,7 +645,6 @@ describe("FAQ OP16-047 Donquixote Doflamingo", () => {
 
 describe("FAQ OP16-048 Buggy", () => {
   it("OP16-048#1: the attacked Prisoner given [Blocker] may block that same attack", () => {
-    // EB04-050 lets p2's {SWORD} OP11-017 X.Drake attack the active Prisoner.
     const game = table("faq-op16-048-1", "p2")
       .withBoard("p1", [
         character("buggy", "OP16-048"),
@@ -774,13 +710,8 @@ describe("FAQ OP16-050 Miss Olive", () => {
   });
 });
 
-/**
- * OP16-057 and OP16-058 read [Prisoner of Impel Down] by name, and a Leader
- * treated as having every card name is one.
- */
 describe("FAQ OP16-057 Captain Buggy's Our Savior!!", () => {
   const savior = (seed: string, prisoners: number) => {
-    // ST31-002 Jinbe at 6000 beats the 5000 Leader by itself; +4000 holds it.
     const game = table(seed, "p2")
       .withLeader("p1", ALL_NAMES)
       .withBoard(
@@ -853,7 +784,6 @@ describe("FAQ OP16-060 Sengoku", () => {
 
 describe("FAQ OP16-063 Kuzan", () => {
   it("OP16-063#1: a Character without [Blocker] may be chosen, and a [Blocker] it gains later that turn cannot be used", () => {
-    // p2's OP16-048 Buggy gives its Prisoner [Blocker] when p1 attacks.
     const game = table("faq-op16-063-1")
       .withBoard("p1", [character("kuzan", "OP16-063")])
       .withBoard("p2", [
@@ -919,8 +849,6 @@ describe("FAQ OP16-073 Borsalino", () => {
 
 describe("FAQ OP16-074 Magellan", () => {
   it("OP16-074#1: the opponent chooses which of their DON!! goes back", () => {
-    // p2's DON!! split across active, rested and given to its Leader, so
-    // which one returns is a real choice.
     const game = table("faq-op16-074-1")
       .withLeader("p1", "OP16-041")
       .withHand("p1", [instance("magellan", "OP16-074")])
@@ -957,7 +885,6 @@ describe('FAQ OP16-077 "Buddha" Sengoku', () => {
     expect(none.state.players.p1.hand).toHaveLength(0);
     expect(ids(none.state.players.p1.trash)).toContain("spare");
 
-    // One OP16-064 Koby among the five.
     const one = buddha("faq-op16-077-1-one", [
       instance("koby", "OP16-064"),
       ...copies(4, "FIX-001", "looked"),
@@ -975,8 +902,6 @@ const YAMATO = "OP16-079";
 
 describe("FAQ OP16-079 Yamato", () => {
   it("OP16-079#1: a {Land of Wano} Character played from the trash keeps its [Rush] after being negated", () => {
-    // OP16-098 Yamato trashes itself to play OP16-096 Yamato from the trash;
-    // p2's OP16-115 Black Vortex [Trigger] then negates the new arrival.
     const game = table("faq-op16-079-1")
       .withLeader("p1", YAMATO)
       .withBoard("p1", [character("swapper", "OP16-098")])
@@ -1017,7 +942,6 @@ describe("FAQ OP16-079 Yamato", () => {
 
 describe("FAQ OP16-081 Otama", () => {
   it("OP16-081#1: an opposing Character at cost 8 or more is enough for the −2000", () => {
-    // OP16-003 Newgate is the 8-cost on p2's side; p1 has none.
     const game = table("faq-op16-081-1")
       .withBoard("p1", [character("otama", "OP16-081")])
       .withBoard("p2", [character("big", "OP16-003")])
@@ -1087,7 +1011,6 @@ describe("FAQ OP16-087 Shinobu", () => {
 
 describe("FAQ OP16-094 Portgas.D.Ace", () => {
   it("OP16-094#1: a Character without {Land of Wano} cannot be given the DON!!", () => {
-    // OP16-093 Bartholomew Kuma is not {Land of Wano}; nor is the ST31 Leader.
     const game = table("faq-op16-094-1")
       .withBoard("p1", [
         character("ace", "OP16-094"),
@@ -1132,7 +1055,6 @@ describe("FAQ OP16-097 Yamato", () => {
 
 describe("FAQ OP16-098 Yamato", () => {
   it("OP16-098#1: only a cost-8 Yamato may be played, not a 6 or a 7", () => {
-    // OP16-096 (8), another OP16-098 (6) and EB02-006 (7) in the trash.
     const game = table("faq-op16-098-1")
       .withBoard("p1", [character("swapper", "OP16-098")])
       .withTrash("p1", [
@@ -1152,8 +1074,6 @@ describe("FAQ OP16-098 Yamato", () => {
 
 describe("FAQ OP16-100 Hallowed Glacier Slash", () => {
   it("OP16-100#1: an opposing Character K.O.'d by its own side's effect on your turn still counts", () => {
-    // p1's OP09-018 Get Out of Here! aims at p2's FIX-001; p2's OP16-014 Marco
-    // K.O.s itself instead, by p2's own effect.
     const game = table("faq-op16-100-1")
       .withLeader("p1", YAMATO)
       .withRestedLeader("p1")
@@ -1208,8 +1128,6 @@ describe("FAQ OP16-101 Mahoroba", () => {
 
 describe("FAQ OP16-014 Marco", () => {
   it("OP16-014#2: when Marco and another Character are removed together, K.O.ing Marco alone is allowed", () => {
-    // p2's OP16-065 Sakazuki takes Marco to 2000, so p2's OP09-018 Get Out of
-    // Here! can K.O. Marco and FIX-001 together (4000 total).
     const game = table("faq-op16-014-2", "p2")
       .withBoard("p1", [
         character("marco", "OP16-014"),
@@ -1243,8 +1161,6 @@ describe("FAQ OP16-014 Marco", () => {
 
 describe("FAQ OP16-080 Marshall.D.Teach", () => {
   it("OP16-080#1: a Zoro Leader whose attack was moved onto this Leader cannot set itself active", () => {
-    // p2 leads OP12-020 Roronoa Zoro with three DON!! given. p1 pays with
-    // OP16-115 Black Vortex, a card with a [Trigger].
     const game = table("faq-op16-080-1", "p2")
       .withLeader("p1", "OP16-080")
       .withBoard("p1", [character("victim", "FIX-001", { rested: true })])
@@ -1285,8 +1201,6 @@ describe("FAQ OP16-080 Marshall.D.Teach", () => {
 
 describe("FAQ OP16-103 Van Augur", () => {
   it("OP16-103#1: its [Trigger] on your own turn does not run the [On K.O.]", () => {
-    // p1 K.O.s p2's EB03-055 Nico Robin, whose [Opponent's Turn] [On K.O.]
-    // deals p1 a damage on p1's own turn, revealing Van Augur.
     const game = table("faq-op16-103-1")
       .withLeader("p1", "OP16-080")
       .withBoard("p1", [character("attacker", "OP16-035")])
@@ -1306,9 +1220,7 @@ describe("FAQ OP16-103 Van Augur", () => {
     settle(game, "apply");
     expect(game.state.pendingTrigger).not.toBeNull();
     expect(game.player).toBe("p1");
-    // The engine withholds a Trigger activation that would resolve nothing,
-    // so the inert activation may not be on offer at all; if it is, it draws
-    // nothing and the card is trashed.
+    // Inert Trigger activations may be withheld by the engine; if offered, activating still draws nothing.
     const activate = game
       .legalActions("p1")
       .some(
@@ -1329,7 +1241,6 @@ describe("FAQ OP16-103 Van Augur", () => {
   });
 });
 
-/** p2's 9000-power Zoro attacks p1's Leader and passes to the Life Trigger. */
 function lifeTrigger(
   seed: string,
   life: CardInstance[],
@@ -1420,7 +1331,6 @@ describe("FAQ OP16-116 Zehahahahaha!", () => {
 });
 
 describe("FAQ OP16-118 Portgas.D.Ace", () => {
-  /** p2's 9000 Zoro attacks p1's Leader; p1 holds OP16-005 Thatch (8000, Counter +1000). */
   const counterOffers = (seed: string, aces: number) => {
     const game = table(seed, "p2")
       .withBoard(

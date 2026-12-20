@@ -14,31 +14,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * EXTRA BOOSTER -ONE PIECE HEROINES EDITION vol.2- [EB-05]: the Red and Green
- * cards, EB05-001 to EB05-020 and EB05-061.
- *
- * `packages/cards/src/eb05.ts` explains where the records come from; this file
- * holds the behaviour of the Red and Green half of the set. EB05-003 Pasia and
- * EB05-015 Tashigi print no text and are not here. The Bandai Q&A rulings on
- * these cards are pinned in `test/faq-eb05-a.test.ts`.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter. Clauses gated on a
- * Leader's name or type are run behind a real Leader that carries it --
- * OP07-019 Jewelry Bonney ({Supernovas}), OP11-022 Shirahoshi ({Merfolk}),
- * OP06-020 Hody Jones ({Fish-Man}), OP06-022 Yamato ({Land of Wano}) -- and
- * paired with a case behind the starter Leader, which carries none of them.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that only open on the opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -48,15 +29,10 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
 
-/**
- * Take the apply branch of an `optional` prompt, if one is open. The engine
- * elides the prompt where declining and applying are indistinguishable.
- */
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
@@ -100,14 +76,9 @@ const activateOffered = (
           sourceInstanceId,
     );
 
-/** Whether an Event in hand is offered for its `[Main]`. */
 const eventOffered = (game: Game, eventInstanceId: string): boolean =>
   activateOffered(game, "p1", eventInstanceId);
 
-/**
- * Decline the block and Counter steps, so a declared attack resolves -- and
- * take the plain Life card if the damage turns a `[Trigger]` over.
- */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
@@ -130,8 +101,6 @@ const declineDefence = (game: Game) => {
   }
 };
 
-// --- EB05-001 Jewelry Bonney ------------------------------------------------
-
 describe("EB05-001 Jewelry Bonney's [On Play]", () => {
   covers("EB05-001", "[On Play]");
 
@@ -142,7 +111,6 @@ describe("EB05-001 Jewelry Bonney's [On Play]", () => {
       .withHand("p1", [
         instance("bonney", "EB05-001"),
         instance("deckhand", "FIX-001"),
-        // EB05-003 Pasia is a vanilla 3000: one over the ceiling.
         instance("pasia", "EB05-003"),
       ])
       .withDeckTop("p1", [
@@ -153,7 +121,6 @@ describe("EB05-001 Jewelry Bonney's [On Play]", () => {
 
     game.play({ type: "play-card", cardNumber: "EB05-001" });
 
-    // The draws land first, so the drawn 2000 is a candidate too.
     expect(handIds(game)).toEqual(
       expect.arrayContaining(["drawn-deckhand", "drawn-jinbe"]),
     );
@@ -226,7 +193,6 @@ describe("EB05-001 Jewelry Bonney's [Activate: Main]", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "bonney" });
     const offered = effectOptions(game.state);
-    // 6000 is the floor and qualifies; a 4000 body and the 5000 Leader do not.
     expect(offered).toContain("jinbe");
     expect(offered).not.toContain("captain");
     expect(offered).not.toContain("p2-leader");
@@ -234,7 +200,6 @@ describe("EB05-001 Jewelry Bonney's [Activate: Main]", () => {
     settle(game);
 
     expect(power(game, "p2", "jinbe")).toBe(5000);
-    // [Once Per Turn].
     expect(activateOffered(game, "p1", "bonney")).toBe(false);
 
     game.pass();
@@ -260,16 +225,12 @@ describe("EB05-001 Jewelry Bonney's [Activate: Main]", () => {
     settle(game);
     expect(power(game, "p2", "p2-leader")).toBe(5000);
 
-    // The second copy has its own use, but the Leader now has 5000 power and
-    // the floor reads the power it has, not the power it prints.
     game.play({ type: "activate-main", sourceInstanceId: "bonney-2" });
     expect(effectOptions(game.state)).not.toContain("p2-leader");
     settle(game);
     expect(power(game, "p2", "p2-leader")).toBe(5000);
   });
 });
-
-// --- EB05-002 Doll ----------------------------------------------------------
 
 describe("EB05-002 Doll", () => {
   covers("EB05-002", "[On Play]");
@@ -282,10 +243,8 @@ describe("EB05-002 Doll", () => {
       ])
       .withDeckTop("p1", [
         instance("morgan", "OP12-035"),
-        // OP05-052 Maynard is a cost-2 {Navy}: on the floor.
         instance("maynard", "OP05-052"),
         instance("fullbody", "OP12-052"),
-        // Another Doll is {Navy} at cost 1: under it.
         instance("other-doll", "EB05-002"),
         instance("filler", "ST31-002"),
       ])
@@ -301,14 +260,12 @@ describe("EB05-002 Doll", () => {
     pick(game, "morgan");
     pick(game, "fullbody");
 
-    // The leftovers go to the bottom in an order the player gives.
     while (
       game.state.pendingEffect &&
       !effectOptions(game.state).includes("keep")
     ) {
       game.play({ type: "resolve-effect" });
     }
-    // The trash is mandatory: no "done" while a card is in hand.
     expect(effectOptions(game.state)).not.toContain("done");
     pick(game, "keep");
     settle(game);
@@ -344,8 +301,6 @@ describe("EB05-002 Doll", () => {
     expect(trashIds(game)).toContain("keep");
   });
 });
-
-// --- EB05-004 Baby 5 --------------------------------------------------------
 
 describe("EB05-004 Baby 5's [On Play]", () => {
   covers("EB05-004", "[On Play]");
@@ -415,7 +370,6 @@ describe("EB05-004 Baby 5's [On K.O.]", () => {
     const game = defending("eb05-004-ko")
       .withBoard("p1", [character("baby5", "EB05-004", { rested: true })])
       .withHand("p1", [
-        // EB05-016 Nico Robin is a 6000; OP11-026 is an 8000.
         instance("robin", "EB05-016"),
         instance("scaled", "OP11-026"),
         instance("cobra", "OP13-011"),
@@ -438,14 +392,10 @@ describe("EB05-004 Baby 5's [On K.O.]", () => {
     settle(game);
 
     expect(boardCard(game, "p1", "robin")?.rested).toBe(true);
-    // Robin reached the field on the opponent's turn: her `[Your Turn]`
-    // `[On Play]` never asks for the Wisdom body still in hand.
     expect(handIds(game)).toContain("cobra");
     expect(boardIds(game)).not.toContain("cobra");
   });
 });
-
-// --- EB05-005 Belo Betty ----------------------------------------------------
 
 describe("EB05-005 Belo Betty's [On Play]", () => {
   covers("EB05-005", "[On Play]");
@@ -453,9 +403,6 @@ describe("EB05-005 Belo Betty's [On Play]", () => {
   it("buffs {Revolutionary Army} Characters with a [Trigger], not the others", () => {
     const game = table("eb05-005-buff")
       .withBoard("p1", [
-        // OP09-108 Kuma and OP09-100 Karasu are both; OP13-088 Terry Gilteo
-        // is {Revolutionary Army} with no [Trigger]; OP07-103 Chopper has a
-        // [Trigger] and is not {Revolutionary Army}.
         character("kuma", "OP09-108"),
         character("karasu", "OP09-100"),
         character("terry", "OP13-088"),
@@ -504,8 +451,6 @@ describe("EB05-005 Belo Betty's [Activate: Main]", () => {
   });
 
   it("pays the trash even when it gives the −2000 to nothing", () => {
-    // "Up to 1": the price is the body, and choosing no target does not
-    // refund it.
     const game = table("eb05-005-no-target")
       .withBoard("p1", [character("betty", "EB05-005")])
       .withBoard("p2", [character("jinbe", "ST31-002")])
@@ -520,8 +465,6 @@ describe("EB05-005 Belo Betty's [Activate: Main]", () => {
     expect(power(game, "p2", "jinbe")).toBe(6000);
   });
 });
-
-// --- EB05-006 Miss Buckingham Stussy ----------------------------------------
 
 describe("EB05-006 Miss Buckingham Stussy", () => {
   covers("EB05-006", "[Activate: Main]");
@@ -559,7 +502,6 @@ describe("EB05-006 Miss Buckingham Stussy", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "stussy" });
     applyOptional(game);
-    // The top Life card is the only candidate for the cost.
     game.play({ type: "resolve-effect" });
     pick(game, "minus-4000");
     pick(game, "jinbe");
@@ -580,8 +522,6 @@ describe("EB05-006 Miss Buckingham Stussy", () => {
   });
 });
 
-// --- EB05-007 Monet ---------------------------------------------------------
-
 describe("EB05-007 Monet's [On Play]", () => {
   covers("EB05-007", "[On Play]");
 
@@ -591,7 +531,6 @@ describe("EB05-007 Monet's [On Play]", () => {
         instance("monet", "EB05-007"),
         instance("event-1", "OP05-019"),
         instance("event-2", "OP07-016"),
-        // OP11-015 Mocha is a {Punk Hazard} Character.
         instance("mocha", "OP11-015"),
       ])
       .build();
@@ -649,8 +588,6 @@ describe("EB05-007 Monet's [End of Your Turn]", () => {
   });
 });
 
-// --- EB05-008 Luffy, Now's Your Chance --------------------------------------
-
 describe("EB05-008 Luffy, Now's Your Chance's [Main]", () => {
   covers("EB05-008", "[Main]");
 
@@ -691,7 +628,6 @@ describe("EB05-008 Luffy, Now's Your Chance's [Main]", () => {
       .withHand("p1", [
         instance("chance", "EB05-008"),
         instance("red-1", "OP05-019"),
-        // OP12-098 Hair Removal Fist is a black Event.
         instance("black", "OP12-098"),
       ])
       .build();
@@ -700,7 +636,6 @@ describe("EB05-008 Luffy, Now's Your Chance's [Main]", () => {
   });
 });
 
-/** p1 defending, with an attack open at the Counter step. */
 const counterStep = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -763,8 +698,6 @@ describe("EB05-008 Luffy, Now's Your Chance's [Counter]", () => {
   });
 });
 
-// --- EB05-009 Fight and Die with Me!!! --------------------------------------
-
 describe("EB05-009 Fight and Die with Me!!!'s [Main]", () => {
   covers("EB05-009", "[Main]");
 
@@ -820,9 +753,6 @@ describe("EB05-009 Fight and Die with Me!!!'s [Counter]", () => {
   });
 });
 
-// --- EB05-010 Nico Robin (Leader) -------------------------------------------
-
-/** p2 swings a 6000 at a rested p1 Character, which loses the fight. */
 const koInBattle = (game: Game, targetInstanceId: string) => {
   game.play({
     type: "attack",
@@ -846,7 +776,6 @@ describe("EB05-010 Nico Robin's K.O. watcher", () => {
 
     koInBattle(game, "pasia");
     expect(trashIds(game)).toContain("pasia");
-    // Mandatory: no apply/skip offer, only the "up to 1" choice of the card.
     expect(effectOptions(game.state)).not.toContain("apply");
     expect(effectOptions(game.state)).toContain("banked");
     pick(game, "banked");
@@ -925,7 +854,6 @@ describe("EB05-010 Nico Robin's K.O. watcher", () => {
     const game = defending("eb05-010-miss")
       .withLeader("p1", "EB05-010")
       .withBoard("p1", [
-        // OP05-052 Maynard is <Wisdom> with [Blocker]; FIX-001 is <Strike>.
         character("maynard", "OP05-052", { rested: true }),
         character("deckhand", "FIX-001", { rested: true }),
       ])
@@ -959,7 +887,6 @@ describe("EB05-010 Nico Robin's [Activate: Main]", () => {
       .withLeader("p1", "EB05-010")
       .withBoard("p1", [
         character("cobra", "OP13-011", { rested: true }),
-        // OP13-107 Shaka is <Wisdom> at 7000; FIX-002 is <Slash>.
         character("shaka", "OP13-107", { rested: true }),
         character("captain", "FIX-002", { rested: true }),
       ])
@@ -978,8 +905,6 @@ describe("EB05-010 Nico Robin's [Activate: Main]", () => {
   });
 });
 
-// --- EB05-011 Otohime -------------------------------------------------------
-
 describe("EB05-011 Otohime", () => {
   covers("EB05-011", "[On Play]");
 
@@ -993,7 +918,6 @@ describe("EB05-011 Otohime", () => {
       .withHand("p1", [instance("otohime", "EB05-011")])
       .withBoard("p2", [
         character("jinbe", "ST31-002"),
-        // OP11-033 Bird Neptunian is a printed 6-drop.
         character("bird", "OP11-033"),
       ])
       .build();
@@ -1026,8 +950,6 @@ describe("EB05-011 Otohime", () => {
   });
 });
 
-// --- EB05-012 Camie ---------------------------------------------------------
-
 describe("EB05-012 Camie", () => {
   covers("EB05-012", "[On Play]");
 
@@ -1036,7 +958,6 @@ describe("EB05-012 Camie", () => {
       .withHand("p1", [instance("camie", "EB05-012")])
       .withBoard("p2", [
         character("bird", "OP11-033"),
-        // EB04-011 Scaled Neptunian is a printed 7-drop.
         character("scaled", "EB04-011"),
       ])
       .build();
@@ -1051,8 +972,6 @@ describe("EB05-012 Camie", () => {
     expect(boardCard(game, "p2", "bird")?.rested).toBe(true);
   });
 });
-
-// --- EB05-013 Shirley and EB05-017 Mermaid Cafe Dancers ---------------------
 
 const attackLeader = (game: Game) =>
   game.play({
@@ -1167,8 +1086,6 @@ describe("EB05-017 Mermaid Cafe Dancers", () => {
   });
 });
 
-// --- EB05-014 Shirahoshi ----------------------------------------------------
-
 describe("EB05-014 Shirahoshi's [On Play]", () => {
   covers("EB05-014", "[On Play]");
 
@@ -1236,12 +1153,9 @@ describe("EB05-014 Shirahoshi's [Activate: Main]", () => {
 
     expect(boardCard(game, "p1", "shirahoshi")?.rested).toBe(true);
     expect(hasKeyword(game.state, "p1", "spotted", "Rush")).toBe(true);
-    // Rested now, so the cost cannot be paid again.
     expect(activateOffered(game, "p1", "shirahoshi")).toBe(false);
   });
 });
-
-// --- EB05-016 Nico Robin ----------------------------------------------------
 
 describe("EB05-016 Nico Robin's [On Play]", () => {
   covers("EB05-016", "[Your Turn]", "[On Play]");
@@ -1251,7 +1165,6 @@ describe("EB05-016 Nico Robin's [On Play]", () => {
       .withHand("p1", [
         instance("robin", "EB05-016"),
         instance("cobra", "OP13-011"),
-        // OP13-111 Pythagoras is <Wisdom> at cost 6; FIX-002 is <Slash>.
         instance("pythagoras", "OP13-111"),
         instance("captain", "FIX-002"),
       ])
@@ -1269,7 +1182,6 @@ describe("EB05-016 Nico Robin's [On Play]", () => {
   });
 });
 
-/** p1 swings at p2's Leader, turning over p2's top Life card. */
 const triggering = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
@@ -1314,8 +1226,6 @@ describe("EB05-016 Nico Robin's [Trigger]", () => {
   });
 });
 
-// --- EB05-018 Rebecca -------------------------------------------------------
-
 describe("EB05-018 Rebecca", () => {
   covers("EB05-018", "[On Play]");
 
@@ -1332,7 +1242,6 @@ describe("EB05-018 Rebecca", () => {
     game.play({ type: "play-card", cardNumber: "EB05-018" });
     const offered = effectOptions(game.state);
     expect(offered).toContain("bird");
-    // Too costly, and not rested.
     expect(offered).not.toContain("scaled");
     expect(offered).not.toContain("jinbe");
     pick(game, "bird");
@@ -1344,8 +1253,6 @@ describe("EB05-018 Rebecca", () => {
     expect(boardCard(game, "p2", "scaled")?.rested).toBe(false);
   });
 });
-
-// --- EB05-019 -----------------------------------------------------------------
 
 describe("EB05-019's [Counter]", () => {
   covers("EB05-019", "[Counter]");
@@ -1396,7 +1303,6 @@ describe("EB05-019's [Trigger]", () => {
       ])
       .withLife("p2", [instance("life-event", "EB05-019")])
       .withHand("p2", [
-        // OP12-023 Kawamatsu is a 6000 {Land of Wano}.
         instance("kawamatsu", "OP12-023"),
         instance("kinemon", "ST32-001"),
       ])
@@ -1422,8 +1328,6 @@ describe("EB05-019's [Trigger]", () => {
     expect(triggerOffered(game)).toBe(false);
   });
 });
-
-// --- EB05-020 My name is Shirahoshi!! ---------------------------------------
 
 describe("EB05-020 My name is Shirahoshi!!", () => {
   covers("EB05-020", "[Main]");
@@ -1462,8 +1366,6 @@ describe("EB05-020 My name is Shirahoshi!!", () => {
   });
 });
 
-// --- EB05-061 Nami ----------------------------------------------------------
-
 describe("EB05-061 Nami's [On Play]", () => {
   covers("EB05-061", "[On Play]");
 
@@ -1472,8 +1374,6 @@ describe("EB05-061 Nami's [On Play]", () => {
       .withHand("p1", [
         instance("nami", "EB05-061"),
         instance("pasia", "EB05-003"),
-        // FIX-001 is colourless; EB05-005 Belo Betty is red at cost 2;
-        // ST31-002 Jinbe is red at cost 5.
         instance("deckhand", "FIX-001"),
         instance("betty", "EB05-005"),
         instance("jinbe", "ST31-002"),
@@ -1492,7 +1392,6 @@ describe("EB05-061 Nami's [On Play]", () => {
   });
 });
 
-/** Pass the block and Counter steps, stopping at any prompt the battle raises. */
 const passDefence = (game: Game) => {
   while (
     (game.state.phase === "block" || game.state.phase === "counter") &&
@@ -1502,11 +1401,6 @@ const passDefence = (game: Game) => {
   }
 };
 
-/**
- * Whether Nami's save is on the table. The battle path keys the option
- * `mechanic:<threatened>:<protector>` and the effect path `replace:<protector>`,
- * so this reads the protector off the end of either.
- */
 const namiSaveOffered = (game: Game) =>
   effectOptions(game.state).some((optionId) => optionId.endsWith(":nami"));
 

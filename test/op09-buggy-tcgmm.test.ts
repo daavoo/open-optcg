@@ -10,17 +10,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { instance, scenario } from "./support/index.js";
 
-/**
- * The TCG Match Making EB05 Blue Buggy list, the Community list behind
- * OP09-042.
- *
- * Every card it plays is driven in the per-set card tests already; what this
- * file holds is that the list is the one the shelf and the policy expect: a
- * Standard-legal fifty under OP09-042, on the Tournaments shelf, and kept by
- * `op09-buggy-policy.ts` on an ST-25 4-cost body, which this list plays as the
- * feature deck does.
- */
-
 const LIST = "(Blue) Buggy - TCG Match Making EB05 2026-11-12 #3";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";

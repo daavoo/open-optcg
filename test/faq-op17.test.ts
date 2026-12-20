@@ -14,31 +14,10 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for OP-17, one case per ruling, named by the Q&A id
- * (`<card>#<n>`, in the order the PDF prints them). The OP-17 PDF also carries
- * one new ruling each for OP16-040 and OP16-048, which are indexed here too.
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. Many of these rulings were already pinned by a
- * card test; those cases say where, and stay here as the index entry. A
- * ruling the engine disagrees with is an `it.fails` that says what the engine
- * does instead.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/qa_op-17.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- * Empty while every OP-17 ruling has one.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
-/** The sealed-format Leader treated as a card with all names and types. */
 const ALL_NAMES_LEADER = "SEALED-LUFFY";
 
-/** A bare table on turn 5, `active` to act, every DON!! active. */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario().seed(seed).atTurn(5, { active }).bareTable();
 
@@ -49,7 +28,6 @@ function offers(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Takes the first offer at each step of whatever effect is open. */
 function settle(game: Game): void {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
@@ -62,14 +40,12 @@ function attack(game: Game, attacker: string, target: string): void {
   });
 }
 
-/** Declines every optional offer of whatever effect is open. */
 function settleBySkipping(game: Game): void {
   while (game.state.pendingEffect) {
     game.play({ type: "resolve-effect", optionId: "skip" });
   }
 }
 
-/** Passes the Block and Counter steps with no defence. */
 function undefended(game: Game): void {
   while (
     (game.state.phase === "block" || game.state.phase === "counter") &&
@@ -82,7 +58,6 @@ function undefended(game: Game): void {
 const ids = (cards: readonly { instanceId: string }[]): string[] =>
   cards.map((card) => card.instanceId);
 
-/** The cost targeting and "cost N or less" read off a card on the board. */
 function costOf(game: Game, player: "p1" | "p2", instanceId: string): number {
   const card = game.state.players[player].board.find(
     (candidate) => candidate.instanceId === instanceId,
@@ -91,7 +66,6 @@ function costOf(game: Game, player: "p1" | "p2", instanceId: string): number {
   return effectiveCost(game.state, player, card);
 }
 
-/** p2 casts OP09-018 Get Out of Here! at `targets` on p1's board. */
 function getOutOfHere(game: Game, targets: readonly string[]): void {
   game.play({ summary: "Activate Get Out of Here!" });
   for (const target of targets) {
@@ -102,7 +76,6 @@ function getOutOfHere(game: Game, targets: readonly string[]): void {
   }
 }
 
-/** p2 casts OP09-058 Special Muggy Ball, returning `target` to hand. */
 function muggyBall(game: Game, target: string): void {
   game.play({ summary: "Activate Special Muggy Ball" });
   game.play({ type: "resolve-effect", optionId: target });
@@ -110,9 +83,6 @@ function muggyBall(game: Game, target: string): void {
 
 describe("FAQ OP-17 red", () => {
   it("OP17-001#1: the Newgate Leader cannot buy +4000 with an empty hand", () => {
-    // Trashing a card is the cost; with none to trash the ability is not
-    // offered at all. Pinned too by test/op17.test.ts "is not offered with an
-    // empty hand" (OP17-072, the same shape).
     const build = (hand: number) =>
       table(`faq-op17-001-1-${hand}`, "p2")
         .withLeader("p1", "OP17-001")
@@ -130,7 +100,6 @@ describe("FAQ OP-17 red", () => {
   });
 
   it("OP17-005#1: 'monocolored Leader' is a Leader of exactly one colour", () => {
-    // test/op17.test.ts "OP17-005 Edward.Newgate On Play" pins both halves.
     const play = (leader: string) => {
       const game = table(`faq-op17-005-1-${leader}`)
         .withLeader("p1", leader)
@@ -140,14 +109,10 @@ describe("FAQ OP-17 red", () => {
       settle(game);
       return currentPower(game.state, "p1", "p1-leader");
     };
-    expect(play("OP17-001")).toBe(8000); // red only
-    expect(play("OP13-004")).toBe(5000); // multicoloured Sabo
+    expect(play("OP17-001")).toBe(8000);
+    expect(play("OP13-004")).toBe(5000);
   });
 
-  /**
-   * p1's EB04-004 Zeff attacks, setting p1's Leader's base power to 7000
-   * until the end of p2's next End Phase; the battle is then let through.
-   */
   const zeffSetsSeven = (seed: string, leader: string, hand: string) => {
     const game = table(seed)
       .withLeader("p1", leader)
@@ -165,7 +130,6 @@ describe("FAQ OP-17 red", () => {
   };
 
   it("OP17-008#1: Jozu over a 7000 base-power setter leaves the Leader at 8000", () => {
-    // Two base-power setters compete and the highest applies.
     const game = zeffSetsSeven("faq-op17-008-1", "OP17-001", "OP17-008");
     game.play({ type: "play-card", cardNumber: "OP17-008" });
     settle(game);
@@ -173,11 +137,10 @@ describe("FAQ OP-17 red", () => {
   });
 
   it("OP17-010#1: Fossa grants nothing under a Leader with every card name", () => {
-    // Also pinned by test/op17-qa-names-and-taunt.test.ts.
     const build = (leader?: string) => {
       const setup = table(`faq-op17-010-1-${leader ?? "plain"}`)
         .withBoard("p1", [character("fossa", "OP17-010")])
-        .withBoard("p2", [character("big", "OP17-064")]); // 10000 power
+        .withBoard("p2", [character("big", "OP17-064")]);
       return (leader ? setup.withLeader("p1", leader) : setup).build();
     };
     for (const [leader, granted] of [
@@ -199,9 +162,6 @@ describe("FAQ OP-17 red", () => {
 
   describe("OP17-015 Marco", () => {
     it("OP17-015#1: K.O.ing Marco in place of a removal that takes Marco and another together saves the other", () => {
-      // test/op17-replacements.test.ts covers the same replacement for two
-      // other Characters. p2's OP08-077 Conquest of the Sea K.O.s up to 2
-      // cost-6-or-less Characters at once under a {Big Mom Pirates} Leader.
       const game = table("faq-op17-015-1", "p2")
         .withLeader("p2", "OP17-099")
         .withHand("p2", [instance("conquest", "OP08-077")])
@@ -224,7 +184,6 @@ describe("FAQ OP-17 red", () => {
       expect(offers(game)).toContain("replace:marco");
       game.play({ type: "resolve-effect", optionId: "replace:marco" });
       while (game.state.pendingEffect && game.player === "p1") {
-        // Marco's own [On K.O.] asks for a card it cannot pay.
         game.play({ type: "resolve-effect" });
       }
 
@@ -246,8 +205,6 @@ describe("FAQ OP-17 red", () => {
       expect(ids(bounced.state.players.p1.hand)).toEqual([]);
       expect(ids(bounced.state.players.p1.trash)).toEqual(["marco"]);
 
-      // OP17-046 Gloriosa bottoms a cost-5-or-less Character from either
-      // board.
       const bottomed = table("faq-op17-015-2-bottom", "p2")
         .withHand("p2", [instance("gloriosa", "OP17-046")])
         .withBoard("p1", [character("marco", "OP17-015")])
@@ -294,7 +251,6 @@ describe("FAQ OP-17 green", () => {
   });
 
   describe("OP17-021 Crone Oli", () => {
-    /** p2's OP17-009 Haruta K.O.s `target` on p1's board. */
     const haruta = (seed: string, board: ReturnType<typeof character>[]) => {
       const game = table(seed, "p2")
         .withHand("p2", [instance("haruta", "OP17-009")])
@@ -305,7 +261,6 @@ describe("FAQ OP-17 green", () => {
     };
 
     it("OP17-021#1: Oli's replacement answers a removal of Oli herself", () => {
-      // Also pinned by test/op17-replacements.test.ts.
       const game = haruta("faq-op17-021-1", [
         character("oli", "OP17-021"),
         character("fugar", "OP17-026"),
@@ -331,7 +286,6 @@ describe("FAQ OP-17 green", () => {
     });
 
     it("OP17-021#3: one rest saves two {Red-Haired Pirates} Characters removed together", () => {
-      // Also pinned by test/op17-replacements.test.ts (Q&A Q3).
       const game = table("faq-op17-021-3", "p2")
         .withHand("p2", [instance("gooh", "OP09-018")])
         .withBoard("p1", [
@@ -358,7 +312,6 @@ describe("FAQ OP-17 green", () => {
 
   describe("OP17-023 Nami", () => {
     it("OP17-023#1: Nami rests herself in place of her own K.O.", () => {
-      // Also pinned by test/op17-replacements.test.ts.
       const game = table("faq-op17-023-1", "p2")
         .withHand("p2", [instance("haruta", "OP17-009")])
         .withBoard("p1", [character("nami", "OP17-023")])
@@ -372,7 +325,6 @@ describe("FAQ OP-17 green", () => {
     });
 
     it("OP17-023#2: one rest of Nami saves two Characters K.O.'d together", () => {
-      // Also pinned by test/op17-replacements.test.ts (Q&A Q2).
       const game = table("faq-op17-023-2", "p2")
         .withHand("p2", [instance("gooh", "OP09-018")])
         .withBoard("p1", [
@@ -388,9 +340,6 @@ describe("FAQ OP-17 green", () => {
   });
 
   it("OP17-034#1: Rockstar leaves the Leader's base power alone while the opponent's Leader is under 6000", () => {
-    // The condition gates the whole effect, so the engine withholds the
-    // activation; test/op17.test.ts "is not offered while the opponent's
-    // Leader is under 6000 power" pins the same.
     const game = table("faq-op17-034-1")
       .withLeader("p1", "OP17-020")
       .withBoard("p1", [character("rockstar", "OP17-034")])
@@ -451,7 +400,7 @@ describe("FAQ OP-17 blue", () => {
       .withLeader("p1", "OP17-039")
       .withBoard("p1", [
         character("newgate", "OP17-040"),
-        character("blocker", "OP17-041"), // [Blocker]
+        character("blocker", "OP17-041"),
       ])
       .withHand("p1", [instance("pitch", "FIX-001")])
       .withBoard("p2", [character("attacker", "ST31-002")])
@@ -480,10 +429,7 @@ describe("FAQ OP-17 blue", () => {
   });
 
   describe("OP17-044 Captain John", () => {
-    // P-067 Eustass"Captain"Kid is not in the card pool, so the ruling's
-    // two-taunt board is posed with two rested Captain Johns: each copy's
-    // restriction names a [Captain John], so each copy is a legal target.
-    // Also pinned by test/op17-qa-names-and-taunt.test.ts.
+    // P-067 is not in the card pool, so two rested Captain Johns pose the two-taunt board.
     for (const leader of ["OP17-039", ALL_NAMES_LEADER]) {
       it(`OP17-044#1: under ${leader}, the opponent may attack either rested taunt`, () => {
         const game = table(`faq-op17-044-1-${leader}`, "p2")
@@ -540,7 +486,6 @@ describe("FAQ OP-17 blue", () => {
     ]);
     game.play({ type: "resolve-effect", optionId: "p2-hand-2" });
     expect(game.state.players.p2.deck.at(-1)?.instanceId).toBe("p2-hand-2");
-    // The turn then passes to p2 as usual.
     expect(game.state.pendingEffect).toBeNull();
     expect(game.state.turnPlayerId).toBe("p2");
     expect(game.player).toBe("p2");
@@ -587,7 +532,6 @@ describe("FAQ OP-17 blue", () => {
     });
 
     it("OP17-049#3: the discard branch can be chosen on 1 or 0 cards, trashing what there is", () => {
-      // test/op17.test.ts pins the one-card half.
       const one = linlin("faq-op17-049-3-one", 1);
       one.play({ type: "resolve-effect", optionId: "opponent-discards" });
       expect(one.state.pendingEffect).toBeNull();
@@ -603,7 +547,6 @@ describe("FAQ OP-17 blue", () => {
   });
 
   it("OP17-050#1: Streusen sends both cards to the same end of the deck", () => {
-    // test/op17.test.ts "asks for one end for both cards" pins the same.
     const game = table("faq-op17-050-1")
       .withHand("p1", [instance("streusen", "OP17-050")])
       .withDeckTop("p1", [
@@ -613,7 +556,6 @@ describe("FAQ OP-17 blue", () => {
       ])
       .build();
     game.play({ type: "play-card", cardNumber: "OP17-050" });
-    // Every offer places both cards: none splits them between the ends.
     const summaries = game
       .legalActions()
       .filter((action) => action.type === "resolve-effect")
@@ -622,8 +564,6 @@ describe("FAQ OP-17 blue", () => {
     settle(game);
     const deck = ids(game.state.players.p1.deck);
     const hand = ids(game.state.players.p1.hand);
-    // Either both went on top (one is then drawn, one stays on top) or both
-    // went under "c" (which is drawn).
     if (hand[0] === "c") {
       expect(deck.slice(-2).sort()).toEqual(["a", "b"]);
     } else {
@@ -633,11 +573,10 @@ describe("FAQ OP-17 blue", () => {
   });
 
   it("OP17-053#1: the opponent picks which 2 of their own cards Barbell bottoms", () => {
-    // test/op17.test.ts "makes the opponent bury 2 cards from their own hand".
     const game = table("faq-op17-053-1", "p2")
       .withBoard("p1", [character("barbell", "OP17-053", { rested: true })])
       .withHand("p2", copies(3, "FIX-001", "p2-hand"))
-      .withBoard("p2", [character("attacker", "OP17-022")]) // 12000
+      .withBoard("p2", [character("attacker", "OP17-022")])
       .build();
     attack(game, "attacker", "barbell");
     undefended(game);
@@ -655,7 +594,6 @@ describe("FAQ OP-17 blue", () => {
   });
 });
 
-/** As `zeffSetsSeven`, for OP17-043 Ganzui under a {Rocks Pirates} Leader. */
 function zeffSetsSevenForGanzui(): Game {
   const game = table("faq-op17-043-1")
     .withLeader("p1", "OP17-039")
@@ -672,11 +610,6 @@ function zeffSetsSevenForGanzui(): Game {
 }
 
 describe("FAQ OP-17 purple", () => {
-  /**
-   * p2 attacks p1's Kaido Leader twice, with OP17-072 Black Maria on p1's
-   * board; `offered` says whether the ability under test is the open offer.
-   * Every [On Your Opponent's Attack] offer is declined on the first attack.
-   */
   function declineThenAgain(seed: string, offered: (game: Game) => boolean) {
     const game = table(seed, "p2")
       .withLeader("p1", "OP17-058")
@@ -715,15 +648,14 @@ describe("FAQ OP-17 purple", () => {
   });
 
   it("OP17-063#1: with OP16-118 Ace beside Kaido, an 8000+ no-Counter Character in hand counts +2000", () => {
-    // Pinned in `handCounterPower` (static-abilities.ts) by the same ruling.
     const game = table("faq-op17-063-1")
       .withBoard("p1", [
         character("kaido", "OP17-063"),
         character("ace", "OP16-118"),
       ])
       .withHand("p1", [
-        instance("big", "OP17-005"), // 12000, no Counter
-        instance("small", "OP17-045"), // 4000, no Counter
+        instance("big", "OP17-005"),
+        instance("small", "OP17-045"),
       ])
       .build();
     const hand = observe(game.state, "p1").self.hand;
@@ -743,15 +675,12 @@ describe("FAQ OP-17 purple", () => {
   });
 
   it("OP17-075#1: X.Drake's controller picks the card out of the opponent's hand, face-down", () => {
-    // test/op17.test.ts "lets X.Drake's controller pick the DON!! −2 discard
-    // face-down" pins the same.
     const game = table("faq-op17-075-1")
       .withHand("p1", [instance("drake", "OP17-075")])
       .withHand("p2", copies(3, "FIX-001", "p2-hand"))
       .build();
     game.play({ type: "play-card", cardNumber: "OP17-075" });
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // Which DON!! go back is asked first, when both piles hold some.
     while (offers(game, "p1").some((id) => id.startsWith("return-don"))) {
       game.play({ type: "resolve-effect" });
     }
@@ -767,7 +696,6 @@ describe("FAQ OP-17 purple", () => {
 });
 
 describe("FAQ OP-17 black", () => {
-  /** p2's P-100 Teach attacks p1's Leader, negating p1's Leader and board. */
   const teachAttacks = (
     seed: string,
     board: ReturnType<typeof character>[],
@@ -783,9 +711,7 @@ describe("FAQ OP-17 black", () => {
   };
 
   it("OP17-079#1: with the Luffy Leader negated, cost-12 Characters lose [Blocker]", () => {
-    // OP17-119 Loki's +12 is its own text; P-100 negates it too, so the
-    // Character keeping the cost has to get it elsewhere -- OP17-089 Saul
-    // prints the same, so the control is a board P-100 does not reach.
+    // Control uses a board P-100 cannot reach because P-100 also negates Loki/Saul's own +12 cost
     const control = table("faq-op17-079-1-control")
       .withLeader("p1", "OP17-079")
       .withBoard("p1", [character("loki", "OP17-119")])
@@ -802,8 +728,6 @@ describe("FAQ OP-17 black", () => {
   });
 
   it("OP17-079#2: a Character whose own +12 cost is negated drops under 12 and loses [Blocker]", () => {
-    // p2's OP09-097 Black Vortex [Trigger] negates one of p1's cards for the
-    // turn; aimed at Saul it negates the +12 alone, the Leader still grants.
     const game = table("faq-op17-079-2")
       .withLeader("p1", "OP17-079")
       .withBoard("p1", [
@@ -826,7 +750,6 @@ describe("FAQ OP-17 black", () => {
     expect(hasKeyword(game.state, "p1", "saul", "Blocker")).toBe(false);
   });
 
-  /** The card's cost in hand, and on the field under an {Elbaph} Leader. */
   const handAndField = (seed: string, cardNumber: string) => {
     const game = table(seed)
       .withLeader("p1", "OP17-079")
@@ -859,8 +782,6 @@ describe("FAQ OP-17 black", () => {
   }
 
   it("OP17-091#1: the opponent picks which of their own cards Brook trashes", () => {
-    // test/op17.test.ts "lets the opponent pick which of their own cards is
-    // trashed" pins the same.
     const game = table("faq-op17-091-1")
       .withLeader("p1", "OP17-079")
       .withBoard("p1", [character("loki", "OP17-119")])
@@ -899,7 +820,6 @@ describe("FAQ OP-17 black", () => {
     });
 
     it("OP17-095#2: one bury of 3 saves two Characters removed together", () => {
-      // Also pinned by test/op17-replacements.test.ts (Q&A Q2).
       const game = table("faq-op17-095-2", "p2")
         .withHand("p2", [instance("gooh", "OP09-018")])
         .withTrash("p1", copies(6, "FIX-001", "dead"))
@@ -920,7 +840,6 @@ describe("FAQ OP-17 black", () => {
   });
 
   it("OP17-097#1: the −1 cost does not reach a Character the opponent plays later that turn", () => {
-    // p2's OP17-107 Daifuku plays itself from Life after the Event resolved.
     const game = table("faq-op17-097-1")
       .withHand("p1", [instance("rage", "OP17-097")])
       .withBoard("p1", [character("attacker", "ST31-002")])
@@ -1007,7 +926,6 @@ describe("FAQ OP-17 yellow", () => {
     });
 
     it("OP17-099#3: the opponent-discard branch takes a card at random, asking no one", () => {
-      // test/op17-linlin.test.ts pins the RNG pick in detail.
       const game = linlinAttacks("faq-op17-099-3", [
         instance("pitch", "FIX-001"),
       ]);
@@ -1018,7 +936,6 @@ describe("FAQ OP-17 yellow", () => {
     });
   });
 
-  /** p2 attacks p1's Leader; p1's top Life card is `lifeCard`, Triggered. */
   const playedFromTrigger = (
     seed: string,
     lifeCard: string,
@@ -1039,7 +956,6 @@ describe("FAQ OP-17 yellow", () => {
     return game;
   };
 
-  /** The On Play of a [Your Turn] card played from Life does nothing. */
   const yourTurnOnly = (qa: string, cardNumber: string): void => {
     it(`${qa}: played by its [Trigger] on the opponent's turn, its [Your Turn] [On Play] does not activate`, () => {
       const game = playedFromTrigger(`faq-${qa}`, cardNumber);
@@ -1079,7 +995,7 @@ describe("FAQ OP-17 yellow", () => {
         instance("fuel", "OP17-107"),
       ])
       .withBoard("p2", [
-        character("mentions", "OP17-112"), // text names [Trigger], has none
+        character("mentions", "OP17-112"),
         character("has", "OP17-107"),
       ])
       .build();
@@ -1158,9 +1074,6 @@ describe("FAQ OP-17 yellow", () => {
     });
 
     it("OP17-112#2: a 4000 [Trigger] Character raised to 8000 is no longer a 4000 base-power Character", () => {
-      // test/op17.test.ts "takes a 4000 [Trigger] body out of a 4000-or-less
-      // filter" pins the same. OP12-001 Silvers Rayleigh's activation asks
-      // for a Character with 4000 base power or less.
       const options = (board: ReturnType<typeof character>[]) => {
         const game = table(`faq-op17-112-2-${board.length}`)
           .withLeader("p1", "OP12-001")
@@ -1173,8 +1086,8 @@ describe("FAQ OP-17 yellow", () => {
         return offers(game);
       };
       const bodies = [
-        character("sweet", "OP17-114"), // 4000 printed, [Trigger]
-        character("hongo", "OP17-029"), // 4000 printed, no [Trigger]
+        character("sweet", "OP17-114"),
+        character("hongo", "OP17-029"),
       ];
       expect(options(bodies)).toEqual(
         expect.arrayContaining(["sweet", "hongo"]),
@@ -1188,7 +1101,6 @@ describe("FAQ OP-17 yellow", () => {
   yourTurnOnly("OP17-114#1", "OP17-114");
 
   it("OP17-117#1: the opponent decides whether to trash 3; if not, Maser Saber's owner K.O.s", () => {
-    // test/op17.test.ts "OP17-117 Maser Saber" pins both branches.
     const game = table("faq-op17-117-1")
       .withBoard("p1", [
         character("attacker", "ST31-002"),
@@ -1201,12 +1113,10 @@ describe("FAQ OP-17 yellow", () => {
     undefended(game);
     expect(game.state.phase).toBe("trigger");
     game.play({ type: "resolve-trigger", optionId: "activate" });
-    // p1 -- the Trigger's opponent -- is asked about its own hand.
     expect(game.player).toBe("p1");
     expect(game.state.pendingEffect?.playerId).toBe("p1");
     expect(offers(game, "p2")).toEqual([]);
     game.play({ type: "resolve-effect", summary: "Do not trash" });
-    // Declined: p2, who activated the Trigger, may K.O. p1's Character.
     expect(game.player).toBe("p2");
     expect(offers(game, "p2")).toContain("victim");
     game.play({ type: "resolve-effect", optionId: "victim" });
@@ -1241,7 +1151,6 @@ describe("FAQ OP-17 Rocks.D.Xebec and Loki", () => {
       .withDeckTop("p1", [instance("drawn", "FIX-002")])
       .build();
     game.play({ type: "play-card", cardNumber: "OP17-118" });
-    // OP17-053 Barbell prints no [On Play], so nothing nests under the pick.
     game.play({ type: "resolve-effect", optionId: "barbell" });
     expect(offers(game)).toContain("done");
     game.play({ type: "resolve-effect", optionId: "done" });
@@ -1257,15 +1166,14 @@ describe("FAQ OP-17 Rocks.D.Xebec and Loki", () => {
   });
 
   it("OP17-119#1: Loki can K.O. a Character whose cost was reduced to 0", () => {
-    // OP17-097 gives every opposing Character −1 cost for the turn first.
     const game = table("faq-op17-119-1")
       .withHand("p1", [
         instance("rage", "OP17-097"),
         instance("loki", "OP17-119"),
       ])
       .withBoard("p2", [
-        character("zero", "OP17-010"), // cost 1, 0 after the Event
-        character("costly", "OP17-042"), // cost 4, 3 after the Event
+        character("zero", "OP17-010"),
+        character("costly", "OP17-042"),
       ])
       .build();
     game.play({ type: "activate-main", sourceCardNumber: "OP17-097" });
@@ -1275,7 +1183,6 @@ describe("FAQ OP-17 Rocks.D.Xebec and Loki", () => {
     game.play({ type: "play-card", cardNumber: "OP17-119" });
     expect(offers(game)).toEqual(expect.arrayContaining(["zero", "costly"]));
     game.play({ type: "resolve-effect", optionId: "zero" });
-    // 0 of the 4 is spent, so the 3-cost Character still fits.
     expect(offers(game)).toContain("costly");
     game.play({ type: "resolve-effect", optionId: "costly" });
     settle(game);
@@ -1283,13 +1190,12 @@ describe("FAQ OP-17 Rocks.D.Xebec and Loki", () => {
   });
 
   it("OP17-119#2: Loki can K.O. 2 or more Characters within the total of 4", () => {
-    // test/op17.test.ts "OP17-119 Loki On Play" pins the budget in detail.
     const game = table("faq-op17-119-2")
       .withHand("p1", [instance("loki", "OP17-119")])
       .withBoard("p2", [
-        character("a", "OP17-010"), // 1
-        character("b", "OP17-010"), // 1
-        character("c", "OP17-045"), // 2
+        character("a", "OP17-010"),
+        character("b", "OP17-010"),
+        character("c", "OP17-045"),
       ])
       .build();
     game.play({ type: "play-card", cardNumber: "OP17-119" });
@@ -1303,7 +1209,6 @@ describe("FAQ OP-17 Rocks.D.Xebec and Loki", () => {
 
 describe("FAQ OP-17 rulings on OP-16 cards", () => {
   it("OP16-040#3: Gum-Gum Hammer Rifle's name check is met by a Leader with every name", () => {
-    // Also pinned by test/op17-qa-names-and-taunt.test.ts.
     const game = table("faq-op16-040-3")
       .withLeader("p1", ALL_NAMES_LEADER)
       .withHand("p1", [instance("rifle", "OP16-040")])
@@ -1319,7 +1224,6 @@ describe("FAQ OP-17 rulings on OP-16 cards", () => {
   });
 
   it("OP16-048#3: Buggy can give [Blocker] to a Leader with every name", () => {
-    // Also pinned by test/op16-buggy-leader-blocker.test.ts.
     const game = table("faq-op16-048-3", "p2")
       .withLeader("p1", ALL_NAMES_LEADER)
       .withBoard("p1", [

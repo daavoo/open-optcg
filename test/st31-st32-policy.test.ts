@@ -86,11 +86,6 @@ function matchupState(activePlayer: "p1" | "p2"): GameState {
   return state;
 }
 
-// Neither deck has a matchup module for the other any more -- both measured as
-// washes and were removed. These cases stay because the behaviour they pin is
-// still required; they now exercise the ST31 and ST32 *deck* policies in the
-// matchup that used to be intercepted, which is exactly the containment check
-// `.claude/skills/audit-deck-policy/SKILL.md` section 8 asks for.
 describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
   it("attacks with a powered active Zoro before playing Kin'emon", async () => {
     const state = matchupState("p2");
@@ -287,9 +282,6 @@ describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
       type: "play-card",
       cardInstanceId: "nami",
     });
-    // The reservation now comes from the format-wide `don-reservation` rule
-    // rather than this matchup's own branch, so the explanation names the
-    // fundamental instead of the matchup.
     expect(agent.lastDecision?.reasons.join(" ")).toContain(
       "Develop before powering up",
     );
@@ -329,8 +321,6 @@ describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
       type: "activate-main",
       optionId: "mechanic-main:p1-leader",
     });
-    // Which Character the gift lands on is the decision the activation opens,
-    // so Rush is what the *next* decision is about.
     const activated = applyAction(state, {
       ...action,
       revision: state.revision,

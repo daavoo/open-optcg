@@ -12,7 +12,6 @@ import { resolveDeck } from "@one-piece-sim/decks";
 
 import { covers, Game, scenario } from "./support/index.js";
 
-/** OP04-016 Bad Manners Kick Course: a Life card with a [Trigger]. */
 const TRIGGER = "OP04-016";
 
 function newGame(): GameState {
@@ -36,7 +35,6 @@ describe("private deck-top knowledge", () => {
     expect(looker.self.knowledge.opponentDeckTop?.cardNumber).toBe(
       top.cardNumber,
     );
-    // p2 must not learn their own next draw just because p1 looked at it.
     expect(target.self.knowledge.ownDeckTop).toBeNull();
     expect(target.self.knowledge.opponentDeckTop).toBeNull();
   });
@@ -93,26 +91,19 @@ describe("private deck-top knowledge", () => {
 
 describe("search publicity follows the printed text", () => {
   it('reads "reveal" off the card text', () => {
-    // "reveal up to 1 X and add it to your hand" is public knowledge.
-    expect(searchRevealIsPublic("OP01-016")).toBe(true); // Nami
-    expect(searchRevealIsPublic("ST31-005")).toBe(true); // Thousand Sunny
-    expect(searchRevealIsPublic("ST34-003")).toBe(true); // Charlotte Brulee
-    expect(searchRevealIsPublic("OP10-111")).toBe(true); // Supernova Luffy
-    expect(searchRevealIsPublic("OP12-047")).toBe(true); // Sengoku (navy-search)
-    expect(searchRevealIsPublic("OP12-108")).toBe(true); // Rosinante (DSL)
-    expect(searchRevealIsPublic("OP10-065")).toBe(true); // Sugar (DSL)
-    // "Look at N ... and add up to 1 card to your hand" with no reveal is a
-    // private look.
-    expect(searchRevealIsPublic("OP15-118")).toBe(false); // Enel
-    expect(searchRevealIsPublic("OP16-119")).toBe(false); // Teach (to Life)
+    expect(searchRevealIsPublic("OP01-016")).toBe(true);
+    expect(searchRevealIsPublic("ST31-005")).toBe(true);
+    expect(searchRevealIsPublic("ST34-003")).toBe(true);
+    expect(searchRevealIsPublic("OP10-111")).toBe(true);
+    expect(searchRevealIsPublic("OP12-047")).toBe(true);
+    expect(searchRevealIsPublic("OP12-108")).toBe(true);
+    expect(searchRevealIsPublic("OP10-065")).toBe(true);
+    expect(searchRevealIsPublic("OP15-118")).toBe(false);
+    expect(searchRevealIsPublic("OP16-119")).toBe(false);
   });
 });
 
 describe("a Trigger offer is the damaged player's secret", () => {
-  /**
-   * p1's Leader hits p2 for a point of damage, with a [Trigger] card
-   * (OP04-016 Bad Manners Kick Course) on top of p2's Life.
-   */
   function damaged(): Game {
     const game = scenario()
       .decks(
@@ -149,11 +140,9 @@ describe("a Trigger offer is the damaged player's secret", () => {
 
     expect(game.state.pendingTrigger?.card.cardNumber).toBe(TRIGGER);
     expect(revealed(game.state, "p2")).toContain(TRIGGER);
-    // The whole point: p1 sees the damage land, not what it landed on.
     expect(revealed(game.state, "p1")).not.toContain(TRIGGER);
     expect(observe(game.state, "p1").pendingTriggerCardNumber).toBeNull();
     expect(observe(game.state, "p2").pendingTriggerCardNumber).toBe(TRIGGER);
-    // Its printed text is an identity too -- a `cardFacts` entry would name it.
     expect(observe(game.state, "p1").cardFacts[TRIGGER]).toBeUndefined();
     expect(observe(game.state, "p2").cardFacts[TRIGGER]).toBeDefined();
   });
@@ -166,7 +155,6 @@ describe("a Trigger offer is the damaged player's secret", () => {
       game.state.players.p2.hand.some((card) => card.cardNumber === TRIGGER),
     ).toBe(true);
     expect(revealed(game.state, "p1")).not.toContain(TRIGGER);
-    // The step still shows in p1's log -- a card left Life -- with no name.
     const moved = observe(game.state, "p1").publicEvents.filter(
       (event) => event.type === "card-moved" && event.from === "life",
     );
@@ -190,13 +178,9 @@ describe("a Trigger offer is the damaged player's secret", () => {
 describe("a face-down pick from the opponent's hand", () => {
   covers("OP17-075", "[On Play]");
 
-  /** p2's hand: three cards nothing else on the table names. */
   const HELD = ["OP04-016", "OP01-016", "ST34-003"] as const;
 
-  /**
-   * p1 plays OP17-075 X.Drake and pays its `DON!! −2`, at the pick from p2's
-   * hand that Bandai's OP-17 Q&A gives to the activating player.
-   */
+  // Bandai OP-17 Q&A gives the OP17-075 face-down hand pick to the activating player.
   function drakePick(seed: string, held: readonly string[] = HELD): Game {
     const game = scenario()
       .seed(seed)
@@ -213,7 +197,6 @@ describe("a face-down pick from the opponent's hand", () => {
       .build();
     game.play({ type: "play-card", cardNumber: "OP17-075" });
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // Which pool each returned DON!! came out of is bookkeeping, not the pick.
     while (
       game
         .legalActions()
@@ -259,9 +242,6 @@ describe("a face-down pick from the opponent's hand", () => {
   });
 
   it("maps positions through a drawn order, not the hand's own", () => {
-    // A hand grows in the order cards reach it, so a raw index would let a
-    // player who saw a card join it name that card again. Across seeds, the
-    // first position lands on more than one card.
     const first = new Set(
       Array.from({ length: 8 }, (_, index) => {
         const game = drakePick(`drake-order-${index}`);

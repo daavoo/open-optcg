@@ -9,18 +9,8 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP18's Yellow CP cards and the OP18-079 Spandam Leader, one `describe` per
- * card. Printed text: `pnpm card:text <card>`.
- *
- * Built on the ST31/ST32 decks on a bare table, with the Spandam Leader swapped
- * in wherever a clause reads a CP Leader; ST31's Luffy is the Leader without
- * the type.
- */
 const SPANDAM = "OP18-079";
-/** A vanilla 8000-power Character for p2 to attack with. */
 const ATTACKER = "OP06-005";
-/** A vanilla card with no type including "CP". */
 const FILLER = "OP08-099";
 
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
@@ -49,10 +39,6 @@ const declineDefence = (game: Game) => {
   }
 };
 
-/**
- * p2's `attacker` hits p1's Leader with `life` as p1's Life (top first) and
- * the defence declined, leaving the Trigger window open.
- */
 function hitLeader(
   seed: string,
   life: string[],
@@ -91,7 +77,6 @@ function hitLeader(
   return game;
 }
 
-/** p2's `attacker` battles p1's rested `target` and the defence is declined. */
 function attackCharacter(game: Game, target: string): void {
   game.play({
     type: "attack",
@@ -128,7 +113,6 @@ describe("OP18-079 Spandam (Leader)", () => {
     expect(ids(p1.trash)).toEqual(["hand-0"]);
     expect(ids(p1.hand)).toEqual(["hand-1"]);
     expect(ids(p1.life)).toEqual(["top", "life-0"]);
-    // The Leader is rested now, so the cost cannot be paid a second time.
     expect(
       game
         .legalActions()
@@ -166,7 +150,6 @@ describe("OP18-079 Spandam (Leader)", () => {
   });
 });
 
-/** The face-up Life placement OP18-099, OP18-100 and OP18-101 share. */
 describe("OP18-099 Kaku", () => {
   covers("OP18-099", "[On Play]", "[Trigger]");
 
@@ -287,7 +270,6 @@ describe("OP18-100 Kalifa", () => {
     });
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
     expect(ids(game.state.players.p1.hand)).toContain("drawn");
-    // The attacker is already rested from swinging, so the Leader is the target.
     game.play({ type: "resolve-effect", optionId: "p2-leader" });
 
     expect(game.state.players.p2.leaderRested).toBe(true);
@@ -444,7 +426,6 @@ describe("OP18-105 Spandam", () => {
       p2Board: [character("target", "OP18-102")],
     });
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
-    // Only the CP card with a [Trigger] is offered; the vanilla filler is not.
     expect(effectOptions(game)).not.toContain("hand-1");
     game.play({ type: "resolve-effect", optionId: "hand-0" });
     expect(
@@ -453,12 +434,10 @@ describe("OP18-105 Spandam", () => {
           event.type === "card-revealed" && event.cardNumber === "OP18-099",
       ),
     ).toBe(true);
-    // Kaku's own Trigger: a draw, then the bottom-of-deck removal.
     expect(ids(game.state.players.p1.hand)).toContain("drawn");
     game.play({ type: "resolve-effect", optionId: "target" });
 
     expect(game.state.players.p2.deck.at(-1)?.instanceId).toBe("target");
-    // Revealed, not spent: Kaku stays in hand, Spandam goes to the trash.
     expect(ids(game.state.players.p1.hand)).toContain("hand-0");
     expect(ids(game.state.players.p1.trash)).toContain("life-0");
   });
@@ -468,8 +447,6 @@ describe("OP18-105 Spandam", () => {
       leader: SPANDAM,
       hand: ["OP18-105", FILLER],
     });
-    // With nothing to reveal, the Trigger would do nothing, so it is not
-    // offered as an activation.
     expect(game.summaries()).not.toContain("Activate Trigger");
   });
 

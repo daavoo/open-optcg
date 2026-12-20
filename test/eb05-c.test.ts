@@ -15,34 +15,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * EXTRA BOOSTER -ONE PIECE Heroines Edition vol.2- [EB-05], Black and Yellow:
- * EB05-041 to EB05-060.
- *
- * `packages/cards/src/eb05.ts` explains where the records come from; this file
- * holds the behaviour of the twenty cards in the two colours. EB05-041 Koala
- * and EB05-058 Bell-mère print no text and have nothing to test.
- *
- * ## The rule the group added
- *
- * EB05-052 Gloriosa's "if you would take damage, you may trash this Character
- * instead" is the first replacement in the pool on a *player's* damage rather
- * than on a Character's removal. It lives in `damage-replacement.ts` and is
- * asked at both places damage is dealt -- `resolveBattle` and the DSL's
- * `deal-damage` node -- so both are driven from the card here.
- *
- * Every position seats two starter decks on a bare table and puts the cards
- * under test in a zone with a `with*` setter, since no shipped list plays them.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase on a bare table, ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" }).bareTable();
 
-/** p2 acting, so p1 is the one defending. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
@@ -52,7 +30,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first. */
 function settle(game: Game, ...preferred: string[]) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -67,7 +44,6 @@ function settle(game: Game, ...preferred: string[]) {
   }
 }
 
-/** Take the apply branch of an `optional` prompt, if one is open. */
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
@@ -90,7 +66,6 @@ const attack = (game: Game, attacker: string, target: string) =>
     targetInstanceId: target,
   });
 
-/** Declines the Block and Counter steps until the battle resolves. */
 function declineDefence(game: Game) {
   let guard = 0;
   while (
@@ -102,7 +77,6 @@ function declineDefence(game: Game) {
   }
 }
 
-/** Attack p2's Leader with p1's `attacker` and activate the flipped Trigger. */
 const flipLifeTrigger = (game: Game) => {
   attack(game, "attacker", "p2-leader");
   declineDefence(game);
@@ -112,7 +86,6 @@ const flipLifeTrigger = (game: Game) => {
 const playEvent = (game: Game, cardNumber: string) =>
   game.play({ type: "activate-main", summary: `[${cardNumber}]` });
 
-/** p1 defending with an attack on its Leader open at the Counter step. */
 const counterStep = (seed: string, target = "p1-leader") =>
   defending(seed)
     .withBoard("p2", [character("attacker", "ST31-002")])
@@ -133,8 +106,6 @@ const counterOffered = (game: Game) =>
     (action) => action.type === "activate-counter-event",
   );
 
-// --- Black: EB05-042 to EB05-049 --------------------------------------------
-
 describe("EB05-042 Shinobu", () => {
   covers("EB05-042", "[On Play]");
 
@@ -152,7 +123,6 @@ describe("EB05-042 Shinobu", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "EB05-042" });
-    // Mandatory: stopping after one is never offered.
     expect(effectOptions(game.state)).not.toContain("done");
     expect(effectOptions(game.state)).toContain("drawn-1");
     pick(game, "spent");
@@ -172,7 +142,6 @@ describe("EB05-042 Shinobu", () => {
 describe("EB05-043 Perona", () => {
   covers("EB05-043", "[On K.O.]");
 
-  /** p2 swings `attacker` into a rested Perona, which loses the fight. */
   const koPerona = (
     seed: string,
     attacker: string,
@@ -183,9 +152,7 @@ describe("EB05-043 Perona", () => {
       .withBoard("p2", [character("attacker", attacker), ...bystanders]);
 
   it("K.O.s a cost-6 Character when the K.O. branch is chosen", () => {
-    // OP12-045 Jango is a printed 6-drop: the ceiling itself.
     const game = koPerona("eb05-043-ko", "OP12-045", [
-      // OP08-065 Charlotte Smoothie is a printed 7-drop.
       character("smoothie", "OP08-065"),
     ]).build();
 
@@ -210,8 +177,6 @@ describe("EB05-043 Perona", () => {
     attack(game, "attacker", "perona");
     declineDefence(game);
     pick(game, "rest");
-    // The attacker is already rested from its swing, so only the active body
-    // is a target the rest can reach.
     expect(effectOptions(game.state)).toContain("small");
     expect(effectOptions(game.state)).not.toContain("attacker");
     pick(game, "small");
@@ -233,10 +198,6 @@ describe("EB05-043 Perona", () => {
   });
 });
 
-/**
- * Brings `targetId` on p2's board to cost 0 with EB05-049 Special Hollow's
- * `[Main]`, paid by p1's `lola` (OP06-094, a vanilla {Thriller Bark Pirates}).
- */
 const zeroCost = (game: Game, targetId: string) => {
   playEvent(game, "EB05-049");
   applyOptional(game);
@@ -248,7 +209,6 @@ const zeroCost = (game: Game, targetId: string) => {
 describe("EB05-044 Ms. Father's Day", () => {
   covers("EB05-044", "[On Play]");
 
-  /** A Baroque Works Leader, a Thriller Bark body to pay Special Hollow with. */
   const crocodile = (seed: string) =>
     table(seed)
       .withLeader("p1", "OP14-079")
@@ -306,7 +266,6 @@ describe("EB05-045 Ms. Monday", () => {
     const game = table("eb05-045-on-play")
       .withHand("p1", [instance("monday", "EB05-045")])
       .withBoard("p1", [
-        // OP14-095 Mr.9 is {Baroque Works}; FIX-001 is not.
         character("mr9", "OP14-095"),
         character("deckhand", "FIX-001"),
       ])
@@ -331,7 +290,6 @@ describe("EB05-045 Ms. Monday", () => {
       .withHand("p1", [instance("monday", "EB05-045")])
       .withDeckTop("p1", [
         instance("filler-1", "FIX-001"),
-        // OP09-055 Mr.1 is {Former Baroque Works}: the substring reaches it.
         instance("mr1", "OP09-055"),
         instance("filler-2", "FIX-002"),
         instance("fourth", "OP14-095"),
@@ -375,7 +333,6 @@ describe("EB05-046 Yamato", () => {
   it("gains [Blocker] and +3000 while the opponent has an 8000-base Character", () => {
     const game = table("eb05-046-static")
       .withBoard("p1", [character("yamato", "EB05-046")])
-      // OP05-065 San-Gorou is a vanilla 8000.
       .withBoard("p2", [character("big", "OP05-065")])
       .build();
 
@@ -386,7 +343,6 @@ describe("EB05-046 Yamato", () => {
   it("reads base power: a 7000 carrying DON!! does not switch it on", () => {
     const game = table("eb05-046-static-base")
       .withBoard("p1", [character("yamato", "EB05-046")])
-      // ST14-010 Brook is a vanilla 7000; one DON!! makes it an 8000 now.
       .withBoard("p2", [character("brook", "ST14-010")])
       .withGivenDon("p2", "brook", 1)
       .build();
@@ -395,7 +351,6 @@ describe("EB05-046 Yamato", () => {
     expect(currentPower(game.state, "p1", "yamato")).toBe(5000);
   });
 
-  /** p2 attacks p1's Leader with Yamato on p1's board. */
   const yamatoDefends = (seed: string, trash: number) =>
     defending(seed)
       .withBoard("p1", [character("yamato", "EB05-046")])
@@ -466,7 +421,6 @@ describe("EB05-047 Ripley", () => {
       ])
       .withTrash("p1", [
         instance("two", "FIX-002"),
-        // ST31-002 Jinbe is a printed 5-drop.
         instance("jinbe", "ST31-002"),
       ])
       .build();
@@ -505,10 +459,6 @@ describe("EB05-047 Ripley", () => {
 describe("EB05-048 Hedgehog Stinger", () => {
   covers("EB05-048", "[Main]");
 
-  /**
-   * p1 with a Baroque Works body to K.O. and a Thriller Bark body to pay
-   * Special Hollow with; p2 with two 2-cost [Blocker]s (OP04-077 Ideo).
-   */
   const stinger = (seed: string) =>
     table(seed)
       .withBoard("p1", [
@@ -542,7 +492,6 @@ describe("EB05-048 Hedgehog Stinger", () => {
     pick(game, "mr9");
     settle(game);
 
-    // One DON!! for the Event and one rested as its printed cost.
     expect(game.state.players.p1.activeDon.length).toBe(activeBefore - 2);
     expect(ids(game.state.players.p1.trash)).toContain("mr9");
 
@@ -648,8 +597,6 @@ describe("EB05-049 Special Hollow", () => {
   });
 
   it("a paid K.O. fires the paid Character's own [On K.O.]", () => {
-    // EB05-043 Perona is {Thriller Bark Pirates}: paying with her is the deck's
-    // way of buying two effects with one card.
     const game = hollow("eb05-049-perona")
       .withBoard("p1", [character("perona", "EB05-043")])
       .build();
@@ -658,7 +605,6 @@ describe("EB05-049 Special Hollow", () => {
     applyOptional(game);
     pick(game, "perona");
     pick(game, "jinbe");
-    // Perona's [On K.O.] resolves before the payoff continues.
     settle(game, "rest", "jinbe");
 
     expect(boardCard(game, "p2", "jinbe")?.rested).toBe(true);
@@ -697,9 +643,6 @@ describe("EB05-049 Special Hollow's Counter", () => {
   });
 });
 
-// --- Yellow: EB05-050 to EB05-060 -------------------------------------------
-
-/** p2 holds the card under test as a Life card; p1 attacks into it. */
 const triggering = (seed: string) =>
   table(seed).withBoard("p1", [character("attacker", "ST31-002")]);
 
@@ -712,7 +655,6 @@ describe("EB05-050 Atlas", () => {
       .withDeckTop("p1", [
         instance("filler-1", "FIX-001"),
         instance("filler-2", "FIX-002"),
-        // OP05-083 Sterry is a vanilla <Wisdom>.
         instance("sterry", "OP05-083"),
         instance("filler-3", "FIX-001"),
         instance("fifth", "OP05-083"),
@@ -745,7 +687,6 @@ describe("EB05-050 Atlas", () => {
     settle(game);
 
     expect(ids(game.state.players.p2.hand)).toContain("sterry");
-    // The Trigger activates the [On Play] effect; it does not play the card.
     expect(ids(game.state.players.p2.board)).toEqual([]);
   });
 });
@@ -759,7 +700,6 @@ describe("EB05-051 Ahiru", () => {
       .withLife("p1", copies(2, "FIX-001", "p1-life"))
       .withLife("p2", copies(2, "FIX-001", "p2-life"))
       .withBoard("p2", [
-        // OP06-094 Lola is a printed 4-drop, OP14-095 Mr.9 a 5-drop.
         character("four", "OP06-094"),
         character("five", "OP14-095"),
       ])
@@ -789,7 +729,6 @@ describe("EB05-051 Ahiru", () => {
       .build();
 
     flipLifeTrigger(game);
-    // Three Life left for p2 and two for p1: a cost-4 body is in range.
     pick(game, "four");
     settle(game);
 
@@ -863,7 +802,7 @@ describe("EB05-052 Gloriosa", () => {
       .build();
 
     attack(game, "attacker", "p1-leader");
-    game.pass(); // no block
+    game.pass();
     game.play({ type: "activate-counter-event", eventInstanceId: "stinger" });
     settle(game);
     declineDefence(game);
@@ -973,10 +912,8 @@ describe("EB05-054 Charlotte Brulee", () => {
     const game = triggering("eb05-054-trigger")
       .withLife("p2", [instance("life-brulee", "EB05-054")])
       .withHand("p2", [
-        // OP17-104 Cracker and OP11-069 Brulee are {Big Mom Pirates} 4000s.
         instance("cracker", "OP17-104"),
         instance("brulee", "OP11-069"),
-        // OP08-065 Smoothie is a 9000; FIX-002 is a 4000 of no such type.
         instance("smoothie", "OP08-065"),
         instance("stranger", "FIX-002"),
       ])
@@ -1054,7 +991,6 @@ describe("EB05-056 Nico Olvia", () => {
       .withLeader("p1", leader)
       .withHand("p1", [
         instance("olvia", "EB05-056"),
-        // OP07-107 Franky prints a [Trigger]; FIX-001 does not.
         instance("franky", "OP07-107"),
         instance("blank", "FIX-001"),
       ])
@@ -1106,7 +1042,6 @@ describe("EB05-057 Nojiko", () => {
       .withLeader("p1", "FIX-LEADER-ODEN")
       .withBoard("p1", [
         character("nojiko", "EB05-057"),
-        // OP05-083 Sterry is <Wisdom>, FIX-001 <Strike>.
         character("sterry", "OP05-083"),
         character("deckhand", "FIX-001"),
       ])
@@ -1130,7 +1065,6 @@ describe("EB05-057 Nojiko", () => {
       expect.arrayContaining(["nojiko", "sterry"]),
     );
     expect(effectOptions(game.state)).not.toContain("deckhand");
-    // The Leader is <Slash>.
     expect(effectOptions(game.state)).not.toContain("p1-leader");
     pick(game, "sterry");
     settle(game);
@@ -1158,7 +1092,6 @@ describe("EB05-057 Nojiko's Trigger", () => {
         instance("p2-life", "FIX-001"),
       ])
       .withHand("p2", [
-        // OP07-107 Franky is a 5000 with a [Trigger]; FIX-002 has none.
         instance("franky", "OP07-107"),
         instance("blank", "FIX-002"),
       ])
@@ -1183,7 +1116,6 @@ describe("EB05-057 Nojiko's Trigger", () => {
 
     attack(game, "attacker", "p2-leader");
     declineDefence(game);
-    // The Trigger would do nothing, so it is withheld rather than offered.
     expect(
       game.legalActions("p2").map((action) => action.summary),
     ).not.toContain("Activate Trigger");
@@ -1199,7 +1131,6 @@ describe("EB05-059 Charlotte Pudding!!", () => {
       .withDeckTop("p1", [instance("drawn", "FIX-001")])
       .withBoard("p1", [
         character("cracker", "OP17-104", { rested: true }),
-        // FIX-002 is a 4000 of no type, so it is not protected.
         character("stranger", "FIX-002", { rested: true }),
       ])
       .withBoard("p2", [
@@ -1230,8 +1161,6 @@ describe("EB05-059 Charlotte Pudding!!", () => {
       .build();
 
     flipLifeTrigger(game);
-    // The drawn OP17-107 Charlotte Daifuku is a 4000 with a [Trigger];
-    // FIX-002 is a 4000 without one.
     expect(effectOptions(game.state)).not.toContain("blank");
     pick(game, "daifuku");
     settle(game);
@@ -1247,8 +1176,6 @@ describe("EB05-060 Take Care of Lilith!!!", () => {
     table(seed)
       .withHand("p1", [instance("lilith", "EB05-060")])
       .withBoard("p1", [
-        // ST29-010 Franky is a vanilla 5-cost {Egghead}; OP07-108 Vega Force
-        // 01 a vanilla 4-cost one.
         character("franky", "ST29-010"),
         character("vega", "OP07-108"),
       ])

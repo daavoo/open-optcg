@@ -4,15 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * (Purple) Donquixote Doflamingo's redirect: whether the Leader pays its
- * DON!! -1, and which body the attack is moved onto.
- *
- * Each case is pinned against the module disabled as well, so the test says
- * what the generic ladder would have done -- pay on every attack -- beside
- * what the rule does.
- */
-
 const DOFLAMINGO = "(Purple) Donquixote Doflamingo - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 const LEADER = "OP14-060";
@@ -31,7 +22,6 @@ async function chosen(
 const optionOf = (action: LegalAction): string | undefined =>
   action.type === "resolve-effect" ? action.optionId : undefined;
 
-/** p2's 6000 Kouzuki Oden swings at p1's Leader. */
 const attacked = (seed: string, board: ReturnType<typeof character>[]) => {
   const game = scenario()
     .decks(DOFLAMINGO, OPPONENT)
@@ -76,8 +66,6 @@ describe("OP14-060's redirect", () => {
   });
 
   it("keeps its DON!! when the only landing is a body that dies for nothing", async () => {
-    // Pica is a 6000 with no [On K.O.]: the attacker wins the tie, so moving
-    // the attack trades a DON!! and a body for one Life card.
     const game = attacked("doflamingo-redirect-hold", [
       character("pica", "OP14-071"),
     ]);
@@ -87,7 +75,6 @@ describe("OP14-060's redirect", () => {
   });
 });
 
-/** p1 at turn 11 with every DON!! active and an empty table. */
 const main = (seed: string) =>
   scenario()
     .decks(DOFLAMINGO, OPPONENT)
@@ -142,7 +129,6 @@ describe("Monet's [On K.O.] trash", () => {
       attackerInstanceId: "attacker",
       targetInstanceId: "monet",
     });
-    // Decline every defence until Monet's trash is the decision on the table.
     while (
       !game
         .legalActions()

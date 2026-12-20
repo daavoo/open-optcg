@@ -16,14 +16,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The (Black) Imu feature deck: the clauses its fifty brings into the coverage
- * gate, and the two Leader rules that are not activations -- the Stage it
- * starts the game with and the Event cost it bars from the deck.
- *
- * Built on the Imu deck against the Rebecca deck, with `bareTable()` emptying
- * both, so each position holds only the cards its clause needs.
- */
 const IMU = "(Black) Imu - Official Feature Deck";
 const REBECCA = "(Blue) Rebecca - Official Feature Deck";
 
@@ -32,7 +24,6 @@ const table = (seed: string) =>
 
 const bare = (seed: string) => table(seed).bareTable();
 
-/** The opponent's turn, for the [Counter] and [Blocker] windows. */
 const defending = (seed: string) =>
   scenario()
     .decks(IMU, REBECCA)
@@ -40,7 +31,6 @@ const defending = (seed: string) =>
     .atTurn(12, { active: "p2" })
     .bareTable();
 
-/** Filler for the trash thresholds: vanilla bodies, so nothing else reads them. */
 const mill = (count: number) => copies(count, "OP10-054", "mill");
 
 const ids = (cards: readonly { instanceId: string }[]) =>
@@ -95,8 +85,6 @@ describe("OP13-079 Imu's setup rules", () => {
     const imu = state.players.p1;
 
     expect(imu.stage).toMatchObject({ cardNumber: "OP13-099", rested: false });
-    // The fifty's one Stage went to the field before the hand was drawn, so the
-    // hand is still five and the deck holds the other forty-four.
     expect(imu.hand).toHaveLength(5);
     expect(imu.deck).toHaveLength(44);
     const everywhere = [...imu.hand, ...imu.deck].map(
@@ -109,7 +97,6 @@ describe("OP13-079 Imu's setup rules", () => {
       cardInstanceId: imu.stage!.instanceId,
       cardNumber: "OP13-099",
     });
-    // A Leader without the clause starts with no Stage.
     expect(state.players.p2.stage).toBeNull();
   });
 
@@ -129,8 +116,6 @@ describe("OP13-079 Imu's setup rules", () => {
     const manifest = deckManifests[IMU]!;
     expect(validateDeck(manifest).errors).toEqual([]);
 
-    // OP13-097 costs 1 and is in the fifty; OP16-101 Mahoroba is a Black
-    // Event costing exactly 2, so swapping one copy for it is the one error.
     const barred = {
       ...manifest,
       cards: { ...manifest.cards, "OP13-097": 3, "OP16-101": 1 },
@@ -156,8 +141,6 @@ describe("OP13-079 Imu's [Activate: Main]", () => {
       .build();
 
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
-    // Either payment is offered -- the {Celestial Dragons} body or any card in
-    // hand -- but never a Character of another type.
     const options = effectOptions(game.state);
     expect(options).toEqual(expect.arrayContaining(["shalria", "kept"]));
     expect(options).not.toContain("outsider");
@@ -232,10 +215,6 @@ describe("The Five Elders' trash-count statics", () => {
   ])(
     "%s cannot be K.O.'d by an opponent's effect at seven cards, and can at six",
     (cardNumber, id) => {
-      // OP10-079 God Thread K.O.s a Character costing 5 or less -- Saturn at 4
-      // is in range as printed, and the two 6-costs are brought into range by
-      // nothing, so they are probed against OP13-097's own base-cost-6 K.O.
-      // from the other seat instead.
       const removal = cardNumber === "OP13-083" ? "OP10-079" : "OP13-097";
       const probe = (trash: number) => {
         const game = scenario()
@@ -313,8 +292,6 @@ describe("OP13-083 St. Jaygarcia Saturn [On Play]", () => {
       .build();
 
     game.play({ type: "play-card", cardInstanceId: "saturn" });
-    // Shalria is {Celestial Dragons} but not {Five Elders}, so it is not
-    // offered; the sixth card is outside the look.
     const options = effectOptions(game.state);
     expect(options).toContain("elders");
     expect(options).not.toContain("shalria");
@@ -349,7 +326,6 @@ describe("OP13-086 Saint Shalria [On Play]", () => {
       .build();
 
     game.play({ type: "play-card", cardInstanceId: "shalria" });
-    // "Other than [Saint Shalria]": the second copy is not offered.
     const options = effectOptions(game.state);
     expect(options).toContain("warcury");
     expect(options).not.toContain("other-shalria");
@@ -416,7 +392,6 @@ describe("OP13-091 St. Marcus Mars [On Play]", () => {
     game.play({ type: "play-card", cardInstanceId: "mars" });
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "discard" });
-    // OP15-046 Sabo costs 7: out of range.
     const options = effectOptions(game.state);
     expect(options).toContain("three");
     expect(options).not.toContain("five");
@@ -477,10 +452,6 @@ describe("OP13-095 Saint Rosward [On Play]", () => {
   });
 
   it("skips a second target that a replacement for the first moved off the field", () => {
-    // OP15-052 Leo answers the K.O. of Blue Gilly by placing a Character at
-    // the bottom of the deck instead, and Sanji -- Rosward's second target --
-    // is the one placed. The K.O. still queued for Sanji then finds it in the
-    // deck, which used to throw mid-resolution.
     const game = bare("rosward-leo")
       .withHand("p1", [
         instance("rosward", "OP13-095"),
@@ -500,7 +471,6 @@ describe("OP13-095 Saint Rosward [On Play]", () => {
     game.play({ type: "resolve-effect", optionId: "sanji" });
     game.play({ type: "resolve-effect", optionId: "replace:leo" });
     game.play({ type: "resolve-effect", optionId: "sanji" });
-    // Moving Sanji is itself a removal Leo could answer; let it go.
     if (effectOptions(game.state).includes("remove:sanji")) {
       game.play({ type: "resolve-effect", optionId: "remove:sanji" });
     }
@@ -616,13 +586,10 @@ describe("OP13-097 The World's Equilibrium Cannot Be Maintained Forever", () => 
     settle(game);
 
     expect(ids(game.state.players.p2.board)).toEqual(["seven"]);
-    // Ten DON!! on the field: one pays the Event, five are rested by it.
     expect(game.state.players.p1.restedDon).toHaveLength(6);
   });
 
   it("[Main] is not offered beside a Character of another type", () => {
-    // The condition cannot hold, so the Event would rest five DON!! for
-    // nothing; the engine does not offer an activation that does nothing.
     const game = equilibrium("equilibrium-mixed", [
       character("outsider", "OP10-054"),
     ]);
@@ -709,8 +676,6 @@ describe("OP13-099 The Empty Throne", () => {
       ])
       .withDonDeck("p1", 3)
       .build();
-    // Seven DON!! on the field: the 10-cost Five Elders is over the ceiling,
-    // and Shalria is {Celestial Dragons} but not {Five Elders}.
     game.play({ type: "activate-main", sourceInstanceId: "throne" });
     if (effectOptions(game.state).includes("apply")) {
       game.play({ type: "resolve-effect", optionId: "apply" });
@@ -724,7 +689,6 @@ describe("OP13-099 The Empty Throne", () => {
 
     expect(ids(game.state.players.p1.board)).toContain("mars");
     expect(game.state.players.p1.stage?.rested).toBe(true);
-    // Three DON!! rested for the Stage, and the 6-cost played for nothing.
     expect(game.state.players.p1.restedDon).toHaveLength(3);
     expect(offersActivation(game.state, "throne")).toBe(false);
   });
@@ -758,7 +722,6 @@ describe("OP13-099 The Empty Throne", () => {
       .build();
     expect(currentPower(shallow.state, "p1", "p1-leader")).toBe(5_000);
 
-    // Only on its controller's turn.
     const theirs = defending("throne-aura-theirs")
       .withStage("p1", instance("throne", "OP13-099"))
       .withTrash("p1", mill(19))
@@ -768,13 +731,6 @@ describe("OP13-099 The Empty Throne", () => {
 });
 
 describe("A Trigger raised while another effect is still resolving", () => {
-  // OP13-082's reset plays Mars and Saturn together. Mars's [On Play] K.O.s
-  // OP14-115 Rindo, whose [On K.O.] banks the top of its controller's deck as
-  // Life and then damages that player -- OP14-113 comes off the Life with a
-  // [Trigger] while Saturn's search is still waiting on Imu. The window used
-  // to open at once: the Hancock seat answered Imu's search, and the phase the
-  // search had saved was restored over the Trigger, which was never offered
-  // and was later deleted by the next battle.
   covers("OP13-082", "[Activate: Main]");
 
   it("waits for the search, then offers the Trigger to its own player", () => {
@@ -804,7 +760,6 @@ describe("A Trigger raised while another effect is still resolving", () => {
     let guard = 0;
     while (game.state.pendingEffect) {
       if (guard++ > 40) throw new Error("pending effect never settled");
-      // Every effect choice goes to the player whose effect it is.
       expect(game.state.activePlayer).toBe(game.state.pendingEffect.playerId);
       const options = effectOptions(game.state);
       const pick = [
@@ -830,7 +785,6 @@ describe("A Trigger raised while another effect is still resolving", () => {
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
     settle(game);
     expect(ids(game.state.players.p2.board)).toContain("kuja");
-    // And the turn is Imu's again.
     expect(game.state.activePlayer).toBe("p1");
   });
 });

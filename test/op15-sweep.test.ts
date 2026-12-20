@@ -16,14 +16,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP15 cards that were registered but had no test claiming their printed
- * clauses, one `describe` per card.
- *
- * Built like `test/op15-clauses.test.ts`: the format's ST31/ST32 decks on a
- * bare table, with the OP15 card placed where the clause needs it. Printed text
- * for any card here is `pnpm card:text <card>`.
- */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(
@@ -53,14 +45,12 @@ const activations = (game: Game, instanceId: string) =>
         action.sourceInstanceId === instanceId,
     );
 
-/** Declines the Block and Counter steps so a declared battle resolves. */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
   }
 };
 
-/** Takes the first offer at each step of whatever effect is open. */
 function settle(game: Game): void {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
@@ -73,7 +63,6 @@ const canBlockWith = (game: Game, instanceId: string): boolean =>
         action.type === "block" && action.blockerInstanceId === instanceId,
     );
 
-/** `attacker` swings at `target`. */
 const attack = (game: Game, attacker: string, target: string) =>
   game.play({
     type: "attack",
@@ -81,16 +70,11 @@ const attack = (game: Game, attacker: string, target: string) =>
     targetInstanceId: target,
   });
 
-/**
- * A 5000-power p2 attacker K.O.s a rested p1 Character on p2's turn -- the
- * real battle every `[On K.O.]` here is reached through.
- */
 const koInBattle = (game: Game, victim: string) => {
   attack(game, "attacker", victim);
   declineDefence(game);
 };
 
-/** p2 casts OP09-058 (return a cost-6-or-less Character) at `target`. */
 const muggyBall = (game: Game, target: string) => {
   game.play({ type: "activate-main", sourceCardNumber: "OP09-058" });
   game.play({ type: "resolve-effect", optionId: target });
@@ -117,14 +101,12 @@ describe("OP15-002 Lucy", () => {
 
     attack(game, "attacker", "p1-leader");
     expect(game.player).toBe("p1");
-    // A Character is neither an Event nor a Stage.
     expect(effectOptions(game)).not.toContain("body");
     game.play({ type: "resolve-effect", optionId: "event" });
     game.play({ type: "resolve-effect", optionId: "stage" });
 
     expect(ids(game.state.players.p1.trash).sort()).toEqual(["event", "stage"]);
     expect(ids(game.state.players.p1.hand)).toEqual(["body"]);
-    // 5000 printed, +1000 per card: 7000 holds off a 5000 attacker.
     expect(game.state.activeAttack?.counterPower).toBe(2000);
     declineDefence(game);
     expect(game.state.players.p1.life).toHaveLength(0);
@@ -161,7 +143,6 @@ describe("OP15-002 Lucy", () => {
       .withDeckTop("p1", copies(3, "ST32-005", "drawn"))
       .build();
 
-    // OP15-097 is a 1-cost Event: activated, but under the floor.
     game.play({ type: "activate-main", cardNumber: "OP15-097" });
     settle(game);
     expect(ids(game.state.players.p1.trash)).toContain("cheap");
@@ -221,8 +202,6 @@ describe("OP15-013 Pincers", () => {
   covers("OP15-013", "static", "[Blocker]");
 
   it("costs 2 less in hand once its Leader is at 0 power or less", () => {
-    // OP07-006 Sterry's [On Play] gives its own active Leader −5000, which
-    // takes the 5000 ST31 Leader to 0.
     const game = table("op15-013-cheap")
       .withHand("p1", [
         instance("sterry", "OP07-006"),
@@ -300,8 +279,6 @@ describe("OP15-034 Yorki", () => {
   });
 
   it("[Your Turn] does nothing when it is played on the opponent's turn", () => {
-    // OP13-023 Uta's [On K.O.] plays a cost-5-or-less Character from hand,
-    // which K.O.'d in p2's battle puts Yorki on the field on p2's turn.
     const game = table("op15-034-their-turn", "p2")
       .withBoard("p1", [
         character("uta", "OP13-023", { rested: true }),
@@ -350,7 +327,6 @@ describe("OP15-044 Koala", () => {
     expect(game.player).toBe("p1");
     const offered = effectOptions(game);
     expect(offered).toContain("bulls");
-    // An Event of another type, and a {Dressrosa} Character, are not offered.
     expect(offered).not.toContain("not-dressrosa");
     expect(offered).not.toContain("dressrosa-body");
     game.play({ type: "resolve-effect", optionId: "bulls" });
@@ -381,7 +357,6 @@ describe("OP15-050 Bobby Funk", () => {
       ])
       .build();
     expect(currentPower(brothers.state, "p1", "bobby", false)).toBe(6000);
-    // The buff is Bobby's own; Kelly is untouched.
     expect(currentPower(brothers.state, "p1", "kelly", false)).toBe(3000);
   });
 });
@@ -433,10 +408,6 @@ describe("OP15-059 Amazon", () => {
   });
 });
 
-/**
- * The Skypiea priest trio: OP15-064 Kotori and OP15-072 Hotori each check for
- * the other two by name, OP15-066 Satori being the third.
- */
 describe("OP15-064 Kotori", () => {
   covers("OP15-064", "[Activate: Main]");
 
@@ -758,8 +729,6 @@ describe("OP15-097 I Find It Embarrassing as a Human Being", () => {
   covers("OP15-097", "[Main]", "[Trigger]");
 
   it("[Main] at 10 in the trash stops a base-cost-5 Character attacking through their next turn", () => {
-    // OP15-088 Pirates Docking Six is printed at cost 5 and gains +6 on the
-    // field: its *base* cost is what the clause reads.
     const game = table("op15-097-main")
       .withHand("p1", [instance("event", "OP15-097")])
       .withTrash("p1", copies(9, "ST32-005", "milled"))
@@ -771,7 +740,6 @@ describe("OP15-097 I Find It Embarrassing as a Human Being", () => {
       .build();
 
     game.play({ type: "activate-main", cardNumber: "OP15-097" });
-    // Gasparde's base cost is 6.
     expect(effectOptions(game)).not.toContain("gasparde");
     game.play({ type: "resolve-effect", optionId: "docking" });
     settle(game);
@@ -787,8 +755,7 @@ describe("OP15-097 I Find It Embarrassing as a Human Being", () => {
   });
 
   it("[Main] is not offered while the trash would stay under 10", () => {
-    // Eight, plus the Event itself once activated: Bandai's OP10-097 ruling
-    // counts the Event toward its own trash clause, and nine is still short.
+    // Bandai's OP10-097 ruling counts the Event itself toward its trash clause (8 + 1 = 9 < 10).
     const game = table("op15-097-short")
       .withHand("p1", [instance("event", "OP15-097")])
       .withTrash("p1", copies(8, "ST32-005", "milled"))
@@ -895,7 +862,6 @@ describe("OP15-106 Octoballoon", () => {
     expect(ids(game.state.players.p1.hand)).toContain("drawn");
     const offered = effectOptions(game);
     expect(offered).toContain("usopp");
-    // A yellow 3-cost, and a red 1-cost, are not offered.
     expect(offered).not.toContain("braham");
     expect(offered).not.toContain("red");
     game.play({ type: "resolve-effect", optionId: "usopp" });
@@ -990,11 +956,6 @@ describe("OP15-115 Impact Dial", () => {
   });
 });
 
-/**
- * A `costZone: "hand"` cost layer is the price paid as well as the cost read:
- * OP15-102 Gan.Fall prints the clause the OP15-013 Pincers fix above shares,
- * and ST23-002 Shanks is the same shape from another set.
- */
 describe("hand cost layers set the price paid", () => {
   covers("OP15-102", "static");
 

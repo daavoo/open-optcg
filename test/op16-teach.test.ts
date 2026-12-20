@@ -17,19 +17,8 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * OP-16 Black/Yellow Marshall.D.Teach, clause by clause.
- *
- * The deck's plan is to be attacked: the Leader raises its own Characters out of
- * removal range on the opponent's turn and then buys the right to choose which
- * body an attack hits, and almost every body it chooses pays the card back when
- * it dies. So most of these positions are built from the *defender's* seat, with
- * p2 on this deck and p1 swinging into it -- the reverse of how the set tests
- * read, and the only way the `[On K.O.]` half of the list does anything at all.
- */
 const DECK = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
 
-/** Their seat is the one under attack, on turn 11 so both sides are at 10 DON!!. */
 const defending = (seed: string) =>
   scenario()
     .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
@@ -37,7 +26,6 @@ const defending = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** Their seat is the turn player, for the deck's own Main-phase clauses. */
 const piloting = (seed: string) =>
   scenario()
     .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
@@ -51,13 +39,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/**
- * Decline the Block and Counter steps so a declared attack resolves.
- *
- * More than a pair of passes, because this Leader answers an attack with an
- * offer rather than with a Blocker: OP16-080's redirect is a `resolve-effect`
- * prompt inside those same windows, and it has to be turned down explicitly.
- */
 const declineDefence = (game: Game) => {
   for (let guard = 0; guard < 20; guard += 1) {
     if (game.state.phase !== "block" && game.state.phase !== "counter") return;
@@ -81,8 +62,6 @@ describe("OP09-086 Jesus Burgess", () => {
       .withTrash("p2", copies(7, "ST32-004", "junk"))
       .build();
 
-    // Seven cards in the trash is one complete four, not one and three
-    // quarters: 5000 + 1000.
     expect(currentPower(game.state, "p2", "burgess")).toBe(6000);
   });
 
@@ -118,14 +97,9 @@ describe("OP09-086 Jesus Burgess", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "their-life" });
 
-    // Both bodies are inside the printed cost ceiling -- Burgess is a 4 raised
-    // to 5 by his own Leader's aura, Devon likewise -- so both are offered:
-    // eligibility is a cost filter, and the immunity is checked when the K.O.
-    // is applied.
     expect(effectOptions(game.state)).toEqual(["burgess", "devon", "done"]);
     game.play({ type: "resolve-effect", optionId: "burgess" });
 
-    // Named, and still standing.
     expect(game.state.players.p2.board.map((card) => card.instanceId)).toEqual([
       "burgess",
       "devon",
@@ -173,9 +147,6 @@ describe("OP09-093 Marshall.D.Teach", () => {
   });
 
   it("switches off the opponent's Leader for the turn and two Characters for longer", () => {
-    // A mirror table, because a negated Leader has to be *observable*: OP16-080's
-    // own `[Opponent's Turn]` aura raises its Characters' cost by 1, and that
-    // number going back down is the negation.
     const game = piloting("op09-093-negate")
       .withLeader("p2", "OP16-080")
       .withHand("p1", [instance("teach", "OP09-093")])
@@ -191,7 +162,6 @@ describe("OP09-093 Marshall.D.Teach", () => {
 
     game.play({ type: "play-card", cardNumber: "OP09-093" });
     game.play({ type: "activate-main", sourceCardNumber: "OP09-093" });
-    // The Leader, then the Character sentence's two halves -- one pick each.
     expect(effectOptions(game.state)).toEqual(["p2-leader", "done"]);
     game.play({ type: "resolve-effect", optionId: "p2-leader" });
     game.play({ type: "resolve-effect", optionId: "threat" });
@@ -199,27 +169,18 @@ describe("OP09-093 Marshall.D.Teach", () => {
 
     expect(leaderEffectsNegated(game.state, "p2")).toBe(true);
     expect(effectiveCost(game.state, "p2", threat)).toBe(4);
-    // The Character half carries the sentence's own duration, so it outlasts
-    // the Leader half by a turn: neither can attack on their next turn either.
     expect(game.state.players.p2.board[0]?.cannotAttackUntilTurn).toBe(
       game.state.turn + 1,
     );
     expect(game.state.players.p2.board[1]?.cannotAttackUntilTurn).toBe(
       game.state.turn + 1,
     );
-    // A negated Character keeps nothing of its own text.
     expect(hasKeyword(game.state, "p2", "spare", "Blocker")).toBe(false);
     game.pass();
     expect(leaderEffectsNegated(game.state, "p2")).toBe(false);
   });
 
   it("offers a Character that is still switched off, so the second `[On Play]` can name one", () => {
-    // OP16-116 Zehahahahaha! puts this down and its `[Activate: Main]` runs on
-    // the turn it arrives; the same Event also plays a second copy on the same
-    // turn, and the first copy's negation still has the opponent's next turn to
-    // run. The second copy names the same body again -- switching off a card
-    // that is already off is still the printed clause, and refusing it left the
-    // second activation no Character to pick.
     const game = piloting("op09-093-second-copy")
       .withLeader("p2", "OP16-080")
       .withHand("p1", [instance("first-teach", "OP09-093")])
@@ -238,8 +199,6 @@ describe("OP09-093 Marshall.D.Teach", () => {
       game.state.negatedEffects?.map((entry) => entry.instanceId),
     ).toContain("threat");
 
-    // The second copy is the turn's own play, so its activation is still legal
-    // and still has the same single Character to offer.
     game.play({ type: "activate-main", sourceCardNumber: "OP09-093" });
     expect(effectOptions(game.state)).toEqual(["p2-leader", "done"]);
     game.play({ type: "resolve-effect", optionId: "done" });
@@ -273,9 +232,6 @@ describe("OP09-093 Marshall.D.Teach", () => {
       later.legalActions().some((action) => action.type === "activate-main"),
     ).toBe(false);
 
-    // Played this turn, but behind a Leader with no {Blackbeard Pirates} type:
-    // the gate is one condition, so half of it failing offers nothing rather
-    // than spending the once-per-turn on an empty activation.
     const wrongLeader = scenario()
       .decks(
         "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -313,8 +269,6 @@ describe("OP09-096 My Era...Begins!!", () => {
 
     game.play({ summary: "Activate My Era...Begins!!" });
 
-    // "[printed text omitted -- pnpm card:text ST31-003]": the Event has the type itself, so
-    // without the printed exclusion the deck's own copies would be legal finds.
     expect(effectOptions(game.state)).toEqual(["found", "done"]);
     game.play({ type: "resolve-effect", optionId: "found" });
 
@@ -337,8 +291,6 @@ describe("OP09-096 My Era...Begins!!", () => {
 
     game.play({ summary: "Activate My Era...Begins!!" });
 
-    // No {Blackbeard Pirates} card among the three, so there is nothing to
-    // offer: the search resolves straight to trashing all of them.
     expect(game.state.pendingEffect).toBeNull();
     expect(game.state.players.p1.hand).toEqual([]);
     expect(game.state.players.p1.trash).toHaveLength(4);
@@ -398,8 +350,6 @@ describe("OP09-099 Fullalead", () => {
       "found",
     ]);
     expect(game.state.players.p1.stage?.rested).toBe(true);
-    // "[printed text omitted -- pnpm card:text OP09-099]" -- the two
-    // leftovers are still in the deck, so it is one card shorter, not three.
     expect(game.state.players.p1.deck).toHaveLength(deckSize - 1);
     expect(
       game.state.players.p1.deck.slice(-2).map((card) => card.instanceId),
@@ -447,15 +397,12 @@ describe("EB04-059 Black Rope Dragon Twister", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "top-life" });
 
-    // Face-up, not spent: the card is still Life, it is just public now.
     expect(game.state.players.p1.life).toHaveLength(2);
     expect(game.state.players.p1.life[0]).toMatchObject({
       instanceId: "top-life",
       faceUp: true,
     });
 
-    // The 6-cost Shiryu is inside the first ceiling and the 10-cost body is
-    // inside neither.
     expect(effectOptions(game.state)).toEqual(["six", "five", "done"]);
     game.play({ type: "resolve-effect", optionId: "six" });
     expect(effectOptions(game.state)).toEqual(["five", "done"]);
@@ -481,8 +428,6 @@ describe("EB04-059 Black Rope Dragon Twister", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "top-life" });
 
-    // The board check is printed after the cost, so paying it while ahead is a
-    // legal line that buys nothing -- and the Life card is face-up regardless.
     expect(game.state.players.p1.life[0]?.faceUp).toBe(true);
     expect(game.state.players.p2.board.map((card) => card.instanceId)).toEqual([
       "theirs",
@@ -537,9 +482,6 @@ describe("EB04-059 Black Rope Dragon Twister", () => {
 });
 
 describe("OP16-080 Marshall.D.Teach's Trigger fuel", () => {
-  // The clause being driven is the Leader's redirect, whose printed cost names
-  // a card with a [Trigger]. The Leader prints no [Trigger] of its own -- it
-  // only mentions one -- which is what `printedClausesOf` now reports.
   covers("OP16-080", "[On Your Opponent's Attack]");
 
   it("only a card that prints a [Trigger] may pay for the redirect", () => {
@@ -559,7 +501,6 @@ describe("OP16-080 Marshall.D.Teach's Trigger fuel", () => {
     });
     game.play({ type: "resolve-effect", optionId: "apply" });
 
-    // OP09-086 Jesus Burgess prints no Trigger at all, so it is not fuel.
     expect(effectOptions(game.state)).not.toContain("no-trigger");
     game.play({ type: "resolve-effect", optionId: "has-trigger" });
     game.play({ type: "resolve-effect", optionId: "p2-leader" });
@@ -571,9 +512,6 @@ describe("OP16-080 Marshall.D.Teach's Trigger fuel", () => {
   });
 
   it("is not offered at all with no Trigger card in hand", () => {
-    // A hand-size floor was the wrong gate for a cost that names a card: the
-    // redirect was offered to a hand that could not pay it, and taking it spent
-    // the `[Once Per Turn]` on a `choose` with no candidate.
     const game = defending("op16-080-no-trigger-fuel")
       .withHand("p2", [instance("no-trigger", "OP09-086")])
       .withBoard("p2", [character("spare", "OP16-109", { rested: true })])
@@ -629,8 +567,6 @@ describe("OP16-103 Van Augur", () => {
     });
     declineDefence(game);
 
-    // Augur loses the battle, but "[Opponent's Turn]" is not satisfied, so
-    // nothing is drawn and no prompt is opened.
     expect(game.state.players.p1.board.map((card) => card.instanceId)).toEqual([
       "augur",
     ]);
@@ -659,7 +595,6 @@ describe("OP16-103 Van Augur", () => {
     game.play({ type: "resolve-effect", optionId: "attacker" });
 
     expect(game.state.players.p2.hand).toHaveLength(beforeTrigger + 1);
-    // OP11-003 Usopp is a 6000 body, so -3000 leaves 3000.
     expect(currentPower(game.state, "p1", "attacker")).toBe(3000);
   });
 });
@@ -688,8 +623,6 @@ describe("OP16-106 Sanjuan.Wolf", () => {
     game.play({ type: "resolve-effect", optionId: "small" });
 
     expect(game.state.players.p2.hand).toHaveLength(handSize + 1);
-    // "base power becomes 7000" is a rewrite, not a bonus: the 2000 body is a
-    // 7000 body, and nothing added 5000 to it.
     expect(currentPower(game.state, "p2", "small")).toBe(7000);
   });
 
@@ -736,7 +669,6 @@ describe("OP16-108 Shiryu", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "fuel" });
 
-    // The 10-cost Teach is out of the printed cost 6 ceiling.
     expect(effectOptions(game.state)).toEqual(["recoverable", "done"]);
     game.play({ type: "resolve-effect", optionId: "recoverable" });
 
@@ -823,8 +755,6 @@ describe("OP16-109 Doc Q", () => {
     declineDefence(game);
 
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
-    // The attacker is out of the cost range, so choosing the chaff leaves
-    // nothing else to choose and the K.O. resolves on the spot.
     game.play({ type: "resolve-effect", optionId: "chaff" });
 
     expect(game.state.players.p1.board.map((card) => card.instanceId)).toEqual([

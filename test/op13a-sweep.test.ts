@@ -7,18 +7,11 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * OP-13's Red, Green and Blue commons and uncommons that no other file drove:
- * one `describe` per card, one case per printed clause. Run
- * `pnpm card:text <card>` for the wording each case checks against.
- */
-
 const DECKS = [
   "(Red) Monkey.D.Luffy - Starter Deck 31",
   "(Green) Roronoa Zoro - Starter Deck 32",
 ] as const;
 
-/** p1's main phase on an empty table with all ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -26,7 +19,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2's main phase, for the clauses p1 answers on the opponent's turn. */
 const defending = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -51,7 +43,6 @@ function resolveAll(game: Game): void {
   }
 }
 
-/** Plays out whatever is left of the current battle with no answers. */
 function finishBattle(game: Game): void {
   let guard = 0;
   while (game.state.activeAttack || game.state.pendingEffect) {
@@ -61,7 +52,6 @@ function finishBattle(game: Game): void {
   }
 }
 
-/** p2 attacks `target` with `attacker` and p1 answers nothing. */
 function attackUnanswered(game: Game, attacker: string, target: string): void {
   game.play({
     type: "attack",
@@ -108,7 +98,7 @@ describe("OP13-009 Curly.Dadan", () => {
     const game = table("op13-009")
       .withBoard("p1", [
         character("dadan", "OP13-009"),
-        character("higuma", "OP13-013"), // {Mountain Bandits}
+        character("higuma", "OP13-013"),
       ])
       .withLife("p2", [
         instance("life-1", "ST32-005"),
@@ -118,7 +108,6 @@ describe("OP13-009 Curly.Dadan", () => {
       .build();
 
     expect(hasKeyword(game.state, "p1", "dadan", "Double Attack")).toBe(true);
-    // Four DON!! take the 2000 body past the 5000 Leader.
     for (let given = 0; given < 4; given++) {
       game.play({ type: "attach-don", targetInstanceId: "dadan" });
     }
@@ -140,7 +129,6 @@ describe("OP13-009 Curly.Dadan", () => {
       .build();
     expect(hasKeyword(alone.state, "p1", "dadan", "Double Attack")).toBe(false);
 
-    // Two copies switch each other on: "other than this card" is the instance.
     const pair = table("op13-009-pair")
       .withBoard("p1", [
         character("dadan-1", "OP13-009"),
@@ -159,8 +147,8 @@ describe("OP13-013 Higuma", () => {
     const game = table("op13-013")
       .withHand("p1", [instance("higuma", "OP13-013")])
       .withBoard("p2", [
-        character("makino", "OP13-015"), // 0 power
-        character("hack", "OP05-012"), // 5000
+        character("makino", "OP13-015"),
+        character("hack", "OP05-012"),
       ])
       .build();
 
@@ -179,10 +167,10 @@ describe("OP13-015 Makino", () => {
 
   it("rests herself to give a [Monkey.D.Luffy] card +2000 for the turn", () => {
     const game = table("op13-015")
-      .withLeader("p1", "OP12-020") // Roronoa Zoro
+      .withLeader("p1", "OP12-020")
       .withBoard("p1", [
         character("makino", "OP13-015"),
-        character("luffy", "P-022"), // Monkey.D.Luffy, 6000
+        character("luffy", "P-022"),
         character("hack", "OP05-012"),
       ])
       .build();
@@ -195,7 +183,6 @@ describe("OP13-015 Makino", () => {
 
     expect(game.state.players.p1.board[0]?.rested).toBe(true);
     expect(currentPower(game.state, "p1", "luffy")).toBe(8_000);
-    // Rested, so it cannot pay a second time.
     expect(canActivate(game, "Makino")).toBe(false);
 
     game.pass();
@@ -223,8 +210,8 @@ describe("OP13-022 Windmill Village", () => {
     const game = table("op13-022")
       .withStage("p1", instance("village", "OP13-022"))
       .withBoard("p1", [
-        character("dadan", "OP13-009"), // 2000 base
-        character("higuma", "OP13-013"), // 3000 base
+        character("dadan", "OP13-009"),
+        character("higuma", "OP13-013"),
       ])
       .build();
 
@@ -245,7 +232,6 @@ describe("OP13-022 Windmill Village", () => {
       .withBoard("p1", [character("dadan", "OP13-009")])
       .build();
 
-    // A given DON!! lifts current power, not base power.
     game.play({ type: "attach-don", targetInstanceId: "dadan" });
     expect(currentPower(game.state, "p1", "dadan")).toBe(3_000);
     game.play({ type: "activate-main", summary: "Windmill Village" });
@@ -260,15 +246,14 @@ describe("OP13-023 Uta", () => {
     const game = table("op13-023")
       .withHand("p1", [
         instance("uta", "OP13-023"),
-        instance("koby", "OP13-025"), // cost 5
-        instance("brook", "OP13-034"), // cost 3
+        instance("koby", "OP13-025"),
+        instance("brook", "OP13-034"),
       ])
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP13-023" });
     resolveAll(game);
 
-    // Four paid, two of them back.
     expect(game.state.players.p1.activeDon).toHaveLength(8);
     expect(game.state.players.p1.restedDon).toHaveLength(2);
     expect(canPlay(game, "OP13-025")).toBe(false);
@@ -281,8 +266,8 @@ describe("OP13-023 Uta", () => {
     const game = defending("op13-023-ko")
       .withBoard("p1", [character("uta", "OP13-023", { rested: true })])
       .withHand("p1", [
-        instance("koby", "OP13-025"), // cost 5
-        instance("robin", "OP13-032"), // cost 7
+        instance("koby", "OP13-025"),
+        instance("robin", "OP13-032"),
       ])
       .withBoard("p2", [character("attacker", "OP11-003")])
       .build();
@@ -300,7 +285,6 @@ describe("OP13-023 Uta", () => {
   });
 });
 
-/** A [Blocker] check: p1's `cardNumber` takes over a declared attack. */
 function blocks(cardNumber: string): void {
   const game = defending(`${cardNumber}-blocker`)
     .withBoard("p1", [character("blocker", cardNumber)])
@@ -339,17 +323,17 @@ describe("OP13-025 Koby", () => {
   };
 
   it("sets 1 DON!! active behind a {FILM} Leader", () => {
-    const game = playKoby("op13-025-film", "ST11-001"); // Uta, {FILM}, Special
+    const game = playKoby("op13-025-film", "ST11-001");
     expect(game.state.players.p1.restedDon).toHaveLength(4);
   });
 
   it("sets 1 DON!! active behind a <Strike> Leader", () => {
-    const game = playKoby("op13-025-strike", "OP06-022"); // Yamato, Strike
+    const game = playKoby("op13-025-strike", "OP06-022");
     expect(game.state.players.p1.restedDon).toHaveLength(4);
   });
 
   it("sets nothing behind a Leader with neither", () => {
-    const game = playKoby("op13-025-neither", "OP11-041"); // Nami, Special
+    const game = playKoby("op13-025-neither", "OP11-041");
     expect(game.state.players.p1.restedDon).toHaveLength(5);
   });
 });
@@ -391,7 +375,6 @@ describe("OP13-030 Tony Tony.Chopper", () => {
 
     game.play({ type: "play-card", cardNumber: "OP13-030" });
     resolveAll(game);
-    // Five paid, two of them back.
     expect(game.state.players.p1.restedDon).toHaveLength(3);
     expect(game.state.players.p1.activeDon).toHaveLength(7);
   });
@@ -404,8 +387,8 @@ describe("OP13-032 Nico Robin", () => {
     const game = table("op13-032")
       .withHand("p1", [instance("robin", "OP13-032")])
       .withBoard("p2", [
-        character("shiki", "OP12-005"), // cost 8
-        character("luffy", "P-041"), // cost 10
+        character("shiki", "OP12-005"),
+        character("luffy", "P-041"),
       ])
       .withDeckTop("p1", [instance("p1-draw", "OP05-012")])
       .withDeckTop("p2", [
@@ -421,7 +404,6 @@ describe("OP13-032 Nico Robin", () => {
 
     game.pass();
     expect(game.state.activePlayer).toBe("p2");
-    // Attacking rests the attacker, so the locked body cannot.
     expect(canAttackWith(game, "shiki")).toBe(false);
     expect(canAttackWith(game, "luffy")).toBe(true);
 
@@ -449,7 +431,6 @@ describe("OP13-033 Franky", () => {
     const options = effectOptions(game.state);
     expect(options).toContain("p2-leader");
     expect(options).toContain("hack");
-    // The attacker is already rested.
     expect(options).not.toContain("attacker");
     game.play({ type: "resolve-effect", optionId: "p2-leader" });
     game.play({ type: "resolve-effect", optionId: "hack" });
@@ -491,7 +472,6 @@ describe("OP13-034 Brook", () => {
   });
 
   it("sets nothing behind a Leader with neither type", () => {
-    // Yamato is <Strike>, which Koby's gate takes and Brook's does not.
     expect(
       playBrook("op13-034-neither", "OP06-022").state.players.p1.restedDon,
     ).toHaveLength(3);
@@ -505,8 +485,8 @@ describe("OP13-038 Gum-Gum Elephant Gun", () => {
     const game = table("op13-038-main")
       .withHand("p1", [instance("gun", "OP13-038")])
       .withBoard("p2", [
-        character("hack", "OP05-012"), // cost 3
-        character("shiki", "OP12-005"), // cost 8
+        character("hack", "OP05-012"),
+        character("shiki", "OP12-005"),
       ])
       .withDon("p1", { rested: 4 })
       .build();
@@ -518,7 +498,6 @@ describe("OP13-038 Gum-Gum Elephant Gun", () => {
 
     expect(game.state.players.p2.board[0]?.rested).toBe(true);
     expect(game.state.players.p2.board[1]?.rested).toBeFalsy();
-    // Nothing back yet: 4 already rested plus the 2 paid.
     expect(game.state.players.p1.restedDon).toHaveLength(6);
     game.pass();
     expect(game.state.activePlayer).toBe("p2");
@@ -580,11 +559,11 @@ describe("OP13-044 Curiel", () => {
 
   it("gives a rested DON!! to a Character whose type includes Whitebeard Pirates", () => {
     const game = table("op13-044-attack")
-      .withLeader("p1", "OP12-020") // not Whitebeard Pirates
+      .withLeader("p1", "OP12-020")
       .withDon("p1", { rested: 2 })
       .withBoard("p1", [
         character("curiel", "OP13-044"),
-        character("doma", "EB01-005"), // {Whitebeard Pirates Allies}
+        character("doma", "EB01-005"),
         character("hack", "OP05-012"),
       ])
       .build();
@@ -608,7 +587,7 @@ describe("OP13-044 Curiel", () => {
 
   it("reaches a Whitebeard Pirates Leader", () => {
     const game = table("op13-044-leader")
-      .withLeader("p1", "OP08-002") // Marco
+      .withLeader("p1", "OP08-002")
       .withDon("p1", { rested: 1 })
       .withBoard("p1", [character("curiel", "OP13-044")])
       .build();
@@ -679,14 +658,13 @@ describe("OP13-045 Haruta", () => {
 describe("OP13-047 Fossa", () => {
   covers("OP13-047", "static");
 
-  /** p2 about to K.O. a 4000-or-less Character of p1's with OP16-006. */
   const opponentRemoval = (seed: string, target: string) => {
     const game = defending(seed)
       .withBoard("p1", [
         character("fossa", "OP13-047"),
-        character("haruta", "OP13-045"), // {Whitebeard Pirates}
-        character("doma", "EB01-005"), // {Whitebeard Pirates Allies}
-        character("sterry", "OP05-083"), // neither
+        character("haruta", "OP13-045"),
+        character("doma", "EB01-005"),
+        character("sterry", "OP05-083"),
       ])
       .withHand("p2", [instance("shanks", "OP16-006")])
       .build();
@@ -785,12 +763,12 @@ describe("OP13-050 Boa Sandersonia", () => {
 
   it("plays a cost-3-or-less [Boa Hancock] from hand behind a [Boa Hancock] Leader", () => {
     const game = table("op13-050")
-      .withLeader("p1", "OP07-038") // Boa Hancock
+      .withLeader("p1", "OP07-038")
       .withHand("p1", [
         instance("sandersonia", "OP13-050"),
-        instance("hancock-3", "OP13-051"), // cost 3
-        instance("hancock-6", "OP07-051"), // cost 6
-        instance("hack", "OP05-012"), // cost 3, another name
+        instance("hancock-3", "OP13-051"),
+        instance("hancock-6", "OP07-051"),
+        instance("hack", "OP05-012"),
       ])
       .build();
 
@@ -803,7 +781,6 @@ describe("OP13-050 Boa Sandersonia", () => {
       "sandersonia",
       "hancock-3",
     ]);
-    // A free play: only Sandersonia's own 2 was paid.
     expect(game.state.players.p1.restedDon).toHaveLength(2);
   });
 

@@ -3,15 +3,6 @@ import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
 import { currentPower } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The OP-16 Red Portgas.D.Ace FlameFlame list, the Leader's Community list.
- *
- * The feature deck's tests and the OP-17 Newgate deck's drive every card the
- * lists share. OP10-005 Sanji is played by the "(Red) Portgas.D.Ace - Open
- * OPTCG" training list and by no shipped deck, so its two clauses are driven
- * here, on this list's table.
- */
-
 const LIST = "(Red) Portgas.D.Ace - FlameFlame 2026-10-04";
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
@@ -62,7 +53,6 @@ describe("OP10-005 Sanji", () => {
       attackerInstanceId: "attacker",
       targetInstanceId: "sanji",
     });
-    // No Blocker and no Counter in hand: the battle resolves as it stands.
     while (game.state.activePlayer === "p1") game.pass();
 
     expect(game.state.players.p1.board).toHaveLength(0);

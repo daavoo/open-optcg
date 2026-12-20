@@ -13,32 +13,11 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for the two premium boosters and the promotion cards,
- * one case per ruling, named by the Q&A id (`<card>#<n>`, in the order each PDF
- * prints them for that card).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to.
- *
- * Source PDFs:
- * - https://en.onepiece-cardgame.com/pdf/qa_prb01.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_prb02.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_promotion-cards.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {
   "P-001#1":
     "Needs a given DON!! taken off the attacker between the attack declaration and the end of its battle. Nothing in the card pool can do that: the attacker's controller has no window inside its own battle, and no opposing [Counter], [On Block] or [On Your Opponent's Attack] returns an opponent's given DON!!, so the position cannot be reached.",
 };
 
-/**
- * Cards these PDFs rule on that are not in the engine's card pool at all.
- */
 export const NOT_IN_POOL: Readonly<Record<string, string>> = {
   "PRB01-001#1":
     "PRB01-001 Sanji (Leader) is not in packages/cards: PRB-01 was never imported.",
@@ -57,7 +36,6 @@ export const NOT_IN_POOL: Readonly<Record<string, string>> = {
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** An empty table on one player's turn, late enough for every DON!! to be out. */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(ST31, ST32)
@@ -72,7 +50,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first option. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -87,7 +64,6 @@ function settle(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Answers "apply" until a prompt offers something other than apply/skip/done. */
 function untilChoice(game: Game): void {
   let guard = 0;
   while (
@@ -105,7 +81,6 @@ function untilChoice(game: Game): void {
   }
 }
 
-/** Takes the "choose nothing" answer of an up-to choice. */
 function chooseNothing(game: Game): void {
   const options = effectOptions(game);
   const none = ["done", "skip"].find((id) => options.includes(id));
@@ -127,7 +102,6 @@ const attack = (game: Game, attacker: string, target: string) =>
     targetInstanceId: target,
   });
 
-/** Declines the Block and Counter steps until the battle resolves. */
 function declineDefence(game: Game): void {
   let guard = 0;
   while (
@@ -139,7 +113,6 @@ function declineDefence(game: Game): void {
   }
 }
 
-/** Declines the Block step so the defender holds the Counter step. */
 function toCounterStep(game: Game): void {
   let guard = 0;
   while (game.state.phase === "block" && game.state.pendingEffect === null) {
@@ -177,12 +150,6 @@ const fieldDon = (game: Game, player: "p1" | "p2") => {
   );
 };
 
-// --- PRB-01 ------------------------------------------------------------------
-// Every ruling in the PRB-01 Q&A is on PRB01-001 Sanji, which is not in the
-// card pool: see NOT_IN_POOL.
-
-// --- PRB-02 ------------------------------------------------------------------
-
 describe("FAQ PRB02-001 Koby", () => {
   it("PRB02-001#1: declining the K.O. still draws on a hand of 6 or less", () => {
     const game = table("faq-prb02-001-1")
@@ -205,9 +172,6 @@ describe("FAQ PRB02-001 Koby", () => {
 
 describe("FAQ PRB02-002 Trafalgar Law", () => {
   it("PRB02-002#1: at 0 power or less the −2000 replacement is still offered and saves it", () => {
-    // p2 takes 7000 off Law -- two P-013 Gordons (−3000 each) and a P-017
-    // Trafalgar Law (−2000) -- then removes it with P-055 Monkey.D.Luffy,
-    // whose bury p1 answers with its only Character.
     const game = table("faq-prb02-002-1", "p2")
       .withBoard("p1", [character("law", "PRB02-002")])
       .withBoard("p2", [
@@ -271,9 +235,6 @@ describe("FAQ PRB02-004 Jewelry Bonney", () => {
   });
 
   it("PRB02-004#2: with nothing to set active it is spent anyway, and a later attack gets nothing", () => {
-    // OP09-116 is a 1-cost [Counter] Event: paying for it rests a DON!!
-    // between the two attacks. The attackers are OP16-032 Boa Hancock (9000),
-    // so the Counter is worth playing at all.
     const game = table("faq-prb02-004-2", "p2")
       .withBoard("p1", [character("bonney", "PRB02-004")])
       .withHand("p1", [instance("counter", "OP09-116")])
@@ -286,7 +247,6 @@ describe("FAQ PRB02-004 Jewelry Bonney", () => {
     expect(game.state.players.p1.restedDon).toHaveLength(0);
 
     attack(game, "first", "p1-leader");
-    // Declining is the question asked: take the skip if one is offered.
     settle(game, "skip");
     toCounterStep(game);
     game.play({ type: "activate-counter-event", cardNumber: "OP09-116" });
@@ -301,8 +261,6 @@ describe("FAQ PRB02-004 Jewelry Bonney", () => {
   });
 
   it("PRB02-004#3: removed by the attacker's [When Attacking], Bonney sets nothing active", () => {
-    // PRB02-001 Koby's [When Attacking] K.O.s a 3000-base-power Character,
-    // which Bonney is.
     const game = table("faq-prb02-004-3", "p2")
       .withBoard("p1", [character("bonney", "PRB02-004")])
       .withDon("p1", { rested: 3 })
@@ -320,8 +278,6 @@ describe("FAQ PRB02-004 Jewelry Bonney", () => {
 
 describe("FAQ PRB02-005 Monkey.D.Luffy", () => {
   it("PRB02-005#1: an opponent past 7 DON!! by their Main Phase still rests one", () => {
-    // EB04-001 is a multicolored Leader. p2 sits on 7 DON!! when Luffy lands
-    // and reaches 9 in its DON!! Phase.
     const game = table("faq-prb02-005-1")
       .withLeader("p1", "EB04-001")
       .withHand("p1", [instance("luffy", "PRB02-005")])
@@ -340,8 +296,6 @@ describe("FAQ PRB02-005 Monkey.D.Luffy", () => {
 });
 
 describe("FAQ PRB02-006 Roronoa Zoro", () => {
-  // OP15-029 Bartholomew Kuma makes p1's other Character impossible to rest;
-  // OP16-036 Mr.2.Bon.Kurei then rests Zoro with a Character's [On Play].
   const restZoro = (seed: string, lockFirst: boolean) => {
     const game = table(seed, "p2")
       .withBoard("p1", [
@@ -367,8 +321,7 @@ describe("FAQ PRB02-006 Roronoa Zoro", () => {
 
   it("PRB02-006#1: a rest-locked Character cannot pay, so Zoro stays rested", () => {
     const game = restZoro("faq-prb02-006-1", true);
-    // Not offering the swap at all is the answer; offering it, the locked
-    // Character must not be a way out.
+    // Either not offering the swap or omitting "ally" satisfies the ruling
     if (game.player === "p1") untilChoice(game);
     if (game.state.pendingEffect && game.player === "p1") {
       expect(effectOptions(game, "p1")).not.toContain("ally");
@@ -393,8 +346,6 @@ describe("FAQ PRB02-006 Roronoa Zoro", () => {
 });
 
 describe("FAQ PRB02-010 Charlotte Pudding", () => {
-  // OP08-058 is a {Big Mom Pirates} Leader; OP08-029 Pekoms is a 6000-power
-  // {Big Mom Pirates} Character.
   const playPudding = (seed: string, opponentDon: number) => {
     const game = table(seed)
       .withLeader("p1", "OP08-058")
@@ -456,7 +407,6 @@ describe("FAQ PRB02-014 Sabo", () => {
 
 describe("FAQ PRB02-017 Boa Hancock", () => {
   it("PRB02-017#1: an active opposing Character may be the one that cannot attack", () => {
-    // OP14-102 Kumacy is the [Trigger] card paid from hand.
     const game = table("faq-prb02-017-1")
       .withHand("p1", [
         instance("hancock", "PRB02-017"),
@@ -489,8 +439,6 @@ describe("FAQ PRB02-017 Boa Hancock", () => {
   });
 });
 
-// --- Promotion cards ----------------------------------------------------------
-
 describe("FAQ P-002 I Smell Adventure!!!", () => {
   it("P-002#1: with no other card in hand, nothing is returned and nothing drawn", () => {
     const game = table("faq-p002-1")
@@ -507,8 +455,6 @@ describe("FAQ P-002 I Smell Adventure!!!", () => {
 
 describe("FAQ P-004 Crocodile", () => {
   it("P-004#1: losing its DON!! after blocking does not send the attack back", () => {
-    // EB01-038 Oh Come My Way is a [Counter] whose DON!! −1 p1 pays with the
-    // DON!! given to Crocodile, which takes its [Blocker] away mid-battle.
     const game = table("faq-p004-1", "p2")
       .withBoard("p1", [character("croc", "P-004")])
       .withGivenDon("p1", "croc", 1)
@@ -564,13 +510,11 @@ describe("FAQ P-007 Monkey.D.Luffy", () => {
   };
 
   it("P-007#1: a 9000 <Special> Character beats it in battle", () => {
-    // OP16-032 Boa Hancock: <Special>, 9000.
     const game = strike("faq-p007-1", "OP16-032");
     expect(ids(game.state.players.p1.trash)).toContain("luffy");
   });
 
   it("P-007#1 (control): a 7000 <Strike> Character does not", () => {
-    // OP13-032 Nico Robin: <Strike>, 7000.
     const game = strike("faq-p007-1-control", "OP13-032");
     expect(boardCard(game, "p1", "luffy")).toBeDefined();
   });
@@ -637,8 +581,6 @@ describe("FAQ P-011 Uta", () => {
   };
 
   it("P-011#1: a Character printing only a [Trigger] is not an effectless target", () => {
-    // OP14-102 Kumacy prints a [Trigger] and nothing else; ST21-005 Jinbe
-    // prints nothing at all, so the choice is open.
     const game = utaTargets("faq-p011-1", [
       character("kumacy", "OP14-102"),
       character("vanilla", "ST21-005"),
@@ -648,7 +590,6 @@ describe("FAQ P-011 Uta", () => {
   });
 
   it("P-011#2: a Character printing only a Counter value is an effectless target", () => {
-    // ST21-005 Jinbe: no text, a +1000 Counter.
     const game = utaTargets("faq-p011-2", [character("vanilla", "ST21-005")]);
     expect(effectOptions(game)).toContain("vanilla");
     game.play({ type: "resolve-effect", optionId: "vanilla" });
@@ -658,7 +599,6 @@ describe("FAQ P-011 Uta", () => {
   });
 
   it("P-011#3: a textless Character buffed by another card is still an effectless target", () => {
-    // P-020 Helmeppo's [On Play] gives ST21-005 Jinbe +1000 first.
     const game = table("faq-p011-3")
       .withLeader("p1", "P-011")
       .withBoard("p1", [character("vanilla", "ST21-005")])
@@ -680,8 +620,6 @@ describe("FAQ P-011 Uta", () => {
   });
 
   it("P-011#4: a Character with its effect negated for the turn is not an effectless target", () => {
-    // p2 answers ST21-009 Nami's attack with OP09-097 Black Vortex, which
-    // negates her effect for the turn; ST21-005 Jinbe keeps the choice open.
     const game = table("faq-p011-4")
       .withLeader("p1", "P-011")
       .withBoard("p1", [
@@ -732,8 +670,6 @@ describe("FAQ P-013 Gordon", () => {
 
 describe("FAQ P-027 General Franky", () => {
   it("P-027#1: base power is the printed number, so a 4000 shrunk to 2000 gains nothing", () => {
-    // On p2's turn P-017 Trafalgar Law takes 2000 off FIX-002 (printed 4000);
-    // FIX-001 is printed at 2000.
     const game = table("faq-p027-1", "p2")
       .withBoard("p1", [
         character("franky", "P-027"),
@@ -788,11 +724,6 @@ describe("FAQ P-030 Jinbe", () => {
 
 describe("FAQ P-032 Sengoku", () => {
   it("P-032#1: the −2 does not reach Character cards in the opponent's hand or trash", () => {
-    // Sengoku attacks with its DON!!. p2 answers with OP14-116 Salamander,
-    // which plays a 4-cost-or-less {Kuja Pirates} Character from hand: OP16-111
-    // Boa Sandersonia is a 4, OP13-052 Boa Marigold a 5 that the −2 would
-    // bring in. The Life card is OP08-096, whose [Trigger] plays a black
-    // 3-cost-or-less Character from the trash: OP09-094 is a 3, ST14-010 a 5.
     const game = table("faq-p032-1")
       .withBoard("p1", [character("sengoku", "P-032")])
       .withGivenDon("p1", "sengoku", 1)
@@ -834,9 +765,6 @@ describe("FAQ P-032 Sengoku", () => {
   });
 
   it("P-032#2: a 3-cost at 0 under Sengoku and another −2 goes back to 1 when Sengoku's DON!! leaves", () => {
-    // OP02-106 Tsuru is not in the pool; EB01-042 Scarlet's −2 cost for the
-    // turn is the other reduction. EB01-039 Ragnaraku's DON!! −1 is paid with
-    // the DON!! given to Sengoku, and its K.O. is declined.
     const game = table("faq-p032-2")
       .withBoard("p1", [
         character("sengoku", "P-032"),
@@ -986,7 +914,6 @@ describe("FAQ P-055 Monkey.D.Luffy", () => {
 
 describe("FAQ P-057 Fleeting Lullaby", () => {
   it("P-057#1: a held Character that stood back up that turn is not rested by the Refresh Phase", () => {
-    // OP09-032 Donquixote Rosinante sets itself active when p1 attacks.
     const game = table("faq-p057-1")
       .withLeader("p1", "P-011")
       .withHand("p1", [instance("lullaby", "P-057")])
@@ -1013,8 +940,6 @@ describe("FAQ P-057 Fleeting Lullaby", () => {
 
 describe("FAQ P-058 Where the Wind Blows", () => {
   it("P-058#1: a {FILM} Character played after it and rested that turn is set active at the end", () => {
-    // P-031 Uta is the {FILM} Character played after the Event; P-060 Tot
-    // Musica rests her as its cost.
     const game = table("faq-p058-1")
       .withLeader("p1", "P-011")
       .withHand("p1", [
@@ -1087,7 +1012,6 @@ describe("FAQ P-104 Shanks", () => {
 });
 
 describe("FAQ P-106 Monkey.D.Luffy", () => {
-  // ST29-013 Rob Lucci is the rested {Egghead} Character to wake.
   const endTurn = (seed: string, topFaceUp: boolean) => {
     const game = table(seed)
       .withBoard("p1", [

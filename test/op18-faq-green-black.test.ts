@@ -9,17 +9,9 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's OP-18 card Q&A for the Green cards and the Black cards OP18-089
- * Dorry and OP18-119 Saint Shamrock, one case per ruling, named by its Q
- * number. Rulings an existing case in op18-green.test.ts or
- * op18-black.test.ts already pins are not repeated here.
- */
-
 const GREEN_LUFFY = "OP18-022";
 const FRANKY_LEADER = "OP18-021";
 
-/** p1's turn on a bare table, with every DON!! it has active. */
 const ownTurn = (seed: string, turn = 5) =>
   scenario()
     .seed(seed)
@@ -30,7 +22,6 @@ const ownTurn = (seed: string, turn = 5) =>
     .withDeckTop("p1", copies(6, "OP18-035", "p1-deck"))
     .withDeckTop("p2", copies(6, "OP18-035", "p2-deck"));
 
-/** p2's turn on a bare table: p1 is the defender. */
 const theirTurn = (seed: string, turn = 4) =>
   scenario()
     .seed(seed)
@@ -48,7 +39,6 @@ function offers(game: Game): string[] {
     .map((action) => (action as { optionId: string }).optionId);
 }
 
-/** Passes the block and Counter steps until the battle is over. */
 function finishBattle(game: Game): void {
   let guard = 0;
   while (
@@ -65,7 +55,6 @@ const ids = (cards: readonly { instanceId: string }[]) =>
 const boardCard = (game: Game, player: "p1" | "p2", id: string) =>
   game.state.players[player].board.find((card) => card.instanceId === id);
 
-/** p2 casts OP09-058 Special Muggy Ball at `target`. */
 const muggyBall = (game: Game, target: string) => {
   game.play({ summary: "Activate Special Muggy Ball" });
   game.play({ type: "resolve-effect", optionId: target });
@@ -105,7 +94,6 @@ describe("OP-18 Q&A: a card held through its next Refresh that is already active
   covers(GREEN_LUFFY, "[When Attacking]");
   covers("OP18-029", "[When Attacking]");
 
-  /** Ends p1's turn and p2's, landing in p1's next Main Phase. */
   const nextOwnTurn = (game: Game) => {
     game.pass();
     game.pass();
@@ -127,11 +115,9 @@ describe("OP-18 Q&A: a card held through its next Refresh that is already active
     finishBattle(game);
     expect(game.state.players.p1.leaderRested).toBe(false);
 
-    // Not attacking again: the Leader meets its next Refresh active.
     nextOwnTurn(game);
     expect(game.state.players.p1.leaderRested).toBe(false);
 
-    // The hold was spent on that Refresh: rested now, it stands at the next.
     game.play({
       type: "attack",
       attackerInstanceId: "p1-leader",
@@ -165,8 +151,6 @@ describe("OP-18 Q&A: a card held through its next Refresh that is already active
     nextOwnTurn(game);
     expect(boardCard(game, "p1", "chopper")?.rested).toBe(false);
 
-    // [Once Per Turn] is fresh, so this swing restands it again; let the
-    // battle end, then rest it by attacking once more.
     game.play({
       type: "attack",
       attackerInstanceId: "chopper",
@@ -183,7 +167,6 @@ describe("OP-18 Q&A: a card held through its next Refresh that is already active
     });
     finishBattle(game);
     expect(boardCard(game, "p1", "chopper")?.rested).toBe(true);
-    // The second restand's hold holds it through this Refresh, and only that.
     nextOwnTurn(game);
     expect(boardCard(game, "p1", "chopper")?.rested).toBe(true);
     nextOwnTurn(game);
@@ -244,8 +227,7 @@ describe("OP-18 Q&A: OP18-031 Nico Robin [End of Your Turn]", () => {
       .withBoard("p1", [character("robin", "OP18-031")])
       .build();
 
-    // Ending the turn runs the [End of Your Turn] and p2's Refresh in one
-    // step; the events tell the two DON!! movements apart.
+    // game.pass() runs [End of Your Turn] and p2's Refresh in one step, so events must distinguish the two DON!! activations.
     game.pass();
     const activations = game.events.filter(
       (event) => event.type === "don-activated",
@@ -320,7 +302,6 @@ describe("OP-18 Q&A: OP18-119 Saint Shamrock", () => {
       .withTrash("p1", [instance("cerberus", "OP18-085")])
       .build();
 
-    // OP05-087 Hakuba K.O.s Shamrock as it attacks, on p1's own turn.
     game.play({
       type: "attack",
       attackerInstanceId: "hakuba",
@@ -328,7 +309,6 @@ describe("OP-18 Q&A: OP18-119 Saint Shamrock", () => {
     });
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "shamrock" });
-    // Shamrock's [On K.O.]: a card from hand plays it back from the trash.
     let guard = 0;
     while (game.state.pendingEffect) {
       if (guard++ > 10) throw new Error("the effect never settled");

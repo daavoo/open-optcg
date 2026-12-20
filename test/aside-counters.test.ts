@@ -4,12 +4,7 @@ import { GenericRulesAgent, isAsideCounter } from "@one-piece-sim/agents/local";
 import { createRulesAgent } from "../packages/cli/src/agent-factory.js";
 import { character, copies, scenario } from "./support/index.js";
 
-/**
- * Counters onto a card other than the one being attacked (Bandai's rules Q&A,
- * Keywords 4) are offered after every other Counter-step offer, and the
- * shipped agents leave them out -- so the offers a pilot weighs, and so its
- * choice, are what they were before they existed.
- */
+// Bandai rules Q&A (Keywords 4): aside counters are offered after all other Counter-step offers.
 const counterStep = () => {
   const game = scenario()
     .decks("FIXTURE-RED", "FIXTURE-BLUE")
@@ -40,7 +35,6 @@ describe("Counters onto another card", () => {
 
     expect(firstAside).toBeGreaterThan(pass);
     expect(actions.slice(firstAside).every(isAsideCounter)).toBe(true);
-    // Each hand card, onto the one card the attack is not aimed at.
     expect(actions.filter(isAsideCounter)).toHaveLength(2);
   });
 
@@ -65,7 +59,6 @@ describe("Counters onto another card", () => {
       `r${game.state.revision}:counter:counter-1`,
       `r${game.state.revision}:counter:counter-2`,
     ]);
-    // A card still in hand answers both kinds of offer.
     expect(game.state.players.p2.hand.map((card) => card.instanceId)).toEqual([
       "counter-1",
       "counter-2",

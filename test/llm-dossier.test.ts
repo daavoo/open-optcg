@@ -12,8 +12,6 @@ import { deckManifests, SELECTABLE_DECK_IDS } from "@one-piece-sim/decks";
 
 describe("LLM deck dossiers", () => {
   it("lists exactly the decks the LLM seat may pilot", () => {
-    // The LLM only pilots decks with a curated dossier, so the set has to
-    // match the decks that actually carry one.
     expect(DOSSIER_DECK_IDS.has("(Red) Monkey.D.Luffy - Starter Deck 31")).toBe(
       true,
     );
@@ -37,17 +35,12 @@ describe("LLM deck dossiers", () => {
         "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
       ),
     ).toBe(true);
-    // Every dossier name corresponds to a manifest the deck select can offer.
     for (const deckId of DOSSIER_DECK_IDS) {
       expect(deckManifests[deckId]).toBeDefined();
     }
-    // And every shipped deck carries one, so the opponent picker offers the
-    // whole field rather than the subset that happened to be written up.
     for (const deckId of SELECTABLE_DECK_IDS) {
       expect(DOSSIER_DECK_IDS.has(deckId)).toBe(true);
     }
-    // A deck the player builds still has none: nothing could have written a
-    // dossier for a deck that did not exist when the app was built.
     expect(DOSSIER_DECK_IDS.has("CUSTOM-1")).toBe(false);
   });
 
@@ -58,8 +51,6 @@ describe("LLM deck dossiers", () => {
       expect(dossier.archetype.length).toBeGreaterThan(0);
       expect(dossier.gamePlan.length).toBeGreaterThan(0);
       expect(dossier.counterplay.length).toBeGreaterThan(0);
-      // A named card has to be one the deck actually plays, or the seat is
-      // being briefed on a card it will never draw.
       const manifest = deckManifests[deckId]!;
       for (const cardNumber of dossier.keyCardNumbers) {
         expect(
@@ -105,8 +96,6 @@ describe("LLM deck dossiers", () => {
   });
 
   it("labels the seat's own weaknesses rather than nesting them in its plan", () => {
-    // `counterplay` is "how to beat this deck". Left inside the seat's own
-    // strategy it read as an instruction to remove its own Sanji.
     const dossier = deckDossierPrompt(
       "(Red) Monkey.D.Luffy - Starter Deck 31",
       deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
@@ -119,8 +108,6 @@ describe("LLM deck dossiers", () => {
     expect(dossier.howOpponentsBeatThisDeck.join(" ")).toContain(
       "Remove or rest Sanji",
     );
-    // Matchup guidance belongs to the opponent's dossier, not to a deck's own
-    // priorities, which are served in every matchup.
     expect(dossier.strategy.priorities.join(" ")).not.toContain(
       "(Yellow) Eustass Kid - Starter Deck 36",
     );
@@ -176,9 +163,6 @@ describe("LLM deck dossiers", () => {
   });
 
   it("tells both seats which constructed format a list is built for", () => {
-    // Every shipped list is Standard, so the Extra half is exercised with a
-    // deck built the way a player would build one -- which is the only way an
-    // Extra list reaches a seat now.
     const standardDeckId =
       "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10";
     const standard = deckDossierPrompt(
@@ -197,7 +181,6 @@ describe("LLM deck dossiers", () => {
     expect(extra.format).toContain("Extra Regulation");
     expect(extra.format).toContain("rotated out of Standard");
 
-    // The scouting half says it too: the opponent's format is public.
     expect(
       (
         opponentScoutingPrompt(extraManifest.id, extraManifest) as {
@@ -274,8 +257,6 @@ describe("the dossier a deck the player built borrows", () => {
   const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
   it("finds the shipped decks that play one Leader", () => {
-    // A custom list has no dossier and never can, but it has a Leader, and
-    // that is enough to say whose plan pilots it.
     const leader = deckManifests[ST31]!.leader;
     expect(dossierDeckIdsForLeader(leader)).toContain(ST31);
   });

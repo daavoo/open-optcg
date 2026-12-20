@@ -10,13 +10,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * STARTER DECK -Alabasta- [ST-37] behaviour tests.
- *
- * Covers every printed clause across ST37-001 through ST37-017 through public
- * engine actions.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -90,9 +83,6 @@ describe("ST37-001 Monkey.D.Luffy", () => {
   });
 
   it("restricts the deck to {Alabasta} cards", () => {
-    // The static clause is a deckbuilding restriction, so the engine has no
-    // window to dispatch it in: `validateDeck` is where it is enforced, and a
-    // list that breaks it never reaches a game.
     const manifest =
       deckManifests["(Red/Blue) Monkey.D.Luffy - Starter Deck 37"]!;
     const { errors } = validateDeck({
@@ -223,7 +213,6 @@ describe("ST37-007 Monkey.D.Luffy", () => {
     game.play({ type: "activate-main", cardNumber: "ST37-007" });
     game.play({ type: "resolve-effect", optionId: "cost-card" });
     game.play({ type: "resolve-effect", optionId: "opp-blk" });
-    // Negated Ace loses [Blocker] during this turn.
     game.play({
       type: "attack",
       attackerInstanceId: "luffy",
@@ -247,7 +236,6 @@ describe("ST37-008 Roronoa Zoro", () => {
 
     expect(currentPower(game.state, "p1", "zoro")).toBe(4000);
     game.play({ type: "attach-don", targetInstanceId: "zoro" });
-    // +1000 from DON!! + 1000 from [DON!! x1] static.
     expect(currentPower(game.state, "p1", "zoro")).toBe(6000);
   });
 });
@@ -266,7 +254,6 @@ describe("ST37-009 Igaram", () => {
 
     def.play({ type: "activate-main", cardNumber: "ST38-017" });
     def.play({ type: "resolve-effect", optionId: "protected" });
-    // Defender is offered Igaram's replacement.
     def.play({
       type: "resolve-effect",
       summary: "Place Igaram at the bottom of your deck to save Sanji",
@@ -343,7 +330,6 @@ describe("ST37-012 Chaka & Pell", () => {
     def.play({ type: "resolve-effect", optionId: "cost-h" });
     declineDefence(def);
 
-    // Attack redirected into 6000 Chaka & Pell, so Leader took 0 damage.
     expect(def.state.players.p1.life.length).toBe(lifeBefore);
     expect(def.state.players.p1.trash.map((c) => c.instanceId)).toContain(
       "cost-h",
@@ -368,7 +354,6 @@ describe("ST37-013 Nefeltari Vivi & Karoo", () => {
       ])
       .build();
 
-    // Spend 1 DON!! first so there is a rested DON!! to give.
     game.play({ type: "play-card", cardNumber: "ST37-005" });
     game.play({ type: "activate-main", cardNumber: "ST37-013" });
     game.play({ type: "resolve-effect", optionId: "c1" });

@@ -15,34 +15,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * BOOSTER PACK -TWO LEGENDS- [OP-08], as a whole-set import.
- *
- * `packages/cards/src/op08.ts` explains where the records come from; this file
- * holds the behaviour. Three identities were already in the pool as cards other
- * decks ship, and stay with those decks' files: `test/op06-yamato.test.ts`
- * (OP08-023), `test/op14-mihawk.test.ts` (OP08-036) and `test/op17-clauses.test.ts`
- * / `test/op17-xebec.test.ts` (OP08-051). Everything else in the set is here.
- *
- * ## Why no deck
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter, the documented
- * shape for a card outside a manifest. Where a clause is gated on a Leader the
- * pool would not otherwise seat -- OP-08 prints six of them, and its archetypes
- * are built on their types -- the position states that Leader and is paired
- * with the same play behind a Leader that does not satisfy the gate. A clause
- * whose gate is never shown closed is a clause nobody has tested.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that only open on the opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -52,7 +30,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -61,7 +38,6 @@ function settle(game: Game) {
   }
 }
 
-/** Decline the rest of an open effect wherever declining is offered. */
 function settleDeclining(game: Game) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -74,25 +50,12 @@ function settleDeclining(game: Game) {
   }
 }
 
-/**
- * Take the apply branch of an `optional` prompt, if one is open.
- *
- * The engine elides the prompt where declining and applying are
- * indistinguishable, so a test that always plays `"apply"` is asserting on the
- * prompt rather than on the card. This asks.
- */
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 };
 
-/**
- * Answer the "which DON!! goes back" prompt a `DON!! -N` cost opens.
- *
- * The cost is paid a card at a time and the pools are interchangeable, so any
- * answer is the same answer -- taking the first keeps the test about the card.
- */
 const payDonMinus = (game: Game) => {
   while (
     game.state.pendingEffect &&
@@ -102,7 +65,6 @@ const payDonMinus = (game: Game) => {
   }
 };
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const declineDefence = (game: Game) => {
   let guard = 0;
   while (game.state.phase === "block" || game.state.phase === "counter") {
@@ -126,7 +88,6 @@ const declineDefence = (game: Game) => {
   }
 };
 
-/** Pass the block step, stopping in the Counter step. */
 const passToCounter = (game: Game) => {
   let guard = 0;
   while (game.state.phase === "block") {
@@ -144,7 +105,6 @@ const passToCounter = (game: Game) => {
   }
 };
 
-/** Take one hit with `cardNumber` as p1's only Life card, Trigger window open. */
 const triggerFrom = (
   seed: string,
   cardNumber: string,
@@ -154,8 +114,7 @@ const triggerFrom = (
   let built = defending(seed)
     .bareTable()
     .withLife("p1", [instance("life-card", cardNumber)])
-    // `bareTable()` empties the deck, and a Trigger whose only effect is a draw
-    // is judged inert against an empty one and never offered.
+    // bareTable() empties the deck; draw-only Triggers are not offered against an empty deck.
     .withDeckTop("p1", [
       instance(`${seed}-deck-a`, "ST32-004"),
       instance(`${seed}-deck-b`, "ST32-004"),
@@ -186,8 +145,6 @@ const triggerFrom = (
   return game;
 };
 
-// --- Red ---------------------------------------------------------------------
-
 describe("OP08-001 Tony Tony.Chopper (Leader)", () => {
   covers("OP08-001", "[Activate: Main]");
 
@@ -204,8 +161,6 @@ describe("OP08-001 Tony Tony.Chopper (Leader)", () => {
       .build();
 
     game.play({ type: "activate-main", summary: "OP08-001" });
-    // The offer names the two printed types and nothing else -- and not the
-    // Leader, which carries both of them but is not a Character.
     expect(effectOptions(game.state)).toContain("bear");
     expect(effectOptions(game.state)).toContain("lapins");
     expect(effectOptions(game.state)).not.toContain("wrong");
@@ -214,7 +169,6 @@ describe("OP08-001 Tony Tony.Chopper (Leader)", () => {
     game.play({ type: "resolve-effect", optionId: "lapins" });
     settleDeclining(game);
 
-    // One DON!! each, not the pile to one of them.
     const board = game.state.players.p1.board;
     expect(
       board.find((card) => card.instanceId === "bear")!.attachedDon,
@@ -222,8 +176,6 @@ describe("OP08-001 Tony Tony.Chopper (Leader)", () => {
     expect(
       board.find((card) => card.instanceId === "lapins")!.attachedDon,
     ).toHaveLength(1);
-    // `[Once Per Turn]`: the Leader's activation is gone for the rest of the
-    // turn -- the Characters' own are not, which is why this names it.
     expect(
       game
         .legalActions()
@@ -265,9 +217,6 @@ describe("OP08-002 Marco (Leader)", () => {
       .withBoard("p2", [character("target", "ST32-004")])
       .build();
 
-    // The gate is inside the program, and the engine withholds an activation
-    // whose program would select nothing -- so the clause is not on the table
-    // rather than being an offer that resolves to nothing.
     expect(
       game
         .legalActions()
@@ -419,7 +368,6 @@ describe("OP08-007 Tony Tony.Chopper", () => {
     const found = game.state.players.p1.board.find(
       (card) => card.instanceId === "hit",
     )!;
-    // "Play ... rested": the body arrives down, so it defends and cannot swing.
     expect(found.rested).toBe(true);
   });
 
@@ -477,7 +425,6 @@ describe("OP08-008 Dalton", () => {
     settle(game);
 
     expect(hasKeyword(game.state, "p1", "dalton", "Rush")).toBe(true);
-    // The Life card joins the hand rather than being spent.
     expect(game.state.players.p1.life).toHaveLength(1);
     expect(game.state.players.p1.hand).toHaveLength(1);
   });
@@ -574,8 +521,7 @@ describe("OP08-014 Wapol", () => {
       .withBoard("p1", [character("wapol", "OP08-014")])
       .withGivenDon("p1", "wapol", 1)
       .withBoard("p2", [character("target", "ST32-004")])
-      // `bareTable()` empties both Life stacks; without one the Leader attack
-      // below simply wins the game before the turn can roll over.
+      // bareTable() gives p2 0 Life, so the Leader attack would win before turn rollover without a Life card.
       .withLife("p2", [instance("their-life", "ST32-004")])
       .withDeckTop("p2", [instance("their-draw", "ST32-004")])
       .build();
@@ -591,7 +537,6 @@ describe("OP08-014 Wapol", () => {
     declineDefence(game);
     while (game.state.turnPlayerId === "p1") game.pass();
 
-    // "Until the end of your opponent's next turn": still there on their turn.
     expect(game.state.turnPlayerId).toBe("p2");
     expect(currentPower(game.state, "p1", "wapol")).toBe(9_000);
   });
@@ -644,7 +589,6 @@ describe("OP08-016 Dr.Hiriluk", () => {
     expect(currentPower(game.state, "p1", "chopper-a")).toBe(7_000);
     expect(currentPower(game.state, "p1", "chopper-b")).toBe(7_000);
     expect(currentPower(game.state, "p1", "other")).toBe(5_000);
-    // The rest is the cost, paid whether or not anything was buffed.
     expect(
       game.state.players.p1.board.find((card) => card.instanceId === "hiriluk")!
         .rested,
@@ -674,7 +618,6 @@ describe("OP08-017 I'd Never Shoot You!!!!", () => {
     game.play({ type: "resolve-effect", optionId: "attacker" });
     settle(game);
 
-    // "During this turn": a modifier on the card, not the battle total.
     expect(currentPower(game.state, "p2", "attacker")).toBe(4_000);
   });
 
@@ -708,7 +651,6 @@ describe("OP08-018 Cloven Rose", () => {
     game.play({ type: "resolve-effect", optionId: "a" });
     game.play({ type: "resolve-effect", optionId: "b" });
     game.play({ type: "resolve-effect", optionId: "c" });
-    // Three is the printed ceiling: the fourth body is no longer on offer.
     expect(effectOptions(game.state)).not.toContain("d");
     game.play({ type: "resolve-effect", optionId: "target" });
     settle(game);
@@ -768,8 +710,6 @@ describe("OP08-019 Munch-Munch Mutation", () => {
     game.play({ type: "resolve-effect", optionId: "mine" });
     settle(game);
 
-    // Both halves are turn-scoped modifiers, so the Counter total stays 0 --
-    // the buff may land on a card that is not in this fight at all.
     expect(game.state.activeAttack?.counterPower).toBe(0);
     expect(currentPower(game.state, "p2", "attacker")).toBe(2_000);
   });
@@ -809,7 +749,6 @@ describe("OP08-020 Drum Kingdom", () => {
       .build();
 
     expect(currentPower(theirs.state, "p1", "drum")).toBe(7_000);
-    // The type is printed, so the Stage reaches only its own package.
     expect(currentPower(theirs.state, "p1", "other")).toBe(5_000);
   });
 });
@@ -829,12 +768,9 @@ describe("OP08-118 Silvers Rayleigh", () => {
 
     game.play({ type: "play-card", cardNumber: "OP08-118" });
     game.play({ type: "resolve-effect", optionId: "big" });
-    // "The other": the card that already took -3000 is off the second offer.
     expect(effectOptions(game.state)).not.toContain("big");
     game.play({ type: "resolve-effect", optionId: "small" });
 
-    // The K.O. reads the board after both debuffs, so the 5000 pushed to 2000
-    // is inside the printed ceiling and the 3000 one is too.
     expect(currentPower(game.state, "p2", "big")).toBe(2_000);
     expect(currentPower(game.state, "p2", "small")).toBe(3_000);
     game.play({ type: "resolve-effect", optionId: "small" });
@@ -845,8 +781,6 @@ describe("OP08-118 Silvers Rayleigh", () => {
     ]);
   });
 });
-
-// --- Green -------------------------------------------------------------------
 
 describe("OP08-021 Carrot (Leader)", () => {
   covers("OP08-021", "[Activate: Main]");
@@ -873,7 +807,6 @@ describe("OP08-021 Carrot (Leader)", () => {
       .withBoard("p2", [character("target", "ST32-004")])
       .build();
 
-    // No {Minks} body, so the clause can do nothing and is never offered.
     expect(
       alone
         .legalActions()
@@ -904,7 +837,6 @@ describe("OP08-022 Inuarashi", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP08-022" });
-    // The clause holds a body that is *already* rested; it rests nothing.
     expect(effectOptions(game.state)).not.toContain("up");
     game.play({ type: "resolve-effect", optionId: "down-a" });
     game.play({ type: "resolve-effect", optionId: "down-b" });
@@ -1072,8 +1004,6 @@ describe("OP08-029 Pekoms", () => {
     guarded.play({ type: "play-card", cardNumber: "OP08-091" });
     guarded.play({ type: "resolve-effect", optionId: "apply" });
     guarded.play({ type: "resolve-effect", optionId: "fodder" });
-    // The offer is still made -- the engine does not filter an immune card out
-    // of a target list -- and the K.O. simply does not land.
     guarded.play({ type: "resolve-effect", optionId: "shielded" });
     settle(guarded);
     expect(
@@ -1330,8 +1260,6 @@ describe("OP08-039 Zou", () => {
   });
 });
 
-// --- Blue --------------------------------------------------------------------
-
 describe("OP08-040 Atmos", () => {
   covers("OP08-040", "[On Play]");
 
@@ -1355,7 +1283,6 @@ describe("OP08-040 Atmos", () => {
     settle(game);
 
     expect(game.state.players.p2.board).toHaveLength(0);
-    // Revealed, not spent: both cards are still in hand.
     expect(
       game.state.players.p1.hand.map((card) => card.instanceId).sort(),
     ).toEqual(["wb-a", "wb-b"]);
@@ -1414,7 +1341,6 @@ describe("OP08-041 Aphelandra", () => {
     applyOptional(game);
     settleDeclining(game);
 
-    // The colon puts the return on the cost side: it happens either way.
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "aphelandra",
     ]);
@@ -1443,7 +1369,6 @@ describe("OP08-042 Edward Weevil", () => {
       attackerInstanceId: "weevil",
       targetInstanceId: "p2-leader",
     });
-    // "1 Character", so its own body is a legal answer too.
     expect(effectOptions(game.state)).toContain("own");
     game.play({ type: "resolve-effect", optionId: "theirs" });
     declineDefence(game);
@@ -1480,8 +1405,6 @@ describe("OP08-043 Edward.Newgate", () => {
     ).toBe(12);
 
     while (game.state.turnPlayerId === "p1") game.pass();
-    // The attack is still legal -- the price is payable -- and declaring it
-    // trashes the two cards before the Block window opens.
     game.play({
       type: "attack",
       attackerInstanceId: "theirs",
@@ -1509,7 +1432,6 @@ describe("OP08-043 Edward.Newgate", () => {
     settle(game);
     while (game.state.turnPlayerId === "p1") game.pass();
 
-    // One card in hand from the draw step, and the toll is two.
     expect(
       game
         .legalActions()
@@ -1602,12 +1524,10 @@ describe("OP08-045 Thatch", () => {
     applyOptional(game);
     game.play({ type: "resolve-effect", optionId: "their-life" });
     game.play({ type: "resolve-effect", optionId: "thatch" });
-    // The replacement is Thatch's controller's to take, not the attacker's.
     expect(game.state.activePlayer).toBe("p1");
     game.play({ type: "resolve-effect", optionId: "replace:thatch" });
     settle(game);
 
-    // Trashed rather than K.O.'d, and its controller is a card up.
     expect(game.state.players.p1.board).toHaveLength(0);
     expect(
       game.state.players.p1.trash.map((card) => card.instanceId),
@@ -1620,8 +1540,6 @@ describe("OP08-045 Thatch", () => {
   it('answers a lost fight too -- the printed clause reads "or K.O.\'d"', () => {
     const game = defending("op08-045-battle")
       .bareTable()
-      // Only a rested Character can be attacked, which is the position a body
-      // that has already swung is in.
       .withBoard("p1", [character("thatch", "OP08-045", { rested: true })])
       .withBoard("p2", [character("attacker", "OP08-047")])
       .withDeckTop("p1", [instance("replacement-draw", "ST32-004")])
@@ -1638,8 +1556,6 @@ describe("OP08-045 Thatch", () => {
     ) {
       game.pass();
     }
-    // The offer reaches the defender inside the battle, which is what makes a
-    // lost fight answerable at all.
     game.play({ summary: "Trash Thatch and draw 1 card" });
     settle(game);
 
@@ -1867,7 +1783,6 @@ describe("OP08-055 Phoenix Brand", () => {
     game.play({ type: "resolve-effect", optionId: "target" });
     settle(game);
 
-    // Buried, not K.O.'d: it is at the bottom of its owner's deck.
     expect(game.state.players.p2.board).toHaveLength(0);
     expect(game.state.players.p2.trash).toHaveLength(0);
     expect(game.state.players.p2.deck.at(-1)!.instanceId).toBe("target");
@@ -1889,8 +1804,6 @@ describe("OP08-056 Moby Dick", () => {
       .withDeckTop("p1", [instance("drawn", "ST32-004")])
       .build();
 
-    // Jozu's own cost returns the {Whitebeard Pirates} body to hand, which is
-    // "removed from the field by an effect".
     game.play({ type: "play-card", cardNumber: "OP08-047" });
     applyOptional(game);
     game.play({ type: "resolve-effect", optionId: "wb" });
@@ -1899,7 +1812,6 @@ describe("OP08-056 Moby Dick", () => {
     expect(
       game.state.players.p1.hand.some((card) => card.instanceId === "wb"),
     ).toBe(true);
-    // The Stage's own draw happened: the top card left the deck.
     expect(
       game.state.players.p1.deck.some((card) => card.instanceId === "drawn"),
     ).toBe(false);
@@ -1912,8 +1824,6 @@ describe("OP08-056 Moby Dick", () => {
     expect(game.state.players.p1.stage?.cardNumber).toBe("OP08-056");
   });
 });
-
-// --- Purple ------------------------------------------------------------------
 
 describe("OP08-057 King (Leader)", () => {
   covers("OP08-057", "[Activate: Main]");
@@ -1988,8 +1898,6 @@ describe("OP08-058 Charlotte Pudding (Leader)", () => {
     applyOptional(game);
     settle(game);
 
-    // The two the opponent's next attacks turn over, not two of the player's
-    // choosing -- and the third stays hidden.
     const life = game.state.players.p1.life;
     expect(life.map((card) => card.faceUp === true)).toEqual([
       true,
@@ -2055,7 +1963,6 @@ describe("OP08-059 Alber", () => {
       .withBoard("p1", [character("alber", "OP08-059")])
       .withHand("p1", [instance("king", "OP08-060")])
       .build();
-    // Nine DON!! on the field, not ten.
     game.state.players.p1.donDeck.push(
       ...game.state.players.p1.restedDon.splice(0),
     );
@@ -2178,8 +2085,6 @@ describe("OP08-063 Charlotte Katakuri", () => {
     settle(game);
 
     expect(game.state.players.p1.life[0]!.faceUp).toBeFalsy();
-    // The DON!! comes out of the DON!! deck rather than off the field, which
-    // is what makes this ramp rather than a refund.
     expect(game.state.players.p1.donDeck).toHaveLength(0);
   });
 
@@ -2279,10 +2184,7 @@ describe("OP08-067 Charlotte Pudding", () => {
   });
 
   it("passes quietly and spends its turn when the DON!! deck has nothing left", () => {
-    // The Leader answers the same two-DON!! return first and takes both back,
-    // so Pudding would add from an empty DON!! deck. Nothing is shown for it,
-    // but the clause is mandatory, so it has fired and its [Once Per Turn] use
-    // is gone (Bandai's ST34-001#1 for the same shape).
+    // Bandai ST34-001#1: mandatory add from an empty DON!! deck fires and consumes [Once Per Turn].
     const game = table("op08-067-empty")
       .bareTable()
       .withLeader("p1", "OP09-061")
@@ -2389,8 +2291,6 @@ describe("OP08-069 Charlotte Linlin", () => {
     settle(game);
 
     expect(game.state.players.p1.life[0]!.instanceId).toBe("banked");
-    // Their Character joins their Life face-up, which is a removal that hands
-    // the card back rather than a K.O.
     expect(game.state.players.p2.board).toHaveLength(0);
     expect(game.state.players.p2.life[0]!.instanceId).toBe("theirs");
     expect(game.state.players.p2.life[0]!.faceUp).toBe(true);
@@ -2472,8 +2372,6 @@ describe("OP08-071 Count Niwatori and OP08-073 Viscount Hiyoko", () => {
       .withDeckTop("p1", [instance("niwatori", "OP08-071")])
       .build();
 
-    // A K.O. by its own controller on their own turn: `[Opponent's Turn]` is
-    // what keeps the fetch from firing.
     game.play({ type: "play-card", cardNumber: "OP08-091" });
     settleDeclining(game);
     expect(
@@ -2511,23 +2409,17 @@ describe("OP08-074 Black Maria", () => {
       .bareTable()
       .withBoard("p1", [character("maria", "OP08-074")])
       .withDonDeck("p1", 5)
-      // Six of the opponent's ten pushed back into their DON!! deck, so their
-      // field is the four this clause has to come down to.
       .withDonDeck("p2", 6)
       .build();
 
     game.play({ type: "activate-main", summary: "OP08-074" });
     settle(game);
-    // `withDonDeck` moves five of the ten off the field so there is something
-    // to add, so five back on is a full field again.
     expect(
       game.state.players.p1.activeDon.length +
         game.state.players.p1.restedDon.length,
     ).toBe(10);
 
     while (game.state.turnPlayerId === "p1") game.pass();
-    // Squared up to the opponent's field count, which is what the booking is
-    // for: the number is not knowable when the clause resolves.
     expect(
       game.state.players.p1.activeDon.length +
         game.state.players.p1.restedDon.length,
@@ -2535,9 +2427,7 @@ describe("OP08-074 Black Maria", () => {
   });
 
   it("still hands the DON!! back after she has left the field", () => {
-    // Bandai's OP-08 Q&A: removed on the turn she was activated, "Do I still
-    // return DON!! cards ... at the end of this turn? Yes, you do." The debt is
-    // the player's, not hers.
+    // Bandai OP-08 Q&A (OP08-074): end-of-turn DON!! return is tracked on the player even if Maria leaves.
     const game = table("op08-074-removed")
       .bareTable()
       .withBoard("p1", [
@@ -2553,7 +2443,6 @@ describe("OP08-074 Black Maria", () => {
       .build();
     game.play({ type: "activate-main", summary: "OP08-074" });
     settle(game);
-    // A sixth Character makes room by trashing her.
     game.play({ type: "play-card", cardNumber: "ST32-004" });
     game.play({ type: "resolve-effect", optionId: "maria" });
     expect(
@@ -2571,10 +2460,7 @@ describe("OP08-074 Black Maria", () => {
   });
 
   it("answers every returned-DON!! clause with the DON!! it hands back", () => {
-    // The same Q&A: the end-of-turn return lets "When a DON!! card on your
-    // field is returned to your DON!! deck" effects of other cards activate,
-    // and OP09-061's Q&A says the same of that Leader. It was paid past the
-    // point where anything could answer, so none of them did.
+    // Bandai OP08-074 & OP09-061 Q&As: end-of-turn DON!! return must still fire 'When DON!! is returned' reactions.
     const game = table("op08-074-reactions")
       .bareTable()
       .withLeader("p1", "OP09-061")
@@ -2604,12 +2490,10 @@ describe("OP08-074 Black Maria", () => {
     expect(answered).toEqual(
       expect.arrayContaining(["OP09-061", "OP08-067", "OP05-074"]),
     );
-    // Six back, then the Leader's two, Pudding's one and Kid's one again.
     expect(
       game.state.players.p1.activeDon.length +
         game.state.players.p1.restedDon.length,
     ).toBe(8);
-    // And the turn ends: answering them is part of ending it.
     expect(game.state.turnPlayerId).toBe("p2");
     expect(seen.some((event) => event.type === "turn-ended")).toBe(true);
   });
@@ -2740,8 +2624,6 @@ describe("OP08-077 Conquest of the Sea", () => {
       .withBoard("p2", [character("a", "OP08-047")])
       .build();
 
-    // The Leader gate is the program's outermost `if`, so the Event is not
-    // offered at all rather than being an activation that resolves to nothing.
     expect(
       game.legalActions().some((action) => action.summary.includes("OP08-077")),
     ).toBe(false);
@@ -2777,7 +2659,6 @@ describe("OP08-119 Kaido & Linlin", () => {
     payDonMinus(game);
     settle(game);
 
-    // "All Characters other than this Character" -- both sides of the board.
     expect(game.state.players.p1.board.map((card) => card.instanceId)).toEqual([
       "pair",
     ]);
@@ -2804,7 +2685,6 @@ describe("OP08-119 Kaido & Linlin", () => {
       attackerInstanceId: "pair",
       targetInstanceId: "p2-leader",
     });
-    // The clause itself: the one offer that names the cost.
     expect(summaries()[0]).toContain("DON!! −10");
     game.play({ type: "resolve-effect", optionId: "apply" });
 
@@ -2820,10 +2700,7 @@ describe("OP08-119 Kaido & Linlin", () => {
   });
 
   it("asks nothing about where its ten DON!! came from: the field is empty", () => {
-    // DON!! given to the Leader and to the Characters the wipe then K.O.s. Ten
-    // is every DON!! on the field, so re-homing has nothing to swap -- but the
-    // prompt opened anyway, once with rows summing to fewer DON!! than the
-    // cost (the K.O.'d bodies' pools were gone) so it could never be confirmed.
+    // Regression: DON!! given to K.O.'d bodies must not open an unconfirmable re-homing prompt with fewer DON!! than cost.
     const game = table("op08-119-given-don")
       .bareTable()
       .withBoard("p1", [
@@ -2886,14 +2763,12 @@ describe("OP08-046 Shakuyaku", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "fodder" });
     game.play({ type: "resolve-effect", optionId: "theirs" });
-    // The card off their hand is theirs to choose.
     expect(game.state.activePlayer).toBe("p2");
     game.play({ type: "resolve-effect", optionId: "t1" });
     settle(game);
 
     expect(game.state.players.p2.hand).toHaveLength(4);
     expect(game.state.players.p2.deck.at(-1)!.instanceId).toBe("t1");
-    // The rest is the price, paid after the clause pays out.
     expect(
       game.state.players.p1.board.find(
         (card) => card.instanceId === "shakuyaku",
@@ -2933,8 +2808,6 @@ describe("OP08-046 Shakuyaku", () => {
   });
 });
 
-// --- Black -------------------------------------------------------------------
-
 describe("OP08-079 Kaido", () => {
   covers("OP08-079", "[Activate: Main]");
 
@@ -2958,7 +2831,6 @@ describe("OP08-079 Kaido", () => {
     game.play({ type: "resolve-effect", optionId: "their-card" });
     settle(game);
 
-    // Trashed, not K.O.'d.
     expect(game.state.players.p2.board).toHaveLength(0);
     expect(
       game.state.players.p2.trash.map((card) => card.instanceId).sort(),
@@ -2978,7 +2850,6 @@ describe("OP08-079 Kaido", () => {
     game.play({ type: "resolve-effect", optionId: "fodder" });
     settleDeclining(game);
 
-    // The card from hand is the cost and is spent either way.
     expect(game.state.players.p1.hand).toHaveLength(0);
     expect(game.state.players.p2.board).toHaveLength(1);
   });
@@ -3029,7 +2900,6 @@ describe("OP08-081 Guernica", () => {
       .withDeckTop("p2", [instance("their-draw", "ST32-004")])
       .build();
 
-    // Sheepshead's aura is what puts a 1-cost body at cost 0.
     expect(
       effectiveCost(
         game.state,
@@ -3066,7 +2936,6 @@ describe("OP08-082 Sasaki", () => {
       .build();
 
     game.play({ type: "activate-main", summary: "OP08-082" });
-    // The DON!! rest is the cost; resting itself is the half it may decline.
     game.play({ type: "resolve-effect", optionId: "skip" });
     game.play({ type: "resolve-effect", optionId: "target" });
     settle(game);
@@ -3478,7 +3347,6 @@ describe("OP08-094 Imperial Flame", () => {
     game.play({ type: "resolve-effect", optionId: "t3" });
     settle(game);
 
-    // The Counter adds no power at all -- the whole card is the removal.
     expect(game.state.activeAttack?.counterPower).toBe(0);
     expect(game.state.players.p2.board).toHaveLength(1);
   });
@@ -3518,7 +3386,6 @@ describe("OP08-095 Iron Body Fang Flash", () => {
       .withBoard("p1", [character("mine", "ST32-004")])
       .build();
 
-    // Nothing in the trash, so the Event is not on the table at all.
     expect(
       thin.legalActions().some((action) => action.summary.includes("OP08-095")),
     ).toBe(false);
@@ -3606,7 +3473,6 @@ describe("OP08-097 Heliceratops", () => {
 
     game.play({ summary: "[OP08-097]" });
     game.play({ type: "resolve-effect", optionId: "target" });
-    // Cost 2 minus 2 is 0, which is what the K.O. half is written for.
     game.play({ type: "resolve-effect", optionId: "target" });
     settle(game);
 
@@ -3620,8 +3486,6 @@ describe("OP08-097 Heliceratops", () => {
     expect(game.state.pendingEffect).toBeNull();
   });
 });
-
-// --- Yellow ------------------------------------------------------------------
 
 describe("OP08-098 Kalgara (Leader)", () => {
   covers("OP08-098", "[When Attacking]");
@@ -3651,7 +3515,6 @@ describe("OP08-098 Kalgara (Leader)", () => {
     expect(
       game.state.players.p1.board.map((card) => card.instanceId),
     ).toContain("wyper");
-    // "If you do": the Life card only moves because a body landed.
     expect(game.state.players.p1.life).toHaveLength(1);
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toContain(
       "life-a",
@@ -3690,9 +3553,6 @@ describe("OP08-100 South Bird", () => {
     game.play({ type: "play-card", cardNumber: "OP08-100" });
     settle(game);
 
-    // The Stage it names is an OP-07 card and is not in the imported pool, so
-    // nothing here can be found -- what this pins is that the look happens and
-    // the deck comes back whole.
     expect(game.state.players.p1.deck).toHaveLength(2);
     expect(game.state.players.p1.board.map((card) => card.cardNumber)).toEqual([
       "OP08-100",
@@ -3724,8 +3584,6 @@ describe("OP08-101 Charlotte Angel", () => {
     expect(game.state.players.p1.life).toHaveLength(1);
 
     while (game.state.turnPlayerId === "p1") game.pass();
-    // The card is whatever is on top when the turn ends, which is why the
-    // clause is booked rather than resolved on the spot.
     expect(game.state.players.p1.life.map((card) => card.instanceId)).toEqual([
       "banked",
       "kept",
@@ -3758,7 +3616,6 @@ describe("OP08-102 Charlotte Opera", () => {
     game.play({ type: "play-card", cardNumber: "OP08-102" });
     applyOptional(game);
     game.play({ type: "resolve-effect", optionId: "fodder" });
-    // Four Life cards, so a 4-cost is inside the ceiling and a 6-cost is not.
     expect(effectOptions(game.state)).toContain("inside");
     expect(effectOptions(game.state)).not.toContain("outside");
     game.play({ type: "resolve-effect", optionId: "inside" });
@@ -3852,8 +3709,6 @@ describe("OP08-105 Jewelry Bonney", () => {
       game.play({ type: "resolve-effect", optionId: options[0]! });
     }
 
-    // Two drawn and one of them spent, so the hand is one card up and both
-    // draws have come off the deck.
     expect(game.state.players.p1.hand).toHaveLength(1);
     expect(game.state.players.p1.deck).toHaveLength(0);
   });
@@ -3884,8 +3739,6 @@ describe("OP08-105 Jewelry Bonney", () => {
     const before = game.state.players.p1.hand.length;
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
     settle(game);
-    // Two drawn and one of them spent, so the hand is up by one; the Trigger
-    // card itself is in the trash beside what was discarded.
     expect(game.state.players.p1.hand).toHaveLength(before + 1);
   });
 });
@@ -3907,8 +3760,6 @@ describe("OP08-106 Nami", () => {
 
     game.play({ type: "play-card", cardNumber: "OP08-106" });
     applyOptional(game);
-    // The cost names a card with a [Trigger], which is a derived fact rather
-    // than a word in the text.
     expect(effectOptions(game.state)).toEqual(["trigger-card"]);
     game.play({ type: "resolve-effect", optionId: "trigger-card" });
     game.play({ type: "resolve-effect", optionId: "target" });
@@ -3929,8 +3780,6 @@ describe("OP08-106 Nami", () => {
     game.play({ type: "resolve-effect", optionId: "op08-106-trigger-hand-0" });
     settle(game);
 
-    // The [Trigger] card in hand paid the cost, so it is in the trash beside
-    // the Life card that ran this.
     expect(
       game.state.players.p1.trash.map((card) => card.instanceId),
     ).toContain("op08-106-trigger-hand-0");
@@ -4011,7 +3860,6 @@ describe("OP08-110 Wyper", () => {
     game.play({ type: "play-card", cardNumber: "OP08-110" });
     settle(game);
 
-    // The Stage it names is an OP-07 card, outside the imported pool.
     expect(game.state.players.p1.deck).toHaveLength(2);
     expect(game.state.players.p1.hand).toHaveLength(0);
   });
@@ -4124,8 +3972,6 @@ describe("OP08-114 S-Hawk", () => {
         instance("their-a", "ST32-004"),
         instance("their-b", "ST32-004"),
       ])
-      // <Slash>, and big enough to win the fight -- which is what the printed
-      // clause refuses. A <Strike> body of the same size would K.O. it.
       .withBoard("p2", [character("slash", "OP08-084")])
       .build();
 
@@ -4138,8 +3984,6 @@ describe("OP08-114 S-Hawk", () => {
     });
     declineDefence(game);
 
-    // A 7000 <Strike> would not have got there anyway; what this pins is that
-    // an attacker that *does* out-power it still cannot K.O. it in battle.
     expect(game.state.players.p1.board).toHaveLength(1);
   });
 
@@ -4207,8 +4051,6 @@ describe("OP08-115 The Earth Will Not Lose!", () => {
     passToCounter(wrong);
     wrong.play({ summary: "[OP08-115]" });
     settleDeclining(wrong);
-    // `powerWhen` is what keeps the forecast honest: behind the wrong Leader
-    // the Counter adds nothing at all, and the offer's own summary says so.
     expect(wrong.state.activeAttack?.counterPower).toBe(0);
   });
 
@@ -4277,8 +4119,6 @@ describe("OP08-117 Burn Blade", () => {
     settle(game);
 
     expect(game.state.players.p2.board).toHaveLength(0);
-    // The Life card is trashed, not banked into hand -- it is in the trash
-    // beside the Event that spent it.
     expect(
       game.state.players.p1.trash.map((card) => card.instanceId),
     ).toContain("spent");

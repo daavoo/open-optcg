@@ -70,7 +70,6 @@ describe("Sealed Battle promo Leader identity", () => {
   it("registers with the stats both retailer sources agree on", () => {
     const card = requirePlayableCard(WILDCARD);
     expect(card.category).toBe("leader");
-    // A Leader's `cost` field carries its Life; 4 for this promo.
     expect(card.cost).toBe(4);
     expect(card.power).toBe(5000);
     expect(card.attribute).toBe("Strike");
@@ -87,7 +86,6 @@ describe("Sealed Battle promo Leader identity", () => {
 
   it("deals 4 Life through the normal setup path", () => {
     expect(cardFacts(WILDCARD).cost).toBe(4);
-    // It prints no DON!! text, so it runs the standard ten-card DON!! deck.
     expect(cardFacts(WILDCARD).donDeckSize).toBe(10);
   });
 });
@@ -108,7 +106,6 @@ describe("identity wildcard resolution", () => {
     ]) {
       expect(hasCardName(WILDCARD, name)).toBe(true);
     }
-    // Its own printed name still works, and other cards are unaffected.
     expect(hasCardName(WILDCARD, "Monkey.D.Luffy")).toBe(true);
     expect(hasCardName("ST21-001", "Edward.Newgate")).toBe(false);
   });
@@ -140,8 +137,7 @@ describe("identity wildcard resolution", () => {
   });
 
   it("is the only wildcard in the registry, and it is a Leader", () => {
-    // Character-side `types.includes` calls are deliberately left un-routed
-    // because no wildcard card can be on the board. This is that assumption.
+    // Engine invariant: Character-side types.includes calls assume no wildcard card can enter the board.
     const wildcards = [...cardRegistry.values()].filter((card) =>
       isIdentityWildcard(card.cardNumber),
     );
@@ -152,7 +148,6 @@ describe("identity wildcard resolution", () => {
 
 describe("wildcard Leader in a real game", () => {
   it("satisfies an {Elbaph}-gated static ability", () => {
-    // OP17-094 Rodo: "[printed text omitted -- pnpm card:text OP17-094]" Printed cost 1.
     const under = scenario("ST21-001");
     under.players.p1.board = [character("rodo", "OP17-094")];
     expect(effectiveCost(under, "p1", under.players.p1.board[0]!)).toBe(1);
@@ -165,8 +160,6 @@ describe("wildcard Leader in a real game", () => {
   });
 
   it("turns an Elbaph giant on, which switches the whole package on", () => {
-    // OP17-081 Gerd is +12 cost only under an {Elbaph} Leader. With the wildcard
-    // it becomes the cost-12 body that OP17-082 Sanji's +3000 looks for.
     const state = scenario(WILDCARD);
     state.players.p1.board = [
       character("gerd", "OP17-081"),
@@ -176,7 +169,6 @@ describe("wildcard Leader in a real game", () => {
   });
 
   it("satisfies a Leader-name-gated Event clause", () => {
-    // OP15-075 El Thor gates its whole program on "If your Leader is [Enel]".
     const state = scenario(WILDCARD);
     state.players.p1.hand = [{ instanceId: "thor", cardNumber: "OP15-075" }];
     state.players.p2.board = [character("target", "FIX-001")];
@@ -191,7 +183,6 @@ describe("wildcard Leader in a real game", () => {
       ...play!,
       revision: state.revision,
     }).state;
-    // The Enel-only clause opened, so the buff choice is on offer.
     expect(
       getLegalActions(next, "p1").filter(
         (action) => action.type === "resolve-effect",
@@ -200,16 +191,8 @@ describe("wildcard Leader in a real game", () => {
   });
 });
 
-/**
- * Edge decisions the printed text does not settle for a simulator. Each is a
- * choice, pinned here so it is visible rather than accidental.
- */
 describe("wildcard edge decisions", () => {
   it("is symmetric: an opponent's effect reads the wildcard's identity too", () => {
-    // The clause is a property of the card ("is treated as a card with all card
-    // names, types and attributes"), not of who is asking, so a clause the
-    // *opponent* controls that names a type also sees it. The alternative --
-    // wildcard only for its own controller -- has no support in the text.
     const state = scenario(WILDCARD);
     expect(hasCardType(state.players.p1.leaderCardNumber, "Kid Pirates")).toBe(
       true,
@@ -217,11 +200,6 @@ describe("wildcard edge decisions", () => {
   });
 
   it("is not excluded by an 'other than [X]' clause", () => {
-    // `excludeName` deliberately still reads printed name. Every current user of
-    // it targets Characters ("other than [Dr. Hogback]", "[Charlotte Oven]"),
-    // and routing it through `hasCardName` would also change how aliased
-    // Characters like EB04-038 Rosinante & Law are excluded -- a behaviour change
-    // in shipped decks, for a case a Leader-only wildcard cannot reach.
     expect(requireKnownCard(WILDCARD).name).toBe("Monkey.D.Luffy");
   });
 });

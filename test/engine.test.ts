@@ -46,15 +46,7 @@ function completeSetup(initial = createGame(input)) {
 }
 
 describe("deterministic rules kernel", () => {
-  /**
-   * Comprehensive Rules 6-5-6-1: "Neither player can battle on their first
-   * turn." Both first turns, which `turn` counts as 1 and 2.
-   *
-   * Locked down because it reads like an off-by-one against 6-3-1 and 6-4-1,
-   * which restrict the skipped draw and the single DON!! to "the player going
-   * first" only. That contrast is deliberate, and an audit already once
-   * "corrected" this to turn 1 on the strength of it.
-   */
+  // CR 6-5-6-1 bars battling on both first turns (turn 1 and 2), unlike CR 6-3-1 and 6-4-1
   it("bars battling on both players' first turns, not just the first player's", () => {
     const state = completeSetup();
     state.players.p1.board = [
@@ -131,12 +123,6 @@ describe("deterministic rules kernel", () => {
   });
 
   it("prices a failing attack in DON!! rather than only calling it worthless", () => {
-    // The bug this covers: `counterShortfall === 0` told a policy an attack
-    // achieves nothing, and nothing told it how close the attack was to
-    // achieving something. An LLM run spent its whole DON!! pool on bodies
-    // that could not attack yet while a Character sat one DON!! short of the
-    // opposing Leader, four turns running, correctly refusing the swing every
-    // time.
     const state = completeSetup();
     state.turn = 3;
     setTurnPlayer(state, "p1");
@@ -166,14 +152,10 @@ describe("deterministic rules kernel", () => {
       donToReach: Math.ceil((leaderDefence - 2000) / 1000),
       unspentActiveDon: 2,
     });
-    // Out of reach with 2 DON!!, and the summary says so rather than implying
-    // the pump is available.
     expect(failing?.summary).toContain(
       "no amount of your 2 active DON!! reaches this target, which needs 3",
     );
 
-    // An attack that already reaches carries no price, because there is
-    // nothing to buy: the attacker wins ties, so reaching is hitting.
     const connecting = attacks.find(
       (action) => action.attackerInstanceId === "p1-leader",
     );
@@ -182,12 +164,6 @@ describe("deterministic rules kernel", () => {
   });
 
   it("flags a just-played, Rush-less Character as summoning sick in the observation", () => {
-    // The bug this covers: a policy choosing actions from the observation had
-    // no field saying a Character couldn't attack merely because it was
-    // played this turn -- it had to notice `playedTurn === turn` itself and
-    // separately recall from the card's text that it lacks Rush. `blocker`
-    // and `negated` already spell out derived facts like this directly; this
-    // one silently did not.
     const state = completeSetup();
     state.turn = 3;
     state.players.p1.board = [
@@ -521,8 +497,6 @@ describe("deterministic rules kernel", () => {
       seed: input.seed,
     });
     service.act(observation.gameId, observation.revision, "r0:mulligan:keep");
-    // Two readers see one object; two copies are two objects, each as deep a
-    // copy as the event log -- which is the part `structuredClone` copied too.
     expect(readers[0]?.result.state).toBe(readers[1]?.result.state);
     expect(copies[0]?.result.state).not.toBe(copies[1]?.result.state);
     expect(copies[0]?.result.state).toStrictEqual(readers[0]?.result.state);
@@ -541,14 +515,10 @@ describe("deterministic rules kernel", () => {
         createGame({ ...input, p1: resolveDeck(deckId) }),
       ).not.toThrow();
     }
-    // Rejecting a deck the repository does not ship is the catalog's job now
-    // that the engine is handed an already-resolved decklist.
     expect(() => resolveDeck("NOT-A-DECK")).toThrow(/UNSUPPORTED_DECK/);
   });
 
   it("deals a deck the catalog has never heard of", () => {
-    // The point of taking a resolved deck: this decklist is in no manifest, and
-    // the engine neither knows nor cares. Only the card numbers have to be real.
     const homebrew: ResolvedDeck = {
       leader: "FIX-LEADER-R",
       cards: Array.from({ length: 50 }, (_, index) =>
@@ -566,8 +536,6 @@ describe("deterministic rules kernel", () => {
   });
 
   it("orders matchup seed slots by deck contents when there is no deck id", () => {
-    // `seedMode: "matchup"` normally orders the seats by deck id. A deck with no
-    // id falls back to its contents, so the two seatings still agree.
     const red = {
       leader: "FIX-LEADER-R",
       cards: [...resolveDeck("FIXTURE-RED").cards],
@@ -620,8 +588,6 @@ describe("deterministic rules kernel", () => {
       ),
     ].filter((cardNumber): cardNumber is string => Boolean(cardNumber));
     expect(st35Cards).toHaveLength(15);
-    // Every identity a format deck names is in the registry, which is the only
-    // support question left: a card is in it once the engine runs its text.
     for (const cardNumber of [
       ...st35Cards,
       "ST21-001",
@@ -821,8 +787,6 @@ describe("deterministic rules kernel", () => {
   });
 
   it("records a hashed provenance entry for every reference source", () => {
-    // 32, plus the ST10 and ST18 cardlists, which are set-series pages of
-    // their own.
     expect(referenceManifest.sources).toHaveLength(34);
     for (const source of referenceManifest.sources) {
       expect(source.sha256).toMatch(/^[a-f0-9]{64}$/);

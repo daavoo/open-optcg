@@ -168,10 +168,6 @@ describe("implemented ST32 rules", () => {
     );
     state = applied.state;
     expect(state.players.p2.board[0]?.cannotRestUntilTurn).toBe(4);
-    // A Character that cannot be rested cannot attack and cannot block, so it
-    // stands there active with no legal action. Without the step and the two
-    // observed fields, neither the log nor the card-detail panel can say why --
-    // the trace that prompted this showed an empty event list for the choice.
     expect(applied.events).toContainEqual({
       type: "rest-prevented",
       playerId: "p2",
@@ -195,8 +191,6 @@ describe("implemented ST32 rules", () => {
     let state = scenario();
     state.players.p1.hand = [card("oden", "ST32-002")];
     state.players.p1.deck = [card("draw", "OP12-023")];
-    // OP17-089 Jaguar.D.Saul is printed at 4 and carries a static +12, so its
-    // effective cost is 16 -- above the ceiling, while its base cost is not.
     state.players.p2.board = [character("saul", "OP17-089")];
     state = submit(
       state,
@@ -394,10 +388,6 @@ describe("implemented ST32 rules", () => {
 
   covers("OP12-026", "[Activate: Main]");
   it("offers Kuina against an empty board, where only the DON!! half pays", () => {
-    // "Up to 1" makes declining legal, and it is the only way to reach the
-    // DON!! half against an empty board. The rest target is a choice inside
-    // the activation now, so the offer itself is the same one either way --
-    // the register this replaced spelled the declined target into the id.
     const state = scenario();
     state.players.p1.board = [character("kuina", "OP12-026")];
     expect(
@@ -431,9 +421,6 @@ describe("implemented ST32 rules", () => {
           action.type === "play-card" && action.cardInstanceId === "ryuma",
       ),
     );
-    // Ryuma's controller picks the target; Koushirou's controller then decides
-    // whether the replacement applies. The replacement is no longer offered in
-    // the same list as the target, because it is not the same player's choice.
     state = submit(
       state,
       requireAction(

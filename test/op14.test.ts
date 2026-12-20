@@ -9,19 +9,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * OP14 "Extreme Battle!!", card by card.
- *
- * The set ships as a whole series rather than as a deck (see
- * `packages/cards/src/op14.ts`), so these positions are built on the format's
- * own ST31/ST32 decks with the OP14 card put where the clause under test needs
- * it -- the same shape `op15.test.ts` uses, and for the same reason: a clause
- * that only works next to its own archetype has a hidden dependency, and a
- * neutral board is what surfaces one.
- *
- * `bareTable()` leaves both decks empty, so a clause that looks at or draws
- * from the deck says so by stacking one with `withDeckTop`.
- */
 const table = (seed: string) =>
   scenario()
     .decks(
@@ -32,11 +19,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/**
- * Decline the block and Counter steps of a declared attack, so the battle
- * resolves. Written as a loop because the engine skips a step the defender has
- * no options for.
- */
 const declineDefence = (game: {
   state: { phase: string };
   pass: () => unknown;
@@ -46,14 +28,6 @@ const declineDefence = (game: {
   }
 };
 
-/**
- * A position in which p1's top Life card is `cardNumber`, p2 has just taken the
- * Life card off with an attack, and p1 is being offered the Trigger.
- *
- * A Trigger is only reachable through real damage, so the whole battle is
- * driven rather than the pending window written by hand -- which is also what
- * proves the card is offered at all.
- */
 const atTriggerWindow = (
   seed: string,
   triggerInstanceId: string,
@@ -98,8 +72,6 @@ describe("OP14-001 Trafalgar Law (Leader)", () => {
     game.play({ type: "resolve-effect", optionId: "small" });
     game.play({ type: "resolve-effect", optionId: "big" });
 
-    // OP14-013 prints 0 power and OP14-015 prints 8000; after the swap the
-    // 1-cost body is the 8000 one.
     expect(currentPower(game.state, "p1", "small")).toBe(8000);
     expect(currentPower(game.state, "p1", "big")).toBe(0);
     expect(
@@ -236,7 +208,6 @@ describe('OP14-003 Capone"Gang"Bege', () => {
       .withDeckTop("p2", copies(3, "ST32-005", "p2-deck"))
       .build();
 
-    // Gladius' [On K.O.] is the removal: 4000 base power, so Bege is immune.
     game.pass();
     game.play({
       type: "attack",
@@ -259,8 +230,6 @@ describe('OP14-003 Capone"Gang"Bege', () => {
       .withBoard("p2", [character("bege", "OP14-003", { rested: true })])
       .build();
 
-    // OP14-027 Shanks is a 9000 base body: its rest-on-rest clause reaches
-    // Bege, which is the mirror of the immunity above.
     game.play({
       type: "attack",
       attackerInstanceId: "shanks",
@@ -350,7 +319,6 @@ describe("OP14-009 Trafalgar Law", () => {
     game.play({ type: "resolve-effect", optionId: "fodder-2" });
     game.play({ type: "resolve-effect", optionId: "law" });
 
-    // ST31's Leader prints 5000 and OP14-009 prints 10000.
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(10000);
     expect(currentPower(game.state, "p1", "law")).toBe(5000);
   });
@@ -445,7 +413,6 @@ describe("OP14-010 Basil Hawkins", () => {
     expect(
       game.state.players.p1.board.map((card) => card.instanceId),
     ).toContain("found");
-    // The four it passed over went to the bottom rather than the trash.
     expect(game.state.players.p1.deck).toHaveLength(4);
   });
 });
@@ -618,9 +585,6 @@ describe("OP14-016 X.Drake", () => {
   });
 
   it("saves a Supernovas body for the price of the Leader's power", () => {
-    // On p2's turn, which is what "[Opponent's Turn]" costs to stage: the
-    // replacement is offered against an opponent's effect, and an effect that
-    // removes a p1 Character on p1's own turn is not one Drake may answer.
     const game = scenario()
       .decks(
         "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -636,8 +600,6 @@ describe("OP14-016 X.Drake", () => {
       .withHand("p2", [instance("whitey", "OP17-014")])
       .build();
 
-    // OP17-014 Whitey Bay's [On Play] K.O.s a 2000-power body; Drake answers
-    // it, and the Leader takes −2000 instead.
     game.play({ type: "play-card", cardNumber: "OP17-014" });
     game.play({ type: "resolve-effect", optionId: "urouge" });
     while (game.state.pendingEffect) {
@@ -664,16 +626,6 @@ describe("OP14-016 X.Drake", () => {
   });
 
   it("is not offered against battle destruction, which is no effect at all", () => {
-    // "If your {Supernovas} type Character would be removed from the field **by
-    // your opponent's effect**". Losing a battle is not an effect -- it is the
-    // battle's own result -- so the save does not reach it, however much the
-    // rest of the clause fits. `resolveBattle` asks the registry with the
-    // attacker as the source, and `eligibleReplacements` used to read that as
-    // "by the opponent" and offer every `opponentEffectOnly` entry here.
-    //
-    // OP14-092 Mr.3(Galdino) is the pool's one replacement that *does* answer
-    // battle destruction, and it is the one whose printed text omits the
-    // clause; its own test above is what this must not break.
     const game = scenario()
       .decks(
         "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -704,10 +656,6 @@ describe("OP14-016 X.Drake", () => {
   });
 
   it("is not offered against an effect that resolves on its own turn", () => {
-    // The same removal, staged on p1's own turn. `[Opponent's Turn]` is not
-    // satisfied, so the body is lost -- and the engine used to offer the save
-    // anyway, because an [On K.O.] handed the decision to p2 and the turn
-    // player was read off whoever was acting.
     const game = table("op14-016-own-turn")
       .withBoard("p1", [
         character("drake", "OP14-016"),
@@ -875,7 +823,6 @@ describe("OP14-020 Dracule Mihawk (Leader)", () => {
 
   it("gains +1000 power against a <Slash> Leader", () => {
     const slash = table("op14-020-slash").withLeader("p1", "OP14-020").build();
-    // ST32's Leader is Dracule Mihawk, a <Slash> body.
     expect(currentPower(slash.state, "p1", "p1-leader")).toBe(6000);
 
     const other = table("op14-020-other")
@@ -894,8 +841,6 @@ describe("OP14-020 Dracule Mihawk (Leader)", () => {
       .build();
 
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
-    // Activating *is* the yes to "You may rest 1 of your cards": the next
-    // decision is which card pays, not an apply/skip asking again for it.
     expect(game.summaries()).not.toContain("Apply optional effect");
     game.play({ type: "resolve-effect", optionId: "kuro" });
 
@@ -907,13 +852,6 @@ describe("OP14-020 Dracule Mihawk (Leader)", () => {
   });
 
   it("names itself as the cause of the steps the activation lands", () => {
-    // A Leader never leaves the board, so an activation has no card movement
-    // to show that it happened: without these two events the whole payoff --
-    // three DON!! standing up -- was a board that changed with nothing in the
-    // stream saying who changed it or that anything had been set active.
-    //
-    // Both land on the *answer* to the rest cost, not on the click: the
-    // clause stops to ask which card pays, and resolves once it is told.
     const game = table("op14-020-events")
       .withLeader("p1", "OP14-020")
       .withBoard("p1", [character("kuro", "OP14-025")])
@@ -955,9 +893,6 @@ describe("OP14-020 Dracule Mihawk (Leader)", () => {
   });
 
   it("pays the rest cost with the Stage, leaving the Leader up to attack", () => {
-    // "Rest 1 of your cards" names the Stage as readily as a Character or the
-    // Leader, and OP14-039 Coffin Boat is in the deck to be exactly this: a
-    // rest target that costs no attack and refunds a DON!! at end of turn.
     const game = table("op14-020-stage-cost")
       .withLeader("p1", "OP14-020")
       .withBoard("p1", [character("kawamatsu", "OP12-023")])
@@ -1096,7 +1031,6 @@ describe("OP14-024 Kin'emon", () => {
 
     game.play({ type: "play-card", cardNumber: "OP14-024" });
 
-    // Four DON!! paid, three of the rested pile set back active.
     expect(game.state.players.p1.activeDon).toHaveLength(5);
     expect(
       game.legalActions().some((action) => action.type === "play-card"),
@@ -1133,10 +1067,7 @@ describe("OP14-025 Kuro", () => {
   covers("OP14-025", "[On Play]");
 
   it("plays an East Blue body free under a Leader answering to [Kuro]", () => {
-    // No Leader in the pool is printed [Kuro], so the clause's positive path is
-    // reachable only through the sealed wildcard, which answers to every card
-    // name -- and that is the point of testing it here rather than skipping the
-    // branch: `leader-has-name` must read the *derived* identity.
+    // No Leader is printed [Kuro], so SEALED-LUFFY is required to test leader-has-name via derived identity.
     const game = table("op14-025-on")
       .withLeader("p1", "SEALED-LUFFY")
       .withHand("p1", [
@@ -1289,7 +1220,6 @@ describe("OP14-031 Nami", () => {
 
     expect(game.state.players.p2.board.every((card) => card.rested)).toBe(true);
     expect(hasKeyword(game.state, "p1", "nami", "Blocker")).toBe(true);
-    // Booked, not paid: the four DON!! Nami cost are still rested.
     expect(game.state.players.p1.restedDon).toHaveLength(4);
 
     game.pass();
@@ -1341,17 +1271,13 @@ describe("OP14-033 Perona", () => {
   });
 
   it("stops the locked body blocking, not just resting", () => {
-    // Comprehensive Rules 10-1-4-1: [Blocker] is activated "by resting this
-    // card during the Block Step", so a body that cannot be rested cannot pay
-    // for the block.
+    // CR 10-1-4-1: [Blocker] activates by resting the card, so a rest-locked body cannot block.
     const game = table("op14-033-block-lock")
       .withHand("p1", [instance("perona", "OP14-033")])
-      .withBoard("p2", [character("locked", "ST31-002")]) // a [Blocker]
+      .withBoard("p2", [character("locked", "ST31-002")])
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP14-033" });
-    // The one Character on the board is the whole choice, so it resolves as
-    // soon as it is picked.
     game.play({ type: "resolve-effect", optionId: "locked" });
     game.play({
       type: "attack",
@@ -1365,10 +1291,7 @@ describe("OP14-033 Perona", () => {
   });
 
   it("stops the locked body attacking on the turn it is held down", () => {
-    // Comprehensive Rules 7-1-1-1: an attack is declared "by resting their
-    // active Leader card or 1 active Character card", so the same lock bars the
-    // declaration. Both decks are stacked because `bareTable()` empties them
-    // and passing the turn would otherwise deck the opponent out.
+    // CR 7-1-1-1: resting is required to attack; both decks are stacked so passing the turn does not deck out.
     const game = table("op14-033-attack-lock")
       .withHand("p1", [instance("perona", "OP14-033")])
       .withBoard("p2", [
@@ -1434,13 +1357,9 @@ describe("OP14-034 Monkey.D.Luffy", () => {
       .withDeckTop("p2", copies(3, "ST32-005", "p2-deck"))
       .build();
 
-    // OP14-022 Usopp is a green 4-cost Straw Hat; OP14-023 Kikunojo is a
-    // 1-cost Land of Wano body and is outside the group.
     expect(currentPower(game.state, "p1", "usopp")).toBe(6000);
     expect(currentPower(game.state, "p1", "kiku")).toBe(2000);
 
-    // Usopp and Kikunojo both print [End of Your Turn], so ending the turn
-    // first asks which resolves first.
     game.pass();
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
     expect(currentPower(game.state, "p1", "usopp")).toBe(5000);
@@ -1639,13 +1558,7 @@ describe("OP14-038 I Never Bother to Remember the Faces of Trash", () => {
     game.play({ summary: "I Never Bother" });
     game.play({ type: "resolve-effect", optionId: "apply" });
 
-    // "You may rest 2 of your cards" asks for cards that are not already
-    // rested. The Leader arrives through the selector's `includeLeader` as a
-    // synthetic instance with no `rested` field, so it used to pass that filter
-    // however many times it had already paid -- a second payment for free. See
-    // `isRested`.
-    // The two Characters, and one active DON!! standing for the rest (an
-    // active DON!! is one of "your cards", OP14-020#2).
+    // FAQ OP14-020#2: an active DON!! counts as "your cards"; Leader must not pass isRested twice.
     const offers = game
       .legalActions()
       .filter((action) => action.type === "resolve-effect");
@@ -1828,7 +1741,6 @@ describe("OP14-044 Edward.Newgate", () => {
     game.play({ type: "play-card", cardNumber: "OP14-044" });
     game.play({ type: "resolve-effect", optionId: "wb" });
 
-    // The revealed card stayed on the deck; the two draws came off over it.
     expect(game.state.players.p1.hand).toHaveLength(1);
     expect(hasKeyword(game.state, "p1", "newgate", "Blocker")).toBe(true);
   });
@@ -2129,7 +2041,6 @@ describe("OP14-054 Fisher Tiger", () => {
     game.play({ type: "play-card", cardNumber: "OP14-054" });
     expect(game.state.players.p1.hand).toHaveLength(3);
 
-    // Under the ceiling already, so nothing is trashed.
     game.pass();
     expect(game.state.players.p1.hand).toHaveLength(3);
   });
@@ -2344,8 +2255,6 @@ describe("OP14-060 Donquixote Doflamingo (Leader)", () => {
   });
 
   it("is not offered with no DON!! on the field", () => {
-    // No Pica on the board: its `[End of Your Turn]` would put a DON!! back
-    // and the Leader would be able to pay after all.
     const game = table("op14-060-nodon")
       .withLeader("p1", "OP14-060")
       .withBoard("p2", [character("attacker", "ST32-002")])
@@ -2364,9 +2273,6 @@ describe("OP14-060 Donquixote Doflamingo (Leader)", () => {
   });
 
   it("is not offered when the attack is already on the only card it could name", () => {
-    // Nothing on the board is {Donquixote Pirates}, so the selector is the
-    // Leader alone -- and the Leader is what is being attacked. Paying DON!! −1
-    // to move the attack onto the card it is already hitting buys nothing.
     const game = table("op14-060-no-op")
       .withLeader("p1", "OP14-060")
       .withBoard("p1", [character("bystander", "ST32-004")])
@@ -2456,7 +2362,6 @@ describe("OP14-063 Sugar", () => {
     const before = game.state.players.p1.activeDon.length;
     game.play({ type: "play-card", cardNumber: "OP14-063" });
 
-    // Four DON!! paid, one added back as active.
     expect(game.state.players.p1.activeDon.length).toBe(before - 4 + 1);
   });
 
@@ -2598,10 +2503,7 @@ describe("OP14-068 Trebol", () => {
       attackerInstanceId: "attacker",
       targetInstanceId: "p1-leader",
     });
-    // The Leader's redirect pays DON!! −1, which is what Trebol answers.
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // Paying `DON!! −1` asks which pile it came from before the redirect's own
-    // target choice; Trebol's refill has already happened by then.
     while (game.state.pendingEffect) {
       const redirect = game
         .legalActions()
@@ -2673,7 +2575,6 @@ describe("OP14-070 Buffalo", () => {
       attackerInstanceId: "drill",
       targetInstanceId: "p1-leader",
     });
-    // Humandrill's own rest-on-rest clause is the opposing Character effect.
     game.play({ type: "resolve-effect", optionId: "buffalo" });
     game.play({ type: "resolve-effect", optionId: "apply" });
 
@@ -2876,7 +2777,6 @@ describe("OP14-078 Bullet String", () => {
   it("buffs the battle now and the card for the rest of the turn", () => {
     const game = table("op14-078")
       .withLeader("p1", "OP14-060")
-      // Rested, so it is a legal thing for the opponent to attack.
       .withBoard("p1", [character("pica", "OP14-071", { rested: true })])
       .withBoard("p2", [character("attacker", "ST32-002")])
       .withHand("p1", [instance("event", "OP14-078")])
@@ -2889,7 +2789,6 @@ describe("OP14-078 Bullet String", () => {
       attackerInstanceId: "attacker",
       targetInstanceId: "pica",
     });
-    // Decline the Leader's own redirect, then the block step.
     game.play({ type: "resolve-effect", optionId: "skip" });
     game.pass();
     game.play({ type: "activate-counter-event", eventInstanceId: "event" });
@@ -2902,8 +2801,6 @@ describe("OP14-078 Bullet String", () => {
     }
 
     expect(game.state.activeAttack?.counterPower).toBe(2000);
-    // "That card" -- the second +2000 lands on Pica itself and outlives the
-    // battle, so it is still a 8000 body once the attack is over.
     expect(
       game.state.players.p1.board.find((card) => card.instanceId === "pica")
         ?.powerModifiers,
@@ -2945,8 +2842,6 @@ describe("OP14-079 Crocodile (Leader)", () => {
       .withDeckTop("p2", copies(3, "ST32-005", "p2-deck"))
       .build();
 
-    // Spider Mice's [On K.O.] would K.O. a base-cost-1 body; under this Leader
-    // it cannot, so the opponent's board survives.
     game.pass();
     game.play({
       type: "attack",
@@ -3015,7 +2910,6 @@ describe("OP14-080 Gecko Moria (Leader)", () => {
     game.play({ type: "resolve-effect", optionId: "fodder-1" });
     game.play({ type: "resolve-effect", optionId: "fodder-2" });
     game.play({ type: "resolve-effect", optionId: "fodder-3" });
-    // "Up to 1": the add itself may still be declined once the cost is paid.
     game.play({ type: "resolve-effect", optionId: "apply" });
 
     expect(game.state.players.p1.life.length).toBe(lifeBefore + 1);
@@ -3121,7 +3015,6 @@ describe("OP14-083 Ms. Wednesday", () => {
       .withDeckTop("p1", copies(2, "ST31-005", "milled"))
       .build();
 
-    // The Leader is what makes a 0-cost Character exist at all.
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
     game.play({ type: "resolve-effect", optionId: "mr9" });
     game.play({ type: "resolve-effect", optionId: "victim" });
@@ -3421,8 +3314,7 @@ describe("OP14-092 Mr.3(Galdino)", () => {
       attackerInstanceId: "killer",
       targetInstanceId: "galdino",
     });
-    // The replacement is offered from inside the battle, so the decline loop
-    // has to stop as soon as it appears rather than passing through it.
+    // Replacement triggers mid-battle; stop the pass loop when pendingEffect appears.
     while (
       (game.state.phase === "block" || game.state.phase === "counter") &&
       !game.state.pendingEffect
@@ -3558,8 +3450,6 @@ describe("OP14-096 Ground Death", () => {
     const thin = table("op14-096-thin")
       .withBoard("p2", [character("attacker", "ST32-002")])
       .withHand("p1", [instance("event", "OP14-096")])
-      // Eight, because the Event itself is trashed as it is played and the
-      // count is read afterwards.
       .withTrash("p1", copies(8, "ST31-005", "trash"))
       .withDeckTop("p2", copies(3, "ST32-005", "p2-deck"))
       .build();
@@ -3822,7 +3712,6 @@ describe("OP14-105 Gorgon Sisters", () => {
     game.play({ type: "resolve-effect", optionId: "kuja-2" });
     game.play({ type: "resolve-effect", optionId: "kuja-3" });
 
-    // One each to the Leader and to both Characters, and the hand is intact.
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
     expect(
       game.state.players.p1.board.every(
@@ -4054,8 +3943,6 @@ describe("OP14-113 Marguerite", () => {
     game.play({ type: "resolve-effect", optionId: "found" });
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 
-    // Found and then discarded: the hand is empty either way, which is the
-    // mandatory half of the clause.
     expect(game.state.players.p1.hand).toHaveLength(0);
     expect(game.state.players.p1.trash).toHaveLength(1);
   });
@@ -4150,9 +4037,6 @@ describe("OP14-115 Rindo", () => {
       );
     }
 
-    // Banked and then taken straight back off by its own damage: the Life
-    // total is where it started and the card has passed through the Trigger
-    // window.
     expect(game.state.players.p1.life.length).toBe(lifeBefore);
   });
 

@@ -9,35 +9,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * ULTRA DECK -The Three Brothers- [ST-13], as a whole-product import.
- *
- * `packages/cards/src/st13.ts` explains where the records come from; this file
- * holds the behaviour. Nineteen cards and three Leaders, built on an economy no
- * other product in the pool has: Life is a second board. Cards go into it from
- * the deck, the hand and the field, they are turned face-up and face-down, the
- * whole stack is read and re-ordered, and one Leader trashes every face-up card
- * in it at the end of its own turn.
- *
- * The three Leaders are three decks rather than a choice of statline, and the
- * tests are grouped that way: ST13-001 banks its own big bodies, ST13-002 banks
- * off the deck and burns the stack every turn, and ST13-003 rewrites what
- * damage does to a face-up card and rebuilds the stack from zero.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter -- the documented
- * shape for a card outside a manifest, and why nothing here asserts on a win
- * rate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that only open on the opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -57,11 +34,6 @@ const applyOptional = (game: Game) => {
   }
 };
 
-/**
- * Takes the default answer to each pending decision until `optionId` is on
- * offer, then picks it. A clause that re-orders a Life stack asks one question
- * per card before it reaches the step under test.
- */
 const resolveUntil = (game: Game, optionId: string) => {
   while (
     game.state.pendingEffect &&
@@ -150,8 +122,6 @@ describe("ST13-001 Sabo (Leader)", () => {
   });
 
   it("is not offered without a DON!! on the Leader", () => {
-    // `[DON!! x1]` is the program's outermost `if`, so the activation is
-    // dropped from `legalActions` rather than offered and spent on nothing.
     const game = table("st13-001-no-don")
       .withLeader("p1", "ST13-001")
       .withBoard("p1", [character("big", "ST13-004")])
@@ -251,9 +221,6 @@ describe("ST13-003 Monkey.D.Luffy (Leader)", () => {
   });
 
   it("leaves a face-down Life card going to hand alone", () => {
-    // The printed word is face-up, and it is the out: ST13-005 banks face-down
-    // and ST13-009 turns a card back down, so the stack can be made to behave
-    // normally again.
     const game = defending("st13-003-face-down")
       .withLeader("p1", "ST13-003")
       .withLife("p1", [instance("hidden", "FIX-001")])
@@ -271,8 +238,6 @@ describe("ST13-003 Monkey.D.Luffy (Leader)", () => {
   });
 
   it("sends a face-up card to the deck under another Leader's damage too", () => {
-    // The rule is the Leader's, not the card's: without ST13-003 the same
-    // face-up Life card joins the hand.
     const game = defending("st13-003-control")
       .withLife("p1", [{ ...instance("shown", "ST13-008"), faceUp: true }])
       .build();
@@ -345,8 +310,6 @@ describe("ST13-004 Edward.Newgate", () => {
     resolveUntil(game, "known");
     settle(game);
 
-    // One card in from the deck and one out to it: the stack is the size it
-    // was, and the card taken back is on top of the deck.
     expect(game.state.players.p1.life).toHaveLength(lifeBefore);
     expect(game.state.players.p1.deck[0]?.instanceId).toBe("known");
   });
@@ -388,7 +351,6 @@ describe("ST13-005 Emporio.Ivankov", () => {
     settle(game);
 
     expect(lifeNumbers(game, "p1")).toEqual(["ST13-008"]);
-    // Face-down, which is what keeps it out of ST13-002's end-of-turn sweep.
     expect(faceUpLife(game, "p1")).toHaveLength(0);
   });
 
@@ -455,8 +417,6 @@ describe("ST13-006 Curly.Dadan", () => {
   });
 
   it("plays only one of two copies of the same brother", () => {
-    // "Up to 1 each" is three independent offers, so a second Sabo is not a
-    // legal pick for the Sabo one.
     const game = table("st13-006-duplicate")
       .withHand("p1", [
         instance("dadan", "ST13-006"),
@@ -524,8 +484,6 @@ describe("the three 2-cost brothers", () => {
   });
 
   it("spends the body and plays nothing off the wrong brother", () => {
-    // The reveal is mandatory and the play is not: a miss still shows the
-    // opponent the top of your Life, and the body is gone either way.
     const game = table("st13-brother-miss")
       .withBoard("p1", [character("small", "ST13-007")])
       .withLife("p1", [instance("wrong", "ST13-011")])
@@ -614,7 +572,6 @@ describe("ST13-009 Shanks", () => {
 
     expect(faceUpLife(game, "p1")).toHaveLength(0);
     expect(game.state.players.p2.life).toHaveLength(theirLifeBefore - 1);
-    // Trashed, not dealt as damage: nothing reaches their hand.
     expect(game.state.players.p2.hand).toHaveLength(7);
   });
 
@@ -759,7 +716,6 @@ describe("ST13-015 Monkey.D.Luffy", () => {
     expect(currentPower(game.state, "p1", "luffy")).toBe(8_000);
     expect(game.state.players.p1.hand).toHaveLength(handBefore + 1);
     expect(game.state.players.p1.life).toHaveLength(0);
-    // Trashed rather than taken: it never reaches a hand and fires no Trigger.
     expect(
       game.state.players.p1.trash.some((card) => card.instanceId === "burned"),
     ).toBe(true);
@@ -850,8 +806,6 @@ describe("ST13-017 Flame Dragon King", () => {
     game.play({ type: "resolve-effect", optionId: "banked" });
     settle(game);
 
-    // A swap, not a gain: the stack is the size it was and the card on top is
-    // the one its owner chose.
     expect(lifeNumbers(game, "p2")).toEqual(["ST13-008"]);
     expect(
       game.state.players.p2.hand.some((card) => card.instanceId === "under"),
@@ -875,7 +829,6 @@ describe("ST13-018 Gum-Gum Jet Spear", () => {
     settle(game);
 
     expect(game.state.activeAttack?.counterPower).toBe(2_000);
-    // One card out of hand to play it, one drawn back.
     expect(game.state.players.p1.hand).toHaveLength(handBefore);
   });
 

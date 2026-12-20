@@ -9,25 +9,10 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP18-060 Saint Gunko (Leader), clause by clause and edge by edge.
- *
- * `op18-purple.test.ts` holds the first cases of each clause; this file pins
- * the rest: which plays out of the trash the watcher answers (an Event's, an
- * [On K.O.]'s on the opponent's turn, the opponent's own), the two
- * [Once Per Turn] uses being independent, the draw-then-trash order, and the
- * activation's base-power gate, DON!! deck and negation edges.
- *
- * Fillers: OP11-003 (a 6000 vanilla), OP18-062 (a 10000 vanilla), OP18-073 (a
- * 7000 vanilla), OP18-103 Jabra (8000 base, only an [On K.O.] and a
- * [Trigger]).
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 const GUNKO = "OP18-060";
 
-/** p1 in its own Main Phase on a bare table, ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -36,7 +21,6 @@ const table = (seed: string) =>
     .bareTable()
     .withLeader("p1", GUNKO);
 
-/** p2 in its own Main Phase, for plays out of the trash on p1's off-turn. */
 const defending = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -57,7 +41,6 @@ const effectOptions = (game: Game): string[] =>
 const pick = (game: Game, optionId: string) =>
   game.play({ type: "resolve-effect", optionId });
 
-/** Resolve the open effect, taking a preferred option wherever one is offered. */
 function answer(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -69,7 +52,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** `answer`, stopping at the first prompt that offers `stopAt`. */
 function answerUntil(game: Game, stopAt: string, ...preferred: string[]) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -91,7 +73,6 @@ const leaderActivations = (game: Game) =>
         action.type === "activate-main" && action.sourceCardNumber === GUNKO,
     );
 
-/** p2 attacks `target` with `attacker` and p1 takes no defensive step. */
 function koInBattle(game: Game, attacker: string, target: string): void {
   game.play({
     type: "attack",
@@ -122,8 +103,6 @@ describe("OP18-060 Saint Gunko (Leader) watcher: which plays it answers", () => 
     game.play({ type: "activate-main", cardNumber: "OP18-096" });
     answerUntil(game, "drawn-1", "apply", "knight");
 
-    // Both drawn cards are in hand before the trash is asked for, so the
-    // trash may take either of them: draw 2, then trash 1.
     expect(ids(game.state.players.p1.board)).toEqual(["knight"]);
     const hand = ids(game.state.players.p1.hand);
     expect(hand).toEqual(["kept", "drawn-1", "drawn-2"]);
@@ -140,8 +119,6 @@ describe("OP18-060 Saint Gunko (Leader) watcher: which plays it answers", () => 
   });
 
   it("answers a Character that plays itself from the trash on the opponent's turn", () => {
-    // OP18-083's [On K.O.]: trash 2 from hand to come back. A play from the
-    // trash, on p2's turn, which the Leader's clause does not exclude.
     const game = defending("gunko-off-turn")
       .withDeckTop("p1", copies(3, "OP11-003", "drawn"))
       .withHand("p1", copies(2, "OP11-003", "hand"))
@@ -153,7 +130,6 @@ describe("OP18-060 Saint Gunko (Leader) watcher: which plays it answers", () => 
     answer(game, "apply", "hand-1", "hand-2");
 
     expect(ids(game.state.players.p1.board)).toEqual(["knight"]);
-    // Two from hand for the [On K.O.], two drawn, one of those trashed.
     expect(game.state.players.p1.hand).toHaveLength(1);
     expect(ids(game.state.players.p1.deck)[0]).toBe("drawn-3");
     expect(
@@ -162,8 +138,6 @@ describe("OP18-060 Saint Gunko (Leader) watcher: which plays it answers", () => 
   });
 
   it("does not answer the opponent playing a Character from their own trash", () => {
-    // "From your trash": p2's Event playing p2's Character is not p1's play
-    // out of p1's trash.
     const game = defending("gunko-their-trash")
       .withDeckTop("p1", copies(3, "OP11-003", "drawn"))
       .withHand("p2", [instance("event", "OP18-096")])
@@ -254,8 +228,6 @@ describe("OP18-060 Saint Gunko (Leader): the two [Once Per Turn] uses are separa
   });
 
   it("answers again on the next turn", () => {
-    // Spent on p2's turn by OP18-083's [On K.O.] bringing it back, and
-    // answered again on p1's own next turn by OP18-096 playing a second copy.
     const game = defending("gunko-next-turn")
       .withDeckTop("p1", copies(8, "OP11-003", "drawn"))
       .withHand("p1", [
@@ -274,7 +246,6 @@ describe("OP18-060 Saint Gunko (Leader): the two [Once Per Turn] uses are separa
     game.pass();
     answer(game);
     expect(game.state.turnPlayerId).toBe("p1");
-    // p1's Draw Phase took drawn-3.
     expect(ids(game.state.players.p1.deck)[0]).toBe("drawn-4");
 
     game.play({ type: "activate-main", cardNumber: "OP18-096" });
@@ -354,9 +325,6 @@ describe("OP18-060 Saint Gunko (Leader) activation edges", () => {
   });
 
   it("with an empty DON!! deck the cost can still be paid, for no DON!!", () => {
-    // The cost precedes the colon, and a cost may be paid for an effect that
-    // then does nothing; the gate the engine checks before offering is the
-    // 8000-power Character, which is met.
     const game = table("gunko-empty-don-deck")
       .withBoard("p1", [character("oimo", "OP18-062")])
       .withHand("p1", [instance("fuel", "OP11-003")])

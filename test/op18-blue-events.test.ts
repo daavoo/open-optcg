@@ -10,23 +10,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP-18's three Blue Events, OP18-057 to OP18-059: each prints a `[Main]`
- * and either a `[Counter]` or a `[Trigger]` that re-runs the `[Main]`.
- *
- * Bodies used for their printed facts alone: OP18-043 Banana Gator (vanilla
- * Baroque Works, cost 4), OP10-089 (vanilla cost 6), and the FIX fixtures,
- * which carry no type the cards read.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase on a bare table, ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" }).bareTable();
 
-/** p2 acting, so p1 is the one defending. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
@@ -70,7 +59,6 @@ const mainOffered = (game: Game, event: string) =>
         action.type === "activate-main" && action.sourceInstanceId === event,
     );
 
-/** p1 defending, with p2's attack on `target` open at the Counter step. */
 const counterStep = (seed: string, target = "p1-leader") =>
   defending(seed)
     .withBoard("p2", [character("attacker", "FIX-002")])
@@ -110,7 +98,6 @@ describe("OP18-057 Atomic Dicer", () => {
 
     expect(boardIds(game, "p2")).toEqual(["six"]);
     expect(ids(game.state.players.p2.hand)).toEqual(["gator"]);
-    // One for the Event, three for the clause.
     expect(game.state.players.p1.activeDon).toHaveLength(6);
   });
 

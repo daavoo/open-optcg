@@ -10,9 +10,6 @@ import { SELECTABLE_DECK_IDS } from "@one-piece-sim/decks";
 
 describe("deck benchmark", () => {
   it("benchmarks every deck a 1v1 game can be set up with", () => {
-    // The gate that keeps the app's field and the measured field the same set.
-    // They were different for months, which is how the OP14 and OP17 tournament
-    // decks came to be playable but never benchmarked.
     expect([...BENCHMARK_DECK_IDS]).toEqual([...SELECTABLE_DECK_IDS]);
   });
 
@@ -52,10 +49,6 @@ describe("deck benchmark", () => {
   });
 
   it("reassembles sharded runs into the rows a single run produces", async () => {
-    // What makes `--jobs` safe to leave on by default: a shard is a slice of the
-    // pair list, every game is a pure function of (decks, seed, seat), and the
-    // merge restores canonical matchup order. If any of those stopped holding,
-    // a parallel run would silently stop being comparable with a serial one.
     const decks = [
       "(Red) Monkey.D.Luffy - Starter Deck 31",
       "(Green) Roronoa Zoro - Starter Deck 32",

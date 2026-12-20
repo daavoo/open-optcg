@@ -15,7 +15,6 @@ import type {
 const DECK = "(Green) Roronoa Zoro - Starter Deck 32" as BenchmarkDeckId;
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31" as BenchmarkDeckId;
 
-/** A scope table that does not depend on what happens to be registered. */
 const scopes = new Map(
   Object.entries({
     "matchup-rule": "matchup",
@@ -58,10 +57,6 @@ describe("attribution classification", () => {
   it("separates a decision no module touched from one a rank module narrowed", () => {
     const census = new AttributionCensus(scopes);
     expect(census.classify(undefined, [])).toBe("generic");
-    // The bug this instrument shipped with: a `rank`-only deck policy hides
-    // every candidate but its preferred line and leaves the choice to
-    // `chooseGenericRules`, which reports no module. Counting that as "no rule"
-    // made Blue/Yellow Nami read as unpiloted.
     expect(census.classify(undefined, ["st32"])).toBe("narrowed");
   });
 
@@ -94,8 +89,6 @@ describe("attribution classification", () => {
     census.observe(decision());
     const deck = only(census.report(configuration, "test"));
     expect(deck.decisions).toBe(4);
-    // Decided by st32, plus narrowed by st32: both are a rule written for this
-    // deck being present at the decision.
     expect(deckPolicyShare(deck)).toBeCloseTo(0.5);
     expect(sharedRuleShare(deck)).toBeCloseTo(0.25);
     expect(genericShare(deck)).toBeCloseTo(0.25);
@@ -132,19 +125,12 @@ describe("silent modules", () => {
     const census = new AttributionCensus(scopes);
     census.observe(decision({ moduleId: "st32" }));
     const deck = only(census.report(configuration, "test"));
-    // Whatever else is registered for ST32's Leader, `st32` itself decided, so
-    // it is the one module that cannot be silent.
     expect(deck.silentModules).not.toContain("st32");
     expect(deck.silentModules).toEqual([...deck.silentModules].sort());
   });
 });
 
 describe("sharding", () => {
-  /**
-   * The claim `tools/attribution-census.ts` makes for `--jobs`: a worker
-   * aggregates its own counters and the parent adds them, so the split cannot
-   * change the numbers.
-   */
   it("merges shard snapshots into the single-process result exactly", () => {
     const decisions = [
       decision({ moduleId: "st32", phase: "main" }),
@@ -212,9 +198,6 @@ describe("report shape", () => {
 
 describe("forced moves", () => {
   it("counts a single-candidate decision separately from a real one", () => {
-    // Every attack against a seat raises a block decision whether or not it
-    // holds a [Blocker], so a coverage figure that counts them describes the
-    // engine rather than the policy.
     const census = new AttributionCensus(scopes);
     census.observe(decision({ phase: "block", candidates: 1 }));
     census.observe(decision({ phase: "block", candidates: 2 }));
@@ -228,10 +211,6 @@ describe("forced moves", () => {
   });
 
   it("keeps the unpiloted share a share, with every move forced", () => {
-    // `generic` is read as a fraction of `decisions - forced`, so a forced move
-    // counted in the numerator and not the denominator printed shares above
-    // 100% -- `'8253.3% of 30'` for one deck's block phase, which made the
-    // column unreadable rather than merely wrong.
     const census = new AttributionCensus(scopes);
     for (let index = 0; index < 5; index += 1) {
       census.observe(decision({ phase: "block", candidates: 1 }));

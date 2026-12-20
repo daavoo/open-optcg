@@ -4,16 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * (Red/Green) Monkey.D.Luffy's rules: the Leader's DON!!-for-power clause and
- * the opening hand.
- *
- * Each Leader case is pinned twice where the default differs -- once as the
- * decision the seat makes, and once with the module disabled -- so the test
- * states what the generic ladder would have done as well as what the rule
- * does.
- */
-
 const LUFFY =
   "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
@@ -35,10 +25,6 @@ function optionOf(action: LegalAction): string {
   return action.optionId;
 }
 
-/**
- * p2 attacking the OP13-001 Leader with a body of `attackerPower`, p1 holding
- * one DON!! on the Leader and `active` more in the cost area.
- */
 function underAttack(seed: string, attacker: string, active: number): Game {
   const game = scenario()
     .decks(LUFFY, OPPONENT)
@@ -60,8 +46,6 @@ function underAttack(seed: string, attacker: string, active: number): Game {
 }
 
 describe("the Leader's clause buys the battle or nothing", () => {
-  // OP11-011 Bins is a 7000 body: the Leader defends at 6000 with its given DON!!
-  // on its own turn only, so here it is 5000 and short by 2001.
   it("rests the two DON!! a 7000 attacker needs, where the ladder rests one", async () => {
     const game = underAttack("op13-luffy-two", "OP11-011", 4);
     expect(game.state.activeAttack).toBeTruthy();
@@ -74,7 +58,6 @@ describe("the Leader's clause buys the battle or nothing", () => {
   });
 
   it("declines where every active DON!! still loses and the hand cannot finish it", async () => {
-    // One active DON!! buys 2000 against a 2001 shortfall.
     const game = underAttack("op13-luffy-short", "OP11-011", 1);
 
     expect(optionOf(await chosen(game))).toBe("skip");
@@ -84,8 +67,6 @@ describe("the Leader's clause buys the battle or nothing", () => {
 
 describe("the Counter phase keeps the refresh engine", () => {
   it("counters to save OP14-022 Usopp, where the generic phase lets it go", async () => {
-    // No DON!! on the Leader, so its own clause does not open first. ST32-004
-    // ties a 5000 Usopp, so one 1000 Counter saves it.
     const game = scenario()
       .decks(LUFFY, OPPONENT)
       .seed("op13-luffy-counter")
@@ -141,8 +122,6 @@ describe("the opening hand", () => {
   });
 
   it("keeps the Land of Wano build's Garp or Bonney", async () => {
-    // The Community list plays none of the Straw Hat searches; its guide keeps
-    // a hand with OP13-016 Garp or EB05-001 Bonney.
     expect(
       await decisionFor([
         instance("garp", "OP13-016"),

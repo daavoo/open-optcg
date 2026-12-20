@@ -7,24 +7,10 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * A Character an effect *trashes* was not K.O.'d.
- *
- * Bandai's rules Q&A (Keywords 7) and OP-09 Q&A (OP09-009#1) rule that a
- * Character sent from the field to the trash by an effect that says "trash"
- * fires no [On K.O.]. The same reading binds every clause that watches for a
- * K.O.: EB01-047 Laboon, EB04-044 Koby and the OP13-002 and OP14-041 Leaders
- * all say "is K.O.'d", and a removal that only trashes must not pay them.
- *
- * Each case is run twice against the same victim: once trashed by OP09-009
- * Benn.Beckman's [On Play], once K.O.'d by ST10-016 Gum-Gum Kong Gatling's
- * [Main]. The K.O. arm is what makes the trash arm evidence -- a watcher that
- * never fires at all would pass the first half alone.
- */
+// Bandai Q&A Keywords 7 & OP09-009#1: trashing a Character does not fire [On K.O.] or K.O. watchers.
 
 type Removal = "trash" | "ko";
 
-/** p1 to act on turn 11, both sides bare, all ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks("FIXTURE-RED", "FIXTURE-BLUE")
@@ -38,7 +24,6 @@ const table = (seed: string) =>
     .withDeckTop("p1", copies(3, "FIX-001", "p1-deck"))
     .withDeckTop("p2", copies(3, "FIX-001", "p2-deck"));
 
-/** Answers every open prompt: the victim when it is offered, else apply. */
 const settle = (game: Game, victim: string): void => {
   let guard = 0;
   while (game.state.pendingEffect && guard < 20) {
@@ -63,7 +48,6 @@ const settle = (game: Game, victim: string): void => {
   }
 };
 
-/** Removes p2's `victim` the named way, on p1's turn. */
 const remove = (game: Game, how: Removal, victim: string): void => {
   if (how === "trash") {
     game.play({ type: "play-card", cardNumber: "OP09-009" });
@@ -91,8 +75,6 @@ describe("a trashed Character was not K.O.'d", () => {
 
       remove(game, how, "dalmatian");
 
-      // Dalmatian's [On K.O.] draws for p2 and then puts a card from hand
-      // under the deck, so the count is unchanged and the top card says it.
       expect(game.state.players.p2.deck[0]?.instanceId).toBe(
         fires ? "p2-deck-2" : "p2-deck-1",
       );
@@ -121,7 +103,6 @@ describe("a trashed Character was not K.O.'d", () => {
     });
 
     it(`OP13-002 Portgas.D.Ace's Leader ${fires ? "draws on a K.O." : "ignores a trash"}`, () => {
-      // OP08-048 Sweetpea: 6000 base power and no text of its own.
       const game = table(`trash-not-ko-ace-${how}`)
         .withLeader("p2", "OP13-002")
         .withGivenDon("p2", "p2-leader", 1)

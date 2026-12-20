@@ -1,10 +1,4 @@
-/**
- * The tournament time limit: Bandai's "Sanctioned Tournaments Floor Rules"
- * (Ver. 1.6.0, §8.2). Time is called as a set turn begins, that turn is turn 0,
- * three more are played, and a game still going is decided by more Life cards,
- * then more cards in the deck, then more Characters, then whoever last drew
- * from their Life area.
- */
+// Bandai Sanctioned Tournaments Floor Rules Ver. 1.6.0, §8.2.
 import { describe, expect, it } from "vitest";
 import {
   GameService,
@@ -19,7 +13,6 @@ import { character, scenario, type Game } from "./support/index.js";
 const P1_DECK = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2_DECK = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** Ends turns until the game is over, collecting every step on the way. */
 function passToTheEnd(game: Game): PublicEvent[] {
   const events: PublicEvent[] = [];
   for (let guard = 0; game.state.phase !== "finished"; guard += 1) {
@@ -30,10 +23,6 @@ function passToTheEnd(game: Game): PublicEvent[] {
   return events;
 }
 
-/**
- * Declares a Leader-on-Leader attack and lets it land: no block, no Counter,
- * and the damaged Life card added to hand rather than its Trigger activated.
- */
 function hitLeader(game: Game): void {
   const attacker = game.state.turnPlayerId;
   game.play({
@@ -78,11 +67,9 @@ describe("time limit (floor rules §8.2)", () => {
     }
 
     const called = events.filter((event) => event.type === "time-called");
-    // Turn 5 is the first player's: their turn becomes turn 0.
     expect(called).toEqual([
       { type: "time-called", turn: 5, turnPlayerId: "p1", finalTurn: 8 },
     ]);
-    // Passing out of turns 1-7 starts turns 2-8; passing out of 8 ends it all.
     expect(turnsLeft).toEqual([null, null, null, 3, 2, 1, 0, 0]);
     expect(game.state.turn).toBe(8);
     expect(game.state.turnPlayerId).toBe("p2");
@@ -90,7 +77,6 @@ describe("time limit (floor rules §8.2)", () => {
     const ended = events.filter((event) => event.type === "game-ended");
     expect(ended).toHaveLength(1);
     expect(events.at(-1)).toEqual(ended[0]);
-    // No turn began after the last one.
     expect(
       events.filter((event) => event.type === "turn-ended").at(-1),
     ).toMatchObject({ playerId: "p1", nextPlayerId: "p2" });
@@ -160,8 +146,7 @@ describe("time limit (floor rules §8.2)", () => {
       .atTurn(3, { active: "p1" })
       .withLife("p1", 4)
       .withLife("p2", 4)
-      // The first player skipped the draw on turn 1 and the second player has
-      // one more draw to come before turn 6 ends: one card evens the decks.
+      // Balances deck counts before turn 6 ends (p1 skipped turn 1 draw; p2 draws once more).
       .withDraw("p1", 1)
       .withBoard("p1", [character("body", "ST31-003")])
       .build();
@@ -173,8 +158,6 @@ describe("time limit (floor rules §8.2)", () => {
   });
 
   it("procedure 4: with everything else equal, whoever last drew from their Life area wins", () => {
-    // Each Leader hits the other once, so both stand on equal Life -- and the
-    // second hit, on the first player, is the last card drawn from Life.
     const game = scenario()
       .timeLimit(3)
       .startingPlayer("p1")
@@ -223,8 +206,6 @@ describe("time limit (floor rules §8.2)", () => {
   });
 
   it("changes nothing when the setting is off", () => {
-    // The same game twice, once under a limit too far off to reach: the
-    // untimed one carries no trace of the setting, and both play out alike.
     const untimed = scenario().startingPlayer("p1").keepBothHands().build();
     const distant = scenario()
       .timeLimit(100)
@@ -303,8 +284,6 @@ describe("time limit (floor rules §8.2)", () => {
     expect(last.winner).toBe(observation.winner);
     expect(last.resultReason).toBe("time");
 
-    // The setting is part of the game: without it the same actions leave the
-    // game running past the turn that decided it.
     const untimed = replayActions(fixture, resolveDeck).at(-1)!;
     expect(untimed.resultReason).toBeNull();
     expect(untimed.stateHash).not.toBe(observation.stateHash);

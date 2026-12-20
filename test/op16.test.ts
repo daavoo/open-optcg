@@ -15,15 +15,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * OP16 "Uta's Song", card by card.
- *
- * Built the same way `test/op15.test.ts` is: the set ships as a whole series
- * rather than as a deck, so each position is a neutral ST31/ST32 table with the
- * OP16 card put where the clause under test needs it. A clause that only works
- * beside its own archetype is a clause with a hidden dependency, and a neutral
- * board is what surfaces one.
- */
 const table = (seed: string) =>
   scenario()
     .decks(
@@ -34,7 +25,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** Decline the block and Counter steps so a declared attack resolves. */
 const declineDefence = (game: {
   state: { phase: string };
   pass: () => unknown;
@@ -63,7 +53,6 @@ describe("OP16 Whitebeard reveal shell", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "proof" });
 
-    // The revealed card is still in hand: a reveal costs nothing but privacy.
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual(
       expect.arrayContaining(["proof", "drawn-1"]),
     );
@@ -81,8 +70,6 @@ describe("OP16 Whitebeard reveal shell", () => {
     game.play({ type: "play-card", cardNumber: "OP16-002" });
     game.play({ type: "resolve-effect", optionId: "apply" });
 
-    // ST32-004 is 5000 power, so the `min: 1` choose finds nothing and the
-    // paying branch resolves to nothing.
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "wrong",
     ]);
@@ -103,7 +90,6 @@ describe("OP16 Whitebeard reveal shell", () => {
     game.play({ type: "play-card", cardNumber: "OP16-010" });
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "proof" });
-    // Only the 2000-power body is reachable.
     expect(
       game.legalActions().some((action) => action.summary.includes("Rayleigh")),
     ).toBe(false);
@@ -186,7 +172,6 @@ describe("OP16-008 Squard", () => {
     expect(
       game.state.players.p1.trash.map((card) => card.instanceId),
     ).toContain("newgate");
-    // OP16-013's own [On K.O.] then fires: it may K.O. something back.
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
     expect(game.state.players.p2.board).toHaveLength(0);
   });
@@ -238,8 +223,6 @@ describe("OP16 Double Attack", () => {
     });
     declineDefence(game);
 
-    // Two points, not one: the second is paid by the settle step once the
-    // first has finished landing.
     expect(game.state.players.p2.life).toHaveLength(1);
   });
 
@@ -321,7 +304,6 @@ describe("OP16 Impel Down tempo", () => {
       .withBoard("p1", [character("bentham", "OP16-036", { playedTurn: 1 })])
       .build();
 
-    // 1000 printed, and the opposing Leader is 5000.
     expect(currentPower(game.state, "p1", "bentham")).toBe(1000);
     game.play({
       type: "attack",
@@ -337,11 +319,6 @@ describe("OP16 Impel Down tempo", () => {
   ])(
     "%s copies the power the opposing Leader is actually defending with",
     (cardNumber, givenDon, expected) => {
-      // EB04-001 Jewelry Bonney is printed at 5000 and gains +2000 on the
-      // opponent's turn at 1 Life or less, so she defends at 7000 -- the clause
-      // copies "your opponent's Leader's power", and only its left-hand side
-      // says base power. Pinned from a real game: a 4-DON!! attack read 6000
-      // into a 7000 Leader and bounced.
       let game = table(`op16-copy-buffed-${cardNumber}`)
         .withLeader("p2", "EB04-001")
         .withLife("p2", 1)
@@ -361,10 +338,6 @@ describe("OP16 Impel Down tempo", () => {
   );
 
   it("OP16-055 rewrites base power as a set-base layer rather than an additive buff", () => {
-    // When EB05-046 Yamato raises EB04-001 Bonney (at 1 Life: +2000 static) to
-    // 7000 base / 9000 current power mid-battle, OP16-055's base power becomes
-    // 9000 (10000 with 1 DON!!), satisfying Yamato's 8000-base-power [Blocker]
-    // condition in time for Block.
     const game = table("op16-055-set-base")
       .withLeader("p2", "EB04-001")
       .withLife("p2", 1)
@@ -418,7 +391,6 @@ describe("OP16-030 Trafalgar Law", () => {
       .withHand("p1", [instance("law", "OP16-030")])
       .withBoard("p1", [
         character("green", "OP16-037", { rested: true }),
-        // Green too, but cost 6 -- outside the printed ceiling.
         character("other", "ST32-003", { rested: true }),
       ])
       .withBoard("p2", [character("locked", "ST32-004", { rested: true })])
@@ -435,7 +407,6 @@ describe("OP16-030 Trafalgar Law", () => {
     );
 
     game.pass();
-    // The green cost-2 body woke up; the green cost-6 one did not.
     expect(
       game.state.players.p1.board.find((card) => card.instanceId === "green")
         ?.rested,
@@ -462,7 +433,6 @@ describe("OP16 Navy ramp", () => {
 
     const restedBefore = game.state.players.p1.restedDon.length;
     game.play({ type: "play-card", cardNumber: "OP16-063" });
-    // Its 7-cost payment rests seven, and the clause adds two more on top.
     expect(game.state.players.p1.restedDon.length).toBe(restedBefore + 7 + 2);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
 
@@ -472,7 +442,6 @@ describe("OP16 Navy ramp", () => {
     expect(game.state.players.p2.board[0]?.blockerDisabledUntilTurn).toBe(
       game.state.turn,
     );
-    // The keyword is untouched -- only the ability is switched off.
     expect(hasKeyword(game.state, "p2", "blocker", "Blocker")).toBe(true);
   });
 
@@ -501,7 +470,6 @@ describe("OP16 Navy ramp", () => {
     const rested = game.state.players.p1.restedDon.length;
     game.play({ type: "play-card", cardNumber: "OP16-075" });
 
-    // Five active DON!! pay for Garp, then one comes back active and one rested.
     expect(game.state.players.p1.activeDon.length).toBe(active - 5 + 1);
     expect(game.state.players.p1.restedDon.length).toBe(rested + 5 + 1);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
@@ -519,7 +487,6 @@ describe("OP16 Navy ramp", () => {
 
     game.play({ summary: "Sengoku" });
     game.play({ type: "resolve-effect", optionId: "kuzan" });
-    // The second Kuzan shares a name and is no longer on offer.
     expect(
       game
         .legalActions()
@@ -569,8 +536,6 @@ describe("OP16 Blackbeard recursion", () => {
   });
 
   it("OP16-110 K.O.'d by the turn player's [On Play] hands the Main Phase back to them", () => {
-    // ST34-002 Charlotte Cracker's [On Play] K.O.s it; the rest is its
-    // owner's to choose, and the turn is still the other player's.
     const game = table("op16-110-on-play-ko")
       .withLeader("p1", "OP11-062")
       .withHand("p1", [instance("cracker", "ST34-002")])
@@ -593,7 +558,6 @@ describe("OP16 Blackbeard recursion", () => {
   });
 
   it("OP16-110 K.O.'d by a [When Attacking] leaves the attack to go on", () => {
-    // ST34-005 Baron Tamago & Pekoms K.O.s it while attacking the Leader.
     const game = table("op16-110-when-attacking-ko")
       .withLeader("p1", "OP11-062")
       .withBoard("p1", [
@@ -609,7 +573,6 @@ describe("OP16 Blackbeard recursion", () => {
       attackerInstanceId: "tamago",
       targetInstanceId: "p2-leader",
     });
-    // Once to pay the DON!! −1 for it, once for the K.O. itself.
     game.play({ type: "resolve-effect", optionId: "vasco" });
     game.play({ type: "resolve-effect", optionId: "vasco" });
     game.play({ type: "resolve-effect", optionId: "idle" });
@@ -671,12 +634,6 @@ describe("OP16 K.O. replacements", () => {
   covers("OP16-014", "static", "[On K.O.]");
   covers("OP16-018", "static");
 
-  /**
-   * A position where the opponent is about to K.O. one of p1's Characters with
-   * an effect, which is the only window a replacement is offered in.
-   *
-   * OP16-006 Shanks is the removal: "[printed text omitted -- pnpm card:text OP16-006]"
-   */
   const opponentRemoval = (seed: string) =>
     table(seed)
       .withHand("p2", [instance("shanks", "OP16-006")])
@@ -700,7 +657,6 @@ describe("OP16 K.O. replacements", () => {
     game.submit(trade!);
     game.play({ type: "resolve-effect", optionId: "fuel" });
 
-    // Rockstar survives; the 8000-power Character in hand paid for it.
     expect(game.state.players.p1.board.map((card) => card.instanceId)).toEqual([
       "rockstar",
     ]);
@@ -720,7 +676,6 @@ describe("OP16 K.O. replacements", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "rockstar" });
 
-    // An unpayable cost is never put on the table.
     expect(
       game
         .legalActions()
@@ -749,7 +704,6 @@ describe("OP16 K.O. replacements", () => {
     expect(trade, "Marco's replacement should be offered").toBeDefined();
     game.submit(trade!);
 
-    // Marco's own [On K.O.] fires from the trash and offers to buy itself back.
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "fuel" });
 
@@ -775,7 +729,6 @@ describe("OP16 Land of Wano trash engine", () => {
       ])
       .build();
 
-    // "This Character" is the card on the field: in hand it is still a 4.
     expect(
       effectiveCost(game.state, "p1", game.state.players.p1.hand[0]!),
     ).toBe(4);
@@ -825,8 +778,6 @@ describe("OP16 Land of Wano trash engine", () => {
       .withTrash("p1", [instance("big-momo", "OP16-085")])
       .build();
 
-    // The `source-cost` gate is the program's outermost condition, which the
-    // offer reads: below 20 the activation is never put on the table at all.
     expect(
       game.legalActions().some((action) => action.type === "activate-main"),
     ).toBe(false);
@@ -872,12 +823,10 @@ describe("OP16 Yellow Events", () => {
 
     game.play({ summary: "Black Hole" });
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // Only the card with a printed Trigger may pay.
     expect(game.summaries().join(" | ")).not.toContain("Silvers Rayleigh");
     game.play({ type: "resolve-effect", optionId: "fuel" });
     game.play({ type: "resolve-effect", optionId: "victim" });
 
-    // A negated Blocker cannot block.
     expect(hasKeyword(game.state, "p2", "victim", "Blocker")).toBe(false);
   });
 
@@ -952,7 +901,6 @@ describe("OP16 Leaders", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
     game.play({ type: "resolve-effect", optionId: "whitebeard" });
-    // OP16-002 is Whitebeard Pirates but only 2000 power.
     expect(
       game.legalActions().some((action) => action.summary.includes("Izo")),
     ).toBe(false);
@@ -960,9 +908,6 @@ describe("OP16 Leaders", () => {
 
     expect(hasKeyword(game.state, "p1", "big", "Rush")).toBe(true);
     expect(hasKeyword(game.state, "p1", "luffy", "Rush")).toBe(false);
-    // A grant used to leave no trace at all: the Leader activated, no event was
-    // emitted, and from the other seat a Character simply attacked on the turn
-    // it was played. Both seats can see the keyword and who handed it over.
     expect(state.events.at(-1)).toEqual({
       type: "keyword-granted",
       playerId: "p1",
@@ -1001,7 +946,6 @@ describe("OP16 Leaders", () => {
     });
     declineDefence(game);
 
-    // The removal signal reaches the Leader, which offers the replay.
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "replacement" });
 
@@ -1016,7 +960,6 @@ describe("OP16 Leaders", () => {
       .withBoard("p2", [character("body", "ST32-004")])
       .build();
 
-    // p1 is the turn player, which is Teach's "[Opponent's Turn]".
     expect(
       effectiveCost(game.state, "p2", game.state.players.p2.board[0]!),
     ).toBe(5);
@@ -1039,15 +982,11 @@ describe("OP16 Leaders", () => {
       targetInstanceId: "target",
     });
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // Only the card with a printed Trigger may pay.
     expect(game.summaries().join(" | ")).not.toContain("Silvers Rayleigh");
     game.play({ type: "resolve-effect", optionId: "trigger-card" });
     const state = game.play({ type: "resolve-effect", optionId: "p2-leader" });
 
     expect(game.state.activeAttack?.targetInstanceId).toBe("p2-leader");
-    // A redirect is not a block: nothing rested, and the card now under attack
-    // is a Leader, which no [Blocker] could ever be. Reporting it as
-    // `attack-blocked` told the log a blocker had intercepted.
     expect(state.events.at(-1)).toEqual({
       type: "attack-redirected",
       playerId: "p2",
@@ -1063,8 +1002,6 @@ describe("OP16 Leaders", () => {
     const game = table("op16-080-no-op-redirect")
       .withLeader("p2", "OP16-080")
       .withHand("p2", [instance("trigger-card", "OP16-110")])
-      // Nothing on the board answers to {Blackbeard Pirates}, so the Leader is
-      // the whole of the selector -- and the Leader is what is being attacked.
       .withBoard("p2", [character("bystander", "ST32-004")])
       .withBoard("p1", [character("attacker", "ST32-002")])
       .build();
@@ -1075,8 +1012,6 @@ describe("OP16 Leaders", () => {
       targetInstanceId: "p2-leader",
     });
 
-    // Redirecting the attack onto the card it is already hitting costs a
-    // Trigger card from hand and buys nothing, so the prompt never appears.
     expect(
       game.legalActions().some((action) => action.type === "resolve-effect"),
     ).toBe(false);
@@ -1094,14 +1029,10 @@ describe("OP16 Leaders", () => {
       })
       .build();
 
-    // Nothing has been K.O.'d yet, and the condition is the program's outermost
-    // gate -- so the Event is not offered at all.
     expect(
       game.summaries().some((summary) => summary.includes("Hallowed Glacier")),
     ).toBe(false);
 
-    // McGuy's own [On K.O.] is not what matters here; any K.O. of one of their
-    // Characters is. Drive one with OP16-090's removal.
     const after = table("op16-100-after")
       .withLeader("p1", "OP16-079")
       .withHand("p1", [

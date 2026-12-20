@@ -9,14 +9,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The (Blue) Rebecca feature deck: the clauses its fifty brings into the
- * coverage gate, and the Leader line the deck is built around.
- *
- * Built on the Rebecca deck against the Lucy deck -- the other {Dressrosa}
- * feature list -- with `bareTable()` emptying both, so each position holds only
- * the cards its clause needs.
- */
 const table = (seed: string) =>
   scenario()
     .decks(
@@ -30,11 +22,6 @@ const table = (seed: string) =>
 const ids = (cards: readonly { instanceId: string }[]) =>
   cards.map((card) => card.instanceId);
 
-/**
- * Decline the block and Counter steps of a declared attack, so the battle
- * resolves. A loop because the engine skips a step the defender has no options
- * for.
- */
 const declineDefence = (game: {
   state: { phase: string };
   pass: () => unknown;
@@ -57,10 +44,6 @@ describe("OP15-039 Rebecca's replay line", () => {
       );
 
   it("is not offered again once the Leader is rested", () => {
-    // The clause is not [Once Per Turn], so "rest this Leader" is the only
-    // thing that stops a second use. This pins the bug where a rested Leader
-    // kept offering the activation and a rules agent looped on it until the
-    // game's action cap, drawing every game the deck played.
     const game = table("rebecca-rested")
       .withBoard("p1", [
         character("bounced", "OP15-053"),
@@ -98,8 +81,6 @@ describe("OP15-039 Rebecca's replay line", () => {
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
     game.play({ type: "resolve-effect", optionId: "bounced" });
 
-    // The bounced 1-cost Rebecca is back in hand and is {Dressrosa} too, but
-    // the printed "a cost of 3" is exact: only Blue Gilly is offered.
     const offered = game
       .legalActions()
       .flatMap((action) =>
@@ -158,7 +139,6 @@ describe("OP10-045 Cavendish", () => {
       attackerInstanceId: "cavendish",
       targetInstanceId: "p2-leader",
     });
-    // The trash is mandatory, and either card just drawn is a legal pick.
     game.play({ type: "resolve-effect", optionId: "drawn-1" });
 
     expect(ids(game.state.players.p1.hand)).toEqual(["kept", "drawn-2"]);
@@ -179,8 +159,6 @@ describe("OP15-041 Orlumbus", () => {
 
     expect(hasKeyword(game.state, "p1", "orlumbus", "Rush")).toBe(false);
     game.play({ type: "activate-main", sourceInstanceId: "orlumbus" });
-    // Orlumbus itself is a legal cost: the printed "1 of your Characters" has
-    // no exclusion.
     expect(
       game
         .legalActions()
@@ -194,7 +172,6 @@ describe("OP15-041 Orlumbus", () => {
     expect(ids(game.state.players.p1.board)).toEqual(["orlumbus"]);
     expect(game.state.players.p1.deck.at(-1)?.instanceId).toBe("spent");
     expect(hasKeyword(game.state, "p1", "orlumbus", "Rush")).toBe(true);
-    // [Once Per Turn]: the activation is not offered a second time.
     expect(
       game
         .legalActions()
@@ -274,7 +251,6 @@ describe("OP15-051 Monkey.D.Luffy", () => {
       .withDeckTop("p2", copies(3, "OP10-054", "p2-deck"))
       .build();
 
-    // Its own turn: the printed 4000.
     expect(currentPower(game.state, "p1", "luffy")).toBe(4000);
     game.pass();
     expect(currentPower(game.state, "p1", "luffy")).toBe(7000);

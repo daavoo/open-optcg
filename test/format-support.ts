@@ -1,12 +1,3 @@
-/**
- * The bare observation the format-rule tests score against.
- *
- * `blankState` builds a GameState directly, which `test/support` exists to
- * discourage -- these tests score a rule against a hand-made observation
- * rather than drive the engine to a decision, and that is the one case the
- * builder cannot serve. Kept out of `test/support/` so the distinction stays
- * visible: a test that can use the scenario builder should.
- */
 import {
   createGame,
   observe,

@@ -4,17 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * (Green) Jinbe's rules: the one-card Counter save on the Leader, the Counter
- * saves for its bodies, and what the searches take.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const JINBE = "(Green) Jinbe - Official Feature Deck";
-/** Teach, a control deck, so no matchup module intercepts and no aggro gate opens. */
+// Teach (control) prevents matchup modules or aggro gates from intercepting.
 const OPPONENT = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
 const LEADER = "OP11-021";
 
@@ -59,10 +50,7 @@ describe("the one-card Counter save", () => {
       .build();
 
   it("spends a card the hand cannot cast to stop a survivable Leader hit", async () => {
-    // 6000 into the 5000 Leader is a 1001 shortfall that Bird Neptunian's 2000
-    // closes alone. At 5 Life nothing else in the agent would stop the hit;
-    // next turn's DON!! goes to Hody Jones, so Bird is not the card the turn
-    // casts.
+    // Hody claims next turn's DON!! so Bird cannot be cast; 5 Life suppresses generic saves.
     const game = leaderHit([
       instance("hody", "OP06-035"),
       instance("bird", "OP11-033"),
@@ -78,8 +66,6 @@ describe("the one-card Counter save", () => {
 
 describe("the Character saves", () => {
   it("spends a 2000 to keep Hody Jones on the board", async () => {
-    // 9000 into the 8000 Hody is a 1001 shortfall: one card past the generic
-    // step's 1000 ceiling for a Character, and inside the 3000 Hody is worth.
     const game = table("jinbe-defend", "p2")
       .withLife("p1", copies(5, "OP11-032", "p1-life"))
       .withBoard("p1", [character("hody", "OP06-035", { rested: true })])

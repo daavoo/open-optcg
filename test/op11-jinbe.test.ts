@@ -3,16 +3,6 @@ import { currentPower, hasKeyword } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The (Green) Jinbe feature deck, played through its own list.
- *
- * Bandai's write-up builds the deck on the Leader's `[End of Your Turn]`: one
- * {Fish-Man} or {Merfolk} body and one DON!! set active, so the deck blocks and
- * pays on the opponent's turn. The DON!! it keeps is what OP11-024 Aladine and
- * OP11-035 Fisher Tiger rest to replace themselves when an opponent's effect
- * K.O.s them, and what a 1-cost Counter Event costs. Each clause is driven
- * behind OP11-021, the {Fish-Man} Leader the gates name.
- */
 const DECK = "(Green) Jinbe - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -26,17 +16,12 @@ const table = (seed: string, active: "p1" | "p2" = "p1") =>
 
 type Game = ReturnType<ReturnType<typeof table>["build"]>;
 
-/** The ids of the open decision's options. */
 const offers = (game: Game): string[] =>
   game
     .legalActions()
     .filter((action) => action.type === "resolve-effect")
     .map((action) => (action as { optionId: string }).optionId);
 
-/**
- * Settle the pending effect, taking the first of `preferred` that is on offer
- * at each step and the engine's first option otherwise.
- */
 function answer(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -56,7 +41,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Decline the block and the Counter step, so a declared attack resolves. */
 function undefended(game: Game): void {
   let guard = 0;
   while (
@@ -74,13 +58,11 @@ const ids = (cards: readonly { instanceId: string }[]) =>
 const onBoard = (game: Game, player: "p1" | "p2", id: string) =>
   game.state.players[player].board.find((card) => card.instanceId === id);
 
-/** OP08-117 Burn Blade: the opponent's effect K.O. of a cost 7 or less. */
 const burnBlade = (seed: string) =>
   table(seed, "p2")
     .withHand("p2", [instance("burn", "OP08-117")])
     .withLife("p2", [instance("p2-life", "ST32-005")]);
 
-/** Play Burn Blade at `target`, stopping at the K.O.'d player's answer. */
 function burn(game: Game, target: string): void {
   game.play({ type: "activate-main", cardNumber: "OP08-117" });
   let guard = 0;
@@ -140,10 +122,7 @@ describe("OP11-021 Jinbe (Leader)", () => {
 
   it("does not set a Character of another type active", () => {
     const game = table("op11-021-other-type")
-      .withBoard("p1", [
-        // OP11-033 Bird Neptunian is a {Neptunian}, neither type the gate names.
-        character("bird", "OP11-033", { rested: true }),
-      ])
+      .withBoard("p1", [character("bird", "OP11-033", { rested: true })])
       .build();
 
     game.pass();
@@ -291,7 +270,6 @@ describe("OP11-035 Fisher Tiger", () => {
     answer(game, "apply", "aladine");
 
     expect(onBoard(game, "p1", "aladine")).toBeDefined();
-    // OP11-031 is a 6-cost: past the ceiling.
     expect(ids(game.state.players.p1.hand)).toEqual(["jinbe"]);
     expect(game.state.players.p1.restedDon).toHaveLength(1);
   });
@@ -367,8 +345,6 @@ describe("OP11-030 Shirahoshi", () => {
       .build();
 
     game.play({ type: "activate-main", sourceInstanceId: "shirahoshi" });
-    // OP11-035 is {Fish-Man Island}, the other type the search names, so the
-    // pick is a real choice rather than the only eligible card.
     answer(game, "apply", "bird");
 
     expect(ids(game.state.players.p1.hand)).toEqual(["bird"]);
@@ -402,7 +378,6 @@ describe("OP11-031 Jinbe", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP11-035" });
-    // Fisher Tiger's own [On Play] rests the target it is about to attack.
     answer(game, "oden");
     const attacksOden = () =>
       game
@@ -461,7 +436,6 @@ describe("OP11-038 Gum-Gum Elephant Gatling", () => {
     answer(game, "apply", "oden");
 
     expect(onBoard(game, "p2", "oden")?.rested).toBe(true);
-    // One DON!! for the Event's cost, one for its own.
     expect(game.state.players.p1.restedDon).toHaveLength(2);
   });
 

@@ -14,34 +14,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's general rules Q&A, one `it` per question.
- *
- * Source: https://en.onepiece-cardgame.com/pdf/qa_rules.pdf (the "rules" row
- * of https://en.onepiece-cardgame.com/rules/faq/, revision 2025-02-28). Each
- * test name opens with the category Bandai files the question under and its
- * position in that PDF, so a ruling is found in the source by counting rows.
- * Comments paraphrase the ruling and the cards rather than quoting them: the
- * repository holds none of Bandai's text. A question the engine has no decision for
- * (the deck and the Leader are placed in one `createGame`, a webcam
- * procedure) is listed in `NOT_ENGINE_QUESTIONS` with the reason rather than
- * left silently out.
- *
- * Bandai does not number the questions. "Basic 17" is the 17th question filed
- * under Basic Rules, counting down the PDF -- the categories are interleaved
- * there, so the number is the position within the category, not the row.
- *
- * A ruling the engine does not follow is an `it.fails`, with what the engine
- * does instead beside it, so the disagreement stays visible and the test flips
- * the day the engine is fixed.
- *
- * The positions are built on the fixture decks wherever the ruling is about the
- * rules rather than a card: FIX-001 (cost 1, 2000, Counter +1000) and FIX-002
- * (cost 2, 4000) print nothing, so nothing on the board can be the reason a
- * test passes.
- */
-
-/** p1 to act in its Main Phase, both sides bare, all ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks("FIXTURE-RED", "FIXTURE-BLUE")
@@ -60,7 +32,6 @@ const attack = (game: Game, attacker: string, target: string): void => {
   });
 };
 
-/** Passes the defender's Block and Counter windows without doing anything. */
 const noDefence = (game: Game): void => {
   while (
     game.state.activeAttack &&
@@ -70,7 +41,6 @@ const noDefence = (game: Game): void => {
   }
 };
 
-/** Picks one card in an open effect choice, by instance id. */
 const choose = (game: Game, instanceId: string): void => {
   game.play(
     (action) =>
@@ -80,7 +50,6 @@ const choose = (game: Game, instanceId: string): void => {
   );
 };
 
-/** Activates an Event's [Main] from the hand. */
 const useEvent = (game: Game, cardNumber: string): void => {
   game.play({ type: "activate-main", sourceCardNumber: cardNumber });
 };
@@ -90,7 +59,6 @@ const offered = (game: Game, type: LegalAction["type"]) =>
 
 describe("Bandai rules Q&A: Basic Rules", () => {
   it("Basic 2: the top card of the deck becomes the bottom Life card", () => {
-    // The ruling: the deck's top card goes to the bottom of Life.
     const unkept = scenario()
       .decks("FIXTURE-RED", "FIXTURE-BLUE")
       .seed("faq-life-order")
@@ -133,7 +101,6 @@ describe("Bandai rules Q&A: Basic Rules", () => {
       .withGivenDon("p1", "holder", 10)
       .build();
 
-    // Every DON!! is on `holder`; nothing on offer moves one off it.
     expect(game.state.players.p1.activeDon).toHaveLength(0);
     expect(offered(game, "attach-don")).toEqual([]);
   });
@@ -172,8 +139,6 @@ describe("Bandai rules Q&A: Basic Rules", () => {
   });
 
   it("Basic 7: −10000 on a 6000-power Character leaves it at −4000", () => {
-    // Two −5000 Meteor Fists on a 4000 Character: the same arithmetic, and
-    // neither application stops at 0.
     const game = table("faq-negative-power")
       .withBoard("p2", [character("target", "FIX-002")])
       .withHand("p1", copies(2, "OP13-020", "fist"))
@@ -223,7 +188,6 @@ describe("Bandai rules Q&A: Basic Rules", () => {
   });
 
   it("Basic 10: a cost reduction does not follow a Character back to its owner's hand", () => {
-    // The ruling: a card that changes zone sheds the effects it was under.
     const game = table("faq-cost-leaves-zone")
       .withBoard("p2", [character("bounced", "FIX-002")])
       .withHand("p1", [
@@ -247,9 +211,6 @@ describe("Bandai rules Q&A: Basic Rules", () => {
   });
 
   it('Basic 11: a type including "XX" is met by "Former XX"', () => {
-    // OP08-049 Speed Jil gains [Rush] when the card it reveals has a type
-    // including {Whitebeard Pirates}; PRB02-008 Marco is {Former Whitebeard
-    // Pirates}.
     const game = table("faq-type-includes-former")
       .withHand("p1", [instance("jil", "OP08-049")])
       .withDeckTop("p1", [instance("marco", "PRB02-008")])
@@ -266,10 +227,6 @@ describe("Bandai rules Q&A: Basic Rules", () => {
   });
 
   it("Basic 12: a 0-cost card can be used with no DON!! in the cost area", () => {
-    // OP15-074 Varie's [Main] costs DON!! −1, which a given DON!! can pay
-    // (Keywords 2), and its effect asks for an [Enel] Leader -- OP05-098,
-    // which keeps the ten-card DON!! deck. With every DON!! on the Leader the Event's 0 is the
-    // whole price of using it and the cost area holds nothing.
     const game = table("faq-zero-cost")
       .withLeader("p1", "OP05-098")
       .withHand("p1", [instance("varie", "OP15-074")])
@@ -383,9 +340,6 @@ describe("Bandai rules Q&A: Keywords", () => {
   });
 
   it("Keywords 4: a Counter can raise a card that is not being attacked, for the battle", () => {
-    // The ruling: yes, for the rest of the battle -- a Character card's
-    // Counter may go to any of your Leader or Characters, not only the
-    // defender.
     const game = table("faq-counter-other-target")
       .withBoard("p1", [character("attacker", "FIX-002")])
       .withGivenDon("p1", "attacker", 2)
@@ -404,7 +358,6 @@ describe("Bandai rules Q&A: Keywords", () => {
       targetInstanceId: "bystander",
     });
 
-    // The bystander gains it; the Leader under attack does not.
     expect(currentPower(game.state, "p2", "bystander")).toBe(
       bystanderBefore + 1000,
     );
@@ -412,7 +365,6 @@ describe("Bandai rules Q&A: Keywords", () => {
 
     while (game.state.activeAttack) game.pass();
 
-    // "During this battle": gone once the battle is.
     expect(currentPower(game.state, "p2", "bystander")).toBe(bystanderBefore);
   });
 
@@ -440,8 +392,6 @@ describe("Bandai rules Q&A: Keywords", () => {
 
 describe("Bandai rules Q&A: Basic Rules, battle", () => {
   it("Basic 14: a battle whose attacker leaves the field during the Counter Step ends without damage", () => {
-    // EB01-010 There's No Way You Could Defeat Me!! K.O.s the attacker from
-    // the Counter Step; the battle then stops short of the Damage Step.
     const game = table("faq-attacker-leaves")
       .withBoard("p1", [character("attacker", "FIX-002")])
       .withGivenDon("p1", "attacker", 2)
@@ -462,7 +412,6 @@ describe("Bandai rules Q&A: Basic Rules, battle", () => {
 
 describe("Bandai rules Q&A: Keywords, DON!!", () => {
   it("Keywords 1: a [DON!! x2] clause still applies with 3 DON!! given", () => {
-    // ST28-002 Izo gains [Blocker] at [DON!! x2].
     const game = table("faq-don-x-more")
       .withBoard("p1", [character("izo", "ST28-002")])
       .withGivenDon("p1", "izo", 3)
@@ -472,7 +421,6 @@ describe("Bandai rules Q&A: Keywords, DON!!", () => {
   });
 
   it("Keywords 2: DON!! −N can return DON!! given to the Leader", () => {
-    // OP15-074 Varie's [Main] costs DON!! −1 and wants an [Enel] Leader.
     const game = table("faq-don-minus-given")
       .withLeader("p1", "OP05-098")
       .withHand("p1", [instance("varie", "OP15-074")])
@@ -508,7 +456,6 @@ describe("Bandai rules Q&A: Keywords, timing", () => {
   });
 
   it("Keywords 7: trashing a Character to make room for a sixth is not a K.O.", () => {
-    // OP05-046 Dalmatian draws on [On K.O.].
     const game = table("faq-overflow-not-ko")
       .withBoard("p1", [
         character("dalmatian", "OP05-046"),
@@ -546,8 +493,6 @@ describe("Bandai rules Q&A: Keywords, timing", () => {
   });
 
   it("Keywords 9: same-name cards each use their own [Once Per Turn]", () => {
-    // ST23-005 Yasopp's [Activate: Main] is [Once Per Turn] and gives a
-    // rested DON!!.
     const game = table("faq-once-per-turn-same-name")
       .withBoard("p1", [
         character("yasopp-1", "ST23-005"),
@@ -576,7 +521,6 @@ describe("Bandai rules Q&A: Keywords, timing", () => {
   });
 
   it("Keywords 10: an [On Play] without a cost always resolves", () => {
-    // OP16-055 Mr.2.Bon.Kurei's [On Play] draws with no cost.
     const game = table("faq-on-play-mandatory")
       .withHand("p1", [instance("bon", "OP16-055")])
       .withDeckTop("p1", copies(3, "FIX-001", "deck"))
@@ -589,7 +533,6 @@ describe("Bandai rules Q&A: Keywords, timing", () => {
   });
 
   it("Keywords 10: an [On Play] with a cost can be played without paying it", () => {
-    // ST33-003 Smoker's [On Play] has an optional hand-trash cost.
     const game = table("faq-on-play-optional-cost")
       .withHand("p1", [
         instance("smoker", "ST33-003"),
@@ -616,7 +559,6 @@ describe("Bandai rules Q&A: Keywords, timing", () => {
   });
 
   it("Keywords 11: [When Attacking] fires only for the card that prints it", () => {
-    // OP10-045 Cavendish draws and discards on [When Attacking].
     const game = table("faq-when-attacking-own")
       .withBoard("p1", [
         character("cavendish", "OP10-045"),
@@ -640,7 +582,6 @@ describe("Bandai rules Q&A: Keywords, timing", () => {
 });
 
 describe("Bandai rules Q&A: Keyword Effects, [Blocker]", () => {
-  // OP04-077 Ideo prints [Blocker] and nothing else.
   const blockers = (seed: string) =>
     table(seed)
       .withBoard("p1", [character("attacker", "FIX-002")])
@@ -692,7 +633,6 @@ describe("Bandai rules Q&A: Keyword Effects, [Blocker]", () => {
     game.play({ type: "counter", cardInstanceId: "counter" });
     while (game.state.activeAttack) game.pass();
 
-    // 6000 into Ideo's 2000 + 1000 still K.O.s; the point is the offer.
     expect(
       game.state.players.p2.trash.map((card) => card.instanceId),
     ).toContain("counter");
@@ -714,8 +654,6 @@ describe("Bandai rules Q&A: Keyword Effects, [Blocker]", () => {
 
 describe("Bandai rules Q&A: Keyword Effects, damage", () => {
   it("Keyword Effects 6: [Banish] trashes the Life card with no choice and no [Trigger]", () => {
-    // P-045 Roronoa Zoro prints [Banish]; OP09-110 Pierre's [Trigger] would
-    // otherwise be offered.
     const game = table("faq-banish")
       .withBoard("p1", [character("zoro", "P-045")])
       .withLife("p2", [instance("pierre", "OP09-110"), ...lifeCards("p2", 1)])
@@ -732,7 +670,6 @@ describe("Bandai rules Q&A: Keyword Effects, damage", () => {
   });
 
   it("Keyword Effects 7: [Double Attack] always deals 2", () => {
-    // P-028 Portgas.D.Ace prints [Double Attack].
     const game = table("faq-double-attack")
       .withBoard("p1", [character("ace", "P-028")])
       .withLife("p2", lifeCards("p2", 4))
@@ -746,8 +683,6 @@ describe("Bandai rules Q&A: Keyword Effects, damage", () => {
   });
 
   it("Keyword Effects 8: the second [Double Attack] point lands after the attacker leaves to a [Trigger]", () => {
-    // OP06-101 O-Nami's [Trigger] K.O.s a cost-5 Character -- the attacker,
-    // off the first point.
     const game = table("faq-double-attack-leaves")
       .withBoard("p1", [character("ace", "P-028")])
       .withLife("p2", [instance("o-nami", "OP06-101"), ...lifeCards("p2", 3)])
@@ -807,7 +742,6 @@ describe("Bandai rules Q&A: Keyword Effects, damage", () => {
   });
 
   it("Keyword Effects 11: a Life card moved by an effect does not offer its [Trigger]", () => {
-    // OP06-017 Meteor-Strike of Love's cost moves the top Life card to hand.
     const game = table("faq-trigger-only-on-damage")
       .withHand("p1", [instance("meteor", "OP06-017")])
       .withLife("p1", [instance("pierre", "OP09-110"), ...lifeCards("p1", 1)])
@@ -839,7 +773,6 @@ describe("Bandai rules Q&A: Keyword Effects, damage", () => {
     attack(game, "ace", "p2-leader");
     noDefence(game);
 
-    // One Life card is gone and the [Trigger] is open: the second point waits.
     expect(game.state.pendingTrigger).not.toBeNull();
     expect(game.state.players.p2.life).toHaveLength(3);
     game.play({ type: "resolve-trigger", optionId: "activate" });
@@ -873,7 +806,6 @@ describe("Bandai rules Q&A: Basic Rules, effects", () => {
   });
 
   it("Basic 18: an effect can be used when its target is not there, and does nothing", () => {
-    // The ruling: yes, and nothing happens.
     const game = table("faq-no-target")
       .withHand("p1", copies(1, "OP13-020", "fist"))
       .build();
@@ -887,8 +819,6 @@ describe("Bandai rules Q&A: Basic Rules, effects", () => {
   });
 
   it('Basic 19: a "during this turn" effect outlasts the card that made it', () => {
-    // OP05-081 One-Legged Toy Soldier trashes itself to give an opposing
-    // Character −3 cost for the turn.
     const game = table("faq-during-this-turn")
       .withBoard("p1", [character("soldier", "OP05-081")])
       .withBoard("p2", [character("target", "FIX-002")])
@@ -919,9 +849,6 @@ describe("Bandai rules Q&A: Basic Rules, effects", () => {
   });
 
   it('Basic 20: an Event\'s [Trigger] is not "activating an Event"', () => {
-    // OP10-003 Sugar's Leader adds a DON!! on the opponent's turn when its
-    // player activates an Event. ST30-015's [Trigger] is used off the
-    // damage, and the Leader must stay silent.
     const game = table("faq-trigger-is-not-activation")
       .withLeader("p2", "OP10-003")
       .withDonDeck("p2", 2)
@@ -946,8 +873,6 @@ describe("Bandai rules Q&A: Basic Rules, effects", () => {
   });
 
   it("Basic 22: a card placed on an empty Life area becomes the Life card, face-down", () => {
-    // OP15-113 Roronoa Zoro's [On Play] pays a hand trash to put the top
-    // card of the deck on top of Life.
     const game = table("faq-life-from-empty")
       .withHand("p1", [
         instance("zoro", "OP15-113"),
@@ -1025,8 +950,6 @@ describe("Bandai rules Q&A: Basic Rules, effects", () => {
   });
 
   it("Advanced 1 and 2: a Life card looked at goes back to its owner's Life", () => {
-    // OP06-099 Aisa looks at the top card of either player's Life and puts
-    // it on the top or bottom.
     const game = table("faq-life-look-owner")
       .withHand("p1", [instance("aisa", "OP06-099")])
       .withLife("p1", lifeCards("p1", 2))
@@ -1041,7 +964,6 @@ describe("Bandai rules Q&A: Basic Rules, effects", () => {
         action.option.choice === "apply",
     );
     game.play({ type: "resolve-effect", summary: "opponent's Life" });
-    // Only the two ends of the looked-at card's own Life stack are offered.
     expect(game.legalActions()).toHaveLength(2);
     game.play({ type: "resolve-effect", summary: "at the bottom" });
 
@@ -1052,9 +974,6 @@ describe("Bandai rules Q&A: Basic Rules, effects", () => {
   });
 
   it("Basic 26 and Advanced 7: given DON!! cannot pay a cost that rests DON!! in the cost area", () => {
-    // OP05-029 Donquixote Doflamingo's [On Your Opponent's Attack] costs ➀,
-    // a DON!! rested in the cost area. Every p2 DON!! is given to its
-    // Leader, so ➀ is unpayable.
     const game = table("faq-given-don-cannot-rest")
       .withBoard("p1", [character("attacker", "FIX-002")])
       .withGivenDon("p1", "attacker", 2)
@@ -1089,7 +1008,6 @@ describe("Bandai rules Q&A: Keyword Effects, attack timing", () => {
   });
 
   it("Keyword Effects 14: the attacker's [When Attacking] resolves before [On Your Opponent's Attack]", () => {
-    // OP10-045 Cavendish draws on [When Attacking]; OP05-029 answers.
     const game = table("faq-when-attacking-first")
       .withBoard("p1", [character("cavendish", "OP10-045")])
       .withDeckTop("p1", copies(5, "FIX-001", "deck"))
@@ -1109,11 +1027,6 @@ describe("Bandai rules Q&A: Keyword Effects, attack timing", () => {
 });
 
 describe('Bandai rules Q&A: Advanced Rules, "cannot be rested"', () => {
-  /**
-   * OP13-032 Nico Robin's [On Play] bars an opposing Character from being
-   * rested through the opponent's next turn. Played on p1's turn against
-   * p2's `locked`.
-   */
   const lockedBy = (seed: string, locked: ReturnType<typeof character>) => {
     const game = table(seed)
       .withHand("p1", [
@@ -1149,8 +1062,6 @@ describe('Bandai rules Q&A: Advanced Rules, "cannot be rested"', () => {
       character("ideo", "OP04-077"),
     );
 
-    // OP12-029 Shimotsuki Kouzaburou's [On Play] rests a cheap opposing
-    // Character.
     game.play({ type: "play-card", cardNumber: "OP12-029" });
     while (game.state.pendingEffect) {
       game.play((action) => action.type === "resolve-effect");
@@ -1178,7 +1089,6 @@ describe('Bandai rules Q&A: Advanced Rules, "cannot be rested"', () => {
   });
 
   it('Advanced 9: a Character that cannot be rested cannot pay "You may rest this Character"', () => {
-    // OP11-034 Hatchan's [Activate: Main] costs resting itself.
     const game = lockedBy(
       "faq-unrestable-activate",
       character("hatchan", "OP11-034"),

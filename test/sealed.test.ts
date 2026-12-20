@@ -38,8 +38,6 @@ describe("sealed booster packs", () => {
   });
 
   it("opens a Leader in about one pack in three, not in every pack", () => {
-    // Bandai prints no Leader rate; retail pull guides put it at one per two to
-    // four packs. A guaranteed Leader per pack would sideboard 6 of 72 cards.
     const packs = Array.from({ length: 40 }, (_, index) =>
       openPacks(`leader-rate:${index}`, 6),
     ).flatMap((pool) => pool.packs);
@@ -59,8 +57,6 @@ describe("sealed booster packs", () => {
   });
 
   it("never repeats a card inside one pack", () => {
-    // A real booster cannot contain the same card twice. Across packs it can,
-    // and sealed explicitly allows 5+ copies of a card in a deck.
     for (const seed of ["s1", "s2", "s3", "s4", "s5"]) {
       for (const pack of openPacks(seed, 6).packs) {
         expect(new Set(pack).size).toBe(pack.length);
@@ -99,10 +95,6 @@ describe("sealed booster packs", () => {
   });
 
   it("refuses an expansion sealed does not support", () => {
-    // OP09 is in the pool as the handful of identities some community decks
-    // play, which is exactly what disqualifies it: no printed rarity for most of
-    // the set, so no pack can be built from it. It was OP13 here until OP13 was
-    // imported whole.
     expect(() => openPacks("nope", 6, "OP09")).toThrow(
       "UNKNOWN_SEALED_EXPANSION",
     );
@@ -114,10 +106,6 @@ describe("sealed booster packs", () => {
   });
 });
 
-/**
- * The two things {@link SEALED_EXPANSIONS} membership actually asserts, checked
- * rather than trusted -- adding a set to that list is what these guard.
- */
 describe("every offered expansion is one sealed can be played with", () => {
   it("carries a printed rarity for every card, in every slot a pack needs", () => {
     const needed = new Set(
@@ -133,8 +121,6 @@ describe("every offered expansion is one sealed can be played with", () => {
           `${code} ${rarity}`,
         ).toBeGreaterThan(0);
       }
-      // Every card of the set, not just the ones a slot happens to want: a
-      // card with no rarity is a card no pack can ever contain.
       const withRarity = [...buckets.values()].flat().length;
       const inRegistry = [...cardRegistry.keys()].filter((cardNumber) =>
         cardNumber.startsWith(`${code}-`),
@@ -144,18 +130,6 @@ describe("every offered expansion is one sealed can be played with", () => {
   });
 
   it("shares the SR population BOOSTER_PACK's hit slot is priced for", () => {
-    // Ten SR per set is what the hit slot's weights were measured against, and
-    // every expansion offered shares it.
-    //
-    // The Secret count is deliberately *not* pinned to two. A slot resolves a
-    // rarity first and only then draws a card from that bucket without
-    // replacement -- see `openPacks` -- so how many SEC card numbers a set has
-    // changes *which* Secret a lucky pack contains, not how often one appears.
-    // OP13 carries three (it is 120 cards where the rest are 119, and the extra
-    // one is a third Secret rather than a seventh Leader), and the published
-    // rates the hit slot encodes still apply to it unchanged. What has to hold
-    // is that the bucket is not empty, which the composition test above checks
-    // for every rarity a slot can ask for.
     for (const { code } of SEALED_EXPANSIONS) {
       const buckets = sealedCardsByRarity(code);
       expect(buckets.get("SR")?.length, code).toBe(10);
@@ -184,14 +158,11 @@ describe("sealed pool coverage", () => {
   it("counts every opened main-deck card and names any partial one", () => {
     const pool = openPacks("coverage", 6);
     const coverage = sealedPoolCoverage(pool);
-    // 72 opened minus whatever Leaders the packs held: at most one per pack.
     const leaders = pool.cards.filter(
       (id) => cardRegistry.get(id)!.category === "leader",
     ).length;
     expect(leaders).toBeLessThanOrEqual(6);
     expect(coverage.mainDeckCards).toBe(72 - leaders);
-    // A thin pool is bad luck, not missing card support: every opened card is
-    // playable unless it names a clause in `UNIMPLEMENTED_CLAUSES`.
     expect(playablePoolCards(pool).size).toBeGreaterThan(0);
     for (const [cardNumber, clauses] of coverage.partialCards) {
       expect(unimplementedClauses(cardNumber), cardNumber).toEqual(clauses);
@@ -214,15 +185,6 @@ describe("sealed pool coverage", () => {
   });
 });
 
-/**
- * A pool wide enough to build from.
- *
- * Six packs is the format's pool size, and every offered expansion now clears
- * 40 playable cards at six -- which the suite asserts directly above. The
- * escalation stays so these tests keep proving the *machinery* (40-card
- * legality, the wildcard Leader, a real game) independently of card coverage,
- * for the window in which a new expansion is being landed.
- */
 function buildablePool(seed: string) {
   for (const packCount of [6, 10, 14, 20, 28, 40]) {
     const pool = openPacks(seed, packCount);
@@ -250,7 +212,6 @@ describe("sealed deck legality", () => {
     const many = [...counts].find(([, count]) => count >= 5);
     expect(many).toBeDefined();
     const [cardNumber] = many!;
-    // 5 copies of one card plus filler to 40.
     const cards: Record<string, number> = { [cardNumber]: 5 };
     let total = 5;
     for (const [other, available] of counts) {
@@ -269,7 +230,6 @@ describe("sealed deck legality", () => {
     const deck = autoBuildSealedDeck(pool);
     const cards = { ...deck.cards };
     const first = Object.keys(cards)[0]!;
-    // Ask for one more copy than the pool holds.
     cards[first] = (poolCounts(pool).get(first) ?? 0) + 1;
     const errors = validateSealedDeck({ cards }, pool).errors;
     expect(errors.some((error) => error.includes("the pool opened"))).toBe(
@@ -296,7 +256,6 @@ describe("sealed deck legality", () => {
         (id) => cardRegistry.get(id)!.colors ?? [],
       ),
     );
-    // The whole point of sealed: an off-colour card is still legal.
     expect(colours.size).toBeGreaterThan(1);
     expect(validateSealedDeck(deck, pool).errors).toEqual([]);
   });
@@ -315,11 +274,9 @@ describe("a sealed deck in a real game", () => {
   it("loads as a 40-card manifest under the wildcard Leader", () => {
     const pool = buildablePool("manifest");
     const manifest = sealedDeckManifest(autoBuildSealedDeck(pool), pool);
-    // The expansion is in the id, so two runs on one seed are two decks.
     expect(manifest.id).toBe(`SEALED-${pool.expansion}-${pool.seed}`);
     expect(manifest.leader).toBe(SEALED_LEADER);
     expect(manifest.deckSize).toBe(SEALED_DECK_SIZE);
-    // The 50-card gate was the only thing blocking sealed; this is that fix.
     expect(loadDeckManifest(manifest)).toHaveLength(SEALED_DECK_SIZE);
   });
 
@@ -368,7 +325,6 @@ describe("the sealed Leader is not a constructed Leader", () => {
       SEALED_LEADER,
     );
 
-    // And cannot be smuggled in through a pasted deck list either.
     const errors = validateDeck({
       leader: SEALED_LEADER,
       cards: { "FIX-001": 50 },

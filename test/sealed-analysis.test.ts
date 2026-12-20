@@ -21,13 +21,11 @@ describe("sealed pick-rate analysis", () => {
       expect(Object.keys(game.pool.p2).length).toBeGreaterThan(0);
       expect(Object.keys(game.deck.p1).length).toBeGreaterThan(0);
       expect(Object.keys(game.deck.p2).length).toBeGreaterThan(0);
-      // Every card the auto-builder kept had to come from that seat's own pool.
       for (const cardNumber of Object.keys(game.deck.p1))
         expect(game.pool.p1[cardNumber] ?? 0).toBeGreaterThan(0);
       for (const cardNumber of Object.keys(game.deck.p2))
         expect(game.pool.p2[cardNumber] ?? 0).toBeGreaterThan(0);
     }
-    // Rules-vs-rules sealed games reliably finish well inside the default action ceiling.
     expect(games.every((game) => game.completed)).toBe(true);
   });
 
@@ -44,12 +42,7 @@ describe("sealed pick-rate analysis", () => {
   });
 
   it("keeps going past a seed whose game throws instead of losing the whole batch", async () => {
-    // "op17-pick-rates-114" is a real crash found while running this tool at
-    // scale (MISSING_CARD in `currentPower`, an engine bug unrelated to this
-    // analysis code). Kept as a live regression check for the runner's
-    // resilience, not the engine bug itself: if the underlying bug is ever
-    // fixed, `failures` here simply goes back to empty and the
-    // batch-completion invariant still holds.
+    // Requires >=115 seeds to hit op17-pick-rates-114 (MISSING_CARD in currentPower); if fixed, failures simply empties.
     const { games, failures } = await runSealedAnalysis({
       seeds: 115,
       seedPrefix: "op17-pick-rates",
@@ -59,12 +52,6 @@ describe("sealed pick-rate analysis", () => {
       expect(failure.seed).toBeTruthy();
       expect(failure.message).toBeTruthy();
     }
-    // 115 seeded sealed games, because seed 114 is the one that reproduces the
-    // crash above -- the batch cannot be shortened without losing the
-    // regression. 30s was a unit-test budget for whole-format simulation work:
-    // it measures 36s isolated on a developer machine, so it had no margin at
-    // all and went red on CI under parallel load. 120s is margin, which is the
-    // point -- this test gets slower every time the card pool grows.
   }, 120_000);
 
   it("aggregates kept-vs-cut win rates per card", async () => {

@@ -146,8 +146,6 @@ describe("analytics records", () => {
 });
 
 describe("head to head", () => {
-  // ST31 takes three of four on the play and two of four on the draw, so the
-  // combined rate sits between two seats that do not read alike.
   const report = summarizeGames([
     game(
       "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -217,9 +215,7 @@ describe("head to head", () => {
       decidedByLife: 7,
       decidedByDeckOut: 1,
     });
-    // Averages of the two orders re-weighted by how many games each held.
     expect(head.averageTurns).toBe(10);
-    // The same games read from the other seat: every rate is the complement.
     expect(
       headToHead(
         report,
@@ -302,7 +298,6 @@ describe("head to head", () => {
       });
     const pooled = headToHead(
       summarizeGames([
-        // ST31 plays the card and wins in both seats; sits it out and loses.
         used(
           "(Red) Monkey.D.Luffy - Starter Deck 31",
           "(Yellow) Eustass Kid - Starter Deck 36",
@@ -360,7 +355,6 @@ describe("head to head", () => {
       winRateUnused: winsUnused / gamesUnused,
       delta: 0,
     });
-    // 1/1 and 1/9 is 2/10, not the 0.55 an average of the two rates would give.
     expect(mergeCardImpact([impact(1, 1, 2, 0)], [impact(9, 1, 2, 2)])).toEqual(
       [
         {
@@ -555,7 +549,6 @@ describe("card impact", () => {
         row("dead", 30, 0),
         row("rare", MIN_CARD_HELD_GAMES - 1, 0),
       ];
-      // "busy" was used in 90% of the games it was held: not stuck at all.
       expect(stuckRows(cards).map((card) => card.cardNumber)).toEqual([
         "dead",
         "idle",
@@ -597,12 +590,10 @@ describe("analytics games", () => {
     });
     for (const seat of ["first", "second"] as const) {
       expect(played.cardsHeld![seat].length).toBeGreaterThan(0);
-      // A Counter comes out of the hand at the defender's own decision.
       for (const card of played.cardsCountered![seat]) {
         expect(played.cardsUsed[seat]).toContain(card);
         expect(played.cardsHeld![seat]).toContain(card);
       }
-      // Every use is a play or a Counter, and both are uses.
       expect(
         [
           ...new Set([

@@ -14,18 +14,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The OP-12 Rosinante clauses `test/op12-rosinante.test.ts` leaves out.
- *
- * That file is built around the deck's own engine -- the alias clause, the
- * Leader's discount and its K.O. protection -- and never plays most of the
- * supporting list. These drive each of those cards' own printed text.
- */
-
-/**
- * No shipped list fronts OP12-061, so the Leader is set over a shipped Purple
- * deck; every card driven here is placed by hand.
- */
 const DECK = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP12-061";
 
@@ -92,7 +80,6 @@ describe("EB04-038 Rosinante & Law", () => {
       .withDeckTop("p1", [instance("drawn", "OP12-073")]);
 
   it("draws and ramps while the field is not ahead on DON!!", () => {
-    // One DON!! stays in the deck, so the "add 1 DON!!" has something to take.
     const game = rosinante("eb04-038-on-play").withDonDeck("p1", 1).build();
 
     game.play({ type: "play-card", cardNumber: "EB04-038" });
@@ -113,8 +100,6 @@ describe("EB04-038 Rosinante & Law", () => {
     game.play({ type: "play-card", cardNumber: "EB04-038" });
     settle(game);
 
-    // The "Then" DON!! is behind the same catch-up clause as the draw: the
-    // six cost is all the card pays for.
     expect(game.state.players.p1.hand).toHaveLength(0);
     expect(game.state.players.p1.activeDon).toHaveLength(3);
   });
@@ -163,8 +148,6 @@ describe("EB03-062 Trafalgar Law", () => {
       game.submit(wanted);
     }
 
-    // The cost is itself plus a hand card; the payoff is a Life card off the
-    // deck and a cost-7-or-less [Trafalgar Law] in play.
     expect(game.state.players.p1.life[0]?.instanceId).toBe("banked");
     expect(game.state.players.p1.board.map((card) => card.cardNumber)).toEqual([
       "ST10-010",
@@ -192,13 +175,9 @@ describe("OP09-069 Trafalgar Law On Play", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP09-069" });
-    // The other Law costs 1, under the clause's "cost of 2 or more" floor.
     expect(effectOptions(game.state)).toEqual(["hit", "done"]);
     game.play({ type: "resolve-effect", optionId: "hit" });
 
-    // "[printed text omitted -- pnpm card:text OP09-069]" -- one
-    // action carrying the whole order, offered as the order the look revealed.
-    // This seat takes the offer; OP07-022's tests cover rewriting it.
     expect(effectOptions(game.state)).toEqual(["order:0,1,2"]);
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 
@@ -238,7 +217,6 @@ describe("OP10-065 Sugar Activate: Main", () => {
     ]);
     expect(game.state.players.p1.activeDon.length).toBe(activeBefore - 1);
     expect(game.state.players.p1.deck[0]?.instanceId).toBe("untouched");
-    // Sugar is part of the cost, so a second DON!! does not buy a second look.
     expect(
       game.state.players.p1.board.find((card) => card.instanceId === "sugar")
         ?.rested,
@@ -275,7 +253,6 @@ describe("OP12-077 Extinguishes All Sound", () => {
       attackerInstanceId: "law",
       targetInstanceId: "p2-leader",
     });
-    // Jinbe is an active printed Blocker and still cannot be offered.
     expect(
       game.legalActions("p2").filter((action) => action.type === "block"),
     ).toEqual([]);
@@ -333,7 +310,6 @@ describe("OP12-112 Baby 5 Trigger", () => {
     game.pass();
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
 
-    // The Rosinante Leader is Purple/Yellow, which is what the clause asks.
     expect(game.state.players.p2.hand.map((card) => card.instanceId)).toEqual(
       expect.arrayContaining(["drawn-a", "drawn-b"]),
     );
@@ -437,8 +413,6 @@ describe("OP14-061 Vergo", () => {
       .withHand("p1", [instance("hack", "ST35-001")])
       .withBoard("p2", [
         character("vergo", "OP14-061"),
-        // Sugar is 1000 power and {Donquixote Pirates}, so Hack's K.O. reaches
-        // it and Vergo's replacement covers it.
         character("threatened", "OP10-065"),
       ])
       .withDon("p2", { active: 1 })
@@ -448,7 +422,6 @@ describe("OP14-061 Vergo", () => {
     game.play({ type: "play-card", cardNumber: "ST35-001" });
     game.play({ type: "resolve-effect", optionId: "threatened" });
 
-    // The choice belongs to Sugar's controller, who pays a DON!! to keep it.
     expect(game.state.activePlayer).toBe("p2");
     game.play({ type: "resolve-effect", summary: "DON!!" });
 
@@ -474,7 +447,6 @@ describe("ST18-001 Uso-Hachi On Play", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "ST18-001" });
-    // Jinbe costs 5, the 7-cost Luffy is out of reach.
     expect(effectOptions(game.state)).toEqual(["reachable", "done"]);
     game.play({ type: "resolve-effect", optionId: "reachable" });
 

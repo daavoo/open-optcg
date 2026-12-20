@@ -9,29 +9,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * ULTRA DECK -The Three Captains- [ST-10], as a whole-product import.
- *
- * `packages/cards/src/st10.ts` explains where the records come from; this file
- * holds the behaviour. One of the product's 17 identities was already in the
- * pool as a card a community deck plays -- ST10-010 Trafalgar Law -- and its
- * clause is driven from that deck's tests, so what is here is the other
- * sixteen.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter -- the documented
- * shape for a card outside a manifest, and why nothing here asserts on a win
- * rate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that only open on the opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -41,36 +24,22 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: Game) {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
 
-/**
- * Take the apply branch of an `optional` prompt, if one is open.
- *
- * The engine elides the apply/skip prompt where declining and applying are
- * indistinguishable, so asking is more robust than hard-coding `"apply"`.
- */
 const applyOptional = (game: Game) => {
   if (effectOptions(game.state).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
   }
 };
 
-/**
- * Pay a `DON!! −N` cost from the active pile.
- *
- * The engine asks which pile the DON!! comes out of before it runs the effect
- * the payment buys, so a test that skips the question resolves the wrong step.
- */
 const payDonFromActive = (game: Game) => {
   while (effectOptions(game.state).includes("return-don:active")) {
     game.play({ type: "resolve-effect", optionId: "return-don:active" });
   }
 };
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
@@ -107,8 +76,6 @@ describe("ST10-001 Trafalgar Law (Leader)", () => {
     game.play({ type: "resolve-effect", optionId: "body" });
     settle(game);
 
-    // Bottom of the owner's deck, not the trash: the body is out of reach of
-    // every trash-recursion clause in the pool.
     expect(boardCard(game, "p2", "small")).toBeUndefined();
     expect(game.state.players.p2.deck.length).toBe(deckBefore + 1);
     expect(game.state.players.p2.deck.at(-1)?.cardNumber).toBe("FIX-001");
@@ -184,11 +151,6 @@ describe("ST10-002 Monkey.D.Luffy (Leader)", () => {
   });
 
   it("is not offered in the middle of the curve", () => {
-    // The gate is the two ends of the DON!! count and not a threshold, so a
-    // board sitting on five is outside it -- the clause is printed to reward
-    // spending everything or drawing ahead, and neither has happened. The
-    // engine withholds an activation whose program cannot change the state, so
-    // the `[Once Per Turn]` use is never spent on nothing.
     const game = table("st10-002-middle")
       .withLeader("p1", "ST10-002")
       .withDonDeck("p1", 5)
@@ -228,8 +190,6 @@ describe('ST10-003 Eustass"Captain"Kid (Leader)', () => {
   });
 
   it("does not carry the penalty into the opponent's turn", () => {
-    // The printed marker is `[Your Turn]`, so the Leader defends at its full
-    // power however much Life it is holding.
     const game = defending("st10-003-defending")
       .withLeader("p1", "ST10-003")
       .withLife("p1", 4)
@@ -364,9 +324,6 @@ describe("ST10-006 Monkey.D.Luffy", () => {
   });
 
   it("does not block, though its text names the keyword", () => {
-    // The [Blocker] it prints belongs to the opponent's board: the clause
-    // watches them activate one. A card that blocked as well would be a
-    // different card at the same price.
     const game = defending("st10-006-not-a-blocker")
       .withBoard("p1", [character("luffy", "ST10-006")])
       .build();
@@ -442,10 +399,6 @@ describe("ST10-008 Shachi & Penguin", () => {
   covers("ST10-008", "[On Play]");
 
   it("takes two rested DON!! from behind", () => {
-    // Hard-casting it can never satisfy its own gate: the four DON!! the play
-    // costs are still on the field when the clause reads them. The position
-    // that pays is the one the product is built around -- ST10-001's Leader
-    // returns three DON!! to the DON!! deck and plays this for free.
     const game = table("st10-008-ramp")
       .withLeader("p1", "ST10-001")
       .withHand("p1", [instance("pair", "ST10-008")])
@@ -472,7 +425,6 @@ describe("ST10-008 Shachi & Penguin", () => {
     game.play({ type: "play-card", cardNumber: "ST10-008" });
     settle(game);
 
-    // The 4 the play itself costs stay on the field, rested; nothing arrives.
     expect(fieldDon(game, "p1")).toBe(before);
   });
 });
@@ -639,8 +591,6 @@ describe("ST10-014 Wire", () => {
     payDonFromActive(game);
     settle(game);
 
-    // One drawn, one trashed: the hand is the size it was, one card deeper
-    // into the deck.
     expect(game.state.players.p1.hand.length).toBe(handBefore);
     expect(game.state.players.p1.trash.length).toBeGreaterThan(0);
   });
@@ -729,9 +679,6 @@ describe("ST10-017 Punk Vise", () => {
   });
 
   it("ramps an active DON!! off a Life card", () => {
-    // Active rather than the rested DON!! its own `[Main]` half adds: a
-    // `[Trigger]` resolves on the other player's turn, where an active DON!!
-    // is Counter money as well as next turn's cost area.
     const game = table("st10-017-trigger")
       .withLife("p2", [instance("vise", "ST10-017")])
       .withDonDeck("p2", 3)

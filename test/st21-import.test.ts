@@ -9,25 +9,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * STARTER DECK -EX Gear Fifth- [ST-21], the half of the product the format
- * decks did not already play.
- *
- * `packages/cards/src/st21.ts` explains where the records come from. Five of
- * its identities were in the pool before the product was and are driven from
- * the tests of the decks that ship them; what is here is the other eight.
- *
- * The deck's currency is rested DON!!: three of its cards move it onto a body,
- * and three more read how much of it is sitting there. Rested DON!! cannot be
- * spent on the turn it arrives, so what every one of these clauses buys is the
- * turn after.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter -- the documented
- * shape for a card outside a manifest, and why nothing here asserts on a win
- * rate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -67,9 +48,6 @@ describe("ST21-002 Usopp", () => {
       .withGivenDon("p1", "usopp", 2)
       .build();
 
-    // 3000 printed plus the two DON!! plus the clause's 2000. `currentPower`
-    // counts the DON!! on either turn; what the printed marker gates is the
-    // 2000 that separates this case from the next.
     expect(currentPower(game.state, "p1", "usopp")).toBe(7_000);
   });
 
@@ -111,9 +89,6 @@ describe("ST21-004 Jewelry Bonney", () => {
   });
 
   it("draws nothing when it dies bare", () => {
-    // The gate reads the DON!! that were on the body as it left the field, so
-    // a copy the opponent answered before its controller committed to it pays
-    // nothing.
     const game = table("st21-004-bare")
       .withHand("p1", [instance("gatling", "ST10-016")])
       .withBoard("p2", [character("bonney", "ST21-004")])

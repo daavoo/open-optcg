@@ -13,16 +13,6 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * OP-17 Blue Rocks D. Xebec: the draw-engine list in
- * `packages/decks/src/op17-xebec-manifest.ts`.
- *
- * The Leader's reveal, OP17-118's tribal deploy and the rest of the Rocks
- * package are covered card-by-card in `test/op17.test.ts`. What is deck-scoped
- * and only true here is the composition the Leader's hit rate depends on, and
- * the identity Bandai's own list left out for looking tribal without being it.
- */
-
 const DECK = "(Blue) Rocks.D.Xebec - Official Feature Deck";
 
 function effectOptions(state: GameState): string[] {
@@ -39,11 +29,6 @@ describe("OP-17 Blue Rocks D. Xebec deck list", () => {
   });
 
   it("puts all 50 of its slots on {Rocks Pirates}, which is the Leader's hit rate", () => {
-    // OP17-039 draws 2 only when the revealed card's type includes "Rocks
-    // Pirates", so the tribal count is not flavour -- it is the probability the
-    // Leader's [When Attacking] pays off at all. Bandai's list takes that to
-    // its limit: every card under the Leader is on the tribe, so the reveal
-    // never misses and the trash-1 is a flat draw-2.
     const manifest = requireSupportedDeck(DECK);
     const tribal = Object.entries(manifest.cards)
       .filter(([cardNumber]) => hasCardType(cardNumber, "Rocks Pirates"))
@@ -52,10 +37,6 @@ describe("OP-17 Blue Rocks D. Xebec deck list", () => {
   });
 
   it("leaves every Character in the list without a printed Counter, which is the deck's real cost", () => {
-    // The archetype's stated tension: a large hand is not a safe board. OP17-118
-    // prints its own workaround ("[printed text omitted -- pnpm card:text OP17-118]"), which only makes sense
-    // because this is true -- and in this list the condition is unconditional,
-    // since there is no Character in it that prints a Counter at all.
     const manifest = requireSupportedDeck(DECK);
     const characters = Object.keys(manifest.cards).filter(
       (cardNumber) => requireKnownCard(cardNumber).category === "character",
@@ -71,12 +52,6 @@ describe("OP-17 Blue Rocks D. Xebec deck list", () => {
 
 describe("OP08-051 Buckin", () => {
   it("is not a {Rocks Pirates} card, despite reading like one", () => {
-    // Why Bandai's own list does not run it, and why the pre-release guide list
-    // that did was spending three slots on nothing: "Former Rocks Pirates" is
-    // its own printed type and `hasCardType` compares whole strings, so Buckin
-    // never answers to the Leader's reveal, to OP17-118's tribal deploy, or to
-    // any {Rocks Pirates} buff. The card stays in the registry -- it is a real
-    // OP-08 Blue identity -- so its clause stays under test here.
     expect(requireKnownCard("OP08-051").types).toEqual([
       "Former Rocks Pirates",
     ]);
@@ -85,12 +60,6 @@ describe("OP08-051 Buckin", () => {
   });
 
   it("OP08-051:boundary resolves its On Play to nothing with no [Edward Weevil] on the board", () => {
-    // The only resolution this clause ever reaches from a Blue Rocks seat: no
-    // shipped deck runs an [Edward Weevil], and no such identity is in the card
-    // registry at all, so the positive branch is unreachable from this pool
-    // rather than untested. What matters is that an "up to 1" over an empty
-    // candidate set resolves immediately instead of stalling the turn on a
-    // choice with no options.
     const game = scenario()
       .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
       .seed("op08-051-boundary")

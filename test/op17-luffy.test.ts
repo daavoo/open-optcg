@@ -15,17 +15,6 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, scenario } from "./support/index.js";
 
-/**
- * OP-17 Black Monkey D. Luffy: the Elbaph giants list in
- * `packages/decks/src/op17-luffy-manifest.ts`.
- *
- * The individual clauses -- the `+12 cost` layers, OP17-079's [Blocker] aura,
- * OP17-083's conditional half-sentence -- are covered in `test/op17.test.ts`.
- * What is deck-scoped is that they compose: one cheap giant is supposed to
- * switch the whole curve on at once, and that is the claim worth testing
- * against this actual 50.
- */
-
 const DECK = "(Black) Monkey.D.Luffy - Official Feature Deck";
 
 describe("OP-17 Black Luffy deck list", () => {
@@ -46,9 +35,6 @@ describe("OP-17 Black Luffy deck list", () => {
   });
 
   it("pays for its cost-12 enablers at a printed 1 to 6", () => {
-    // The whole point of the shell: nothing in it actually costs 12. The giants
-    // reach the threshold through a static layer, so the deck's printed curve and
-    // its effective one are different documents.
     const manifest = requireSupportedDeck(DECK);
     for (const cardNumber of ["OP17-089", "OP17-085", "OP17-092", "OP17-119"]) {
       expect(manifest.cards[cardNumber], cardNumber).toBeGreaterThan(0);
@@ -67,26 +53,22 @@ describe("one giant switches the curve on", () => {
       .atTurn(5, { active: "p1" })
       .bareTable()
       .withBoard("p1", [
-        character("saul", "OP17-089"), // printed cost 4, +12 static
-        character("sanji", "OP17-082"), // 2000, +3000 while a 12-cost is out
-        character("zoro", "OP17-095"), // 2000, same clause
+        character("saul", "OP17-089"),
+        character("sanji", "OP17-082"),
+        character("zoro", "OP17-095"),
       ])
       .build();
 
     const state = game.state;
     const saul = state.players.p1.board[0]!;
 
-    // Printed 4, on the field at 16 -- which is what makes the clause below true.
     expect(requireKnownCard("OP17-089").cost).toBe(4);
     expect(effectiveCost(state, "p1", saul)).toBe(16);
 
-    // Both 2-drops read "[printed text omitted -- pnpm card:text OP17-089]".
     expect(currentPower(state, "p1", "sanji")).toBe(5000);
     expect(currentPower(state, "p1", "zoro")).toBe(5000);
 
-    // And the Leader's aura makes the enabler the wall as well.
     expect(hasKeyword(state, "p1", "saul", "Blocker")).toBe(true);
-    // The 2-drops are not at 12, so the aura does not reach them.
     expect(hasKeyword(state, "p1", "sanji", "Blocker")).toBe(false);
   });
 
@@ -119,8 +101,6 @@ describe("OP17-094 Rodo's conditional cost layer", () => {
       .withBoard("p1", [character("rodo", "OP17-094")])
       .build();
 
-    // Printed 1 plus the layer's 12: over the threshold on its own, which is why
-    // a 1-cost body is an enabler in this list.
     expect(
       effectiveCost(game.state, "p1", game.state.players.p1.board[0]!),
     ).toBe(13);

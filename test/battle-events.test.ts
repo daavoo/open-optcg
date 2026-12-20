@@ -136,8 +136,6 @@ describe("event prose", () => {
       sourceCardNumber: "OP16-001",
     };
     const text = eventText(granted, "p1");
-    // The question this line exists to answer is "how did that attack on the
-    // turn it was played?", so the keyword alone is not the answer.
     expect(text).toContain("[Rush]");
     expect(text).toContain("through turn 4");
     expect(text).toContain("attack on the turn it was played");
@@ -167,7 +165,6 @@ describe("event prose", () => {
       cardNumber: "ST31-001",
       sourceCardNumber: "ST31-001",
     };
-    // The card is both the reveal and the source, so "(via X [X])" is noise.
     expect(eventText(revealed, "p1")).not.toContain("via");
   });
 });
@@ -191,9 +188,6 @@ describe("named steps", () => {
       targetInstanceId: "p1-leader",
       power: 6000,
     };
-    // Without an index the line is the one it always was: correct, and silent
-    // about the Character that swung. A Leader is named from its instance id
-    // alone, which is why it survives the missing index.
     expect(eventText(attacked, "p1")).toBe(
       "Opponent attacked your Leader for 6k.",
     );
@@ -249,7 +243,6 @@ describe("named steps", () => {
       expiresAtTurn: 5,
       sourceCardNumber: luffy,
     };
-    // "Power changed by 2k" said neither whose Character grew nor what did it.
     expect(eventText(buffed, "p1", names)).toBe(
       "Sanji [ST31-001] gave the opponent's Portgas.D.Ace +2k power through turn 5.",
     );
@@ -264,8 +257,6 @@ describe("named steps", () => {
       expiresAtTurn: 5,
       sourceCardNumber: luffy,
     };
-    // "+2k power" would be a different claim, and a wrong one: a base that
-    // becomes 7000 does not care what the card was printed at.
     expect(eventText(set, "p1", names)).toBe(
       "Sanji [ST31-001] made the opponent's Portgas.D.Ace's base power 7k through turn 5.",
     );
@@ -327,8 +318,6 @@ describe("DON!! sentences in the history", () => {
   });
 
   it("names the card behind a clause that fired on its own", () => {
-    // The steps under it say what it did; this line is the one that says
-    // nobody asked for them.
     const fired: PublicEvent = {
       type: "ability-triggered",
       playerId: "p1",
@@ -344,7 +333,6 @@ describe("DON!! sentences in the history", () => {
   });
 
   it("says when a once-per-turn clause fired with nothing to do", () => {
-    // No steps follow it, so the line itself has to say the use is spent.
     const fizzled: PublicEvent = {
       type: "ability-triggered",
       playerId: "p1",
@@ -358,8 +346,6 @@ describe("DON!! sentences in the history", () => {
   });
 
   it("names the card behind an ability the player activated", () => {
-    // The mirror of the line above. A Leader never leaves the board, so
-    // without this line its activation is a set of steps with no cause.
     const activated: PublicEvent = {
       type: "ability-activated",
       playerId: "p1",
@@ -409,8 +395,6 @@ describe("DON!! sentences in the history", () => {
   });
 
   it("keeps a restriction's cost bound, which is most of what it says", () => {
-    // "You cannot play Characters" and "You cannot play Characters with a
-    // cost of 5 or more" are different games, and OP12-030 prints the second.
     expect(
       eventText(
         {

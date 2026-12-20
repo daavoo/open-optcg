@@ -17,7 +17,6 @@ const config = {
   startingPlayer: "p1",
 } as const;
 
-/** `localStorage` without a browser: a map, plus a way to make it throw. */
 function memoryStorage(
   broken = false,
 ): StorageLike & { data: Map<string, string> } {
@@ -39,7 +38,6 @@ function memoryStorage(
   };
 }
 
-/** Play the opening: both keep, and the first player takes a few Main actions. */
 function playedIntoTurnOne(): BrowserGameController {
   const game = new BrowserGameController(config);
   for (let step = 0; step < 6; step += 1) {
@@ -120,8 +118,6 @@ describe("the match in progress", () => {
   });
 
   it("drops a puzzle attempt saved by a build that had puzzle mode", () => {
-    // Its actions were taken from a constructed position this build cannot
-    // set up, so offering it would replay them into an ordinary deal.
     const storage = memoryStorage();
     storage.data.set(
       MATCH_IN_PROGRESS_KEY,

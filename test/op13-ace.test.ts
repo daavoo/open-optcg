@@ -8,36 +8,19 @@ import { loadDeck, requireSupportedDeck } from "@one-piece-sim/decks";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The (Red/Blue) Portgas.D.Ace feature deck, played through its own list.
- *
- * Most of the fifty already had a test behind another Leader -- Garp, Yamato,
- * the two Newgates and Marco came in with the OP16 Ace and Nami decks. What
- * this file adds is the clauses no shipped deck had driven, and the lines
- * Bandai's write-up builds the deck around, each behind OP13-002: a DON!! on
- * the Leader turning damage and a lost 6000 body into cards, Marco's [On K.O.]
- * stacking on the Leader's draw, and OP13-057 opening the last attack.
- */
 const DECK = "(Red/Blue) Portgas.D.Ace - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/**
- * `count` Life cards for `player`. `bareTable()` empties the deck, so a Life
- * count has nothing to deal from; these are named cards instead, none of them
- * printing a [Trigger].
- */
 const life = (player: "p1" | "p2", count: number) =>
   Array.from({ length: count }, (_, index) =>
     instance(`${player}-life-${index + 1}`, "OP13-043"),
   );
 
-/** Five cards to draw from, since `bareTable()` leaves the deck empty. */
 const library = () =>
   Array.from({ length: 5 }, (_, index) =>
     instance(`draw-${index + 1}`, "OP13-043"),
   );
 
-/** The opponent's turn, with Ace at its printed 3 Life. */
 const defending = (seed: string) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -48,7 +31,6 @@ const defending = (seed: string) =>
     .withLife("p1", life("p1", 3))
     .withDeckTop("p1", library());
 
-/** Ace's own turn. */
 const attacking = (seed: string, lifeCount = 3) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -70,7 +52,6 @@ const offered = (game: Game, optionId: string) =>
         (action as { optionId?: string }).optionId === optionId,
     );
 
-/** Answer every pending effect with its first offer. */
 function settle(game: Game): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -80,12 +61,6 @@ function settle(game: Game): void {
   }
 }
 
-/**
- * Decline every remaining step of the current battle: the Leader's debuff,
- * the Block and Counter steps, and any [Trigger] on the Life card it takes.
- * With `draw`, the Leader's [Once Per Turn] draw is applied when it is asked
- * once the battle is over; without it, that is declined too.
- */
 function closeBattle(game: Game, { draw = false } = {}): void {
   let guard = 0;
   while (game.state.activeAttack || game.state.pendingEffect) {
@@ -139,13 +114,10 @@ describe("OP13-002 Portgas.D.Ace: trash a card to weaken the attacker", () => {
     expect(game.state.players.p1.trash.map((card) => card.instanceId)).toEqual([
       "pitch",
     ]);
-    // 6000 into the 6000 Leader would connect; 4000 does not.
     expect(battleAttackPower(game.state)).toBe(4000);
 
     closeBattle(game);
     expect(game.state.players.p1.life).toHaveLength(3);
-    // "During this battle": the Character is back at its printed power for
-    // whatever the rest of the turn brings.
     expect(currentPower(game.state, "p2", "attacker")).toBe(6000);
   });
 
@@ -167,7 +139,6 @@ describe("OP13-002 Portgas.D.Ace: trash a card to weaken the attacker", () => {
     closeBattle(game);
 
     attack(game, "second");
-    // Nothing to answer the second attack with: the clause is spent.
     expect(offered(game, "apply")).toBe(false);
     expect(handIds(game.state, "p1")).toContain("pitch-2");
   });
@@ -211,7 +182,6 @@ describe("OP13-002 Portgas.D.Ace: [DON!! x1] draws on damage and on a lost 6000 
     attack(game, "attacker");
     closeBattle(game, { draw: true });
 
-    // One Life card to hand, and the Leader's draw on top of it.
     expect(game.state.players.p1.life).toHaveLength(2);
     expect(handIds(game.state, "p1").sort()).toEqual(["draw-1", "p1-life-1"]);
   });
@@ -250,7 +220,6 @@ describe("OP13-002 Portgas.D.Ace: [DON!! x1] draws on damage and on a lost 6000 
     const game = defending("op13-002-small-ko")
       .withHand("p1", [])
       .withGivenDon("p1", "p1-leader", 1)
-      // OP13-043 Otama: a body below the Leader's 6000 floor.
       .withBoard("p1", [character("otama", "OP13-043", { rested: true })])
       .withBoard("p2", [character("attacker", "ST32-002")])
       .build();
@@ -277,7 +246,6 @@ describe("OP13-002 Portgas.D.Ace: [DON!! x1] draws on damage and on a lost 6000 
     attack(game, "second");
     closeBattle(game, { draw: true });
 
-    // Two Life cards to hand, one draw.
     expect(game.state.players.p1.life).toHaveLength(1);
     expect(game.state.players.p1.hand).toHaveLength(3);
   });
@@ -303,8 +271,6 @@ describe("OP13-014 Portgas.D.Rouge", () => {
     settle(game);
     closeBattle(game);
 
-    // The top Life card was Rouge, and its [Trigger] reached the Leader for
-    // the rest of the turn -- so the second 6000 attacker no longer connects.
     expect(game.state.players.p1.life).toHaveLength(2);
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(9000);
     attack(game, "second");
@@ -324,7 +290,6 @@ describe("OP13-043 Otama", () => {
     game.play({ type: "play-card", cardNumber: "OP13-043" });
     settle(game);
 
-    // Otama left the hand, two came in, one of them went to the trash.
     expect(game.state.players.p1.hand).toHaveLength(1);
     expect(game.state.players.p1.trash).toHaveLength(1);
   });
@@ -369,7 +334,6 @@ describe("OP13-057 If I Bowed Down to Power, What's the Point in Living?", () =>
 
     game.play({ summary: "Activate If I Bowed Down" });
     settle(game);
-    // The printed cost: one DON!! rested on top of the Event's own one.
     expect(game.state.players.p1.restedDon).toHaveLength(2);
     attack(game, "p1-leader", "p2-leader");
 
@@ -401,7 +365,6 @@ describe("OP13-057 If I Bowed Down to Power, What's the Point in Living?", () =>
     game.play({ summary: "Activate If I Bowed Down" });
     closeBattle(game);
 
-    // 8000 into 6000 + 3000: no damage.
     expect(game.state.players.p1.life).toHaveLength(3);
   });
 });
@@ -412,7 +375,6 @@ describe("PRB02-002 Trafalgar Law", () => {
   it("takes −2000 instead of leaving the field to the opponent's bounce", () => {
     const game = defending("prb02-002-replace")
       .withBoard("p1", [character("law", "PRB02-002")])
-      // OP09-058 returns a cost-6-or-less Character to its owner's hand.
       .withHand("p2", [instance("bounce", "OP09-058")])
       .build();
 

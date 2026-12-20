@@ -9,33 +9,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for the starter decks ST-05 through ST-14, one case per
- * ruling, named by the Q&A id (`<card>#<n>`, in the order each PDF prints them
- * for that card -- the ST-10 PDF appends a third ST10-001 ruling after the
- * last card, and it is numbered after the first two; the ST-12 PDF prints
- * ST12-011 before ST12-010, and each card is numbered on its own).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to.
- *
- * Source PDFs:
- * - https://en.onepiece-cardgame.com/pdf/qa_st-05.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-06.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-07.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-08.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-09.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-10.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-11.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-12.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-13.pdf
- * - https://en.onepiece-cardgame.com/pdf/qa_st-14.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const NO_ST05 = "ST-05 was never imported: no ST05 card is in packages/cards.";
@@ -45,9 +18,6 @@ const NO_ST07 = "ST-07 was never imported: no ST07 card is in packages/cards.";
 const NO_ST08 = "ST-08 was never imported: no ST08 card is in packages/cards.";
 const NO_ST09 = "ST-09 was never imported: no ST09 card is in packages/cards.";
 
-/**
- * Cards these PDFs rule on that are not in the engine's card pool at all.
- */
 export const NOT_IN_POOL: Readonly<Record<string, string>> = {
   "ST05-001#1": NO_ST05,
   "ST05-005#1": NO_ST05,
@@ -91,7 +61,6 @@ export const NOT_IN_POOL: Readonly<Record<string, string>> = {
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** An empty table on one player's turn, late enough for every DON!! to be out. */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(ST31, ST32)
@@ -106,7 +75,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first option. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -121,7 +89,6 @@ function settle(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Answers "apply" and DON!! payments until a prompt offers a real choice. */
 function untilChoice(game: Game): void {
   let guard = 0;
   while (
@@ -141,7 +108,6 @@ function untilChoice(game: Game): void {
   }
 }
 
-/** Takes the "choose nothing" answer of an up-to choice. */
 function chooseNothing(game: Game): void {
   const options = effectOptions(game);
   const none = ["done", "skip"].find((id) => options.includes(id));
@@ -174,7 +140,6 @@ const canAttack = (game: Game, attacker: string) =>
         action.type === "attack" && action.attackerInstanceId === attacker,
     );
 
-/** Declines the Block and Counter steps until the battle resolves. */
 function declineDefence(game: Game): void {
   let guard = 0;
   while (
@@ -186,7 +151,6 @@ function declineDefence(game: Game): void {
   }
 }
 
-/** Declines the Block step so the defender holds the Counter step. */
 function toCounterStep(game: Game): void {
   let guard = 0;
   while (game.state.phase === "block" && game.state.pendingEffect === null) {
@@ -223,12 +187,6 @@ const fieldDon = (game: Game, player: "p1" | "p2") => {
     )
   );
 };
-
-// --- ST-05 to ST-09 ------------------------------------------------------------
-// Every ruling in these five PDFs is on a card outside the card pool: see
-// NOT_IN_POOL.
-
-// --- ST-10 ---------------------------------------------------------------------
 
 describe("FAQ ST10-001 Trafalgar Law (Leader)", () => {
   it("ST10-001#1: with no opposing 3000-power Character it still plays a 4-cost-or-less body from hand", () => {
@@ -268,8 +226,6 @@ describe("FAQ ST10-001 Trafalgar Law (Leader)", () => {
   });
 
   it("ST10-001#3: an Enel chosen before any Luffy is on the field may take its Life-card replacement", () => {
-    // OP13-020 Meteor Fist takes Enel from 7000 to 2000 first; ST13-014 is a
-    // 2-cost [Monkey.D.Luffy] for the play half.
     const game = table("faq-st10-001-3")
       .withLeader("p1", "ST10-001")
       .withHand("p1", [
@@ -346,7 +302,6 @@ describe("FAQ ST10-002 Monkey.D.Luffy (Leader)", () => {
 
 describe("FAQ ST10-004 Sanji", () => {
   it("ST10-004#1: [Rush] stays after the opponent's 5000-power Character is gone", () => {
-    // ST10-008 Shachi & Penguin is the rested 5000 the Leader attacks and K.O.s.
     const game = table("faq-st10-004-1")
       .withHand("p1", [instance("sanji", "ST10-004")])
       .withGivenDon("p1", "p1-leader", 1)
@@ -366,7 +321,6 @@ describe("FAQ ST10-004 Sanji", () => {
 });
 
 describe("FAQ ST10-006 Monkey.D.Luffy", () => {
-  // ST10-014 Wire is the opposing [Blocker].
   const blocked = (seed: string) => {
     const game = table(seed)
       .withBoard("p1", [character("luffy", "ST10-006")])
@@ -406,10 +360,6 @@ describe("FAQ ST10-006 Monkey.D.Luffy", () => {
   });
 });
 
-/**
- * p1's Leader attacks a rested OP14-065 Senor Pink, whose [On K.O.] makes p1
- * return a DON!! to the DON!! deck: an opponent's effect, on p1's own turn.
- */
 const pinkKnockedOut = (seed: string, watcher: string, watcherId: string) =>
   table(seed)
     .withBoard("p1", [character(watcherId, watcher)])
@@ -456,8 +406,6 @@ describe("FAQ ST10-010 Trafalgar Law", () => {
         options[0]!;
       game.play({ type: "resolve-effect", optionId: pick });
     }
-    // Two picks, each by Law's controller and each by position only: no
-    // option names a card in the opposing hand.
     for (const left of [7, 6]) {
       expect(game.player).toBe("p1");
       const picks = effectOptions(game, "p1");
@@ -522,7 +470,6 @@ describe("FAQ ST10-014 Wire", () => {
 
 describe("FAQ ST10-016 Gum-Gum Kong Gatling", () => {
   it("ST10-016#1: the [Trigger] +1000 lasts through its owner's next turn and ends with it", () => {
-    // ST10-001 is a Leader with no continuous power text, so 5000 is its base.
     const game = table("faq-st10-016-1")
       .withLeader("p2", "ST10-001")
       .withLife("p2", [
@@ -549,8 +496,6 @@ describe("FAQ ST10-016 Gum-Gum Kong Gatling", () => {
     expect(currentPower(game.state, "p2", "p2-leader")).toBe(5_000);
   });
 });
-
-// --- ST-11 ---------------------------------------------------------------------
 
 describe("FAQ ST11-001 Uta (Leader)", () => {
   it("ST11-001#1: once the revealed {FILM} card is added to hand, nothing goes to the bottom", () => {
@@ -598,11 +543,7 @@ describe("FAQ ST11-004 New Genesis", () => {
   });
 });
 
-// --- ST-12 ---------------------------------------------------------------------
-
 describe("FAQ ST12-001 Roronoa Zoro & Sanji (Leader)", () => {
-  // ST13-004 Edward.Newgate is printed at 7000; ST12-015 Patty & Carne is the
-  // 2-cost body returned to pay.
   const refreshOffers = (seed: string, donOnNewgate: boolean) => {
     let builder = table(seed)
       .withLeader("p1", "ST12-001")
@@ -690,13 +631,10 @@ describe("FAQ ST12-011 Sanji", () => {
     settle(game);
     expect(game.state.players.p1.hand.length).toBeGreaterThanOrEqual(6);
 
-    // 3000 printed, +2000; the given DON!! adds nothing on the opponent's turn.
     expect(currentPower(game.state, "p1", "sanji", false)).toBe(5_000);
   });
 
   it("ST12-011#2: two attacks in a turn give +4000", () => {
-    // The ST12-001 Leader's [When Attacking] returns ST12-015 Patty & Carne to
-    // set Sanji active between the two attacks.
     const game = table("faq-st12-011-2")
       .withLeader("p1", "ST12-001")
       .withGivenDon("p1", "p1-leader", 1)
@@ -769,11 +707,8 @@ describe("FAQ ST12-010 Emporio.Ivankov", () => {
   });
 });
 
-// --- ST-13 ---------------------------------------------------------------------
-
 describe("FAQ ST13-001 Sabo (Leader)", () => {
   it("ST13-001#1: a 6000 Character raised to 7000 by a DON!! may be banked", () => {
-    // ST13-008 Sabo: cost 5, printed at 6000.
     const game = table("faq-st13-001-1")
       .withLeader("p1", "ST13-001")
       .withGivenDon("p1", "p1-leader", 1)
@@ -794,7 +729,6 @@ describe("FAQ ST13-001 Sabo (Leader)", () => {
 
 describe("FAQ ST13-002 Portgas.D.Ace (Leader)", () => {
   it("ST13-002#1: a Life card turned face-up by another card's effect is trashed at the end of the turn", () => {
-    // ST20-001 Charlotte Katakuri turns the top Life card face-up.
     const game = table("faq-st13-002-1")
       .withLeader("p1", "ST13-002")
       .withBoard("p1", [character("katakuri", "ST20-001")])
@@ -817,8 +751,6 @@ describe("FAQ ST13-002 Portgas.D.Ace (Leader)", () => {
 });
 
 describe("FAQ ST13-003 Monkey.D.Luffy (Leader)", () => {
-  // ST13-017 Flame Dragon King carries a [Trigger]; OP16-032 Boa Hancock (9000)
-  // is the attacker.
   const hitFaceUp = (seed: string, faceUp: boolean) => {
     const game = table(seed, "p2")
       .withLeader("p1", "ST13-003")
@@ -874,8 +806,6 @@ describe("FAQ ST13-003 Monkey.D.Luffy (Leader)", () => {
     untilChoice(game);
     expect(effectOptions(game)).toContain("shown");
     game.play({ type: "resolve-effect", optionId: "shown" });
-    // With the cost unpaid there is no re-order to answer: the pick was the
-    // last question.
     const reorderOffered = game.state.pendingEffect !== null;
     settle(game);
 
@@ -926,7 +856,6 @@ describe("FAQ ST13-003 Monkey.D.Luffy (Leader)", () => {
   });
 });
 
-/** Life with a face-up card on top of a face-down one. */
 const mixedLife = () => [
   instance("shown", "FIX-002", { faceUp: true }),
   instance("hidden", "FIX-001"),
@@ -985,7 +914,6 @@ describe("FAQ ST13-009 Shanks", () => {
 
 describe("FAQ ST13-011 Portgas.D.Ace", () => {
   it("ST13-011#1: played at 2 Life, it keeps [Rush] after Life goes back to 3", () => {
-    // The ST13-002 Leader banks ST13-008 Sabo off the deck after Ace lands.
     const game = table("faq-st13-011-1")
       .withLeader("p1", "ST13-002")
       .withGivenDon("p1", "p1-leader", 2)
@@ -1058,8 +986,6 @@ describe("FAQ ST13-017 Flame Dragon King", () => {
   });
 });
 
-// --- ST-14 ---------------------------------------------------------------------
-
 const playable = (game: Game, instanceId: string) =>
   game
     .legalActions()
@@ -1070,7 +996,6 @@ const playable = (game: Game, instanceId: string) =>
 
 describe("FAQ ST14-001 Monkey.D.Luffy (Leader)", () => {
   it("ST14-001#1: the +1 cost reaches the field only, not a Character card in hand", () => {
-    // ST14-007 Nico Robin, a 6-cost, against exactly 6 active DON!!.
     const game = table("faq-st14-001-1")
       .withLeader("p1", "ST14-001")
       .withGivenDon("p1", "p1-leader", 1)
@@ -1086,8 +1011,6 @@ describe("FAQ ST14-001 Monkey.D.Luffy (Leader)", () => {
   });
 
   it("ST14-001#2: once the 8-cost Character leaves on the opponent's turn, the Leader is back to 5000", () => {
-    // ST13-009 Shanks is a 7 the Leader lifts to 8; OP16-032 Boa Hancock
-    // (9000) attacks it.
     const game = table("faq-st14-001-2", "p2")
       .withLeader("p1", "ST14-001")
       .withGivenDon("p1", "p1-leader", 1)
@@ -1095,7 +1018,6 @@ describe("FAQ ST14-001 Monkey.D.Luffy (Leader)", () => {
       .withBoard("p2", [character("hancock", "OP16-032")])
       .build();
     expect(costOnBoard(game, "p1", "shanks")).toBe(8);
-    // A given DON!! adds power only on its owner's turn.
     expect(currentPower(game.state, "p1", "p1-leader", false)).toBe(6_000);
     attack(game, "hancock", "shanks");
     declineDefence(game);
@@ -1108,8 +1030,6 @@ describe("FAQ ST14-001 Monkey.D.Luffy (Leader)", () => {
 
 describe("FAQ ST14-002 Usopp", () => {
   it("ST14-002#1: Usopp raised to 8 cost satisfies its own condition", () => {
-    // ST14-004 Jinbe (+2) and ST14-016 I Have My Crew!! (+3) take the printed
-    // 3 to 8.
     const game = table("faq-st14-002-1")
       .withBoard("p1", [
         character("usopp", "ST14-002"),
@@ -1139,7 +1059,6 @@ describe("FAQ ST14-002 Usopp", () => {
 });
 
 describe("FAQ ST14-003 Sanji", () => {
-  // ST13-008 Sabo is a 5-cost target.
   const playSanji = (seed: string, lift: "stage" | "leader") => {
     let builder = table(seed)
       .withHand("p1", [instance("sanji", "ST14-003")])
@@ -1174,7 +1093,6 @@ describe("FAQ ST14-003 Sanji", () => {
 
 describe("FAQ ST14-007 Nico Robin", () => {
   it("ST14-007#1: Robin raised to 8 cost satisfies its own condition", () => {
-    // ST13-009 Shanks is a 7-cost target.
     const game = table("faq-st14-007-1")
       .withLeader("p1", "ST14-001")
       .withGivenDon("p1", "p1-leader", 1)
@@ -1194,7 +1112,6 @@ describe("FAQ ST14-007 Nico Robin", () => {
 });
 
 describe("FAQ ST14-009 Franky", () => {
-  // EB01-039 Ragnaraku is the opposing K.O. that reaches cost 8.
   const ragnaraku = (seed: string, leaderDon: boolean) => {
     let builder = table(seed, "p2")
       .withLeader("p1", "ST14-001")
@@ -1203,7 +1120,6 @@ describe("FAQ ST14-009 Franky", () => {
       .withHand("p2", [instance("ragnaraku", "EB01-039")]);
     if (leaderDon) builder = builder.withGivenDon("p1", "p1-leader", 1);
     const game = builder.build();
-    // A given DON!! adds power only on its owner's turn.
     const power = currentPower(game.state, "p1", "franky", false);
     game.play({ type: "activate-main", sourceCardNumber: "EB01-039" });
     settle(game, "apply", "return-don:active", "franky");

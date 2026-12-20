@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACTION_HANDLERS } from "../packages/engine-core/src/actions/index.js";
 
-/**
- * The table's completeness is a type error when it is wrong, so this is the
- * cheaper half: that the eleven action types are exactly the ones the engine
- * offers, and that none of them is accidentally left undefined by a bad merge.
- */
 const ACTION_TYPES = [
   "mulligan-decision",
   "play-card",

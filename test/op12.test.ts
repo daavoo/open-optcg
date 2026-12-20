@@ -9,15 +9,6 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * OP12 "Legacy of the Master", imported whole.
- *
- * Twenty-four of the set's identities predate the import (the
- * `OP12-ROSINANTE-AYASHIZO` list, covered by `test/op12-rosinante.test.ts`) and
- * twelve more are on the imperative path with their own tests. What is here is
- * the rest of the series, driven through public actions.
- */
-
 const table = (seed: string) =>
   scenario()
     .decks(
@@ -93,7 +84,6 @@ describe("OP12's reveal-two-Events cost", () => {
     resolveAll(game);
 
     expect(currentPower(game.state, "p1", "oden")).toBe(5_000);
-    // A reveal spends nothing: both Events are still in hand.
     expect(game.state.players.p1.hand).toHaveLength(2);
   });
 
@@ -103,8 +93,6 @@ describe("OP12's reveal-two-Events cost", () => {
       .withHand("p1", [instance("event-1", "OP12-019")])
       .build();
 
-    // `requires.handCardsMatching` is what keeps a once-per-turn use from being
-    // spent on a cost that cannot be paid.
     expect(
       game
         .legalActions()
@@ -124,7 +112,7 @@ describe("OP12-016 To Never Doubt--That Is Power!", () => {
     const game = table("op12-016")
       .withLeader("p1", "OP12-001")
       .withHand("p1", [instance("never-doubt", "OP12-016")])
-      .withBoard("p1", [character("rayleigh", "ST32-004")]) // Silvers Rayleigh
+      .withBoard("p1", [character("rayleigh", "ST32-004")])
       .build();
 
     const activeBefore = game.state.players.p1.activeDon.length;
@@ -133,8 +121,6 @@ describe("OP12-016 To Never Doubt--That Is Power!", () => {
     game.play({ type: "resolve-effect", optionId: "rayleigh" });
     resolveAll(game);
 
-    // The DON!! is *given*, not spent: it leaves the cost area for the card and
-    // stays on the field as power.
     const rayleigh = game.state.players.p1.board.find(
       (card) => card.instanceId === "rayleigh",
     );
@@ -163,9 +149,6 @@ describe("OP12-016 To Never Doubt--That Is Power!", () => {
       .withActiveAttack(ATTACK, "counter")
       .build();
 
-    // "[printed text omitted -- pnpm card:text ST32-004]": the Leader qualifies
-    // only by name, and this one is Monkey.D.Luffy, so the hand cannot spend
-    // it for any benefit.
     expect(
       game
         .legalActions()
@@ -181,8 +164,8 @@ describe("OP12-030 Dracule Mihawk", () => {
     const game = table("op12-030")
       .withHand("p1", [
         instance("mihawk", "OP12-030"),
-        instance("cheap", "ST31-003"), // cost 2
-        instance("dear", "ST31-004"), // cost 7
+        instance("cheap", "ST31-003"),
+        instance("dear", "ST31-004"),
       ])
       .withDon("p1", { rested: 2 })
       .build();
@@ -214,14 +197,12 @@ describe("OP12-075 Ms. All Sunday", () => {
     game.play({ type: "play-card", cardNumber: "OP12-075" });
     game.play({ type: "resolve-effect", optionId: "victim" });
 
-    // The decision is the *opponent's*: they may take a DON!! or decline it.
     expect(game.state.pendingEffect?.playerId).toBe("p2");
     expect(effectOptions(game.state).sort()).toEqual(["apply", "skip"]);
     game.play({ type: "resolve-effect", optionId: "skip" });
     resolveAll(game);
 
     expect(game.state.players.p2.board).toHaveLength(0);
-    // Declined, so the DON!! deck is untouched.
     expect(game.state.players.p2.donDeck).toHaveLength(2);
   });
 });
@@ -243,11 +224,9 @@ describe("OP12-080 Baratie", () => {
     while (game.state.phase === "block" || game.state.phase === "counter") {
       game.pass();
     }
-    // The Trigger window opens on the damaged Life card.
     game.play({ type: "resolve-trigger" });
     resolveAll(game);
 
-    // A Stage goes to the Stage area, not the board.
     expect(game.state.players.p1.stage?.instanceId).toBe("baratie");
     expect(game.state.players.p1.board).toHaveLength(0);
   });
@@ -259,8 +238,8 @@ describe("OP12-096 Ursa Shock", () => {
   it("reaches a 6-cost body only behind a Character of cost 8 or more", () => {
     const wide = table("op12-096")
       .withHand("p1", [instance("ursa", "OP12-096")])
-      .withBoard("p1", [character("giant", "OP12-030")]) // cost 8
-      .withBoard("p2", [character("victim", "OP12-069")]) // cost 6
+      .withBoard("p1", [character("giant", "OP12-030")])
+      .withBoard("p2", [character("victim", "OP12-069")])
       .build();
 
     wide.play({ summary: "Ursa Shock" });
@@ -271,8 +250,6 @@ describe("OP12-096 Ursa Shock", () => {
       .withBoard("p2", [character("victim", "OP12-069")])
       .build();
 
-    // Nothing within the 4-cost ceiling, so the Event is not offered at all: an
-    // Event whose whole program would resolve to nothing is not put on the table.
     expect(
       narrow
         .legalActions()
@@ -285,9 +262,6 @@ describe("OP12-102 Shirahoshi", () => {
   covers("OP12-102", "[Opponent's Turn]", "static");
 
   it("turns a Life card face-up to keep another of your Characters on the field", () => {
-    // The replacement watches every Character of base cost 6 or less its
-    // controller has, not only Shirahoshi: here p2's OP12-075 Ms. All Sunday
-    // K.O.s the cost-2 ST31-003 Brook beside it.
     const game = scenario()
       .decks(
         "(Black/Yellow) Koala - Official Feature Deck",
@@ -337,7 +311,7 @@ describe("OP12-102 Shirahoshi", () => {
     const alone = defending("op12-102")
       .withBoard("p1", [
         character("shirahoshi", "OP12-102"),
-        character("neptunian", "OP11-107"), // {Neptunian}
+        character("neptunian", "OP11-107"),
       ])
       .withBoard("p2", [character("attacker", "ST32-004")])
       .withActiveAttack(ATTACK, "block")
@@ -353,8 +327,6 @@ describe("OP12-102 Shirahoshi", () => {
       .withBoard("p2", [character("attacker", "ST32-004")])
       .withActiveAttack(ATTACK, "block")
       .build();
-    // "[printed text omitted -- pnpm card:text ST32-004]": each copy sees
-    // the other, so neither aura is live.
     expect(currentPower(doubled.state, "p1", "neptunian")).toBe(6_000);
   });
 });
@@ -382,10 +354,6 @@ describe("OP12-099 Kalgara", () => {
       ])
       .build();
 
-    // OP12-100 Sabo's own [On Play] takes a Life card into hand, which is the
-    // move Kalgara watches. The reaction resolves after the clause that raised
-    // it -- signals are dispatched as continuations -- so Sabo's own draw is
-    // unaffected and the lock lands after it.
     game.play({ type: "play-card", cardNumber: "OP12-100" });
     game.play({ type: "resolve-effect", optionId: "apply" });
     resolveAll(game);
@@ -394,13 +362,10 @@ describe("OP12-099 Kalgara", () => {
       game.state.turn,
     );
 
-    // The next effect that would draw gets nothing: OP12-095 Lindbergh's "[printed text omitted -- pnpm card:text OP12-095]" still trashes, and draws nothing.
     const handBefore = game.state.players.p1.hand.length;
     game.play({ type: "play-card", cardNumber: "OP12-095" });
     resolveAll(game);
 
-    // One card left the hand to be played and one more was trashed, with nothing
-    // drawn to replace it.
     expect(game.state.players.p1.hand).toHaveLength(handBefore - 2);
   });
 });
@@ -418,14 +383,13 @@ describe("OP12-081 Koala", () => {
       .atTurn(12, { active: "p2" })
       .bareTable()
       .withLeader("p1", "OP12-081")
-      .withHand("p2", [instance("giant", "OP12-030")]) // cost 8
+      .withHand("p2", [instance("giant", "OP12-030")])
       .withLife("p2", [instance("their-life", "ST32-004")])
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP12-030" });
     resolveAll(game);
 
-    // Their own Life card joins their hand: a card gained and a Life lost.
     expect(game.state.players.p2.hand.map((card) => card.instanceId)).toContain(
       "their-life",
     );
@@ -457,7 +421,7 @@ describe("OP12's Leader-gated cost layers", () => {
 
   it("raises Hack out of cost-based removal behind its own Leader", () => {
     const behind = table("op12-089")
-      .withLeader("p1", "OP12-081") // {Revolutionary Army}
+      .withLeader("p1", "OP12-081")
       .withBoard("p1", [character("hack", "OP12-089")])
       .build();
     const hack = behind.state.players.p1.board[0]!;

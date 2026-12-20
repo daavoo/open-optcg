@@ -11,14 +11,6 @@ import {
 import { resolveDeck } from "@one-piece-sim/decks";
 import { setTurnPlayer } from "./support/index.js";
 
-/**
- * `DON!! −N` reads "[printed text omitted -- pnpm card:text <card>]", and which cards those are is the controller's
- * call. The engine still takes the cheapest DON!! the moment the cost is paid --
- * every "[printed text omitted -- pnpm card:text <card>]" check in the Enel list depends on
- * the total being right immediately -- and then hands back the choice of where
- * they came from before anyone can act again.
- */
-
 const character = (
   instanceId: string,
   cardNumber: string,
@@ -42,7 +34,6 @@ function submit(
   return applyAction(state, { ...action!, revision: state.revision }).state;
 }
 
-/** A purple board on turn 6 with nothing on it but what each test puts there. */
 function scenario(): GameState {
   const state = createGame({
     gameId: "don-return-choice",
@@ -71,7 +62,6 @@ function scenario(): GameState {
   return state;
 }
 
-/** OP05-077 Gamma Knife: cost 2, then `DON!! −1` to give −5000 power. */
 function gammaKnife(state: GameState): GameState {
   state.players.p1.hand = [{ instanceId: "gamma", cardNumber: "OP05-077" }];
   return submit(
@@ -94,8 +84,6 @@ describe("DON!! −N asks which DON!! goes back", () => {
     state.players.p1.donDeck = ["d4", "d5", "d6"];
     const played = gammaKnife(state);
 
-    // Two DON!! paid the cost and the DON!! −1 took a third off the field, so
-    // the totals are already settled: 1 active, 1 rested, 4 in the DON!! deck.
     expect(pools(played)).toEqual({ active: 1, rested: 1, deck: 4 });
     expect(played.pendingEffect?.kind).toBe("return-don");
     expect(played.activePlayer).toBe("p1");
@@ -119,8 +107,6 @@ describe("DON!! −N asks which DON!! goes back", () => {
         action.optionId === "return-don:active",
     );
 
-    // The active DON!! went back instead, leaving both cost DON!! rested --
-    // what a pilot saving rested DON!! for the Leader's gift actually wants.
     expect(pools(placed)).toEqual({ active: 0, rested: 2, deck: 4 });
   });
 
@@ -149,8 +135,6 @@ describe("DON!! −N asks which DON!! goes back", () => {
         action.optionId === "return-don:rested",
     );
 
-    // Gamma Knife still has to pick whose Character loses 5000 power. Parking
-    // that decision while the DON!! is placed must not drop it.
     expect(placed.pendingEffect?.sourceCardNumber).toBe("OP05-077");
     expect(placed.phase).toBe("main");
     expect(
@@ -192,14 +176,11 @@ describe("DON!! −N asks which DON!! goes back", () => {
     );
     expect(placed.players.p1.board[0]?.attachedDon).toHaveLength(1);
     expect(currentPower(placed, "p1", "shura")).toBe(before - 1000);
-    // The rested DON!! the engine had provisionally taken is back on the field.
     expect(placed.players.p1.restedDon.length).toBe(3);
   });
 
   it("stays silent when only one pool could have supplied the DON!!", () => {
     const state = scenario();
-    // Two DON!! exactly: both pay Gamma Knife's cost and rest, so the DON!! −1
-    // can only come from the rested pile and there is nothing to decide.
     state.players.p1.activeDon = ["d1", "d2"];
     state.players.p1.donDeck = ["d3"];
     const played = gammaKnife(state);

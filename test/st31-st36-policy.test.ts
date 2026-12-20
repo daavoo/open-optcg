@@ -111,8 +111,6 @@ describe("ST31 vs ST36 matchup", () => {
 
     const decision = chooseSt31Rules(observe(state, "p1"));
 
-    // The recipient is a choice the activation opens now, so the rule is in two
-    // halves: reach Sunny's gift rather than spending active DON!!, then aim it.
     expect(decision?.action).toMatchObject({
       type: "activate-main",
       sourceCardNumber: "ST31-005",
@@ -173,16 +171,7 @@ describe("ST31 vs ST36 matchup", () => {
   });
 
   it("gives a summoning-sick Brook both rested DON!! for its Blocker gate", async () => {
-    // Trace `match-7614cb43d2dfd91a` lost this: the Leader gave a just-played
-    // Brook one rested DON!! when two were free. ST31-003 reads its
-    // `[Opponent's Turn]` Blocker and +3000 off the *field-wide* given-DON!!
-    // total, so with one already on the Leader the second gift is the
-    // difference between a vanilla 3000 and a 6000 Blocker on the opponent's
-    // turn -- and Brook, played this turn, is invisible to any ranking that
-    // only prices attackers.
-    //
-    // The gift is two decisions now: the activation, then the recipient. Both
-    // have to land on Brook, so this drives the agent through both.
+    // Regression trace match-7614cb43d2dfd91a: Brook needs 2 field-wide given DON!! for ST31-003's Blocker gate despite summoning sickness
     let state = matchupState("p1");
     state.players.p1.leaderAttachedDon = ["leader-don"];
     state.players.p1.restedDon = ["rested-1", "rested-2"];
@@ -280,8 +269,6 @@ describe("ST31 vs ST36 matchup", () => {
   it("does not block for a summoning-sick future attacker", async () => {
     const state = matchupState("p2");
     state.phase = "block";
-    // Two Life, so taking the hit does not reach 0. At 1 Life the defender must
-    // block regardless of summoning sickness -- see the test below.
     state.players.p2.life = [card("life", "P-088"), card("life-2", "P-088")];
     state.players.p2.board = [
       character("blocker", "ST36-001", { blockerUntilTurn: state.turn }),
@@ -315,10 +302,6 @@ describe("ST31 vs ST36 matchup", () => {
     state.players.p2.board = [
       character("blocker", "ST36-001", { blockerUntilTurn: state.turn }),
     ];
-    // Nothing can attack again this turn: the Leader is spent and the only
-    // Character is summoning-sick. Both refresh before the defender's Life
-    // does, so absorbing this hit trades 1 Life for a turn facing two attacks
-    // at 0 Life -- where the first one through ends the game.
     state.players.p1.leaderRested = true;
     state.players.p1.board = [
       character("new-attacker", "ST31-002", { playedTurn: state.turn }),
@@ -503,16 +486,6 @@ describe("ST31 vs ST36 matchup", () => {
   });
 
   it("spends the whole curve on the bigger body, Bonney's condition notwithstanding", async () => {
-    // This scenario used to pin the opposite answer: play the cost-4 Killer
-    // rather than the cost-5 Bonney, because Bonney's [On Play] needs Life
-    // parity and here it has none. The `midrange` archetype layer's
-    // `play-on-curve` rule now outranks that, and it pays for ST36 on exactly
-    // these games -- so the ladder's preference loses to the archetype claim
-    // rather than to an accident.
-    //
-    // What the scenario was really written to catch is unchanged and still
-    // holds: five DON!! are spent on a body rather than dribbled away, and the
-    // agent does not pass.
     const state = matchupState("p2");
     state.players.p1.board = [character("target", "OP01-016")];
     state.players.p2.hand = [
@@ -776,12 +749,6 @@ describe("ST31 vs ST36 matchup", () => {
     );
   });
 
-  /**
-   * The `[On Your Opponent's Attack]` ladder, driven for real rather than
-   * fabricated: the redirect is three `resolve-effect` decisions taken by the
-   * defender before the Blocker window, and the pay/skip one is asked two
-   * decisions before any target is offered.
-   */
   async function redirectDecisions(
     state: GameState,
     agent: St36RulesAgent,
@@ -815,7 +782,6 @@ describe("ST31 vs ST36 matchup", () => {
       card("life-bottom", "OP10-109", true),
       card("life-third", "OP10-109", false),
     ];
-    // Only a rested Character can be attacked; the redirect can name either.
     state.players.p2.board = kids.map((instanceId) =>
       character(instanceId, "ST36-005", { rested: true }),
     );
@@ -839,8 +805,6 @@ describe("ST31 vs ST36 matchup", () => {
 
     expect(state.activeAttack?.targetInstanceId).toBe("p2-leader");
     expect(state.players.p2.board).toHaveLength(1);
-    // The cost comes off the top of the Life stack, which the Leader's
-    // [End of Your Turn] turns face-up again.
     expect(state.players.p2.life[0]).toMatchObject({
       instanceId: "life-top",
       faceUp: false,
@@ -856,9 +820,6 @@ describe("ST31 vs ST36 matchup", () => {
       agent,
     );
 
-    // The second copy is offered the attack back onto the Character the first
-    // one moved it off. Taking it would turn a second Life card face-down to
-    // undo the redirect that was just paid for.
     expect(state.activeAttack?.targetInstanceId).toBe("p2-leader");
     expect(state.players.p2.life.filter((life) => life.faceUp)).toHaveLength(1);
   });

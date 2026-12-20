@@ -7,19 +7,11 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * One scenario per printed clause of the Red, Green and Blue OP10 cards that
- * were registered with no test claiming them. Each case drives the engine to
- * the decision the clause opens, through public actions, and asserts on what
- * it moved; the printed wording is `pnpm card:text <card>`.
- */
-
 const DECKS = [
   "(Red) Monkey.D.Luffy - Starter Deck 31",
   "(Green) Roronoa Zoro - Starter Deck 32",
 ] as const;
 
-/** p1's turn, clear board, all ten DON!! active on both sides. */
 const table = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -27,7 +19,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2's turn, clear board: p1 is the defending seat. */
 const theirTurn = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -49,7 +40,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Settles the pending effect, taking each of `preferred` when it is offered. */
 function answer(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -69,7 +59,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Passes the Block and Counter steps so a declared attack resolves. */
 function undefended(game: Game): void {
   let guard = 0;
   while (
@@ -81,7 +70,6 @@ function undefended(game: Game): void {
   }
 }
 
-/** p2 declares an attack on p1's Leader with `attacker`. */
 function attackLeader(game: Game, attacker = "attacker"): void {
   game.play({
     type: "attack",
@@ -90,7 +78,6 @@ function attackLeader(game: Game, attacker = "attacker"): void {
   });
 }
 
-/** p1 declares an attack on p2's Leader with `attacker`. */
 function swing(game: Game, attacker: string): void {
   game.play({
     type: "attack",
@@ -115,23 +102,21 @@ describe("OP10-002 Caesar Clown (Leader)", () => {
     const game = table("op10-002")
       .withLeader("p1", "OP10-002")
       .withBoard("p1", [
-        character("scotch", "OP10-008"), // {Punk Hazard}, cost 2
-        character("vergo", "OP10-004"), // {Punk Hazard}, cost 1
-        character("brook", "ST31-003"), // cost 2, not {Punk Hazard}
+        character("scotch", "OP10-008"),
+        character("vergo", "OP10-004"),
+        character("brook", "ST31-003"),
       ])
       .withBoard("p2", [
-        character("rayleigh", "ST32-004"), // 5000
-        character("zoro", "ST32-005"), // 2000
+        character("rayleigh", "ST32-004"),
+        character("zoro", "ST32-005"),
       ])
       .withGivenDon("p1", "p1-leader", 2)
       .build();
 
     swing(game, "p1-leader");
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // The cost: {Punk Hazard} and cost 2 or more.
     expect(effectOptions(game.state)).toEqual(["scotch"]);
     game.play({ type: "resolve-effect", optionId: "scotch" });
-    // The payoff: 4000 power or less.
     expect(effectOptions(game.state)).toEqual(["zoro", "done"]);
     game.play({ type: "resolve-effect", optionId: "zoro" });
     answer(game);
@@ -164,7 +149,7 @@ describe("OP10-003 Sugar (Leader)", () => {
   it("sets a DON!! active at the end of the turn beside a 6000-power {Donquixote Pirates}", () => {
     const game = table("op10-003-end")
       .withLeader("p1", "OP10-003")
-      .withBoard("p1", [character("pink", "OP10-067")]) // 6000
+      .withBoard("p1", [character("pink", "OP10-067")])
       .withDonDeck("p1", 2)
       .withDon("p1", { rested: 3 })
       .build();
@@ -181,8 +166,8 @@ describe("OP10-003 Sugar (Leader)", () => {
     const game = table("op10-003-end-gate")
       .withLeader("p1", "OP10-003")
       .withBoard("p1", [
-        character("monet", "OP10-016"), // {Donquixote Pirates}, 3000
-        character("jinbe", "ST31-002"), // 6000, not the type
+        character("monet", "OP10-016"),
+        character("jinbe", "ST31-002"),
       ])
       .withDonDeck("p1", 2)
       .withDon("p1", { rested: 3 })
@@ -212,11 +197,9 @@ describe("OP10-003 Sugar (Leader)", () => {
     game.play({ type: "activate-counter-event", cardNumber: "OP10-018" });
     answer(game, "attacker");
 
-    // Two rested to pay for the Igloo, one added active.
     expect(game.state.players.p1.donDeck).toHaveLength(2);
     expect(game.state.players.p1.activeDon).toHaveLength(activeBefore - 2 + 1);
 
-    // [Once Per Turn]: the second Event this turn adds nothing.
     game.play({ type: "activate-counter-event", cardNumber: "OP10-018" });
     answer(game, "attacker");
     expect(game.state.players.p1.donDeck).toHaveLength(2);
@@ -259,7 +242,6 @@ describe("OP10-006 Caesar Clown", () => {
     );
     expect(effectOptions(game.state)).not.toContain("brook");
     game.play({ type: "resolve-effect", optionId: "smiley" });
-    // The rest go to the bottom before the play is offered.
     answer(game, "smiley");
 
     expect(onBoard(game, "p1", "smiley")).toBeDefined();
@@ -300,9 +282,9 @@ describe("OP10-007 Ceaser Soldier", () => {
     const game = table("op10-007")
       .withHand("p1", [
         instance("soldier", "OP10-007"),
-        instance("scotch", "OP10-008"), // {Punk Hazard}, cost 2
-        instance("mocha", "OP10-015"), // {Punk Hazard}, cost 3
-        instance("brook", "ST31-003"), // cost 2, not the type
+        instance("scotch", "OP10-008"),
+        instance("mocha", "OP10-015"),
+        instance("brook", "ST31-003"),
       ])
       .build();
 
@@ -323,7 +305,7 @@ describe("OP10-010 Chadros.Higelyges (Brownbeard)", () => {
     const game = table("op10-010")
       .withBoard("p1", [
         character("brownbeard", "OP10-010"),
-        character("jinbe", "ST31-002"), // 6000: one is still "1 or less"
+        character("jinbe", "ST31-002"),
       ])
       .withLife("p2", [instance("p2-life", "ST32-004")])
       .build();
@@ -408,7 +390,6 @@ describe("OP10-016 Monet", () => {
       .build();
 
     game.play({ type: "activate-main", sourceInstanceId: "monet" });
-    // Nothing rested to give, so the gift asks nothing; the debuff still does.
     expect(effectOptions(game.state)).toEqual(["rayleigh", "done"]);
     game.play({ type: "resolve-effect", optionId: "rayleigh" });
     answer(game);
@@ -464,8 +445,8 @@ describe("OP10-020 Gum-Gum UFO", () => {
     const game = theirTurn("op10-020-trigger")
       .withBoard("p2", [
         character("attacker", "ST32-004"),
-        character("small", "ST32-005"), // 2000
-        character("pumped", "ST32-005"), // 2000 + 2 given DON!!
+        character("small", "ST32-005"),
+        character("pumped", "ST32-005"),
       ])
       .withGivenDon("p2", "pumped", 2)
       .withLife("p1", [instance("life-ufo", "OP10-020")])
@@ -531,10 +512,10 @@ describe("OP10-023 Issho", () => {
       .withLeader("p1", "OP10-001")
       .withHand("p1", [instance("issho", "OP10-023")])
       .withBoard("p2", [
-        character("oden", "ST32-002"), // cost 5
-        character("rayleigh", "ST32-004"), // cost 4
-        character("mihawk", "ST32-003"), // cost 6
-        character("zoro", "ST32-005", { rested: true }), // already rested
+        character("oden", "ST32-002"),
+        character("rayleigh", "ST32-004"),
+        character("mihawk", "ST32-003"),
+        character("zoro", "ST32-005", { rested: true }),
       ])
       .build();
 
@@ -566,7 +547,6 @@ describe("OP10-023 Issho", () => {
   });
 });
 
-/** The two 2-cost Kin'emon assemble the 6-cost one; each names the other. */
 const kinemon = (
   seed: string,
   source: "OP10-026" | "OP10-027",
@@ -575,7 +555,7 @@ const kinemon = (
   table(seed)
     .withBoard("p1", [character("source", source)])
     .withTrash("p1", [instance("trash-kin", inTrash)])
-    .withHand("p1", [instance("big", "OP12-025")]) // Kin'emon, cost 6
+    .withHand("p1", [instance("big", "OP12-025")])
     .withDeckTop("p1", [instance("deck-top", "ST32-005")])
     .build();
 
@@ -650,10 +630,10 @@ describe("OP10-028 Kouzuki Momonosuke", () => {
     const game = table("op10-028")
       .withBoard("p1", [character("momo", "OP10-028")])
       .withDeckTop("p1", [
-        instance("kin", "ST32-001"), // {The Akazaya Nine}
-        instance("oden", "ST32-002"), // {Kouzuki Clan}
-        instance("kiku", "OP06-104"), // {The Akazaya Nine}
-        instance("raizo", "OP06-112"), // {The Akazaya Nine}
+        instance("kin", "ST32-001"),
+        instance("oden", "ST32-002"),
+        instance("kiku", "OP06-104"),
+        instance("raizo", "OP06-112"),
         instance("brook", "ST31-003"),
         instance("under", "ST31-002"),
       ])
@@ -698,9 +678,9 @@ describe("OP10-035 Brook", () => {
     const game = theirTurn("op10-035")
       .withBoard("p1", [character("brook", "OP10-035", { rested: true })])
       .withBoard("p2", [
-        character("attacker", "ST32-003"), // 7000, cost 6
-        character("rayleigh", "ST32-004"), // cost 4
-        character("mihawk", "ST32-003"), // cost 6
+        character("attacker", "ST32-003"),
+        character("rayleigh", "ST32-004"),
+        character("mihawk", "ST32-003"),
       ])
       .build();
 
@@ -767,10 +747,10 @@ describe("OP10-039 Gum-Gum Dragon Fire Pistol Twister Star", () => {
       .withLeader("p1", "OP09-022")
       .withHand("p1", [instance("twister", "OP10-039")])
       .withDeckTop("p1", [
-        instance("brook", "OP10-035"), // {ODYSSEY} Character
-        instance("twister-2", "OP10-039"), // {ODYSSEY} Event
-        instance("lucci", "OP09-038"), // {ODYSSEY} Character
-        instance("zoro", "OP10-038"), // {ODYSSEY} Character
+        instance("brook", "OP10-035"),
+        instance("twister-2", "OP10-039"),
+        instance("lucci", "OP09-038"),
+        instance("zoro", "OP10-038"),
         instance("jinbe", "ST31-002"),
         instance("under", "ST31-003"),
       ])
@@ -816,8 +796,8 @@ describe("OP10-039 Gum-Gum Dragon Fire Pistol Twister Star", () => {
     const game = theirTurn("op10-039-trigger")
       .withBoard("p2", [
         character("attacker", "ST32-004"),
-        character("oden", "ST32-002"), // cost 5
-        character("mihawk", "ST32-003"), // cost 6
+        character("oden", "ST32-002"),
+        character("mihawk", "ST32-003"),
       ])
       .withLife("p1", [instance("life-twister", "OP10-039")])
       .build();
@@ -840,9 +820,9 @@ describe("OP10-040 The Weak Do Not Have the Right to Choose How They Die", () =>
     const game = table("op10-040-main")
       .withHand("p1", [instance("weak", "OP10-040")])
       .withBoard("p2", [
-        character("mihawk", "ST32-003", { rested: true }), // cost 6
-        character("oden", "ST32-002"), // active
-        character("teach", "ST27-005", { rested: true }), // cost 7
+        character("mihawk", "ST32-003", { rested: true }),
+        character("oden", "ST32-002"),
+        character("teach", "ST27-005", { rested: true }),
       ])
       .build();
 
@@ -881,10 +861,10 @@ describe("OP10-047 Koala", () => {
   it("returns a cost-3+ {Revolutionary Army} Character for +3000", () => {
     const game = table("op10-047")
       .withBoard("p1", [
-        character("koala", "OP10-047"), // cost 2
-        character("sabo", "OP10-049"), // cost 4
-        character("karasu", "ST35-003"), // cost 3
-        character("ivankov", "OP13-008"), // cost 2
+        character("koala", "OP10-047"),
+        character("sabo", "OP10-049"),
+        character("karasu", "ST35-003"),
+        character("ivankov", "OP13-008"),
       ])
       .build();
 
@@ -923,8 +903,8 @@ describe("OP10-048 Sai", () => {
       .withLeader("p1", "OP10-042")
       .withHand("p1", [instance("sai", "OP10-048")])
       .withBoard("p2", [
-        character("zoro", "ST32-005"), // cost 1
-        character("rayleigh", "ST32-004"), // cost 4
+        character("zoro", "ST32-005"),
+        character("rayleigh", "ST32-004"),
       ])
       .build();
 
@@ -948,7 +928,6 @@ describe("OP10-048 Sai", () => {
 
     game.play({ type: "play-card", cardNumber: "OP10-048" });
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // The Leader here is not {Dressrosa}, so the Stage is the only payment.
     expect(effectOptions(game.state)).toEqual(["stage"]);
     game.play({ type: "resolve-effect", optionId: "stage" });
     game.play({ type: "resolve-effect", optionId: "zoro" });
@@ -968,9 +947,9 @@ describe("OP10-051 Hack", () => {
       .withBoard("p1", [character("hack", "OP10-051")])
       .withGivenDon("p1", "hack", 1)
       .withDeckTop("p1", [
-        instance("sabo", "OP10-049"), // {Revolutionary Army} Character
+        instance("sabo", "OP10-049"),
         instance("brook", "ST31-003"),
-        instance("karasu", "ST35-003"), // {Revolutionary Army} Character
+        instance("karasu", "ST35-003"),
         instance("under", "ST31-002"),
       ])
       .build();
@@ -1019,10 +998,10 @@ describe("OP10-052 Bartolomeo", () => {
   it("puts a cost-1 Character from either side at the bottom of its owner's deck", () => {
     const game = table("op10-052-play")
       .withHand("p1", [instance("barto", "OP10-052")])
-      .withBoard("p1", [character("bian", "OP10-053")]) // cost 1
+      .withBoard("p1", [character("bian", "OP10-053")])
       .withBoard("p2", [
-        character("zoro", "ST32-005"), // cost 1
-        character("rayleigh", "ST32-004"), // cost 4
+        character("zoro", "ST32-005"),
+        character("rayleigh", "ST32-004"),
       ])
       .withDeckTop("p2", [instance("p2-top", "ST32-002")])
       .build();

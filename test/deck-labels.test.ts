@@ -50,9 +50,6 @@ describe("deck labels", () => {
   });
 
   it("says which constructed format a shipped list is built for", () => {
-    // Every shipped list is Standard now, and the leader line is where a
-    // player reads that rather than assuming it. A saved deck built for Extra
-    // says so in the same place.
     expect(
       deckLeaderLine(
         "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
@@ -95,7 +92,6 @@ describe("deck labels", () => {
       "Enel",
     );
     expect(deckShortName("CUSTOM-1", savedDecks)).toBe("My Zoro deck");
-    // The full name is still there, as the chip's tooltip.
     const chip = deckChip("(Purple) Enel - Official Feature Deck", {});
     expect(chip).toContain('title="Enel (Purple)">Enel<');
   });

@@ -9,14 +9,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The (Black) Yamato feature deck, played through its own list.
- *
- * OP16-079's only clause is what the fifty are built around -- a {Land of
- * Wano} Character played out of the trash attacks the turn it lands -- so the
- * Leader's tests drive each of the deck's trash plays into it. The rest pin
- * the printed clauses `test/op16.test.ts` leaves out, one test each.
- */
 const DECK = "(Black) Yamato - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -36,7 +28,6 @@ function effectOptions(game: Game): string[] {
     .map((action) => (action as { optionId?: string }).optionId ?? "");
 }
 
-/** Answer the pending effect with `optionId`, or its first offer if absent. */
 function answer(game: Game, ...preferred: string[]): void {
   while (game.state.pendingEffect) {
     const options = game
@@ -72,7 +63,6 @@ describe("OP16-079 Yamato: a Land of Wano Character played from the trash gains 
   covers("OP16-098", "[Activate: Main]");
 
   it("OP16-098 trashes itself after attacking and the 8-cost it plays swings the same turn", () => {
-    // Rested: the 6-cost has already attacked this turn.
     const game = table("op16-yamato-swap")
       .withBoard("p1", [character("six", "OP16-098", { rested: true })])
       .withTrash("p1", [
@@ -82,7 +72,6 @@ describe("OP16-079 Yamato: a Land of Wano Character played from the trash gains 
       .build();
 
     expect(canAttackWith(game, "six")).toBe(false);
-    // Trashing itself is the whole cost, so the rested 6-cost still pays it.
     game.play({ type: "activate-main", sourceInstanceId: "six" });
     expect(effectOptions(game)).toEqual(
       expect.arrayContaining(["unblockable", "recover"]),
@@ -156,7 +145,6 @@ describe("OP16-079 Yamato: a Land of Wano Character played from the trash gains 
     game.play({ type: "play-card", cardNumber: "OP16-087" });
     answer(game, "apply", "momo");
 
-    // Rested, and still able to pay a cost that is only "trash this".
     game.play({ type: "activate-main", sourceInstanceId: "momo" });
     answer(game, "apply", "big-momo", "six");
 
@@ -233,7 +221,6 @@ describe("OP16-092 Nico Robin", () => {
 
     game.play({ type: "play-card", cardNumber: "OP16-092" });
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // Only the 8-cost pays; the 2-cost Ushimaru is not offered.
     expect(effectOptions(game)).toEqual(["eight"]);
     answer(game, "eight");
 
@@ -378,7 +365,6 @@ describe("OP16-096 Yamato", () => {
     while (game.state.phase === "block" || game.state.phase === "counter") {
       game.pass();
     }
-    // The 8-cost in the trash is out of reach; only the 6-cost is offered.
     expect(effectOptions(game)).toContain("six");
     expect(effectOptions(game)).not.toContain("eight");
     answer(game, "six");
@@ -401,7 +387,6 @@ describe("OP16-097 Yamato", () => {
 
     game.play({ type: "play-card", cardNumber: "OP16-097" });
     game.play({ type: "resolve-effect", optionId: "kinemon" });
-    // Kin'emon is in hand now, and at cost 4 it is not a cost-2 play.
     expect(effectOptions(game)).toContain("luffy");
     expect(effectOptions(game)).not.toContain("kinemon");
     answer(game, "luffy");
@@ -428,7 +413,6 @@ describe("OP16-098 Yamato", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP16-098" });
-    // The drawn card is already in hand when the trash is chosen.
     expect(effectOptions(game)).toEqual(
       expect.arrayContaining(["eight", "drawn"]),
     );
@@ -456,11 +440,9 @@ describe("OP16-099 I've Come Here... To Cut Those Chains!!!", () => {
       .build();
 
     game.play({ type: "activate-main", cardNumber: "OP16-099" });
-    // A card milled by the Event itself is already a legal target.
     answer(game, "apply", "milled-six");
 
     expect(boardIds(game.state, "p1")).toEqual(["milled-six"]);
-    // One DON!! for the Event's cost and six more for its own price.
     expect(game.state.players.p1.activeDon).toHaveLength(3);
     expect(game.state.players.p1.trash.map((card) => card.instanceId)).toEqual(
       expect.arrayContaining(["chains", "milled-1", "milled-4"]),

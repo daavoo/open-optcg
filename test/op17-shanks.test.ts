@@ -14,18 +14,6 @@ import {
 } from "@one-piece-sim/engine-core";
 import { covers, character, instance, scenario } from "./support/index.js";
 
-/**
- * OP-17 Green Shanks: the rest-lock control list in
- * `packages/decks/src/op17-shanks-manifest.ts`.
- *
- * Per-card test names read `<card>:positive` and `<card>:boundary` so the
- * report says which case failed. The cards tested here are the archetype's
- * spine plus both off-set identities; the rest of the list is covered by
- * `test/op17.test.ts` and by the deck-level smoke at the bottom of this file.
- * What holds every clause of every one of them is `pnpm coverage:clauses
- * --check`, not the naming.
- */
-
 const DECK = "(Green) Shanks - Official Feature Deck";
 
 function effectOptions(state: GameState): string[] {
@@ -42,9 +30,6 @@ describe("OP-17 Green Shanks deck list", () => {
   });
 
   it("runs 44 of its 50 slots on {Red-Haired Pirates} identities", () => {
-    // The Leader's freeze is free of the tribe, but every search in the list
-    // ("reveal up to 1 card with a type including Red-Haired Pirates") reads it,
-    // so the count is the deck's hit rate rather than a theme.
     const manifest = requireSupportedDeck(DECK);
     const tribal = Object.entries(manifest.cards)
       .filter(([cardNumber]) =>
@@ -73,7 +58,6 @@ describe("ST16-004 Shanks On Play", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "ST16-004" });
-    // Only the rested body is offered; "done" is the printed "up to".
     expect(effectOptions(game.state)).toEqual(["napping", "done"]);
     game.play({ type: "resolve-effect", optionId: "napping" });
 
@@ -97,9 +81,6 @@ describe("ST16-004 Shanks On Play", () => {
 
     game.play({ type: "play-card", cardNumber: "ST16-004" });
 
-    // No eligible target, so the "up to 1" resolves to nothing on the spot: the
-    // engine offers no choice at all rather than a lone "done" the player would
-    // have to click through.
     expect(effectOptions(game.state)).toEqual([]);
     expect(game.state.pendingEffect).toBeNull();
     expect(game.state.players.p2.board).toHaveLength(1);
@@ -117,13 +98,12 @@ describe("OP13-031 Trafalgar Law", () => {
       .bareTable()
       .withHand("p1", [
         instance("law", "OP13-031"),
-        instance("roux", "OP17-033"), // cost 4, so a legal payoff
+        instance("roux", "OP17-033"),
       ])
       .withBoard("p1", [character("spent", "OP17-032")])
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP13-031" });
-    // The optional cost first: taking it is what unlocks the play.
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "spent" });
     game.play({ type: "resolve-effect", optionId: "roux" });
@@ -133,7 +113,6 @@ describe("OP13-031 Trafalgar Law", () => {
       "OP13-031",
       "OP17-033",
     ]);
-    // Played rested, and the paid Character is back in hand rather than trashed.
     expect(board.find((card) => card.instanceId === "roux")?.rested).toBe(true);
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toContain(
       "spent",
@@ -157,7 +136,6 @@ describe("OP13-031 Trafalgar Law", () => {
     game.play({ type: "play-card", cardNumber: "OP13-031" });
     game.play({ type: "resolve-effect", optionId: "skip" });
 
-    // Declining the cost is declining the whole clause: no bounce, no play.
     expect(
       game.state.players.p1.board.map((card) => card.instanceId).sort(),
     ).toEqual(["law", "spent"]);

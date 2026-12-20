@@ -8,15 +8,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The (Purple) Donquixote Doflamingo feature deck, played through its own
- * list.
- *
- * Every other slot of the fifty is claimed by `test/op14.test.ts` and
- * `test/op12-rosinante-clauses.test.ts`; these are the clauses the list
- * brought into the coverage gate that no file drove: OP10-071's two halves
- * and OP10-078's search on both of its timings.
- */
 const DECK = "(Purple) Donquixote Doflamingo - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -38,7 +29,6 @@ const effectOptions = (game: Game): string[] =>
 const ids = (cards: readonly { instanceId: string }[]) =>
   cards.map((card) => card.instanceId);
 
-/** p2 swings at p1's Leader with a 5000 body. */
 const opponentAttacks = (game: Game) => {
   game.pass();
   game.play({
@@ -56,7 +46,6 @@ describe("OP10-071 Donquixote Doflamingo", () => {
       .withHand("p1", [
         instance("doflamingo", "OP10-071"),
         instance("dellinger", "OP14-067"),
-        // A {Donquixote Pirates} 6-cost: over the printed cap.
         instance("machvise", "OP14-073"),
       ])
       .build();
@@ -100,8 +89,7 @@ describe("OP10-071 Donquixote Doflamingo", () => {
 describe("OP10-071 Donquixote Doflamingo on the opponent's attack", () => {
   covers("OP10-071", "[On Your Opponent's Attack]");
 
-  // Behind a Leader with no attack window of its own, so the Character's is
-  // the only prompt the attack raises.
+  // Use ST31-001 (no [On Your Opponent's Attack] window) so OP10-071's prompt is isolated from OP14-060's.
   const position = (seed: string) =>
     table(seed)
       .withLeader("p1", "ST31-001")
@@ -111,7 +99,6 @@ describe("OP10-071 Donquixote Doflamingo on the opponent's attack", () => {
         character("second", "ST32-002"),
       ])
       .withDonDeck("p1", 2)
-      // Vanilla Life, so the first hit reveals no [Trigger].
       .withLife("p1", copies(2, "OP14-073", "life"))
       .withDeckTop("p2", copies(3, "ST32-005", "p2-deck"));
 
@@ -127,7 +114,6 @@ describe("OP10-071 Donquixote Doflamingo on the opponent's attack", () => {
 
     const after = game.state.players.p1;
     expect(after.restedDon).toHaveLength(rested + 1);
-    // One rested for the cost, one added active: the count stands.
     expect(after.activeDon).toHaveLength(active);
     expect(after.donDeck).toHaveLength(deck - 1);
   });
@@ -168,8 +154,6 @@ describe("OP10-078 I Do Not Forgive Those Who Laugh at My Family!!!", () => {
   covers("OP10-078", "[Main]", "[Counter]");
 
   const topThree = [
-    // Another copy is {Donquixote Pirates} too, and the only card the search
-    // may not take.
     instance("copy", "OP10-078"),
     instance("dellinger", "OP14-067"),
     instance("outsider", "ST32-005"),
@@ -187,7 +171,6 @@ describe("OP10-078 I Do Not Forgive Those Who Laugh at My Family!!!", () => {
     expect(offered).toContain("dellinger");
     expect(offered).not.toContain("copy");
     expect(offered).not.toContain("outsider");
-    // The fourth card is not in the look.
     expect(offered).not.toContain("fourth");
     game.play({ type: "resolve-effect", optionId: "dellinger" });
     while (game.state.pendingEffect) {
@@ -231,8 +214,6 @@ describe("OP14-060's redirect with OP14-068 Trebol on the board", () => {
   covers("OP14-060", "[On Your Opponent's Attack]");
   covers("OP14-068", "[Opponent's Turn]");
 
-  // The deck's defensive loop: the redirect's DON!! -1 is a DON!! returned on
-  // the opponent's turn, which is what Trebol answers.
   const position = (seed: string) =>
     table(seed)
       .withBoard("p1", [character("trebol", "OP14-068")])
@@ -264,10 +245,6 @@ describe("OP14-060's redirect with OP14-068 Trebol on the board", () => {
   });
 
   it("does not let the DON!! Trebol added be the one that paid", () => {
-    // Every DON!! was active when the cost was paid. The rested one Trebol
-    // hands back arrived because of the payment, so the controller has no
-    // choice of pile to make -- re-homing the return onto it would make the
-    // redirect free.
     const game = position("op14-060-trebol-rehome").build();
     opponentAttacks(game);
 

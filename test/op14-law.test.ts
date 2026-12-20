@@ -3,13 +3,6 @@ import { currentPower, hasKeyword } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The (Red) Trafalgar Law feature deck's two lines, played through its own
- * list: the Leader's base-power swap arming a body whose text pays out at
- * 5000 power. Each card's clause has its own test in `op14.test.ts`; these pin
- * the swap reaching those clauses, which is the whole plan of the deck and
- * the part a per-card test on a neutral board cannot show.
- */
 const table = (seed: string) =>
   scenario()
     .decks(

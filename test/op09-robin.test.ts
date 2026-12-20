@@ -10,28 +10,12 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * Purple/Yellow Nico Robin: the list in
- * `packages/decks/src/op09-robin-manifest.ts`.
- *
- * Two halves, and they are tested for different reasons. The OP-09 cards are
- * new to the pool with the set import, so their programs are driven here for
- * the first time. The OP-17 Big Mom package was registered when OP17 came in
- * as a whole series and has never sat in a shipped deck, so every one of those
- * clauses was unreachable from any position the suite could build -- this is
- * the deck that opens them, and half of them are gated on being *this* deck:
- * the Leader's ramp and OP17-109's draw both spend a card with a [Trigger],
- * and OP17-112's aura only reaches a 4000 body that prints one.
- */
-
 const DECK = "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1";
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
-/** p1 on the Robin list, in its own Main Phase with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(DECK, OPPONENT).seed(seed).atTurn(11, { active: "p1" });
 
-/** p1 on the Robin list, defending, for the clauses gated on the other turn. */
 const defending = (seed: string) =>
   scenario().decks(DECK, OPPONENT).seed(seed).atTurn(12, { active: "p2" });
 
@@ -52,7 +36,6 @@ interface Playable {
   }) => unknown;
 }
 
-/** Pass the block step, stopping in the Counter step so a Counter can be played. */
 const passToCounter = (game: Playable) => {
   let guard = 0;
   while (game.state.phase === "block") {
@@ -71,7 +54,6 @@ const passToCounter = (game: Playable) => {
   }
 };
 
-/** Resolve the rest of an open effect, taking the first offer at each step. */
 function settle(game: { state: GameState; play: Playable["play"] }) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -80,13 +62,6 @@ function settle(game: { state: GameState; play: Playable["play"] }) {
   }
 }
 
-/**
- * Decline the block and Counter steps, so a declared attack resolves.
- *
- * `trigger: "stop"` hands the Life Trigger decision back to the test, which is
- * what the [Banish] case needs: the point of that clause is that the window
- * never opens at all.
- */
 const declineDefence = (
   game: Playable,
   trigger: "decline" | "stop" = "decline",
@@ -130,11 +105,7 @@ describe("OP09-062 Nico Robin (Leader)", () => {
   it("trades a [Trigger] card out of hand for a rested DON!!", () => {
     const game = table("op09-062-ramp")
       .bareTable()
-      // `bareTable()` puts all ten DON!! on the field, and "add up to 1 DON!!
-      // card from your DON!! deck" adds nothing from an empty one.
       .withDonDeck("p1", 2)
-      // OP17-107 Charlotte Daifuku prints a [Trigger]; OP17-113 Streusen does
-      // not, and the cost names the clause rather than a card count.
       .withHand("p1", [
         instance("trigger-card", "OP17-107"),
         instance("plain-card", "OP17-113"),
@@ -151,7 +122,6 @@ describe("OP09-062 Nico Robin (Leader)", () => {
       targetInstanceId: "p2-leader",
     });
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // Only the card that prints a [Trigger] may pay.
     expect(effectOptions(game.state)).toEqual(["trigger-card"]);
     game.play({ type: "resolve-effect", optionId: "trigger-card" });
 
@@ -162,16 +132,10 @@ describe("OP09-062 Nico Robin (Leader)", () => {
       game.state.players.p1.activeDon.length +
         game.state.players.p1.restedDon.length,
     ).toBe(donBefore + 1);
-    // "and rest it": the DON!! arrives rested, so it pays for nothing this turn.
     expect(game.state.players.p1.restedDon.length).toBeGreaterThan(0);
   });
 
   it('names the card and the clause on the offer, not just "optional effect"', () => {
-    // The regression this is for: an LLM seat declined this ramp -- the deck's
-    // whole ramp, described three times over in its own dossier -- reasoning
-    // about an effect it had made up, because the two actions in front of it
-    // read "Apply optional effect" and "Don't apply optional effect" and named
-    // neither the card nor the clause. See `optionalEffectSummary`.
     const game = table("op09-062-offer-label")
       .bareTable()
       .withDonDeck("p1", 2)
@@ -191,17 +155,9 @@ describe("OP09-062 Nico Robin (Leader)", () => {
     );
     expect(summaries.skip).toBe("Don't apply Nico Robin [OP09-062]'s effect");
     if (hasPrintedText()) {
-      // Asserted as a prefix, not in full: `clauseTextOf` cuts a clause at the
-      // next timing marker without asking `opensClause` whether that marker
-      // opens one, so the [Trigger] this cost names mid-sentence truncates the
-      // quote to "You may trash 1 card with a". Fixing the boundary changes
-      // every card's derived `clauseSummaries` and so needs a pipeline run
-      // (`pnpm reference:fetch` + `pnpm reference:audit`), which is why it is
-      // not in this change. The shipped build takes the branch below.
+      // Asserted as prefix because clauseTextOf truncates at the mid-sentence [Trigger] marker until clauseSummaries is regenerated.
       expect(summaries.apply).toMatch(/^Activate Nico Robin \[OP09-062\]: /);
     } else {
-      // No printed text ships, so the marker is what is left -- and it is
-      // enough to find the clause in a dossier that describes it.
       expect(summaries.apply).toBe(
         "Activate Nico Robin [OP09-062] [When Attacking]",
       );
@@ -226,14 +182,9 @@ describe("OP09-062 Nico Robin (Leader)", () => {
     const game = table("op09-062-banish")
       .bareTable()
       .withHand("p1", [])
-      // A Life card that prints a [Trigger], so a window would open if the
-      // keyword were not read.
       .withLife("p2", [instance("their-life", "OP17-107")])
       .build();
 
-    // The forecast has to say so too: "to their hand" overstates what the
-    // defender gets from a [Banish] hit by a card and a Trigger, and this
-    // string is what the web UI and the LLM seat price the battle from.
     const declared = game.action({
       type: "attack",
       targetInstanceId: "p2-leader",
@@ -243,7 +194,6 @@ describe("OP09-062 Nico Robin (Leader)", () => {
     game.submit(declared);
     declineDefence(game, "stop");
 
-    // No Trigger window, and the card is in the trash rather than in hand.
     expect(
       game.legalActions().some((action) => action.type === "resolve-trigger"),
     ).toBe(false);
@@ -285,7 +235,6 @@ describe("OP09-078 Gum-Gum Giant", () => {
     settle(game);
 
     expect(game.state.activeAttack?.counterPower).toBe(4_000);
-    // One Event played, one card trashed to its cost, two drawn.
     expect(game.state.players.p1.hand).toHaveLength(handBefore - 2 + 2);
     expect(
       game.state.players.p1.trash.map((card) => card.cardNumber),
@@ -309,13 +258,6 @@ describe("OP09-106 Nico Olvia", () => {
   });
 });
 
-/**
- * p1 takes one hit with `cardNumber` as its only Life card, and stops with the
- * Trigger window open.
- *
- * Five of the deck's Characters print "[Trigger] Play this card", so the same
- * position drives all of them; what differs is what the board looks like after.
- */
 const triggerFrom = (seed: string, cardNumber: string) => {
   const game = defending(seed)
     .bareTable()
@@ -355,8 +297,6 @@ describe("OP09-106 Nico Olvia's Trigger", () => {
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
     settle(game);
 
-    // Three drawn, two of them trashed again: a net +1 card and two cards in
-    // the trash the deck's recursion can read.
     expect(game.state.players.p1.hand).toHaveLength(1);
     expect(
       game.state.players.p1.trash.filter(
@@ -397,7 +337,6 @@ describe("OP17-102 Charlotte Oven", () => {
     const game = defending("op17-102-on-ko")
       .bareTable()
       .withBoard("p1", [character("oven", "OP17-102", { rested: true })])
-      // 4000 power or less, and not another Oven: the printed target.
       .withTrash("p1", [
         instance("small", "OP17-107"),
         instance("another-oven", "OP17-102"),
@@ -413,7 +352,6 @@ describe("OP17-102 Charlotte Oven", () => {
     });
     declineDefence(game, "stop");
 
-    // Only the 4000 body that is not another Oven may come back.
     expect(effectOptions(game.state)).toEqual(["small", "done"]);
     game.play({ type: "resolve-effect", optionId: "small" });
     expect(game.state.players.p1.board.map((card) => card.cardNumber)).toEqual([
@@ -437,7 +375,6 @@ describe("OP17-113 Streusen", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP17-113" });
-    // Only the {Big Mom Pirates} card among the three is offered.
     expect(effectOptions(game.state)).toEqual(["hit", "done"]);
     game.play({ type: "resolve-effect", optionId: "hit" });
     settle(game);
@@ -445,8 +382,6 @@ describe("OP17-113 Streusen", () => {
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "hit",
     ]);
-    // "The rest at the bottom": the two misses are still in the deck, behind
-    // everything else in it.
     expect(game.state.players.p1.deck).toHaveLength(2);
   });
 });
@@ -466,7 +401,6 @@ describe("OP17-106 Charlotte Smoothie", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     settle(game);
 
-    // The top of the deck is now the top of Life, face down.
     expect(game.state.players.p1.life.map((card) => card.instanceId)).toEqual([
       "banked",
     ]);
@@ -475,8 +409,6 @@ describe("OP17-106 Charlotte Smoothie", () => {
     expect(game.state.players.p2.trash.map((card) => card.instanceId)).toEqual([
       "theirs",
     ]);
-    // Five DON!! rested paying the 5-cost body, two more rested by the clause
-    // itself -- rested rather than spent, so all seven are still on the field.
     expect(game.state.players.p1.restedDon).toHaveLength(7);
     expect(game.state.players.p1.activeDon).toHaveLength(3);
   });
@@ -510,7 +442,6 @@ describe("OP17-109 Charlotte Pudding", () => {
 
     game.play({ type: "play-card", cardNumber: "OP17-109" });
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // The [Trigger] card is the only card that can pay.
     expect(effectOptions(game.state)).toEqual(["fuel"]);
     game.play({ type: "resolve-effect", optionId: "fuel" });
     settle(game);
@@ -520,8 +451,7 @@ describe("OP17-109 Charlotte Pudding", () => {
     const bare = table("op17-109-no-fuel")
       .bareTable()
       .withHand("p1", [instance("pudding", "OP17-109")])
-      // Cards to draw, so a draw the cost never bought shows up: `bareTable()`
-      // leaves the deck empty, which hides exactly that.
+      // Deck must be non-empty because bareTable() starts empty and would hide an unintended draw.
       .withDeckTop("p1", [
         instance("d-a", "OP17-113"),
         instance("d-b", "OP17-113"),
@@ -529,9 +459,6 @@ describe("OP17-109 Charlotte Pudding", () => {
       ])
       .build();
     bare.play({ type: "play-card", cardNumber: "OP17-109" });
-    // The "you may" prompt is still raised -- an [On Play] is dispatched
-    // whatever the hand holds -- but taking it can buy nothing, because the
-    // draw is nested inside the cost it cannot pay.
     bare.play({ type: "resolve-effect", optionId: "apply" });
     settle(bare);
     expect(bare.state.players.p1.hand).toHaveLength(0);
@@ -574,7 +501,6 @@ describe("OP17-110 Charlotte Perospero", () => {
       .withHand("p1", [
         instance("perospero", "OP17-110"),
         instance("free", "OP17-106"),
-        // 10 cost: outside the printed ceiling of 6.
         instance("too-big", "OP17-112"),
       ])
       .build();
@@ -587,7 +513,6 @@ describe("OP17-110 Charlotte Perospero", () => {
     expect(
       game.state.players.p1.board.map((card) => card.cardNumber).sort(),
     ).toEqual(["OP17-106", "OP17-110"]);
-    // [Rush] for the turn: the 7-drop that just arrived can declare an attack.
     expect(
       game
         .legalActions()
@@ -605,12 +530,6 @@ describe("OP17-110 Charlotte Perospero", () => {
   });
 
   it("survives being the body given up for the Character it played", () => {
-    // Onto a full board the `[On Play]` play suspends on a replacement choice,
-    // and Perospero himself is one of the bodies on offer. His program still
-    // has the [Rush] grant to run on him afterwards, and it used to throw on
-    // the card it could no longer find -- which no pilot had reached, because
-    // the choice was reported as a bare `mechanic-choice` and first offered
-    // (the oldest body) always won. See `test/format-area-limit.test.ts`.
     const game = table("op17-110-self-replacement")
       .bareTable()
       .withBoard("p1", [
@@ -658,7 +577,6 @@ describe("OP17-112 Charlotte Linlin", () => {
       .withBoard("p1", [
         character("linlin", "OP17-112"),
         character("daifuku", "OP17-107"),
-        // 2000 printed and no [Trigger]: outside the clause on both counts.
         character("streusen", "OP17-113"),
       ])
       .build();
@@ -672,7 +590,6 @@ describe("OP17-112 Charlotte Linlin", () => {
         character("daifuku", "OP17-107"),
       ])
       .build();
-    // "[Your Turn]": on the opponent's turn the body is a 4000 again.
     expect(currentPower(theirs.state, "p1", "daifuku")).toBe(4_000);
   });
 
@@ -688,7 +605,6 @@ describe("OP17-112 Charlotte Linlin", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP17-112" });
-    // Both halves of the printed choice are offered.
     expect(effectOptions(game.state).sort()).toEqual(["life", "steal"]);
     game.play({ type: "resolve-effect", optionId: "steal" });
     settle(game);
@@ -696,7 +612,6 @@ describe("OP17-112 Charlotte Linlin", () => {
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "draw",
     ]);
-    // The opponent's top Life card goes to its owner's hand, not to p1's.
     expect(game.state.players.p2.hand.map((card) => card.instanceId)).toEqual([
       "their-life",
     ]);
@@ -722,7 +637,6 @@ describe("OP17-114 Sweet 3 Generals", () => {
 
     game.play({ type: "play-card", cardNumber: "OP17-114" });
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // The draw comes first, then the card banked onto Life, then the debuffs.
     game.play({ type: "resolve-effect", optionId: "banked" });
     game.play({ type: "resolve-effect", optionId: "first" });
     game.play({ type: "resolve-effect", optionId: "second" });

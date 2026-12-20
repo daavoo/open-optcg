@@ -2,11 +2,6 @@ import { describe, expect, it } from "vitest";
 import { assertGameStateInvariants } from "@one-piece-sim/engine-core";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * The support layer is scaffolding for every other test, so it gets its own
- * tests: a builder that silently produced an unreachable position would weaken
- * every scenario written on top of it.
- */
 describe("test/support scenario builder", () => {
   it("starts in mulligan and keeps both hands through legal actions", () => {
     const raw = scenario()
@@ -78,7 +73,6 @@ describe("test/support scenario builder", () => {
         )
         .seed("support-invalid")
         .keepBothHands()
-        // Six Characters: the board holds five.
         .withBoard(
           "p1",
           copies(6, "ST31-004").map((card) =>

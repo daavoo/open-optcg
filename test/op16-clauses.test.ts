@@ -14,13 +14,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP16 printed clauses no other file claims, one `describe` per card.
- *
- * Built on the format's ST31/ST32 decks on a bare table, with the OP16 card
- * placed where the clause needs it and the Leader swapped in when a clause
- * reads its type. Printed text for any card here is `pnpm card:text <card>`.
- */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(
@@ -55,20 +48,14 @@ const boardCard = (game: Game, player: "p1" | "p2", instanceId: string) =>
     (card) => card.instanceId === instanceId,
   );
 
-/** Declines the Block and Counter steps so a declared battle resolves. */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
   }
 };
 
-/** A vanilla 8000-power attacker for p2 to swing with on its own turn. */
 const ATTACKER = "OP06-005";
 
-/**
- * p2's vanilla Character attacks p1's Leader, and p1 blocks with `blocker`.
- * Covers a printed [Blocker] through the Block step itself.
- */
 function blocksAnAttack(seed: string, cardNumber: string): void {
   const game = table(seed, "p2")
     .withBoard("p1", [character("blocker", cardNumber)])
@@ -94,7 +81,6 @@ describe("OP16-012 Benn.Beckman", () => {
     blocksAnAttack("op16-012-blocker", "OP16-012");
   });
 
-  /** Beckman in hand with OP12-008 Shanks behind it, all ten DON!! out. */
   const beckman = (seed: string, leader?: string) => {
     let builder = table(seed).withHand("p1", [
       instance("beckman", "OP16-012"),
@@ -115,7 +101,6 @@ describe("OP16-012 Benn.Beckman", () => {
     game.play({ type: "resolve-effect", optionId: "shanks" });
 
     expect(ids(game.state.players.p1.board)).toEqual(["beckman", "shanks"]);
-    // Five for Beckman, one rested by the cost, none for Shanks.
     expect(game.state.players.p1.restedDon).toHaveLength(6);
     expect(game.state.players.p1.activeDon).toHaveLength(4);
   });
@@ -192,7 +177,6 @@ describe("OP16-035 Roronoa Zoro", () => {
 
     expect(ids(game.state.players.p1.trash)).toEqual(["pitch"]);
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(3);
-    // Seven rested to play Zoro, three of them now under the Leader.
     expect(game.state.players.p1.restedDon).toHaveLength(4);
     expect(currentPower(game.state, "p1", "p1-leader", true)).toBe(8000);
   });
@@ -249,7 +233,6 @@ describe("OP16-050 Miss Olive", () => {
       type: "resolve-effect",
       optionId: effectOptions(game).find((id) => id !== "skip")!,
     });
-    // A cost-1 Character does not pay.
     expect(effectOptions(game)).not.toContain("cheap");
     game.play({ type: "resolve-effect", optionId: "sterry" });
     game.play({ type: "resolve-effect", optionId: "draw-1" });
@@ -331,7 +314,6 @@ describe("OP16-081 Otama", () => {
 
     expect(boardCard(game, "p1", "otama")?.rested).toBe(true);
     expect(currentPower(game.state, "p2", "target", false)).toBe(2000);
-    // Resting is the cost, so a rested Otama is not offered again.
     expect(activations(game, "otama")).toHaveLength(0);
   });
 
@@ -380,7 +362,6 @@ describe("OP16-090 Tony Tony.Chopper", () => {
     while (game.player === "p1" && !effectOptions(game).includes("small")) {
       game.play({ type: "resolve-effect" });
     }
-    // Cost 2 is out of range.
     expect(effectOptions(game)).not.toContain("sterry");
     game.play({ type: "resolve-effect", optionId: "small" });
 
@@ -395,7 +376,6 @@ describe("OP16-102 Avalo Pizarro", () => {
   covers("OP16-102", "[On K.O.]", "[Trigger]");
 
   it("[On K.O.] draws a card, then plays Fullalead from the trash", () => {
-    // p2 K.O.s Pizarro with OP06-019 (5000 power or less) on its own turn.
     const game = table("op16-102-on-ko", "p2")
       .withBoard("p1", [character("pizarro", "OP16-102")])
       .withTrash("p1", [instance("fullalead", "OP09-099")])
@@ -443,7 +423,6 @@ describe("OP16-102 Avalo Pizarro", () => {
   });
 });
 
-/** p2 hits p1's Leader once, with `life` as p1's Life cards (top first). */
 function hitLeader(seed: string, life: string[], leader?: string): Game {
   let builder = table(seed, "p2")
     .withLife(
@@ -491,7 +470,6 @@ describe("OP16-111 Boa Sandersonia", () => {
       "OP08-099",
       "OP08-099",
     ]);
-    // The condition fails, so the Trigger is not offered as a way to play it.
     expect(game.summaries()).not.toContain("Activate Trigger");
     game.play({ type: "resolve-trigger", summary: "Add Life card to hand" });
     expect(ids(game.state.players.p1.hand)).toEqual(["life-0"]);
@@ -562,7 +540,6 @@ describe("OP16-113 Boa Marigold", () => {
       "OP08-099",
       "OP08-099",
     ]);
-    // The condition fails, so the Trigger is not offered as a way to play it.
     expect(game.summaries()).not.toContain("Activate Trigger");
     game.play({ type: "resolve-trigger", summary: "Add Life card to hand" });
     expect(ids(game.state.players.p1.hand)).toEqual(["life-0"]);

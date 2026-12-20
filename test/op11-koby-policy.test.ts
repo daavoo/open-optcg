@@ -4,18 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * (Red/Black) Koby's rules: the opening hand, which body Hibari's right to
- * attack active Characters goes to, which card pays a hand cost, where
- * Kujyaku's +1000 lands, and when Aramaki is worth trashing.
- *
- * Each judgement is pinned twice where the default differs -- once as the
- * decision the seat makes, and once with the rule disabled -- so the test
- * states what the generic ladder would have done as well as what the rule does.
- */
-
 const KOBY = "(Red/Black) Koby - Top 16 Wolverhampton Regional 2026-07-19";
-/** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
+// Katakuri prevents matchup modules from intercepting Koby's own rules.
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP11-001";
 
@@ -32,7 +22,6 @@ async function chosen(
 const decisionOf = (action: LegalAction) =>
   action.type === "mulligan-decision" ? action.decision : action.type;
 
-/** The instance a `resolve-effect` option names, or the action type. */
 const pickOf = (action: LegalAction) =>
   action.type === "resolve-effect" && action.option.kind === "card"
     ? action.option.card.instanceId
@@ -40,7 +29,6 @@ const pickOf = (action: LegalAction) =>
       ? action.optionId
       : action.type;
 
-/** Applies an optional cost's "you may" when the engine asks for it. */
 function accept(game: Game): void {
   const apply = game
     .legalActions()
@@ -51,7 +39,6 @@ function accept(game: Game): void {
   if (apply) game.submit(apply);
 }
 
-/** Ten DON!! on p1's turn, with a deck to draw from. */
 const table = (seed: string) =>
   scenario()
     .decks(KOBY, OPPONENT)
@@ -60,7 +47,6 @@ const table = (seed: string) =>
     .bareTable()
     .withDeckTop("p1", copies(5, "OP11-096", "deck"));
 
-/** The four cards both hands share: none of them is an opener. */
 const SUPPORT = [
   instance("helmeppo-6", "OP11-092"),
   instance("smoker", "EB04-003"),
@@ -124,8 +110,6 @@ describe("Hibari's right to attack active Characters", () => {
       .build();
     game.play({ type: "play-card", cardNumber: "EB03-008" });
 
-    // Hibari herself has [Rush: Character] from the Leader, so she is the
-    // body whose attack is still to come.
     expect(pickOf(await chosen(game))).toBe(
       game.state.players.p1.board.find((card) => card.cardNumber === "EB03-008")
         ?.instanceId,
@@ -204,7 +188,6 @@ describe("Aramaki", () => {
 });
 
 describe("the Counter step", () => {
-  /** p2's Character swinging at one of p1's, with Life to spare. */
   const atBody = (
     seed: string,
     target: ReturnType<typeof character>,
@@ -232,7 +215,6 @@ describe("the Counter step", () => {
       .build();
 
   it("spends a 2000 Counter to keep EB03-041 Kujyaku", async () => {
-    // 6000 printed, 8000 on the opponent's turn under its own aura.
     const game = atBody(
       "koby-counter",
       character("kujyaku", "EB03-041"),

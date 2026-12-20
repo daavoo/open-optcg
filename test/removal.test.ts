@@ -12,10 +12,6 @@ import { resolveDeck } from "@one-piece-sim/decks";
 import { registeredReplacementOptions } from "../packages/engine-core/src/mechanics-replacements.js";
 import { setTurnPlayer } from "./support/index.js";
 
-/**
- * Every replacement on offer for a K.O., hand-written and registered, as the
- * two offer paths concatenate them. OP12-027 Koushirou is a registry entry.
- */
 const allReplacementOptions = (
   ...args: Parameters<typeof replacementOptionsFor>
 ) => [
@@ -91,7 +87,7 @@ describe("centralised knock-out", () => {
       "(Green) Roronoa Zoro - Starter Deck 32",
       "(Red) Monkey.D.Luffy - Starter Deck 31",
     );
-    putOnBoard(state, "p1", "ST32-004", "victim"); // Silvers Rayleigh, Slash, cost 4
+    putOnBoard(state, "p1", "ST32-004", "victim");
     putOnBoard(state, "p1", "OP12-027", "koushirou");
     const target = state.players.p1.board[0]!;
 
@@ -105,14 +101,11 @@ describe("centralised knock-out", () => {
 
 describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
   it("hands the K.O. to the pending-effect path when a replacement exists", () => {
-    // ST36's Zoro Trigger reads "[printed text omitted -- pnpm card:text OP12-113]". That is the opponent's effect, so ST32's
-    // Koushirou may replace it. Before centralising K.O. this path spliced the
-    // board directly and the replacement never got a chance to apply.
     const state = game(
       "(Green) Roronoa Zoro - Starter Deck 32",
       "(Yellow) Eustass Kid - Starter Deck 36",
     );
-    putOnBoard(state, "p1", "ST32-005", "cheap-zoro"); // Slash, cost 1
+    putOnBoard(state, "p1", "ST32-005", "cheap-zoro");
     putOnBoard(state, "p1", "OP12-027", "koushirou");
     const target = state.players.p1.board[0]!;
 
@@ -129,9 +122,6 @@ describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
   });
 
   it("asks the target's controller, not the removal's source", () => {
-    // By the rules "you may X instead" is the *target controller's* choice. The
-    // source used to be offered the replacement in the same list as the K.O.
-    // targets, which handed them the decision.
     const state = game(
       "(Green) Roronoa Zoro - Starter Deck 32",
       "(Yellow) Eustass Kid - Starter Deck 36",
@@ -151,7 +141,6 @@ describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
       resumePlayerId: "p1",
     };
 
-    // Step one: the source picks a target and sees only targets.
     const sourceOptions = getLegalActions(state, "p2").flatMap((action) =>
       action.type === "resolve-effect" ? [action.optionId] : [],
     );
@@ -168,8 +157,6 @@ describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
       optionId: "cheap-zoro",
     }).state;
 
-    // Step two: control is with the target's controller, who sees the
-    // replacement and the option to let the K.O. happen.
     expect(picked.activePlayer).toBe("p1");
     expect(picked.pendingEffect?.kind).toBe("replacement-choice");
     const defenderOptions = getLegalActions(picked, "p1").flatMap((action) =>
@@ -216,8 +203,6 @@ describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
       optionId: "mechanic:cheap-zoro:koushirou",
     }).state;
 
-    // Koushirou rested, the threatened Character survived, and no pending
-    // effect was left behind asking the source to choose all over again.
     expect(
       resolved.players.p1.board.find((card) => card.instanceId === "koushirou")
         ?.rested,

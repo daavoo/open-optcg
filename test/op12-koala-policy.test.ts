@@ -4,17 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * (Black/Yellow) Koala's rules: whether Nico Robin's [On Play] is worth a card,
- * which Characters the Counter step defends, and the opening hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const KOALA = "(Black/Yellow) Koala - Official Feature Deck";
-/** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
+// Katakuri avoids matchup modules intercepting the deck's own rules.
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP12-081";
 
@@ -32,7 +23,6 @@ const optionIdOf = (action: LegalAction) =>
   action.type === "resolve-effect" ? action.optionId : action.type;
 
 describe("Nico Robin's [On Play]", () => {
-  /** Robin played behind Koala, with a card to pitch and `held` cards in p2's hand. */
   const atRobin = (seed: string, held: number) => {
     const game = scenario()
       .decks(KOALA, OPPONENT)
@@ -64,10 +54,6 @@ describe("Nico Robin's [On Play]", () => {
 });
 
 describe("the Counter step", () => {
-  /**
-   * p2's Character swinging at `target` (5000 power) for 6000, with Belo Betty
-   * -- a 2000 Counter -- in p1's hand and Life to spare.
-   */
   const atBody = (seed: string, target: string) =>
     scenario()
       .decks(KOALA, OPPONENT)

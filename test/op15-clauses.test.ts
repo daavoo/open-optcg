@@ -14,13 +14,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP15 printed clauses no other file claims, one `describe` per card.
- *
- * Built like `test/op15.test.ts`: the format's ST31/ST32 decks on a bare
- * table, with the OP15 card placed where the clause needs it. Printed text for
- * any card here is `pnpm card:text <card>`.
- */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(
@@ -50,14 +43,12 @@ const activations = (game: Game, instanceId: string) =>
 const ids = (cards: readonly { instanceId: string }[]): string[] =>
   cards.map((card) => card.instanceId);
 
-/** Declines the Block and Counter steps so a declared battle resolves. */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
   }
 };
 
-/** Answers every `DON!! −N` placement with the first DON!! offered. */
 const placeReturnedDon = (game: Game) => {
   while (game.state.pendingEffect?.kind === "return-don") {
     game.play({ type: "resolve-effect" });
@@ -82,7 +73,6 @@ describe("OP15-010 Nezumi", () => {
     expect(game.state.players.p1.board[1]?.attachedDon).toHaveLength(1);
     expect(game.state.players.p1.restedDon).toHaveLength(1);
     expect(currentPower(game.state, "p1", "sterry", true)).toBe(5000);
-    // [Once Per Turn]: a rested DON!! is still there, but no second gift.
     expect(activations(game, "nezumi")).toHaveLength(0);
   });
 
@@ -115,7 +105,6 @@ describe("OP15-060 Enel", () => {
   });
 
   it("cannot be returned to hand by the opponent's effect under the ceiling", () => {
-    // OP09-058 Special Muggy Ball returns a cost-6-or-less Character.
     const game = table("op15-060-immune", "p2")
       .withBoard("p1", [character("enel", "OP15-060")])
       .withDonDeck("p1", 4)
@@ -151,7 +140,6 @@ describe("OP15-060 Enel", () => {
         instance("keep", "OP05-083"),
       ])
       .withBoard("p2", [character("attacker", "OP06-005")])
-      // Decks to draw from, so both seats survive the turn changes.
       .withDeckTop("p1", copies(3, "OP07-099", "p1-deck"))
       .withDeckTop("p2", copies(3, "OP07-099", "p2-deck"))
       .build();
@@ -166,7 +154,6 @@ describe("OP15-060 Enel", () => {
     expect(ids(game.state.players.p1.trash)).toEqual(["pitch"]);
     expect(hasKeyword(game.state, "p1", "enel", "Blocker")).toBe(true);
 
-    // Still a Blocker on the opponent's turn, where it is used.
     game.pass();
     expect(game.state.turnPlayerId).toBe("p2");
     game.play({
@@ -178,7 +165,6 @@ describe("OP15-060 Enel", () => {
     expect(game.state.activeAttack?.targetInstanceId).toBe("enel");
     declineDefence(game);
 
-    // Gone once that turn has ended.
     while (game.state.turnPlayerId === "p2") game.pass();
     expect(hasKeyword(game.state, "p1", "enel", "Blocker")).toBe(false);
   });
@@ -214,7 +200,6 @@ describe("OP15-063 Gedatsu", () => {
     placeReturnedDon(game);
 
     expect(ids(game.state.players.p1.hand)).toEqual(["drawn"]);
-    // One DON!! paid for the card, one returned for the draw.
     expect(fieldDonCount(game.state, "p1")).toBe(9);
   });
 
@@ -231,7 +216,6 @@ describe("OP15-063 Gedatsu", () => {
     expect(fieldDonCount(game.state, "p1")).toBe(10);
   });
 
-  /** p2 K.O.s Gedatsu with OP06-019 (5000 power or less) on p2's turn. */
   const koGedatsu = (seed: string, p1FieldDon: number) => {
     const game = table(seed, "p2")
       .withBoard("p1", [character("gedatsu", "OP15-063")])
@@ -253,7 +237,6 @@ describe("OP15-063 Gedatsu", () => {
     expect(game.player).toBe("p1");
     const options = effectOptions(game);
     expect(options).toContain("small");
-    // 4000 power is out of range.
     expect(options).not.toContain("big");
     game.play({ type: "resolve-effect", optionId: "small" });
 
@@ -290,7 +273,6 @@ describe("OP15-083 Spoil", () => {
   });
 
   it("[Activate: Main] trashes itself and, at 15 in the trash, gives a rested DON!!", () => {
-    // 14 in the trash plus Spoil itself is 15.
     const game = table("op15-083-activate")
       .withBoard("p1", [
         character("spoil", "OP15-083"),
@@ -345,7 +327,6 @@ describe("OP15-083 Spoil", () => {
 describe("OP15-105 Jewelry Bonney", () => {
   covers("OP15-105", "static");
 
-  /** p2 casts OP09-058 (return a cost-6-or-less Character) at `target`. */
   const bounce = (seed: string, target: string) => {
     const game = table(seed, "p2")
       .withBoard("p1", [
@@ -416,7 +397,6 @@ describe("OP15-105 Jewelry Bonney", () => {
 describe("OP15-111 Mont Blanc Noland", () => {
   covers("OP15-111", "[When Attacking]");
 
-  /** Noland and a Kalgara played this turn, Noland given `given` DON!!. */
   const noland = (seed: string, given: number) => {
     let builder = table(seed)
       .withBoard("p1", [
@@ -424,7 +404,6 @@ describe("OP15-111 Mont Blanc Noland", () => {
         character("kalgara", "OP08-099", { playedTurn: 11 }),
       ])
       .withBoard("p2", [character("target", "OP07-099", { rested: true })])
-      // Life to take, so the first hit does not end the game.
       .withLife("p2", copies(2, "OP08-099", "p2-life"));
     if (given > 0) builder = builder.withGivenDon("p1", "noland", given);
     return builder.build();
@@ -472,8 +451,7 @@ describe("OP15-111 Mont Blanc Noland", () => {
     expect(kalgaraCanAttack(game)).toBe(false);
   });
 
-  // The System-1 trainer's op08-098-list deck fronts the OP08-098 Kalgara
-  // Leader, and choosing it threw LEADER_KEYWORD_UNSUPPORTED: Rush.
+  // Guards against LEADER_KEYWORD_UNSUPPORTED: Rush when targeting a [Kalgara] Leader.
   it("can give [Rush] to a [Kalgara] Leader, which changes nothing", () => {
     const game = table("op15-111-leader")
       .withLeader("p1", "OP08-098")

@@ -10,27 +10,9 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP18-041 Ms. All Sunday (Leader), edge by edge: what counts as one of "your
- * Characters with a type including "Baroque Works" and 3000 base power or
- * more", what counts as K.O.'d, and that nothing caps how often it pays.
- *
- * Bodies used for their printed facts alone:
- *  - OP18-043 Accelegator: vanilla, cost 4, 6000, {Animal}/{Alabasta}/{Baroque Works}.
- *  - OP09-055 Mr.1: vanilla, cost 5, 7000, {Cross Guild}/{Former Baroque Works}.
- *  - EB05-044 Ms. Father's Day: cost 2, 2000, Baroque Works.
- *  - EB05-045 Ms. Monday: cost 2, exactly 3000, Baroque Works; its [On Play]
- *    K.O.s one of its controller's own Baroque Works Characters.
- *  - OP16-056 Mr.3: 5000 {Former Baroque Works}; trashes itself to draw 2.
- *  - ST10-016 Gum-Gum Kong Gatling: [Main] K.O. a 7000-or-less Character.
- *  - OP06-019 Blue Dragon Seal Water Stream: [Main] K.O. a 5000-or-less one.
- *  - OP10-050: a vanilla 9000 to attack with. FIX-001 / FIX-002: fillers.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1's own Main Phase, behind Ms. All Sunday. */
 const ownTurn = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -41,7 +23,6 @@ const ownTurn = (seed: string) =>
     .withDeckTop("p1", copies(4, "FIX-001", "deck"))
     .withHand("p2", [instance("p2-a", "FIX-001"), instance("p2-b", "FIX-002")]);
 
-/** p2's Main Phase: p1 is the one losing Characters. */
 const opponentTurn = (seed: string) =>
   scenario()
     .decks(P1, P2)
@@ -71,7 +52,6 @@ const attack = (game: Game, attacker: string, target: string) =>
     targetInstanceId: target,
   });
 
-/** Declines the Block and Counter steps until the battle resolves. */
 function declineDefence(game: Game) {
   let guard = 0;
   while (
@@ -83,13 +63,11 @@ function declineDefence(game: Game) {
   }
 }
 
-/** p2 swings `attacker` at `target` and p1 lets it through. */
 function koInBattle(game: Game, attacker: string, target: string) {
   attack(game, attacker, target);
   declineDefence(game);
 }
 
-/** The Leader paid out: p1 drew `drawn`, and p2 is asked to pick a discard. */
 function expectDiscardAsked(game: Game, hand: string[]) {
   expect(game.state.activePlayer).toBe("p2");
   expect(game.state.pendingEffect).not.toBeNull();
@@ -117,8 +95,6 @@ describe("OP18-041 Ms. All Sunday: which Characters count", () => {
   });
 
   it("counts a Character printed at exactly 3000, K.O.'d by its own controller's effect on their own turn", () => {
-    // EB05-045 Ms. Monday's [On Play] K.O.s one of p1's Baroque Works
-    // Characters, and it may name itself: a 3000 base, the clause's floor.
     const game = ownTurn("op18-041-exactly-3000")
       .withHand("p1", [instance("monday", "EB05-045")])
       .build();
@@ -128,8 +104,6 @@ describe("OP18-041 Ms. All Sunday: which Characters count", () => {
     pick(game, "monday");
 
     expect(ids(game.state.players.p1.trash)).toEqual(["monday"]);
-    // Ms. Monday's own [On K.O.] and the Leader's clause trigger together, so
-    // the turn player orders them; the Leader goes first here.
     expect(effectOptions(game.state)).toEqual([
       "reaction:monday",
       "reaction:p1-leader",
@@ -213,7 +187,6 @@ describe("OP18-041 Ms. All Sunday: what counts as K.O.'d", () => {
 
     expect(ids(game.state.players.p1.trash)).toEqual(["gator"]);
     expect(ids(game.state.players.p1.hand)).toEqual(["deck-1"]);
-    // The Event has left p2's hand, so only the filler is left to discard.
     expectDiscardAsked(game, ["p2-a"]);
     pick(game, "p2-a");
     expect(game.state.players.p2.hand).toEqual([]);
@@ -223,8 +196,6 @@ describe("OP18-041 Ms. All Sunday: what counts as K.O.'d", () => {
   });
 
   it("measures base power, not current power, when an effect K.O.s by a power ceiling", () => {
-    // Water Stream reaches 5000 or less; Accelegator's 6000 base is debuffed
-    // into range and still prints well above the Leader's 3000 floor.
     const game = opponentTurn("op18-041-effect-ko-debuffed")
       .withBoard("p1", [
         character("gator", "OP18-043", {
@@ -246,8 +217,6 @@ describe("OP18-041 Ms. All Sunday: what counts as K.O.'d", () => {
   });
 
   it("does not pay when the Character is trashed by its own cost rather than K.O.'d", () => {
-    // OP16-056 Mr.3: "trash this Character" to draw 2. 5000 {Former Baroque
-    // Works}, so only the K.O. requirement keeps the Leader silent.
     const game = ownTurn("op18-041-trashed")
       .withBoard("p1", [character("mr3", "OP16-056")])
       .build();
@@ -262,7 +231,6 @@ describe("OP18-041 Ms. All Sunday: what counts as K.O.'d", () => {
     }
 
     expect(ids(game.state.players.p1.trash)).toEqual(["mr3"]);
-    // Mr.3's own two cards, and nothing from the Leader.
     expect(ids(game.state.players.p1.hand)).toEqual(["deck-1", "deck-2"]);
     expect(game.state.pendingEffect).toBeNull();
     expect(ids(game.state.players.p2.hand)).toEqual(["p2-a", "p2-b"]);
@@ -322,8 +290,6 @@ describe("OP18-041 Ms. All Sunday: negation", () => {
   });
 
   it("still pays when the K.O.'d Character's own effects were negated", () => {
-    // The clause is the Leader's; negating the Character switches off the
-    // Character's text, not its type or its printed power.
     const game = opponentTurn("op18-041-character-negated")
       .withBoard("p1", [character("gator", "OP18-043", { rested: true })])
       .withBoard("p2", [character("attacker", "OP10-050")])

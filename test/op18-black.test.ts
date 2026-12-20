@@ -16,28 +16,15 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP-18's Black cards, OP18-080 to OP18-097 and OP18-119 Saint Shamrock.
- *
- * No shipped list plays them, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter. Where a clause is
- * gated on a Leader, the position states that Leader and pairs the play with
- * one behind a Leader that does not satisfy the gate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** A {Blackbeard Pirates} Leader named [Marshall.D.Teach]. */
 const TEACH = "OP09-081";
-/** The one {Celestial Dragons} Leader in the pool. */
 const CELESTIAL_LEADER = "OP18-060";
 
-/** p1 in its own Main Phase, ten DON!! active, both sides empty. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" }).bareTable();
 
-/** p2 acting, so p1's Characters can be K.O.'d in battle. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
@@ -47,7 +34,6 @@ const offers = (game: Game): string[] =>
     .filter((action) => action.type === "resolve-effect")
     .map((action) => (action as { optionId: string }).optionId);
 
-/** Resolve the open effect, taking a preferred option wherever one is offered. */
 function answer(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -67,7 +53,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Pass the block and Counter steps, answering any effect with its first offer. */
 function declineDefence(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.phase === "block" || game.state.phase === "counter") {
@@ -81,7 +66,6 @@ function declineDefence(game: Game, ...preferred: string[]): void {
   answer(game, ...preferred);
 }
 
-/** p2's `attacker` swings at p1's `target`, and p1 lets the battle resolve. */
 function koInBattle(game: Game, target: string, ...preferred: string[]) {
   game.play({
     type: "attack",
@@ -91,12 +75,10 @@ function koInBattle(game: Game, target: string, ...preferred: string[]) {
   declineDefence(game, ...preferred);
 }
 
-/** Take one named option of the open effect. */
 function pick(game: Game, optionId: string): void {
   game.play({ type: "resolve-effect", optionId });
 }
 
-/** A board Character's cost with every layer folded. */
 const costOn = (game: Game, instanceId: string): number => {
   const card = game.state.players.p1.board.find(
     (candidate) => candidate.instanceId === instanceId,
@@ -105,7 +87,6 @@ const costOn = (game: Game, instanceId: string): number => {
   return effectiveCost(game.state, "p1", card);
 };
 
-/** What p1 pays to play `cardNumber` from hand right now. */
 const handPrice = (game: Game, cardNumber: string, printed: number): number =>
   playCostFromHand(game.state, "p1", cardNumber, printed);
 
@@ -145,7 +126,6 @@ describe("OP18-080 Van Augur", () => {
     expect(ids(game.state.players.p1.trash)).toEqual(["hand-1"]);
     expect(ids(game.state.players.p1.hand)).toEqual(["hand-2", "drawn-1"]);
 
-    // [Once Per Turn]: a second trash the same turn draws nothing.
     game.play({ type: "activate-main", cardNumber: TEACH });
     answer(game, "apply", "hand-2");
     expect(ids(game.state.players.p1.hand)).toEqual(["drawn-1"]);
@@ -165,8 +145,7 @@ describe("OP18-080 Van Augur", () => {
   });
 
   it("ignores a hand trash paid to a Character's effect", () => {
-    // OP16-080's Teach negates nothing, so Dorry's [On Play] runs; OP09-081
-    // would switch it off.
+    // OP16-080 is used instead of OP09-081 so Dorry's [On Play] is not negated.
     const game = teachTable("op18-080-character")
       .withLeader("p1", "OP16-080")
       .withBoard("p1", [character("augur", "OP18-080")])
@@ -405,7 +384,6 @@ describe("OP18-084 Saint Gunko", () => {
     const active = game.state.players.p1.activeDon.length;
 
     game.play({ type: "activate-main", cardNumber: "OP18-084" });
-    // Shamrock is cost 8: only Sommers is offered.
     expect(offers(game)).toEqual(["sommers", "done"]);
     answer(game, "sommers");
     expect(ids(game.state.players.p1.board)).toEqual(["gunko", "sommers"]);
@@ -524,9 +502,6 @@ describe("OP18-088 Saint Sommers", () => {
     expect(ids(game.state.players.p2.board)).toEqual(["brook"]);
   });
 
-  // A 6-cost Character played from hand always leaves 6 DON!! on the field,
-  // so the short case is a play out of the trash, through OP18-084 Saint
-  // Gunko's activation.
   it("does nothing with 5 DON!! on the field", () => {
     const game = table("op18-088-short")
       .withDonDeck("p1", 5)
@@ -581,7 +556,6 @@ describe("OP18-089 Dorry", () => {
     game.play({ type: "play-card", cardNumber: "OP18-089" });
     pick(game, "apply");
     pick(game, "hand-1");
-    // The opponent picks.
     expect(game.state.activePlayer).toBe("p2");
     pick(game, "theirs-2");
     expect(ids(game.state.players.p1.trash)).toEqual(["hand-1"]);
@@ -710,7 +684,6 @@ describe("OP18-093 Sleeptids", () => {
     const result = validateDeck({
       leader: "OP16-080",
       cards: { "OP18-093": 50 },
-      // OP-18 carries no block icon yet, so Standard rejects it for that.
       format: "extra",
     });
     expect(result.errors.filter((error) => error.includes("OP18-093"))).toEqual(
@@ -851,10 +824,8 @@ describe("OP18-096 I'll Make the Call", () => {
 
     game.play({ type: "activate-main", cardNumber: "OP18-096" });
     answer(game, "killingham");
-    // Killingham's own [On Play] finds no [Sleeptids] and asks nothing.
     answer(game);
     expect(ids(game.state.players.p1.board)).toEqual(["killingham"]);
-    // 1 for the Event, 3 for its text.
     expect(game.state.players.p1.activeDon).toHaveLength(active - 4);
   });
 
@@ -918,7 +889,6 @@ describe("OP18-097 Abyss Pentagram", () => {
       .build();
 
     expect(handPrice(game, "OP18-083", 5)).toBe(4);
-    // Cost 1, below the printed floor of 2; and a card of neither type.
     expect(handPrice(game, "OP18-085", 1)).toBe(1);
     expect(handPrice(game, "OP18-090", 7)).toBe(7);
   });

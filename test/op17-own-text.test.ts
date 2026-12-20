@@ -10,17 +10,7 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * Bandai's OP-17 Q&A rulings on where a card's own printed text stops and
- * another card's begins (issue #405):
- *
- *  - "This Character gains +N cost" is read only on the field; in hand, trash
- *    or deck the card is its printed cost.
- *  - OP17-118's "only have Characters without a Counter" needs at least one
- *    Character.
- *  - Negation strips a Character's own text, not the [Blocker] the OP17-079
- *    Leader gives it.
- */
+// Bandai OP-17 Q&A rulings (issue #405).
 
 const ELBAPH = "(Black) Monkey.D.Luffy - Official Feature Deck";
 const XEBEC = "(Blue) Rocks.D.Xebec - Official Feature Deck";
@@ -151,10 +141,6 @@ describe("OP17-079 Monkey.D.Luffy (Leader) [Blocker] on a negated Character", ()
   covers("OP17-079", "static");
 
   it("still gives [Blocker] to a negated Character whose cost is 12 or more", () => {
-    // OP13-082 Five Elders is a printed 10 with no [Blocker]; OP10-093 Saint
-    // Homing's +3 cost is another card's effect and lasts through the
-    // opponent's turn, so the body is still a 13 once OP09-098 Black Hole has
-    // negated its own text there.
     const game = elbaphTable("op17-079-negated-blocker")
       .withBoard("p1", [
         character("elders", "OP13-082"),
@@ -177,7 +163,6 @@ describe("OP17-079 Monkey.D.Luffy (Leader) [Blocker] on a negated Character", ()
     game.play({ summary: "[OP09-098]" });
     game.play({ type: "resolve-effect", optionId: "elders" });
 
-    // Cost 13 is out of Black Hole's K.O. reach, so the body stays, negated.
     expect(game.state.players.p1.board.map((card) => card.instanceId)).toEqual([
       "elders",
     ]);

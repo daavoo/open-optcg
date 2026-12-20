@@ -71,8 +71,7 @@ describe("OP16 Green/Blue Luffy rules", () => {
   covers("OP16-022", "[Activate: Main]");
   it("sets at most two DON!! active once per turn", () => {
     let state = leaderScenario();
-    // An {Impel Down} body: an empty board does not satisfy the clause
-    // (OP16-022#1 in Bandai's Q&A).
+    // Bandai Q&A OP16-022#1: an {Impel Down} body is required on board to satisfy the clause
     state.players.p1.board = [character("prisoner", "OP16-042")];
     const action = getLegalActions(state, "p1").find(
       (candidate) =>
@@ -175,8 +174,6 @@ describe("OP16 Green/Blue Luffy rules", () => {
   it("pays one DON!! for a +3000 Counter Event", () => {
     let state = leaderScenario();
     state.phase = "counter";
-    // p1 acts -- it is defending -- inside p2's turn, which the
-    // fabricated attack below is the rest of. The two are separate facts.
     state.activePlayer = "p1";
     state.turnPlayerId = "p2";
     state.players.p1.hand = [{ instanceId: "event", cardNumber: "OP16-038" }];
@@ -302,11 +299,6 @@ describe("OP16 Green/Blue Luffy rules", () => {
     expect(state.players.p1.hand).toHaveLength(2);
     expect(state.players.p1.trash[0]?.cardNumber).toBe("OP16-056");
     expect(state.players.p2.board[0]?.cannotAttackUntilTurn).toBe(6);
-    // `playerId` is the Character's controller, which is the reading every
-    // other prevention event already had: the imperative `prevent-attack`
-    // reported the *activating* player and its `prevent-refresh` sibling
-    // reported the owner, and the declarative `restrict` node reports the owner
-    // for all of them.
     expect(result.events).toContainEqual({
       type: "attack-prevented",
       playerId: "p2",
@@ -332,9 +324,6 @@ describe("OP16 Green/Blue Luffy rules", () => {
         action.type === "activate-main" &&
         action.optionId === "mechanic-main:brook",
     );
-    // Brook trashes itself first, so the restand is a choice made from a board
-    // it is no longer on -- one candidate, which is still asked because "up to
-    // 1" leaves declining on the table.
     state = submitMatching(
       state,
       (action) =>
@@ -558,10 +547,6 @@ describe("OP16 Green/Blue Luffy rules", () => {
         action.type === "resolve-effect" && action.optionId === "jinbe",
     );
     state = first.state;
-    // "Place up to 2" is one `choose` of two cards, so the picks are two
-    // decisions and the removal is one step: nothing has left the board until
-    // the choice closes. Each card still gets its own `card-moved`, which is
-    // what the opponent-notice modal renders a line from.
     expect(first.events).toEqual([]);
 
     const second = submitMatchingResult(
@@ -570,8 +555,7 @@ describe("OP16 Green/Blue Luffy rules", () => {
         action.type === "resolve-effect" && action.optionId === "usopp",
     );
     state = second.state;
-    // Both are p2's, so p2 orders them under its deck (Bandai's OP06-058#1);
-    // nothing has moved until it does.
+    // Bandai Q&A OP06-058#1: owner p2 orders both bottom-decked cards before either moves
     expect(second.events).toEqual([]);
     expect(state.pendingEffect?.playerId).toBe("p2");
     const ordered = submitMatchingResult(
@@ -644,8 +628,6 @@ describe("OP16 Green/Blue Luffy rules", () => {
     (cardNumber, zone) => {
       let state = leaderScenario();
       state.phase = "trigger";
-      // p1 acts -- it is defending -- inside p2's turn, which the
-      // fabricated attack below is the rest of. The two are separate facts.
       state.activePlayer = "p1";
       state.turnPlayerId = "p2";
       state.players.p2.board = [character("target", "FIX-001")];
@@ -681,9 +663,6 @@ describe("OP16 Green/Blue Luffy rules", () => {
       { ...character("mr2", "OP16-055"), attachedDon: ["d1"] },
     ];
 
-    // Opponent Leader (ST21-001) is printed at 5000, so with the swap plus
-    // Bon Kurei's own attached DON!! this attack should read 6000, not the
-    // printed-power-only 2000 (1000 base + 1000 DON).
     const preview = getLegalActions(state, "p1").find(
       (action): action is Extract<LegalAction, { type: "attack" }> =>
         action.type === "attack" &&
@@ -707,12 +686,6 @@ describe("OP16 Green/Blue Luffy rules", () => {
 describe("OP16-054 Mr.1(Daz.Bonez) [Your Turn] power", () => {
   covers("OP16-054", "[Your Turn]");
 
-  /**
-   * "[printed text omitted -- pnpm card:text OP16-054]" The layer used to read only the DON!! and
-   * hand-size halves, so a Mr.1 sitting on the defending board answered a
-   * 7000-power attack as if it were 5000 -- the +3000 belongs to its
-   * controller's turn, not to whoever is attacking.
-   */
   const mr1Scenario = (): GameState => {
     const state = leaderScenario();
     state.players.p2.board = [
@@ -725,9 +698,6 @@ describe("OP16-054 Mr.1(Daz.Bonez) [Your Turn] power", () => {
     return state;
   };
 
-  // DON!! stays attached through the opponent's turn -- it only goes home in the
-  // controller's own Refresh Phase -- so [DON!! x1] is still satisfied while
-  // Mr.1 defends. [Your Turn] is the only thing switching the +3000 off.
   it("stays at printed power while the opponent is the turn player", () => {
     const state = mr1Scenario();
     expect(state.activePlayer).toBe("p1");

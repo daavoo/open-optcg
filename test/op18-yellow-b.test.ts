@@ -10,11 +10,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP18's Yellow cards OP18-104 to OP18-117 and the keyword-only Vice
- * Admirals, one `describe` per card. Printed text: `pnpm card:text <card>`.
- * Same table as `op18-yellow.test.ts`.
- */
 const SPANDAM = "OP18-079";
 const ATTACKER = "OP06-005";
 const FILLER = "OP08-099";
@@ -50,7 +45,6 @@ const boardCard = (game: Game, player: "p1" | "p2", instanceId: string) =>
     (card) => card.instanceId === instanceId,
   );
 
-/** p2's `attacker` hits p1's Leader with `life` as p1's Life, top first. */
 function hitLeader(
   seed: string,
   life: string[],
@@ -82,7 +76,6 @@ function hitLeader(
   return game;
 }
 
-/** p2's vanilla Character attacks p1's Leader, and p1 blocks with `cardNumber`. */
 function blocksAnAttack(seed: string, cardNumber: string): void {
   const game = table(seed, "p2")
     .withBoard("p1", [character("blocker", cardNumber)])
@@ -249,7 +242,6 @@ describe("OP18-108 Funkfreed", () => {
     const before = currentPower(game.state, "p1", "p1-leader", true);
 
     game.play({ type: "activate-main", sourceInstanceId: "funkfreed" });
-    // Only a card named Spandam is a target.
     expect(effectOptions(game)).not.toContain("jerry");
     game.play({ type: "resolve-effect", optionId: "p1-leader" });
 
@@ -456,8 +448,6 @@ describe("OP18-114 Wanze", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP18-114" });
-    // The engine offers the stack as it is; any other order is a permutation
-    // the caller composes onto that offer.
     const offer = game
       .legalActions()
       .find(
@@ -635,7 +625,6 @@ describe("OP18-117 Buster Call", () => {
     expect(ids(game.state.players.p2.trash)).toEqual(["theirs"]);
 
     game.play({ type: "resolve-effect", optionId: "onigumo" });
-    // One Onigumo is on the board, so the second copy is no longer a choice.
     expect(effectOptions(game)).not.toContain("onigumo-2");
     expect(effectOptions(game)).not.toContain("filler");
     game.play({ type: "resolve-effect", optionId: "momonga" });

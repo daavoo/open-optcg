@@ -3,19 +3,6 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * `LegalAction.cost`: what accepting an offered action pays beyond its DON!!
- * price, read off the engine's own program rather than off a card number.
- *
- * The engine has always checked these costs before offering the action -- a
- * `DON!! −2` is not offered to a field of one -- and every policy that wanted
- * to refuse one had to name the card. Three shapes carry the field: an Event's
- * printed `DON!! −N`, an `optional` built by `donMinus` (a `return-don` first
- * in a sequence), and an `optional` built by `payFromHand` (a `choose` over the
- * hand whose effect trashes the chosen cards). Each is pinned here on a card
- * from a shipped list, and the `skip` half of each prompt is pinned as free.
- */
-
 const KAIDO_DECK = "(Purple) Kaido - Official Feature Deck";
 const ENEL_DECK = "(Purple) Enel - Official Feature Deck";
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";

@@ -3,26 +3,10 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { observe } from "@one-piece-sim/engine-core";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * ST-27's deck policy.
- *
- * Four judgements, and each is pinned twice: once as the decision the seat
- * makes, and once with the rule disabled, so the test states the default as
- * well as the rule. A rule that quietly stopped firing would otherwise leave
- * both halves green -- which is the failure `audit-deck-policy` records ST-33
- * collapsing 22.8pt through, with all seventeen of its tests passing.
- *
- * Every case asserts the *chosen action* rather than the game it leads to. All
- * four rules are worth points, and none of them is worth points because of any
- * single game.
- */
-
 const ST27 = "(Black) Marshall.D.Teach - Starter Deck 27";
-/** Katakuri, so nothing in the field intercepts ahead of the deck module. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP09-081";
 
-/** What the deck's own agent picks from the options actually on offer. */
 async function chosen(
   game: ReturnType<ReturnType<typeof scenario>["build"]>,
   disable: readonly string[] = [],
@@ -35,7 +19,6 @@ const table = (seed: string) =>
   scenario().decks(ST27, OPPONENT).seed(seed).atTurn(11, { active: "p1" });
 
 describe("ST-27 does not spend its Leader's negation down to an empty hand", () => {
-  /** A hand of exactly `size` cards, none of them castable for free. */
   const handOf = (size: number) =>
     Array.from({ length: size }, (_, index) =>
       instance(`hand-${index}`, "ST27-003"),
@@ -54,10 +37,7 @@ describe("ST-27 does not spend its Leader's negation down to an empty hand", () 
   });
 
   it("takes it with a hand above the floor", async () => {
-    // Every DON!! rested, so no play is affordable and the activation is what
-    // the seat is actually choosing between taking and passing on. With DON!!
-    // available the ladder develops first, which is right and is not what this
-    // case is about.
+    // All DON!! must be rested so the ladder does not develop instead of choosing the Leader activation.
     const game = table("st27-floor-above")
       .withHand("p1", handOf(5))
       .withDon("p1", { rested: 10 })
@@ -70,9 +50,6 @@ describe("ST-27 does not spend its Leader's negation down to an empty hand", () 
   });
 
   it("takes it on an empty hand once the rule is off, which is the bug", async () => {
-    // Not merely "would take it": with the rule disabled the generic ladder
-    // takes this free repeatable activation at every Main-phase decision, which
-    // is how the seat reached 9.4 of them a game.
     const game = table("st27-floor-off")
       .withHand("p1", handOf(2))
       .withDon("p1", { rested: 10 })
@@ -85,13 +62,6 @@ describe("ST-27 does not spend its Leader's negation down to an empty hand", () 
   });
 });
 
-/**
- * How many times the seat pays for the Leader's negation in one Main phase.
- *
- * Stops at the first decision that is not the seat's own Main phase -- an
- * attack hands the phase to the defender, and the count is about what the seat
- * spends before it gets there.
- */
 async function negationsPaidInOneTurn(
   game: ReturnType<ReturnType<typeof scenario>["build"]>,
   disable: readonly string[] = [],
@@ -113,7 +83,6 @@ async function negationsPaidInOneTurn(
 }
 
 describe("ST-27 does not pay again for a negation that is already up", () => {
-  /** Eight cards, so the hand floor alone would allow four payments. */
   const bigHand = () =>
     Array.from({ length: 8 }, (_, index) =>
       instance(`hand-${index}`, "ST27-003"),
@@ -129,9 +98,6 @@ describe("ST-27 does not pay again for a negation that is already up", () => {
   });
 
   it("pays down to the hand floor once the rule is off, which is the bug", async () => {
-    // Every payment after the first writes the same expiry the first one did,
-    // so the extra cards buy nothing at all -- and before this rule the only
-    // thing bounding them was the hand floor.
     const game = table("st27-negation-up-off")
       .withHand("p1", bigHand())
       .withDon("p1", { rested: 10 })
@@ -144,11 +110,7 @@ describe("ST-27 does not pay again for a negation that is already up", () => {
 });
 
 describe("ST-27 pays a trash cost with the smallest body in hand", () => {
-  /**
-   * A hand holding the deck's cheapest engine piece and its biggest body, so
-   * hand order and the rule disagree: OP09-093 is offered first and is a 12000,
-   * OP09-095 Laffitte is a 1000.
-   */
+  // Order matters: OP09-093 must precede OP09-095 so the fallback picks the 12000 first.
   const mixedHand = () => [
     instance("finisher", "OP09-093"),
     instance("laffitte", "OP09-095"),
@@ -176,14 +138,11 @@ describe("ST-27 pays a trash cost with the smallest body in hand", () => {
     const action = await chosen(game, ["st27-teach-pitch"]);
     if (action.type !== "resolve-effect") throw new Error("unreachable");
     if (action.option.kind !== "card") throw new Error("expected a card");
-    // The 10-cost 12000, because it is the first card in hand and nothing else
-    // was choosing. This is the default the pitch rule replaces.
     expect(action.option.card.cardNumber).toBe("OP09-093");
   });
 });
 
 describe("ST-27 does not spend a cost debuff with nothing to convert it", () => {
-  /** A Laboon to debuff with, and a body worth debuffing. */
   const posed = (seed: string, own: ReturnType<typeof character>[]) =>
     table(seed)
       .withBoard("p1", own)
@@ -201,8 +160,6 @@ describe("ST-27 does not spend a cost debuff with nothing to convert it", () => 
   });
 
   it("declines it with the K.O. clause out but already rested", async () => {
-    // The gate reads *active*, not merely present: both K.O. clauses pay by
-    // resting themselves, so a rested one cannot convert the debuff this turn.
     const game = posed("st27-debuff-rested-killer", [
       character("laboon", "EB01-048"),
       character("teach", "ST27-005", { rested: true }),
@@ -227,8 +184,6 @@ describe("ST-27 does not spend a cost debuff with nothing to convert it", () => 
   });
 
   it("covers OP09-089 Stronger too, which the narrow arm exempted", async () => {
-    // Exempting Stronger costs half of what the rule is worth: its draw is a
-    // replacement, not a profit.
     const game = posed("st27-debuff-stronger", [
       character("stronger", "OP09-089"),
     ]);
@@ -250,11 +205,6 @@ describe("ST-27 does not spend a cost debuff with nothing to convert it", () => 
 });
 
 describe("ST-27 does not feed its own bodies to a Counter", () => {
-  /**
-   * p2 swings at the Leader while p1 holds two 2000 Counters: a PRB02-014 Sabo,
-   * which is also the 6000 [Blocker] the deck wants to cast, and an OP09-089
-   * Stronger, which is a 1-cost with no body at all.
-   */
   const underAttack = (seed: string) => {
     const game = scenario()
       .decks(ST27, OPPONENT)
@@ -265,9 +215,7 @@ describe("ST-27 does not feed its own bodies to a Counter", () => {
         instance("stronger", "OP09-089"),
       ])
       .withBoard("p2", [character("attacker", "OP09-083")])
-      // One Life left, so the hit is lethal and countering is not optional --
-      // otherwise the generic policy takes the damage and this case never
-      // reaches the question it is about.
+      // p1 must be at 1 Life so the hit is lethal and the generic policy cannot just take the damage.
       .withLife("p1", 1)
       .build();
     game.play({
@@ -275,7 +223,6 @@ describe("ST-27 does not feed its own bodies to a Counter", () => {
       attackerInstanceId: "attacker",
       targetInstanceId: "p1-leader",
     });
-    // p1 has no [Blocker] out, so the block phase has only `pass` in it.
     while (game.state.phase === "block") game.pass();
     return game;
   };
@@ -291,9 +238,6 @@ describe("ST-27 does not feed its own bodies to a Counter", () => {
   });
 
   it("has no preference between them once the rule is off", async () => {
-    // The generic fallback ships an empty protected set, so the two 2000s are
-    // interchangeable to it and it takes whichever comes first -- which here is
-    // the 6-cost Blocker the deck is trying to cast.
     const game = underAttack("st27-counter-off");
 
     const action = await chosen(game, ["st27-teach-defense"]);

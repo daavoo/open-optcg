@@ -4,15 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * (Black) Imu's rules: the Stage first, the Leader's payment, OP13-082's
- * board reset, and the opening hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const IMU = "(Black) Imu - Official Feature Deck";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
@@ -46,7 +37,6 @@ const table = (seed: string) =>
 
 describe("the Stage first", () => {
   it("plays the Elder through the Stage rather than paying for it", async () => {
-    // Seven DON!!: Mars costs 6, so the ladder would pay six for it.
     const game = table("imu-throne-first")
       .withHand("p1", [instance("mars", "OP13-091")])
       .withDonDeck("p1", 3)
@@ -59,9 +49,6 @@ describe("the Stage first", () => {
   });
 
   it("does not spend the three DON!! the Stage needs on another card", async () => {
-    // Five DON!!: Sabo costs 6 (the trash is empty), Shalria 1 -- playing
-    // Shalria leaves four, still enough for the Stage, but the 4-cost Saturn
-    // would leave one.
     const game = table("imu-throne-reserve")
       .withHand("p1", [
         instance("mars", "OP13-091"),
@@ -148,7 +135,6 @@ describe("the Leader's draw", () => {
     const game = table("imu-leader-gate")
       .withBoard("p1", [character("mars", "OP13-091")])
       .withHand("p1", [instance("elders", "OP13-082")])
-      // No active DON!!, so the activation is the ladder's first rung.
       .withDonDeck("p1", 10)
       .build();
 
@@ -188,8 +174,6 @@ describe("OP13-082's board reset", () => {
   });
 
   it("counts an Elder on the board, which the reset trashes before it plays", async () => {
-    // Two names in the trash and Warcury on the board: three once the board
-    // is trashed, against two bodies wiped.
     const game = table("imu-reset-board-names")
       .withBoard("p1", [
         character("elders", "OP13-082", { rested: true }),
@@ -205,7 +189,6 @@ describe("OP13-082's board reset", () => {
   });
 
   it("does not pay for a Character the reset is about to trash", async () => {
-    // The Stage is spent, so its own rule does not hold the play first.
     const game = table("imu-reset-hold")
       .withStage("p1", { ...instance("throne", "OP13-099"), rested: true })
       .withBoard("p1", [character("elders", "OP13-082", { rested: true })])
@@ -266,7 +249,6 @@ describe("the opening hand", () => {
 });
 
 describe("the hand-trash costs", () => {
-  /** Mars paid for from hand, with its [On Play] offer open. */
   const marsPlayed = (seed: string, opponent: string) => {
     const game = table(seed)
       .withHand("p1", [

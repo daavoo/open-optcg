@@ -15,31 +15,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP-18's Blue Characters and Leader, OP18-041 to OP18-056: the Baroque Works
- * pairs. OP18-043 Banana Gator prints no text and stands in below as a vanilla
- * Baroque Works body; the three Events are in `op18-blue-events.test.ts`.
- *
- * Every position seats two starter decks on a bare table and puts the cards
- * under test in a zone with a `with*` setter, since no shipped list plays
- * them yet. Bodies used for their printed facts alone:
- *  - OP18-043 Banana Gator: vanilla, cost 4, 6000, Baroque Works.
- *  - EB05-044 Ms. Father's Day: cost 2, 2000, Baroque Works, an [On Play] that
- *    asks nothing behind these Leaders.
- *  - OP10-054 Blue Gilly: vanilla {Dressrosa}, cost 3.
- *  - OP10-031 / OP10-089: vanilla cost 5 / cost 6 bodies.
- *  - OP10-050: a vanilla 9000 to attack with.
- *  - FIX-001 / FIX-002: vanilla fixtures with no type the cards read.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase on a bare table, ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" }).bareTable();
 
-/** p2 acting, so p1 is the one defending. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" }).bareTable();
 
@@ -49,7 +30,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers each prompt with the first of `preferred` on offer, else the first. */
 function settle(game: Game, ...preferred: string[]) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -83,7 +63,6 @@ const attack = (game: Game, attacker: string, target: string) =>
     targetInstanceId: target,
   });
 
-/** Declines the Block and Counter steps until the battle resolves. */
 function declineDefence(game: Game) {
   let guard = 0;
   while (
@@ -95,10 +74,6 @@ function declineDefence(game: Game) {
   }
 }
 
-/**
- * p2's 9000 swings at `target` on p1's board and p1 lets it through. Only a
- * rested Character can be attacked, so the targets are placed rested.
- */
 function koInBattle(game: Game, target: string) {
   attack(game, "attacker", target);
   declineDefence(game);
@@ -115,7 +90,6 @@ const activateMainOffered = (game: Game, source: string) =>
 describe("OP18-041 Ms. All Sunday", () => {
   covers("OP18-041", "static");
 
-  /** p1 behind the Leader, defending against a 9000. */
   const leaderDefends = (seed: string) =>
     defending(seed)
       .withLeader("p1", "OP18-041")
@@ -135,7 +109,6 @@ describe("OP18-041 Ms. All Sunday", () => {
     expect(game.state.players.p1.trash.map((c) => c.instanceId)).toContain(
       "gator",
     );
-    // The discard is the opponent's pick, so it is asked of p2.
     expect(game.state.activePlayer).toBe("p2");
     expect(effectOptions(game.state)).toEqual(["p2-a", "p2-b"]);
     pick(game, "p2-b");
@@ -227,11 +200,7 @@ describe("OP18-042 Hack", () => {
   });
 });
 
-/**
- * The `[DON!! x1]` +1000 the Baroque Works pairs print on themselves. Each
- * card is named in its own `covers()` because the clause-coverage gate reads
- * the annotations as written, not the table below.
- */
+// Each card needs its own literal covers() call; the clause-coverage check reads static calls, not the table.
 describe("the Baroque Works pairs' [DON!! x1]", () => {
   covers("OP18-044", "static");
   covers("OP18-051", "static");
@@ -257,8 +226,6 @@ describe("the Baroque Works pairs' [DON!! x1]", () => {
         .build();
       expect(currentPower(bare.state, "p1", "pair")).toBe(printed);
 
-      // Read without the given DON!!'s own +1000, so the difference is the
-      // clause alone.
       const given = defending(`${cardNumber}-given`)
         .withBoard("p1", [character("pair", cardNumber)])
         .withGivenDon("p1", "pair", 1)
@@ -338,7 +305,6 @@ describe("OP18-046 Mr.0 & Ms. All Sunday", () => {
       .withDeckTop("p1", copies(3, "FIX-001", "deck"))
       .build();
 
-    // Paying 9 rests nine of the ten DON!! -- the pile the gift draws on.
     playFromHand(game, "OP18-046");
     settle(game);
 
@@ -476,7 +442,6 @@ describe("OP18-048 Mr.1 & Miss Doublefinger", () => {
     settle(game);
 
     expect(boardIds(game, "p1")).toEqual(["doublefinger", "gator"]);
-    // [Rush]: the turn it was played.
     expect(
       game
         .legalActions()
@@ -507,12 +472,10 @@ describe("OP18-049 Mr.2.Bon.Kurei(Bentham)", () => {
 
     playFromHand(game, "OP18-049");
     const options = effectOptions(game.state);
-    // {Former Baroque Works} answers "a type including".
     expect(options).toEqual(expect.arrayContaining(["gator", "mr1"]));
     expect(options).not.toContain("captain");
     expect(options).not.toContain("sixth");
     pick(game, "gator");
-    // The rest go to the bottom; then the gift, to the Leader.
     settle(game, "p1-leader");
 
     const p1 = game.state.players.p1;
@@ -540,7 +503,6 @@ describe("OP18-050 Mr.3 & Miss.Goldenweek", () => {
         character("small", "OP10-089"),
         character("big", "OP05-044"),
       ])
-      // p2 draws on the turn the lock is read on.
       .withDeckTop("p2", copies(2, "FIX-001", "p2-deck"))
       .build();
 
@@ -590,7 +552,6 @@ describe("OP18-051 Mr.4 & Miss.MerryChristmas", () => {
     playFromHand(game, "OP18-051");
     pick(game, "apply");
     const first = effectOptions(game.state);
-    // Either side's Characters are in reach.
     expect(first).toEqual(expect.arrayContaining(["six", "five", "own"]));
     expect(first).not.toContain("big");
     pick(game, "six");
@@ -605,7 +566,6 @@ describe("OP18-051 Mr.4 & Miss.MerryChristmas", () => {
       "five",
       "six",
     ]);
-    // Ten active, two paid for the card, five rested for the clause.
     expect(game.state.players.p1.activeDon).toHaveLength(3);
   });
 
@@ -699,7 +659,6 @@ describe("OP18-053 Mr.7 & Miss.Father'sDay", () => {
 describe("OP18-054 Mr.8 & Ms. Monday", () => {
   covers("OP18-054", "[Opponent's Turn]");
 
-  /** p2 holds two OP09-058 Special Muggy Balls: cost-6-or-less bounces. */
   const monday = (seed: string) =>
     defending(seed)
       .withBoard("p1", [
@@ -730,7 +689,6 @@ describe("OP18-054 Mr.8 & Ms. Monday", () => {
     expect(boardIds(game, "p1")).toContain("gator");
     expect(game.state.players.p1.trash).toHaveLength(1);
 
-    // The turn's one use is spent: the second bounce goes through.
     muggyBall(game, "gator");
     settle(game);
     expect(boardIds(game, "p1")).not.toContain("gator");
@@ -748,8 +706,6 @@ describe("OP18-054 Mr.8 & Ms. Monday", () => {
   });
 
   it("is not offered on its controller's own turn", () => {
-    // OP09-058's [Trigger] is the opponent's effect resolving on p1's turn:
-    // it returns a cost-3-or-less Character, here the Baroque Works one.
     const game = table("op18-054-own-turn")
       .withBoard("p1", [
         character("mr8", "OP18-054"),

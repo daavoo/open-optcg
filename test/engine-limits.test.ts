@@ -11,12 +11,6 @@ import {
 import { resolveDeck } from "@one-piece-sim/decks";
 import { setTurnPlayer } from "./support/index.js";
 
-/**
- * Covers the limits that `analysis/op15-nami-2026-08-08.md` and
- * `analysis/op16-enel-2026-08-08.md` recorded as unfixed, one test each, so a
- * regression reintroduces a named defect rather than an anonymous failure.
- */
-
 const character = (
   instanceId: string,
   cardNumber: string,
@@ -112,7 +106,6 @@ describe("[When Attacking] programs", () => {
         action.type === "attack" && action.attackerInstanceId === "ohm",
     );
 
-    // No choice is offered; the defender goes straight to the Block window.
     expect(
       getLegalActions(state, state.activePlayer).some(
         (action) => action.type === "resolve-effect",
@@ -171,7 +164,6 @@ describe("[Activate: Main] programs", () => {
       state.players.p1.board.find((card) => card.instanceId === "nami")
         ?.attachedDon,
     ).toHaveLength(1);
-    // Once per turn.
     expect(
       getLegalActions(state, "p1").some(
         (action) =>
@@ -194,7 +186,6 @@ describe("[Activate: Main] programs", () => {
     );
     expect(activations.length).toBeGreaterThan(0);
     for (const action of activations) {
-      // The whole point: no policy should ever need to parse `optionId`.
       expect(action.sourceCardNumber).toBeTruthy();
       expect(action.sourceInstanceId).toBeTruthy();
     }
@@ -215,7 +206,6 @@ describe("a Trigger is only offered when it can act", () => {
     };
     setTurnPlayer(state, "p2");
     state.players.p2.activeDon = ["d1", "d2"];
-    // p2 has four Life, so Rayleigh's "opponent has 3 or less Life" fails.
     expect(state.players.p2.life).toHaveLength(4);
 
     const attacked = submit(
@@ -229,7 +219,6 @@ describe("a Trigger is only offered when it can act", () => {
     const triggers = getLegalActions(resolved, resolved.activePlayer).filter(
       (action) => action.type === "resolve-trigger",
     );
-    // Only "take it into hand" -- no dud activation to decline.
     expect(triggers.every((action) => action.optionId === "skip")).toBe(true);
   });
 });
@@ -320,8 +309,6 @@ describe("Counter Events respect their own target restriction", () => {
   });
 
   it("is not offered when the battle target is not an [Enel] card", () => {
-    // Blocking with Vinsmoke Reiju puts the battle on a card El Thor cannot
-    // name, so the Event is never offered instead of buffing it anyway.
     let state = attackedBy(character("reiju", "OP12-063"));
     state = submit(
       state,
@@ -399,7 +386,6 @@ describe("Divine Departure has a [Main] half", () => {
 
 describe("a program can name its own card", () => {
   it("plays Belo Betty off her own Trigger under the right Leader", () => {
-    // {Revolutionary Army} Leader and five or less Life between both players.
     const state = board(
       "(Red/Black) Sabo - Starter Deck 35",
       "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -431,7 +417,6 @@ describe("a program can name its own card", () => {
       revision: resolved.revision,
     }).state;
 
-    // She is on the board, and not also duplicated into the trash.
     expect(
       played.players.p1.board.some((card) => card.cardNumber === "OP09-112"),
     ).toBe(true);

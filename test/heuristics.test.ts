@@ -25,11 +25,6 @@ import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
 
 import { resolveDeck } from "@one-piece-sim/decks";
 
-/**
- * Drives a real game to the first state where the active player is offered more
- * than one `play-card`, so the ranking tier is exercised against genuine legal
- * actions rather than a hand-built observation.
- */
 function firstMultiPlayState(
   p1Deck: string,
   p2Deck: string,
@@ -93,7 +88,6 @@ describe("heuristic ranking", () => {
     ]);
 
     expect(ranked.action.type).toBe("play-card");
-    // The decide module still made the call, but only saw the top-ranked plays.
     expect(ranked.moduleId).toBe("greedy");
     if (ranked.action.type !== "play-card") throw new Error("wrong type");
     expect(costs.get(ranked.action.cardInstanceId)).toBe(dearest);
@@ -138,14 +132,10 @@ describe("heuristic ranking", () => {
       heuristics("test", [avoid("everything is bad").play(() => true)]),
       alwaysPlaysFirst,
     ]);
-    // All plays score the same negative value, so nothing is hidden.
     expect(decision.action.type).toBe("play-card");
   });
 
   it("preferAmong orders the candidates it scored and hides nothing else", () => {
-    // The distinction the tier exists for. A `prefer` rule that names some
-    // candidates and stays silent on the rest reads that silence as a score of
-    // 0 and hides them; `preferAmong` compares only what it scored.
     const costs = new Map(
       observation.self.hand.map((card) => [card.instanceId, card.cost]),
     );
@@ -183,14 +173,10 @@ describe("heuristic ranking", () => {
       alwaysPlaysFirst,
     ]);
 
-    // Every play is still on the table: the rule scored one group and had no
-    // opinion about the others, so the others are untouched.
     for (const play of plays) expect(seenByChooser).toContain(play.actionId);
   });
 
   it("prefer, on the same rule, hides every candidate it did not name", () => {
-    // The counterpart of the test above, pinning the behaviour `preferAmong`
-    // exists to offer an alternative to rather than to replace.
     const costs = new Map(
       observation.self.hand.map((card) => [card.instanceId, card.cost]),
     );
@@ -244,8 +230,6 @@ describe("heuristic ranking", () => {
     );
 
     const decision = resolveWithModules(observation, [
-      // Scores every play, so the subset is the whole group and the tier
-      // behaves exactly as `prefer` would.
       heuristics("among-all", [
         preferAmong("commit the most DON!! available").play(
           (card) => card.cost,
@@ -290,8 +274,6 @@ describe("tactics vocabulary", () => {
   const t = tactics(observation);
 
   it("prices Counter demand with the attacker winning ties", () => {
-    // A 5000 attack into a 5000 defender still connects, so the defender needs
-    // to exceed, not match.
     expect(t.counterDemand(5_000, 5_000)).toBe(1);
     expect(t.counterDemand(7_000, 5_000)).toBe(2_001);
     expect(t.counterDemand(4_000, 5_000)).toBe(0);
@@ -300,7 +282,6 @@ describe("tactics vocabulary", () => {
   it("prices attacks in Counter cards rather than power", () => {
     expect(t.counterCardsNeeded(t.counterDemand(5_000, 5_000))).toBe(1);
     expect(t.counterCardsNeeded(t.counterDemand(6_000, 5_000))).toBe(1);
-    // 7000 into a 5000 Leader needs 2001, which no single Counter card covers.
     expect(t.counterCardsNeeded(t.counterDemand(7_000, 5_000))).toBe(2);
     expect(t.counterCardsNeeded(0)).toBe(0);
   });
@@ -317,35 +298,19 @@ describe("tactics vocabulary", () => {
 });
 
 describe("the veto tier resolves development first", () => {
-  /**
-   * The deadlock this ordering exists to break, in its smallest form.
-   *
-   * `never` rules are collected in one subtractive pass, so a rule that hides
-   * an attachment in order to promote a play cannot see that the play is
-   * already vetoed by someone else. Both candidates go and the ladder falls
-   * through to whatever is next -- which is how the seat in
-   * `open-optcg-trace(19).jsonl` swung its Leader at 5000 while holding the
-   * DON!! that would have made it 6000.
-   *
-   * Written with two synthetic modules rather than the real pair, because what
-   * is being pinned is the resolver's ordering rather than either rule's
-   * judgement. `format-heuristics.test.ts` drives the real
-   * `stage-replacement` x `don-reservation` position.
-   */
+  // Regression (open-optcg-trace(19).jsonl): single-pass veto hid attachments even when plays were already vetoed.
   const observation = firstMultiPlayState(
     "(Red) Monkey.D.Luffy - Starter Deck 31",
     "(Blue) Kuzan - Starter Deck 33",
     "heuristics-seed-1",
   );
 
-  /** Hides every play, the way a Stage-over-itself or full-board rule does. */
   const noPlays: PolicyModule = {
     id: "no-plays",
     veto: (_context, action) =>
       action.type === "play-card" ? "no play is worth making" : undefined,
   };
 
-  /** Hides every attachment *because* a play is available, and only then. */
   const developFirst: PolicyModule = {
     id: "develop-first",
     veto: (context, action) =>
@@ -384,8 +349,6 @@ describe("the veto tier resolves development first", () => {
 
     expect(decision.action.type).toBe("attach-don");
     expect(decision.narrowedBy).toContain("no-plays");
-    // The rule that would have hidden it never fired: its premise was false
-    // once the play vetoes had been applied.
     expect(decision.narrowedBy).not.toContain("develop-first");
   });
 
@@ -400,8 +363,6 @@ describe("the veto tier resolves development first", () => {
   });
 
   it("judges plays against the unnarrowed set, so the order cannot reverse", () => {
-    // The ordering is only sound because no veto on a play asks whether an
-    // attachment is available. A rule that did would see the original set.
     const seen: number[] = [];
     const countsAttachments: PolicyModule = {
       id: "counts-attachments",
@@ -429,11 +390,6 @@ describe("the veto tier resolves development first", () => {
   });
 });
 
-/**
- * Plays one game under the generic ladder and keeps the first observation that
- * offered each kind of action, so a terminal can be checked against the real
- * shape of the decision it is for rather than against a hand-built action.
- */
 function observationsByActionType(
   p1Deck: string,
   p2Deck: string,
@@ -468,7 +424,6 @@ describe("typed terminals", () => {
     "heuristics-seed-1",
   );
 
-  /** Each terminal, keyed by the action type it narrows to. */
   const terminals: Partial<
     Record<LegalAction["type"], (rule: ReturnType<typeof prefer>) => Heuristic>
   > = {
@@ -483,8 +438,6 @@ describe("typed terminals", () => {
   };
 
   it("reaches a decision offering each kind of action the terminals cover", () => {
-    // The sweep is seed-deterministic, so this pins which terminals the tests
-    // below actually exercise rather than letting a missing one pass silently.
     for (const type of Object.keys(terminals))
       expect([...found.keys()]).toContain(type);
   });
@@ -495,10 +448,6 @@ describe("typed terminals", () => {
       if (!observation) throw new Error(`no decision offering ${type}`);
       const t = tactics(observation);
       const rule = build(prefer("typed"));
-      // A pending effect or [Trigger] offers only its own options, so the
-      // "leaves other types alone" half is exercised by the Main-phase
-      // terminals, where plays, attacks, attachments and `pass` share a
-      // decision.
       let scored = 0;
       for (const action of observation.legalActions) {
         const contribution = rule.contribute(t, action);

@@ -10,14 +10,6 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * Written against `test/support`. Two base positions:
- *
- * - `rules()` is a freshly created game with the ST35 Leader swapped in, for the
- *   continuous rules (power, cost, keywords) that do not need a turn played.
- * - `playable()` passes turns to the ST35 pilot's third turn, so its DON!!,
- *   hand and draws are the ones a real game has there.
- */
 function rules(): ReturnType<typeof scenario> {
   return scenario()
     .decks(
@@ -85,16 +77,11 @@ describe("ST35 rules", () => {
     expect(hasKeyword(state, "p1", "koala", "Blocker")).toBe(true);
     expect(hasKeyword(state, "p1", "sabo", "Blocker")).toBe(true);
 
-    // Hack takes the fifth slot rather than a sixth: the board holds five, and
-    // the six-card version of this scenario the builder rejected could never
-    // have happened in a game.
     const withHack = rules()
       .withBoard("p1", [...board.slice(0, 4), character("hack", "ST35-001")])
       .build().state;
     expect(hasKeyword(withHack, "p1", "hack", "Blocker")).toBe(true);
 
-    // Under a Leader that is not Sabo, the same five cards cost their printed
-    // costs and P-105 loses its conditional Blocker.
     const otherLeader = rules()
       .withLeader("p1", "ST21-001")
       .withBoard("p1", board)
@@ -221,8 +208,6 @@ describe("ST35 rules", () => {
       type: "activate-main",
       optionId: "mechanic-main:koala",
     });
-    // Two decisions inside the activation: which card the cost spends, then
-    // who the DON!! goes to.
     game.play({ type: "resolve-effect", optionId: "cost" });
     game.play({ type: "resolve-effect", optionId: "p1-leader" });
 
@@ -240,13 +225,6 @@ describe("ST35 rules", () => {
   });
 
   it("names the DON!! gift's recipient on the option the chooser answers", () => {
-    // OP13-004's `[DON!! x1]` aura reads DON!! on the *Leader* only, so a
-    // policy that cannot tell the Leader gift from a Character gift is choosing
-    // at random between switching the aura on and not. The register this
-    // replaced spelled the recipient into the activation's `optionId` and
-    // repeated it on `targetInstanceId`; the recipient is now a `choose` inside
-    // the activation, and `describeEffectOption` names the card on each option
-    // -- the same guarantee, one decision later.
     const game = playable()
       .withBoard("p1", [
         character("koala", "OP13-081"),
@@ -313,8 +291,6 @@ describe("ST35 rules", () => {
         character("dragon", "OP13-017"),
       ])
       .build().state;
-    // A K.O. mid-resolution: the opposing effect that would cause it is the
-    // scenario's premise, not what is under test.
     state.pendingEffect = {
       kind: "ko-character",
       playerId: "p2",
@@ -326,8 +302,6 @@ describe("ST35 rules", () => {
       resumePlayerId: "p2",
     };
 
-    // The source picks the target first and sees only targets; the replacement
-    // belongs to the target's controller and is asked in a second step.
     expect(getEffectOptions(state).map((option) => option.optionId)).toEqual([
       "target",
       "skip",
@@ -418,7 +392,6 @@ describe("ST35 rules", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "ST35-001" });
-    // Nami's base power is 2000 and Brook's 3000, so the clause reaches one.
     expect(
       game
         .legalActions()
@@ -454,8 +427,6 @@ describe("ST35 rules", () => {
     game.play({ type: "resolve-effect", optionId: "apply" });
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
 
-    // Lindbergh is the only 4000-power {Revolutionary Army} body in hand, and
-    // its own [On Play] follows the free play.
     game.play({ type: "resolve-effect", optionId: "lindbergh" });
     expect(
       game.state.players.p1.board.map((card) => card.cardNumber),
@@ -502,8 +473,6 @@ describe("ST35 rules", () => {
     ]);
   });
 
-  // The power is printed for the Leader alone and the clause does nothing
-  // else, so it is worth nothing while a Character is the card being attacked.
   it("OP13-019:positive is not offered while a Character is the target", () => {
     const game = scenario()
       .decks(

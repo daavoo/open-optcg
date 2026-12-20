@@ -10,18 +10,9 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The bugs a card-by-card review of OP-18 found before the pre-release, one
- * block each. Most are where a card meets a general rule rather than a
- * misread clause: a "cannot be rested" effect against a cost paid by resting,
- * a `[DON!! xN]` short of its count, a card that leaves the field and comes
- * back, a hidden zone named in an option's label.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1's own Main Phase on a bare table, every DON!! it has active. */
 const ownTurn = (seed: string, turn = 11) =>
   scenario()
     .decks(P1, P2)
@@ -33,7 +24,6 @@ const ownTurn = (seed: string, turn = 11) =>
     .withDeckTop("p1", copies(6, "OP18-035", "p1-deck"))
     .withDeckTop("p2", copies(6, "OP18-035", "p2-deck"));
 
-/** p2's Main Phase on a bare table: p1 answers. */
 const theirTurn = (seed: string, turn = 12) =>
   scenario()
     .decks(P1, P2)
@@ -69,7 +59,6 @@ function offer(game: Game, optionId: string) {
   };
 }
 
-/** Answers with the first of `preferred` on offer, else the first offer. */
 function settle(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -99,7 +88,6 @@ const ids = (cards: readonly { instanceId: string }[]) =>
 const boardCard = (game: Game, player: "p1" | "p2", id: string) =>
   game.state.players[player].board.find((card) => card.instanceId === id);
 
-/** p2 plays OP18-027 Zoro & Sogeking and locks `target` against resting. */
 function lockAgainstResting(game: Game, target: string): void {
   game.play({ type: "play-card", cardNumber: "OP18-027" });
   settle(game, target);
@@ -114,8 +102,6 @@ describe("a cost paid by resting cannot be paid under 'cannot be rested'", () =>
   covers("OP18-028", "[Activate: Main]");
 
   it("OP18-031 Nico Robin offers no save while she cannot be rested", () => {
-    // Her rest would change nothing, so the save came free and she stayed
-    // active to pay for every removal that turn.
     const game = theirTurn("review-robin-locked")
       .withHand("p2", [
         instance("zoro", "OP18-027"),
@@ -196,9 +182,6 @@ describe("OP18-022 Monkey.D.Luffy (Leader) [DON!! x3]", () => {
   covers("OP18-022", "[When Attacking]");
 
   it("keeps its [Once Per Turn] when it first attacks with fewer than 3 DON!!", () => {
-    // The [DON!! x3] is the clause's activation condition: unmet, the clause
-    // never activated, so the second attack -- after Chimney sets the Leader
-    // active and a third DON!! is given -- still offers the restand.
     const game = ownTurn("review-luffy-donx3", 5)
       .withLeader("p1", "OP18-022")
       .withGivenDon("p1", "p1-leader", 2)
@@ -270,8 +253,6 @@ describe("OP18-119 Saint Shamrock played back by its own [On K.O.]", () => {
     settle(game, "cerberus");
     expect(shamrockActivation()).toBe(false);
 
-    // OP05-087 Hakuba K.O.s one of its controller's own Characters as it
-    // attacks; Shamrock's [On K.O.] trashes a card and plays it back.
     game.play({
       type: "attack",
       attackerInstanceId: "hakuba",
@@ -291,8 +272,6 @@ describe("OP18-074 [Trigger] DON!! −1", () => {
   covers("OP18-074", "[Trigger]");
 
   it("asks nothing more once the Trigger is activated", () => {
-    // Activating is the decision to pay: a second apply/skip had a "skip"
-    // that trashed the card with nothing resolved.
     const game = theirTurn("review-074-trigger")
       .withLife("p1", [instance("ship", "OP18-074")])
       .withTrash("p1", [instance("sunny", "OP18-075")])
@@ -356,8 +335,6 @@ describe("OP18-004 Karoo on the opponent's turn", () => {
   covers("OP18-004", "static");
 
   it("reads its power without the DON!! given to it", () => {
-    // Given DON!! add power on their controller's turn only, so a 4000 Karoo
-    // with three of them is still 4000 while the opponent attacks.
     const game = theirTurn("review-004-opponent-turn")
       .withBoard("p1", [character("karoo", "OP18-004")])
       .withGivenDon("p1", "karoo", 3)
@@ -374,8 +351,6 @@ describe("[End of Your Turn] clauses of different cards", () => {
   covers("OP18-025", "[End of Your Turn]");
 
   it("let their controller choose which resolves first", () => {
-    // Gonbe first sets the rested Leader active; Banban first would set Gonbe
-    // active and switch Gonbe's "if this Character is rested" off.
     const game = ownTurn("review-end-of-turn-order", 5)
       .withLeader("p1", "OP18-022")
       .withBoard("p1", [

@@ -3,11 +3,6 @@ import { cards, registerCards, type CardRecord } from "@one-piece-sim/cards";
 import { resolveDeck, STARTER_DECK_IDS } from "@one-piece-sim/decks";
 import { GameService } from "@one-piece-sim/engine-core";
 
-/**
- * `registerCards` is how an app built on the published engine adds cards the
- * engine does not ship. The card here is the host's own: a vanilla body with
- * `[Blocker]`, the one kind of clause that needs no engine code to run.
- */
 const hostBlocker: CardRecord = {
   cardNumber: "HOST-001",
   name: "Host Blocker",

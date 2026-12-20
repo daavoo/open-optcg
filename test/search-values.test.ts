@@ -16,25 +16,6 @@ import {
 } from "@one-piece-sim/decks";
 import { instance, scenario } from "./support/index.js";
 
-/**
- * The per-deck search tables.
- *
- * The mechanism is one rule; what makes these worth having is the card knowledge
- * in them, and card knowledge rots. Two things are therefore checked against the
- * engine rather than reviewed by eye: that every card a table names is really in
- * that deck, and that every card the deck's searches really offer is named by the
- * table -- because an unnamed card ranks last whether or not that was intended,
- * which is a silent mistake rather than a loud one.
- */
-
-/**
- * Every selectable deck on a Leader, not just the first.
- *
- * Two shipped lists share OP13-004 -- Starter Deck 35 and the OP17 Elbaph Sabo
- * list -- and `registerPolicy` keys on the Leader, so a table registered for it
- * is claimed over both. Checking against only one of them would have called the
- * Elbaph table's cards strangers.
- */
 const decksFor = (leader: string): string[] =>
   SELECTABLE_DECK_IDS.filter((id) => deckManifests[id]?.leader === leader);
 
@@ -66,16 +47,11 @@ describe("search tables", () => {
       expect(new Set(named).size, `${table.slug} repeats a card`).toBe(
         named.length,
       );
-      // A table with one tier has nothing to order, which would make it a no-op.
       expect(table.order.length).toBeGreaterThan(1);
     }
   });
 
   it("orders by position, best first", () => {
-    // ST30-012 is first in the ST-30 table, ST30-008 second and ST30-013 in
-    // the tied last tier, so the module must score them in that order. Written
-    // against the shipped table rather than a fixture, so a reordering that
-    // inverts the intent fails here.
     const game = scenario()
       .decks(
         "(Red/Green) Luffy & Ace - Starter Deck 30",
@@ -124,14 +100,6 @@ describe("search tables", () => {
     expect(score.get("blocker")!).toBeGreaterThan(score.get("sunny")!);
   });
 
-  /**
-   * The coverage check, played rather than reasoned about.
-   *
-   * A searcher's pool is set by its printed filter, and reading those one card
-   * at a time is how a table ends up missing a card that then silently ranks
-   * last. Playing each deck against itself and collecting what the engine really
-   * offered is the only reading that cannot drift from the cards.
-   */
   it("names every card its searches actually offer", async () => {
     const missing: string[] = [];
     for (const table of SEARCH_TABLES) {

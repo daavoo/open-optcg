@@ -4,15 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * (Red/Blue) Nefeltari Vivi's rules: when the Leader rests for its ability and
- * where its halves go, the bounce targets, the dig, and the opening hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const VIVI = "(Red/Blue) Nefeltari Vivi - Official Feature Deck";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
@@ -50,7 +41,6 @@ describe("the Leader's activation", () => {
   it("attacks with the Leader when nothing played this turn needs [Rush]", async () => {
     const game = table("vivi-hold")
       .withBoard("p1", [character("ready", "OP13-011", { playedTurn: 1 })])
-      // No active DON!!, so nothing in hand competes with the two lines.
       .withDonDeck("p1", 10)
       .build();
 
@@ -80,8 +70,6 @@ describe("the Leader's activation", () => {
       .build();
 
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
-    // No opposing Character, so the −2000 has nothing to choose and the
-    // first open prompt is the [Rush].
     while (
       game.state.pendingEffect &&
       !game
@@ -108,8 +96,6 @@ describe("the Leader's activation", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
 
-    // An 8000 active Hancock cannot be attacked at all; a rested 6000 Cobra at
-    // 4000 is under Beckman's 7000.
     expect(describeAction(await chosen(game))).toBe("reachable");
   });
 });
@@ -136,7 +122,6 @@ describe("Marguerite's and Hina's bounce", () => {
 
     const pick = describeAction(await chosen(game));
     expect(["beckman", "marguerite"]).not.toContain(pick);
-    // The ladder takes the first card offered, which is one of its own.
     const unruled = describeAction(await chosen(game, ["eb03-vivi-bounce"]));
     expect(["beckman", "marguerite"]).toContain(unruled);
   });
@@ -217,8 +202,6 @@ describe("the opening hand", () => {
 
 describe("the hand-trash costs", () => {
   it("pays the Leader's K.O. replacement with the digger, not Shanks", async () => {
-    // EB03-043 Stussy's [On Play] removes a 4-cost body, which the Leader
-    // offers to save by trashing a card from hand instead.
     const game = scenario()
       .decks(VIVI, OPPONENT)
       .seed("vivi-discard")

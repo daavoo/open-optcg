@@ -1,9 +1,3 @@
-/**
- * The format rules about [Trigger]s and turn-scoped effects.
- *
- * One of the files `format-heuristics.ts` is the map of -- see that file for
- * what lives where. A test belongs beside the rule it drives.
- */
 import { describe, expect, it } from "vitest";
 import {
   createDeadBuffTriggerModule,
@@ -27,12 +21,7 @@ import { createRulesAgent } from "../packages/cli/src/agent-factory.js";
 import { blankState, view } from "./format-support.js";
 
 describe("dead Trigger detection", () => {
-  /**
-   * OP04-016's Trigger is a pure "during this turn" debuff, so it is worthless
-   * once the opponent has nothing left to attack with. The card is put in hand
-   * so that `cardFacts` can see it -- the rule reads printed text, and the facts
-   * dictionary only carries cards the viewer is entitled to identify.
-   */
+  // Put the trigger card in hand so cardFacts includes its rules; hidden zones are omitted from cardFacts.
   function triggerState(options: {
     opponentLeaderRested: boolean;
   }): GameObservation {
@@ -69,16 +58,11 @@ describe("dead Trigger detection", () => {
   });
 
   it("never removes the option to take the card into hand", () => {
-    // Vetoing every branch would leave the decision with nothing to choose.
     const observation = triggerState({ opponentLeaderRested: true });
     expect(vetoOf(observation, action("skip"))).toBeUndefined();
   });
 
   it("leaves a Trigger that also does durable work alone", () => {
-    // OP16-119 is the case the exclusion clause exists for: its Trigger reads
-    // "[printed text omitted -- pnpm card:text OP16-119]". Every surface marker of a temporary
-    // debuff is present, but the K.O. outlives the turn, so a quiet board is no
-    // reason to decline it.
     const state = blankState();
     state.players.p1.hand = [
       { instanceId: "p1-trigger", cardNumber: "OP16-119" },
@@ -87,7 +71,6 @@ describe("dead Trigger detection", () => {
     const observation = view(state);
     const rules = observation.cardFacts["OP16-119"]?.rules;
     expect(rules?.hasTrigger).toBe(true);
-    // A debuff for the turn that also does durable work is not dead weight.
     expect(rules?.triggerIsDeadWeightDebuff).toBe(false);
     expect(
       vetoOf(observation, action("p1-trigger", "OP16-119")),
@@ -102,11 +85,6 @@ describe("dead Trigger detection", () => {
 });
 
 describe("aiming a debuff Trigger", () => {
-  /**
-   * The opposing Leader has already swung and one of its two Characters has
-   * too. OP04-016's debuff expires at the end of this turn, so only the body
-   * still holding its attack can be made worse by it.
-   */
   function debuffTargets(): GameObservation {
     const state = blankState();
     state.players.p1.hand = [
@@ -151,9 +129,6 @@ describe("aiming a debuff Trigger", () => {
   });
 
   it("scores the spent targets rather than staying silent about them", () => {
-    // `rankAmong` drops a candidate it scored at zero with no reason, which
-    // would leave the spent bodies competing on offer order instead of losing
-    // to the live one.
     const observation = debuffTargets();
     expect(numeric(scoreOf(observation, target("spent")))).toBeLessThan(0);
     expect(numeric(scoreOf(observation, target("p2-leader")))).toBeLessThan(0);
@@ -173,9 +148,6 @@ describe("aiming a debuff Trigger", () => {
   });
 
   it("leaves a Trigger that does durable work to be aimed by the deck", () => {
-    // The same narrowness as `dead-trigger`: a debuff bundled with a K.O. buys
-    // something that outlives the turn, so which body carries it is not this
-    // rule's call.
     const observation = debuffTargets();
     expect(
       scoreOf(observation, {
@@ -191,18 +163,6 @@ describe("aiming a debuff Trigger", () => {
 });
 
 describe("inert trigger detection", () => {
-  /**
-   * Traced from a real game: p2 at 2 Life took a Leader hit, flipped OP14-110
-   * Dr. Hogback and activated it. The Trigger plays a {Thriller Bark Pirates}
-   * Character of cost 4 or less from the trash, and that trash held Newgate,
-   * Kikunojo, Hiyori and Borsalino -- no Thriller Bark body at all. Hogback
-   * went to the trash resolving nothing, and the reveal activation performs
-   * named the Life card to the attacker for free.
-   *
-   * The Trigger stays on offer: `test/op16-nami.test.ts` pins that, and OP13-106
-   * Conney reads the activation itself. The fix is the report, not a withheld
-   * action.
-   */
   function hogbackFlip(trash: ReturnType<typeof instance>[]) {
     const game = scenario()
       .decks(
@@ -228,7 +188,6 @@ describe("inert trigger detection", () => {
     return game;
   }
 
-  /** The trash the trace recorded, none of it Thriller Bark. */
   const TRACED_TRASH = [
     instance("p2-newgate", "OP13-042"),
     instance("p2-kikunojo", "OP06-104"),
@@ -263,8 +222,6 @@ describe("inert trigger detection", () => {
   });
 
   it("never flags the option that keeps the card", () => {
-    // Vetoing every flagged action must leave the decision an option, and
-    // `skip` is the one this rule steers towards.
     const observation = observe(hogbackFlip(TRACED_TRASH).state, "p2");
     const skip = observation.legalActions.find(
       (candidate) =>
@@ -285,9 +242,6 @@ describe("inert trigger detection", () => {
   });
 
   it("takes the Life card into hand instead, through the deck's own agent", async () => {
-    // End to end, because the fault was in `chooseGenericTrigger`'s
-    // fall-through -- "Resolve the available beneficial Trigger." -- which this
-    // deck reaches with no Trigger rule of its own.
     const game = hogbackFlip(TRACED_TRASH);
     const observation = observe(game.state, "p2");
     const action = await createRulesAgent(
@@ -303,16 +257,6 @@ describe("inert trigger detection", () => {
 });
 
 describe("dead self-buff trigger detection", () => {
-  /**
-   * Traced from a real game (`open-optcg-trace(4).jsonl`, turn 8): the OP-17
-   * Newgate seat took the attacker's third and final attack, fell to 0 Life,
-   * and flipped OP17-019, whose [Trigger] is +1000 to its own Leader until end
-   * of turn. Nothing was left to attack into it, so the boost expired unread
-   * and a card that declining would have banked went to the trash.
-   *
-   * The two positions differ only in whether the attacking Leader has already
-   * swung, which is the whole of the rule.
-   */
   function newgateFlip(options: { attackerHasMoreAttacks: boolean }) {
     let builder = scenario()
       .decks(
@@ -370,8 +314,6 @@ describe("dead self-buff trigger detection", () => {
   });
 
   it("leaves it alone while an attack is still coming", () => {
-    // The fact on the action is unchanged -- it is a property of the card --
-    // and it is the board reading that differs.
     const observation = observe(
       newgateFlip({ attackerHasMoreAttacks: true }).state,
       "p2",
@@ -394,9 +336,6 @@ describe("dead self-buff trigger detection", () => {
   });
 
   it("banks the Life card instead, through the deck's own agent", async () => {
-    // End to end, because the fault was `chooseGenericTrigger`'s fall-through
-    // -- "Resolve the available beneficial Trigger." -- which takes the first
-    // non-skip option whatever it does.
     const game = newgateFlip({ attackerHasMoreAttacks: false });
     const action = await createRulesAgent(
       "(Red) Edward.Newgate - Official Feature Deck",
@@ -411,10 +350,6 @@ describe("dead self-buff trigger detection", () => {
 });
 
 describe("dead keyword grant detection", () => {
-  /**
-   * OP17-055: "[printed text omitted -- pnpm card:text OP17-055]" Traced against ST31
-   * cast on turn 1 as the starting player, into an empty board.
-   */
   function xebecHolding(
     opponentBoard: ReturnType<typeof character>[],
     options: { leaderRested?: boolean } = {},
@@ -462,8 +397,6 @@ describe("dead keyword grant detection", () => {
   });
 
   it("declines the grant when no attack this turn can read it", () => {
-    // The other half, and the one that catches the traced turn-1 cast: the
-    // opponent does have a Blocker, so the Blocker test alone would allow it.
     const observation = observe(
       xebecHolding([character("p2-blocker", "OP17-042")], {
         leaderRested: true,
@@ -494,8 +427,6 @@ describe("dead keyword grant detection", () => {
   });
 
   it("plays something else rather than burning the Event for nothing", async () => {
-    // End to end through the registry, since the fault was in the generic
-    // fall-through -- "Use an available Main-phase effect."
     const observation = observe(xebecHolding([]).state, "p1");
     const action = await createRulesAgent(
       "(Blue) Rocks.D.Xebec - Official Feature Deck",
@@ -505,12 +436,7 @@ describe("dead keyword grant detection", () => {
 });
 
 describe("aiming a Main-phase debuff", () => {
-  /**
-   * The position from the reported game, with the powers kept the way round
-   * that makes the mistake: the active body is the *bigger* one, so the
-   * generic "strongest target" answer picks the target the debuff cannot
-   * reach.
-   */
+  // Active body must be stronger than rested so generic strongest-target picks the unreachable one.
   function mainDebuffTargets(): GameObservation {
     const state = blankState();
     state.players.p2.board = [
@@ -563,15 +489,11 @@ describe("aiming a Main-phase debuff", () => {
   });
 
   it("scores the unreachable body rather than staying silent about it", () => {
-    // `rankAmong` drops a candidate it scored at zero, which would leave the
-    // active body competing on offer order instead of losing to the rested one.
     const observation = mainDebuffTargets();
     expect(numeric(scoreOf(observation, target("active")))).toBeLessThan(0);
   });
 
   it("says nothing about a debuff that outlives the turn", () => {
-    // A debuff still on the board when the opponent attacks is read by their
-    // battles too, so which body carries it is not this rule's call.
     const observation = mainDebuffTargets();
     expect(scoreOf(observation, target("active", false))).toBeUndefined();
   });
@@ -584,8 +506,6 @@ describe("aiming a Main-phase debuff", () => {
   });
 
   it("leaves a debuff raised inside a battle to the rule that owns it", () => {
-    // `chooseBattleDebuffTarget` aims that one at the card in the battle, and
-    // narrowing ahead of it would hide exactly that card.
     const state = blankState();
     state.players.p2.board = [
       character("spent", "OP12-023", { rested: true }),

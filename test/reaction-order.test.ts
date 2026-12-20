@@ -4,18 +4,6 @@ import type { GameState } from "@one-piece-sim/engine-core";
 import type { PublicEvent } from "@one-piece-sim/protocol";
 import { character, instance, scenario, type Game } from "./support/index.js";
 
-/**
- * Several automatic clauses answering one event resolve in the order their
- * controller picks.
- *
- * The position is the one that makes the order matter: OP09-061 Monkey.D.Luffy
- * (the ST-26 Leader) and OP08-067 Charlotte Pudding both answer the two DON!!
- * that OP09-077 Gum-Gum Lightning's `DON!! −2` sends back, and with those two
- * the only DON!! in the deck, whichever resolves first takes what the other
- * would have. The Leader first refunds both, one of them active; Pudding first
- * rests one and leaves the Leader one to set active.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -25,7 +13,6 @@ function effectOptions(state: GameState): string[] {
     .map((action) => action.optionId);
 }
 
-/** Lightning cast and paid for, up to the point the watchers answer. */
 function payTwo(seed: string, board = [character("pudding", "OP08-067")]) {
   const game = scenario()
     .decks(P1, P2)
@@ -46,8 +33,6 @@ function payTwo(seed: string, board = [character("pudding", "OP08-067")]) {
   if (effectOptions(game.state).includes("apply")) {
     play({ type: "resolve-effect", optionId: "apply" });
   }
-  // `DON!! −2` asks which DON!! go back, a card at a time; the pools are
-  // interchangeable here.
   while (effectOptions(game.state).some((id) => id.startsWith("return-don:"))) {
     play({ type: "resolve-effect" });
   }
@@ -84,7 +69,6 @@ describe("ordering simultaneous automatic clauses", () => {
       "Resolve Monkey.D.Luffy [OP09-061]'s effect first",
       "Resolve Charlotte Pudding [OP08-067]'s effect first",
     ]);
-    // Nothing has resolved while the question is open.
     expect(added(game.events)).toEqual([]);
   });
 
@@ -93,8 +77,6 @@ describe("ordering simultaneous automatic clauses", () => {
     const rested = game.state.players.p1.restedDon.length;
     const active = game.state.players.p1.activeDon.length;
 
-    // Both clauses are mandatory: once the order is picked, the two resolve
-    // without another question.
     play({ type: "resolve-effect", optionId: "reaction:pudding" });
 
     expect(game.state.pendingEffect).toBeNull();
@@ -119,7 +101,6 @@ describe("ordering simultaneous automatic clauses", () => {
       { source: "OP09-061", count: 1, rested: true },
     ]);
     expect(game.state.players.p1.activeDon).toHaveLength(active + 1);
-    // Pudding adds nothing, so there is no line for it.
     expect(
       seen.some(
         (event) =>
@@ -127,8 +108,7 @@ describe("ordering simultaneous automatic clauses", () => {
           event.sourceCardNumber === "OP08-067",
       ),
     ).toBe(false);
-    // Mandatory, so it fired all the same and its use is spent (Bandai's
-    // ST34-001#1 for the same shape).
+    // Per Bandai ST34-001#1, a mandatory clause that yields nothing still fires and spends its once-per-turn use.
     expect(
       game.state.oncePerTurn.some((key) => key.includes(":pudding:")),
     ).toBe(true);
@@ -139,7 +119,6 @@ describe("ordering simultaneous automatic clauses", () => {
       character("bystander", "ST32-004"),
     ]);
 
-    // No order question, and the Leader's mandatory clause asks nothing.
     expect(game.state.pendingEffect).toBeNull();
     expect(added(seen).map((entry) => entry.source)).toEqual([
       "OP09-061",
@@ -168,7 +147,6 @@ describe("the Leader, Pudding and Kid on one returned pair", () => {
       "reaction:kid",
     ]);
     play({ type: "resolve-effect", optionId: "reaction:kid" });
-    // The pick resolved; the other two are asked about again.
     expect(effectOptions(game.state)).toEqual([
       "reaction:p1-leader",
       "reaction:pudding",
@@ -180,9 +158,7 @@ describe("the Leader, Pudding and Kid on one returned pair", () => {
       { source: "OP05-074", count: 1, rested: false },
       { source: "OP08-067", count: 1, rested: true },
     ]);
-    // The DON!! deck held only the two that went back, so the Leader, last,
-    // would add nothing: it is not asked and not announced, but as a mandatory
-    // clause it has fired, so its use is spent (Bandai's ST34-001#1).
+    // Per Bandai ST34-001#1, the mandatory Leader clause still fires and spends its use even with 0 DON!! left to add.
     expect(game.state.players.p1.donDeck).toHaveLength(0);
     expect(
       seen.some(

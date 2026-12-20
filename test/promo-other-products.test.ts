@@ -13,17 +13,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The six `P-` promos Bandai lists only beside another product: P-084 Buggy
- * on the ST-25 page, and P-072, P-093, P-152, P-153 and P-154 on the "Other
- * Product Card" page. `test/promo.test.ts` holds the rest of the promo list.
- *
- * Positions seat two starter decks and place the card under test with a
- * `with*` setter. Vanilla EB-05 bodies stand in as plain markers: EB05-003
- * Pasia (cost 1, 3000), EB05-054 Charlotte Brulee (cost 3, 4000; its only
- * text is a [Trigger]), EB05-032 Ulti (cost 4) and EB05-015 Tashigi (cost 5).
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
@@ -59,7 +48,6 @@ const boardCard = (game: Game, player: "p1" | "p2", instanceId: string) =>
     (card) => card.instanceId === instanceId,
   );
 
-/** The instance ids the active player is offered an attack with. */
 const attackers = (game: Game): string[] => [
   ...new Set(
     getLegalActions(game.state, game.state.activePlayer).flatMap((action) =>
@@ -205,7 +193,6 @@ describe("P-084 Buggy", () => {
 });
 
 describe("P-093 Trafalgar Law", () => {
-  /** p1 with `own` DON!! on the field, p2 with `theirs`, and DON!! to add. */
   const law = (seed: string, own: number, theirs: number) =>
     scenario()
       .decks(P1, P2)
@@ -230,7 +217,6 @@ describe("P-093 Trafalgar Law", () => {
     settle(game);
 
     expect(fieldDon(game, "p1")).toBe(7);
-    // The four DON!! the play paid, plus the one added rested.
     expect(game.state.players.p1.restedDon.length).toBe(restedBefore + 5);
   });
 
@@ -279,7 +265,6 @@ describe("P-152 Edward.Newgate", () => {
     const allyBefore = currentPower(game.state, "p1", "ally");
 
     game.play({ type: "play-card", cardNumber: "P-152" });
-    // Brulee (4000) and Tashigi (7000) are both above the ceiling.
     expect(effectOptions(game.state)).not.toContain("small");
     expect(effectOptions(game.state)).not.toContain("big");
     settle(game);

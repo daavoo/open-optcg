@@ -9,33 +9,11 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for OP-11 "A Fist of Divine Speed", one case per
- * ruling, named by the Q&A id (`<card>#<n>`, in the order the PDF prints them).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. Comments paraphrase the rulings and the cards: the
- * repository holds none of Bandai's text. A ruling the engine disagrees with is
- * an `it.fails` that says what the engine does instead, so it flips the day the
- * engine is fixed.
- *
- * Where a question names a card the engine does not register (OP01-094 Kaido,
- * OP01-051 Eustass"Captain"Kid, OP01-026 Gum-Gum Fire-Fist Pistol Red Hawk),
- * the case stands a registered card with the same shape in for it and says so.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/qa_op11.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 in its own Main Phase, both sides bare, every DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(ST31, ST32)
@@ -43,7 +21,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2's Main Phase, for the clauses that answer the opponent's turn. */
 const defending = (seed: string) =>
   scenario()
     .decks(ST31, ST32)
@@ -58,7 +35,6 @@ function effectOptions(game: Game, player = game.player): string[] {
     .map((action) => action.optionId);
 }
 
-/** Answers every open prompt with the first of `preferred` offered, else the first offer. */
 function answer(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -74,7 +50,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Collects every option offered while `answer` settles the open effect. */
 function answerAll(game: Game, ...preferred: string[]): string[] {
   const seen: string[] = [];
   let guard = 0;
@@ -96,7 +71,6 @@ function answerAll(game: Game, ...preferred: string[]): string[] {
 const ids = (cards: readonly { instanceId: string }[]): string[] =>
   cards.map((card) => card.instanceId);
 
-/** Declines the Block and Counter steps, so a declared attack resolves. */
 function undefended(game: Game): void {
   let guard = 0;
   while (
@@ -117,7 +91,6 @@ function attack(game: Game, attacker: string, target: string): void {
   });
 }
 
-/** The targets `attacker` may declare an attack on right now. */
 const attackTargets = (game: Game, attacker: string): string[] =>
   game
     .legalActions()
@@ -138,11 +111,6 @@ const onBoard = (game: Game, player: "p1" | "p2", id: string) =>
   game.state.players[player].board.find((card) => card.instanceId === id);
 
 describe("FAQ OP11-001 Koby (Leader)", () => {
-  /**
-   * p2 plays OP09-018 Get Out of Here! at two of p1's 2000-power {Navy}
-   * Prince Grus at once -- one effect removing two Characters together, the
-   * shape the question puts to OP01-094 Kaido.
-   */
   const twoAtOnce = (seed: string, trashed: number) => {
     const game = defending(seed)
       .withLeader("p1", "OP11-001")
@@ -190,8 +158,6 @@ describe("FAQ OP11-001 Koby (Leader)", () => {
   });
 
   it("OP11-001#3: the first Character of a simultaneous K.O. does not fill the trash for the second", () => {
-    // Two cards in the trash: K.O.ing Grus A would make three, but both are
-    // K.O.'d by the same effect, so the replacement is never payable.
     const game = twoAtOnce("faq-op11-001-3", 2);
 
     const seen = answerAll(game, "replace:p1-leader");
@@ -204,10 +170,7 @@ describe("FAQ OP11-001 Koby (Leader)", () => {
 
 describe("FAQ OP11-010 Hibari", () => {
   it("OP11-010#1: a Leader allowed to attack active Characters still answers a taunt", () => {
-    // OP17-044 Captain John stands in for OP01-051 Eustass"Captain"Kid: a
-    // rested Character that, behind its own Leader, lets the opponent attack
-    // nothing but itself. Two copies, so one is still there after Hibari's
-    // own attack K.O.s the other.
+    // Two copies of OP17-044 so one remains after Hibari's attack K.O.s the other
     const game = table("faq-op11-010-1")
       .withLeader("p1", "OP11-001")
       .withBoard("p1", [character("hibari", "OP11-010")])
@@ -232,7 +195,6 @@ describe("FAQ OP11-010 Hibari", () => {
 });
 
 describe("FAQ OP11-012 Franky", () => {
-  /** p1's Franky beside a 2000-power Prince Grus, p1 to swing at p2's Leader. */
   const frankyTable = (seed: string) =>
     table(seed)
       .withBoard("p1", [
@@ -242,7 +204,6 @@ describe("FAQ OP11-012 Franky", () => {
       .withLife("p2", [instance("p2-life-1", "ST32-004")]);
 
   it("OP11-012#1: an Event's [Trigger] is not an Event activation", () => {
-    // EB02-030's [Trigger] draws a card and touches nothing else.
     const game = frankyTable("faq-op11-012-1")
       .withLife("p2", [
         instance("trigger", "EB02-030"),
@@ -261,9 +222,6 @@ describe("FAQ OP11-012 Franky", () => {
   });
 
   it("OP11-012#2: the Event's effect resolves before Franky's +2000", () => {
-    // ST10-015 Gum-Gum Giant Sumo Slap stands in for OP01-026: a [Counter] whose
-    // K.O. reads current power. It K.O.s a 2000-power Character, which Franky's
-    // +2000 would have lifted out of reach had it resolved first.
     const game = frankyTable("faq-op11-012-2")
       .withHand("p2", [instance("slap", "ST10-015")])
       .build();
@@ -277,8 +235,6 @@ describe("FAQ OP11-012 Franky", () => {
   });
 
   it("OP11-012#3: a Franky the Event K.O.s does not give the +2000", () => {
-    // EB01-010 stands in for OP01-026: its [Counter] K.O.s a Character of
-    // 6000 base power or less, Franky included.
     const game = frankyTable("faq-op11-012-3")
       .withHand("p2", [instance("no-way", "EB01-010")])
       .build();
@@ -295,8 +251,6 @@ describe("FAQ OP11-012 Franky", () => {
 
 describe("FAQ OP11-013 Prince Grus", () => {
   it("OP11-013#1: a Character the opponent plays after the [When Attacking] can block", () => {
-    // OP14-106 Salome, a 1000-power [Blocker], comes out of p2's Life on its
-    // own [Trigger] after Grus's clause has resolved.
     const game = table("faq-op11-013-1")
       .withBoard("p1", [character("grus", "OP11-013")])
       .withGivenDon("p1", "grus", 3)
@@ -318,8 +272,6 @@ describe("FAQ OP11-013 Prince Grus", () => {
   });
 
   it("OP11-013#2: a Character above 2000 when the clause resolved keeps [Blocker] after a debuff", () => {
-    // p2's OP11-014 Borsalino is a 3000-power [Blocker]; Hibari's [On Play]
-    // takes it to 1000 after Grus has attacked.
     const game = table("faq-op11-013-2")
       .withBoard("p1", [character("grus", "OP11-013")])
       .withHand("p1", [instance("hibari", "OP11-010")])
@@ -343,8 +295,6 @@ describe("FAQ OP11-013 Prince Grus", () => {
   });
 
   it("OP11-013#3: a Character at 2000 when the clause resolved stays unable to block after a buff", () => {
-    // p2's OP05-013 Bunny Joe is a 2000-power [Blocker]; OP11-019 Glorp Web!!'s
-    // [Trigger] lifts it to 3000 after Grus's clause has resolved.
     const game = table("faq-op11-013-3")
       .withBoard("p1", [character("grus", "OP11-013")])
       .withGivenDon("p1", "grus", 3)
@@ -367,13 +317,7 @@ describe("FAQ OP11-013 Prince Grus", () => {
   });
 });
 
-/**
- * The four "can also attack active Characters" grants, aimed at a Character
- * played this turn: the grant lands, but a Character cannot declare an attack
- * the turn it is played, so it attacks nothing.
- */
 describe("FAQ: attack-active grants on a Character played this turn", () => {
-  /** p1 behind the {Navy} Koby Leader, a rested and an active target across the table. */
   const navyTable = (seed: string) =>
     table(seed)
       .withLeader("p1", "OP11-001")
@@ -386,8 +330,7 @@ describe("FAQ: attack-active grants on a Character played this turn", () => {
     (onBoard(game, "p1", id)?.attacksActiveUntilTurn ?? -1) >= game.state.turn;
 
   it("OP11-014#1: Borsalino's grant gives a just-played Character no attack", () => {
-    // OP11-096 Ripper is {Navy} without {SWORD}, so the Leader's own
-    // played-this-turn permission does not reach it.
+    // OP11-096 Ripper is {Navy} without {SWORD}, so Koby Leader's played-this-turn permission does not apply
     const game = navyTable("faq-op11-014-1")
       .withBoard("p1", [character("borsalino", "OP11-014")])
       .withHand("p1", [instance("ripper", "OP11-096")])
@@ -478,7 +421,6 @@ describe("FAQ OP11-018 Honesty Impact", () => {
 });
 
 describe("FAQ OP11-102 Camie", () => {
-  /** p1's Camie, p1 to swing at p2's Leader. */
   const camieTable = (seed: string) =>
     table(seed)
       .withBoard("p1", [character("camie", "OP11-102")])
@@ -488,8 +430,6 @@ describe("FAQ OP11-102 Camie", () => {
       ]);
 
   it("OP11-102#1: a Camie the Event K.O.s does not answer it", () => {
-    // EB01-010 stands in for OP01-026: its [Counter] K.O.s a Character of
-    // 6000 base power or less.
     const game = camieTable("faq-op11-102-1")
       .withLife("p2", [
         instance("p2-life-1", "ST32-004"),
@@ -527,8 +467,6 @@ describe("FAQ OP11-102 Camie", () => {
   });
 
   it("OP11-102#3: a [Trigger] that refills Life to 2 lets Camie trash from both", () => {
-    // OP05-115's [Trigger]: trash 2 from hand to put the deck's top card on
-    // top of Life.
     const game = camieTable("faq-op11-102-3")
       .withLife("p2", [
         instance("amaru", "OP05-115"),
@@ -547,11 +485,7 @@ describe("FAQ OP11-102 Camie", () => {
     expect(game.state.players.p2.life).toHaveLength(1);
   });
 
-  // The [Trigger] first, then Camie (the turn player's effect), then Enel.
   it("OP11-102#4: Camie, as the turn player's effect, resolves before the opponent's Enel", () => {
-    // p2's OP05-098 Enel Leader refills Life at 0 on p1's turn; p2's last Life
-    // card is OP06-115, whose [Trigger] at 0 Life puts one card back first.
-    // Camie reads 1 Life and does nothing; Enel then adds a second.
     const game = camieTable("faq-op11-102-4")
       .withLeader("p2", "OP05-098")
       .withLife("p2", [instance("disappear", "OP06-115")])
@@ -607,11 +541,6 @@ describe("FAQ OP11-022 Shirahoshi (Leader)", () => {
 });
 
 describe("FAQ OP11-023 Arlong / OP11-024 Aladine", () => {
-  /**
-   * p2's OP08-117 Burn Blade K.O.s p1's `victim` behind p1's {Fish-Man} Jinbe
-   * Leader, with p1 on 3 Life. Paying for Burn Blade rests five of p2's DON!!,
-   * which is Arlong's "5 or more rested cards".
-   */
   const burned = (
     seed: string,
     victim: string,
@@ -651,8 +580,6 @@ describe("FAQ OP11-023 Arlong / OP11-024 Aladine", () => {
   });
 
   it("OP11-024#1: Aladine's two costs are paid together or not at all", () => {
-    // Every DON!! p1 has is rested, so the DON!! half cannot be paid: the
-    // card in hand is not trashed on its own, and nothing is played.
     const game = scenario()
       .decks(ST31, ST32)
       .seed("faq-op11-024-1")
@@ -674,15 +601,10 @@ describe("FAQ OP11-023 Arlong / OP11-024 Aladine", () => {
 
     expect(onBoard(game, "p1", "victim")).toBeUndefined();
     expect(ids(game.state.players.p1.hand)).toEqual(["pitch", "jinbe"]);
-    // test/op11-jinbe.test.ts pins the paid half: both costs, then the play.
   });
 });
 
 describe("FAQ OP11-034 Hatchan: a Character that cannot be rested", () => {
-  /**
-   * p1's Hatchan, behind the {Fish-Man} Jinbe Leader, locks p2's OP11-014
-   * Borsalino -- a cost-3 [Blocker] whose own [Activate: Main] rests itself.
-   */
   const locked = (seed: string) => {
     const game = table(seed)
       .withLeader("p1", "OP11-021")
@@ -733,7 +655,6 @@ describe("FAQ OP11-034 Hatchan: a Character that cannot be rested", () => {
   });
 
   it("OP11-034#4: no effect can rest it", () => {
-    // OP11-035 Fisher Tiger's [On Play] rests up to 1 opposing Character.
     const game = locked("faq-op11-034-4");
     game.play({ type: "play-card", cardNumber: "OP11-035" });
     const seen = answerAll(game, "borsalino");
@@ -744,7 +665,6 @@ describe("FAQ OP11-034 Hatchan: a Character that cannot be rested", () => {
 });
 
 describe("FAQ OP11-040 Monkey.D.Luffy (Leader)", () => {
-  /** p2 ends its turn into p1's, with `fieldDon` DON!! on p1's field. */
   const startOfTurn = (seed: string, fieldDon: number) =>
     defending(seed)
       .withLeader("p1", "OP11-040")
@@ -756,15 +676,10 @@ describe("FAQ OP11-040 Monkey.D.Luffy (Leader)", () => {
       .withLife("p1", copies(2, "ST32-004", "p1-life"))
       .build();
 
-  // The engine runs nothing at the start of the turn for this Leader: its
-  // clause carries no timing marker the registries dispatch, so the turn goes
-  // straight to the Draw Phase and the look at 5 never happens.
   it("OP11-040#1: the look at 5 resolves before the Draw Phase", () => {
     const game = startOfTurn("faq-op11-040-1", 8);
     game.pass();
 
-    // Stopped at the start of p1's turn, before the draw: the top card is
-    // still in the deck and among the five the effect looks at.
     expect(game.state.pendingEffect?.sourceCardNumber).toBe("OP11-040");
     expect(game.state.players.p1.hand).toEqual([]);
     game.play({ type: "resolve-effect", optionId: "apply" });
@@ -772,7 +687,6 @@ describe("FAQ OP11-040 Monkey.D.Luffy (Leader)", () => {
   });
 
   it("OP11-040#2: with 7 DON!! on the field nothing happens", () => {
-    // No look, and the turn draws its card as usual.
     const game = startOfTurn("faq-op11-040-2", 7);
     game.pass();
 
@@ -782,15 +696,12 @@ describe("FAQ OP11-040 Monkey.D.Luffy (Leader)", () => {
 });
 
 describe("FAQ OP11-041 Nami (Leader)", () => {
-  /** p1 behind Nami, a draw waiting on the deck. */
   const namiTable = (seed: string) =>
     table(seed)
       .withLeader("p1", "OP11-041")
       .withDeckTop("p1", [instance("drawn", "ST31-002")]);
 
   it("OP11-041#1: a card leaving its controller's own Life draws too", () => {
-    // OP11-072 Charlotte Mont-d'or's activation ends by adding p1's own top
-    // Life card to p1's hand.
     const game = namiTable("faq-op11-041-1")
       .withBoard("p1", [character("montdor", "OP11-072")])
       .withLife("p1", [
@@ -841,11 +752,6 @@ describe("FAQ OP11-041 Nami (Leader)", () => {
   });
 });
 
-/**
- * p2's OP16-011 Vista, holding one DON!!, swings at p1's Leader; its
- * [When Attacking] can K.O. up to 2 of p1's Characters with 2000 base power or
- * less. It stands in for the attacker-side K.O. clause the ruling describes.
- */
 const vistaSwings = (seed: string, p1Board: ReturnType<typeof character>[]) =>
   defending(seed)
     .withBoard("p1", p1Board)
@@ -857,7 +763,6 @@ const vistaSwings = (seed: string, p1Board: ReturnType<typeof character>[]) =>
 
 describe("FAQ OP11-043 Vinsmoke Ichiji", () => {
   it("OP11-043#1: a non-GERMA Character K.O.'d by the attacker's [When Attacking] leaves Ichiji's clause live", () => {
-    // OP11-013 Prince Grus is a 2000-power {Navy}: the only non-GERMA body.
     const game = vistaSwings("faq-op11-043-1", [
       character("ichiji", "OP11-043"),
       character("grus", "OP11-013"),
@@ -911,7 +816,6 @@ describe("FAQ OP11-044 Vinsmoke Judge", () => {
 });
 
 describe("FAQ OP11-057 Pedro", () => {
-  /** p2's Leader swings at p1's Leader, with Pedro on p1's side. */
   const pedroDefends = (seed: string, handSize: number) =>
     defending(seed)
       .withBoard("p1", [character("pedro", "OP11-057")])
@@ -920,18 +824,14 @@ describe("FAQ OP11-057 Pedro", () => {
       .build();
 
   it("OP11-057#1: a block stands after Pedro loses [Blocker] in the Counter Step", () => {
-    // Four cards in hand: Pedro is a [Blocker] and blocks.
     const blocked = pedroDefends("faq-op11-057-1", 4);
     attack(blocked, "p2-leader", "p1-leader");
     expect(blockers(blocked)).toEqual(["pedro"]);
-    // Five: it is not -- which is what it would lose in the Counter Step.
     const unblocked = pedroDefends("faq-op11-057-1-five", 5);
     attack(unblocked, "p2-leader", "p1-leader");
     expect(blockers(unblocked)).toEqual([]);
 
-    // No card in the pool lifts a hand by one during the Counter Step, so the
-    // battle is posed after the block with five cards in hand: the target
-    // stays Pedro, which loses the fight, and the Leader takes nothing.
+    // No pool card draws in Counter Step, so pose post-block directly with 5 cards in hand and rested Pedro
     const game = defending("faq-op11-057-1-counter")
       .withBoard("p1", [character("pedro", "OP11-057", { rested: true })])
       .withHand("p1", copies(5, "ST31-002", "p1-hand"))
@@ -958,10 +858,7 @@ describe("FAQ OP11-057 Pedro", () => {
 
 describe("FAQ OP11-058 Monkey.D.Luffy", () => {
   it("OP11-058#1: with 6 cards in hand it cannot attack, even by trashing 2 to OP08-043's toll", () => {
-    // p2's OP08-043 Edward.Newgate puts the toll on p1's board on p2's turn.
-    // The engine bars this card's attack whatever the hand size -- its derived
-    // `rules.cannotAttack` reads the printed sentence without its hand-size
-    // condition -- so this holds on that flag as much as on the hand.
+    // Engine sets rules.cannotAttack unconditionally on OP11-058, so this test also passes via that flag
     const game = defending("faq-op11-058-1")
       .withLeader("p2", "OP08-002")
       .withLife("p2", copies(2, "ST32-004", "p2-life"))
@@ -1155,8 +1052,6 @@ describe("FAQ OP11-097 After All These Years I'm Losing My Edge!!!", () => {
       );
 
   it("OP11-097#1: the black cost-3-or-less Character just used as a Counter can come back", () => {
-    // OP11-082 Aramaki: black, cost 1, Counter +2000. Eight filler, Aramaki and
-    // the Event make ten.
     const game = edgeCounter("faq-op11-097-1", 8)
       .withHand("p1", [
         instance("aramaki", "OP11-082"),
@@ -1172,7 +1067,6 @@ describe("FAQ OP11-097 After All These Years I'm Losing My Edge!!!", () => {
   });
 
   it("OP11-097#2: from 9 cards in the trash the Event itself makes the tenth", () => {
-    // Also pinned by test/op11-koby.test.ts ("nine cards and the Event make ten").
     const game = edgeCounter("faq-op11-097-2", 8)
       .withTrash("p1", [
         ...copies(8, "ST31-002", "filler"),

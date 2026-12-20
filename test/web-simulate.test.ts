@@ -1,7 +1,3 @@
-/**
- * The pure half of watching two agents play: which matches are simulations,
- * what one starts as, and the pace ring the one control cycles.
- */
 import { describe, expect, it } from "vitest";
 import {
   beginSimulation,
@@ -53,9 +49,6 @@ describe("beginSimulation", () => {
 
 describe("the pace control", () => {
   it("offers no beat so fast the board cannot be read or stopped", () => {
-    // Every beat leaves a gap between one action landing and the next being
-    // asked for. A zero would repaint the board continuously, which is a board
-    // whose cards cannot be read and whose Pause cannot be pressed.
     for (const pace of SIMULATION_PACES) expect(pace.ms).toBeGreaterThan(0);
   });
 

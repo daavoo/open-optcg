@@ -55,10 +55,6 @@ async function loadBrowserReplay(): Promise<Replay> {
 }
 
 describe("Node/browser replay parity", () => {
-  // This was skipped for a while because the fixture had gone illegal at r43
-  // after a rules change, with no way to refresh it. `pnpm fixtures:record`
-  // re-records it, and each fixture now carries the rules stamp it was recorded
-  // under, so a stale one says so instead of failing mid-replay.
   it("produces identical events and hashes for the shared complete-game replay", async () => {
     const fixture = JSON.parse(
       await readFile(
@@ -91,8 +87,6 @@ describe("Node/browser replay parity", () => {
       },
     };
 
-    // The failure a trace from an older build should produce: named, and with
-    // the command that fixes it -- not `REPLAY_ILLEGAL_ACTION` at r43.
     expect(() => replayInNode(stale, resolveDeck)).toThrow(
       /REPLAY_RULES_MISMATCH.*pnpm fixtures:record/s,
     );

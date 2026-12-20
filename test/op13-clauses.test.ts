@@ -7,18 +7,11 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * OP-13 cards that are registered but that no other file drives: one
- * `describe` per card, one case per printed clause. Run
- * `pnpm card:text <card>` for the wording each case checks against.
- */
-
 const DECKS = [
   "(Red) Monkey.D.Luffy - Starter Deck 31",
   "(Green) Roronoa Zoro - Starter Deck 32",
 ] as const;
 
-/** p1's main phase on an empty table with all ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -26,7 +19,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2's main phase, for the clauses p1 answers on the opponent's turn. */
 const defending = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -55,7 +47,6 @@ function resolveAll(game: {
 const ids = (cards: readonly { instanceId: string }[]): string[] =>
   cards.map((card) => card.instanceId);
 
-/** Declares an attack on p1's Leader and passes p1's Blocker step. */
 function attackLeader(
   game: ReturnType<ReturnType<typeof defending>["build"]>,
   attacker: string,
@@ -68,7 +59,6 @@ function attackLeader(
   if (game.state.phase === "block") game.pass();
 }
 
-/** Plays out whatever is left of the current battle with no answers. */
 function finishBattle(
   game: ReturnType<ReturnType<typeof defending>["build"]>,
 ): void {
@@ -80,7 +70,6 @@ function finishBattle(
   }
 }
 
-/** A [Blocker] check shared by the four Blockers below. */
 function blocks(cardNumber: string): void {
   const game = defending(`${cardNumber}-blocker`)
     .withBoard("p1", [character("blocker", cardNumber)])
@@ -107,7 +96,7 @@ describe("OP13-024 Gordon", () => {
       .withDon("p1", { rested: 4 })
       .withHand("p1", [
         instance("gordon", "OP13-024"),
-        instance("film", "OP06-008"), // {FILM}
+        instance("film", "OP06-008"),
         instance("other", "OP05-012"),
       ])
       .build();
@@ -125,8 +114,6 @@ describe("OP13-024 Gordon", () => {
     ).toBe(true);
     resolveAll(game);
 
-    // A reveal, not a payment: the card stays in hand. And nothing comes
-    // back yet -- the DON!! return when the turn ends.
     expect(ids(game.state.players.p1.hand).sort()).toEqual(["film", "other"]);
     expect(game.state.players.p1.restedDon).toHaveLength(5);
 
@@ -158,14 +145,13 @@ describe("OP13-039 Gum-Gum Snake Shot", () => {
     const game = defending("op13-039-counter")
       .withHand("p1", [instance("snake", "OP13-039")])
       .withBoard("p2", [
-        character("attacker", "OP05-012"), // cost 3
-        character("big", "OP11-003", { rested: true }), // cost 5
+        character("attacker", "OP05-012"),
+        character("big", "OP11-003", { rested: true }),
       ])
       .build();
 
     attackLeader(game, "attacker");
     game.play({ type: "activate-counter-event", eventInstanceId: "snake" });
-    // The cost-5 body is rested too, but over the ceiling.
     expect(effectOptions(game.state).sort()).toEqual(["attacker", "done"]);
     game.play({ type: "resolve-effect", optionId: "attacker" });
     resolveAll(game);
@@ -200,17 +186,15 @@ describe("OP13-058 Phoenix Pyreapple", () => {
     const game = table("op13-058-main")
       .withHand("p1", [instance("pyreapple", "OP13-058")])
       .withBoard("p2", [
-        character("small", "OP08-035"), // 4000
-        character("tiny", "OP07-099"), // 2000
+        character("small", "OP08-035"),
+        character("tiny", "OP07-099"),
       ])
       .withDeckTop("p2", [instance("p2-top", "ST31-003")])
       .build();
 
     const activeBefore = game.state.players.p1.activeDon.length;
     game.play({ type: "activate-main", summary: "Phoenix Pyreapple" });
-    // One DON!! for the cost and one rested by the clause.
     expect(game.state.players.p1.activeDon).toHaveLength(activeBefore - 2);
-    // The 4000-power body is over the line.
     expect(effectOptions(game.state).sort()).toEqual(["done", "tiny"]);
     game.play({ type: "resolve-effect", optionId: "tiny" });
     resolveAll(game);
@@ -228,13 +212,10 @@ describe("OP13-058 Phoenix Pyreapple", () => {
     attackLeader(game, "attacker");
     game.play({ type: "activate-counter-event", eventInstanceId: "pyreapple" });
     resolveAll(game);
-    // Battle power rides on the battle, not on the Leader's own modifiers.
     expect(game.state.activeAttack?.counterPower).toBe(3_000);
     expect(game.state.players.p1.restedDon).toHaveLength(1);
 
     finishBattle(game);
-    // At 0 Life a hit would end the game: 5000 + 3000 held off the 6000
-    // attacker, and the boost went with the battle.
     expect(game.state.winner ?? null).toBeNull();
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(5_000);
   });
@@ -252,8 +233,8 @@ describe("OP13-092 Saint Mjosgard", () => {
       ])
       .withHand("p1", [instance("mjosgard", "OP13-092")])
       .withTrash("p1", [
-        instance("geoise", "OP05-097"), // {Mary Geoise}, cost 1
-        instance("throne", "OP13-099"), // {Mary Geoise}, cost 7
+        instance("geoise", "OP05-097"),
+        instance("throne", "OP13-099"),
       ])
       .build();
 
@@ -350,7 +331,7 @@ describe("OP13-104 Kouzuki Hiyori", () => {
   };
 
   it("trashes a hand card to add the deck's top card to Life behind a multicolored Leader", () => {
-    const game = koHiyori("op13-104-multi", "OP06-022"); // Green/Yellow
+    const game = koHiyori("op13-104-multi", "OP06-022");
     expect(game.state.pendingEffect?.playerId).toBe("p1");
     expect(effectOptions(game.state).sort()).toEqual(["apply", "skip"]);
     game.play({ type: "resolve-effect", optionId: "apply" });
@@ -363,7 +344,7 @@ describe("OP13-104 Kouzuki Hiyori", () => {
   });
 
   it("pays the cost for nothing behind a single-colour Leader", () => {
-    const game = koHiyori("op13-104-mono", "OP12-020"); // Green
+    const game = koHiyori("op13-104-mono", "OP12-020");
     game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "fuel" });
     resolveAll(game);
@@ -384,12 +365,12 @@ describe("OP13-110 Stussy", () => {
 
   it("plays a cost-5-or-less Character with a [Trigger] from hand behind an {Egghead} Leader", () => {
     const game = table("op13-110")
-      .withLeader("p1", "EB04-001") // {Egghead}
+      .withLeader("p1", "EB04-001")
       .withHand("p1", [
         instance("stussy", "OP13-110"),
-        instance("franky", "OP07-107"), // cost 4, [Trigger]
-        instance("sabo", "OP09-104"), // cost 7, [Trigger]
-        instance("plain", "OP05-012"), // cost 3, no [Trigger]
+        instance("franky", "OP07-107"),
+        instance("sabo", "OP09-104"),
+        instance("plain", "OP05-012"),
       ])
       .build();
 
@@ -399,7 +380,6 @@ describe("OP13-110 Stussy", () => {
     resolveAll(game);
 
     expect(ids(game.state.players.p1.board)).toEqual(["stussy", "franky"]);
-    // A free play: only Stussy's own 7 was paid.
     expect(game.state.players.p1.activeDon).toHaveLength(3);
   });
 
@@ -430,15 +410,14 @@ describe("OP13-117 Gum-Gum Dawn Stamp", () => {
       ])
       .withHand("p1", [instance("stamp", "OP13-117")])
       .withBoard("p2", [
-        character("six", "OP11-068"), // base cost 6
-        character("seven", "OP09-067"), // base cost 7
+        character("six", "OP11-068"),
+        character("seven", "OP09-067"),
       ])
       .build();
 
     game.play({ type: "activate-main", summary: "Gum-Gum Dawn Stamp" });
     expect(effectOptions(game.state).sort()).toEqual(["apply", "skip"]);
     game.play({ type: "resolve-effect", optionId: "apply" });
-    // Only the top card is the cost.
     expect(effectOptions(game.state)).toEqual(["life-1"]);
     game.play({ type: "resolve-effect", optionId: "life-1" });
     expect(effectOptions(game.state).sort()).toEqual(["done", "six"]);

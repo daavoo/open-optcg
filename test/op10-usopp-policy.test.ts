@@ -4,17 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-/**
- * (Blue/Black) Usopp's rules: what Leo and Viola take, what Leo's and Sabo's
- * trashes give up, Rebecca's reveal, the Counter step, and the rest costs.
- *
- * Each case is pinned twice -- once as the decision the seat makes, and once
- * with the module disabled -- so the test states what the seat would have
- * done without the rule as well as what the rule does.
- */
-
 const USOPP = "(Blue/Black) Usopp - Official Feature Deck";
-/** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
+// Katakuri has no matchup module that intercepts Usopp's own rules.
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP10-042";
 
@@ -58,7 +49,6 @@ describe("the searches", () => {
     game.play({ type: "resolve-effect", optionId: "coliseum" });
 
     expect(optionIdOf(await chosen(game))).toBe("kyros");
-    // The format's search-blocker ranks Ideo, a [Blocker], first.
     expect(optionIdOf(await chosen(game, ["op10-usopp-search"]))).toBe("ideo");
   });
 });
@@ -113,7 +103,6 @@ describe("Rebecca's reveal", () => {
     game.play({ type: "play-card", cardNumber: "OP10-058" });
     game.play({ type: "resolve-effect", optionId: "kyros" });
 
-    // Luffy costs 6, so revealed beside Kyros only one of the two is played.
     expect(optionIdOf(await chosen(game))).toBe("franky");
   });
 });
@@ -127,8 +116,7 @@ describe("the Counter step", () => {
         instance("moocy-b", "OP10-043"),
       ])
       .withBoard("p2", [character("issho", "OP12-082")])
-      // `bareTable` leaves no Life, and at 0 Life the generic step saves no
-      // Character at all.
+      // bareTable() leaves 0 Life, where the generic step saves no Character.
       .withLife("p1", [
         instance("life-a", "OP04-077"),
         instance("life-b", "OP04-077"),
@@ -141,11 +129,9 @@ describe("the Counter step", () => {
       attackerInstanceId: "issho",
       targetInstanceId: "kyros",
     });
-    // No [Blocker] on the board, so the Block step offers only `pass`.
     while (game.state.phase === "block") game.pass();
     expect(game.state.phase).toBe("counter");
 
-    // 10000 into 9000: 2000 short, a whole Counter card past the default cap.
     expect((await chosen(game)).type).toBe("counter");
     expect((await chosen(game, ["op10-usopp-counter"])).type).toBe("pass");
   });

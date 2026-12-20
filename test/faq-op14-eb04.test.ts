@@ -9,23 +9,6 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Bandai's official Q&A for OP-14 "Extreme Battle!!" and the EB-04 extra
- * booster, one case per ruling, named by the Q&A id (`<card>#<n>`, in the order
- * the PDF prints the card's rulings).
- *
- * Each case drives the engine to the decision the question asks about and
- * asserts Bandai's answer, so this file is the index of which rulings the
- * engine has been held to. A ruling the engine disagrees with is an `it.fails`
- * that says what the engine does instead: it turns green -- and so red under
- * `it.fails` -- the day the engine is fixed, which is the prompt to promote it.
- *
- * Source PDF: https://en.onepiece-cardgame.com/pdf/qa_op14_eb04.pdf
- */
-
-/**
- * Rulings with no engine decision and no observable consequence to assert.
- */
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {
   "EB04-038#1":
     "The PDF prints the EB04-038 Rosinante & Law heading with no question or " +
@@ -36,7 +19,6 @@ export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {
 const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 to act on turn 11 with all ten DON!! active and an empty table. */
 const table = (seed: string) =>
   scenario()
     .decks(ST31, ST32)
@@ -72,12 +54,10 @@ function attackTargets(game: Game, attackerInstanceId: string): string[] {
     );
 }
 
-/** Takes the first offer at each step of whatever effect is open. */
 function settle(game: Game): void {
   while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
 }
 
-/** Declines the Block and Counter steps so the battle resolves. */
 function declineDefence(game: Game): void {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
@@ -94,7 +74,6 @@ const hand = (game: Game, player: "p1" | "p2") =>
 const trash = (game: Game, player: "p1" | "p2") =>
   ids(game.state.players[player].trash);
 
-/** p1 ends turn 11; p2 draws from the deck it is given and is to act. */
 function toP2(game: Game): void {
   game.pass();
   expect(game.player).toBe("p2");
@@ -131,7 +110,6 @@ describe("FAQ OP-14 Red", () => {
         character("urouge", "OP14-002"),
         character("law", "OP14-009"),
       ])
-      // OP14-049 Jinbe's [On Play] returns a Character of either side.
       .withHand("p1", [instance("jinbe", "OP14-049")])
       .withDeckTop("p1", copies(2, "ST31-003", "p1-deck"))
       .build();
@@ -158,8 +136,6 @@ describe("FAQ OP-14 Red", () => {
         character("law", "PRB02-002"),
         character("luffy", "OP14-013"),
       ])
-      // OP05-096's [Trigger] K.O.s a cost-6 Character: PRB02-002 Law answers
-      // it with its own −2000.
       .withLife("p2", [
         instance("bid", "OP05-096"),
         instance("p2-life", "ST32-005"),
@@ -281,7 +257,6 @@ describe("FAQ OP-14 Green", () => {
       .withDon("p1", { rested: 3 })
       .withBoard("p1", [
         character("issho", "OP14-021"),
-        // OP05-033 Baby 5 plays a Donquixote Pirates Character from hand.
         character("baby5", "OP05-033"),
       ])
       .withHand("p1", [instance("buffalo", "OP14-070")])
@@ -314,8 +289,6 @@ describe("FAQ OP-14 Green", () => {
     expect(board(game, "p1")).not.toContain("buffalo");
   });
 
-  // "Your cards" includes an active DON!! (`restableCards`), so with the
-  // Leader rested and no Character a DON!! pays.
   it("OP14-020#2: the Leader's rest cost can be paid by resting a DON!! card", () => {
     const game = table("faq-op14-020-2")
       .withLeader("p1", "OP14-020")
@@ -345,7 +318,6 @@ describe("FAQ OP-14 Green", () => {
     expect(board(game, "p1")).toContain("kinemon");
   });
 
-  /** p1 attacks with `attacker`; p2 holds `targets`. */
   const whenRestedTable = (
     seed: string,
     attacker: string,
@@ -386,8 +358,6 @@ describe("FAQ OP-14 Green", () => {
     expect(game.state.players.p1.board[0]?.rested).toBe(true);
   });
 
-  // "Your opponent's cards" includes their active DON!!: with the Leader
-  // rested by its attack, a DON!! is still a target.
   it("OP14-024#1: Kin'emon's [On K.O.] can rest an opponent's active DON!! card", () => {
     const game = table("faq-op14-024-1-don")
       .withBoard("p2", [character("kinemon", "OP14-024", { rested: true })])
@@ -420,7 +390,6 @@ describe("FAQ OP-14 Green", () => {
     expect(trash(game, "p2")).toContain("target");
   });
 
-  // An active DON!! pays, as for OP14-020#2.
   it("OP14-029#1: Tashigi's rest-2 cost can be paid with DON!! cards", () => {
     const game = table("faq-op14-029-1")
       .withRestedLeader("p1")
@@ -478,7 +447,6 @@ describe("FAQ OP-14 Green", () => {
 
     game.play({ type: "play-card", cardNumber: "OP14-031" });
     settle(game);
-    // Six rested now: two from before and four paid for Nami.
     expect(game.state.players.p1.restedDon).toHaveLength(6);
 
     toP2(game);
@@ -584,7 +552,6 @@ describe("FAQ OP-14 Blue", () => {
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(4);
   });
 
-  /** p2 attacks p1's Hancock Leader; p1 holds `hand` and `life`. */
   const hancockDefends = (seed: string, setUp: (b: Builder) => Builder) => {
     const game = setUp(
       table(seed)
@@ -668,10 +635,6 @@ describe("FAQ OP-14 Blue", () => {
     expect(ids(game.state.players.p1.deck)).toEqual(["third"]);
   });
 
-  /**
-   * p1 swings into p2's OP09-111 Brook Life card behind an Egghead Leader, and
-   * Brook's [Trigger] makes p1, holding 7 cards, trash 2 of them.
-   */
   const brookTrashes = (seed: string, rusher: string) => {
     const game = table(seed)
       .withHand("p1", [
@@ -945,14 +908,11 @@ describe("FAQ OP-14 Black", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
     game.play({ type: "resolve-effect", optionId: "goldenweek" });
-    // The −10 cost comes next, before Goldenweek's draw.
     expect(effectOptions(game)).toContain("target");
     expect(hand(game, "p1")).toEqual([]);
     game.play({ type: "resolve-effect", optionId: "target" });
     game.play({ type: "resolve-effect", optionId: "apply" });
 
-    // The Leader's mill took the top two; only then does Goldenweek's
-    // [On K.O.] draw, so it draws the next two.
     expect(trash(game, "p1")).toEqual(
       expect.arrayContaining(["goldenweek", "p1-deck-1", "p1-deck-2"]),
     );
@@ -972,7 +932,6 @@ describe("FAQ OP-14 Black", () => {
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
     game.play({ type: "resolve-effect", optionId: "absalom" });
 
-    // Absalom's [On K.O.] search is now open, and the buff is already on.
     expect(game.state.pendingEffect).not.toBeNull();
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(6000);
     expect(currentPower(game.state, "p1", "kumacy")).toBe(3000);
@@ -1075,7 +1034,6 @@ describe("FAQ OP-14 Black", () => {
 });
 
 describe("FAQ OP-14 Thriller Bark [Trigger]: the card is not in the trash while it resolves", () => {
-  /** p2 swings into `cardNumber` on top of p1's Life, with `other` in p1's trash. */
   const triggerFrom = (seed: string, cardNumber: string) => {
     const game = table(seed)
       .withLife("p1", [
@@ -1151,8 +1109,6 @@ describe("FAQ OP-14 Yellow", () => {
     expect(hand(game, "p1")).toContain("p1-life-1");
   });
 
-  // Rindo's add is the same fragment OP14-072, OP14-080 and OP14-112 print,
-  // and "up to 1" means each of them may decline it too.
   it("OP14-115#1, shared: OP14-112 Boa Hancock's Life add can be declined", () => {
     const game = table("faq-op14-112-decline")
       .withLeader("p1", "OP14-041")
@@ -1251,7 +1207,6 @@ describe("FAQ EB-04", () => {
   it("EB04-018#1: Megalo played rested cannot pay its rest cost, so it K.O.s nothing", () => {
     const game = table("faq-eb04-018-1")
       .withBoard("p1", [character("ally", "ST32-005")])
-      // OP13-031 Law returns a Character to play one from hand rested.
       .withHand("p1", [
         instance("law", "OP13-031"),
         instance("megalo", "EB04-018"),

@@ -4,17 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * (Blue) Rebecca's rules: the Leader's swap, the two [Rush] costs, and the
- * opening hand.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const REBECCA = "(Blue) Rebecca - Official Feature Deck";
-/** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
+// Katakuri prevents a matchup module from intercepting ahead of Rebecca's rules.
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP15-039";
 
@@ -48,8 +39,6 @@ describe("the Leader's swap", () => {
     const game = table("rebecca-hold")
       .withBoard("p1", [character("ready", "OP10-054", { playedTurn: 1 })])
       .withHand("p1", [instance("three", "OP15-047")])
-      // No active DON!!, so the Sanji cannot be paid for and the swap is the
-      // first rung the ladder reaches.
       .withDonDeck("p1", 10)
       .build();
 

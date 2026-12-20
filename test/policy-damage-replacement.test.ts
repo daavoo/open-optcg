@@ -10,16 +10,9 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * EB05-052 Gloriosa's "if you would take damage, you may trash this Character
- * instead" is offered with the replacement first, so the generic fallback --
- * first option that is not a decline -- traded a 6000-power body for every
- * point of damage. The rule takes the damage unless it would end the game.
- */
 describe("a damage replacement is paid only when the damage is lethal", () => {
   covers("EB05-052", "static");
 
-  /** p2 attacks p1's Leader; p1 has Gloriosa on the field. */
   const gloriosa = (seed: string, life: number) =>
     scenario()
       .decks(
@@ -34,7 +27,6 @@ describe("a damage replacement is paid only when the damage is lethal", () => {
       .withLife("p1", copies(life, "FIX-001", "p1-life"))
       .build();
 
-  /** Attacks the Leader and passes the defence, to the replacement prompt. */
   function toReplacement(game: Game): void {
     game.play({
       type: "attack",

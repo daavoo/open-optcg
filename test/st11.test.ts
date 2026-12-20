@@ -9,29 +9,12 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * The ST-11 Uta supplement, as a whole-product import.
- *
- * `packages/cards/src/st11.ts` explains where the records come from; this file
- * holds the behaviour. Five cards, and three of them are Events -- the highest
- * Event density of any product in the pool -- which is what the one Character's
- * end-of-turn clause is priced against: it eats an Event to set a body active,
- * and this deck is the only one with Events to spare.
- *
- * No shipped list plays these, so every position seats two starter decks and
- * puts the card under test in a zone with a `with*` setter -- the documented
- * shape for a card outside a manifest, and why nothing here asserts on a win
- * rate.
- */
-
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** p1 acting in its own Main Phase, with ten DON!! active. */
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
 
-/** p2 acting, for the clauses that only open on the opponent's turn. */
 const defending = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(12, { active: "p2" });
 
@@ -92,8 +75,6 @@ describe("ST11-001 Uta (Leader)", () => {
     game.play({ type: "attack", targetInstanceId: "p2-leader" });
     settle(game);
 
-    // The revealed card is never added, so the deck is the same size and the
-    // card has gone to the bottom rather than to hand.
     expect(game.state.players.p1.deck).toHaveLength(deckBefore);
     expect(
       game.state.players.p1.hand.some((card) => card.instanceId === "dud"),
@@ -203,8 +184,6 @@ describe("ST11-003 Backlight", () => {
   });
 
   it("is not offered behind another Leader", () => {
-    // The Leader gate is the program's outermost `if`, so the Event is dropped
-    // from `legalActions` entirely rather than offered and spent on nothing.
     const game = table("st11-003-wrong-leader")
       .withHand("p1", [instance("backlight", "ST11-003")])
       .withBoard("p2", [character("target", "ST12-005")])
@@ -244,8 +223,6 @@ describe("ST11-004 New Genesis", () => {
     expect(game.state.players.p1.hand.map((card) => card.cardNumber)).toContain(
       "ST11-002",
     );
-    // One DON!! paid for the Event and one set active again, so the cost area
-    // is exactly where it started.
     expect(game.state.players.p1.activeDon).toHaveLength(activeBefore);
   });
 

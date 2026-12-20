@@ -3,20 +3,9 @@ import { currentPower, hasKeyword } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The (Green/Yellow) Shirahoshi feature deck, played through its own list.
- *
- * Topknot Neptunian's activation, Megalo's [Opponent's Turn] buff, Zeus and
- * Smoker's activation were already covered elsewhere. What this file adds is
- * the rest of the fifty's printed clauses, each behind OP11-022, and the loop
- * Bandai's write-up builds the deck around: the Leader turns a Life card
- * face-up to play a {Neptunian}, and the deck's other half turns it back down
- * so the Leader can go again next turn.
- */
 const DECK = "(Green/Yellow) Shirahoshi - Official Feature Deck";
 const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** Vanilla opposing bodies, one per cost step the removal clauses draw. */
 const COST_2 = "ST31-003";
 const COST_3 = "OP10-054";
 const COST_4 = "ST32-004";
@@ -32,7 +21,6 @@ const table = (seed: string) =>
     .bareTable()
     .withLeader("p1", "OP11-022");
 
-/** p2 to move, so p2 can declare an attack into p1. */
 const defending = (seed: string) =>
   scenario()
     .decks(DECK, OPPONENT)
@@ -43,14 +31,12 @@ const defending = (seed: string) =>
 
 type Game = ReturnType<ReturnType<typeof table>["build"]>;
 
-/** The `resolve-effect` option ids open right now. */
 const offered = (game: Game) =>
   game
     .legalActions()
     .filter((action) => action.type === "resolve-effect")
     .map((action) => (action as { optionId?: string }).optionId);
 
-/** Answer every open prompt with the first of `preferred` offered, else the first offer. */
 function answer(game: Game, ...preferred: string[]): void {
   let guard = 0;
   while (game.state.pendingEffect && guard++ < 40) {
@@ -69,12 +55,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/**
- * Take each named option in turn while it is offered, and stop with the next
- * prompt still open -- so a test can read what that prompt offers. An
- * `optional` prompt is elided where applying and declining are
- * indistinguishable, so a missing "apply" is skipped rather than an error.
- */
 function pick(game: Game, ...choices: string[]): void {
   for (const choice of choices) {
     if (offered(game).includes(choice)) {
@@ -83,7 +63,6 @@ function pick(game: Game, ...choices: string[]): void {
   }
 }
 
-/** Decline the block and Counter steps, so a declared attack resolves. */
 const declineDefence = (game: Game) => {
   while (game.state.phase === "block" || game.state.phase === "counter") {
     game.pass();
@@ -127,7 +106,6 @@ describe("OP11-022 Shirahoshi (Leader)", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
     pick(game, "apply", "life-1");
-    // Jinbe is a {Fish-Man}, not a {Neptunian}: the Leader cannot play it.
     expect(offered(game)).toEqual(expect.arrayContaining(["scaled", "megalo"]));
     expect(offered(game)).not.toContain("jinbe");
     answer(game, "scaled");
@@ -150,15 +128,11 @@ describe("OP11-022 Shirahoshi (Leader)", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
     pick(game, "apply", "life-1");
-    // Four DON!! on the field: a 4-cost is playable and a 5-cost is not.
     expect(offered(game)).toContain("spotted");
     expect(offered(game)).not.toContain("longjaw");
   });
 
-  // Bandai's OP11-022 Q&A #1: the cost turns a face-down card face-up, so
-  // with the top Life card already face-up the ability cannot be activated --
-  // and it is not offered, which keeps its [Once Per Turn] for later in the
-  // turn, once a {Neptunian} has turned the card back face-down.
+  // Bandai OP11-022 Q&A #1: cannot activate when top Life is face-up, preserving [Once Per Turn] for later.
   it("is not offered when the top Life card is already face-up", () => {
     const game = table("op11-022-face-up")
       .withHand("p1", [instance("scaled", "OP11-026")])
@@ -240,7 +214,6 @@ describe("OP11-036 Spotted Neptunian", () => {
     expect(offered(game)).toEqual(
       expect.arrayContaining(["topknot", "shirahoshi"]),
     );
-    // Neptune is a {Merfolk}, not a {Neptunian}.
     expect(offered(game)).not.toContain("neptune");
     answer(game, "shirahoshi");
 

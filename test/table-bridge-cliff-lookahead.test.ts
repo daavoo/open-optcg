@@ -22,11 +22,6 @@ import { character, copies, instance, scenario } from "./support/index.js";
 
 const CARDS = [...cardRegistry.keys()].sort();
 
-/**
- * Build a small synthetic `CompactModel` whose 1-ply policy prefers `confirm`
- * (`apply`) over `skip`, and `pass` (`Do not block`) over `block`, with a near-zero
- * leaf value so terminal outcomes (`+1` / `-1`) dominate multi-ply rollouts.
- */
 function naiveCliffBlindModel(): CompactModel {
   const d = 8;
   const tensors = new Map<string, Tensor>();
@@ -55,8 +50,7 @@ function naiveCliffBlindModel(): CompactModel {
   zeros("card.weight", [CARDS.length + 1, d]);
   zeros("zone.weight", [ZONES.length, d]);
 
-  // Put 1.0 in channel 1 so vectors are not scalar multiples under LayerNorm:
-  // `attack` (+3) > `pass` (+1) > `other` (0) > `block` (-2), and `confirm` (+3) > `skip` (-2).
+  // Channel 1 = 1.0 prevents LayerNorm from collapsing scalar-multiple type vectors (+3 vs +1) to identical directions.
   const typeData = new Float32Array(TYPES.length * d);
   for (let t = 0; t < TYPES.length; t += 1) typeData[t * d + 1] = 1.0;
   typeData[TYPES.indexOf("attack") * d] = 3.0;
@@ -83,7 +77,6 @@ function naiveCliffBlindModel(): CompactModel {
   linear("blocks.0.ff.layers.2", 4 * d, d);
   norm("norm");
 
-  // Identity channel-0 pass-through in `policy` MLP (`GELU(x) -> policy_out`)
   const p0 = new Float32Array(d * d);
   p0[0] = 1.0;
   tensors.set("policy.layers.0.w", { data: p0, shape: [d, d] });

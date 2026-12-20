@@ -37,8 +37,6 @@ function stateFor(
   };
 }
 
-/** How many cards the available pool drew. The count line says so too, but
-    only while something is filtered, so this counts what is on the page. */
 function poolCount(html: string): number {
   const list = html.slice(html.indexOf('pool-card-list">'));
   return list.split("data-inspect-card=").length - 1;
@@ -77,7 +75,6 @@ describe("deck editor screen render", () => {
     const html = render(stateFor(), stubContext());
     expect(html).toContain("deck-editor-shell");
     expect(html).toContain("<b>50</b>");
-    // The Leader is chosen from a grid of cards, not from a dropdown.
     expect(html).not.toContain('id="editor-leader"');
     expect(html).toContain('id="open-leader-picker"');
     expect(html).toContain('id="leader-picker"');
@@ -138,7 +135,6 @@ describe("deck editor screen render", () => {
     const state = stateFor({ leader: "", cards: {} });
     state.stage = "choose";
     const html = render(state, stubContext());
-    // The choice is the whole page: no catalog, no tools, no dialogs yet.
     expect(html).toContain("deck-start-shell");
     expect(html).toContain('id="start-from-leader"');
     expect(html).toContain('id="start-from-base"');
@@ -189,8 +185,6 @@ describe("deck editor screen render", () => {
     const state = stateFor();
     state.deckName = "";
     const html = render(state, stubContext());
-    // The field exists, but inside the dialog, and empty: a deck has no name
-    // until it is given one.
     expect(html).toContain('id="deck-name-dialog"');
     expect(html).toMatch(/id="deck-name-dialog" hidden/);
     expect(html).toContain('id="editor-deck-name" value=""');
@@ -207,7 +201,6 @@ describe("deck editor screen render", () => {
       '<div class="app-dialog-backdrop" id="leader-picker" >',
     );
     expect(html).toContain("Choose a Leader");
-    // Nothing to build with until a Leader says what the pool is.
     expect(html).toContain("<b>0</b>");
   });
 
@@ -240,8 +233,6 @@ describe("deck overview panel", () => {
     const html = render(stateFor(), stubContext());
     expect(html).toContain("Deck overview");
     expect(html).toContain("avg cost 3.2");
-    // The tallest bucket is drawn full height, and the empty one still
-    // reserves its column so the curve reads as a shape.
     expect(html).toContain('style="--fill:100%"');
     expect(html).toContain('class="cost-bar empty"');
     expect(html).toContain("<dt>+1000</dt><dd>26</dd>");
@@ -262,11 +253,6 @@ describe("deck overview panel", () => {
   });
 
   it("drops a figure that would be a zero rather than printing the zero", () => {
-    // No "None" Counter bucket anywhere: it is the total minus the other two,
-    // and a deck is not built toward its uncounterable cards. The name tile is
-    // the conditional one -- ST-31's Characters name their own Leader, so it
-    // is there; ST-33 Kuzan's archetype is written purely by type, so showing
-    // it a zero would read as a thing to fix rather than a thing to skip.
     const html = render(stateFor(), stubContext());
     expect(html).not.toContain("<dt>None</dt>");
     expect(html).toContain("<dt>Named</dt><dd>6</dd>");
@@ -315,7 +301,6 @@ describe("catalog filters", () => {
     expect(html).toContain('placeholder="Luffy, OP17, Straw Hat Crew"');
     expect(html).toContain('id="card-text"');
     expect(html).toContain('placeholder="Blocker, Rush, DON!!"');
-    // The mode select the two boxes replace.
     expect(html).not.toContain('id="card-search-scope"');
   });
 
@@ -323,8 +308,6 @@ describe("catalog filters", () => {
     const byText = stateFor();
     byText.filter.text = "DON!!";
     const html = render(byText, stubContext());
-    // A name-only search for this string matched nothing at all, which is the
-    // bug being fixed.
     expect(poolCount(html)).toBeGreaterThan(0);
     expect(html).not.toContain("No available cards match these filters.");
   });
@@ -341,8 +324,6 @@ describe("catalog filters", () => {
   });
 
   it("offers the pool's colours, all on, only when there is a choice", () => {
-    // A mono-colour Leader's pool is one colour, and a row of one checked chip
-    // reads as a control that does not work.
     expect(render(stateFor(), stubContext())).not.toContain(
       "data-catalog-color",
     );
@@ -354,7 +335,6 @@ describe("catalog filters", () => {
     });
     const html = render(dual, stubContext());
     expect(html).toContain('id="card-color-red"');
-    // Nothing hidden by default, so every chip comes up checked.
     expect(html).toContain('data-catalog-color="Red" checked');
     expect(html).toContain('data-catalog-color="Green" checked');
 
@@ -380,8 +360,6 @@ describe("catalog filters", () => {
     expect(cheapCount).toBeGreaterThan(0);
     expect(dearCount).toBeGreaterThan(0);
     expect(bandCount).toBeGreaterThan(0);
-    // The three bands partition the pool, which is what says the bounds are
-    // inclusive and do not overlap.
     expect(cheapCount + bandCount + dearCount).toBe(full);
   });
 
@@ -391,16 +369,12 @@ describe("catalog filters", () => {
     expect(html).toContain('data-catalog-category="character" checked');
     expect(html).toContain('data-catalog-category="event" checked');
     expect(html).toContain("Stage");
-    // Everything on is one word, not three boxes: what the menu saves over the
-    // row of chips it replaced.
     expect(html).toContain("All types");
 
     const characters = stateFor();
     characters.filter.hiddenCategories = ["event", "stage"];
     const narrowed = render(characters, stubContext());
     expect(narrowed).not.toContain('data-catalog-category="event" checked');
-    // The three types partition the pool, which is what says nothing is
-    // counted twice and nothing is dropped.
     const eventsAndStages = stateFor();
     eventsAndStages.filter.hiddenCategories = ["character"];
     expect(
@@ -417,8 +391,6 @@ describe("catalog filters", () => {
     two.filter.hiddenCategories = ["stage"];
     expect(render(two, stubContext())).toContain("Character, Event");
 
-    // Select all is the way back, and there is nothing to put back until
-    // something is off.
     expect(render(stateFor(), stubContext())).toContain(
       'data-catalog-menu-all="data-catalog-category" disabled',
     );
@@ -428,7 +400,6 @@ describe("catalog filters", () => {
   });
 
   it("offers no menu for a pool with one colour in it", () => {
-    // A control that can only say "All" is one that does not work.
     const html = render(stateFor(), stubContext());
     expect(html).not.toContain("data-catalog-color");
     expect(html).toContain("data-catalog-category");
@@ -441,12 +412,10 @@ describe("catalog filters", () => {
     filtered.filter.minCost = 4;
     const html = render(filtered, stubContext());
     expect(html).toContain("catalog-count");
-    // The count is the pair: what came through, out of what it was asked of.
     const shown = poolCount(html);
     const total = poolCount(render(stateFor(), stubContext()));
     expect(html).toContain(`<b>${shown}</b> of ${total} cards`);
     expect(shown).toBeLessThan(total);
-    // The heading it replaces, which said the same number twice as loudly.
     expect(html).not.toContain("Available card pool");
   });
 
@@ -459,8 +428,6 @@ describe("catalog filters", () => {
   });
 
   it("says a text search is running without the words, and only then", () => {
-    // A build with no printed text has no words to search, and a search that
-    // silently returns less than it should reads as a missing card.
     const searching = stateFor();
     searching.filter.text = "draw";
     expect(render(searching, stubContext())).toContain(
@@ -518,7 +485,6 @@ describe("deck editor save target", () => {
     expect(
       saveTargetFor("Red Control", "CUSTOM-1", saved, "Red Control"),
     ).toEqual({ kind: "replace", deckId: "CUSTOM-2" });
-    // A warning about one name does not wave through a different one.
     expect(saveTargetFor("Red Rush", null, saved, "Red Control")).toEqual({
       kind: "clash",
       deckId: "CUSTOM-1",

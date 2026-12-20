@@ -17,12 +17,6 @@ import {
 } from "@one-piece-sim/decks";
 import { trainingManifest } from "../ml/bridge/decks.js";
 
-/**
- * The builds the deck picker offers beside a Leader's shipped lists
- * (`packages/decks/src/deck-builds*.ts`). Training reads the same data as its
- * variants, so `training-lists.test.ts` holds them to Standard; this holds
- * them to being decks at all, and to resolving like one.
- */
 describe("deck builds", () => {
   it("are 50 known cards, within each card's copy limit", () => {
     const problems = DECK_BUILDS.flatMap((build) => {

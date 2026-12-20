@@ -4,15 +4,6 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-/**
- * (Red) Trafalgar Law's rules: when the Leader swaps and which two bodies it
- * swaps, and OP14-009's trash-two guard.
- *
- * Each case is pinned twice where the default differs -- once as the decision
- * the seat makes, and once with the module disabled -- so the test states what
- * the generic ladder would have done as well as what the rule does.
- */
-
 const LAW = "(Red) Trafalgar Law - Official Feature Deck";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
@@ -49,7 +40,6 @@ describe("the Leader's swap", () => {
         character("bege", "OP14-003", { playedTurn: 1 }),
         character("luffy", "OP14-013", { playedTurn: 1 }),
       ])
-      // No active DON!!, so nothing in hand competes with the two lines.
       .withDonDeck("p1", 10)
       .build();
 
@@ -81,8 +71,6 @@ describe("the Leader's swap", () => {
       .build();
 
     game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
-    // Luffy prints 0 and Bege 2000, so X.Drake's 7000 adds more to Luffy.
-    // Offered first, Bege is what the ladder takes.
     expect(optionOf(await chosen(game))).toBe("luffy");
     expect(optionOf(await chosen(game, "p1", ["op14-law-swap"]))).toBe("bege");
     game.play({ type: "resolve-effect", optionId: "luffy" });
@@ -105,7 +93,6 @@ describe("OP14-009 Law's guard", () => {
       ])
       .withBoard("p2", [character("attacker", "ST34-002")])
       .withHand("p1", copies(2, "OP14-005", "fodder"))
-      // p2 draws on the way into its turn.
       .withDeckTop("p2", copies(3, "ST34-002", "p2-deck"))
       .build();
     game.pass();
@@ -134,7 +121,6 @@ describe("OP14-009 Law's guard", () => {
     game.play({ type: "resolve-effect", optionId: "fodder-1" });
     game.play({ type: "resolve-effect", optionId: "fodder-2" });
 
-    // Zoro is offered first at 8000; Law's own 10000 is the bigger base.
     expect(optionOf(await chosen(game))).toBe("law");
   });
 });

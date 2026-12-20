@@ -3,17 +3,6 @@ import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * The OP12-020 Green Zoro list built for the OP-17 field after the OP14-020
- * ban.
- *
- * Every other card it plays is driven by another deck's or set's tests: the
- * Leader, Tashigi, Hiyori and the ST-32 bodies by the Starter Deck 32 suites,
- * Law by the OP-17 meta lists, Arlong and the Events by their sets'. OP13-037
- * Zoro is the one identity no shipped deck played before this one, so its two
- * clauses are covered here.
- */
-
 const LIST = "(Green) Roronoa Zoro - OP17 Post-Ban List";
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
@@ -29,7 +18,6 @@ describe("OP13-037 Roronoa Zoro", () => {
   covers("OP13-037", "[On Play]");
 
   it("sets two DON!! active under the Straw Hat Crew OP12-020 Leader", () => {
-    // Six active DON!!: the 4-cost play rests four, leaving two active.
     const game = scenario()
       .decks(LIST, OPPONENT)
       .seed("op13-037-on-play")

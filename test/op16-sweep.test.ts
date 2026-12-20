@@ -14,19 +14,9 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * OP16 printed clauses no other file claims, one `describe` per card, each
- * driven to its decision through public actions.
- *
- * Built on the format's ST31/ST32 decks on a bare table (all ten DON!! active),
- * with the OP16 card placed where the clause needs it and the Leader swapped in
- * when a clause reads its type. Printed text for any card here is
- * `pnpm card:text <card>`.
- */
 const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
 
-/** `active` in its own Main Phase on a bare table. */
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
     .decks(P1, P2)
@@ -34,13 +24,11 @@ const table = (seed: string, active: "p1" | "p2" = "p1") =>
     .atTurn(active === "p1" ? 11 : 12, { active })
     .bareTable();
 
-/** Vanilla bodies, named for what a test needs from them. */
-const VANILLA_8000 = "OP06-005"; // Gasparde: cost 6, 8000, no type the cards here read
-const VANILLA_10000 = "OP05-044"; // John Giant: cost 8, 10000
-const VANILLA_4000 = "OP05-083"; // Sterry: cost 2, 4000
-const VANILLA_6000 = "OP11-003"; // Usopp: cost 5, 6000
-const FILLER = "OP08-099"; // Kalgara: cost 6, 8000
-/** p2's T-Bone: "[On Play] K.O. up to 1 ... cost of 2 or less". */
+const VANILLA_8000 = "OP06-005";
+const VANILLA_10000 = "OP05-044";
+const VANILLA_4000 = "OP05-083";
+const VANILLA_6000 = "OP11-003";
+const FILLER = "OP08-099";
 const T_BONE = "EB01-049";
 const PRISONER = "OP16-042";
 
@@ -68,14 +56,12 @@ const activations = (game: Game, instanceId: string) =>
         action.sourceInstanceId === instanceId,
     );
 
-/** Takes the accepting branch of an open `optional`. */
 const accept = (game: Game) =>
   game.play({
     type: "resolve-effect",
     optionId: effectOptions(game).find((id) => id !== "skip")!,
   });
 
-/** Declines whatever is still open, wherever declining is offered. */
 function settle(game: Game) {
   let guard = 0;
   while (game.state.pendingEffect) {
@@ -89,7 +75,6 @@ function settle(game: Game) {
   }
 }
 
-/** Declines the Block and Counter steps so a declared battle resolves. */
 function declineDefence(game: Game) {
   let guard = 0;
   while (game.state.phase === "block" || game.state.phase === "counter") {
@@ -103,7 +88,6 @@ function declineDefence(game: Game) {
   }
 }
 
-/** p2 swings `attacker` at `target` and p1 lets the battle resolve. */
 function opponentAttacks(game: Game, attacker: string, target: string) {
   game.play({
     type: "attack",
@@ -113,13 +97,11 @@ function opponentAttacks(game: Game, attacker: string, target: string) {
   declineDefence(game);
 }
 
-/** p2's T-Bone K.O.s `target` with its `[On Play]`. */
 function tBoneKoes(game: Game, target: string) {
   game.play({ type: "play-card", cardNumber: T_BONE });
   game.play({ type: "resolve-effect", optionId: target });
 }
 
-/** A p2 attack on `target` (p1's), already in p1's Counter step. */
 const counterStepOn = (target = "p1-leader") =>
   ({
     attackerPlayerId: "p2",
@@ -130,10 +112,6 @@ const counterStepOn = (target = "p1-leader") =>
     counterPower: 0,
   }) as const;
 
-/**
- * p2 swings at p1's Leader whose top Life card is `cardNumber`; returns with
- * the Trigger window open.
- */
 function triggerFrom(
   seed: string,
   cardNumber: string,
@@ -163,7 +141,6 @@ function triggerFrom(
   return game;
 }
 
-/** p2's vanilla attacker swings at p1's Leader, and p1 blocks with `blocker`. */
 function blocksAnAttack(seed: string, cardNumber: string): void {
   const game = table(seed, "p2")
     .withBoard("p1", [character("blocker", cardNumber)])
@@ -206,7 +183,6 @@ describe("OP16-006 Shanks", () => {
     game.play({ type: "resolve-effect", optionId: "small" });
 
     expect(ids(game.state.players.p2.trash)).toEqual(["small"]);
-    // Four for Shanks, two for the clause.
     expect(game.state.players.p1.restedDon).toHaveLength(6);
   });
 
@@ -236,7 +212,6 @@ describe("OP16-013 McGuy", () => {
 
     opponentAttacks(game, "attacker", "mcguy");
     expect(ids(game.state.players.p1.trash)).toEqual(["mcguy"]);
-    // 9000 with the given DON!!, 8000 base: still in reach.
     expect(effectOptions(game, "p1")).toContain("attacker");
     expect(effectOptions(game, "p1")).not.toContain("giant");
     game.play({ type: "resolve-effect", optionId: "attacker" });
@@ -253,7 +228,6 @@ describe("OP16-019 Let's Show 'Em What We're Made Of!!", () => {
     const game = table("op16-019-main")
       .withHand("p1", [
         instance("event", "OP16-019"),
-        // {Whitebeard Pirates Allies}: "a type including" reaches it.
         instance("mcguy", "OP16-013"),
         instance("curiel", "OP16-004"),
         instance("gasparde", VANILLA_8000),
@@ -275,7 +249,6 @@ describe("OP16-019 Let's Show 'Em What We're Made Of!!", () => {
       "curiel",
       "mcguy",
     ]);
-    // Nine for the Event, nothing for the two Characters.
     expect(game.state.players.p1.restedDon).toHaveLength(9);
   });
 
@@ -534,7 +507,6 @@ describe("OP16-047 Donquixote Doflamingo", () => {
 
     game.play({ type: "activate-main", sourceInstanceId: "doffy" });
     expect(boardCard(game, "p1", "doffy")?.rested).toBe(true);
-    // The cards leave p2's hand, so p2 picks them.
     expect(game.player).toBe("p2");
     settle(game);
 
@@ -761,11 +733,9 @@ describe("OP16-059 We'll Change This Mission from Sneaky to Flashy!", () => {
       "prisoner-1",
       "prisoner-2",
     ]);
-    // The rest go under the one card the look did not reach.
     const deck = ids(game.state.players.p1.deck);
     expect(deck[0]).toBe("deep");
     expect(deck.slice(1).sort()).toEqual(["filler", "magellan", "vanilla"]);
-    // One for the Event, seven for its cost.
     expect(game.state.players.p1.restedDon).toHaveLength(8);
   });
 
@@ -796,7 +766,6 @@ describe("OP16-068 Trafalgar Law", () => {
     settle(game);
 
     expect(game.state.players.p1.donDeck).toHaveLength(1);
-    // Eight on the field, four rested for Law, then one more active.
     expect(game.state.players.p1.activeDon).toHaveLength(5);
   });
 
@@ -871,7 +840,6 @@ describe("OP16-071 Benevolent King of the Waves", () => {
 
     expect(ids(game.state.players.p1.trash)).toEqual(["pitch"]);
     expect(game.state.players.p1.donDeck).toHaveLength(1);
-    // Three rested for the King, one added rested.
     expect(game.state.players.p1.restedDon).toHaveLength(4);
   });
 
@@ -1072,7 +1040,6 @@ describe("OP16-093 Bartholomew Kuma", () => {
 
     expect(ids(game.state.players.p1.hand)).toEqual(["draw-2"]);
     expect(boardCard(game, "p1", "ally")?.attachedDon).toHaveLength(1);
-    // Three rested for Kuma, one of them given away.
     expect(game.state.players.p1.restedDon).toHaveLength(2);
   });
 });
@@ -1176,11 +1143,9 @@ describe("OP16-035 Roronoa Zoro: the count of an 'up to 3' gift", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP16-035" });
-    // Rest nothing of the opponent's; then take the trash.
     game.play({ type: "resolve-effect", optionId: "done" });
     accept(game);
     game.play({ type: "resolve-effect", optionId: "pitch" });
-    // The Leader alone, at every count from 3 down; `skip` is the zero.
     expect(effectOptions(game)).toEqual([
       "p1-leader",
       "give:p1-leader:2",
@@ -1190,7 +1155,6 @@ describe("OP16-035 Roronoa Zoro: the count of an 'up to 3' gift", () => {
     game.play({ type: "resolve-effect", optionId: "give:p1-leader:1" });
 
     expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
-    // Seven rested for Zoro, one of them given.
     expect(game.state.players.p1.restedDon).toHaveLength(6);
   });
 });

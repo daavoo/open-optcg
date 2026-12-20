@@ -14,16 +14,6 @@ import {
   scenario,
 } from "./support/index.js";
 
-/**
- * The (Blue) Buggy feature deck, played through its own list.
- *
- * Its OP-09 and promo cards were already tested on neutral boards in
- * `op09.test.ts` and `promo.test.ts`. What this file adds is the five ST-25
- * cards, which arrived with the deck, PRB02-009 Mr.3's rested-by-the-opponent
- * clause, and the line Bandai's write-up builds the deck around: four
- * 5-cost bodies, three of them ST-25 4-costs counting as 5, so OP09-051
- * Buggy played through the Leader stays on the field.
- */
 const DECK = "(Blue) Buggy - Official Feature Deck";
 const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
 
@@ -33,7 +23,6 @@ const table = (seed: string) =>
 const defending = (seed: string) =>
   scenario().decks(DECK, OPPONENT).seed(seed).atTurn(12, { active: "p2" });
 
-/** A Blue Leader that is not [Buggy], for the Leader-gated clauses. */
 const NOT_BUGGY = "OP14-040";
 
 type Game = ReturnType<ReturnType<typeof table>["build"]>;
@@ -44,7 +33,6 @@ const effectOptions = (game: Game): string[] =>
     .filter((action) => action.type === "resolve-effect")
     .map((action) => (action as { optionId?: string }).optionId ?? "");
 
-/** Answer the pending effect with `optionId`, or its first offer if absent. */
 function answer(game: Game, ...preferred: string[]): void {
   while (game.state.pendingEffect) {
     const options = game
@@ -62,7 +50,6 @@ function answer(game: Game, ...preferred: string[]): void {
   }
 }
 
-/** Take an `optional` prompt, which the engine elides when it has no decline. */
 const applyIfOffered = (game: Game) => {
   if (effectOptions(game).includes("apply")) {
     game.play({ type: "resolve-effect", optionId: "apply" });
@@ -125,7 +112,6 @@ describe("ST25-001 Alvida", () => {
     game.play({ type: "play-card", cardNumber: "ST25-001" });
     answer(game);
 
-    // One left in hand, three drawn, two trashed.
     expect(game.state.players.p1.hand).toHaveLength(2);
     expect(game.state.players.p1.trash).toHaveLength(trashBefore + 2);
   });
@@ -208,7 +194,6 @@ describe("ST25-003 Crocodile & Mihawk", () => {
     game.play({ type: "play-card", cardNumber: "ST25-003" });
     game.play({ type: "resolve-effect", optionId: "event" });
 
-    // The 10-cost Buggy is a Cross Guild Character too, and is not offered.
     const offered = effectOptions(game);
     expect(offered).toContain("buggy");
     expect(offered).not.toContain("big");
@@ -241,7 +226,6 @@ describe("ST25-003 Crocodile & Mihawk", () => {
     expect(boardCard(game.state, "p1", "alvida")).toBeDefined();
     expect(ids(game.state.players.p1.hand)).toHaveLength(1);
 
-    // The second removal the same turn is not answered.
     game.play({ type: "activate-main", cardNumber: "ST10-016" });
     game.play({ type: "resolve-effect", optionId: "alvida" });
     expect(effectOptions(game)).not.toContain("replace:cm");
@@ -388,7 +372,6 @@ describe("PRB02-009 Mr.3(Galdino)", () => {
   });
 
   it("is offered when an Event with a DON!! −N cost rests it", () => {
-    // OP15-078 Mamaragan's [Main] pays DON!! −2 before it rests a Character.
     const game = defending("prb02-009-mamaragan")
       .withBoard("p1", [character("mr3", "PRB02-009")])
       .withHand("p1", [])
@@ -416,7 +399,6 @@ describe("PRB02-009 Mr.3(Galdino)", () => {
       attackerInstanceId: "drill",
       targetInstanceId: "p1-leader",
     });
-    // Humandrill's own rest-on-rest clause is the opposing Character effect.
     game.play({ type: "resolve-effect", optionId: "mr3" });
     expect(effectOptions(game)).toContain("skip");
     game.play({ type: "resolve-effect", optionId: "skip" });
@@ -469,8 +451,6 @@ describe("OP09-042 Buggy: the 10-cost Buggy for five DON!!", () => {
   };
 
   it("stays on a board where two ST-25 4-costs count as 5", () => {
-    // Crocodile & Mihawk and Mihawk are the two printed 5-or-mores; Cabaji and
-    // Alvida count as 5 beside them, and Buggy makes five.
     const game = landBuggy("op09-buggy-stays", "ST25-001");
 
     expect(boardCard(game.state, "p1", "buggy")).toBeDefined();

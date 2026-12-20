@@ -51,13 +51,6 @@ function submit(
   return applyAction(state, { ...action!, revision: state.revision }).state;
 }
 
-/**
- * A cleared board at turn 6, with both seats holding nothing but their Life.
- *
- * No shipped list fronts OP12-061, so the Leader is set over a shipped Purple
- * deck: every card these tests drive is placed by hand, and the fifty behind
- * the Leader only has to be a legal one.
- */
 function scenario(donCount = 8): GameState {
   const state = createGame({
     gameId: "op12-rosinante",
@@ -161,15 +154,12 @@ describe("EB04-038 answers to three names", () => {
       revision: played.state.revision,
     });
 
-    // The five looked-at cards stay private steps, one per card.
     const looks = played.events.filter(
       (event) => event.type === "card-revealed",
     );
     expect(looks).toHaveLength(5);
     expect(looks.every((event) => event.visibleTo === "p1")).toBe(true);
 
-    // OP12-108 prints "[printed text omitted -- pnpm card:text OP12-108]": the added card is
-    // public, so the move to hand emits a reveal both players see.
     const reveal = chosen.events.find(
       (event) => event.type === "card-revealed",
     );
@@ -179,8 +169,6 @@ describe("EB04-038 answers to three names", () => {
       sourceCardNumber: "OP12-108",
     });
     expect(reveal).not.toHaveProperty("visibleTo");
-    // p1 sees both the private look step and the public reveal; the opponent
-    // sees only the public reveal.
     expect(
       observe(chosen.state, "p1").publicEvents.filter(
         (event) =>
@@ -199,7 +187,6 @@ describe("EB04-038 answers to three names", () => {
 describe("the catch-up ramp reads both fields", () => {
   covers("EB04-038", "[On Play]");
   it("gates EB04-038's draw and ramp on the same catch-up clause", () => {
-    // p2's field is short, so p1 is ahead: neither half happens.
     const aheadState = scenario(8);
     aheadState.players.p2.activeDon = ["p2-don-0", "p2-don-1"];
     aheadState.players.p1.hand = [inHand("p1-eb04", "EB04-038")];
@@ -213,7 +200,6 @@ describe("the catch-up ramp reads both fields", () => {
     expect(ahead.players.p1.hand.length).toBe(hand - 1);
     expect(ahead.players.p1.donDeck.length).toBe(donDeck);
 
-    // Level, so the catch-up clause is met and both halves happen.
     const levelState = scenario(8);
     levelState.players.p2.activeDon = Array.from(
       { length: 8 },
@@ -233,11 +219,7 @@ describe("the catch-up ramp reads both fields", () => {
 
 describe("OP12-073 buffs a disjunction once", () => {
   covers("OP12-073", "[On Play]");
-  /**
-   * The opponent's DON!! out on their field, so p1 is not ahead: the buff
-   * sits behind the same catch-up condition as the DON!! (Bandai's
-   * OP12-073#1 ruling, pinned in `test/faq-op12.test.ts`).
-   */
+  // Per Bandai OP12-073#1 (pinned in test/faq-op12.test.ts), the buff requires the same catch-up DON!! condition.
   const level = (state: GameState) => {
     state.players.p2.activeDon = state.players.p2.donDeck.splice(0);
   };
@@ -247,12 +229,8 @@ describe("OP12-073 buffs a disjunction once", () => {
     level(state);
     state.players.p1.hand = [inHand("p1-law", "OP12-073")];
     state.players.p1.board = [
-      // {Heart Pirates}, matched by the type half.
       character("p1-p093", "ST10-010"),
-      // Named [Donquixote Rosinante] and typed Navy/Donquixote Pirates, so it is
-      // matched by the name half and only by that half.
       character("p1-eb04", "EB04-038"),
-      // Neither: {Straw Hat Crew}.
       character("p1-uso", "ST18-001"),
     ];
     const played = submit(
@@ -299,7 +277,6 @@ describe("the Leader's cost reduction", () => {
         action.type === "activate-main" &&
         action.optionId === "mechanic-main:p1-leader",
     );
-    // DON!! -1 is permanent: the card goes back to the DON!! deck.
     expect(activated.players.p1.donDeck.length).toBe(donDeck + 1);
     expect(fieldDonCount(activated, "p1")).toBe(7);
     const play = actions(activated).find(
@@ -311,8 +288,6 @@ describe("the Leader's cost reduction", () => {
       ...play!,
       revision: activated.revision,
     }).state;
-    // 7 active, 4 spent; p2's field is empty, so the catch-up clause is not
-    // met and EB04-038's own [On Play] adds nothing back.
     expect(played.players.p1.activeDon.length).toBe(3);
   });
 
@@ -335,13 +310,11 @@ describe("the Leader's cost reduction", () => {
       (action) =>
         action.type === "play-card" && action.cardInstanceId === "p1-eb04-b",
     );
-    // Only 3 active DON!! remain, and the second copy is back to full price.
     expect(second).toBeUndefined();
   });
 
   it("is not offered without a qualifying [Trafalgar Law] in hand", () => {
     const state = scenario(8);
-    // A 1-cost Trafalgar Law is below the printed floor of 4.
     state.players.p1.hand = [inHand("p1-law", "OP09-069")];
     expect(
       actions(state).some(
@@ -352,12 +325,7 @@ describe("the Leader's cost reduction", () => {
     ).toBe(false);
   });
 
-  // The activation was offered by two generators at once -- the generic
-  // Leader block reading the mechanic table, and a hardcoded OP12-061 branch --
-  // stamping two different once-per-turn keys, so neither offer blocked the
-  // other and the DON!! −1 could be paid twice a turn. Counting the offers is
-  // what catches a second generator coming back; asserting `false` after one
-  // activation would pass with a duplicate still on the table.
+  // Count offers rather than only checking none remain after use, so a duplicate generator with a separate once-per-turn key is caught.
   it("is offered once, and is once per turn", () => {
     const state = withLeaderAndTarget();
     const offers = (position: GameState) =>
@@ -383,8 +351,6 @@ describe("the Leader's K.O. protection", () => {
     const state = scenario(4);
     state.turn = 7;
     setTurnPlayer(state, "p2");
-    // The attacker is p2's Leader with 2 DON!! given: 7000 against ST10-010's
-    // 5000, and no printed effect of its own to interleave with the battle.
     state.players.p2.leaderAttachedDon = ["p2-don-0", "p2-don-1"];
     state.players.p1.board = [
       character("p1-p093", "ST10-010", { rested: true }),
@@ -396,7 +362,6 @@ describe("the Leader's K.O. protection", () => {
         action.targetInstanceId === "p1-p093" &&
         action.attackerInstanceId === "p2-leader",
     );
-    // Attacker, then defender's Block and Counter steps, then the replacement.
     let resolved = declared;
     while (
       resolved.pendingEffect?.kind !== "battle-ko-replacement" &&
@@ -424,8 +389,6 @@ describe("the Leader's K.O. protection", () => {
     const state = scenario(4);
     state.turn = 7;
     setTurnPlayer(state, "p2");
-    // The attacker is p2's Leader with 2 DON!! given: 7000 against ST10-010's
-    // 5000, and no printed effect of its own to interleave with the battle.
     state.players.p2.leaderAttachedDon = ["p2-don-0", "p2-don-1"];
     state.players.p1.board = [
       character("p1-p093", "ST10-010", { rested: true }),
@@ -454,7 +417,6 @@ describe("the Leader's K.O. protection", () => {
     expect(lost.players.p1.trash.map((card) => card.cardNumber)).toContain(
       "ST10-010",
     );
-    // Declining does not spend the once-per-turn use.
     expect(lost.oncePerTurn).not.toContain(
       `${lost.turn}:p1:OP12-061:replacement`,
     );
@@ -464,7 +426,6 @@ describe("the Leader's K.O. protection", () => {
     const state = scenario(4);
     state.turn = 7;
     setTurnPlayer(state, "p2");
-    // 5000 Leader against a 3000 body; no DON!! needed.
     state.players.p1.board = [
       character("p1-uso", "ST18-001", { rested: true }),
     ];
@@ -489,8 +450,6 @@ describe("the Leader's K.O. protection", () => {
     state.turn = 7;
     setTurnPlayer(state, "p2");
     state.players.p1.life = [];
-    // The attacker is p2's Leader with 2 DON!! given: 7000 against ST10-010's
-    // 5000, and no printed effect of its own to interleave with the battle.
     state.players.p2.leaderAttachedDon = ["p2-don-0", "p2-don-1"];
     state.players.p1.board = [
       character("p1-p093", "ST10-010", { rested: true }),
@@ -534,7 +493,6 @@ describe("ST10-010 trashes two cards its controller picks face-down", () => {
         action.type === "resolve-effect" && action.optionId === "apply",
     );
     expect(paid.players.p1.donDeck.length).toBe(donDeck + 1);
-    // The `DON!! −1` is answered first, by the player who paid it.
     expect(paid.activePlayer).toBe("p1");
     expect(paid.pendingEffect?.kind).toBe("return-don");
     const placed = submit(
@@ -560,7 +518,6 @@ describe("ST10-010 trashes two cards its controller picks face-down", () => {
     );
     expect(second.players.p2.hand).toHaveLength(5);
     expect(second.players.p2.trash).toHaveLength(2);
-    // Control comes back to the player whose turn it is.
     expect(second.activePlayer).toBe("p1");
     expect(second.phase).toBe("main");
   });
@@ -618,7 +575,6 @@ describe("OP12-115 I Love You!! as a Counter Event", () => {
     expect(recovered.players.p1.hand.map((card) => card.cardNumber)).toContain(
       "ST10-010",
     );
-    // The Counter step is still open once the recursion resolves.
     expect(recovered.phase).toBe("counter");
     expect(recovered.activePlayer).toBe("p1");
   });

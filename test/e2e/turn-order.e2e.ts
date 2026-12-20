@@ -1,7 +1,3 @@
-/**
- * Who goes first is settled as it is at a table: a roll picks who chooses, and
- * the winner picks first or second before the opening hand is shown.
- */
 import { expect, test } from "./fixtures.js";
 import type { Page } from "@playwright/test";
 import { resolve } from "node:path";
@@ -21,7 +17,6 @@ async function startRolled(page: Page, seed: string): Promise<void> {
   await page.getByRole("button", { name: "Start match", exact: true }).click();
 }
 
-/** The seat going first decides on its hand first; the board reports it. */
 async function acknowledgeOpponentsMulligan(page: Page): Promise<void> {
   await expect(page.getByText("Opponent action")).toBeVisible();
   await page.getByRole("button", { name: "OK", exact: true }).click();
@@ -30,7 +25,6 @@ async function acknowledgeOpponentsMulligan(page: Page): Promise<void> {
 test("winning the roll asks first or second before the mulligan", async ({
   page,
 }) => {
-  // The seed's roll goes to the left seat, which is yours.
   await startRolled(page, "turn-order-a");
   const dialog = page.locator("#turn-order");
   await expect(dialog).toContainText("You won the roll");
@@ -38,8 +32,6 @@ test("winning the roll asks first or second before the mulligan", async ({
 
   await dialog.getByRole("button", { name: "Go second" }).click();
   await expect(dialog).toHaveCount(0);
-  // Going second, the opponent takes its opening-hand decision first, and
-  // only then are you shown yours.
   await acknowledgeOpponentsMulligan(page);
   await page.getByRole("button", { name: /Keep these cards/ }).click();
   await expect(page.locator(".game-shell")).toHaveClass(/phase-main/);
@@ -51,13 +43,11 @@ test("an opponent that wins the roll says which seat it took, and goes there", a
   await startRolled(page, "turn-order-b");
   const dialog = page.locator("#turn-order");
   await expect(dialog).toContainText("Your opponent won the roll");
-  // The seat is the Leader's measured one, not a constant: the record decides.
   const said = await dialog.innerText();
   expect(said).toMatch(/They chose to go (first|second)\./);
   await dialog.getByRole("button", { name: "Continue" }).click();
   await expect(dialog).toHaveCount(0);
   if (said.includes("They chose to go second")) {
-    // We go first, so our opening hand is the first one decided.
     await page.getByRole("button", { name: /Keep these cards/ }).click();
     const notice = page.locator(".opponent-action-modal");
     if (await notice.isVisible())

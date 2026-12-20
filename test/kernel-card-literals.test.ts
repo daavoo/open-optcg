@@ -1,21 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-/**
- * A ratchet on card-specific code in the rules kernel.
- *
- * Card behaviour belongs in `engine-core/src/mechanics/`: programs, static
- * rows, reactions and immunities, one module per set, each keyed by card
- * number. A card-number literal anywhere else in `engine-core/src` is a rule
- * the declarative path cannot yet say -- a `cardNumber === "..."` branch, a
- * hard-coded set, an imperative handler -- and every one of them is a place a
- * new card has to touch shared code.
- *
- * The budget below is per file and may only shrink. A new literal fails here:
- * say it as a row in its set's module instead, or extend the row shape until
- * it can be. A file that drops below its budget fails too, so the number is
- * lowered in the same change that earned it.
- */
 const BUDGET: Readonly<Record<string, number>> = {
   "on-play-handlers.ts": 41,
   "actions/resolve-trigger.ts": 20,

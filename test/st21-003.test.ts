@@ -130,7 +130,6 @@ describe("ST21-003 Sanji", () => {
           action.type === "play-card" && action.cardInstanceId === "sanji",
       ),
     );
-    // On Play offers the qualifying 6000-power Jinbe (and "done" to decline).
     state = submit(
       state,
       requireAction(
@@ -154,10 +153,7 @@ describe("ST21-003 Sanji", () => {
   it("counts attached DON!! toward the 6000 power floor", () => {
     let state = scenario();
     state.players.p1.hand = [card("sanji", "ST21-003")];
-    // Brook is 3000 base; three attached DON!! lift it to 9000, clearing the
-    // floor. Sanji shares the type but stays at 3000 -- a bare Brook would
-    // inherit +3000 from its own given-DON layer once the carrier's DON!!
-    // count the field, so the second seat is a different body.
+    // Use Sanji as the bare seat; a bare Brook would inherit +3000 from the carrier's DON!! layer.
     state.players.p1.board = [
       character("carrier", "ST31-003", {
         attachedDon: ["don-a", "don-b", "don-c"],
@@ -244,9 +240,6 @@ describe("ST21-003 Sanji", () => {
       ),
     );
 
-    // No 6000-power Straw Hat Crew on board: an empty selection resolves to
-    // nothing rather than forcing a pointless "done" decision, and nothing is
-    // granted.
     expect(state.pendingEffect).toBeNull();
     expect(
       getLegalActions(state, "p1").filter(
@@ -291,8 +284,6 @@ describe("ST21-003 Sanji", () => {
       ),
     );
 
-    // Brook is a Blocker on the opponent's field, but the attack is
-    // unblockable: the only offered action is to pass.
     expect(getLegalActions(state, "p2")).toHaveLength(1);
     expect(getLegalActions(state, "p2")[0]?.type).toBe("pass");
   });

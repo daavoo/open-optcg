@@ -8,18 +8,11 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-/**
- * OP-12 cards that were registered with no test declaring them: one
- * `describe` per card, one case per printed clause. Run
- * `pnpm card:text <card>` for the wording each case checks against.
- */
-
 const DECKS = [
   "(Red) Monkey.D.Luffy - Starter Deck 31",
   "(Green) Roronoa Zoro - Starter Deck 32",
 ] as const;
 
-/** p1's main phase on an empty table with all ten DON!! active. */
 const table = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -27,7 +20,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2's main phase, for the clauses p1 answers on the opponent's turn. */
 const defending = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -51,7 +43,6 @@ function resolveAll(game: Game): void {
   }
 }
 
-/** Passes every window until the battle is over, taking default effect choices. */
 function finishBattle(game: Game): void {
   let guard = 0;
   while (game.state.activeAttack || game.state.pendingEffect) {
@@ -72,7 +63,6 @@ function attack(game: Game, attacker: string, target: string): void {
 const ids = (cards: readonly { instanceId: string }[]): string[] =>
   cards.map((card) => card.instanceId);
 
-/** The cards whose `[Activate: Main]` is on offer right now. */
 const activations = (game: Game): string[] =>
   game
     .legalActions()
@@ -88,10 +78,6 @@ const boardCard = (game: Game, player: "p1" | "p2", id: string) =>
 describe("OP12-021 Ipponmatsu", () => {
   covers("OP12-021", "static", "[Blocker]");
 
-  /**
-   * p2's OP12-024 Gyukimaru swings with three given DON!!, so its
-   * [When Attacking] rests one of p1's Characters of base cost 6 or less.
-   */
   const gyukimaruSwing = (
     seed: string,
     leader: string,
@@ -126,15 +112,12 @@ describe("OP12-021 Ipponmatsu", () => {
     fiveDon.play({ type: "resolve-effect", optionId: "ipponmatsu" });
     expect(boardCard(fiveDon, "p1", "ipponmatsu")?.rested).toBe(true);
 
-    // OP12-040 Kuzan is <Special>.
     const special = gyukimaruSwing("op12-021-special", "OP12-040", 6);
     attack(special, "gyukimaru", "p1-leader");
     expect(effectOptions(special.state)).toContain("ipponmatsu");
   });
 
   it("is not held by an opponent's multi-rest Event either", () => {
-    // OP12-037 Demon Aura Nine Sword Style Asura rests 2 of the opponent's
-    // cards through `rest-opponent-cards`, a different path from a selector.
     const game = table("op12-021-asura")
       .withHand("p1", [instance("asura", "OP12-037")])
       .withLeader("p2", "OP12-020")
@@ -150,7 +133,6 @@ describe("OP12-021 Ipponmatsu", () => {
   });
 
   it("is not a target for an opponent's imperative On Play rest", () => {
-    // OP12-031 Tashigi's [On Play] rest is a `rest-character` pending effect.
     const game = table("op12-021-tashigi")
       .withHand("p1", [instance("tashigi", "OP12-031")])
       .withLeader("p2", "OP12-020")
@@ -182,7 +164,6 @@ describe("OP12-031 Tashigi", () => {
   covers("OP12-031", "[On Play]");
 
   it("reaches a Character whose printed cost is 6 or less, whatever it costs now", () => {
-    // OP17-089 Jaguar.D.Saul prints a cost under 6 and gives itself +12.
     const game = table("op12-031-base-cost")
       .withHand("p1", [instance("tashigi", "OP12-031")])
       .withBoard("p2", [character("saul", "OP17-089")])
@@ -199,15 +180,14 @@ describe("OP12-022 Inuarashi", () => {
     const game = table("op12-022")
       .withBoard("p1", [character("inuarashi", "OP12-022")])
       .withBoard("p2", [
-        character("locked", "OP11-003", { rested: true }), // cost 5
-        character("free", "OP05-012", { rested: true }), // cost 3
-        character("big", "OP05-065", { rested: true }), // cost 6
+        character("locked", "OP11-003", { rested: true }),
+        character("free", "OP05-012", { rested: true }),
+        character("big", "OP05-065", { rested: true }),
       ])
       .withDeckTop("p2", [instance("p2-draw", "ST31-003")])
       .build();
 
     game.play({ type: "activate-main", summary: "Inuarashi" });
-    // The cost-6 body is out of range; both rested 5-or-less bodies are in.
     expect(effectOptions(game.state).sort()).toEqual([
       "done",
       "free",
@@ -268,8 +248,8 @@ describe("OP12-024 Gyukimaru", () => {
       .withGivenDon("p1", "p1-leader", 2)
       .withGivenDon("p1", "gyukimaru", 1)
       .withBoard("p2", [
-        character("six", "OP05-065"), // cost 6
-        character("seven", "ST31-004"), // cost 7
+        character("six", "OP05-065"),
+        character("seven", "ST31-004"),
       ])
       .build();
 
@@ -302,8 +282,8 @@ describe("OP12-033 Helmeppo", () => {
       .withBoard("p1", [character("helmeppo", "OP12-033")])
       .withBoard("p2", [
         character("attacker", "OP11-003"),
-        character("five", "OP11-003"), // cost 5
-        character("six", "OP05-065"), // cost 6
+        character("five", "OP11-003"),
+        character("six", "OP05-065"),
       ])
       .build();
 
@@ -312,7 +292,6 @@ describe("OP12-033 Helmeppo", () => {
     game.play({ type: "block", blockerInstanceId: "helmeppo" });
     expect(game.state.activeAttack?.targetInstanceId).toBe("helmeppo");
     expect(game.state.pendingEffect?.playerId).toBe("p1");
-    // The attacker is already rested, and the cost-6 body is out of range.
     expect(effectOptions(game.state).sort()).toEqual(["done", "five"]);
     game.play({ type: "resolve-effect", optionId: "five" });
     expect(boardCard(game, "p2", "five")?.rested).toBe(true);
@@ -327,10 +306,10 @@ describe("OP12-038 Two-Sword Style Rashomon", () => {
     const game = table("op12-038-main")
       .withHand("p1", [instance("rashomon", "OP12-038")])
       .withBoard("p2", [
-        character("four", "OP12-052", { rested: true }), // cost 4
-        character("three", "OP05-012", { rested: true }), // cost 3
-        character("five", "OP11-003", { rested: true }), // cost 5
-        character("active", "OP05-083"), // cost 2, active
+        character("four", "OP12-052", { rested: true }),
+        character("three", "OP05-012", { rested: true }),
+        character("five", "OP11-003", { rested: true }),
+        character("active", "OP05-083"),
       ])
       .build();
 
@@ -342,7 +321,6 @@ describe("OP12-038 Two-Sword Style Rashomon", () => {
 
     expect(ids(game.state.players.p2.board)).toEqual(["five", "active"]);
     expect(ids(game.state.players.p2.trash).sort()).toEqual(["four", "three"]);
-    // 1 for the Event and 2 for the clause's own DON!! rest.
     expect(game.state.players.p1.restedDon).toHaveLength(3);
   });
 
@@ -364,7 +342,7 @@ describe("OP12-038 Two-Sword Style Rashomon", () => {
       .build();
 
     attack(game, "attacker", "p1-leader");
-    game.pass(); // no block
+    game.pass();
     game.play({ type: "activate-counter-event" });
     resolveAll(game);
     expect(game.state.activeAttack?.counterPower).toBe(3_000);
@@ -402,8 +380,8 @@ describe("OP12-042 Alvida", () => {
     const game = table("op12-042-play")
       .withHand("p1", [instance("alvida", "OP12-042")])
       .withBoard("p2", [
-        character("one", "OP07-067"), // cost 1
-        character("two", "OP05-083"), // cost 2
+        character("one", "OP07-067"),
+        character("two", "OP05-083"),
       ])
       .withDeckTop("p2", [instance("deck-top", "ST31-003")])
       .build();
@@ -424,10 +402,10 @@ describe("OP12-048 Donquixote Rosinante", () => {
 
   it("rests itself and trashes a hand card instead of a blue {Navy} Character leaving the field", () => {
     const game = defending("op12-048")
-      .withLeader("p1", "OP05-041") // {Navy}, nothing that reads a trash
+      .withLeader("p1", "OP05-041")
       .withBoard("p1", [
         character("rosinante", "OP12-048"),
-        character("fullbody", "OP12-052"), // blue {Navy}
+        character("fullbody", "OP12-052"),
       ])
       .withHand("p1", [instance("fuel", "ST31-003")])
       .withHand("p2", [instance("gatling", "ST10-016")])
@@ -453,7 +431,7 @@ describe("OP12-048 Donquixote Rosinante", () => {
       .withLeader("p1", "OP05-041")
       .withBoard("p1", [
         character("rosinante", "OP12-048"),
-        character("tashigi", "OP12-031", { rested: true }), // green {Navy}
+        character("tashigi", "OP12-031", { rested: true }),
       ])
       .withHand("p1", [instance("fuel", "ST31-003")])
       .withHand("p2", [instance("gatling", "ST10-016")])
@@ -467,7 +445,6 @@ describe("OP12-048 Donquixote Rosinante", () => {
   });
 
   it("does not answer on its controller's own turn", () => {
-    // The opponent's OP12-104 Sentomaru Trigger K.O.s on p1's turn.
     const game = table("op12-048-own-turn")
       .withLeader("p1", "OP05-041")
       .withBoard("p1", [
@@ -499,7 +476,7 @@ describe("OP12-054 Marshall.D.Teach", () => {
 
   it("returns a cost-1-or-less Character from either board, never itself", () => {
     const game = table("op12-054")
-      .withLeader("p1", "OP06-080") // {The Seven Warlords of the Sea}
+      .withLeader("p1", "OP06-080")
       .withHand("p1", [instance("teach", "OP12-054")])
       .withBoard("p1", [character("own-one", "OP07-067")])
       .withBoard("p2", [
@@ -538,7 +515,7 @@ describe("OP12-069 Crocodile", () => {
 
   it("pays DON!! -1 for +2000 on the attacked card behind a Baroque Works Leader, once per turn", () => {
     const game = defending("op12-069")
-      .withLeader("p1", "OP14-079") // {Baroque Works}
+      .withLeader("p1", "OP14-079")
       .withBoard("p1", [character("crocodile", "OP12-069")])
       .withBoard("p2", [
         character("attacker", "OP11-003"),
@@ -594,7 +571,7 @@ describe("OP12-084 Emporio.Ivankov", () => {
 
   it("trashes the top 3 of the deck behind a {Revolutionary Army} Leader", () => {
     const game = table("op12-084")
-      .withLeader("p1", "OP05-002") // {Revolutionary Army}
+      .withLeader("p1", "OP05-002")
       .withHand("p1", [instance("ivankov", "OP12-084")])
       .withDeckTop("p1", [
         instance("a", "ST31-003"),
@@ -640,9 +617,9 @@ describe("OP12-091 Poker", () => {
   it("buries 3 trash cards to give up to 2 {SMILE} Characters +2000, once per turn", () => {
     const game = table("op12-091")
       .withBoard("p1", [
-        character("poker", "OP12-091"), // {SMILE}
-        character("sheepshead", "OP08-083"), // {SMILE}
-        character("brook", "ST31-003"), // not {SMILE}
+        character("poker", "OP12-091"),
+        character("sheepshead", "OP08-083"),
+        character("brook", "ST31-003"),
       ])
       .withTrash("p1", [
         instance("t1", "ST31-003"),
@@ -683,9 +660,8 @@ describe("OP12-101 Jewelry Bonney", () => {
 
   it("rests itself to give a {Supernovas} Leader +1000 through the opponent's next turn", () => {
     const game = table("op12-101")
-      .withLeader("p1", "OP12-020") // {Supernovas}
+      .withLeader("p1", "OP12-020")
       .withBoard("p1", [character("bonney", "OP12-101")])
-      // Both players draw on the way to p1's next turn.
       .withDeckTop("p1", [instance("p1-draw", "ST31-003")])
       .withDeckTop("p2", [instance("p2-draw", "ST31-003")])
       .build();
@@ -760,8 +736,8 @@ describe("OP12-104 Sentomaru", () => {
   it("K.O.s a cost-4-or-less Character off a Life Trigger", () => {
     const game = table("op12-104")
       .withBoard("p1", [
-        character("attacker", "OP11-003"), // cost 5
-        character("four", "OP12-052"), // cost 4
+        character("attacker", "OP11-003"),
+        character("four", "OP12-052"),
       ])
       .withLife("p2", [instance("sentomaru", "OP12-104")])
       .build();
@@ -784,7 +760,7 @@ describe("OP12-105 Trafalgar Lammy", () => {
 
   it("gives a [Trafalgar Law] card +2000 for the turn", () => {
     const game = table("op12-105")
-      .withLeader("p1", "OP10-022") // [Trafalgar Law]
+      .withLeader("p1", "OP10-022")
       .withHand("p1", [instance("lammy", "OP12-105")])
       .withBoard("p1", [
         character("law", "OP05-069"),
@@ -807,8 +783,6 @@ describe("OP12-105 Trafalgar Lammy", () => {
     expect(currentPower(game.state, "p1", "p1-leader")).toBe(5_000);
   });
   it("does nothing when played on the opponent's turn", () => {
-    // OP15-106 Octoballoon's Life Trigger draws, then plays a yellow
-    // Character of cost 2 or less from hand -- Lammy, on p2's turn.
     const game = defending("op12-105-their-turn")
       .withLeader("p1", "OP10-022")
       .withHand("p1", [instance("lammy", "OP12-105")])
@@ -868,7 +842,7 @@ describe("OP12-107 Donquixote Doflamingo", () => {
       .withLife("p1", [instance("l1", "ST31-003")])
       .withBoard("p1", [character("doflamingo", "OP12-107", { rested: true })])
       .withDeckTop("p1", [instance("next", "ST31-003")])
-      .withBoard("p2", [character("attacker", "OP05-065")]) // 8000
+      .withBoard("p2", [character("attacker", "OP05-065")])
       .build();
 
     attack(game, "attacker", "doflamingo");
@@ -879,8 +853,6 @@ describe("OP12-107 Donquixote Doflamingo", () => {
   });
 
   it("adds no Life when K.O.'d on its controller's own turn", () => {
-    // OP05-087 Hakuba's [When Attacking] K.O.s one of its own controller's
-    // Characters as its cost.
     const game = table("op12-107-own-turn")
       .withLife("p1", [instance("l1", "ST31-003")])
       .withBoard("p1", [
@@ -909,8 +881,8 @@ describe("OP12-109 Pacifista", () => {
     const game = table("op12-109")
       .withBoard("p1", [
         character("attacker", "OP11-003"),
-        character("one", "OP07-067"), // cost 1
-        character("two", "OP05-083"), // cost 2
+        character("one", "OP07-067"),
+        character("two", "OP05-083"),
       ])
       .withLife("p2", [instance("pacifista", "OP12-109")])
       .build();
@@ -936,11 +908,11 @@ describe("OP12-116 We'll Ring the Bell Waiting for You!!", () => {
     const game = table("op12-116")
       .withHand("p1", [instance("bell", "OP12-116")])
       .withDeckTop("p1", [
-        instance("raki", "OP06-113"), // {Shandian Warrior}
-        instance("noland", "OP08-109"), // [Mont Blanc Noland]
-        instance("genbo", "OP06-105"), // {Shandian Warrior}
+        instance("raki", "OP06-113"),
+        instance("noland", "OP08-109"),
+        instance("genbo", "OP06-105"),
         instance("brook", "ST31-003"),
-        instance("bell-2", "OP12-116"), // {Shandian Warrior}, but an Event
+        instance("bell-2", "OP12-116"),
         instance("sixth", "ST31-003"),
       ])
       .build();
@@ -987,10 +959,10 @@ describe("OP12-117 Slam Gibson", () => {
 
   it("rests 5 DON!! to add a cost-9-or-less Character to its owner's Life face-down", () => {
     const game = table("op12-117")
-      .withLeader("p1", "OP12-020") // {Supernovas}
+      .withLeader("p1", "OP12-020")
       .withHand("p1", [instance("gibson", "OP12-117")])
       .withLife("p2", [instance("life", "ST31-003")])
-      .withBoard("p2", [character("luffy", "ST31-004")]) // cost 7
+      .withBoard("p2", [character("luffy", "ST31-004")])
       .build();
 
     game.play({ type: "activate-main", summary: "Slam Gibson" });
@@ -1001,7 +973,6 @@ describe("OP12-117 Slam Gibson", () => {
     expect(game.state.players.p2.board).toHaveLength(0);
     expect(ids(game.state.players.p2.life)).toEqual(["life", "luffy"]);
     expect(game.state.players.p2.life[1]?.faceUp ?? false).toBe(false);
-    // 1 for the Event and 5 for the clause.
     expect(game.state.players.p1.restedDon).toHaveLength(6);
   });
 
@@ -1072,8 +1043,6 @@ describe("OP12-040 Kuzan's Leader and a {Navy} replacement's hand trash", () => 
   });
 
   it("draws when the replacement answers an imperative K.O. as well", () => {
-    // OP15-036 Ryuma's [On Play] K.O. is a `ko-character` pending effect,
-    // which pays a hand-trash replacement through its own step.
     const game = defending("op12-040-ryuma")
       .withLeader("p1", "OP12-040")
       .withBoard("p1", [character("borsalino", "OP12-053", { rested: true })])

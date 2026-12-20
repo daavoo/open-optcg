@@ -22,7 +22,6 @@ import {
   type LlmChatResponse,
 } from "@one-piece-sim/agents/llm";
 
-/** The label of the first offered action whose line matches, as the model reads it. */
 function labelMatching(content: string, needle: string): string | undefined {
   for (const line of content.split("\n")) {
     const match = /^- (action-\d+): (.*)$/.exec(line);
@@ -226,8 +225,6 @@ describe("LLM agent", () => {
 
     expect(bodies[0]).not.toHaveProperty("temperature");
     expect(bodies[0]).toMatchObject({ store: false });
-    // No provider summary is asked for: the answer's own `reasoning` field is
-    // what the trace and the match history show.
     expect(bodies[0]).not.toHaveProperty("reasoning");
     expect(bodies[1]).toMatchObject({ temperature: 0.5 });
     expect(bodies[1]).not.toHaveProperty("previous_response_id");
@@ -260,8 +257,6 @@ describe("LLM agent", () => {
       (bodies[2] as { input: [{ content: unknown }, { content: unknown }] })
         .input[0].content,
     ).toMatchObject([{ prompt_cache_breakpoint: { mode: "explicit" } }]);
-    // ...and the user message does not. It is fresh on every call, so a marker
-    // there would write an entry no later request could ever read.
     expect(
       (bodies[2] as { input: [{ content: unknown }, { content: unknown }] })
         .input[1].content,
@@ -314,20 +309,16 @@ describe("LLM agent", () => {
     expect(client.requests[0]?.messages[0]?.content).not.toContain(
       "Roronoa Zoro [OP12-020]",
     );
-    // Every request is the same two messages: nothing accumulates between them.
     expect(client.requests[1]?.messages.map((message) => message.role)).toEqual(
       ["system", "user"],
     );
     expect(agent.history).toHaveLength(3);
-    // The answer's own reasoning is the why; the provider's summary stays
-    // beside it rather than standing in for it.
     expect(agent.lastReasoning).toBe("This is the visible decision reasoning.");
     expect(agent.lastReasoningSummary).toBe(
       "This is the provider's reasoning summary.",
     );
 
     const latest = client.requests[1]!.messages.at(-1)!.content;
-    // The position as Markdown: one section per zone, one line per card.
     expect(latest).toContain("# YOUR STATE");
     expect(latest).toContain("# OPPONENT'S STATE");
     expect(latest).toContain("# RECENT EVENTS");
@@ -341,14 +332,6 @@ describe("LLM agent", () => {
       `- hand-1: ${observation.self.hand[0]!.cardNumber}`,
     );
 
-    // The Race Arithmetic numbers, computed rather than asked for.
-    // `counterPowerInHand` is the one that cannot be recovered from the board:
-    // the hand is listed by card number, and the printed Counter lives in the
-    // card text rather than beside each hand entry.
-    //
-    // This decision is p2's mulligan on p1's turn, so the turn-relative half is
-    // the defensive one: the offensive pair would be describing a turn that has
-    // not started. Nothing can attack on turn 1 either way.
     const counterPowerInHand = observation.self.hand.reduce(
       (sum, card) => sum + card.counter,
       0,
@@ -359,21 +342,15 @@ describe("LLM agent", () => {
     );
     expect(latest).toContain(`- counterPowerInHand: ${counterPowerInHand}`);
     expect(latest).toContain("- incomingAttacksLeftThisTurn: 0");
-    // Your Leader always declares, so this never reads 0.
     expect(latest).toContain(
       `- yourAttackersNextTurn: ${1 + observation.self.board.length}`,
     );
 
-    // Every legal action is offered, labelled by position, with the engine's
-    // own summary as the line.
     observation.legalActions.forEach((action, index) => {
       expect(latest).toContain(`- action-${index + 1}: ${action.summary}`);
     });
-    // ...and the engine IDs are not shown at all: the labels are the interface.
     expect(latest).not.toContain(observation.legalActions[0]!.actionId);
 
-    // No match context was given to this agent, so no card text is in the
-    // system prompt and every visible card arrives in the request instead.
     const firstRequest = client.requests[0]!.messages.at(-1)!.content;
     expect(firstRequest).toContain("# CARD TEXT NOT IN MATCH CONTEXT");
     expect(firstRequest).toContain(
@@ -414,11 +391,7 @@ describe("LLM agent", () => {
   });
 
   it("sends the engine's text for an own-deck card the dossier named without it", async () => {
-    // The browser's shape: the dossier is built in a worker that holds no text
-    // pack, so the seat's own deck list is names and stats, while the engine --
-    // on the thread that does hold the pack -- puts the words in `cardFacts`.
-    // Deduping on the card number alone dropped exactly those, which is how a
-    // seat came to read its opponent's cards and not its own.
+    // Regression: deduping by cardNumber alone omitted cardFacts text when dossier was built without the text pack.
     const restore = loadedPrintedTextPack();
     clearPrintedText();
     try {
@@ -428,7 +401,6 @@ describe("LLM agent", () => {
         p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
         seed: "llm-own-deck-text",
       });
-      // Rendered while the process holds no text, the way the worker does it.
       const context = llmMatchContext(
         "(Red) Monkey.D.Luffy - Starter Deck 31",
         deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
@@ -437,8 +409,6 @@ describe("LLM agent", () => {
       );
       const client = new RecordingClient();
       const agent = new LlmAgent(client, context);
-      // A card of the seat's own deck that the position makes visible, so the
-      // engine has an opinion about it and the deck list names it.
       const own = Object.keys(created.cardFacts).find(
         (cardNumber) =>
           deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!.cards[
@@ -450,8 +420,6 @@ describe("LLM agent", () => {
         [own!]: { effect: "[On Play] SENTINEL CLAUSE", trigger: "" },
       });
 
-      // Re-observed, so the facts are the ones a process holding the pack
-      // produces -- which is what the browser's engine thread always had.
       await agent.chooseAction(service.observe(created.gameId, "p1"));
 
       const prompt = client.requests[0]!.messages[0]!.content;
@@ -482,8 +450,6 @@ describe("LLM agent", () => {
             cardNumber
           ] !== undefined,
       )!;
-      // Loaded *before* the dossier renders, which is what the fixed browser
-      // does: the deck list itself carries the words, so nothing resends them.
       loadPrintedText({
         [own]: { effect: "[On Play] SENTINEL CLAUSE", trigger: "" },
       });
@@ -527,17 +493,10 @@ describe("LLM agent", () => {
 
     await agent.chooseAction(observation);
 
-    // A dossier that prints an [On Play] the engine drops invites the agent to
-    // build a turn around it. One match was lost to exactly that: eight DON!!
-    // spent on OP16-119 at 1 Life for a Life gain that never happened. Both of
-    // that card's clauses now resolve, so the note it used to carry is gone --
-    // `promptCard` still renders one for anything `UNIMPLEMENTED_CLAUSES` lists,
-    // and the register is empty.
     const prompt = client.requests[0]!.messages[0]!.content;
     expect(UNIMPLEMENTED_CLAUSES).toEqual([]);
     expect(prompt).toContain('number="OP16-119"');
     expect(prompt).not.toContain("<unimplemented>");
-    // The prompt carries the printed text only where the process holds it.
     if (hasPrintedText()) {
       const teach = prompt.slice(prompt.indexOf('number="OP16-119"'));
       const card = teach.slice(0, teach.indexOf("</card>"));
@@ -750,8 +709,6 @@ describe("LLM agent", () => {
       "attach-don",
       "attack",
     ]);
-    // The attack is matched by its attacker and target, not by the ID the model
-    // saw: that ID named revision 0 and the attack is declared at revision 2.
     const attack = steps[2]!;
     expect(attack.type === "attack" && attack.attackerInstanceId).toBe(
       attackerInstanceId,
@@ -787,8 +744,6 @@ describe("LLM agent", () => {
     };
     let calls = 0;
     const agent = new LlmAgent({
-      // Answer with the plan built from whatever this request offered, so a
-      // second call is a real second decision rather than a stale replay.
       async complete(request) {
         calls += 1;
         const content = request.messages.at(-1)?.content ?? "";
@@ -806,9 +761,6 @@ describe("LLM agent", () => {
     });
 
     expect((await agent.chooseAction(observation)).type).toBe("attach-don");
-    // The Character the plan aimed at is gone, so the attack step matches
-    // nothing. The decision has to come back to the model rather than landing
-    // on whatever attack is left.
     const next = await agent.chooseAction({
       ...observation,
       revision: 1,
@@ -874,10 +826,6 @@ describe("LLM agent", () => {
   });
 
   it("spreads one DON!! plan across several targets", async () => {
-    // The grammar used to insist every DON!! in a plan go to the same target,
-    // which cost a recorded game: three DON!! went onto a Rush Character the
-    // defender's whole hand could not Counter while two other attackers sat a
-    // Counter point short of connecting, because "one each" was not sayable.
     const base = new GameService().create({
       p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
       p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
@@ -914,9 +862,6 @@ describe("LLM agent", () => {
 
     const first = await agent.chooseAction(observation);
     expect(first.actionId).toBe("r5:attach:leader-p1");
-    // The second target is taken from the plan, off the same model call: the
-    // IDs are renumbered by the attachment, so the step is matched by the
-    // instance it named rather than by the ID it was written as.
     const second = await agent.chooseAction({
       ...observation,
       revision: 6,
@@ -964,8 +909,6 @@ describe("LLM agent", () => {
         if (calls === 1) {
           return {
             content: JSON.stringify({
-              // Playing a card is not an attachment, so it cannot ride along in
-              // a DON!! plan however many IDs are named.
               actionIds: ["r5:attach:leader-p1", "r5:play:1:p1-card-1"],
               reasoning: "Pump, then develop.",
             }),
@@ -1077,7 +1020,6 @@ describe("LLM agent", () => {
         targetPower: 3000,
         counterPower: 0,
         counterShortfall: 3001,
-        // A Character target, so a hit takes no Life at all.
         lifeCost: 0,
       },
     };
@@ -1141,8 +1083,6 @@ describe("LLM agent", () => {
     await agent.chooseAction(observation);
     expect(payloads[0]).not.toContain("previousPlan");
 
-    // No advisory natural-language plan is duplicated into the next
-    // observation; the request describes the position, not the last answer.
     await agent.chooseAction({
       ...observation,
       revision: 1,
@@ -1226,7 +1166,6 @@ describe("LLM agent", () => {
     });
 
     await expect(agent.chooseAction(observation)).resolves.toEqual(selected);
-    // A single choice, not a counter plan: the answer shape asks for one id.
     expect(requestPayload).toContain("Then reply with: one action id");
   });
 
@@ -1245,20 +1184,12 @@ describe("LLM agent", () => {
     expect(client.requests[1]?.messages.map((message) => message.role)).toEqual(
       ["system", "user"],
     );
-    // No history to read it off any more, so the action this seat took last is
-    // named explicitly on every request.
     expect(client.requests[1]!.messages[1]!.content).toContain(
       `Your last action: ${first.summary}`,
     );
   });
 
   it("names the reason it gave for the action it took last", async () => {
-    // A decision sequence has no other memory. The recorded discard that
-    // prompted this trashed its own 10-cost finisher one decision after
-    // writing "retain Linlin", because the second half of a two-card discard
-    // was shown what it had done and not why -- and on the opponent's turn,
-    // which is where such sequences mostly arrive, no turn plan is shown or
-    // kept to carry it.
     const observation = new GameService().create({
       p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
       p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
@@ -1273,19 +1204,12 @@ describe("LLM agent", () => {
     expect(client.requests[1]!.messages[1]!.content).toContain(
       "Why you chose it: This is the visible decision reasoning.",
     );
-    // Nothing to report at the first decision of a game, so the line is absent
-    // rather than empty.
     expect(client.requests[0]!.messages[1]!.content).not.toContain(
       "Why you chose it:",
     );
   });
 
   it("counts given DON!! into what each seat can spend next turn", async () => {
-    // The cost area is not the seat's DON!! total: what it has given is still
-    // its own and comes back at its Refresh. A recorded seat read the cost-area
-    // line as the total, called a 10-cost card in hand uncastable on five, and
-    // trashed it to a discard cost the turn before its Refresh would have
-    // handed it ten.
     const game = scenario()
       .decks(
         "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -1302,24 +1226,15 @@ describe("LLM agent", () => {
     await agent.chooseAction(observe(game.state, "p2"));
 
     const content = client.requests[0]!.messages[1]!.content;
-    // Five left in the cost area, three on the board, and the DON!! Phase adds
-    // the last two: the whole DON!! deck, which is the point -- the cost-area
-    // line alone reads five.
     expect(content).toContain(
       "- DON!! next turn: 10 (5 in the cost area, 3 given and returning at your Refresh, 2 added from the DON!! deck).",
     );
-    // The same sum for the other seat, off its own numbers and its own Refresh
-    // -- which is the next turn, not the one after.
     expect(content).toMatch(
       /- DON!! next turn: \d+ \(\d+ in the cost area, \d+ given and returning at their Refresh, \d+ added from the DON!! deck\)\./,
     );
   });
 
   it("subtracts DON!! an effect holds back from the seat's next Refresh", async () => {
-    // OP10-033 Nami, the one card in the pool that makes "cost area plus given"
-    // the wrong answer: the held DON!! stays rested through the Refresh instead
-    // of coming back with the rest, so a projection that does not subtract it
-    // credits the opponent with DON!! they will not have.
     const game = scenario()
       .decks(
         "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -1344,8 +1259,6 @@ describe("LLM agent", () => {
 
     await agent.chooseAction(observe(game.state, "p1"));
 
-    // Six active and three rested, less the one held down, and one DON!! left
-    // in their deck for the DON!! Phase.
     expect(client.requests[0]!.messages[1]!.content).toContain(
       "- DON!! next turn: 9 (8 in the cost area, 0 given and returning at their Refresh, 1 added from the DON!! deck).",
     );
@@ -1379,9 +1292,6 @@ describe("LLM agent", () => {
   });
 
   it("still reads the reasoning a conversation wrote as a rationale", async () => {
-    // The field was `rationale`, beside a separate `turnPlan`, until they were
-    // folded into one. A conversation replayed from a trace of that shape still
-    // has to yield its reasoning rather than dropping it.
     const service = new GameService();
     const observation = service.create({
       p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
@@ -1469,8 +1379,6 @@ describe("LLM agent", () => {
       p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
       seed: "llm-invalid-action",
     });
-    // The failure that ended a benchmark run: `r77-pass-counter` for
-    // `r77:pass-counter`. The right decision, punctuated wrong.
     const wanted = observation.legalActions[0]!.actionId;
     let calls = 0;
     const agent = new LlmAgent({
@@ -1516,9 +1424,6 @@ describe("LLM agent", () => {
   });
 
   it("sends the same two messages however long the game runs", async () => {
-    // The whole point of the stateless call: nothing accumulates. A game that
-    // used to reach 46 requests with 135 replayed conversation items now
-    // reaches 46 requests that each carry a system message and one position.
     const observation = new GameService().create({
       p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
       p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
@@ -1546,8 +1451,6 @@ describe("LLM agent", () => {
         "user",
       ]);
     }
-    // The system message is identical every time, which is what makes it the
-    // cacheable prefix now that it is the only stable part of the request.
     const systems = new Set(
       client.requests.map((request) => request.messages[0]!.content),
     );
@@ -1555,9 +1458,6 @@ describe("LLM agent", () => {
   });
 
   it("leaves out card text the system prompt already carries", async () => {
-    // Card text is the largest thing in an observation and the match context
-    // already holds most of it. Sending it again would pay for it twice, since
-    // only the system message is cached.
     const observation = new GameService().create({
       p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
       p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
@@ -1581,12 +1481,9 @@ describe("LLM agent", () => {
     const unlistedNumbers = [...section.matchAll(/^- ([A-Z0-9-]+): \{/gm)].map(
       (match) => match[1]!,
     );
-    // Nothing the system prompt describes is described again.
     for (const cardNumber of unlistedNumbers) {
       expect(system).not.toContain(`<card number="${cardNumber}"`);
     }
-    // ...and every card in play is described by one of the two, so no card can
-    // be named in the state with its text nowhere.
     for (const cardNumber of Object.keys(observation.cardFacts)) {
       const described =
         system.includes(`<card number="${cardNumber}"`) ||
@@ -1596,10 +1493,6 @@ describe("LLM agent", () => {
   });
 
   it("recounts events the way the history modal writes them", async () => {
-    // The same `eventText` a person reads in the app, from this seat. Two
-    // phrasings of one event log is two things to keep true as events change,
-    // and the app's is the one that gets looked at -- so the model gets that
-    // one, and no engine instance ID survives into the sentences.
     const service = new GameService();
     let observation = service.create({
       p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
@@ -1641,22 +1534,13 @@ describe("LLM agent", () => {
       .filter((events) => events.includes("- "));
     expect(withEvents.length).toBeGreaterThan(0);
     for (const events of withEvents) {
-      // Sentences, not flattened records: no `type=value` pairs and no raw
-      // engine instance IDs.
       expect(events).not.toMatch(/p[12]-(?:card-\d+|leader)/);
       expect(events).not.toContain("cardInstanceId=");
     }
-    // ...and at least one line reads as the app would write it.
     expect(withEvents.join("\n")).toMatch(/- (?:You|Opponent|The opponent's) /);
   });
 
   it("sends no derived count of the attacks that reach the Leader", async () => {
-    // Both figures were removed rather than corrected. They re-decided, outside
-    // the engine, which bodies may attack a Leader, and a recorded game was
-    // told `attacksReachingLeaderNow: 4` with three such attacks on offer --
-    // the fourth body held [Rush: Character] and could not attack a Leader at
-    // all. The engine's own list of attacks is the number, and it cannot drift
-    // from legality the way a second reading of the board can.
     const service = new GameService();
     const observation = service.create({
       p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
@@ -1682,22 +1566,14 @@ describe("LLM agent", () => {
     const situation = (content.split("# SITUATION")[1] ?? "").split("\n#")[0]!;
     expect(situation).not.toContain("attacksReachingLeaderNow");
     expect(situation).not.toContain("lifeDamageReachingLeaderNow");
-    // The standing figures stay, in their bare form: they are counts of the
-    // position, not a second opinion on what the engine will offer.
     expect(situation).toMatch(/^- ownLife: \d+$/m);
     expect(situation).toMatch(/^- opponentLife: \d+$/m);
-    // ...and the instructions send the reader to the action list instead.
     expect(requests[0]!.messages[0]!.content).toContain(
       "it is the AVAILABLE ACTIONS list, which is the engine's own answer and cannot be wrong",
     );
   });
 
   it("says outright that a Character played this turn cannot attack", async () => {
-    // The board printed `played turn 3` under `Turn 3.` and left the reader to
-    // join the two. A recorded game shows the join not being made: a defender
-    // spent Kaido's once-per-turn DON!! -1 shrinking a Sanji played that very
-    // turn, calling it "the opponent's only remaining attacker", on a body that
-    // could not swing. `summoningSick` was in the observation the whole time.
     const game = scenario()
       .decks(
         "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -1714,8 +1590,6 @@ describe("LLM agent", () => {
 
     const client = new RecordingClient();
     const agent = new LlmAgent(client);
-    // The defender's seat, mid-battle: the freshly played Character is on the
-    // opponent's board, exactly as the recorded game showed it.
     await agent.chooseAction(observe(game.state, "p2"));
 
     const board = (
@@ -1726,22 +1600,11 @@ describe("LLM agent", () => {
     expect(board).toContain(
       "cannot attack this turn: played turn 3 and has no [Rush]",
     );
-    // And only there. A body that has been down since turn 1 is an attacker,
-    // and a line on every Character would be read on none of them.
     expect(board.split("cannot attack this turn")).toHaveLength(2);
     expect(board).toContain("played turn 1");
   });
 
   it("names an ability the board holds and cannot use, and the keyword it would switch on", async () => {
-    // The turn a recorded game threw away. All seven DON!! went on ST31-004
-    // Monkey.D.Luffy, so they sit rested; the body is summoning-sick, the
-    // Leader gift is behind `[DON!! x1]` with nothing attached, and Thousand
-    // Sunny is active with a rested DON!! for either of them. The prompt showed
-    // `keywords: none`, "has no [Rush]" and no sign the Leader had an ability
-    // at all, so the Stage DON!! went to the Character, the Leader gift was
-    // never activated, and the third given DON!! that switches on ST31-004's
-    // [Rush] -- a 9000-power attack into a 7000 Leader on 3 Life -- never
-    // happened.
     const game = scenario()
       .decks(
         "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -1767,19 +1630,10 @@ describe("LLM agent", () => {
     expect(board).toContain(
       "its own text can switch on [Rush] this turn -- meet that condition and it attacks",
     );
-    // The Stage's own activation is available, so it is in the action list and
-    // says nothing here -- a line under every ability would be read under none.
     expect(board).not.toContain("[Activate: Main] not available");
   });
 
   it("says outright that a [Rush: Character] body cannot reach the Leader", async () => {
-    // The half-permission, and the one that decided a recorded game. Two
-    // EB04-007 Zoros, both 9000 and both active: the one played this turn holds
-    // the granted keyword and may attack Characters only. Its board line said
-    // `keywords: none` -- `hasKeyword` had no branch for the grant -- and the
-    // SITUATION section counted it among the attacks reaching the Leader, so
-    // the seat believed it had a Leader swing to spare and spent the one it
-    // actually had on a Character.
     const game = scenario()
       .decks(
         "(Red/Yellow) Jewelry Bonney - Official Feature Deck",
@@ -1789,12 +1643,11 @@ describe("LLM agent", () => {
       .atTurn(11, { active: "p1" })
       .withHand("p1", [instance("fresh", "EB04-007")])
       .withBoard("p1", [character("veteran", "EB04-007", { playedTurn: 9 })])
-      // A printed 8000, which is what turns EB04-007's activation on.
+      // OP16-011 has printed 8000 power, which is required to enable EB04-007's activation.
       .withBoard("p2", [character("vista", "OP16-011", { rested: true })])
       .build();
     game.play({ type: "play-card", cardNumber: "EB04-007" });
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });
-    // The activation grants the keyword and opens no choice of its own.
     game.play({ type: "activate-main", sourceInstanceId: "fresh" });
 
     const client = new RecordingClient();
@@ -1804,15 +1657,10 @@ describe("LLM agent", () => {
       "- stage:",
     )[0]!;
 
-    // The keyword itself, now that the observation reports the grant.
     expect(board).toContain("keywords: Rush: Character");
     expect(board).toContain("can attack Characters ONLY this turn");
-    // And the restriction is stated once, about the body it applies to: the
-    // same card played two turns ago attacks whatever it likes.
     expect(board.split("can attack Characters ONLY")).toHaveLength(2);
 
-    // The offers are the count the prompt now sends the model to. The freshly
-    // played Zoro is labelled `board-2`, and no line pairs it with op-leader.
     const offers = (content.split("# AVAILABLE ACTIONS")[1] ?? "").split("\n");
     const leaderSwings = offers.filter((line) =>
       line.includes("target op-leader"),
@@ -1821,8 +1669,6 @@ describe("LLM agent", () => {
     for (const swing of leaderSwings) {
       expect(swing).not.toContain("attacker board-2");
     }
-    // ...while it is offered against the Character, so it is an attacker, just
-    // not one that can take Life.
     expect(
       offers.some(
         (line) =>
@@ -1833,12 +1679,6 @@ describe("LLM agent", () => {
   });
 
   it("recounts two turns of events, not the whole game", async () => {
-    // With no conversation to read back through, the event log is the only
-    // place the recent past is recounted -- and both obvious bounds are wrong.
-    // The whole log is the growth statelessness exists to stop paying for;
-    // "since this seat last decided" assumes an earlier message that no longer
-    // exists, so a seat that countered mid-turn would resume mid-turn with no
-    // account of how the board got there.
     const service = new GameService();
     let observation = service.create({
       p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
@@ -1850,9 +1690,7 @@ describe("LLM agent", () => {
     const agent = new LlmAgent({
       async complete(request) {
         requests.push(structuredClone(request));
-        // Declining wherever declining is offered: a Counter step answered with
-        // one arbitrary card is a plan the engine rejects outright, and this
-        // test is about the event window rather than about play.
+        // Prefer declining counters because answering a Counter step with one arbitrary card is rejected by the engine.
         const content = request.messages.at(-1)!.content;
         const chosen =
           labelMatching(content, "without more counters") ??
@@ -1884,8 +1722,6 @@ describe("LLM agent", () => {
         "# SITUATION",
       )[0]!;
       expect(events).not.toContain("game-created");
-      // Two turn boundaries inside the window, whoever's turn it is: reaching
-      // back further during the opponent's turn would send three turns.
       expect(events.split("turn-ended").length - 1).toBeLessThanOrEqual(2);
     }
   });
@@ -1955,12 +1791,6 @@ describe("prompt cache breakpoints", () => {
 
   it("marks the system message and nothing else", async () => {
     const bodies: unknown[] = [];
-    // There is no history to mark any more. A request is the system prompt and
-    // one position, so there is exactly one prefix worth writing, and it is in
-    // the same place on every call of the game -- which is what makes it
-    // readable by all of them. This used to place three markers and strip
-    // older ones, because the conversation grew and each call needed the
-    // previous call's marker to survive into it.
     await new OpenAiChatClient({
       model: "gpt-5.6",
       apiKey: "test",
@@ -1996,11 +1826,6 @@ describe("prompt cache breakpoints", () => {
   });
 
   it("keeps the response format identical as the legal actions change", async () => {
-    // The response format is part of the cached prefix. Listing the legal IDs
-    // in it changed the prefix on every decision, so every request rewrote the
-    // whole cache and read none of it: measured against the API, a constant
-    // schema reads its prefix from the second call on, a per-decision enum
-    // never reads at all.
     const bodies: unknown[] = [];
     const fetch = respond(bodies) as unknown as typeof globalThis.fetch;
     const client = new OpenAiChatClient({
@@ -2020,8 +1845,6 @@ describe("prompt cache breakpoints", () => {
     const format = (body: unknown) => (body as { text: unknown }).text;
     expect(format(bodies[1])).toEqual(format(bodies[0]));
     expect(JSON.stringify(format(bodies[0]))).not.toContain("r0:pass");
-    // The shape is still enforced, which is what the enum was there for: the
-    // lost run answered `r77-pass-counter`, a hyphen where the ID uses a colon.
     const pattern = new RegExp(
       (
         format(bodies[0]) as {
@@ -2033,9 +1856,6 @@ describe("prompt cache breakpoints", () => {
         }
       ).format.schema.properties.actionIds.items.pattern,
     );
-    // The labels the request offers, and nothing else. The pattern is constant
-    // across calls, which is what keeps the schema prefix cacheable -- a
-    // per-decision enum of the legal IDs made it change every call.
     expect(pattern.test("action-1")).toBe(true);
     expect(pattern.test("action-12")).toBe(true);
     expect(pattern.test("r77:pass-counter")).toBe(false);
@@ -2063,9 +1883,6 @@ describe("prompt cache breakpoints", () => {
       reasoningEffort: "low",
     });
 
-    // Effort without a summary sends effort alone -- gpt-5.6 returned an empty
-    // summary on most calls even at `detailed`, so paying for one by default
-    // bought latency and nothing else.
     expect(bodies[0]).toMatchObject({ reasoning: { effort: "low" } });
     expect((bodies[0] as { reasoning: object }).reasoning).not.toHaveProperty(
       "summary",

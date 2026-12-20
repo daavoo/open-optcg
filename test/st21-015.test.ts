@@ -110,7 +110,6 @@ function character(
   };
 }
 
-/** Resolves the On K.O. program's pending choice, if any, for a K.O.'d Zoro. */
 function onKoChoices(state: GameState, zoroInstanceId: string): GameState {
   const koResult = createOnKoResult(
     state,
@@ -133,12 +132,7 @@ describe("ST21-015 Roronoa Zoro", () => {
     expect(cardFacts("ST21-015").cost).toBe(4);
     expect(cardFacts("ST21-015").power).toBe(5000);
     expect(cardFacts("ST21-015").counter).toBe(1000);
-    // "[printed text omitted -- pnpm card:text ST21-015]" is a granted keyword, not a
-    // printed one, so it is the engine's conditional layer that answers for it
-    // -- see the next test. `cardFacts` reporting it would hand it over for
-    // free at zero attached DON!!.
     expect(cardFacts("ST21-015").keywords).not.toContain("Rush");
-    // The [DON!! x2] gate is derived for allocation.
     expect(cardFacts("ST21-015").donRequirement).toBe(2);
   });
 
@@ -158,7 +152,6 @@ describe("ST21-015 Roronoa Zoro", () => {
   it("plays up to 1 qualifying red Character from hand on K.O.", () => {
     let state = scenario();
     state.players.p1.board = [character("zoro", "ST21-015")];
-    // OP11-003 Usopp: red, Straw Hat Crew, printed 6000 power.
     state.players.p1.hand = [card("usopp", "OP11-003")];
 
     state = onKoChoices(state, "zoro");
@@ -183,14 +176,9 @@ describe("ST21-015 Roronoa Zoro", () => {
   it("does not offer [Roronoa Zoro] as an On K.O. target", () => {
     let state = scenario();
     state.players.p1.board = [character("zoro", "ST21-015")];
-    // OP01-025 Roronoa Zoro is red, Straw Hat Crew, 5000 power -- excluded by
-    // the printed "other than [Roronoa Zoro]".
     state.players.p1.hand = [card("other-zoro", "OP01-025")];
 
     state = onKoChoices(state, "zoro");
-    // With no eligible target the On K.O. resolves to nothing instead of
-    // offering a "done" decision: the excluded Zoro is neither offered nor
-    // played.
     expect(state.pendingEffect).toBeNull();
     expect(state.players.p1.hand).toContainEqual(
       card("other-zoro", "OP01-025"),
@@ -201,8 +189,6 @@ describe("ST21-015 Roronoa Zoro", () => {
   it("filters On K.O. targets by color and printed power", () => {
     let state = scenario();
     state.players.p1.board = [character("zoro", "ST21-015")];
-    // ST31-004 Luffy is red but 9000 power; FIX-001 has no red color. Neither
-    // satisfies "[printed text omitted -- pnpm card:text ST31-004]".
     state.players.p1.hand = [
       card("big-luffy", "ST31-004"),
       card("fixture", "FIX-001"),
@@ -272,10 +258,6 @@ describe("ST21-015 Roronoa Zoro", () => {
 describe("ST21-015 Roronoa Zoro gains [Rush] from the Leader's gift", () => {
   covers("ST21-015", "static");
 
-  // The Red Luffy Community list's Rush line: Zoro lands, the Leader takes 1
-  // DON!! for its [DON!! x1], and its [Activate: Main] gives Zoro 2 of the
-  // DON!! rested paying for it -- [DON!! x2], so Zoro attacks the turn it
-  // was played.
   function zoroPlayed() {
     const game = position()
       .decks(

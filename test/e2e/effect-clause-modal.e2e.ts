@@ -6,23 +6,6 @@ const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
 ).href;
 
-/**
- * The decision modal, on a clause the player did not click.
- *
- * "Resolve Lucy's card effect" over four card faces named the card asking and
- * nothing it wanted, and each face was labelled "Choose <name>" -- the name
- * already printed on the picture beside it. The three things the screen now
- * carries are asserted here rather than only in unit tests, because a label
- * nothing renders is a label nobody checks:
- *
- *   - the clause, or in a build with no text pack like this one its printed
- *     marker, which is what says *when* an ability nobody clicked fired;
- *   - "Trash", the verb the engine reports for where the card is going;
- *   - a way to read a card whose printed text is unreadable at thumbnail size.
- *
- * Turn 4 of a real game, stopped on the opponent's declared attack, which is
- * the timing that raises OP15-002's half of a clause it prints on two.
- */
 test("a decision modal says which clause it is resolving, and what each card choice does", async ({
   page,
 }) => {
@@ -66,19 +49,15 @@ test("a decision modal says which clause it is resolving, and what each card cho
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(savedMatch)),
   });
-  // Loading asks what the file is for; these drive the piloting half.
   await page.locator("#trace-pilot").click();
 
   const modal = page.locator(".decision-modal");
   await expect(modal.locator("h2")).toHaveText("Resolve Lucy's card effect");
-  // The card prints this clause under two markers at once and an
-  // `[Activate: Main]` besides; the one named is the one the battle belongs to.
   await expect(modal.locator(".effect-clause")).toHaveText(
     "[On Your Opponent's Attack]",
   );
 
-  // The label, not the button's accessible name: the card face inside the
-  // button contributes its own description to that.
+  // Assert on > b directly because the nested card face adds its own description to the button's accessible name.
   const pitches = modal.locator(".effect-card-choice");
   await expect(pitches.locator("> b")).toHaveText([
     "Trash",
@@ -95,7 +74,6 @@ test("a decision modal says which clause it is resolving, and what each card cho
   );
   await detail.locator(".card-detail-close").click();
 
-  // The button still takes the action its one-word label describes.
   await pitches.first().click();
   await expect(pitches).toHaveCount(3);
 });

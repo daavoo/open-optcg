@@ -16,21 +16,11 @@ import {
   type Game,
 } from "./support/index.js";
 
-/**
- * Clause-by-clause tests for OP11 cards no other file claimed.
- *
- * The same shape as `test/op11-clauses.test.ts`: an ordinary ST31 vs ST32
- * game on a bare table, with the OP11 card put into a hand, onto a board or
- * into Life, and each printed clause driven through the engine's own actions.
- * `pnpm card:text <card>` prints the text each block drives.
- */
-
 const DECKS = [
   "(Red) Monkey.D.Luffy - Starter Deck 31",
   "(Green) Roronoa Zoro - Starter Deck 32",
 ] as const;
 
-/** p1's Main Phase. */
 const table = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -38,7 +28,6 @@ const table = (seed: string) =>
     .atTurn(11, { active: "p1" })
     .bareTable();
 
-/** p2's Main Phase, for the clauses that answer p2's attacks and effects. */
 const defending = (seed: string) =>
   scenario()
     .decks(...DECKS)
@@ -96,7 +85,6 @@ const blockers = (game: Driven): string[] =>
       action.type === "block" ? [action.blockerInstanceId] : [],
     );
 
-/** `attacker` swings into `target`; the declaration's own prompts are left open. */
 function declare(game: Driven, attacker: string, target: string): void {
   game.play({
     type: "attack",
@@ -105,7 +93,6 @@ function declare(game: Driven, attacker: string, target: string): void {
   });
 }
 
-/** Passes the Block and Counter steps, so the battle resolves. */
 function passBattle(game: Driven): void {
   let guard = 0;
   while (game.state.phase === "block" || game.state.phase === "counter") {
@@ -117,7 +104,6 @@ function passBattle(game: Driven): void {
 describe("OP11-005 Smoker", () => {
   covers("OP11-005", "[Blocker]", "static");
 
-  /** p2's turn, with Smoker on p1's board and `cards` in p2's hand. */
   const threatened = (seed: string, given: number, hand: string) => {
     const builder = defending(seed)
       .withBoard("p1", [character("smoker", "OP11-005")])
@@ -146,12 +132,9 @@ describe("OP11-005 Smoker", () => {
   });
 
   it("with a DON!! given, survives a K.O. by a Character without <Special>", () => {
-    // OP06-007 Shanks is <Slash>.
     const game = threatened("op11-005-slash", 1, "OP06-007");
 
     game.play({ type: "play-card", cardNumber: "OP06-007" });
-    // Offered, as every K.O. target is; the immunity turns the K.O. aside
-    // when it lands.
     game.play({ type: "resolve-effect", optionId: "smoker" });
     resolveAll(game);
 
@@ -171,7 +154,6 @@ describe("OP11-005 Smoker", () => {
   });
 
   it("with a DON!! given, is still K.O.'d by a <Special> Character", () => {
-    // OP09-026 Sakazuki is <Special>.
     const game = threatened("op11-005-special", 1, "OP09-026");
 
     game.play({ type: "play-card", cardNumber: "OP09-026" });
@@ -186,7 +168,6 @@ describe("OP11-005 Smoker", () => {
     const game = threatened("op11-005-event", 1, "OP11-018");
 
     game.play({ type: "activate-main", cardNumber: "OP11-018" });
-    // No debuff; Smoker is 6000 with its DON!!, inside the K.O.'s reach.
     game.play({ type: "resolve-effect", optionId: "done" });
     game.play({ type: "resolve-effect", optionId: "smoker" });
     resolveAll(game);
@@ -203,8 +184,8 @@ describe("OP11-006 Zephyr", () => {
     const builder = table(seed)
       .withBoard("p1", [character("zephyr", "OP11-006")])
       .withBoard("p2", [
-        character("special", "OP09-082"), // <Special>, 6000
-        character("slash", "ST32-004"), // <Slash>
+        character("special", "OP09-082"),
+        character("slash", "ST32-004"),
       ]);
     return (
       given > 0 ? builder.withGivenDon("p1", "zephyr", given) : builder
@@ -215,7 +196,6 @@ describe("OP11-006 Zephyr", () => {
     const game = swinging("op11-006-attack", 1);
 
     declare(game, "zephyr", "p2-leader");
-    // Only the <Special> body is on offer.
     expect(effectOptions(game.state).sort()).toEqual(["done", "special"]);
     game.play({ type: "resolve-effect", optionId: "special" });
     resolveAll(game);
@@ -240,18 +220,17 @@ describe("OP11-007 Tashigi", () => {
 
   const board = () => [
     character("tashigi", "OP11-007"),
-    character("navy", "OP12-052"), // {Navy}, 6000
+    character("navy", "OP12-052"),
     character("other", "ST31-003"),
   ];
 
   it("rests itself to give a {Navy} Character +2000 behind a {Navy} Leader", () => {
     const game = table("op11-007-navy")
-      .withLeader("p1", "OP11-001") // Koby, {Navy}
+      .withLeader("p1", "OP11-001")
       .withBoard("p1", board())
       .build();
 
     game.play({ type: "activate-main", cardNumber: "OP11-007" });
-    // Tashigi is {Navy} too; the off-type body is not offered.
     expect(effectOptions(game.state).sort()).toEqual(
       ["done", "navy", "tashigi"].sort(),
     );
@@ -314,7 +293,7 @@ describe("OP11-010 Hibari", () => {
 
   it("gains +1000 when attacking and lets the {Navy} Leader attack an active Character", () => {
     const game = table("op11-010-attack")
-      .withLeader("p1", "OP11-001") // Koby, {Navy}
+      .withLeader("p1", "OP11-001")
       .withBoard("p1", [character("hibari", "OP11-010")])
       .withBoard("p2", [character("active", "ST32-004")])
       .withLife("p2", [instance("life", "ST32-004")])
@@ -421,14 +400,13 @@ describe("OP11-018 Honesty Impact", () => {
     const game = table("op11-018-main")
       .withHand("p1", [instance("impact", "OP11-018")])
       .withBoard("p2", [
-        character("giant", "OP05-044"), // 10000
+        character("giant", "OP05-044"),
         character("small", "ST32-004"),
       ])
       .build();
 
     game.play({ type: "activate-main", cardNumber: "OP11-018" });
     game.play({ type: "resolve-effect", optionId: "giant" });
-    // At 6000 now, so the K.O. reaches it.
     expect(effectOptions(game.state)).toContain("giant");
     game.play({ type: "resolve-effect", optionId: "giant" });
     resolveAll(game);
@@ -442,8 +420,8 @@ describe("OP11-018 Honesty Impact", () => {
     const game = defending("op11-018-trigger")
       .withLife("p1", [instance("life-impact", "OP11-018")])
       .withBoard("p2", [
-        character("attacker", "OP05-065"), // 8000: out of reach
-        character("six", "OP11-003"), // 6000
+        character("attacker", "OP05-065"),
+        character("six", "OP11-003"),
       ])
       .build();
 
@@ -468,7 +446,7 @@ describe("OP11-020 X Calibur", () => {
       .withBoard("p1", [character("friend", "ST31-003")])
       .withBoard("p2", [
         character("attacker", "ST32-004"),
-        character("six", "OP11-003"), // 6000
+        character("six", "OP11-003"),
       ])
       .withActiveAttack(ATTACK, "counter")
       .build();
@@ -594,11 +572,11 @@ describe("OP11-034 Hatchan", () => {
 
   it("rests itself to stop a cost-3 Character resting through the opponent's next turn", () => {
     const game = table("op11-034-lock")
-      .withLeader("p1", "OP11-022") // Shirahoshi, {Merfolk}
+      .withLeader("p1", "OP11-022")
       .withBoard("p1", [character("hatchan", "OP11-034")])
       .withBoard("p2", [
-        character("small", "ST32-001"), // cost 1
-        character("big", "ST32-004"), // cost 4: out of reach
+        character("small", "ST32-001"),
+        character("big", "ST32-004"),
       ])
       .withDeckTop("p2", [instance("p2-draw", "ST32-004")])
       .build();
@@ -613,7 +591,6 @@ describe("OP11-034 Hatchan", () => {
     ).toBe(true);
 
     game.pass();
-    // p2's turn: attacking rests the attacker, so the locked body cannot.
     expect(game.state.activePlayer).toBe("p2");
     expect(canAttackWith(game, "small")).toBe(false);
     expect(canAttackWith(game, "big")).toBe(true);
@@ -640,7 +617,7 @@ describe("OP11-042 Vito", () => {
     const game = table("op11-042-rush")
       .withHand("p1", [
         instance("vito", "OP11-042"),
-        instance("gotti", "OP11-050"), // {Firetank Pirates}
+        instance("gotti", "OP11-050"),
         instance("off", "ST31-003"),
       ])
       .build();
@@ -679,9 +656,9 @@ describe("OP11-044 Vinsmoke Judge", () => {
   it("trashes a card to give every {GERMA 66} Character +1000, once per turn", () => {
     const game = table("op11-044-buff")
       .withBoard("p1", [
-        character("judge", "OP11-044"), // 8000
-        character("niji", "OP11-045"), // {GERMA 66}, 6000
-        character("off", "ST31-003"), // 3000
+        character("judge", "OP11-044"),
+        character("niji", "OP11-045"),
+        character("off", "ST31-003"),
       ])
       .withHand("p1", [instance("fodder", "ST31-003")])
       .build();
@@ -727,10 +704,10 @@ describe("OP11-046 Vinsmoke Yonji", () => {
 
   const facing = (seed: string, removal: string, offType: boolean) =>
     defending(seed)
-      .withLeader("p2", "OP11-021") // Jinbe, {Fish-Man}
+      .withLeader("p2", "OP11-021")
       .withBoard("p1", [
         character("yonji", "OP11-046"),
-        character("niji", "OP11-045"), // {GERMA 66}
+        character("niji", "OP11-045"),
         ...(offType ? [character("off", "ST31-003")] : []),
       ])
       .withHand("p2", [instance("removal", removal)])
@@ -768,7 +745,6 @@ describe("OP11-046 Vinsmoke Yonji", () => {
   });
 
   it("cannot be rested by the opponent's effect beside only GERMA Characters", () => {
-    // OP11-035 Fisher Tiger rests any opposing Character.
     const game = facing("op11-046-rest", "OP11-035", false);
 
     game.play({ type: "play-card", cardNumber: "OP11-035" });
@@ -797,9 +773,9 @@ describe('OP11-048 Capone"Gang"Bege', () => {
     const game = table("op11-048-search")
       .withHand("p1", [instance("bege", "OP11-048")])
       .withDeckTop("p1", [
-        instance("vito", "OP11-042"), // {Firetank Pirates}, cost 3
-        instance("brook", "ST31-003"), // {Straw Hat Crew}, cost 2
-        instance("cheap", "OP07-099"), // {Straw Hat Crew}, cost 1
+        instance("vito", "OP11-042"),
+        instance("brook", "ST31-003"),
+        instance("cheap", "OP07-099"),
         instance("off", "ST32-004"),
         instance("fifth", "OP11-050"),
       ])
@@ -828,8 +804,8 @@ describe("OP11-050 Gotti", () => {
       .withBoard("p1", [character("gotti", "OP11-050")])
       .withHand("p1", [instance("fodder", hand)])
       .withBoard("p2", [
-        character("small", "ST32-001"), // cost 1
-        character("big", "ST32-004"), // cost 4
+        character("small", "ST32-001"),
+        character("big", "ST32-004"),
       ])
       .build();
 
@@ -881,8 +857,8 @@ describe("OP11-051 Sanji", () => {
     const game = table("op11-051-play")
       .withHand("p1", [instance("sanji", "OP11-051")])
       .withBoard("p2", [
-        character("five", "ST32-004"), // 5000
-        character("six", "OP11-003"), // 6000
+        character("five", "ST32-004"),
+        character("six", "OP11-003"),
       ])
       .build();
 
@@ -897,10 +873,10 @@ describe("OP11-051 Sanji", () => {
   });
 
   const deckTop = () => [
-    instance("usopp", "OP11-003"), // {Straw Hat Crew}, cost 5
-    instance("luffy", "P-041"), // {Straw Hat Crew}, cost 10: too big
+    instance("usopp", "OP11-003"),
+    instance("luffy", "P-041"),
     instance("off", "ST32-004"),
-    instance("brook", "ST31-003"), // {Straw Hat Crew}, cost 2
+    instance("brook", "ST31-003"),
     instance("off-2", "ST32-004"),
     instance("sixth", "ST31-003"),
   ];
@@ -914,7 +890,6 @@ describe("OP11-051 Sanji", () => {
 
     game.play({ type: "play-card", cardNumber: "OP06-007" });
     game.play({ type: "resolve-effect", optionId: "sanji" });
-    // p1 answers its own clause on p2's turn.
     expect(game.state.activePlayer).toBe("p1");
     expect(effectOptions(game.state).sort()).toEqual(
       ["brook", "done", "usopp"].sort(),
@@ -934,7 +909,7 @@ describe("OP11-051 Sanji", () => {
     const game = defending("op11-051-battle")
       .withBoard("p1", [character("sanji", "OP11-051", { rested: true })])
       .withDeckTop("p1", deckTop())
-      .withBoard("p2", [character("attacker", "P-041")]) // 12000
+      .withBoard("p2", [character("attacker", "P-041")])
       .build();
 
     declare(game, "attacker", "sanji");
@@ -954,8 +929,8 @@ describe("OP11-056 Brook", () => {
     const game = table("op11-056-play")
       .withHand("p1", [instance("brook", "OP11-056")])
       .withBoard("p2", [
-        character("one", "ST32-001"), // cost 1
-        character("two", "ST31-003"), // cost 2
+        character("one", "ST32-001"),
+        character("two", "ST31-003"),
       ])
       .build();
 
@@ -1049,18 +1024,9 @@ describe("OP11-058 Monkey.D.Luffy", () => {
 });
 
 describe("a start-of-turn program's other decisions", () => {
-  // OP11-040 is the only start-of-turn program in the pool, and it stops only
-  // on its own card and option picks. A start-of-turn program can also stop on
-  // a `DON!! −N` return choice or on the opponent's Trigger from damage it
-  // deals, so each is driven here through a program registered for the test
-  // on ST31's Leader and removed again afterwards.
   const LEADER = "ST21-001";
 
-  /**
-   * p1 ends turn 11 and p2 ends turn 12 with `program` registered, so it runs
-   * as p1's turn 13 starts. Registered only once the position is built, so the
-   * turns the builder plays through do not run it.
-   */
+  // Register program after building so setup turns do not trigger it.
   function nextTurn(
     seed: string,
     program: MechanicProgram,
@@ -1104,8 +1070,6 @@ describe("a start-of-turn program's other decisions", () => {
       },
       (game) => {
         game.play({ type: "resolve-effect", optionId: "apply" });
-        // Asked before the Refresh: the rested DON!! the automatic pick did
-        // not take is still rested, and nothing has been drawn.
         expect(game.state.pendingEffect?.kind).toBe("return-don");
         expect(game.state.players.p1.hand).toHaveLength(0);
         expect(game.state.players.p1.restedDon).toHaveLength(1);
@@ -1126,7 +1090,6 @@ describe("a start-of-turn program's other decisions", () => {
       "start-of-turn-damage",
       { effect: { kind: "deal-damage", player: "opponent" } },
       (game) => {
-        // The damage opened p2's Trigger window before p1 drew.
         expect(game.state.phase).toBe("trigger");
         expect(game.state.activePlayer).toBe("p2");
         expect(game.state.players.p1.hand).toHaveLength(0);
@@ -1152,7 +1115,6 @@ describe("a start-of-turn program's other decisions", () => {
       (game) => {
         expect(game.state.pendingEffect).toBeNull();
         expect(game.state.startOfTurnSuspended).toBeUndefined();
-        // The program's own draw, then the Draw Phase's.
         expect(ids(game.state.players.p1.hand)).toEqual([
           "p1-draw",
           "p1-second",
