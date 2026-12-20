@@ -1,23 +1,6 @@
-import {
-  ScorerModel,
-  type MatmulBackend,
-  type ScorerConfig,
-  type Tensor,
-} from "./model.js";
-import { Tokenizer, type TokenizerTables } from "./tokenizer.js";
+import type { Tensor } from "./model.js";
 import { COMPACT_VERSION, V1_ZONES } from "./compact.js";
 import { CompactModel, type CompactConfig } from "./compact-model.js";
-
-export interface ScorerPack {
-  version: number;
-  source: string;
-  trainedOnPrintedText?: boolean;
-  config: ScorerConfig;
-  cards: string[];
-  tokenizer: TokenizerTables;
-  tensors: Record<string, { offset: number; shape: number[] }>;
-  data: string;
-}
 
 function float16(bits: number): number {
   const sign = bits & 0x8000 ? -1 : 1;
@@ -69,10 +52,13 @@ export interface CompactPack {
   data: string;
 }
 
-export function isCompactPack(
-  pack: ScorerPack | CompactPack,
-): pack is CompactPack {
-  return "kind" in pack;
+export function isCompactPack(pack: unknown): pack is CompactPack {
+  return (
+    typeof pack === "object" &&
+    pack !== null &&
+    "kind" in pack &&
+    pack.kind === "compact"
+  );
 }
 
 export interface CompactAdapter {
@@ -198,16 +184,4 @@ export function loadCompact(
     pack.cards,
     pack.compactVersion === 1 ? V1_ZONES : undefined,
   );
-}
-
-export function loadScorer(
-  pack: ScorerPack,
-  backend?: MatmulBackend,
-): { model: ScorerModel; tokenizer: Tokenizer } {
-  if (pack.version !== 1) throw new Error("SCORER_PACK_VERSION");
-  const tensors = decodeTensors(pack.data, pack.tensors);
-  return {
-    model: new ScorerModel(pack.config, tensors, pack.cards, backend),
-    tokenizer: new Tokenizer(pack.tokenizer),
-  };
 }

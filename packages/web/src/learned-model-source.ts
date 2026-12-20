@@ -1,15 +1,14 @@
 import {
   type CompactAdapter,
   type CompactPack,
-  type ScorerPack,
 } from "@one-piece-sim/agents/scorer";
 
-declare const __SCORER_PACK__: ScorerPack | CompactPack | null;
+declare const __SCORER_PACK__: CompactPack | null;
 declare const __SCORER_ADAPTERS__: CompactAdapter[];
 declare const __SCORER_PACK_BY_MESSAGE__: boolean;
 
 export interface LearnedModel {
-  pack: ScorerPack | CompactPack;
+  pack: CompactPack;
   adapters: CompactAdapter[];
 }
 

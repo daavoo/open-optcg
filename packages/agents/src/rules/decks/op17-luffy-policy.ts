@@ -10,7 +10,7 @@ import type { PolicyModule } from "../policy-module.js";
 const RUSH_LUFFY = "OP17-093";
 const GIANT_COST = 12;
 
-export function op17LuffyProtectedCards(
+function op17LuffyProtectedCards(
   observation: GameObservation,
 ): ReadonlySet<string> {
   return new Set([

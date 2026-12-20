@@ -160,7 +160,7 @@ export function endBattleIfTargetLeftField(state: GameState): void {
   if (!attackerOnField || !targetOnField) resumeMainAfterBattle(state);
 }
 
-export function namiLeaderDefenseAvailable(
+function namiLeaderDefenseAvailable(
   state: GameState,
   defenderPlayerId: PlayerId,
 ): boolean {
@@ -245,7 +245,7 @@ function offerKatakuriLeaderEffect(
   return true;
 }
 
-export function onOpponentAttackSources(
+function onOpponentAttackSources(
   state: GameState,
   defenderPlayerId: PlayerId,
   target: BattleParticipant | null,
@@ -413,7 +413,7 @@ export function onOpponentAttackSources(
   });
 }
 
-export function leaderWatcherSources(
+function leaderWatcherSources(
   state: GameState,
   controllerPlayerId: PlayerId,
   target: BattleParticipant | null,
@@ -465,7 +465,7 @@ export function leaderWatcherSources(
   });
 }
 
-export function offerLeaderWatcherEffect(
+function offerLeaderWatcherEffect(
   state: GameState,
   events: PublicEvent[],
 ): boolean {
@@ -602,7 +602,7 @@ export function eligibleWhenAttackingProgram(
   return { program, oncePerTurnKey };
 }
 
-export function offerOnOpponentAttackEffect(
+function offerOnOpponentAttackEffect(
   state: GameState,
   events: PublicEvent[],
 ): boolean {

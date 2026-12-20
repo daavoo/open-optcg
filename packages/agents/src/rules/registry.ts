@@ -449,7 +449,7 @@ export const LEADERS = {
   SPANDAM: "OP18-079",
 } as const;
 
-export const EVERY_DECK = "*" as const;
+const EVERY_DECK = "*" as const;
 
 export interface Registration {
   deck: string;

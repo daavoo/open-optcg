@@ -211,12 +211,12 @@ export function readModelFiles(
   adapterDir: string | undefined,
 ): { pack: CompactPack; adapters: CompactAdapter[] } {
   const pack = JSON.parse(readFileSync(modelPath, "utf8")) as unknown;
-  if (!isCompactPack(pack as never)) {
+  if (!isCompactPack(pack)) {
     throw new Error(
       `${modelPath} is not a compact pack; the bridge plays the compact one`,
     );
   }
-  const compact = pack as CompactPack;
+  const compact = pack;
   const adapters = adapterDir
     ? readdirSync(adapterDir)
         .filter((file) => file.endsWith(".json"))

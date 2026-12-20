@@ -26,7 +26,7 @@ export const supportedLeaders = supportedCards.filter(
   (card) => card.category === "leader" && !isEventRestricted(card),
 );
 
-export const supportedMainDeckCards = supportedCards.filter(
+const supportedMainDeckCards = supportedCards.filter(
   (card) => card.category !== "leader",
 );
 

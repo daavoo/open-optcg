@@ -12,16 +12,11 @@ import {
   type LearnedModelMessage,
 } from "./learned-model-source.js";
 import {
-  CompactScorerAgent,
-  GpuEncoder,
-  ScorerAgent,
   adapterFor,
-  isCompactPack,
-  loadScorer,
   requestGpuDevice,
   type CompactAdapter,
   type CompactPack,
-  type ScorerPack,
+  type CompactScorerAgent,
 } from "@one-piece-sim/agents/scorer";
 import { createCompactScorerAgent } from "./compact-loader.js";
 import { findDeckManifest, type DeckManifest } from "@one-piece-sim/decks";
@@ -29,25 +24,19 @@ import type { GameObservation } from "@one-piece-sim/protocol";
 import type { ControllerKind } from "./controller.js";
 import { rulesSeatLeader } from "./rules-seat.js";
 
-const scorers = new Map<string, Promise<Agent>>();
+const scorers = new Map<string, Promise<CompactScorerAgent>>();
 let gpuDevice: ReturnType<typeof requestGpuDevice> | undefined;
 
 function loadedScorer(
-  pack: ScorerPack | CompactPack,
+  pack: CompactPack,
   adapter?: CompactAdapter,
-): Promise<Agent> {
+): Promise<CompactScorerAgent> {
   const key = adapter?.deck.id ?? "";
   const cached = scorers.get(key);
   if (cached) return cached;
   const loading = (async () => {
-    if (isCompactPack(pack)) {
-      const device = await (gpuDevice ??= requestGpuDevice());
-      return createCompactScorerAgent(pack, adapter, device);
-    }
-    const loaded = loadScorer(pack);
-    const device = await requestGpuDevice();
-    if (device) loaded.model.useGpu(new GpuEncoder(device, loaded.model));
-    return new ScorerAgent(loaded);
+    const device = await (gpuDevice ??= requestGpuDevice());
+    return createCompactScorerAgent(pack, adapter, device);
   })();
   scorers.set(key, loading);
   return loading;
@@ -78,15 +67,9 @@ function createAgent(request: ChooseRequest): Agent {
     return {
       async chooseAction(observation) {
         const { pack, adapters } = await learnedModel();
-        const adapter =
-          manifest && isCompactPack(pack)
-            ? adapterFor(adapters, manifest)
-            : undefined;
+        const adapter = manifest ? adapterFor(adapters, manifest) : undefined;
         const scorer = await loadedScorer(pack, adapter);
-        const seat =
-          own && scorer instanceof CompactScorerAgent
-            ? scorer.withDeck(own)
-            : scorer;
+        const seat = own ? scorer.withDeck(own) : scorer;
         return seat.chooseAction(observation);
       },
     };

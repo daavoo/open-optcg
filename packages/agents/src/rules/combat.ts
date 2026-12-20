@@ -1,6 +1,6 @@
 import type { GameObservation } from "@one-piece-sim/protocol";
 
-export const MAX_COUNTER_STEP = 2_000;
+const MAX_COUNTER_STEP = 2_000;
 
 // Attacker wins ties in OPTCG, so defender power must strictly exceed attackPower (+ 1).
 export function counterDemand(

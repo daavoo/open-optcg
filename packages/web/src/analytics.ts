@@ -338,10 +338,7 @@ function summarizeMatchup(
   };
 }
 
-export function cardImpact(
-  games: readonly AnalyticsGame[],
-  seat: Seat,
-): CardImpact[] {
+function cardImpact(games: readonly AnalyticsGame[], seat: Seat): CardImpact[] {
   const decided = games.filter((game) => game.winner !== null);
   const tracked = decided.every((game) => game.cardsHeld !== undefined);
   const cardNumbers = [

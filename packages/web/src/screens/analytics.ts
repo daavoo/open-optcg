@@ -286,7 +286,7 @@ function downloadSample(state: AnalyticsState, ctx: AnalyticsContext): void {
   downloadBytes(download.filename, download.bytes, "application/zip");
 }
 
-export function stopSimulation(state: AnalyticsState): void {
+function stopSimulation(state: AnalyticsState): void {
   if (!state.running) return;
   for (const worker of state.workers) worker.postMessage({ type: "cancel" });
   state.running = false;

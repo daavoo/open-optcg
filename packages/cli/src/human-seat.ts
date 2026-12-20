@@ -7,7 +7,7 @@ import type {
 
 export type Prompt = ReturnType<typeof createInterface>;
 
-export function formatBoard(
+function formatBoard(
   board:
     GameObservation["self"]["board"] | GameObservation["opponent"]["board"],
 ): string[] {

@@ -29,7 +29,7 @@ export interface FollowUpLimits {
   maxNodes: number;
 }
 
-export const defaultFollowUpLimits: FollowUpLimits = {
+const defaultFollowUpLimits: FollowUpLimits = {
   perAction: 16,
   perRequest: 24,
   maxDepth: 4,
