@@ -578,25 +578,6 @@ export function sealedPoolIsBuildable(pool: SealedPool): {
 }
 
 /**
- * Whether an Event's printed condition is one the sealed pool actually has to
- * supply, as opposed to one `SEALED_LEADER` satisfies by construction.
- *
- * Rule 4 below ("Events last") assumes a random pool rarely meets an Event's
- * printed condition. That is true of a genuine board-state check -- "[printed text omitted -- pnpm card:text <card>]" (`OP17-096`/`098`) truly depends on
- * what got opened. It is false of a Leader-identity check: `SEALED_LEADER` is
- * "treated as a card with all card names, types, and attributes", so "[printed text omitted -- pnpm card:text OP17-096]" (`OP17-077`/`078`) and every
- * "[printed text omitted -- pnpm card:text OP17-077]" / "your [Name]" target restriction
- * (`OP17-017`, `019`, `036`, `037`, `055`, `056`, `076`, `115`, `117`, at least)
- * hold in every sealed game regardless of pool. Those Events are not dead
- * text; the "conditions rarely met" premise just doesn't apply to a Leader
- * that answers to every name and type there is.
- *
- * A plain regex is enough to tell the two apart: any conditional clause reads
- * as `if ...`, and the Leader-identity kind always reads `if your Leader ...`.
- * An Event without an `if` at all -- most of the list above -- has no
- * condition to fail either, which is the same case for the same reason.
- */
-/**
  * Picks a 40-card deck from a pool, for automated matches.
  *
  * This is a baseline, not a good sealed pilot. It exists so a seeded sweep has
@@ -700,88 +681,28 @@ function isGrapeBomb(card: CardDefinition): boolean {
   return card.rules.tokens.includes("[Rush]") && cost >= 6 && power >= 7000;
 }
 
-/**
- * Removes, rests, bounces, or bottom-decks something of the *opponent's*.
- *
- * Word-bounded (`\b...\b`) so "rest" doesn't match inside "rested" -- an
- * adjective describing a card's own state, not the action -- which is what
- * misclassified OP17-044 Captain John (a taunt/lock card) as removal: "this
- * Character is rest*ed*, your opponent cannot attack..." has no removal verb
- * at all once the substring match is fixed. Two false positives remain
- * unfixed (OP17-021, -054): those need the verb's actual grammatical object
- * to be "the opponent's", which a word-proximity regex can't tell apart from
- * "opponent" merely appearing somewhere nearby in the same clause.
- */
-/**
- * A card's own trigger-name tag (e.g. `[On Your Opponent's Attack]`) can
- * mention "opponent" without describing what the effect *does* -- OP17-057
- * Fullalead's `[On Your Opponent's Attack] You may rest this Stage...` reads
- * as removal to a plain substring scan otherwise, since its own cost rests
- * a Stage the controller owns, not anything of the opponent's. Stripped
- * before classification rather than folded into {@link REMOVAL_TEXT} itself,
- * since {@link classifyGrape}'s other checks (bomb, advantage, protection)
- * have no equivalent false-positive mode to fix.
- */
-/** Draws, searches/digs, or makes the opponent discard -- card-count swings. */
-/**
- * How broadly a card counts as "Protection". Full GRAPE's P letter measured
- * *worse* than G+R+A alone, which is why the shipped fill order demotes it
- * after E; this knob is the membership half of that question:
- *
- *  - `"blocker-or-counter"` -- the shipped default: `[Blocker]` text, or a
- *    printed Counter >= 2000, with no cost ceiling.
- *  - `"blocker-only"` -- drop the counter-only clause entirely, on the theory
- *    that a body's Counter is worth something on its own merit (already
- *    priced into the "E" curve score) without also making it outrank R/A
- *    picks for a bucket slot.
- *  - `"blocker-or-cheap-counter"` -- keep the counter clause, but only for
- *    cards cheap enough (`cost <= 4`) that a P slot spent on them isn't
- *    out-prioritizing the deck's cheap utility the way a 2000-counter bomb
- *    would.
- */
-export type GrapePMembership =
-  "blocker-or-counter" | "blocker-only" | "blocker-or-cheap-counter";
-
-function isGrapeProtection(
-  card: CardDefinition,
-  pMembership: GrapePMembership,
-): boolean {
-  if (card.category !== "character") return false;
-  if (card.rules.tokens.includes("[Blocker]")) return true;
-  if (pMembership === "blocker-only") return false;
-  const counter = card.counter ?? 0;
-  if (counter < 2000) return false;
-  return pMembership === "blocker-or-counter" || (card.cost ?? 0) <= 4;
+function isGrapeProtection(card: CardDefinition): boolean {
+  return (
+    card.category === "character" &&
+    (card.rules.tokens.includes("[Blocker]") || (card.counter ?? 0) >= 2000)
+  );
 }
 
 /**
- * The GRAPE bucket a single card classifies into, with the same rules
- * {@link autoBuildSealedDeckGrape} uses internally. Exported for tooling that
- * wants to group or label cards by bucket (e.g. a pick-priority report)
- * without re-deriving the classification logic.
+ * The GRAPE bucket a single card classifies into, using the same rules as
+ * {@link autoBuildSealedDeckGrape}.
  */
-export function classifyGrape(
-  card: CardDefinition,
-  pMembership: GrapePMembership = "blocker-or-counter",
-): GrapeBucket {
+export function classifyGrape(card: CardDefinition): GrapeBucket {
   if (isGrapeBomb(card)) return "G";
   if (card.rules.removalText) return "R";
   if (card.rules.advantageText) return "A";
-  if (isGrapeProtection(card, pMembership)) return "P";
+  if (isGrapeProtection(card)) return "P";
   return "E";
 }
 
 /**
- * The bucket fill order {@link autoBuildSealedDeckGrape} uses by default.
- *
- * P fills *after* E, not in GRAPE's nominal G-R-A-P-E letter order. An
- * earlier, smaller run found full GRAPE's P letter measured worse than
- * G+R+A alone; measured against the nominal order across three independent
- * seed sets of increasing size (150, 200, 250, 400 seeds), demoting P after
- * E beat it in all three, though the gap narrowed as the sample grew (81.8%
- * vs. 77.8% at 200 seeds; 79.9% vs. 78.8% at 400) -- consistent enough to
- * keep, not dramatic enough to call the original "P actively hurts" finding
- * anything but noise at 150 seeds.
+ * The bucket fill order {@link autoBuildSealedDeckGrape} uses. P fills after E
+ * so curve-first picks are not displaced by filler Counters or Blockers.
  */
 export const GRAPE_FILL_ORDER: readonly GrapeBucket[] = [
   "G",
@@ -791,36 +712,15 @@ export const GRAPE_FILL_ORDER: readonly GrapeBucket[] = [
   "P",
 ];
 
-/** Tuning knobs for {@link autoBuildSealedDeckGrape}, all optional. */
-export interface GrapeBuildOptions {
-  /**
-   * Bucket fill order. Default {@link GRAPE_FILL_ORDER} (G, R, A, P, E) --
-   * GRAPE's own priority order. Exists to test "does demoting P after E
-   * change anything": since P actively hurt full GRAPE's measured win rate
-   * versus G+R+A alone, moving it after E's curve-first fill lets P only
-   * claim leftover slots E's own scoring wouldn't have taken anyway.
-   */
-  fillOrder?: readonly GrapeBucket[];
-  /** How broadly a card counts as "P". Default `"blocker-or-counter"`. */
-  pMembership?: GrapePMembership;
-}
-
 /**
  * Every playable copy in the pool, scored and ordered the way
  * {@link autoBuildSealedDeckGrape} cuts to 40: classified into a bucket,
- * each bucket internally sorted (biggest bomb first for G, cheapest utility
- * first for R/A/P, the same curve-first score {@link rankSealedPoolCandidates}
- * uses for E), then buckets concatenated in `fillOrder`. The flattened
- * index *is* GRAPE's own cut line -- index `< SEALED_DECK_SIZE` is kept,
- * `>=` is cut -- the GRAPE analogue of what {@link rankSealedPoolCandidates}
- * already provides for the plain heuristic.
+ * each bucket sorted (biggest bomb first for G, cheapest utility first for
+ * R/A/P, curve-first for E), then concatenated in {@link GRAPE_FILL_ORDER}.
  */
 export function rankSealedPoolCandidatesGrape(
   pool: SealedPool,
-  options: GrapeBuildOptions = {},
 ): RankedSealedCandidate[] {
-  const { fillOrder = GRAPE_FILL_ORDER, pMembership = "blocker-or-counter" } =
-    options;
   const buckets: Record<GrapeBucket, RankedSealedCandidate[]> = {
     G: [],
     R: [],
@@ -830,11 +730,7 @@ export function rankSealedPoolCandidatesGrape(
   };
   for (const [cardNumber, count] of playablePoolCards(pool)) {
     const card = cardRegistry.get(cardNumber)!;
-    const bucket = classifyGrape(card, pMembership);
-    // Within a bucket: biggest bomb first for G, cheapest utility first for
-    // R/A/P (a cheap removal/advantage/protection effect is easier to fit
-    // alongside everything else GRAPE also wants), and the same curve-first
-    // score `autoBuildSealedDeck` uses for the E fallback.
+    const bucket = classifyGrape(card);
     const score =
       bucket === "G"
         ? -(card.power ?? 0)
@@ -852,19 +748,12 @@ export function rankSealedPoolCandidatesGrape(
         left.cardNumber.localeCompare(right.cardNumber),
     );
   }
-  return fillOrder.flatMap((letter) => buckets[letter]);
+  return GRAPE_FILL_ORDER.flatMap((letter) => buckets[letter]);
 }
 
-/**
- * Builds a GRAPE deck. See {@link GrapeBuildOptions} for the tuning knobs an
- * ablation can vary; the defaults are the shipped classifier and priority
- * order.
- */
-export function autoBuildSealedDeckGrape(
-  pool: SealedPool,
-  options: GrapeBuildOptions = {},
-): SealedDeck {
-  const candidates = rankSealedPoolCandidatesGrape(pool, options);
+/** Builds a 40-card GRAPE deck from a sealed pool. */
+export function autoBuildSealedDeckGrape(pool: SealedPool): SealedDeck {
+  const candidates = rankSealedPoolCandidatesGrape(pool);
   const cards: Record<string, number> = {};
   for (const candidate of candidates.slice(0, SEALED_DECK_SIZE)) {
     cards[candidate.cardNumber] = (cards[candidate.cardNumber] ?? 0) + 1;

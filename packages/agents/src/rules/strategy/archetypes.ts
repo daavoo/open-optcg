@@ -306,8 +306,15 @@ const aggro: StrategyProfile = {
     lifeFloor: 2,
     targetCloseTurn: 6,
     targetBoardWidth: 3,
-    raceAbandonMargin: 1,
   },
+  leaders: [
+    "OP06-022",
+    "OP14-040",
+    "OP12-001",
+    "OP09-001",
+    "OP18-001",
+    "ST37-001",
+  ],
   rules: aggroRules,
 };
 
@@ -699,75 +706,45 @@ const aggroUnenrolled: StrategyProfile = {
   leaders: ["OP16-001", "ST30-001", "OP15-058", "OP15-039"],
 };
 
-/**
- * (Green/Yellow) Yamato, OP06-022.
- *
- * Enrolled under the `aggro` root rather than listed in `aggroUnenrolled`,
- * because there is no measured deck policy here to protect: this deck ships
- * with a mulligan and nothing else, so the root's rules are its first piloting
- * rather than a change to an existing one.
- *
- * It is the obvious next candidate for the `audit-deck-policy` playbook, and
- * the reason is specific. Four of the list's Characters print
- * "[printed text omitted -- pnpm card:text OP06-022]", so
- * the *opponent's* Life total decides whether damage refills this board or
- * merely draws a card -- and no archetype rule in this file knows that a Life
- * threshold on the other side of the table changes what a turn is worth.
- * `pnpm heuristic:ab --deck "(Green/Yellow) Yamato - Official Feature Deck"`
- * is what would price a rule for it.
- */
-const aggroYamatoOp06: StrategyProfile = {
-  id: "aggro-yamato-op06",
-  extends: "aggro",
-  summary:
-    "OP06 (Green/Yellow) Yamato: get the opponent to three Life with [Double Attack], then collect on the Triggers that play their own Characters for free.",
-  pattern: "aggro",
-  leaders: ["OP06-022"],
-};
-
-/**
- * OP14 (Blue) Jinbe.
- *
- * Enrolled under the `aggro` root for the same reason as Yamato: the deck
- * ships with its own rules for the Leader's discard and nothing that speaks to
- * when to press Life, so the root's rules are its first piloting of that
- * question rather than a change to a measured one.
- */
-const aggroJinbeOp14: StrategyProfile = {
-  id: "aggro-jinbe-op14",
-  extends: "aggro",
-  summary:
-    "OP14 (Blue) Jinbe: trash a card from hand to give two rested DON!! to a Fish-Man, and swing a board of cheap bodies above their cost.",
-  pattern: "aggro",
-  leaders: ["OP14-040"],
-};
-
-/**
- * OP12 (Red) Silvers Rayleigh.
- *
- * Enrolled under the `aggro` root: the Leader forbids any card of cost 5 or
- * more, so the deck has no top end to wait for, and its clauses -- the
- * Leader's +2000, Luffy's extra body, Shanks's [Rush] -- all spend a turn
- * adding attacks rather than building a board to hold. The deck's own rule is
- * its opening hand. See `op12-rayleigh-policy.ts`.
- */
-const aggroRayleighOp12: StrategyProfile = {
-  id: "aggro-rayleigh-op12",
-  extends: "aggro",
-  summary:
-    "OP12 (Red) Silvers Rayleigh: hold two Events to pay the reveal clauses, and attack wide with 4-or-less bodies the Leader lifts by +2000.",
-  pattern: "aggro",
-  leaders: ["OP12-001"],
-};
-
 const midrange: StrategyProfile = {
   id: "midrange",
   summary:
     "Develop a board, make it too big for aggro to get through, then convert it in the mid-game.",
   pattern: "midrange",
-  // No Leader pilots the root directly. Every midrange deck goes through a deck
-  // profile of its own, whether or not that profile adds rules -- which is what
-  // makes `--disable strategy:midrange-luffy-op17` address one deck.
+  leaders: [
+    "OP17-079",
+    "EB04-001",
+    "OP15-022",
+    "EB03-001",
+    "OP14-001",
+    "OP14-041",
+    "OP16-079",
+    "OP14-079",
+    "OP14-080",
+    "OP12-081",
+    "EB02-010",
+    "OP11-022",
+    "OP06-042",
+    "EB05-010",
+    "OP12-061",
+    "OP11-001",
+    "OP13-002",
+    "OP12-041",
+    "OP11-021",
+    "OP09-042",
+    "OP13-003",
+    "OP09-062",
+    "OP05-060",
+    "OP09-061",
+    "ST22-001",
+    "ST29-001",
+    "OP13-001",
+    "OP15-098",
+    "OP18-022",
+    "OP18-041",
+    "OP18-060",
+    "ST38-001",
+  ],
   params: {
     // Wider and slower than `aggro`'s: this deck wins with the board, so it is
     // still developing on the turn aggro is closing.
@@ -855,6 +832,20 @@ const control: StrategyProfile = {
     // The game goes long on purpose; nothing here closes by turn six.
     targetCloseTurn: 9,
   },
+  leaders: [
+    "OP08-058",
+    "OP10-042",
+    "OP07-097",
+    "OP17-020",
+    "OP17-039",
+    "OP14-060",
+    "OP17-001",
+    "OP16-060",
+    "OP17-099",
+    "OP05-098",
+    "OP18-021",
+    "OP18-079",
+  ],
   rules: controlRules,
 };
 
@@ -1175,30 +1166,6 @@ const midrangeKidSt36: StrategyProfile = {
   rules: midrangeKidSt36Rules,
 };
 
-// --- enrolled on measurement, no rules of their own -------------------------
-
-/**
- * The decks outside the six-deck format, enrolled in their archetype roots.
- *
- * They carry no rules of their own. What enrolling buys them is the archetype
- * root's rules and parameters instead of the format fundamentals alone; a
- * deck-specific rule on top is the next step for whichever of them earns one,
- * not a prerequisite for being listed here.
- *
- * Each is measurable despite being outside the format: a mirror match needs a
- * deck list and a Leader, both of which `deckManifests` has for every selectable
- * deck, so `pnpm heuristic:ab --deck <id>` takes any of them and `--all` sweeps
- * them.
- */
-const midrangeLuffyOp17: StrategyProfile = {
-  id: "midrange-luffy-op17",
-  extends: "midrange",
-  summary:
-    "OP17 Black Elbaph Luffy: cheap Straw Hats switched on by a cost-12 giant, contesting the board rather than racing.",
-  pattern: "midrange",
-  leaders: ["OP17-079"],
-};
-
 const midrangeUnenrolled: StrategyProfile = {
   id: "midrange-unenrolled",
   summary:
@@ -1223,700 +1190,6 @@ const midrangeUnenrolled: StrategyProfile = {
     // pattern is declared and nothing is inherited.
     "OP13-079",
   ],
-};
-
-/**
- * EB04 Red/Yellow Jewelry Bonney.
- *
- * Enrolled under the `midrange` root rather than listed as unenrolled, because
- * there is no measured deck policy here to protect: this deck ships without one,
- * so the root's rules are its first piloting rather than a change to an existing
- * one. `pnpm heuristic:ab --deck "<id>"` is what would price them, and the deck
- * is the obvious next candidate for the `audit-deck-policy` playbook -- its whole
- * plan turns on a Life threshold no archetype rule knows about, and the root's
- * `preserve-life` reading is the first thing that has to be checked against a
- * Leader whose own activation spends Life on purpose.
- */
-const midrangeBonneyEb04: StrategyProfile = {
-  id: "midrange-bonney-eb04",
-  extends: "midrange",
-  summary:
-    "EB04 Red/Yellow Jewelry Bonney: spends its own Life for cards, then curves into bodies that are paid for being behind on it.",
-  pattern: "midrange",
-  leaders: ["EB04-001"],
-};
-
-/**
- * OP15 Green/Black Brook.
- *
- * Enrolled under the `midrange` root for the same reason as EB04 Bonney: the
- * deck ships without a measured policy to protect, so the root's rules are its
- * first piloting. Its plan is a combo turn built out of its own trash, and
- * its deck budget -- how much of the deck the mill may spend -- is deck
- * knowledge in `op15-brook-policy.ts`, not an archetype rule.
- */
-const midrangeBrookOp15: StrategyProfile = {
-  id: "midrange-brook-op15",
-  extends: "midrange",
-  summary:
-    "OP15 Green/Black Brook: mills its own deck into a trash that powers Straw Hat bodies, then empties it on the winning turn.",
-  pattern: "midrange",
-  leaders: ["OP15-022"],
-};
-
-/**
- * EB03 Red/Blue Nefeltari Vivi.
- *
- * Enrolled under the `midrange` root, with the deck's own rules registered in
- * `registry.ts` beside it: those rules answer the Leader's activation and the
- * [On Play] targets, which no root rule speaks to, so the two layers do not
- * contest the same decision. See `eb03-vivi-policy.ts`.
- */
-const midrangeViviEb03: StrategyProfile = {
-  id: "midrange-vivi-eb03",
-  extends: "midrange",
-  summary:
-    "EB03 Red/Blue Nefeltari Vivi: removal bodies given [Rush] by the Leader the turn they land, and a Leader that trades a card from hand to keep them.",
-  pattern: "midrange",
-  leaders: ["EB03-001"],
-};
-
-/**
- * OP14 Red Trafalgar Law.
- *
- * Enrolled under the `midrange` root, with the deck's own rules registered in
- * `registry.ts` beside it: those rules answer the Leader's base-power swap,
- * which no root rule speaks to. See `op14-law-policy.ts`.
- */
-const midrangeLawOp14: StrategyProfile = {
-  id: "midrange-law-op14",
-  extends: "midrange",
-  summary:
-    "OP14 Red Trafalgar Law: a board of small {Supernovas} bodies, each lent a heavy hitter's base power by the Leader for one more attack.",
-  pattern: "midrange",
-  leaders: ["OP14-001"],
-};
-
-/**
- * OP14 Blue/Yellow Boa Hancock.
- *
- * Enrolled under the `midrange` root with only its mulligan registered beside
- * it. The deck's plan runs through [Trigger] windows on the opponent's turn,
- * which the engine offers and the ladder takes; see `op14-hancock-policy.ts`.
- */
-const midrangeHancockOp14: StrategyProfile = {
-  id: "midrange-hancock-op14",
-  extends: "midrange",
-  summary:
-    "OP14 Blue/Yellow Boa Hancock: Characters that play themselves off Life cards, and a Leader that draws for each one played on the opponent's turn.",
-  pattern: "midrange",
-  leaders: ["OP14-041"],
-};
-
-/**
- * OP13 Red/Purple Gol.D.Roger.
- *
- * Enrolled under the `midrange` root, and the reason is the one ST-26 is: the
- * deck's only knowledge of its own is an opening-hand rule
- * (`op13-roger-policy.ts`), so the root's rules are a first layer of deck
- * knowledge rather than a change to a measured ladder.
- */
-const midrangeRogerOp13: StrategyProfile = {
-  id: "midrange-roger-op13",
-  extends: "midrange",
-  summary:
-    "OP13 Red/Purple Gol.D.Roger: ramp to ten DON!! off {Roger Pirates} bodies gated on a given DON!!, then land OP13-064 Roger to switch off the Leader's -2000 and shrink the opponent's board.",
-  pattern: "midrange",
-  leaders: ["OP13-003"],
-};
-
-/**
- * OP16 Black Yamato.
- *
- * Enrolled under the `midrange` root, with the deck's own rules registered in
- * `registry.ts` beside it: those rules answer when an 8-cost Yamato goes to
- * the trash and when OP16-098 swaps it back out, which no root rule speaks
- * to. See `op16-yamato-policy.ts`.
- */
-const midrangeYamatoOp16: StrategyProfile = {
-  id: "midrange-yamato-op16",
-  extends: "midrange",
-  summary:
-    "OP16 Black Yamato: fill the trash with {Land of Wano} diggers, then play 8-cost Yamatos back out of it, each with [Rush] off the Leader.",
-  pattern: "midrange",
-  leaders: ["OP16-079"],
-};
-
-/**
- * OP14 Black Crocodile.
- *
- * Enrolled under the `midrange` root, with the deck's own rules registered in
- * `registry.ts` beside it: they answer whether the Leader's [Activate: Main]
- * is worth taking and which of your own bodies it K.O.s, which no root rule
- * speaks to. See `op14-crocodile-policy.ts`.
- */
-const midrangeCrocodileOp14: StrategyProfile = {
-  id: "midrange-crocodile-op14",
-  extends: "midrange",
-  summary:
-    "OP14 Black Crocodile: K.O. your own {Baroque Works} bodies to drop an opposing Character to 0 cost, and cash both halves -- the [On K.O.]s and everything that reads a 0-cost Character.",
-  pattern: "midrange",
-  leaders: ["OP14-079"],
-};
-
-/**
- * OP14 Black/Yellow Gecko Moria.
- *
- * Enrolled under the `midrange` root, with the deck's own rules registered in
- * `registry.ts` beside it: they answer whether the Leader's [Activate: Main]
- * is worth taking and which of your own bodies it K.O.s, which no root rule
- * speaks to. See `op14-moria-policy.ts`.
- */
-const midrangeMoriaOp14: StrategyProfile = {
-  id: "midrange-moria-op14",
-  extends: "midrange",
-  summary:
-    "OP14 Black/Yellow Gecko Moria: fill the trash with {Thriller Bark Pirates} bodies, then play them back through [Trigger]s, [On K.O.]s and the two Gecko Morias.",
-  pattern: "midrange",
-  leaders: ["OP14-080"],
-};
-
-/**
- * EB02 Green/Purple Monkey.D.Luffy.
- *
- * Enrolled under the `midrange` root, with the deck's own rules registered in
- * `registry.ts` beside it. See `eb02-luffy-policy.ts`.
- */
-const midrangeLuffyEb02: StrategyProfile = {
-  id: "midrange-luffy-eb02",
-  extends: "midrange",
-  summary:
-    "EB02 Green/Purple Luffy: return DON!! through the Leader and Sanji & Pudding to keep DON!! active, build ST-18's eight-DON!! board, and close with EB02-061 Luffy attacking twice.",
-  pattern: "midrange",
-  leaders: ["EB02-010"],
-};
-
-/**
- * OP12 Black/Yellow Koala.
- *
- * Enrolled under the `midrange` root, with the deck's own rules registered in
- * `registry.ts` beside it. See `op12-koala-policy.ts`.
- */
-const midrangeKoalaOp12: StrategyProfile = {
-  id: "midrange-koala-op12",
-  extends: "midrange",
-  summary:
-    "OP12 Black/Yellow Koala: land two {Revolutionary Army} bodies that count as cost 8, draw off every Leader attack, and tax the opponent's big plays a Life card.",
-  pattern: "midrange",
-  leaders: ["OP12-081"],
-};
-
-/**
- * OP06 Blue/Purple Vinsmoke Reiju, OP06-042.
- *
- * Enrolled under the `midrange` root with nothing but a mulligan of its own,
- * so the root's rules are part of its first baseline. See
- * `op06-reiju-policy.ts`.
- */
-const midrangeReijuOp06: StrategyProfile = {
-  id: "midrange-reiju-op06",
-  extends: "midrange",
-  summary:
-    "OP06 Blue/Purple Vinsmoke Reiju: return DON!! to trade small {GERMA 66} bodies for bigger copies, draw off each return, and keep at or under the opponent's DON!! count so the [On Play]s fire.",
-  pattern: "midrange",
-  leaders: ["OP06-042"],
-};
-
-/**
- * EB05 Green/Yellow Nico Robin, EB05-010.
- *
- * Enrolled under the `midrange` root with nothing but a mulligan of its own,
- * for the reason `midrangeReijuOp06` gives. See `eb05-robin-policy.ts`.
- */
-const midrangeRobinEb05: StrategyProfile = {
-  id: "midrange-robin-eb05",
-  extends: "midrange",
-  summary:
-    "EB05 Green/Yellow Nico Robin: <Wisdom> bodies the Leader stands back up for a second attack, refilling its Life when one is K.O.'d, beside Big Mom [Trigger] bodies that play themselves off Life.",
-  pattern: "midrange",
-  leaders: ["EB05-010"],
-};
-
-/**
- * OP12 Purple/Yellow Donquixote Rosinante, OP12-061.
- *
- * Enrolled under the `midrange` root with nothing but a mulligan of its own,
- * for the reason `midrangeReijuOp06` gives. See `op12-rosinante-policy.ts`.
- */
-const midrangeRosinanteOp12: StrategyProfile = {
-  id: "midrange-rosinante-op12",
-  extends: "midrange",
-  summary:
-    "OP12 Purple/Yellow Donquixote Rosinante: 4-cost Trafalgar Law bodies that ramp a DON!! at parity, a Leader that discounts the big Laws and keeps one from a K.O. for a Life card, and DON!! −N removal off {Navy} and {Donquixote Pirates} searchers.",
-  pattern: "midrange",
-  leaders: ["OP12-061"],
-};
-
-/**
- * OP11 Red/Black Koby, OP11-001.
- *
- * Enrolled under the `midrange` root with nothing but a mulligan of its own,
- * for the reason `midrangeReijuOp06` gives. See `op11-koby-policy.ts`.
- */
-const midrangeKobyOp11: StrategyProfile = {
-  id: "midrange-koby-op11",
-  extends: "midrange",
-  summary:
-    "OP11 Red/Black Koby: {SWORD} bodies that attack Characters the turn they land, debuffs to make those attacks win, and the trash as a shield against removal.",
-  pattern: "midrange",
-  leaders: ["OP11-001"],
-};
-
-/**
- * OP13 Red/Blue Portgas.D.Ace, OP13-002.
- *
- * Enrolled under the `midrange` root for the reason `midrangeLuffyOp13` is:
- * the deck arrived with nothing but a mulligan of its own, so the root's rules
- * are part of its first baseline rather than a change to one.
- */
-const midrangeAceOp13: StrategyProfile = {
-  id: "midrange-ace-op13",
-  extends: "midrange",
-  summary:
-    "OP13 Red/Blue Portgas.D.Ace: a 3-Life Leader that draws off the damage it takes and the 6000s it loses, walls with Marco and a 12000 Newgate, and opens the last attack with OP13-057.",
-  pattern: "midrange",
-  leaders: ["OP13-002"],
-};
-
-/**
- * OP11 Green Jinbe.
- *
- * Enrolled under the `midrange` root, with the deck's own rules registered in
- * `registry.ts` beside it. See `op11-jinbe-policy.ts`.
- */
-const midrangeJinbeOp11: StrategyProfile = {
-  id: "midrange-jinbe-op11",
-  extends: "midrange",
-  summary:
-    "OP11 Green Jinbe: stand a {Fish-Man} body and a DON!! up at the end of each turn, rest the opposing board, and attack rested Characters with 7000 and 8000 bodies.",
-  pattern: "midrange",
-  leaders: ["OP11-021"],
-};
-
-/**
- * OP12 Blue/Purple Sanji.
- *
- * Enrolled under the `midrange` root, with the deck's own rules registered in
- * `registry.ts` beside it: which Event the Leader's DON!! −1 activates, which
- * no root rule speaks to. See `op12-sanji-policy.ts`.
- */
-const midrangeSanjiOp12: StrategyProfile = {
-  id: "midrange-sanji-op12",
-  extends: "midrange",
-  summary:
-    "OP12 Blue/Purple Sanji: activate a {Straw Hat Crew} Event a turn through the Leader's DON!! −1, and grow the Characters that read the Events in the trash.",
-  pattern: "midrange",
-  leaders: ["OP12-041"],
-};
-
-/**
- * OP09 Blue Buggy.
- *
- * Enrolled under the `midrange` root: the Leader's [Activate: Main] is a play
- * from hand like any other, and the root's development and removal rules
- * already speak to what the deck does with it. See `op09-buggy-policy.ts`.
- */
-const midrangeBuggyOp09: StrategyProfile = {
-  id: "midrange-buggy-op09",
-  extends: "midrange",
-  summary:
-    "OP09 Blue Buggy: assemble {Cross Guild} Characters of cost 5 or more, then play the 10-cost OP09-051 Buggy through the Leader for five DON!! and keep it.",
-  pattern: "midrange",
-  leaders: ["OP09-042"],
-};
-
-/**
- * OP10 Blue/Black Usopp.
- *
- * Enrolled under the `control` root, with the deck's own rules registered in
- * `registry.ts` beside it. See `op10-usopp-policy.ts`.
- */
-const controlUsoppOp10: StrategyProfile = {
-  id: "control-usopp-op10",
-  extends: "control",
-  summary:
-    "OP10 Blue/Black Usopp: protect a {Dressrosa} board the Leader makes costlier to remove, rest the Leader or Corrida Coliseum to dig and K.O., and close with Rebecca into Kyros.",
-  pattern: "control",
-  leaders: ["OP10-042"],
-};
-
-/**
- * OP11 Green/Yellow Shirahoshi.
- *
- * Enrolled under the `midrange` root, with the deck's own rules registered in
- * `registry.ts` beside it. See `op11-shirahoshi-policy.ts`.
- */
-const midrangeShirahoshiOp11: StrategyProfile = {
-  id: "midrange-shirahoshi-op11",
-  extends: "midrange",
-  summary:
-    "OP11 Green/Yellow Shirahoshi: a Leader that cannot attack plays a {Neptunian} for one DON!! every turn, and the deck turns its Life card back face-down to pay for the next one.",
-  pattern: "midrange",
-  leaders: ["OP11-022"],
-};
-
-/**
- * OP08 (Purple/Yellow) Charlotte Pudding.
- *
- * Enrolled under the `control` root beside OP17 Linlin, whose OP-17 yellow
- * [Trigger] package it shares: it banks its own deck onto its Life and waits
- * for the 10-cost aura. See `op08-pudding-policy.ts`.
- */
-const controlPuddingOp08: StrategyProfile = {
-  id: "control-pudding-op08",
-  extends: "control",
-  summary:
-    "OP08 (Purple/Yellow) Charlotte Pudding: ramps off the Leader's face-up Life, banks the deck's [Trigger] bodies back onto Life, and re-prices them at 8000 with OP17-112 Linlin.",
-  pattern: "control",
-  leaders: ["OP08-058"],
-};
-
-/**
- * OP07 Yellow Vegapunk, OP07-097.
- *
- * Enrolled under the `control` root with nothing but a mulligan of its own:
- * the Leader cannot attack, so the deck is piloted as one that survives. See
- * `op07-vegapunk-policy.ts`.
- */
-const controlVegapunkOp07: StrategyProfile = {
-  id: "control-vegapunk-op07",
-  extends: "control",
-  summary:
-    "OP07 Yellow Vegapunk: a Leader that cannot attack, puts {Egghead} bodies onto the field or face-up into Life, and turns every Life card taken back into a body through [Trigger]s.",
-  pattern: "control",
-  leaders: ["OP07-097"],
-};
-
-const controlShanksOp17: StrategyProfile = {
-  id: "control-shanks-op17",
-  extends: "control",
-  summary:
-    "OP17 Green Shanks: rests a body on the way in and keeps it rested, winning by denying attackers rather than racing.",
-  pattern: "control",
-  leaders: ["OP17-020"],
-};
-
-const controlXebecOp17: StrategyProfile = {
-  id: "control-xebec-op17",
-  extends: "control",
-  summary:
-    "OP17 Blue Rocks D. Xebec: draws off every attack, freezes and stalls, and rebuilds a board late out of the hand it filled.",
-  pattern: "control",
-  leaders: ["OP17-039"],
-};
-
-const controlDoflamingoOp14: StrategyProfile = {
-  id: "control-doflamingo-op14",
-  extends: "control",
-  summary:
-    "OP14 Purple Donquixote Doflamingo: spends DON!! to redirect attacks onto {Donquixote Pirates} bodies whose [On K.O.] pays it back, and ramps the DON!! it spends.",
-  pattern: "control",
-  leaders: ["OP14-060"],
-};
-
-/**
- * OP17 (Red) Edward.Newgate, OP17-001.
- *
- * Enrolled under the `control` root rather than listed in `controlUnenrolled`,
- * which holds the Leaders whose own policy stands on its own. Here the root and
- * `op17-newgate-policy.ts` ship as one baseline, so the root is not a change to
- * the policy.
- *
- * `pnpm census` reads `strategy:control#preserve-life` as registered for this
- * deck and never reached, which is the row to look at next: the rule refuses to
- * absorb below a Life floor of 3, and this deck's whole defence is a Leader
- * ability that makes absorbing unnecessary. Whether the floor is doing anything
- * here is an open question with an obvious arm --
- * `pnpm deck:ab --disable strategy:control-newgate-op17`.
- */
-const controlNewgateOp17: StrategyProfile = {
-  id: "control-newgate-op17",
-  extends: "control",
-  summary:
-    "OP17 (Red) Edward.Newgate: every card in hand is 4000 Counter power once a turn, so the deck defends with cards nobody else can spend and converts with 8000-plus bodies late.",
-  pattern: "control",
-  leaders: ["OP17-001"],
-};
-
-/**
- * OP09 (Purple/Yellow) Nico Robin, OP09-062.
- *
- * Enrolled under the `midrange` root for the same reason `controlNewgateOp17`
- * is enrolled under `control`: the root and `op09-robin-policy.ts`'s mulligan
- * ship as one baseline, so neither is a change to the other.
- *
- * `pnpm census --deck "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1"`
- * reads the row to look at next: `main:resolve-effect` is the largest unpiloted
- * surface the deck has. Much of it is one clause -- the
- * Leader's `[When Attacking]`, which the generic ladder takes on every attack,
- * trading a [Trigger] card out of hand for a *rested* DON!! that cannot be
- * spent until next turn. OP17-109 Charlotte Pudding buys three cards with the
- * same [Trigger] card, so the two costs compete, and whether the default
- * spends them too cheaply is the open question with the obvious arm.
- */
-const midrangeRobinOp09: StrategyProfile = {
-  id: "midrange-robin-op09",
-  extends: "midrange",
-  summary:
-    "OP09 (Purple/Yellow) Nico Robin: banks the top of its deck onto its own Life, plays the bodies back out of it when it is damaged, and turns them into 8000s with OP17-112.",
-  pattern: "midrange",
-  leaders: ["OP09-062"],
-};
-
-/**
- * ST-18 (Purple) Monkey.D.Luffy, OP05-060.
- *
- * Enrolled under the `midrange` root on the same grounds as ST-26 below:
- * there is no measured piloting policy here for the root to disturb. What the
- * deck ships is an opening-hand rule and two vetoes on its Leader's activation
- * (`st18-luffy-policy.ts`) -- when to take it and when to stop -- rather than
- * a ladder the root could argue with, so the root's `rank` and `veto` are the
- * first archetype knowledge the seat gets about anything else.
- *
- * The one call worth stating is that this is not a `control` deck despite the
- * shape of its answer suite. Its Leader pays a Life card a turn for an active
- * DON!!, and `control`'s `preserve-life` is the exact rule that would argue
- * with the deck's own engine.
- */
-const midrangeLuffySt18: StrategyProfile = {
-  id: "midrange-luffy-st18",
-  extends: "midrange",
-  summary:
-    "ST-18 (Purple) Monkey.D.Luffy: trades a Life card a turn for an active DON!! so the field reaches the eight DON!! nine of its fifteen identities are gated on.",
-  pattern: "midrange",
-  leaders: ["OP05-060"],
-};
-
-/**
- * ST-26 (Purple/Black) Monkey.D.Luffy, OP09-061.
- *
- * Enrolled under the `midrange` root rather than listed in
- * `midrangeUnenrolled`, and the reason is the reverse of the entries there:
- * those decks each have a hand-written policy the root would be a change to,
- * and this one has no piloting policy at all. Its only deck knowledge is an
- * opening-hand rule (`st26-luffy-policy.ts`); every in-game decision falls to
- * the generic ladder, so the root's `rank` and `veto` rules are the first deck
- * knowledge the seat gets rather than a layer under something measured.
- *
- * Midrange for the reason the pattern table gives: ten of the fifty slots pay
- * a `DON!! -2` or a "return 1 or more DON!!" cost, and what those returns buy
- * is a body on the board this turn rather than a saved-up payoff. It neither
- * spends Life as a resource nor sits behind answers -- one 2-cost removal
- * Event and a -2000 debuff is the whole answer suite.
- *
- * The enrollment is a wash: the root's rules barely reach this deck.
- *
- * It stays enrolled anyway, which is the opposite call to a flat *mulligan*
- * predicate (see `DECKS_ON_THE_GENERIC_MULLIGAN`) and for a reason: that list
- * exists so a missing keep stays visible to `pnpm census`, whereas
- * `midrangeUnenrolled` means "this deck's own measured policy would be
- * disturbed by the root". Neither is true here -- one narrowing rule is not a
- * ladder the root can disturb, and no gap is being hidden -- so the deck
- * belongs under the root it matches, on the grounds that putting it there is
- * free rather than that it earned its place.
- */
-const midrangeLuffySt26: StrategyProfile = {
-  id: "midrange-luffy-st26",
-  extends: "midrange",
-  summary:
-    "ST-26 (Purple/Black) Monkey.D.Luffy: returns its own DON!! to the DON!! deck to pay for its bodies, and the Leader refunds two of them once each turn.",
-  pattern: "midrange",
-  leaders: ["OP09-061"],
-};
-
-/**
- * ST-22 (Blue) Ace & Newgate, ST22-001.
- *
- * Enrolled under the `midrange` root for the same reason as ST-29 below: the
- * deck ships no piloting policy beyond its opening hand, so the root's `rank`
- * and `veto` rules are the first deck knowledge the seat gets rather than a
- * layer under something measured. `preserve-life` is the rule to check first
- * if it is audited: the deck's only Life clause is ST22-015 taking a Life card
- * for a Leader buff, which is a trade the root's rule does not see.
- */
-const midrangeAceNewgateSt22: StrategyProfile = {
-  id: "midrange-ace-newgate-st22",
-  extends: "midrange",
-  summary:
-    "ST-22 Blue Whitebeard Pirates: reveals its own all-on-type deck for draws, DON!! and power, filters with the Leader, and closes with Oden and a Double Attack Newgate.",
-  pattern: "midrange",
-  leaders: ["ST22-001"],
-};
-
-/**
- * ST-23 (Red) Shanks, OP09-001.
- *
- * Enrolled under the `aggro` root for the reason ST-22 is under `midrange`:
- * the deck ships no piloting policy beyond its opening hand, so the root's
- * `rank` and `veto` rules are the first deck knowledge the seat gets. The
- * deck's own lever the root does not see is its power cuts -- Hongo, ST23-004
- * Luffy and Yasopp shrink a defender before the swing -- which is where an
- * audit would look first.
- */
-const aggroShanksSt23: StrategyProfile = {
-  id: "aggro-shanks-st23",
-  extends: "aggro",
-  summary:
-    "ST-23 Red Red-Haired Pirates: a 3-to-5-cost curve that wins its battles with power cuts, topped by a 10000 Shanks that buffs the Leader.",
-  pattern: "aggro",
-  leaders: ["OP09-001"],
-};
-
-/**
- * ST-29 (Yellow) Monkey.D.Luffy, ST29-001.
- *
- * Enrolled under the `midrange` root for the same reason as ST-26 above: the
- * deck ships no piloting policy the root could disturb, so the root's `rank`
- * and `veto` rules are the first deck knowledge the seat gets rather than a
- * layer under something measured.
- *
- * The enrollment is safe in the one way that is not obvious from the label.
- * This is a Yellow deck built to be *behind* on Life -- nine of its seventeen
- * identities read the Life counter and every one of them wants the number low
- * -- so the rule to check before enrolling anywhere is whether the root has a
- * Life clause. `midrange` has none: its two rules are `play-on-curve` and
- * `develop-before-power`, both about the board. The clause that would argue
- * with this deck is `control`'s `preserve-life`, which blocks rather than
- * absorbs at 3 Life or less -- exactly the trade ST-29 is built to refuse, and
- * the reason the pattern call in `patterns.ts` matters here beyond labelling.
- *
- * What the deck still has no rule for is the decision that label does not
- * reach: whether to take a hit it could answer, given that four identities
- * play themselves off a [Trigger] and ST29-007's [On K.O.] puts a card back on
- * top of Life. That is a deck policy to measure, not an archetype rule.
- *
- * Its opening hand is not that gap, and that has been measured: three keep
- * predicates spanning the range from "a cheap body" to "any Character costing
- * 4 or less" all sit inside a point of the generic keep, and get better the
- * looser they are. See `ST29-001` in `mulligan.ts`.
- */
-const midrangeLuffySt29: StrategyProfile = {
-  id: "midrange-luffy-st29",
-  extends: "midrange",
-  summary:
-    "ST-29 (Yellow) Monkey.D.Luffy: develops vanilla bodies while its Life falls, and cashes the low-Life half of nine identities once it is behind.",
-  pattern: "midrange",
-  leaders: ["ST29-001"],
-};
-
-/**
- * OP13 (Red/Green) Monkey.D.Luffy, OP13-001.
- *
- * Enrolled under the `midrange` root for the reason `midrangeBonneyEb04` is:
- * the deck arrived with no measured policy of its own, so the root's rules are
- * part of its first baseline rather than a change to one. The root's
- * `preserve-life` is the first rule to check if it is audited -- this Leader
- * defends with DON!! rather than with cards, so a hand that would block to
- * keep a Life card may be spending a body the Leader's clause had covered.
- */
-const midrangeLuffyOp13: StrategyProfile = {
-  id: "midrange-luffy-op13",
-  extends: "midrange",
-  summary:
-    "OP13 Red/Green Luffy: refreshes spent DON!! with its Straw Hats so the Leader can rest them for +2000 apiece on the opponent's turn, and rests the attackers it cannot outsize.",
-  pattern: "midrange",
-  leaders: ["OP13-001"],
-};
-
-/**
- * OP15 (Yellow) Monkey.D.Luffy, OP15-098.
- *
- * Enrolled under the `midrange` root for the reason `midrangeLuffyOp13` is:
- * the deck arrived with nothing but a mulligan of its own, so the root's rules
- * are part of its first baseline rather than a change to one. `preserve-life`
- * is the rule to check first if it is audited: this Leader spends a Life card
- * to keep a {Sky Island} body in play, so Life here is a resource the deck
- * converts into board rather than a total to guard.
- */
-const midrangeLuffyOp15: StrategyProfile = {
-  id: "midrange-luffy-op15",
-  extends: "midrange",
-  summary:
-    "OP15 Yellow Sky Island Luffy: spends the top Life card to keep its 6000-plus bodies in play, banks cards back onto Life, and closes with a Luffy that has [Rush] at six DON!!.",
-  pattern: "midrange",
-  leaders: ["OP15-098"],
-};
-
-/**
- * (Purple) Sengoku, OP16-060.
- *
- * Enrolled under the `control` root rather than listed in `controlUnenrolled`,
- * and unlike most enrollments the root's rules pay here rather than merely
- * being harmless. What this deck ships is not a piloting policy the root could
- * disturb: four rules that make two of its activations reachable at all, and a
- * place on `DECKS_ON_THE_GENERIC_MULLIGAN`.
- *
- * Control rather than midrange, which is the call worth writing down because
- * the deck's own dossier calls it a ramp deck and ramp usually reads as
- * midrange. Two facts decide it. Its Life total is never a resource -- nothing
- * in the fifty spends a Life card, and the whole plan needs the deck to still
- * be alive on the turn it reaches eight *active* DON!!, which is what
- * `preserve-life` is for. And what it does before that turn is answer the
- * board: Sakazuki's -6000 lasts through the opponent's next End Phase and
- * Kuzan switches off a [Blocker] for a turn, so the ramp turns are spent
- * denying attacks rather than building a clock. That is
- * `control-kuzan-st33`'s description of itself, one colour over.
- *
- * `preserve-life` is the rule doing the work, and it is worth knowing which
- * way round that is: this deck's binding constraint is surviving to turn 8
- * rather than having DON!! on turn 8 -- see the Borsalino boundary in
- * `op16-sengoku-policy.ts`. A Life floor is the archetype rule that agrees
- * with that, which is why this is one of the few decks the root pays on.
- */
-const controlSengokuOp16: StrategyProfile = {
-  id: "control-sengoku-op16",
-  extends: "control",
-  summary:
-    "OP16 (Purple) Sengoku: ramps the DON!! deck onto the field with {Navy} bodies, answers the board while it does, and cashes eight active DON!! for three Admirals at once.",
-  pattern: "control",
-  leaders: ["OP16-060"],
-};
-
-/**
- * OP17 (Yellow) Charlotte Linlin, OP17-099.
- *
- * Enrolled under the `control` root rather than listed in
- * `controlUnenrolled`, for the reason `controlNewgateOp17` is: the root and
- * `op17-linlin-policy.ts` ship as one baseline, so neither is a change to the
- * other. The root's `preserve-life` is the rule to look at first if the deck
- * is re-measured -- it blocks rather than absorbs at 3 Life or less, and this
- * is the one deck in the field that is paid for absorbing, since a Life card
- * taken goes to hand and nine of its thirteen slots print
- * "[Trigger] Play this card".
- */
-const controlLinlinOp17: StrategyProfile = {
-  id: "control-linlin-op17",
-  extends: "control",
-  summary:
-    "OP17 (Yellow) Charlotte Linlin: banks its own deck onto its Life, develops off the Triggers the opponent opens, and re-prices a board of 4000s at 8000 with one 10-cost.",
-  pattern: "control",
-  leaders: ["OP17-099"],
-};
-
-/**
- * OP05 (Yellow) Enel, OP05-098.
- *
- * Enrolled under the `control` root beside `controlLinlinOp17`, whose card
- * pool it shares: the deck's own module is only its mulligan, so the root is
- * what pilots it. See `op05-enel-policy.ts`.
- */
-const controlEnelOp05: StrategyProfile = {
-  id: "control-enel-op05",
-  extends: "control",
-  summary:
-    "OP05 (Yellow) Enel: trades Life for cards and removal, banks the deck's [Trigger] bodies back onto it, and relies on the Leader to refill the last Life card once.",
-  pattern: "control",
-  leaders: ["OP05-098"],
 };
 
 const controlUnenrolled: StrategyProfile = {
@@ -1969,129 +1242,6 @@ const controlUnenrolled: StrategyProfile = {
   ],
 };
 
-/**
- * OP18 Red/Blue Karoo, OP18-001.
- *
- * Enrolled under the `aggro` root with nothing but a mulligan of its own,
- * for the reason `midrangeReijuOp06` gives. See `op18-karoo-policy.ts`.
- */
-const aggroKarooOp18: StrategyProfile = {
-  id: "aggro-karoo-op18",
-  extends: "aggro",
-  summary:
-    "OP18 Red/Blue Karoo: every {Animal} {Alabasta} Character gets [Rush] and +1000, so the curve attacks the turn it lands.",
-  pattern: "aggro",
-  leaders: ["OP18-001"],
-};
-
-/**
- * OP18 Green/Purple Franky, OP18-021.
- *
- * Enrolled under the `control` root with nothing but a mulligan of its own,
- * for the reason `midrangeReijuOp06` gives. See `op18-franky-policy.ts`.
- */
-const controlFrankyOp18: StrategyProfile = {
-  id: "control-franky-op18",
-  extends: "control",
-  summary:
-    "OP18 Green/Purple Franky: Stages as +3000 Counters and free plays off the Leader that draw and ramp, 6-cost Luffys the Stages ready, and Shanks with OP18-040 late.",
-  pattern: "control",
-  leaders: ["OP18-021"],
-};
-
-/**
- * OP18 Green Monkey.D.Luffy, OP18-022.
- *
- * Enrolled under the `midrange` root with nothing but a mulligan of its own,
- * for the reason `midrangeReijuOp06` gives. See `op18-luffy-policy.ts`.
- */
-const midrangeLuffyOp18: StrategyProfile = {
-  id: "midrange-luffy-op18",
-  extends: "midrange",
-  summary:
-    "OP18 Green Monkey.D.Luffy: a Leader that attacks twice and is reset at end of turn, behind green Straw Hats that rest the opponent's board and K.O. what is rested.",
-  pattern: "midrange",
-  leaders: ["OP18-022"],
-};
-
-/**
- * OP18 Blue Ms. All Sunday, OP18-041.
- *
- * Enrolled under the `midrange` root with nothing but a mulligan of its own,
- * for the reason `midrangeReijuOp06` gives. See `op18-all-sunday-policy.ts`.
- */
-const midrangeAllSundayOp18: StrategyProfile = {
-  id: "midrange-all-sunday-op18",
-  extends: "midrange",
-  summary:
-    "OP18 Blue Ms. All Sunday: cheap {Baroque Works} pairs that each cost the opponent a card when K.O.'d, refilled by chain plays.",
-  pattern: "midrange",
-  leaders: ["OP18-041"],
-};
-
-/**
- * OP18 Purple/Black Saint Gunko, OP18-060.
- *
- * Enrolled under the `midrange` root with nothing but a mulligan of its own,
- * for the reason `midrangeReijuOp06` gives. See `op18-gunko-policy.ts`.
- */
-const midrangeGunkoOp18: StrategyProfile = {
-  id: "midrange-gunko-op18",
-  extends: "midrange",
-  summary:
-    "OP18 Purple/Black Saint Gunko: fill the trash, play the {Holy Knights of God} back out of it, and draw off each return.",
-  pattern: "midrange",
-  leaders: ["OP18-060"],
-};
-
-/**
- * OP18 Black/Yellow Spandam, OP18-079.
- *
- * Enrolled under the `control` root with nothing but a mulligan of its own,
- * for the reason `midrangeReijuOp06` gives. See `op18-spandam-policy.ts`.
- */
-const controlSpandamOp18: StrategyProfile = {
-  id: "control-spandam-op18",
-  extends: "control",
-  summary:
-    "OP18 Black/Yellow Spandam: a {CP9} [Trigger] deck that banks cards into Life and is paid by every hit it takes.",
-  pattern: "control",
-  leaders: ["OP18-079"],
-};
-
-/**
- * ST-37 (Red/Blue) Monkey.D.Luffy, ST37-001.
- *
- * Enrolled under the `aggro` root rather than listed in `aggroUnenrolled`,
- * because there is no deck policy here to protect: the starter ships with no
- * rule of its own, so the root's rules are its first piloting rather than a
- * change to an existing one.
- */
-const aggroLuffySt37: StrategyProfile = {
-  id: "aggro-luffy-st37",
-  extends: "aggro",
-  summary:
-    "ST37 Red/Blue Alabasta: attacks with the Leader to draw, then clears the way with -power and low-power K.O. over a cheap {Alabasta} curve.",
-  pattern: "aggro",
-  leaders: ["ST37-001"],
-};
-
-/**
- * ST-38 (Blue/Black) Mr.0(Crocodile), ST38-001.
- *
- * Enrolled under the `midrange` root for the reason `midrangeBonneyEb04`
- * gives: the starter ships with no deck policy, so the root is its first
- * piloting rather than a change to a measured one.
- */
-const midrangeCrocodileSt38: StrategyProfile = {
-  id: "midrange-crocodile-st38",
-  extends: "midrange",
-  summary:
-    "ST38 Blue/Black Baroque Works: trades its own bodies for cards through the Leader, and every body it gives up pays an [On K.O.] clause.",
-  pattern: "midrange",
-  leaders: ["ST38-001"],
-};
-
 /** Every built-in profile, in tree order. */
 export const BUILT_IN_STRATEGY_PROFILES: readonly StrategyProfile[] = [
   aggro,
@@ -2099,64 +1249,14 @@ export const BUILT_IN_STRATEGY_PROFILES: readonly StrategyProfile[] = [
   redAggroLuffySt31,
   redAggroZoroSt32,
   aggroUnenrolled,
-  aggroYamatoOp06,
-  aggroJinbeOp14,
-  aggroRayleighOp12,
   midrange,
   midrangeSaboSt35,
   midrangeKidSt36,
-  midrangeLuffyOp17,
-  midrangeBonneyEb04,
-  midrangeBrookOp15,
-  midrangeViviEb03,
-  midrangeLawOp14,
-  midrangeHancockOp14,
-  midrangeYamatoOp16,
-  midrangeCrocodileOp14,
-  midrangeMoriaOp14,
-  midrangeKoalaOp12,
-  midrangeLuffyEb02,
-  midrangeShirahoshiOp11,
-  midrangeReijuOp06,
-  midrangeRobinEb05,
-  midrangeRosinanteOp12,
-  midrangeKobyOp11,
-  midrangeAceOp13,
-  midrangeSanjiOp12,
-  midrangeJinbeOp11,
-  midrangeBuggyOp09,
-  midrangeRogerOp13,
-  controlPuddingOp08,
-  controlUsoppOp10,
-  controlVegapunkOp07,
   midrangeUnenrolled,
-  midrangeRobinOp09,
-  midrangeLuffySt18,
-  midrangeLuffySt26,
-  midrangeAceNewgateSt22,
-  aggroShanksSt23,
-  midrangeLuffySt29,
-  midrangeLuffyOp13,
-  midrangeLuffyOp15,
   control,
   controlKuzanSt33,
   controlKatakuriSt34,
-  controlShanksOp17,
-  controlXebecOp17,
-  controlDoflamingoOp14,
-  controlNewgateOp17,
-  controlSengokuOp16,
-  controlLinlinOp17,
-  controlEnelOp05,
   controlUnenrolled,
-  aggroKarooOp18,
-  controlFrankyOp18,
-  midrangeLuffyOp18,
-  midrangeAllSundayOp18,
-  midrangeGunkoOp18,
-  controlSpandamOp18,
-  aggroLuffySt37,
-  midrangeCrocodileSt38,
 ];
 
 for (const profile of BUILT_IN_STRATEGY_PROFILES) {

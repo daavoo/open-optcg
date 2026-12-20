@@ -53,7 +53,7 @@ function testFiles(dir: string = TEST_DIR): string[] {
 }
 
 /** Card number -> clause ids -> the test files annotating them. */
-export function annotatedCoverage(): Map<string, Map<string, string[]>> {
+function annotatedCoverage(): Map<string, Map<string, string[]>> {
   const coverage = new Map<string, Map<string, string[]>>();
   for (const file of testFiles()) {
     const relative = path.relative(process.cwd(), file);
@@ -88,7 +88,7 @@ export function annotatedCoverage(): Map<string, Map<string, string[]>> {
  * deck's whole plan is built on and which had no test at all while
  * `--check` reported zero gaps.
  */
-export function coveredIdentities(): Map<string, string[]> {
+function coveredIdentities(): Map<string, string[]> {
   const identities = new Map<string, string[]>();
   for (const deckId of SELECTABLE_DECK_IDS) {
     const manifest = deckManifests[deckId];

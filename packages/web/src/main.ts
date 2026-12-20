@@ -63,35 +63,10 @@ const appElement = document.querySelector<HTMLDivElement>("#app");
 if (!appElement) throw new Error("MISSING_APP_ROOT");
 const app: HTMLDivElement = appElement;
 
-/*
- * ---------------------------------------------------------------------------
- * What this file is now
- *
- * The split described in docs/proposals/web-screen-modules.md is done: every
- * screen lives in `screens/`, and what is left here is the wiring the proposal
- * said should be left here -- build the store, hand each screen the slice it
- * owns plus a context of what it shares, and route between them.
- *
- * Where state lives, and why:
- *
- * - This file's `Store` holds only what two or more screens touch, or what
- *   names the single source of truth for what is on screen: the live match,
- *   the AI worker, the saved decks, the two lobby deck picks (analytics shows
- *   the same selects), and the shared card-detail and import dialog state.
- *
- * - Each screen's own state is a slice defined by that screen, not here:
- *   BattleState in screens/battle-state.ts, EditorState in screens/editor.ts,
- *   SealedState in screens/sealed.ts, AnalyticsState in screens/analytics.ts.
- *   Home and setup own none -- setup's local state is the DOM (the seed field,
- *   the starting-player select), read back on submit.
- *
- * A screen reaches nothing global. Anything it needs but does not own arrives
- * through its `*Context`, which is also the list of couplings worth arguing
- * about when one of these screens changes.
- * ---------------------------------------------------------------------------
+/**
+ * Root wiring for the screen modules under `screens/`: owns shared state,
+ * routes between screens, and passes each screen its slice and context.
  */
-
-// AiResult, MainSelection and BattleState moved to ./screens/battle-state.js
 
 /**
  * Named decks the user saved from the deck editor, keyed by their `CUSTOM-`
@@ -100,8 +75,6 @@ const app: HTMLDivElement = appElement;
  */
 const SAVED_DECKS_KEY = "open-optcg.saved-decks";
 const SAVED_DECK_ID_COUNTER_KEY = "open-optcg.saved-decks.counter";
-
-// SavedDeck moved to ./deck-labels.js
 
 function loadSavedDecks(): Record<string, SavedDeck> {
   try {
@@ -202,20 +175,7 @@ function nextCustomDeckId(): string {
   return id;
 }
 
-// Sealed mode's SealedRun and state live in ./screens/sealed.js
-
-/** The deck editor's state, reset each time it's opened. */
-// EditorState moved to ./screens/editor.js
-
-// SealedState moved to ./screens/sealed.js
-// AnalyticsState moved to ./screens/analytics.js
-
-/**
- * Root state, shared across two or more screens or naming the single source
- * of truth for what's on screen, plus one slice per screen
- * (docs/proposals/web-screen-modules.md, migration step 2 -- see the state
- * inventory comment near the top of this file for how each field was sorted).
- */
+/** Root state shared across screens, plus one slice per screen. */
 interface Store {
   /** The match on screen. */
   game: BrowserGameController | null;
@@ -255,13 +215,15 @@ let learnedModelMissing = false;
 
 const initialSavedDecks = loadSavedDecks();
 
+const mainWorkerUrl = URL.createObjectURL(
+  new Blob([__WORKER_SOURCE__], { type: "text/javascript" }),
+);
+const mainWorker = new Worker(mainWorkerUrl);
+URL.revokeObjectURL(mainWorkerUrl);
+
 const store: Store = {
   game: null,
-  worker: new Worker(
-    URL.createObjectURL(
-      new Blob([__WORKER_SOURCE__], { type: "text/javascript" }),
-    ),
-  ),
+  worker: mainWorker,
   savedDecks: initialSavedDecks,
   setupDecks: rememberedSetupDecks(localStorage, DEFAULT_SETUP_DECKS, (id) =>
     Boolean(findDeckManifest(id) ?? initialSavedDecks[id]),
@@ -438,14 +400,6 @@ const battleDeps: BattleContext = {
 
 const battle = createBattleScreen(store.battle, battleDeps);
 
-function renderGame(): void {
-  battle.render();
-}
-
-function clearMainSelection(): void {
-  battle.clearSelection();
-}
-
 /** Why the remembered match could not be resumed, until the next attempt. */
 let resumeNotice: string | null = null;
 
@@ -478,7 +432,7 @@ const homeDeps: HomeContext = {
     if (!remembered) return;
     resumeNotice = null;
     try {
-      resetBattleUiState();
+      resetBattleState();
       loadSave(remembered.save);
     } catch (error) {
       // A save from a build whose rules have since changed replays into an
@@ -517,20 +471,33 @@ const homeDeps: HomeContext = {
   ],
 };
 
-/** Leaving a match for any menu screen abandons the AI's turn loop: bump the
-    sequence so a late worker answer is discarded, and drop anything queued. */
-function leaveMatch(): void {
-  store.battle.replay = null;
-  store.battle.simulation = null;
-  store.battle.agentSession += 1;
-  store.battle.workerSequence += 1;
-  store.battle.aiPending = false;
-  store.battle.prefetchedAiResult = null;
-  store.game = null;
-  clearMainSelection();
-  store.battle.choiceModalHidden = false;
+/** Reset transient match/battle state while preserving monotonic session counters. */
+function resetBattleState(
+  importedRecords: readonly RawLlmRecord[] = [],
+  overrides: Partial<BattleState> = {},
+): void {
+  const fresh: Partial<BattleState> = initialBattleState();
+  delete fresh.llmDebugRecords;
+  delete fresh.agentSession;
+  delete fresh.workerSequence;
+  store.battle.llmDebugRecords.splice(
+    0,
+    store.battle.llmDebugRecords.length,
+    ...importedRecords,
+  );
+  Object.assign(store.battle, fresh, {
+    agentSession: store.battle.agentSession + 1,
+    workerSequence: store.battle.workerSequence + 1,
+    ...overrides,
+  });
   store.cardDetailCard = null;
   store.cardDetailInstance = null;
+}
+
+/** Leaving a match for any menu screen abandons the AI's turn loop. */
+function leaveMatch(): void {
+  store.game = null;
+  resetBattleState();
 }
 
 /**
@@ -608,38 +575,15 @@ function readDeckSelects(): void {
   store.setupDecks.p2 = valueOfOptional("p2-deck") ?? store.setupDecks.p2;
 }
 
-/**
- * Clear the per-match UI: a stale notice or a leftover selection from the
- * previous game must not carry over into the next.
- */
-function resetBattleUiState(): void {
-  store.battle.llmDebugRecords.splice(0);
-  store.battle.prefetchedAiResult = null;
-  store.battle.opponentNotice = null;
-  store.battle.lookNotice = null;
-  clearMainSelection();
-  store.battle.choiceModalHidden = false;
-  store.cardDetailCard = null;
-  store.cardDetailInstance = null;
-}
-
-/** Starts `config` and switches to the board. Shared by the constructed lobby
-    and sealed mode, which build their `MatchConfig` very differently but both
-    land here to reset the same per-match UI state. A `random` first player is
-    rolled for here, and the winner asked to choose, before anything is dealt. */
 function beginMatch(config: MatchConfig): void {
   void settleTurnOrder(config).then(startMatch);
 }
 
 function startMatch(config: MatchConfig): void {
   store.game = new BrowserGameController(config);
-  // A match with an agent in both seats is one nobody at this page is playing,
-  // so the board watches it rather than waiting on it. Read off the config
-  // rather than passed in, so every route to a match answers it the same way.
-  store.battle.simulation = beginSimulation(config);
-  resetBattleUiState();
+  resetBattleState([], { simulation: beginSimulation(config) });
   applyTheme();
-  renderGame();
+  battle.render();
 }
 
 /**
@@ -718,7 +662,7 @@ const sealedDeps: SealedContext = {
 
 function showSealedLobby(): void {
   store.game = null;
-  clearMainSelection();
+  battle.clearSelection();
   // An event in progress is where sealed opens until it is left.
   if (store.sealed.event) {
     app.innerHTML = sealedScreen.renderEvent(store.sealed);
@@ -828,7 +772,7 @@ const analyticsDeps: AnalyticsContext = {
 
 function showAnalytics(): void {
   store.game = null;
-  clearMainSelection();
+  battle.clearSelection();
   readDeckSelects();
   renderAnalytics();
 }
@@ -903,40 +847,15 @@ function loadSave(
   save: SavedMatch,
   importedRecords: readonly RawLlmRecord[] = [],
 ): void {
-  store.battle.replay = null;
-  store.battle.agentSession += 1;
-  store.battle.workerSequence += 1;
-  store.battle.aiPending = false;
-  store.battle.prefetchedAiResult = null;
-  store.battle.llmDebugRecords.splice(
-    0,
-    store.battle.llmDebugRecords.length,
-    ...importedRecords,
-  );
   store.game = BrowserGameController.load(save);
-  store.battle.simulation = beginSimulation(save.config);
-  store.battle.aiPaused = false;
-  store.battle.opponentNotice = null;
-  store.battle.lookNotice = null;
-  clearMainSelection();
-  store.cardDetailCard = null;
-  store.cardDetailInstance = null;
-  // A loaded diagnostics export is usually being loaded *to read the calls*,
-  // so open the history when it has any: the calls are in it, under the steps
-  // they chose.
-  store.battle.historyOpen = importedRecords.length > 0;
-  renderGame();
+  resetBattleState(importedRecords, {
+    simulation: beginSimulation(save.config),
+    historyOpen: importedRecords.length > 0,
+  });
+  battle.render();
 }
 
-/**
- * Open a trace as a spectator: the same match, wound back to before its first
- * action, with the file's action list beside it for the board to play back.
- *
- * Loaded and then wound back rather than dealt and left empty, because loading
- * is what proves the file replays under this build at all -- a stale trace says
- * so here, in one sentence, instead of stopping halfway through a game someone
- * is watching.
- */
+/** Open a trace as a spectator wound back to before its first action. */
 function loadReplay(
   save: SavedMatch,
   importedRecords: readonly RawLlmRecord[] = [],
@@ -952,84 +871,45 @@ function loadReplay(
   const turns = replayTurnStarts(controller.trace().checkpoints);
   controller.rewindTo(0);
   store.game = controller;
-  store.battle.simulation = null;
-  store.battle.replay = {
-    actions: [...save.actions],
-    turns,
-    playing: false,
-    viewer: replayViewer(save.config),
-    review,
-    flags: [],
-    hideOtherHand: false,
-    flagging: null,
-  };
-  store.battle.agentSession += 1;
-  store.battle.workerSequence += 1;
-  store.battle.aiPending = false;
-  store.battle.prefetchedAiResult = null;
-  store.battle.aiPaused = false;
-  store.battle.llmDebugRecords.splice(
-    0,
-    store.battle.llmDebugRecords.length,
-    ...importedRecords,
-  );
-  store.battle.opponentNotice = null;
-  store.battle.lookNotice = null;
-  store.battle.historyOpen = false;
-  clearMainSelection();
-  store.cardDetailCard = null;
-  store.cardDetailInstance = null;
+  resetBattleState(importedRecords, {
+    replay: {
+      actions: [...save.actions],
+      turns,
+      playing: false,
+      viewer: replayViewer(save.config),
+      review,
+      flags: [],
+      hideOtherHand: false,
+      flagging: null,
+    },
+  });
   applyTheme();
-  renderGame();
+  battle.render();
 }
 
-/**
- * Sit down at `seat` in the position on screen and play the rest, out of
- * either a replay or a simulation.
- *
- * A new controller rather than a flag on this one: which seat is a person's is
- * part of the match config, and the config is what the agents, the board and a
- * trace exported afterwards all read. The actions applied so far are replayed
- * into it, so the position is the one on screen -- and the rest of the file,
- * where there is one, is simply not played.
- */
+/** Sit down at `seat` in the current replay/simulation position and play the rest. */
 function takeSeat(seat: PlayerId): void {
   const game = store.game;
-  if (!(game instanceof BrowserGameController)) return;
+  if (!game) return;
   if (!store.battle.replay && !store.battle.simulation) return;
   const played = game.save().actions;
   const resumed = new BrowserGameController(takeoverConfig(game.config, seat));
   for (const actionId of played) resumed.act(actionId);
   store.game = resumed;
-  store.battle.replay = null;
-  store.battle.simulation = null;
-  store.battle.agentSession += 1;
-  store.battle.workerSequence += 1;
-  store.battle.aiPending = false;
-  store.battle.prefetchedAiResult = null;
-  store.battle.aiPaused = false;
-  store.battle.opponentNotice = null;
-  store.battle.automaticNotice = null;
-  store.battle.lookNotice = null;
-  clearMainSelection();
+  resetBattleState();
   applyTheme();
-  renderGame();
+  battle.render();
 }
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || !store.battle.mainSelection) return;
-  // Escape steps back one level, the same distance Cancel does: out of the
-  // board that is being aimed at first, and only then out of the selection.
   if (store.battle.targetMode) store.battle.targetMode = null;
-  else clearMainSelection();
-  renderGame();
+  else battle.clearSelection();
+  battle.render();
 });
 
-// Text arriving after the page is up -- a test's load, or a `--with-text`
-// build registering late -- changes what every open card popup and Counter
-// chip should say.
 onPrintedTextChange(() => {
-  if (store.game) renderGame();
+  if (store.game) battle.render();
 });
 
 // The learned model, where this page fetches it rather than carrying it

@@ -469,12 +469,8 @@ export const EVERY_DECK = "*" as const;
  * Registration is data, so adding a matchup is one entry rather than an edit to
  * every agent class.
  *
- * Registration is by factory, not by instance. No policy currently closes over
- * per-game state -- ST32 was the last one that did, counting its own Leader
- * DON!! attachments in a `Map` until it learned to read `leader.attachedDon`
- * instead -- but sharing one module across agents silently changed 26% of
- * benchmark games when it did, and a factory makes that class of bug
- * unreachable rather than merely absent.
+ * Registration is by factory rather than by instance so per-agent caches
+ * (such as `heuristics()`'s `Tactics` memo) are never shared across seats.
  */
 export interface Registration {
   deck: string;
@@ -1005,9 +1001,8 @@ registerPolicy({
 // `counter-event-reserve` fires for it, so the surplus is reserved rather than
 // wasted.
 
-// The archetype strategy layer. Registered after the format fundamentals and
-// before every deck policy, which is also the order the three layers refine each
-// other in. See `docs/proposals/archetype-strategy-layer.md`.
+// Archetype strategy layer, registered after format fundamentals and before
+// deck policies so each layer refines the one above it.
 registerStrategyProfiles();
 
 // The DON!! ramp plan, which cuts across the archetype tree: Kaido is control,
@@ -1161,9 +1156,9 @@ registerPolicy({
 // including the turn that empties the Life stack. `strategy/ramp.ts` does not
 // reach the first of those, because its gate is a ramp that costs nothing.
 // See `st18-luffy-policy.ts`.
-for (const module of createSt18LuffyModules()) {
-  registerPolicy({ deck: LEADERS.ST18_LUFFY, create: () => module });
-}
+registerEachCompiled(() => [...createSt18LuffyModules()], {
+  deck: LEADERS.ST18_LUFFY,
+});
 // ST-26 (Purple/Black) Monkey.D.Luffy. The deck has no Character costing 2 or
 // less at all, so the generic cost bound keeps precisely the hands that cannot
 // act. See `st26-luffy-policy.ts`.
@@ -1184,9 +1179,9 @@ registerPolicy({
 // The same deck's Leader activation. It is repeatable, costs no DON!! and so is
 // offered at every Main-phase decision; the generic ladder took it 9.4 times a
 // game, trashing more cards than the deck played. See `st27-teach-policy.ts`.
-for (const module of createSt27TeachModules()) {
-  registerPolicy({ deck: LEADERS.ST27_TEACH, create: () => module });
-}
+registerEachCompiled(() => [...createSt27TeachModules()], {
+  deck: LEADERS.ST27_TEACH,
+});
 // The other half of the same clause: once the seat has decided to pay, the
 // engine asks which card, and that half was answered as "the first option
 // offered" -- hand order -- over a hand holding both 1-cost searchers and a
@@ -1209,9 +1204,9 @@ registerPolicy({
 // generic ladder answers the count prompt with the first option offered, which
 // is the printed floor of one -- the one count the refund cannot answer. See
 // `st26-luffy-policy.ts`.
-for (const module of createSt26LuffyModules()) {
-  registerPolicy({ deck: LEADERS.ST26_LUFFY, create: () => module });
-}
+registerEachCompiled(() => [...createSt26LuffyModules()], {
+  deck: LEADERS.ST26_LUFFY,
+});
 // The same deck's defence, which is the whole deck: `pnpm census` reads its
 // `block:resolve-effect` at 10.00 decisions per game and 100.0% no rule, the
 // largest unpiloted surface in the catalog, and every one of those decisions
@@ -1802,9 +1797,9 @@ registerPolicy({
   create: createEb02LuffyMulliganModule,
 });
 // The same deck's in-game rules. See `eb02-luffy-policy.ts`.
-for (const module of createEb02LuffyModules()) {
-  registerPolicy({ deck: LEADERS.GREEN_PURPLE_LUFFY, create: () => module });
-}
+registerEachCompiled(() => [...createEb02LuffyModules()], {
+  deck: LEADERS.GREEN_PURPLE_LUFFY,
+});
 // Sanji & Pudding and EB02-061 Luffy, defended in the Counter step.
 registerPolicy({
   deck: LEADERS.GREEN_PURPLE_LUFFY,

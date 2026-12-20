@@ -20,14 +20,13 @@
 import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
 import {
   chooseGenericCounter,
+  isOwnChoice,
   isSearchResult,
   type PolicyDecision,
 } from "../generic-policy.js";
 import { heuristics, never, prefer, WEIGHT } from "../heuristics.js";
 import { createMulliganModule } from "../mulligan.js";
 import type { PolicyModule } from "../policy-module.js";
-
-type EffectAction = Extract<LegalAction, { type: "resolve-effect" }>;
 
 const CORRIDA_COLISEUM = "OP04-096";
 const LEO = "OP10-057";
@@ -106,13 +105,6 @@ function holdValue(
     return coliseumsHeld(observation, instanceId) === 0 ? 10 : 1;
   }
   return HOLD_VALUE.get(cardNumber) ?? 0;
-}
-
-function isOwnChoice(action: EffectAction, source: string): boolean {
-  return (
-    action.sourceCardNumber === source &&
-    action.effectKind === "mechanic-choice"
-  );
 }
 
 /** A Leo or Viola search result, scored by {@link holdValue}. */

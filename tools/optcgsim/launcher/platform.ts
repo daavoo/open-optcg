@@ -15,7 +15,7 @@ import { join } from "node:path";
 export type Platform = "macos" | "windows" | "linux";
 
 /** The BepInEx build every plugin here is compiled against. */
-export const BEPINEX_VERSION = "5.4.23.6";
+const BEPINEX_VERSION = "5.4.23.6";
 const BEPINEX_TAG = `v${BEPINEX_VERSION}`;
 
 export function platformOf(value: string = process.platform): Platform {
@@ -41,13 +41,8 @@ export function runScript(platform: Platform): string | null {
   return platform === "windows" ? null : "run_bepinex.sh";
 }
 
-/** The name the run script must hand the loader on this platform. */
-export function executableName(platform: Platform): string {
-  return simMarker(platform);
-}
-
 /** Every folder the sim is installed into by default, in the order to try. */
-export function simCandidates(platform: Platform = platformOf()): string[] {
+function simCandidates(platform: Platform = platformOf()): string[] {
   const home = homedir();
   switch (platform) {
     case "macos":
@@ -139,7 +134,7 @@ export function pluginPath(simDir: string): string {
  * also matches any shell whose command line happens to mention the path, which
  * made the launcher think a sim was up when none was.
  */
-export function simProcessName(platform: Platform = platformOf()): string {
+function simProcessName(platform: Platform = platformOf()): string {
   switch (platform) {
     case "macos":
       return "OPTCGSim";

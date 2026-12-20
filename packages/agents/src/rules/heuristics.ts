@@ -380,11 +380,6 @@ export function preferAmong(because: string): HeuristicBuilder {
   return new HeuristicBuilder(because, 1, "rank-among");
 }
 
-/** {@link preferAmong}'s negative: lowers a candidate only against its peers. */
-export function avoidAmong(because: string): HeuristicBuilder {
-  return new HeuristicBuilder(because, -1, "rank-among");
-}
-
 /** Start a rule that lowers a candidate's standing without forbidding it. */
 export function avoid(because: string): HeuristicBuilder {
   return new HeuristicBuilder(because, -1);

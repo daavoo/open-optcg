@@ -120,7 +120,7 @@ export function pendingDefenseBoost(
  * Called while deciding whether to declare an attack, so the battle it asks
  * about may not exist yet: the target is described from the arguments.
  */
-export function onOpponentAttackBoost(
+function onOpponentAttackBoost(
   state: GameState,
   defenderPlayerId: PlayerId,
   targetInstanceId: string,
@@ -178,7 +178,7 @@ function defensiveBattlePower(
 }
 
 /** `targetInstanceId` described as the card a battle-scoped buff would land on. */
-export function prospectiveBattleTarget(
+function prospectiveBattleTarget(
   state: GameState,
   defenderPlayerId: PlayerId,
   targetInstanceId: string,
@@ -274,7 +274,7 @@ export function namiLeaderDefenseAvailable(
   );
 }
 
-export function offerNamiLeaderEffect(state: GameState): boolean {
+function offerNamiLeaderEffect(state: GameState): boolean {
   const attack = state.activeAttack;
   if (!attack) return false;
   const defenderPlayerId = attack.defenderPlayerId;
@@ -294,7 +294,7 @@ export function offerNamiLeaderEffect(state: GameState): boolean {
   return true;
 }
 
-export function katakuriLeaderEffectAvailable(
+function katakuriLeaderEffectAvailable(
   state: GameState,
   playerId: PlayerId,
 ): boolean {
@@ -306,7 +306,7 @@ export function katakuriLeaderEffectAvailable(
   );
 }
 
-export function offerKatakuriLeaderEffect(
+function offerKatakuriLeaderEffect(
   state: GameState,
   allowAttacker = true,
 ): boolean {

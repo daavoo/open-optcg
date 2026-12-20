@@ -53,22 +53,7 @@ export const addActiveDon = (count: number): MechanicEffect => ({
  * Five of the set's clauses are this and nothing else, at five different
  * ceilings, so the ceiling is the only thing worth naming at each call site.
  */
-export const koCostAtMost = (
-  maxCost: number,
-  bind: string,
-): MechanicEffect => ({
-  kind: "choose",
-  selector: {
-    player: "opponent",
-    zone: "board",
-    category: "character",
-    maxCost,
-  },
-  bind,
-  min: 0,
-  max: 1,
-  effect: { kind: "knock-out", binding: bind },
-});
+export { koCostAtMost } from "./shared.js";
 
 /**
  * "Give up to 1 of your opponent's Characters −N power during this turn."

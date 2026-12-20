@@ -32,7 +32,7 @@ import {
   chooseWithCliffLookahead,
   isCliffDecision,
 } from "./cliff-lookahead.js";
-import { engineCardNumber, importPosition } from "./position.js";
+import { engineCardNumber, importPosition, other } from "./position.js";
 import type { SimMove, SimStep, TableSnapshot } from "./snapshot.js";
 
 type EffectStep = Extract<SimStep, { kind: "effect" }>;
@@ -73,10 +73,6 @@ export interface Decision {
   value?: number;
   /** Every action the engine offered, so a wrong pick can be read back. */
   offered: string[];
-}
-
-function other(player: PlayerId): PlayerId {
-  return player === "p1" ? "p2" : "p1";
 }
 
 function inverseMap(simIds: ReadonlyMap<string, string>): Map<string, string> {

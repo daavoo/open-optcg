@@ -68,7 +68,7 @@ function namesLeader(name: string, leaderName: string): boolean {
  * a shipped deck's always does; a deck the player named themselves ("MyST31")
  * usually does not, and that is the case the suffix is for.
  */
-export function deckLabel(
+export function pickerDeckLabel(
   savedDecks: Record<string, SavedDeck>,
   deckId: string,
 ): string {
@@ -108,12 +108,12 @@ export function deckChoiceButton(
 ): string {
   return `<div class="deck-choice">
     <input type="hidden" id="${seat}-deck" value="${escapeHtml(selected)}" />
-    <button class="deck-choice-button" type="button" data-open-picker="${seat}" title="${escapeHtml(deckLabel(savedDecks, selected))}">
+    <button class="deck-choice-button" type="button" data-open-picker="${seat}" title="${escapeHtml(pickerDeckLabel(savedDecks, selected))}">
       <span class="deck-choice-card">
         ${renderDeckLeaderPreview(savedDecks, selected)}
         <span class="deck-choice-change">Change deck</span>
       </span>
-      <strong id="${seat}-deck-label" class="sr-only">${escapeHtml(deckLabel(savedDecks, selected))}</strong>
+      <strong id="${seat}-deck-label" class="sr-only">${escapeHtml(pickerDeckLabel(savedDecks, selected))}</strong>
     </button>
   </div>`;
 }
@@ -214,7 +214,7 @@ export function deckPickerDialog(
 ): string {
   const [own, leaders] = deckGroups(Object.keys(savedDecks));
   const savedTile = (deckId: string): string => {
-    const label = deckLabel(savedDecks, deckId);
+    const label = pickerDeckLabel(savedDecks, deckId);
     return `<div class="deck-tile-wrap" data-deck-filter="${escapeHtml(deckFilterText(label, deckManifestFor(deckId, savedDecks)?.leader))}">
         <button class="deck-tile ${deckId === selected ? "picked" : ""}" type="button" data-pick-deck="${seat}" data-deck-id="${escapeHtml(deckId)}" aria-pressed="${deckId === selected}">
           ${renderDeckLeaderPreview(savedDecks, deckId)}

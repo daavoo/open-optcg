@@ -22,9 +22,9 @@
  * than tens of thousands.
  *
  * Usage:
- *   pnpm deck:ab --deck ST32 --disable threat-removal --seeds 120
- *   pnpm deck:ab --deck ST32 --disable threat-removal,counter-budget --opponent ST34 --seeds 300
- *   pnpm deck:ab --deck OP16-TEACH-ZAGREB --disable op16-teach --opponents OP16-NAMI-6738,ST33
+ *   pnpm deck:ab --deck "(Green) Roronoa Zoro - Starter Deck 32" --disable threat-removal --seeds 120
+ *   pnpm deck:ab --deck "(Green) Roronoa Zoro - Starter Deck 32" --disable threat-removal,counter-budget --opponent "(Purple) Charlotte Katakuri - Starter Deck 34" --seeds 300
+ *   pnpm deck:ab --deck "(Black/Yellow) Marshall.D.Teach - Official Feature Deck" --disable op16-teach --opponents "(Blue/Yellow) Nami - Official Feature Deck","(Blue) Kuzan - Starter Deck 33"
  *
  * Opponents are played in parallel, one worker per core; `--jobs 1` forces the
  * single-process run. Results do not depend on the split -- see `tools/shard.ts`.
@@ -61,7 +61,8 @@ import {
  *
  * There used to be a `Record<FormatDeckId, string>` here, which is what limited
  * this instrument to the six format decks -- and those are exactly the decks
- * whose policies were already measured. A community meta deck (OP16-TEACH-ZAGREB
+ * whose policies were already measured. A community meta deck (e.g.
+ * "(Black/Yellow) Marshall.D.Teach - Official Feature Deck")
  * was the first to ask) names its Leader in its own manifest, so the mapping is
  * derivable and the restriction was never about the measurement.
  */

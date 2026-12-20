@@ -166,9 +166,8 @@ export interface BattleState {
   /** The heading those held steps will come up under. */
   heldAutomaticNoticeTitle: string | null;
   /**
-   * The order a "[printed text omitted -- pnpm card:text <card>]"
-   * choice will be submitted in, as indices into the offer's own cards, and
-   * the offered action it belongs to.
+   * The order a deck-bottom ordering choice will be submitted in, as indices
+   * into the offer's own cards, and the offered action it belongs to.
    *
    * The engine offers one action carrying the reveal order and accepts any
    * permutation of it, so the reordering happens here, on screen, and is

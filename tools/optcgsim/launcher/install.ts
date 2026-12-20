@@ -26,7 +26,7 @@ import { launcherStatePath } from "../../table-bridge/paths.js";
 import {
   bepinexAsset,
   bepinexUrl,
-  executableName,
+  simMarker,
   hasBepInEx,
   isSimDir,
   platformOf,
@@ -40,7 +40,7 @@ import {
 export const BRIDGE_TAG_PREFIX = "bridge-";
 
 /** The plugin's own config, which it creates on first load. */
-export const CONFIG_NAME = "dev.open-optcg.optcgsim-bridge.cfg";
+const CONFIG_NAME = "dev.open-optcg.optcgsim-bridge.cfg";
 
 export interface InstallOptions {
   /** The folder holding the sim executable. */
@@ -78,7 +78,7 @@ export async function installSim(
   const simDir = options.simDir;
   if (!options.dryRun && !isSimDir(simDir, platform)) {
     throw new Error(
-      `NOT_A_SIM_FOLDER: ${simDir} has no ${executableName(platform)}`,
+      `NOT_A_SIM_FOLDER: ${simDir} has no ${simMarker(platform)}`,
     );
   }
 
@@ -229,7 +229,7 @@ async function setExecutableName(options: {
     return;
   }
   const text = readFileSync(path, "utf8");
-  const wanted = executableName(platform);
+  const wanted = simMarker(platform);
   const filled = text.replace(
     /^executable_name=.*$/m,
     `executable_name="${wanted}"`,

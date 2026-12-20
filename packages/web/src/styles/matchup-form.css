@@ -10,31 +10,9 @@
   gap: 1.1rem;
   align-items: start;
 }
-/* A crease down the middle of the sheet rather than a drawn rule: solid at
-   the fold and gone at both ends, which is how a line on paper behaves. */
-.deck-columns-divider {
-  align-self: stretch;
-  width: 1px;
-  background: linear-gradient(
-    180deg,
-    transparent,
-    var(--menu-border) 20%,
-    var(--menu-border) 80%,
-    transparent
-  );
-}
 .deck-column {
   display: grid;
   gap: 0.55rem;
-}
-.deck-select-control {
-  display: grid;
-  grid-template-columns: 3.2rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.65rem;
-}
-.deck-select-control select {
-  width: 100%;
 }
 .deck-select-preview {
   width: 3.2rem;
@@ -95,12 +73,6 @@ input:hover,
 textarea:hover {
   border-color: var(--ember);
 }
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
-
 /* Light-card overrides: everything above stays the dark theme the deck
    editor and the board use; only what's inside a menu card flips to it. */
 .menu-card label {
@@ -111,59 +83,6 @@ textarea:hover {
   background: var(--menu-field);
   color: var(--menu-ink);
   border-color: var(--menu-border);
-}
-.setup-form .match-options {
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--menu-border);
-}
-/* The nudge towards the stronger pilot, on the lobby form under the two deck
-   columns. Tinted with `--ember`, the accent Start match already uses, rather
-   than the leader's `--flag`: nothing is wrong here -- there is just a better
-   opponent available -- and a red leader turns a `--flag` panel into what looks
-   like an error about the decks above it. */
-.pilot-callout {
-  display: grid;
-  align-items: start;
-  gap: 0.35rem 0.55rem;
-  padding: 0.55rem 0.85rem;
-  border: 1px solid color-mix(in srgb, var(--ember) 35%, var(--menu-border));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--ember) 7%, var(--menu-card));
-}
-/* `display: grid` above would otherwise beat the browser's own rule for the
-   attribute, and the callout would stay on when it should be hidden. */
-.pilot-callout[hidden] {
-  display: none;
-}
-.pilot-callout-text {
-  margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: var(--menu-ink);
-}
-/* Inside the sentence, not under it: the nudge is one line -- who is piloting,
-   and the way to change it -- and a button on its own row turned a one-line
-   offer into a three-line panel. `display: inline` (over `.text-button`'s
-   inline-flex) is what lets it wrap with the words around it rather than
-   sitting on a line of its own. Selected through `.menu-card` so this beats
-   the muted colour that rule gives every text button inside the lobby's
-   panel. */
-.menu-card .pilot-callout .pilot-callout-link {
-  display: inline;
-  padding: 0;
-  font: inherit;
-  font-weight: 700;
-  color: var(--ember);
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-.menu-card .pilot-callout .pilot-callout-link:hover {
-  color: var(--ember-deep);
-}
-/* Who pilots the opponent, chosen inside the opponent's own column -- next to
-   the deck it applies to rather than in a row underneath both seats. */
-.deck-column-controller {
-  margin-top: 0.25rem;
 }
 /* The `hidden` attribute must beat component display rules — buttons default
    to inline-flex and the modal backdrop to grid, either of which would

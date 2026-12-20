@@ -299,7 +299,6 @@ describe("gemini transport", () => {
     });
     await client.complete({
       messages: [{ role: "user", content: "state" }],
-      allowedActionIds: ["r0:pass", "r0:attack:a"],
     });
     const config = bodies[0]?.generationConfig as Record<string, unknown>;
     expect(config.responseMimeType).toBe("application/json");

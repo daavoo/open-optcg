@@ -1,7 +1,8 @@
 import { applyAction, getLegalActions } from "./engine.js";
 import { assertGameStateInvariants } from "./invariants.js";
+import { toGameAction } from "./simulate.js";
 import type { GameAction, GameState } from "./model.js";
-import { nextInt, seedRng } from "./rng.js";
+import { nextInt, seedRng } from "@one-piece-sim/protocol";
 
 export interface LegalActionWalkResult {
   state: GameState;
@@ -28,10 +29,7 @@ export function walkLegalActions(
     }
     const choice = nextInt(rng, legalActions.length);
     rng = choice.state;
-    const action = {
-      ...legalActions[choice.value]!,
-      revision: state.revision,
-    } as GameAction;
+    const action = toGameAction(legalActions[choice.value]!, state.revision);
     state = applyAction(state, action).state;
     actions.push(action);
   }

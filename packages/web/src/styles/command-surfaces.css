@@ -4,27 +4,6 @@
 .command-surface {
   z-index: 25;
 }
-.drawer-close {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  width: 1.9rem;
-  height: 1.9rem;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--mist);
-  cursor: pointer;
-}
-.drawer-close:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-}
-.drawer-close svg {
-  width: 0.95rem;
-}
 /* The history is one modal now: the steps, and the model calls that chose them
    (see battle-history.ts). Paper, like every other modal the match raises --
    the decision modal, the card panel, the trash inspector -- because it is one

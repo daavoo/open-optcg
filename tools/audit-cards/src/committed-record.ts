@@ -8,7 +8,7 @@ import { deriveRules, type PrintedText } from "@one-piece-sim/cards";
  * does not: `toCommittedRecord` replaces `effect` and `trigger` with the rules
  * derived from them and a hash of the words, and `textPackEntry` is where the
  * words go instead -- the gitignored `packages/cards/printed-text.json`, which
- * tests and tools read and a player loads into the app as an asset pack.
+ * tests, tools, and `--with-text` builds read.
  *
  * Both halves come from the same parsed record in the same pass, so the hash
  * committed beside the rules is the hash of the text in the cache.
@@ -27,7 +27,7 @@ export interface ParsedCardRecord extends PrintedText {
   sourceMatch: boolean;
 }
 
-export function textHash(text: PrintedText): string {
+function textHash(text: PrintedText): string {
   return createHash("sha256")
     .update(JSON.stringify({ effect: text.effect, trigger: text.trigger }))
     .digest("hex");

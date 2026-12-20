@@ -49,7 +49,6 @@ import type {
   PublicEvent,
 } from "@one-piece-sim/protocol";
 
-export const SEALED_ANALYSIS_SCHEMA_VERSION = 1;
 /** Below this a bucket's win rate is noise, so the impact split leaves it out. */
 export const MIN_CARD_SAMPLE_GAMES = 3;
 

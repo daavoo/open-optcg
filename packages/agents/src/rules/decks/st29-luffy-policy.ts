@@ -22,31 +22,9 @@
 /**
  * Which card in hand pays a trash cost: the [Counter] Events first.
  *
- * Three clauses raise this decision and together they are the deck's largest
- * surface -- the Leader's [When Attacking] draw-and-trash, ST29-014 Roronoa
- * Zoro's [Activate: Main], which asks for a card printing a [Trigger], and
- * ST29-004 Sanji's [Trigger]. `pnpm census` puts `main:resolve-effect` at 12.10
- * decisions a game with 55.5% answered by no rule at all, and the engine offers
- * the hand in hand order, so an unpiloted seat pays with whatever it drew
- * first.
- *
- * All three clauses are paid on the seat's **own turn**: one while attacking,
- * one from the Main phase, one to put a body down. At that moment a [Counter]
- * Event is the only card in hand that cannot change the turn being played --
- * every Character can be cast now or block later, and ST29-016's [Main] half is
- * a card for the turn the game ends rather than for this one. So the Event is
- * what the deck gives up, and the body is what it keeps.
- *
- * Two tiers rather than a card-by-card order, because two tiers is the whole of
- * what was measured. A seven-tier version ranking the bodies among themselves
- * -- worst-for-its-cost first -- was weaker than this one, so the ordering
- * below claims nothing about which body to keep: inside a tier the choice falls
- * back to the order the engine offered, which is unbiased.
- *
- * The format's own {@link createHandCostChoiceModule} answers the same decision
- * from a printed Counter value and reaches the opposite conclusion here: an
- * Event carries no Counter stat, so it reads there as the card that defends
- * nothing and is the first thing kept back.
+ * Two tiers: Events first (cannot change the current turn), bodies second.
+ * `createHandCostChoiceModule` answers the same decision from printed Counter
+ * value and would keep Events instead.
  */
 export const ST29_PITCH_ORDER: readonly (readonly string[])[] = [
   // Spent first.

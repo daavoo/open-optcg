@@ -44,7 +44,7 @@ import {
   negateEffects,
 } from "./static-abilities.js";
 import { activeDonOwner, fieldDonCount, returnDonToDeck } from "./don.js";
-import { nextInt, shuffle } from "./rng.js";
+import { nextInt, shuffle } from "@one-piece-sim/protocol";
 import { shuffleCards } from "./recorded-shuffle.js";
 import {
   type PlayerRef,
@@ -176,14 +176,6 @@ export function formatOrderOption(order: readonly number[]): string {
   return `${ORDER_OPTION_PREFIX}${order.join(",")}`;
 }
 
-/**
- * The placement order an option names, or `undefined` unless it is a
- * permutation of `count` indices.
- *
- * Every caller-composed order comes through here, so this is the only thing
- * standing between a hand-written action id and a deck the engine could never
- * have produced: a repeated index would place one card twice and lose another.
- */
 /**
  * The last turn a grant lasting `afterTurns` turns is live, counted from its
  * controller's turn. "Until the end of your opponent's next turn" resolved on
@@ -536,15 +528,6 @@ function insertCard(
   else cards.push(card);
 }
 
-/**
- * How much of a moved card's identity the step may name, from where it lands.
- *
- * The destination decides it, not the origin: once a card is on the board or in
- * a trash it is public no matter where it came from, and once it is in a deck or
- * a face-down Life stack it is hidden no matter how public it just was. A hand
- * is the one in-between case -- its owner may read it, the opponent may not --
- * so that one is redacted per viewer rather than dropped.
- */
 /** Which end of `deck` or `life` a card currently sits at, if it is in one. */
 function orderedZonePositionOf(
   state: GameState,
@@ -624,20 +607,11 @@ export function flatten(effect: MechanicEffect, queue: MechanicEffect[]): void {
 }
 
 /**
- * Put one card onto its owner's Character area as a play.
- *
- * Shared by the `play` effect and by the five-Character replacement it can
- * suspend on, so both routes emit the same steps. A Trigger resolving "play this
- * card" names a card the engine is holding outside every zone while the Trigger
- * is pending, so there is nothing to remove: that case is played straight from
- * the program's source.
- */
-/**
  * How a `play` node's play happened, for the `card-played` signal.
  *
  * The category of the card whose effect is doing the playing, which is what
- * "[printed text omitted -- pnpm card:text <card>]" (OP12-081 Koala's Leader) asks
- * about. A play out of hand raises its signal elsewhere and carries no source.
+ * OP12-081 Koala's Leader asks about. A play out of hand raises its signal
+ * elsewhere and carries no source.
  */
 function playSource(
   context: MechanicContext,
@@ -3583,7 +3557,7 @@ export function continueExecution(
 export const SOURCE_BINDING = "source";
 
 /** The cards an `at-end-of-turn` bury is owed by, in its booked step. */
-export const END_OF_TURN_OWED_BINDING = "end-of-turn-owed";
+const END_OF_TURN_OWED_BINDING = "end-of-turn-owed";
 
 /**
  * The binding a `knock-out` node keeps each target's eligible protectors

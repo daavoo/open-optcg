@@ -12,9 +12,9 @@ export function parseDeckList(value: string): EditableDeck {
   for (const [index, rawLine] of value.split(/\r?\n/).entries()) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#") || line.startsWith("//")) continue;
-    const match =
-      line.match(/^(\d+)\s*x?\s+?([A-Z0-9]+-[A-Z0-9]+)(?:\s+.*)?$/i) ??
-      line.match(/^(\d+)x([A-Z0-9]+-[A-Z0-9]+)(?:\s+.*)?$/i);
+    const match = line.match(
+      /^(\d+)(?:\s*x\s*|\s+)([A-Z0-9]+-[A-Z0-9]+)(?:\s+.*)?$/i,
+    );
     if (!match)
       throw new Error(`Line ${index + 1} is not a quantity and card number.`);
     const quantity = Number(match[1]);

@@ -75,7 +75,6 @@ describe("otari gateway chat client", () => {
         { role: "user", content: '{"request":"choose_action"}' },
       ],
       promptCacheKey: "open-optcg:decision:v1:abc",
-      allowedActionIds: ["r0:pass", "r0:attack"],
     });
 
     expect(captured).toHaveLength(1);

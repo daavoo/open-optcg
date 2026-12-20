@@ -57,7 +57,7 @@ import {
  * a second turn. Written once because the refresh happens in two places: the
  * ordinary draw, and the OP15-022 Brook path that survives an empty deck.
  */
-export function activateRestedDonForRefresh(player: PlayerState): void {
+function activateRestedDonForRefresh(player: PlayerState): void {
   const held = player.donHeldFromRefresh ?? 0;
   delete player.donHeldFromRefresh;
   player.activeDon.push(

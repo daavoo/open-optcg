@@ -21,7 +21,7 @@ import type { GameObservation } from "@one-piece-sim/protocol";
  * ## What this is not
  *
  * It is a **bound, not a forecast**, on the same principle as
- * {@link import("./combat.js").incomingLeaderAttacks}. It prices only what is on
+ * `incomingLeaderAttacks` in `combat.ts`. It prices only what is on
  * the field now: no development either side will do, no restands, no Counter
  * cards, no DON!! not yet attached, no Rush bodies still in hand. A real game
  * ends sooner than both clocks say, usually for both players at once.
@@ -133,7 +133,7 @@ function clock(hitsNeeded: number, perTurn: number): number {
  * whose whole plan is the race should abandon it later than a deck that has
  * another way to win.
  */
-export const DEFAULT_ABANDON_MARGIN = 1;
+const DEFAULT_ABANDON_MARGIN = 1;
 
 export function race(
   observation: GameObservation,

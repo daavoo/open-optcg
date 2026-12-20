@@ -43,7 +43,7 @@ class RecordingClient implements LlmChatClient {
     if (!latest.content.includes("# AVAILABLE ACTIONS")) {
       throw new Error("MISSING_LEGAL_ACTIONS");
     }
-    const first = request.allowedActionIds?.[0];
+    const first = /action-\d+/.exec(latest.content)?.[0];
     if (!first) throw new Error("MISSING_ACTION_ID");
     return {
       content: JSON.stringify({
@@ -1127,7 +1127,7 @@ describe("LLM agent", () => {
         payloads.push(request.messages.at(-1)!.content);
         return {
           content: JSON.stringify({
-            actionIds: [request.allowedActionIds![0]],
+            actionIds: ["action-1"],
             reasoning: "Develop before attacking.",
           }),
           conversationDelta: [
@@ -1458,11 +1458,6 @@ describe("LLM agent", () => {
     const action = await agent.chooseAction(observation);
 
     expect(action.actionId).toBe(observation.legalActions[0]!.actionId);
-    // The model answers with labels, so those are what it is offered and what
-    // the correction names.
-    expect(requests[0]?.allowedActionIds).toEqual(
-      observation.legalActions.map((_legal, index) => `action-${index + 1}`),
-    );
     expect(requests[1]?.messages.at(-1)?.content).toContain("# CORRECTION");
     expect(requests[1]?.messages.at(-1)?.content).toContain("action-1");
   });
@@ -1620,7 +1615,7 @@ describe("LLM agent", () => {
         const chosen =
           labelMatching(content, "without more counters") ??
           labelMatching(content, "End turn") ??
-          request.allowedActionIds![0]!;
+          "action-1";
         return {
           content: JSON.stringify({ actionIds: [chosen], reasoning: "n/a" }),
         };
@@ -1675,7 +1670,7 @@ describe("LLM agent", () => {
         requests.push(structuredClone(request));
         return {
           content: JSON.stringify({
-            actionIds: [request.allowedActionIds![0]!],
+            actionIds: ["action-1"],
             reasoning: "n/a",
           }),
         };
@@ -1862,7 +1857,7 @@ describe("LLM agent", () => {
         const chosen =
           labelMatching(content, "without more counters") ??
           labelMatching(content, "End the turn") ??
-          request.allowedActionIds![0]!;
+          "action-1";
         return {
           content: JSON.stringify({ actionIds: [chosen], reasoning: "n/a" }),
         };
@@ -2015,12 +2010,10 @@ describe("prompt cache breakpoints", () => {
     });
     await client.complete({
       messages: [{ role: "user", content: "turn 1" }],
-      allowedActionIds: ["r0:pass", "r0:attack:a"],
       promptCacheKey: "stable",
     });
     await client.complete({
       messages: [{ role: "user", content: "turn 2" }],
-      allowedActionIds: ["r1:play:0:p1-card-3", "r1:pass-counter"],
       promptCacheKey: "stable",
     });
 

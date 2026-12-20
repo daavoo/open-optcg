@@ -9,12 +9,7 @@ import type {
 import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
 
 export type TraceController =
-  | "human"
-  | "llm-agent"
-  | "rules-agent"
-  | "st31-agent"
-  | "st32-agent"
-  | "automatic";
+  "human" | "llm-agent" | "rules-agent" | "automatic";
 
 interface TraceTransition {
   controller: TraceController;

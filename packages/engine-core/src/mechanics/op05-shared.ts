@@ -88,41 +88,7 @@ export const debuffLeaderOrCharacter = (
  * removal, read as *current* power so the set's own −N debuffs bring a body
  * inside it.
  */
-export const koPowerAtMost = (
-  maxCurrentPower: number,
-  bind: string,
-): MechanicEffect => ({
-  kind: "choose",
-  selector: {
-    player: "opponent",
-    zone: "board",
-    category: "character",
-    maxCurrentPower,
-  },
-  bind,
-  min: 0,
-  max: 1,
-  effect: { kind: "knock-out", binding: bind },
-});
-
-/** "K.O. up to 1 of your opponent's rested Characters with a cost of C or less." */
-export const koRestedCostAtMost = (
-  maxCost: number,
-  bind: string,
-): MechanicEffect => ({
-  kind: "choose",
-  selector: {
-    player: "opponent",
-    zone: "board",
-    category: "character",
-    rested: true,
-    maxCost,
-  },
-  bind,
-  min: 0,
-  max: 1,
-  effect: { kind: "knock-out", binding: bind },
-});
+export { koPowerAtMost, koRestedCostAtMost } from "./shared.js";
 
 /**
  * "K.O. up to 1 of your opponent's Characters with a cost equal to or less than

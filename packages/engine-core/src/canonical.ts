@@ -1,25 +1,10 @@
-import { sha256Hex } from "./sha256.js";
+import { sha256Hex } from "@one-piece-sim/protocol";
 
 /**
- * Canonical JSON: the same value always serializes to the same text, whatever
- * order its keys were inserted in. `hashState` is built on it, and every trace
- * and fixture compares those hashes.
- *
- * This used to rebuild the value as a key-sorted copy and hand it to
- * `JSON.stringify`, which allocated a second object graph the size of the game
- * state on every `observe()` -- the single most expensive thing in a
- * simulated transition once the rules themselves were fast. This writes the
- * text directly. The output is byte-for-byte what the copy-then-stringify
- * path produced; `test/canonical.test.ts` holds it to that reference, including
- * the two things `JSON.stringify` does that are easy to forget:
- *
- * - a key whose value is `undefined` (or a function) is omitted, but the same
- *   value inside an array is written as `null`;
- * - an object's array-index-like keys ("0", "17") come first, in numeric order,
- *   before the rest of the keys in their sorted order -- because that is how
- *   the copy `Object.fromEntries` built was enumerated.
- *
- * Keys sort with `localeCompare`, as before: the ordering is part of the hash.
+ * Canonical JSON serialization for `hashState`: writes directly without
+ * allocating a key-sorted copy, matching `JSON.stringify` semantics (omit
+ * `undefined`/function object keys, write `null` in arrays, array-index keys
+ * first in numeric order, remaining keys sorted with `localeCompare`).
  */
 const MAX_ARRAY_INDEX = 4294967294; // 2^32 - 2, the last valid array index.
 

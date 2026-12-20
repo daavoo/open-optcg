@@ -55,7 +55,7 @@ export interface ReviewFlag {
   note: string;
 }
 
-export const FEEDBACK_VERSION = 1;
+const FEEDBACK_VERSION = 1;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

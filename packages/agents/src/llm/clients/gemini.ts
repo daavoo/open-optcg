@@ -1,5 +1,5 @@
 import {
-  isTransientTransportError,
+  isTransientHttpError,
   withTransientRetry,
   type LlmChatClient,
   type LlmChatRequest,
@@ -16,28 +16,8 @@ import {
  * `CachedContent` is not exposed there, and the docs are explicit that it needs
  * `generateContent`. This transport exists for that difference.
  *
- * Explicit caching is off by default because it buys almost nothing here, not
- * because it costs anything. That reasoning has been rewritten once already:
- * the original measurement compared a named cache against a whole game's
- * conversation replayed into every request, and there is no such conversation
- * any more -- a decision is now the system instruction and one board.
- *
- * Re-measured against that shape with `pnpm llm:bench`, on `gemini-3.7-flash`:
- * implicit caching reads ~12,090 of a ~15,000-token request, and a named cache
- * reads ~12,445. The token difference is one cold call per game and nothing
- * worth a flag.
- *
- * The latency difference may be worth more, and is why this default is left
- * alone rather than settled. Naming the cache took the median decision from
- * 15.3s to 11.4s, and from 9.2s to 8.0s once a thinking level was also set --
- * the same direction in both pairs of a 2x2. But implicit caching also *misses*
- * sometimes where a named cache cannot: 20 of 24 calls hit against 24 of 24.
- * n=24 with a tail reaching 74s cannot separate those two explanations, and
- * this file has already been rewritten once for reading too much into a small
- * sample. Flipping the default wants an A/B of its own.
- *
- * What is *not* the reason: `systemInstruction` being invisible to the implicit
- * cache. It is cached, and measurement says so.
+ * Explicit caching is off by default because each decision already sends the
+ * static system instruction as a prefix that Gemini caches implicitly.
  *
  * Two shapes differ from the OpenAI contract and are converted here rather than
  * anywhere the agent can see:
@@ -127,46 +107,21 @@ const RESPONSE_SCHEMA = {
   required: ["turnPlan", "reasoning", "actionIds"],
 } as const;
 
-function textOf(content: unknown): string | undefined {
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return undefined;
-  const parts = content.flatMap((block) => {
-    const text = (block as { text?: unknown } | null)?.text;
-    return typeof text === "string" ? [text] : [];
-  });
-  return parts.length > 0 ? parts.join("") : undefined;
-}
-
-/**
- * The conversation as Gemini turns, and the system prompt separately.
- *
- * Everything the agent holds -- the replayed items and this decision's messages
- * -- goes through one pass, because the system prompt arrives as a `system`
- * message on the first call and as a replayed item on every call after it.
- */
+/** Convert chat messages into Gemini's separate system instruction and contents. */
 export function toGeminiRequest(request: LlmChatRequest): {
   systemInstruction?: { parts: GeminiPart[] };
   contents: GeminiContent[];
 } {
-  const items = request.messages.map(({ role, content }) => ({
-    role,
-    content,
-  }));
   const system: string[] = [];
   const contents: GeminiContent[] = [];
-  for (const item of items) {
-    const record = item as { role?: unknown; content?: unknown } | null;
-    const role = record?.role;
-    if (typeof role !== "string") continue;
-    const text = textOf(record?.content);
-    if (text === undefined) continue;
+  for (const { role, content } of request.messages) {
     if (role === "system") {
-      system.push(text);
+      system.push(content);
       continue;
     }
     contents.push({
-      role: role === "assistant" || role === "model" ? "model" : "user",
-      parts: [{ text }],
+      role: role === "assistant" ? "model" : "user",
+      parts: [{ text: content }],
     });
   }
   return {
@@ -225,7 +180,7 @@ export class GeminiChatClient implements LlmChatClient {
     };
     const result = await withTransientRetry(
       this.#maxRetries,
-      isTransientGeminiError,
+      isTransientHttpError,
       () =>
         this.#post(
           `/models/${this.#options.model}:generateContent`,
@@ -324,14 +279,6 @@ export class GeminiChatClient implements LlmChatClient {
   }
 }
 
-function isTransientGeminiError(error: unknown): boolean {
-  const status = (error as { status?: unknown } | null)?.status;
-  if (typeof status === "number" && (status === 429 || status >= 500)) {
-    return true;
-  }
-  return isTransientTransportError(error);
-}
-
 /**
  * How hard to think, in the three levels this API names.
  *
@@ -386,10 +333,7 @@ function thinkingConfig(
   return Object.keys(config).length > 0 ? { thinkingConfig: config } : {};
 }
 
-export function readGeminiResult(
-  result: unknown,
-  body: unknown,
-): LlmChatResponse {
+function readGeminiResult(result: unknown, body: unknown): LlmChatResponse {
   const candidate = (
     result as { candidates?: { content?: { parts?: GeminiPart[] } }[] } | null
   )?.candidates?.[0];

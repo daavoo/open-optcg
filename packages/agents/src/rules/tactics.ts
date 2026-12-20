@@ -4,10 +4,8 @@ import type {
   LegalAction,
 } from "@one-piece-sim/protocol";
 import {
-  attackerPower,
   opponentLeaderId,
   selfLeaderId,
-  targetPower,
   viableAttacks,
   type AttackAction,
 } from "./generic-policy.js";
@@ -101,7 +99,6 @@ export interface Tactics {
   readonly turn: number;
   readonly selfLeader: string;
   readonly opponentLeader: string;
-  readonly selfArchetype: Archetype;
   readonly opponentArchetype: Archetype;
 
   /** DON!! that can still be spent this turn. */
@@ -178,10 +175,7 @@ export interface Tactics {
    * to make *any* play this turn.
    *
    * DON!! given to a Leader or Character leaves the cost pool for the rest of
-   * the turn, so "power up first, develop later" is not a free ordering.
-   * `analysis/human-test-01-manual-vs-rules.md` records the concrete loss: ST31
-   * spent its only turn-1 DON!! powering up a Leader that then could not attack,
-   * instead of playing the 1-cost searcher, and never recovered the tempo.
+   * the turn, so powering up before developing can strand a playable hand card.
    *
    * Scoped to "any play at all" rather than "the best play" on purpose. Several
    * Leaders in the format gate their whole ability on `[DON!! x1]` -- ST31's
@@ -443,8 +437,6 @@ export interface Tactics {
    * Zero when no battle is active or the defence already exceeds the attack.
    */
   counterCardsInHand(): number;
-  /** Counter cards this attack forces out of the defender's hand. */
-  attackPressure(action: AttackAction): number;
   /** The hand card an offered play would put on the field. */
   playedCard(action: PlayAction): HandCard | undefined;
   /** Facts for any card number the viewer can see. */
@@ -608,7 +600,6 @@ export function tactics(observation: GameObservation): Tactics {
     turn: observation.turn,
     selfLeader,
     opponentLeader,
-    selfArchetype: archetypeOf(selfLeader),
     opponentArchetype: archetypeOf(opponentLeader),
 
     don: observation.self.activeDon,
@@ -746,14 +737,6 @@ export function tactics(observation: GameObservation): Tactics {
       return counterCardsFromHand(
         observation.self.hand.map((card) => card.currentCounter),
         demand,
-      );
-    },
-    attackPressure(action: AttackAction): number {
-      return counterCardsNeeded(
-        counterDemand(
-          attackerPower(observation, action),
-          targetPower(observation, action),
-        ),
       );
     },
     playedCard(action: PlayAction): HandCard | undefined {

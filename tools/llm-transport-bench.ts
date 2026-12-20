@@ -54,7 +54,6 @@ interface Fixture {
     options: number;
     messages: LlmChatRequest["messages"];
     promptCacheKey?: string;
-    allowedActionIds?: string[];
   }[];
 }
 const fixture = JSON.parse(readFileSync(fixtureFile, "utf8")) as Fixture;
@@ -251,9 +250,6 @@ for (const { arm, run, decision } of schedule) {
     messages: decision.messages,
     ...(decision.promptCacheKey
       ? { promptCacheKey: decision.promptCacheKey }
-      : {}),
-    ...(decision.allowedActionIds
-      ? { allowedActionIds: decision.allowedActionIds }
       : {}),
     ...(arm.effort ? { reasoningEffort: arm.effort } : {}),
   };

@@ -54,6 +54,30 @@ export function leaderCounterBudget(life: number): number {
 }
 
 /**
+ * True when the current battle's remaining Counter shortfall can be covered
+ * within the Leader's Counter card budget (and mustPreventCurrentLeaderHit).
+ */
+export function counterWindowCloses(
+  observation: GameObservation,
+  residual: number,
+  leaderOnly = false,
+): boolean {
+  if (residual <= 0) return true;
+  if (
+    leaderOnly &&
+    !observation.activeBattle?.targetInstanceId.endsWith("-leader")
+  ) {
+    return false;
+  }
+  if (!mustPreventCurrentLeaderHit(observation)) return false;
+  const cards = counterCardsFromHand(
+    observation.self.hand.map((card) => card.currentCounter),
+    residual,
+  );
+  return cards <= leaderCounterBudget(observation.self.lifeCount);
+}
+
+/**
  * Keep enough DON!! active to cast a [Counter] Event held in hand.
  *
  * A [Counter] Event is paid for with *active* DON!! during the opponent's turn,

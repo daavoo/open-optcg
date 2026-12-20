@@ -26,7 +26,7 @@ import {
   gameEndText,
   reorderAction,
 } from "@one-piece-sim/engine-core";
-import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
+import type { LegalAction } from "@one-piece-sim/protocol";
 import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import {
   autoBuildSealedDeck,
@@ -40,6 +40,7 @@ import {
   type SealedPool,
   resolveDeck,
 } from "@one-piece-sim/decks";
+import { chooseHumanAction } from "./human-seat.js";
 import { TraceRecorder } from "./trace.js";
 
 const PACK_COUNT_ESCALATION: readonly number[] = [
@@ -94,83 +95,9 @@ function parseArguments(arguments_: string[]): {
   return { seed, expansion: requireSealedExpansion(expansion).code, tracePath };
 }
 
-function formatBoard(
-  board:
-    GameObservation["self"]["board"] | GameObservation["opponent"]["board"],
-): string {
-  if (board.length === 0) return "(empty)";
-  return board
-    .map(
-      (card) =>
-        `${card.name} [${card.cardNumber}] cost ${card.cost}, ${card.currentPower} power ${card.rested ? "rested" : "active"} DON!! x${card.attachedDon}`,
-    )
-    .join("\n  ");
-}
-
-function printObservation(observation: GameObservation): void {
-  console.log(`\nTurn ${observation.turn} | ${observation.phase}`);
-  console.log(
-    `You: Life ${observation.self.lifeCount} | Hand ${observation.self.hand.length} | Deck ${observation.self.deckCount} | Active DON!! ${observation.self.activeDon}`,
-  );
-  console.log(
-    `  Leader: ${observation.self.leader.name} [${observation.self.leader.cardNumber}] ${observation.self.leader.currentPower} power ${observation.self.leader.rested ? "rested" : "active"} DON!! x${observation.self.leader.attachedDon}`,
-  );
-  console.log(`  ${formatBoard(observation.self.board)}`);
-  console.log(
-    `Opponent: Life ${observation.opponent.lifeCount} | Hand ${observation.opponent.handCount} | Deck ${observation.opponent.deckCount} | Active DON!! ${observation.opponent.activeDon}`,
-  );
-  console.log(
-    `  Leader: ${observation.opponent.leader.name} [${observation.opponent.leader.cardNumber}] ${observation.opponent.leader.currentPower} power ${observation.opponent.leader.rested ? "rested" : "active"} DON!! x${observation.opponent.leader.attachedDon}`,
-  );
-  console.log(`  ${formatBoard(observation.opponent.board)}`);
-  console.log("Hand:");
-  for (const card of observation.self.hand) {
-    // The price the engine will charge, with the printed one in brackets when
-    // the two differ -- a discount a card grants itself is otherwise invisible
-    // until the play the terminal says you cannot afford turns out to be legal.
-    const cost =
-      card.currentCost === card.cost
-        ? `${card.cost}`
-        : `${card.currentCost} (printed ${card.cost})`;
-    console.log(
-      `  ${card.name} [${card.cardNumber}] cost ${cost}, counter ${card.counter}`,
-    );
-  }
-  if (observation.activeBattle) {
-    console.log(
-      `Battle: ${observation.activeBattle.attackPower} attack vs ${observation.activeBattle.targetPower + observation.activeBattle.counterPower} defense`,
-    );
-  }
-}
-
-async function chooseHumanAction(
-  observation: GameObservation,
-  prompt: ReturnType<typeof createInterface>,
-): Promise<LegalAction | null> {
-  printObservation(observation);
-  console.log("Legal actions:");
-  observation.legalActions.forEach((action, index) => {
-    console.log(`  ${index + 1}. ${action.summary}`);
-  });
-  for (;;) {
-    const answer = (
-      await prompt.question("Choose an action (or q to quit): ")
-    ).trim();
-    if (answer.toLowerCase() === "q") return null;
-    const index = Number(answer) - 1;
-    const action = observation.legalActions[index];
-    if (Number.isInteger(index) && action) {
-      return action.type === "resolve-effect" && action.option.kind === "order"
-        ? await chooseOrder(action, prompt)
-        : action;
-    }
-    console.log(`Enter a number from 1 to ${observation.legalActions.length}.`);
-  }
-}
-
 /**
- * "[printed text omitted -- pnpm card:text <card>]", as a terminal asks
- * it: one action, so one question, answered with the cards' numbers.
+ * Deck-bottom ordering prompt in the terminal: one action answered with the
+ * cards' numbers.
  *
  * The action already carries the reveal order, so an empty answer is a real
  * answer -- it takes the offer as it stands -- and anything that is not a
@@ -260,7 +187,12 @@ try {
     }
     const action =
       observation.activePlayer === "p1"
-        ? await chooseHumanAction(observation, prompt)
+        ? await chooseHumanAction(
+            observation,
+            prompt,
+            { p1: "You", p2: "Opponent" },
+            chooseOrder,
+          )
         : await opponent.chooseAction(observation);
     if (!action) {
       quit = true;

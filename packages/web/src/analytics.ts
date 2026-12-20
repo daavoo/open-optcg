@@ -32,7 +32,7 @@ import type {
 } from "@one-piece-sim/protocol";
 
 export const ANALYTICS_DECK_IDS = FORMAT_DECK_IDS;
-export const ANALYTICS_REPORT_VERSION = 1;
+const ANALYTICS_REPORT_VERSION = 1;
 export const DEFAULT_MAX_ACTIONS = 800;
 export type Seat = "first" | "second";
 
@@ -369,7 +369,7 @@ export interface SampleGame {
   actionIds: readonly string[];
 }
 
-export function sampleSlotKey(slot: SampleSlot): string {
+function sampleSlotKey(slot: SampleSlot): string {
   return `${slot.seat}|${slot.deck}`;
 }
 
@@ -579,12 +579,6 @@ export function cardImpact(
 /* ---------------------------------------------------------------------------
    Reading a report
    ------------------------------------------------------------------------ */
-
-export function emptyReport(
-  decks: readonly string[] = ANALYTICS_DECK_IDS,
-): AnalyticsReport {
-  return summarizeGames([], { decks, createdAt: "" });
-}
 
 export function matchupRecord(
   report: AnalyticsReport,
@@ -830,7 +824,7 @@ export const MIN_CARD_HELD_GAMES = 10;
  * A card used in at least this share of the games it was in hand is doing its
  * job, so it is not listed as stuck however it ranks against the rest.
  */
-export const MAX_STUCK_USE_RATE = 0.5;
+const MAX_STUCK_USE_RATE = 0.5;
 
 /** How often a card was used of the games it was in hand, or null untracked. */
 export function useWhenHeld(card: CardImpact): number | null {

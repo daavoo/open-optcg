@@ -75,7 +75,7 @@ export function addPowerModifier(
  * A debt register like `LEGACY_IMPERATIVE_CARDS` in `test/card-support.test.ts`,
  * and the reason the Trigger step cannot simply ask the mechanic registry.
  */
-export const BESPOKE_TRIGGERS = [
+const BESPOKE_TRIGGERS = [
   "OP04-016",
   "OP13-021",
   "OP12-039",
@@ -119,16 +119,6 @@ export function opensTriggerWindow(
   );
 }
 
-/**
- * Finish a point of damage dealt by an effect.
- *
- * `dealDamage` parks the damaged card in `state.pendingTrigger` because the
- * mechanics interpreter cannot tell which Triggers the engine knows how to run.
- * This is where that is decided, on the way out of the action that dealt the
- * damage: either the window opens for the damaged player -- with the phase and
- * player it interrupted recorded so the Trigger can hand control back -- or the
- * card goes to its owner's hand, which is what "took 1 damage" means otherwise.
- */
 /**
  * Pay the second point of [Double Attack] battle damage.
  *
@@ -336,7 +326,7 @@ export function clearBattleScopedPower(state: GameState): void {
  * written for does, or the swap defends the whole turn. Any turn-scoped setter
  * on the same card stays, and applies again once the swap is gone.
  */
-export function clearBattleScopedBasePower(state: GameState): void {
+function clearBattleScopedBasePower(state: GameState): void {
   for (const playerId of ["p1", "p2"] as const) {
     const player = state.players[playerId];
     const leaderBasePowers = withoutBasePowerSetters(

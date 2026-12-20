@@ -588,7 +588,7 @@ export function triggerProgramCanAct(
  * `[Once Per Turn]` reactions, which are passed over rather than asked when
  * the answer is no.
  */
-export function programCanAct(
+function programCanAct(
   state: GameState,
   context: MechanicContext,
   program: MechanicProgram,
@@ -1138,7 +1138,7 @@ export function orderSimultaneous(
   return ordered;
 }
 
-export interface MechanicDispatchResult {
+interface MechanicDispatchResult {
   pending: MechanicPendingChoice | null;
   invocation: MechanicInvocation | null;
   continuations: MechanicInvocation[];

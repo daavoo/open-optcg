@@ -36,15 +36,17 @@ import { playOut } from "../packages/cli/src/deck-benchmark.js";
 import type { GameObservation, PlayerId } from "@one-piece-sim/protocol";
 
 const flags = new Map<string, string>();
-for (let index = 0; index < process.argv.length; index += 1) {
+for (let index = 2; index < process.argv.length; index += 1) {
   const argument = process.argv[index]!;
   if (!argument.startsWith("--")) continue;
   const [key, inline] = argument.slice(2).split("=", 2);
   if (!key) continue;
   const next = process.argv[index + 1];
   if (inline !== undefined) flags.set(key, inline);
-  else if (next && !next.startsWith("--")) flags.set(key, next);
-  else flags.set(key, "true");
+  else if (next && !next.startsWith("--")) {
+    flags.set(key, next);
+    index += 1;
+  } else flags.set(key, "true");
 }
 
 const maxActions = Number(flags.get("max-actions") ?? "1000");

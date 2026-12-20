@@ -971,26 +971,8 @@ export function createRestedDonGiftModule(): PolicyModule {
  * -- an empty selection still pays the cost, so declining is a policy's call and
  * not a rules fact.
  *
- * ## It replaces `dead-main-event`
- *
- * {@link createDeadMainEventModule} is the sixth writing of the same rule and
- * the closest to this one: format-wide, and from the same kind of trace (an
- * OP17-097 cast into an empty board on turn 1). It answers the question by
- * *reading the printed English* -- a regex for "your opponent's Characters"
- * over the `[Main]` clause -- which bounds it in three ways this is not:
- *
- *  - it only fires when the opposing board is **entirely empty**, so it misses
- *    the commoner case of a board with nothing matching "with a cost of 6 or
- *    less";
- *  - it is Events only, so no `[Activate: Main]` on a Leader or Stage;
- *  - it can only recognise clauses aimed at opposing Characters, because that
- *    is the phrase it greps for.
- *
- * Asking the selector instead has none of those bounds and cannot drift from
- * the text, since it *is* the text as the engine compiled it. Everything
- * a printed-text rule could catch, this catches: OP17-097's "[printed text omitted -- pnpm card:text OP17-097]" is a `select` over the opposing board, which finds nothing when
- * that board is empty. One rule answers the question rather than two, because
- * two rules answering one question is how they drift.
+ * Asking the compiled selector handles Events, Leaders, and Stages uniformly
+ * without drifting from the printed text.
  *
  * `never`, not `avoid`, for the reason `op16-enel` gives: ranking only narrows
  * *within* an action type, and when every remaining activation is an inert

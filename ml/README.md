@@ -15,12 +15,12 @@ simulator bridge (`tools/table-bridge/`).
 ```
 engine (Node or browser)                      CompactScorer (~4.6M params)
   observe() ──► scorer/compact.ts             1 global token + visible card tokens
-  legalActions    numeric tokens (v8)  ──►    4-layer transformer (d=256, 8 heads)
+  legalActions    numeric tokens (v9)  ──►    4-layer transformer (d=256, 8 heads)
   − dominated     + option pointers           ──► 1 logit per move + win estimate
     (dominance.ts)
 ```
 
-- **Numeric encoding (`packages/agents/src/scorer/compact.ts`, `COMPACT_VERSION = 8`)**:
+- **Numeric encoding (`packages/agents/src/scorer/compact.ts`, `COMPACT_VERSION = 9`)**:
   Every decision is turned directly into fixed-width numeric vectors:
   - 1 global token (turn, phase, life, DON!!, leader info, battle state).
   - 1 token per visible card (zone, power, cost, rested/active, attached DON!!,
@@ -69,8 +69,9 @@ new cards get initialized rows while existing weights stay intact:
 ```sh
 pnpm exec tsx ml/bridge/cards.ts
 cd ml
-.venv/bin/python -m sys1.card_vectors --out data/card_vectors.npy
-.venv/bin/python -m sys1.grow_cards checkpoints/<base> --vectors data/card_vectors.npy --out checkpoints/<init>
+.venv/bin/python -m sys1.card_vectors data/card_vectors.npy
+# Note: grow_cards only applies to legacy card.weight checkpoints; card_vectors
+# checkpoints rebuild embeddings directly from data/card_vectors.npy.
 ```
 
 ### 2. Deck adapters (LoRA)
@@ -91,7 +92,8 @@ Export an adapter for the app (~812 KB each):
 
 ```sh
 .venv/bin/python -m sys1.export_adapter checkpoints/<adapter>/final \
-  --out checkpoints/scorer-adapter-<deck>.json
+  checkpoints/scorer-adapter-<deck>.json \
+  --deck "<deck id>" --base checkpoints/<base>
 ```
 
 ### 3. Generalist PPO (kickstarted by adapters)
@@ -141,9 +143,9 @@ Before shipping a new generalist checkpoint:
 2. **Export and check browser parity**:
    ```sh
    .venv/bin/python -m sys1.export_compact checkpoints/<run>/best \
-     --out checkpoints/<run>-scorer-model.json
-   pnpm exec tsx ml/bridge/parity-compact.ts checkpoints/<run>/best \
      checkpoints/<run>-scorer-model.json
+   pnpm exec tsx ml/bridge/parity-compact.ts checkpoints/<run>-scorer-model.json \
+     checkpoints/<run>-parity.json [scorer-adapter-<deck>.json]
    ```
    `export_compact` writes both `<run>-scorer-model.json` and
    `<run>-deck-standings.json` (pass `--standings-games 0` to skip standings).
@@ -181,7 +183,7 @@ Before shipping a new generalist checkpoint:
 2. Open a trace in the web app (**Watch it back**), use **Flag this move** to
    record the better play, and click **Download flags**.
 3. Convert flags with `pnpm exec tsx ml/bridge/feedback.ts <flags.jsonl> --out data/feedback.jsonl`
-   and pass `--feedback data/feedback.jsonl` to `sys1.compact_ppo`.
+   for review (note: only legacy `sys1.ppo` accepts `--feedback`, not `sys1.compact_ppo`).
 
 ## Key Tools
 
@@ -197,6 +199,5 @@ Before shipping a new generalist checkpoint:
 | `sys1.deck_standings`      | Round-robin win rate per selectable deck for the app's picker     |
 | `sys1.best_variants`       | Find the strongest build per Leader on identical seeds            |
 | `sys1.ladder`              | Elo ratings and win-rate matrix across checkpoints                |
-| `sys1.audit_attacks`       | Check doomed attacks and dominance-rule false alarms              |
 | `bridge/parity-compact.ts` | Verify TypeScript scorer matches MLX checkpoint                   |
 | `bridge/server.ts`         | Node worker stepping engine games for Python over stdio           |

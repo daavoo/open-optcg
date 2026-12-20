@@ -176,7 +176,7 @@ function currentExpansion(state: SealedState): SealedExpansion {
  * needing a second one. `-PACK` cannot collide with a real card: every printed
  * number ends in three digits.
  */
-export function packArtKey(expansion: SealedExpansion): string {
+function packArtKey(expansion: SealedExpansion): string {
   return `${expansion.code}-PACK`;
 }
 
@@ -348,7 +348,7 @@ export function bindLobby(state: SealedState, ctx: SealedContext): void {
  * flight has to be re-answered when it lands, and the answer must not drift
  * from the one a fresh run gets.
  */
-export function strongestPilot(
+function strongestPilot(
   ctx: Pick<SealedContext, "scorerAvailable">,
 ): Exclude<ControllerKind, "human"> {
   return ctx.scorerAvailable() ? "scorer" : "rules";
@@ -471,8 +471,9 @@ export function renderBuilder(state: SealedState, ctx: SealedContext): string {
   const renderQuantity = (card: CardDefinition): string => {
     const quantity = run.deck[card.cardNumber] ?? 0;
     const max = opened.get(card.cardNumber) ?? 0;
+    const art = assetUrl(card.cardNumber);
     return `<article class="catalog-card ${quantity ? "in-deck" : ""}" data-colors="${card.colors?.join(" ") ?? ""}">
-      <button class="game-card catalog-card-face ${assetUrl(card.cardNumber) ? "has-art" : ""}" style="--card-color:var(--${card.colors?.[0]?.toLowerCase() ?? "neutral"})${assetUrl(card.cardNumber) ? `;--card-art:url('${assetUrl(card.cardNumber)}')` : ""}" data-inspect-card="${card.cardNumber}" aria-label="View ${escapeHtml(card.name)} details">
+      <button class="game-card catalog-card-face ${art ? "has-art" : ""}" style="--card-color:var(--${card.colors?.[0]?.toLowerCase() ?? "neutral"})${art ? `;--card-art:url('${art}')` : ""}" data-inspect-card="${card.cardNumber}" aria-label="View ${escapeHtml(card.name)} details">
         <span class="card-top"><b>${card.cost ?? "L"}</b><small>${card.cardNumber}</small></span>
         <strong>${escapeHtml(card.name)}</strong>
       </button>
@@ -792,7 +793,10 @@ export function renderEvent(state: SealedState): string {
 }
 
 function ordinal(place: number): string {
-  return place === 1 ? "st" : place === 2 ? "nd" : place === 3 ? "rd" : "th";
+  const mod100 = place % 100;
+  if (mod100 >= 11 && mod100 <= 13) return "th";
+  const mod10 = place % 10;
+  return mod10 === 1 ? "st" : mod10 === 2 ? "nd" : mod10 === 3 ? "rd" : "th";
 }
 
 export function bindEvent(state: SealedState, ctx: SealedContext): void {

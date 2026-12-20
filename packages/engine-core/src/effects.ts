@@ -498,31 +498,6 @@ export function createEnelSearch(
   };
 }
 
-export function createHiyoriSearch(
-  state: GameState,
-  playerId: PlayerId,
-  source: CardInstance,
-  db: CardDatabase = defaultCardDatabase,
-): PendingEffect {
-  const revealed = state.players[playerId].deck.splice(0, 5);
-  return {
-    kind: "search-top-five",
-    playerId,
-    sourceCardNumber: source.cardNumber,
-    sourceInstanceId: source.instanceId,
-    revealed,
-    eligibleInstanceIds: revealed
-      .filter((card) => {
-        const definition = db.require(card.cardNumber);
-        return (
-          cardAttributes(definition).includes("Slash") ||
-          (definition.category === "event" && card.cardNumber === "OP12-039")
-        );
-      })
-      .map((card) => card.instanceId),
-  };
-}
-
 export function createOnKoEffect(
   state: GameState,
   playerId: PlayerId,
@@ -1934,40 +1909,6 @@ function computeEffectOptions(
       { optionId: "skip", summary: "Give no DON!!" },
     ];
   }
-  if (effect.kind === "gatling-gun") {
-    if (effect.stage === "give-don") {
-      return [
-        ...effect.eligibleInstanceIds.map((optionId) => {
-          const name =
-            optionId === leaderInstanceId(effect.playerId)
-              ? db.require(state.players[effect.playerId].leaderCardNumber).name
-              : db.require(
-                  state.players[effect.playerId].board.find(
-                    (card) => card.instanceId === optionId,
-                  )!.cardNumber,
-                ).name;
-          return {
-            optionId,
-            summary: `Give 1 rested DON!! to ${name}`,
-          };
-        }),
-        { optionId: "skip", summary: "Give no DON!!" },
-      ];
-    }
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => {
-        const target = state.players[opponentOf(effect.playerId)].board.find(
-          (card) => card.instanceId === optionId,
-        );
-        if (!target) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-        return {
-          optionId,
-          summary: `Give ${db.require(target.cardNumber).name} -2000 power this turn`,
-        };
-      }),
-      { optionId: "skip", summary: "Reduce no Character's power" },
-    ];
-  }
   if (effect.kind === "bad-manners-counter") {
     const seenCardNumbers = new Set<string>();
     const discards = effect.eligibleInstanceIds.flatMap((optionId) => {
@@ -2017,27 +1958,6 @@ function computeEffectOptions(
         summary: `Prevent ${describeCardOption(state, optionId, db)} from being rested`,
       })),
       { optionId: "skip", summary: "Skip card effect" },
-    ];
-  }
-  if (effect.kind === "rest-opponent-card") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Rest ${db.require(state.players[effect.targetPlayerId].board.find((card) => card.instanceId === optionId)!.cardNumber).name}`,
-      })),
-      ...(state.players[effect.targetPlayerId].activeDon.length > 0
-        ? [{ optionId: "don", summary: "Rest 1 opponent DON!!" }]
-        : []),
-      { optionId: "skip", summary: "Rest no more cards" },
-    ];
-  }
-  if (effect.kind === "prevent-refresh") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Prevent ${db.require(state.players[effect.targetPlayerId].board.find((card) => card.instanceId === optionId)!.cardNumber).name} from becoming active`,
-      })),
-      { optionId: "skip", summary: "Choose no more Characters" },
     ];
   }
   if (effect.kind === "st34-discard") {
@@ -2225,8 +2145,6 @@ const KEEPS_EFFECT_PENDING: ReadonlySet<PendingEffect["kind"]> = new Set([
   "return-own-for-free-play",
   "slave-arrow-cost",
   "grant-prisoner-blocker",
-  "rest-opponent-card",
-  "prevent-refresh",
 ]);
 
 export function resolveEffect(

@@ -364,9 +364,8 @@ function dearestPlay(t: Tactics): number {
  *
  * An Event is refused only when paying for it is what breaks the reserve, not
  * because it is an Event. Both of this deck's 1-cost Events dig for the engine
- * the rest of the plan is looking for, and a turn with room for the search, the
- * body and the attachment should have all three -- refusing the search whenever
- * the Leader is bare measured -1.2pt field-wide against letting it through.
+ * the rest of the plan is looking for, so a turn with room for the search, the
+ * body, and the attachment should take all three.
  *
  * ## The headroom gate
  *

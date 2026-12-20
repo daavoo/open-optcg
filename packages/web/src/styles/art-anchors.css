@@ -13,7 +13,6 @@
 :root {
   --art-mat-self: none; /* your half of the sea */
   --art-mat-opponent: none; /* their half of the sea */
-  --art-mat-st31: none; /* the ST31 mat, on whichever half plays it */
   /* Resolved per half from the deck in play -- see mat-skins.css. A half with
      no painting resolves both to `none` and keeps the colour recipe. */
   --mat-self-art: none;
@@ -37,8 +36,6 @@
   --art-character-area: none; /* the two character-area panels */
   --art-hand-tray: none; /* shelf under your hand */
   --art-don: none; /* resource (DON!!) card face */
-  --art-life: none; /* life dial face */
-  --art-brand: none; /* brand mark, top bar + lobby */
   --art-lobby: none; /* lobby backdrop */
   --art-home: none; /* backdrop behind every menu page */
   --art-menu-card: none; /* paper the setup forms are printed on */
@@ -46,7 +43,6 @@
      packages/web/src/assets/ and that card's art box is painted with it. */
   --art-mode-1v1: none;
   --art-mode-sealed: none;
-  --art-end-turn: none; /* turn-end dial face */
   --art-vs: none; /* the mark between the lobby's two Leaders */
 
   /* Per-card art is set inline on each element by main.ts. */

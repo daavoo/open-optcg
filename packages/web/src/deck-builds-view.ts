@@ -211,10 +211,7 @@ function cardTile(row: BuildCardRow, compared: boolean): string {
 
 /** The chosen list's cards and the buttons that play it or open a copy of it
     in the deck editor. */
-export function renderBuildDetail(
-  option: BuildOption,
-  referenceId: string,
-): string {
+function renderBuildDetail(option: BuildOption, referenceId: string): string {
   const manifest = findDeckManifest(option.id);
   const reference = findDeckManifest(referenceId);
   if (!manifest) return "";

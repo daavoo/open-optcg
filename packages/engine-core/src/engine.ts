@@ -87,7 +87,7 @@ import type {
   PlayerState,
   TransitionResult,
 } from "./model.js";
-import { nextInt, seedRng } from "./rng.js";
+import { nextInt, seedRng } from "@one-piece-sim/protocol";
 import {
   initialRecordedShuffles,
   shuffleRecorded,
@@ -1324,7 +1324,7 @@ export function observe(
  * incompatible rather than silently mismatching, which is what
  * `provenance.ts` is for.
  */
-export function hashedPosition(state: GameState): Partial<GameState> {
+function hashedPosition(state: GameState): Partial<GameState> {
   const position: Partial<GameState> = { ...state };
   delete position.events;
   return position;

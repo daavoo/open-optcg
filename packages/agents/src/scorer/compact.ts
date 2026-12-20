@@ -185,7 +185,7 @@ export const CARD_REFRESH_LOCK_COLUMN = CARD_REST_LOCK_COLUMN + 1;
 export const V8_CARD_NUMBERS = CARD_REFRESH_LOCK_COLUMN + 1;
 /** Version 9: 1 when the card's printed rules include an `[On K.O.]` clause. */
 export const CARD_ON_KO_COLUMN = V8_CARD_NUMBERS;
-export const V9_CARD_NUMBERS = CARD_ON_KO_COLUMN + 1;
+const V9_CARD_NUMBERS = CARD_ON_KO_COLUMN + 1;
 /** Columns of a board token that version 8 fills on every Character and that
     earlier versions filled only on a summoning-sick one: the attack lock,
     effects negated and the cost change. `inPlay` read them only when the
@@ -226,7 +226,7 @@ const MODE_BITS = 8;
 export const V8_OPTION_NUMBERS = OPTION_MODE_COLUMN + MODE_BITS;
 /** Version 9: +1 on `resolve-trigger` activate/target offers, -1 on `skip` (add Life to hand). */
 export const OPTION_TRIGGER_COLUMN = V8_OPTION_NUMBERS;
-export const V9_OPTION_NUMBERS = OPTION_TRIGGER_COLUMN + 1;
+const V9_OPTION_NUMBERS = OPTION_TRIGGER_COLUMN + 1;
 /** Width of an option row after [type, kind, ptr1, ptr2, row]. */
 export const OPTION_NUMBERS = V9_OPTION_NUMBERS;
 /** The global numbers a version-1 or -2 model was trained on: the first 31.
@@ -236,7 +236,7 @@ export const V2_GLOBAL_NUMBERS = 26 + PHASES.length;
     Version 5 appends the time limit and per-side state flags. */
 export const V4_GLOBAL_NUMBERS = 30 + PHASES.length;
 export const V8_GLOBAL_NUMBERS = V4_GLOBAL_NUMBERS + 10;
-export const V9_GLOBAL_NUMBERS = V8_GLOBAL_NUMBERS + 2;
+const V9_GLOBAL_NUMBERS = V8_GLOBAL_NUMBERS + 2;
 export const GLOBAL_NUMBERS =
   V9_GLOBAL_NUMBERS +
   (COMPACT_FEATURES.nextDon ? 2 : 0) +

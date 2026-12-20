@@ -14,7 +14,7 @@
  */
 import type { PlayerId, RecordedShuffles } from "@one-piece-sim/protocol";
 import type { GameState } from "./model.js";
-import { shuffle, type RngState } from "./rng.js";
+import { shuffle, type RngState } from "@one-piece-sim/protocol";
 
 interface Shuffled<T> {
   items: T[];

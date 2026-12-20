@@ -9,10 +9,7 @@
      The previous navy hull competed with a blue leader's sea and the old
      brass trim competed with a yellow one; both are now the mat's alone. */
   --abyss: #0a0a0b;
-  --hull: #131315;
-  --hull-2: #1c1c20;
   --deep: #17171a;
-  --shoal: #2a2a2f;
   --rigging: #4a4a52;
   --hairline: rgba(255, 255, 255, 0.14);
   --hairline-strong: rgba(255, 255, 255, 0.28);
@@ -27,7 +24,6 @@
   --ink-white: #f3f2f0;
   --mist: #b5b3ae;
   --fog: #8a8883;
-  --slate: #7f7d76; /* the quietest step that still clears 4.5:1 on --hull */
 
   /* Flag colours — one per card faction */
   --red: #d1594f;
@@ -36,7 +32,6 @@
   --purple: #9b6fc4;
   --yellow: #e0b64a;
   --black: #5d6b80;
-  --neutral: #5d6b80;
 
   /* Printed keyword chips — Bandai's own colour coding, tuned for a dark card.
      Timing is blue, [Counter] and per-turn limits red, keyword abilities
@@ -51,13 +46,11 @@
   --kw-alert: #cf3644;
   --kw-ability: #f5a03a;
   --kw-trigger: #e5b64a;
-  --kw-cost: #dfe7f2;
 
   /* State pops — reserved, never decorative */
   --state-playable: #78f0be;
   --state-target: #ffffff;
   --state-damage: #ff8a7e;
-  --state-illegal: #5d6b80;
 
   /* Type */
   --font-display:
@@ -98,17 +91,12 @@
   --mat-self-secondary-tint: var(--mat-self-tint);
   --mat-self-secondary-deep: var(--mat-self-deep);
   --mat-self-secondary-layer: linear-gradient(transparent, transparent);
-  --mat-self-divider: linear-gradient(
-    var(--mat-self-tint),
-    var(--mat-self-tint)
-  );
   --mat-opp-tint: #8f2f2c;
   --mat-opp-deep: #3a1210;
   --mat-opp-glow: rgba(255, 140, 130, 0.3);
   --mat-opp-secondary-tint: var(--mat-opp-tint);
   --mat-opp-secondary-deep: var(--mat-opp-deep);
   --mat-opp-secondary-layer: linear-gradient(transparent, transparent);
-  --mat-opp-divider: linear-gradient(var(--mat-opp-tint), var(--mat-opp-tint));
   /* The chart's ruling: one hairline every 46px each way, on both halves and
      under everything else the mat paints. Named here because six recipes read
      it -- the two halves, the two that carry deck art, and the two a Sealed

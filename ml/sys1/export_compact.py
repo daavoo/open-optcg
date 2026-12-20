@@ -41,7 +41,6 @@ from .compact import (
     OPTION_ROW_COLUMN,
     CompactCorpus,
     CompactPolicy,
-    collate,
     merge_lora,
 )
 from .deck_standings import measure

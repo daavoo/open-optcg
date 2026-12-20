@@ -10,9 +10,7 @@ import {
   createOnKoResult,
   drawCards,
   effectSource,
-  leaderInstanceId,
   mechanicPendingEffect,
-  opponentOf,
   triggerPerona,
 } from "../effects.js";
 import { dispatchMechanicInvocations } from "../card-mechanics.js";
@@ -597,73 +595,4 @@ export function resolveReducePower({
         },
       ]
     : [];
-}
-
-/** `gatling-gun`. */
-export function resolveGatlingGun({
-  state,
-  effect,
-  optionId,
-}: EffectContext<"gatling-gun">): PublicEvent[] {
-  if (effect.stage === "give-don") {
-    if (optionId !== "skip" && !effect.eligibleInstanceIds.includes(optionId)) {
-      throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
-    }
-    const player = state.players[effect.playerId];
-    const events: PublicEvent[] = [];
-    if (optionId !== "skip") {
-      const moved = player.restedDon.splice(0, 1);
-      if (optionId === leaderInstanceId(effect.playerId)) {
-        player.leaderAttachedDon.push(...moved);
-      } else {
-        const target = player.board.find(
-          (card) => card.instanceId === optionId,
-        );
-        if (!target) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-        target.attachedDon ??= [];
-        target.attachedDon.push(...moved);
-      }
-      events.push({
-        type: "don-attached",
-        playerId: effect.playerId,
-        targetInstanceId: optionId,
-        count: moved.length,
-      });
-    }
-    state.pendingEffect = {
-      ...effect,
-      stage: "reduce-power",
-      eligibleInstanceIds: state.players[opponentOf(effect.playerId)].board.map(
-        (card) => card.instanceId,
-      ),
-    };
-    return events;
-  }
-  if (optionId === "skip") return [];
-  if (!effect.eligibleInstanceIds.includes(optionId)) {
-    throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
-  }
-  const targetPlayerId = opponentOf(effect.playerId);
-  const target = state.players[targetPlayerId].board.find(
-    (card) => card.instanceId === optionId,
-  );
-  if (!target) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-  target.powerModifiers ??= [];
-  target.powerModifiers.push({
-    amount: -2000,
-    expiresAtTurn: state.turn,
-    sourceCardNumber: effect.sourceCardNumber,
-    sourceInstanceId: effect.sourceInstanceId,
-  });
-  return [
-    {
-      type: "power-changed",
-      playerId: targetPlayerId,
-      targetInstanceId: target.instanceId,
-      amount: -2000,
-      expiresAtTurn: state.turn,
-      sourceCardNumber: effect.sourceCardNumber,
-      sourceInstanceId: effect.sourceInstanceId,
-    },
-  ];
 }

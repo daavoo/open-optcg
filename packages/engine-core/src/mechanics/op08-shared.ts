@@ -50,20 +50,10 @@ export const restLock = (
 });
 
 /** "Add up to 1 DON!! card from your DON!! deck and rest it." */
-export const rampRested: MechanicEffect = {
-  kind: "add-don",
-  player: "self",
-  count: 1,
-  rested: true,
-};
-
-/** "Add up to 1 DON!! card from your DON!! deck and set it as active." */
-export const rampActive: MechanicEffect = {
-  kind: "add-don",
-  player: "self",
-  count: 1,
-  rested: false,
-};
+export {
+  addDonActive as rampActive,
+  addDonRested as rampRested,
+} from "./shared.js";
 
 /**
  * "If your Leader's type includes 'Whitebeard Pirates'" -- the Blue package's
@@ -109,22 +99,7 @@ export const revealTwoWhitebeard = (
 });
 
 /** "K.O. up to 1 of your opponent's Characters with a cost of C or less." */
-export const koCostAtMost = (
-  maxCost: number,
-  bind: string,
-): MechanicEffect => ({
-  kind: "choose",
-  selector: {
-    player: "opponent",
-    zone: "board",
-    category: "character",
-    maxCost,
-  },
-  bind,
-  min: 0,
-  max: 1,
-  effect: { kind: "knock-out", binding: bind },
-});
+export { koCostAtMost } from "./shared.js";
 
 /** "Give up to 1 of your opponent's Characters −N cost during this turn." */
 export const costDebuff = (amount: number, bind: string): MechanicEffect => ({

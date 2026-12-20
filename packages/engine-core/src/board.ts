@@ -822,22 +822,13 @@ export function hasKeyword(
 }
 
 /**
- * Whether the attack in progress cannot be blocked.
- *
- * This used to name OP16-032 Magellan directly, which meant the second card in
- * the format to print [Unblockable] -- or the first to *grant* it, as OP15-047
- * Sanji does -- would have needed another branch here. It now reads the keyword,
- * so printed [Unblockable] comes off card text and granted [Unblockable] comes
- * off the turn-scoped flag, through the same query every other keyword uses.
- */
-/**
  * Printed name of the card the current battle is aimed at.
  *
  * Counter Events that restrict their target by name -- "1 of your [Enel] cards"
  * -- need this: the engine's Counter power lands on the battle target, so a
  * restriction the target does not satisfy means the Event simply cannot help.
  */
-export function battleTargetName(
+function battleTargetName(
   state: GameState,
   db: CardDatabase = defaultCardDatabase,
 ): string | undefined {

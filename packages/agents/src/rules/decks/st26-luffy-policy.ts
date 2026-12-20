@@ -1,9 +1,3 @@
-import type { GameObservation } from "@one-piece-sim/protocol";
-import {
-  chooseGenericCounter,
-  type PolicyDecision,
-} from "../generic-policy.js";
-import type { RulesPolicy } from "../policy-chain.js";
 import type { PolicyModule } from "../policy-module.js";
 import { createMulliganModule } from "../mulligan.js";
 import {
@@ -236,60 +230,4 @@ export function createSt26LuffyModules(): PolicyModule[] {
     finisherLastAttack,
     holdRobin,
   ]);
-}
-
-/**
- * Cards this deck will not spend as Counter, because spending one costs it the
- * plan rather than a card. Kept so the arm behind
- * {@link createSt26LuffyDefensePolicy} can be re-run; see the note at its
- * would-be registration in `registry.ts`.
- *
- * `chooseGenericCounter` ships an empty protected set, so an unpiloted seat
- * values a card in hand at its printed Counter and nothing else -- and this
- * deck's two highest Counter values, 2000 apiece, are printed on the two bodies
- * that pay the Leader. OP09-070 Nami and ST26-003 Nico Robin are the deck's
- * cheap DON!!-return enablers; feeding either to a Leader hit buys 2000 now and
- * gives up a refund turn.
- *
- * OP09-076 Roronoa Zoro, the third enabler and the one Bandai's guide names, is
- * deliberately absent: it prints no Counter at all, so it was never at risk and
- * listing it would be a rule that cannot fire.
- *
- * Nothing else is protected. The vanillas are exactly what the deck wants to
- * spend -- OP05-065, OP09-063 and ST14-010 do nothing in hand and nothing on
- * the board that a Counter card does not do better in the moment.
- */
-const PROTECTED_CARDS: ReadonlySet<string> = new Set(["OP09-070", "ST26-003"]);
-
-/**
- * The Counter phase, which is a whole decision rather than a narrowing and so
- * cannot be a heuristic.
- *
- * The census reads this deck's `counter:counter` at 4.96 decisions per game and
- * **100.0% no rule at all** -- the largest wholly unpiloted surface it has, and
- * the one the generic fallback answers with an empty protected set.
- *
- * Registered apart from the heuristics above so `pnpm deck:ab --disable
- * st26-luffy-defense` measures the two halves separately.
- */
-export function createSt26LuffyDefensePolicy(): RulesPolicy {
-  return (observation: GameObservation): PolicyDecision | undefined => {
-    if (observation.self.leader.cardNumber !== "OP09-061") return undefined;
-    if (observation.phase !== "counter") return undefined;
-    return chooseGenericCounter(observation, observation.legalActions, {
-      protectedCards: PROTECTED_CARDS,
-      // OP09-078 Gum-Gum Giant is the same shape ST33's Event is, which is why
-      // that deck sets this and why it is set here: the Event costs `DON!! -2`
-      // and one card from hand, adds +4000, and *draws 2*. So it replaces
-      // itself and profits a card, where a two-card Counter line spends two --
-      // and +4000 is two to four ordinary Counter cards' worth of power in one
-      // action. Bandai's guide calls it the card that "lets you swap out
-      // unneeded cards", which is the same observation from the other side.
-      //
-      // Two, not one: against a single 1000-Counter line the Event is still a
-      // DON!! -2 on the opponent's turn, and this deck would rather hold the
-      // DON!! than win a battle it was going to win anyway.
-      counterEventBeatsCards: 2,
-    });
-  };
 }

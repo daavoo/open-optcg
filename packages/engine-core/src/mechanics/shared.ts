@@ -839,3 +839,69 @@ export const asOnPlayTrigger = (program: MechanicProgram): MechanicProgram => ({
   ...program,
   runsOnPlay: true,
 });
+
+export const addDonRested: MechanicEffect = {
+  kind: "add-don",
+  player: "self",
+  count: 1,
+  rested: true,
+};
+
+export const addDonActive: MechanicEffect = {
+  kind: "add-don",
+  player: "self",
+  count: 1,
+  rested: false,
+};
+
+export const koCostAtMost = (
+  maxCost: number,
+  bind: string,
+): MechanicEffect => ({
+  kind: "choose",
+  selector: {
+    player: "opponent",
+    zone: "board",
+    category: "character",
+    maxCost,
+  },
+  bind,
+  min: 0,
+  max: 1,
+  effect: { kind: "knock-out", binding: bind },
+});
+
+export const koPowerAtMost = (
+  maxCurrentPower: number,
+  bind: string,
+): MechanicEffect => ({
+  kind: "choose",
+  selector: {
+    player: "opponent",
+    zone: "board",
+    category: "character",
+    maxCurrentPower,
+  },
+  bind,
+  min: 0,
+  max: 1,
+  effect: { kind: "knock-out", binding: bind },
+});
+
+export const koRestedCostAtMost = (
+  maxCost: number,
+  bind: string,
+): MechanicEffect => ({
+  kind: "choose",
+  selector: {
+    player: "opponent",
+    zone: "board",
+    category: "character",
+    rested: true,
+    maxCost,
+  },
+  bind,
+  min: 0,
+  max: 1,
+  effect: { kind: "knock-out", binding: bind },
+});

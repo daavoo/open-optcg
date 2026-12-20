@@ -30,7 +30,7 @@ export function bodyText($: CheerioAPI, element: unknown): string {
  * rather than as a block, because "-" cannot be told apart from a field the
  * page failed to render.
  */
-export const BLOCK_ICONS = new Set(["1", "2", "3", "4", "5", "X"]);
+const BLOCK_ICONS = new Set(["1", "2", "3", "4", "5", "X"]);
 
 /**
  * The block icon of every printing on one cardlist page.

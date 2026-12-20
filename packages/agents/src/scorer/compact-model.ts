@@ -52,7 +52,7 @@ const STAGE_ZONES: readonly number[] = [
   ZONES.indexOf("op-stage"),
 ];
 
-function erf(x: number): number {
+export function erf(x: number): number {
   // Abramowitz and Stegun 7.1.26, |error| < 1.5e-7: well inside float16 weights.
   const sign = x < 0 ? -1 : 1;
   const t = 1 / (1 + 0.3275911 * Math.abs(x));

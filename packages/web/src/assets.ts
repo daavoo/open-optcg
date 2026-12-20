@@ -1,4 +1,4 @@
-import { loadedPrintedTextCount, loadPrintedText } from "@one-piece-sim/cards";
+import { loadPrintedText } from "@one-piece-sim/cards";
 
 /**
  * Card art and printed text are build inputs, not runtime ones: a build
@@ -39,9 +39,4 @@ export function loadBuiltInPrintedText(): number {
       : null;
   if (!builtIn) return 0;
   return loadPrintedText(builtIn);
-}
-
-/** How many cards have printed text, from the build or a test's own load. */
-export function printedTextCount(): number {
-  return loadedPrintedTextCount();
 }

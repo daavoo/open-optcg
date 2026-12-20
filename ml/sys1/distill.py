@@ -60,7 +60,7 @@ def main() -> None:
     parser.add_argument("--seed", default="distill")
     parser.add_argument(
         "--compact", action="store_true",
-        help="record the compact encoding (bridge/compact.ts) for sys1.compact rather than the text",
+        help="record the compact encoding (packages/agents/src/scorer/compact.ts) for sys1.compact rather than the text",
     )
     parser.add_argument(
         "--decks",

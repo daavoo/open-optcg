@@ -4,13 +4,11 @@
  * The text a card prints is Bandai's copyright, so the repository commits only
  * what the rules derive from it (`CardRules`) and the published app ships no
  * text at all. Whoever holds the text -- a test run with the reference cache
- * on disk, the browser after the player loads an asset pack, a tool that just
- * fetched Bandai's card list -- registers it here, and every reader asks this
- * module rather than the card record.
+ * on disk, a `--with-text` build, or a tool that just fetched Bandai's card
+ * list -- registers it here, and every reader asks this module rather than the
+ * card record.
  *
- * A hand-authored record may still carry its own `effect`/`trigger` while the
- * migration off committed text is in progress; a loaded pack takes precedence
- * over that so the player sees one source of text, not two.
+ * A loaded text cache takes precedence over any inline `effect`/`trigger`.
  */
 export interface PrintedText {
   effect: string;

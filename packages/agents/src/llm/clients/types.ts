@@ -30,16 +30,6 @@ export interface LlmChatRequest {
   promptCacheKey?: string;
   signal?: AbortSignal;
   reasoningEffort?: ReasoningEffort;
-  /**
-   * The exact action IDs that are legal right now.
-   *
-   * Supplied so the response schema can constrain `actionIds` to an enum: a
-   * model cannot then return an ID that does not exist. A run was lost to
-   * `r77-pass-counter` -- the right action, written with a hyphen where the ID
-   * uses a colon -- and no amount of prompt wording makes that impossible the
-   * way a schema does.
-   */
-  allowedActionIds?: readonly string[];
 }
 
 export interface LlmChatResponse {
@@ -88,6 +78,15 @@ export function isTransientTransportError(error: unknown): boolean {
     }
   }
   return false;
+}
+
+/** Transient HTTP status (429 or 5xx) or socket/transport error worth retrying. */
+export function isTransientHttpError(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  if (typeof status === "number" && (status === 429 || status >= 500)) {
+    return true;
+  }
+  return isTransientTransportError(error);
 }
 
 const sleep = (ms: number): Promise<void> =>

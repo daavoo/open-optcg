@@ -508,13 +508,6 @@
 .setup-form .primary:active {
   box-shadow: 0 1px 0 rgba(46, 33, 20, 0.35);
 }
-/* The nudge towards the stronger pilot: a marginal note on the sheet, so it
-   is tinted and ruled rather than filled. */
-.setup-form .pilot-callout {
-  border-radius: 6px;
-  border-color: color-mix(in srgb, var(--ember) 40%, transparent);
-  background: color-mix(in srgb, var(--ember) 8%, rgba(255, 250, 236, 0.42));
-}
 /* The one card the sealed form carries. Same treatment as a field, stated
    here because it draws its own surface. */
 .setup-form .booster-choice {

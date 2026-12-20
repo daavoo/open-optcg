@@ -347,9 +347,8 @@ export function counterEventSummary(
 /**
  * An optional-effect offer, as short as the Counter beside it.
  *
- * The engine names the card on every one of these -- "Activate Charlotte
- * Linlin [OP17-112]: [printed text omitted -- pnpm card:text <card>]" -- because a text-only
- * caller reads nothing else. On screen it reads the card twice: the decision
+ * The engine names the card on every one of these (e.g. "Activate Charlotte
+ * Linlin [OP17-112]: ...") because a text-only caller reads nothing else. On screen it reads the card twice: the decision
  * modal already heads itself "Resolve Charlotte Linlin's card effect", and for
  * an `[On Your Opponent's Attack]` prints both battle powers above the buttons
  * as well. So the name comes back off the button and what is left is the part
@@ -412,9 +411,8 @@ export function optionalEffectSummary(
 /**
  * The placement order after the player moves one card along it.
  *
- * "[printed text omitted -- pnpm card:text <card>]" is one action
- * carrying the whole order, so the order is built on screen before anything is
- * spent, one neighbour swap at a time. A move off either end is not an error to
+ * A deck-bottom ordering choice is one action carrying the whole order, so the
+ * order is built on screen before submission, one neighbour swap at a time. A move off either end is not an error to
  * report -- the arrow that would make it is disabled -- so it returns the order
  * it was given and the panel redraws unchanged.
  */

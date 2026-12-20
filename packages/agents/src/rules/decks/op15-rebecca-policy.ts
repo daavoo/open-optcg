@@ -6,9 +6,10 @@
  * from hand for nothing, and the feature page's own opening is that line on
  * turn one: play a 1-cost, then have the Leader swap it for a 3-cost.
  */
-import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
+import type { GameObservation } from "@one-piece-sim/protocol";
 import {
   chooseGenericCounter,
+  isOwnChoice,
   type PolicyDecision,
 } from "../generic-policy.js";
 import { heuristics, never, prefer, WEIGHT } from "../heuristics.js";
@@ -76,16 +77,6 @@ type BoardCard = GameObservation["self"]["board"][number];
  * Characters to make room" -- so a rule keyed on the source alone also ranks
  * which body is thrown away, by a score written for something else.
  */
-function isOwnChoice(
-  action: Extract<LegalAction, { type: "resolve-effect" }>,
-  source: string,
-): boolean {
-  return (
-    action.sourceCardNumber === source &&
-    action.effectKind === "mechanic-choice"
-  );
-}
-
 /**
  * A body the Leader can return without costing the turn anything: a 1-cost with
  * no attack left in it (or OP15-053 Rebecca, whose 0 power has nothing to attack

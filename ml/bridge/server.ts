@@ -13,15 +13,6 @@
  *   -> {"cmd":"step","actions":[{"id":0,"action":3,"next":{"id":0,...reset spec}}]}
  *   <- {"results":[{"id":0,"seat":"p1","state":"..","actions":[..],"done":false}, ...]}
  *
- *   -> {"cmd":"fork","forks":[{"from":0,"actions":[0,2,3]}]}
- *   <- {"results":[{"from":0,"outcomes":[{"action":0,"winner":"p1","truncated":false}, ...]}]}
- *
- * `fork` plays each listed offered action on a copy of a game waiting on
- * Python, and has both seats' rules agents finish every copy; the game itself
- * is left as it was. The engine's randomness lives in its state, so every copy
- * draws the same cards in the same order until the copies' choices diverge:
- * the outcomes differ by what the action changed, not by the draws.
- *
  * A finished game reports `done`, `winner` and `truncated` instead of a
  * decision, and `capped` when the action cap cut it off; Python resets it with
  * a new pairing when it wants another. A game reset with `"record": true` also
@@ -93,14 +84,26 @@ const AUDIT = process.env.SYS1_AUDIT === "1";
 // The PPO critic's view of the whole state (`privileged.ts`), sent beside each
 // decision for the trainer's value head alone.
 const PRIVILEGED = process.env.SYS1_PRIVILEGED === "1";
+function loadCardRows(path: string): Map<string, number> {
+  const numbers = Object.keys(
+    JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>,
+  ).sort();
+  return new Map(numbers.map((number, index) => [number, index]));
+}
+
+const CARD_ROWS = process.env.SYS1_CARDS
+  ? loadCardRows(process.env.SYS1_CARDS)
+  : undefined;
+
 /**
  * With `SYS1_TOKENIZER` (the tokenizer.json path) and `SYS1_CARDS` (cards.json)
- * set, decisions go out as token ids and card rows instead of text: the
- * tokenising moves off the Python process that also drives the GPU, and the
- * messages shrink. `bpe.ts` is exact against the reference tokenizer.
+ * set, decisions go out as token ids instead of text. Compact workers with
+ * `SYS1_RENDERS=none` only need `CARD_ROWS` and skip parsing the BPE tokenizer.
  */
 const TOKENS =
-  process.env.SYS1_TOKENIZER && process.env.SYS1_CARDS
+  process.env.SYS1_TOKENIZER &&
+  process.env.SYS1_CARDS &&
+  process.env.SYS1_RENDERS !== "none"
     ? new DecisionTokenizer(process.env.SYS1_TOKENIZER, process.env.SYS1_CARDS)
     : undefined;
 
@@ -413,11 +416,11 @@ async function advance(id: number, game: Game) {
         ]),
       ),
       done: false,
-      ...(COMPACT && TOKENS
+      ...(COMPACT && CARD_ROWS
         ? {
             compact: ((rows) => timed("pack", () => pack(rows)))(
               timed("compact", () =>
-                compactDecision(observation, offered, TOKENS.rows, {
+                compactDecision(observation, offered, CARD_ROWS, {
                   ownDeck: game.ownDecks?.[seat] ?? deckList(game.spec[seat]),
                 }),
               ),
@@ -770,39 +773,6 @@ async function step(id: number, action: number) {
   return advance(id, game);
 }
 
-/** Each of `actions` played on a copy of game `from`, finished by both seats' rules agents. */
-async function fork(from: number, actions: number[]) {
-  const game = games.get(from);
-  if (!game) throw new Error(`Unknown game ${from}`);
-  const outcomes = [];
-  for (const action of actions) {
-    const chosen = game.pending[action];
-    if (!chosen) throw new Error(`game ${from}: no pending action ${action}`);
-    const copy: Game = {
-      state: game.state,
-      starting: game.starting,
-      actions: game.actions,
-      rules: {
-        p1: createTrainingRulesAgent(game.spec.p1),
-        p2: createTrainingRulesAgent(game.spec.p2),
-      },
-      pending: [],
-      spec: game.spec,
-      taken: [...game.taken],
-      cliffs: { decisions: 0, overrides: 0 },
-    };
-    act(copy, chosen);
-    const result = await advance(-1, copy);
-    outcomes.push({
-      action,
-      // Both seats are rules agents, so the copy only returns once it ends.
-      winner: "winner" in result ? result.winner : null,
-      truncated: "truncated" in result ? result.truncated : true,
-    });
-  }
-  return { from, outcomes };
-}
-
 async function dispatch(request: Record<string, unknown>): Promise<unknown> {
   switch (request.cmd) {
     case "decks":
@@ -852,15 +822,6 @@ async function dispatch(request: Record<string, unknown>): Promise<unknown> {
             : result,
         );
       }
-      return { results };
-    }
-    case "fork": {
-      const results = [];
-      for (const entry of request.forks as {
-        from: number;
-        actions: number[];
-      }[])
-        results.push(await fork(entry.from, entry.actions));
       return { results };
     }
     default:

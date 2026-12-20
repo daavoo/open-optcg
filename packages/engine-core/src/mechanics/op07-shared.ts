@@ -262,19 +262,7 @@ export const millTwoThenCostDebuff = (
  * active" -- the Foxy package's ramp, printed on seven cards between the two
  * readings.
  */
-export const addDonRested: MechanicEffect = {
-  kind: "add-don",
-  player: "self",
-  count: 1,
-  rested: true,
-};
-
-export const addDonActive: MechanicEffect = {
-  kind: "add-don",
-  player: "self",
-  count: 1,
-  rested: false,
-};
+export { addDonActive, addDonRested } from "./shared.js";
 
 /**
  * "[Trigger] If your Leader is [Vegapunk], play this card."

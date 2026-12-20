@@ -97,8 +97,7 @@ const TOKEN = /\[([^[\]]*)\]|\(([^()]*)\)/g;
  * print. A [DON!! xN] requirement that directly gates a clause stays on that
  * clause's line, and combined markers like "[On Play]/[On K.O.]" are not
  * split apart. Markers that follow a word rather than sentence punctuation
- * are card references ("[printed text omitted -- pnpm card:text <card>]") and stay
- * inline.
+ * are inline clause references and stay inline.
  */
 export function renderCardText(text: string): string {
   let html = "";
@@ -117,7 +116,7 @@ export function renderCardText(text: string): string {
     }
     const kind = cardKeywordKind(keyword!);
     // A clause starts at a timing keyword, [Counter], or [Trigger] — and also
-    // at a [DON!! xN] requirement that directly gates one ("[printed text omitted -- pnpm card:text <card>]"), so the requirement stays on its clause's line.
+    // at a [DON!! xN] requirement that directly gates one, so the requirement stays on its clause's line.
     const restAfter = text.slice(match.index + match[0].length);
     const nextClause = restAfter.match(/^\s*\[([^[\]]*)\]/);
     const nextKind = nextClause ? cardKeywordKind(nextClause[1]!) : null;
@@ -132,7 +131,7 @@ export function renderCardText(text: string): string {
       kind === "trigger" ||
       gatesClause;
     // Real clause markers follow sentence punctuation or a closing bracket.
-    // Markers that follow a word are references ("[printed text omitted -- pnpm card:text <card>]", "this card's [On Play] effect") and must not break.
+    // Markers that follow a word are inline references (e.g. "this card's [On Play] effect") and must not break.
     const followsBoundary = /[.:)\]]\s*$/.test(text.slice(0, match.index));
     // A timing keyword that follows a gating [DON!! xN] is the same clause, so
     // the break belongs to the requirement, not here. `prevWasGatingCost` is

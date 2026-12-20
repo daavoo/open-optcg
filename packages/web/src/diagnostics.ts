@@ -14,7 +14,7 @@ import type { MatchConfig, MatchTrace, SavedMatch } from "./controller.js";
  * produced, and the model exchange that produced it. One line is one complete
  * decision, which is the unit anybody debugging a bad turn actually wants.
  */
-export const DIAGNOSTICS_VERSION = 2;
+const DIAGNOSTICS_VERSION = 2;
 
 export interface DiagnosticsLlmHeader {
   model?: string;
@@ -133,11 +133,11 @@ export interface ParsedExchange {
   recognised: boolean;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function asString(value: unknown): string | undefined {
+export function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
@@ -393,7 +393,7 @@ function parseDecisionJson(outputText: string | undefined): {
 }
 
 /** A list of plan steps, with anything that is not a step dropped. */
-function asStepList(value: unknown): readonly string[] | undefined {
+export function asStepList(value: unknown): readonly string[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const steps = value.filter(
     (step): step is string => typeof step === "string",
@@ -401,7 +401,7 @@ function asStepList(value: unknown): readonly string[] | undefined {
   return steps.length > 0 ? steps : undefined;
 }
 
-function joinLegacyReasoning(
+export function joinLegacyReasoning(
   ...parts: (string | undefined)[]
 ): string | undefined {
   const kept = parts.filter((part): part is string => Boolean(part));

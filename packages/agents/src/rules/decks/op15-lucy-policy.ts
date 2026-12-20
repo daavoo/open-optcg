@@ -28,8 +28,7 @@ import {
   willSpendToSaveCharacter,
   type PolicyDecision,
 } from "../generic-policy.js";
-import { counterCardsFromHand } from "../combat.js";
-import { leaderCounterBudget } from "../format-heuristics.js";
+import { counterWindowCloses } from "../format/defence.js";
 import type { RulesPolicy } from "../policy-chain.js";
 import type { Tactics } from "../tactics.js";
 import type { PolicyModule } from "../policy-module.js";
@@ -154,19 +153,6 @@ function stageCredit(observation: GameObservation): number {
  * short -- and the seat trashes an Event into a battle the Counter window then
  * declines to finish, taking the Life anyway and one card poorer.
  */
-function counterWindowCloses(
-  observation: GameObservation,
-  residual: number,
-): boolean {
-  if (residual <= 0) return true;
-  if (!mustPreventCurrentLeaderHit(observation)) return false;
-  const cards = counterCardsFromHand(
-    observation.self.hand.map((card) => card.currentCounter),
-    residual,
-  );
-  return cards <= leaderCounterBudget(observation.self.lifeCount);
-}
-
 /** What one Counter card is assumed to add, for pricing a hand nobody can see. */
 const COUNTER_CARD_ASSUMED = 2_000;
 

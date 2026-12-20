@@ -9,8 +9,7 @@ import { loadPrintedText, parsePrintedTextPack } from "./text.js";
  * `pnpm reference:audit` writes `packages/cards/printed-text.json` from the
  * reference pages it parsed; the file is gitignored because the words in it
  * are Bandai's. A test that quotes card text, the card scaffolder, and the LLM
- * fixture tools load it through here. The browser never does: a player loads
- * the same file as an asset pack instead.
+ * fixture tools load it through here; web builds inline it only with `--with-text`.
  */
 export const PRINTED_TEXT_CACHE = join(
   dirname(fileURLToPath(import.meta.url)),

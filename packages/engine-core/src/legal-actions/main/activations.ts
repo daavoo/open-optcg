@@ -162,50 +162,10 @@ export function mechanicActivationOffers(
       }
     }
   }
-  // OP15-058 Enel Leader: "[printed text omitted -- pnpm card:text OP15-058]"
-  //
-  // The DON!! deck refills as the deck spends `DON!! −N`, so this is a loop:
-  // thunder Events push DON!! back into the deck, and the Leader pulls five out
-  // and dumps four onto a body.
-  //
-  // "Your second turn" is the controller's own second turn, the same per-player
-  // reading 6-3-1, 6-4-1 and 6-5-6-1 use, and `turn` counts player-turns: own
-  // turn N is turn 2N-1 going first and 2N going second, so own turn 2 or later
-  // is turn 3 or later from either seat. This used to read `turn >= 2`, which
-  // let the player going second ramp on their *first* turn -- turn 2 is their
-  // first, as the battle restriction a few hundred lines up already says.
-  //
-  // The DON!! deck being empty does not stop it either. Both add clauses say
-  // "up to", and 8-4-4-1 has the player choose as many as they can up to the
-  // number specified "and the player may also choose 0", so an empty DON!! deck
-  // adds nothing and the give clause still hands over rested DON!! -- which is
-  // the line that lands 4 DON!! on a freshly played finisher on a turn that
-  // spent the whole DON!! deck paying for it.
-  //
-  // Having no Characters does not stop it either, for the same reason and by the
-  // same rule: "[printed text omitted -- pnpm card:text OP15-058]" gives
-  // zero when there is nobody to give to, and the two add clauses above it still
-  // resolve. This used to loop over `player.board` and so pushed *no* action at
-  // all on an empty board, which is not a wholly inert activation -- it is the
-  // deck's entire ramp. With a six-card DON!! deck the add clauses are worth up
-  // to five DON!! onto the field, one of them active immediately and the rest
-  // active from the next Refresh Phase, and the Leader is `[Once Per Turn]`, so
-  // a turn where it was never offered is a turn of ramp that cannot be
-  // recovered. Instrumented over 120 games, **23.3% of games reached the seat's
-  // own turn 2 with an empty board**, and in every one of them Enel's Leader
-  // did nothing.
-  //
-  // Expect it to be small on top of `op16-enel-mulligan`, which addresses the
-  // same 23.3% from the other end by not keeping the hands that lead here:
-  // with that rule shipped there are far fewer boardless turns left for this
-  // to rescue. It is a correctness fix with a positive tail rather than a
-  // win-rate change, and the two are not additive -- ship order decides how
-  // large either one reads.
-  //
-  // `restedDon` is deliberately not part of the gate for the no-Characters
-  // variant: with nobody to give to, resting DON!! that is already on the field
-  // moves nothing, so only a non-empty DON!! deck makes the activation worth
-  // offering.
+  // OP15-058 Enel Leader: active from the controller's own second turn
+  // (`state.turn >= 3`). Both "add up to" and "give up to" clauses allow 0, so
+  // an empty board still offers the activation whenever the DON!! deck is
+  // non-empty; resting field DON!! only matters when there is a body to give to.
   const enelBoardless = player.board.length === 0;
   if (
     player.leaderCardNumber === "OP15-058" &&

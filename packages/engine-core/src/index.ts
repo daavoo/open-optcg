@@ -1,20 +1,6 @@
 /**
- * The rules kernel's public surface.
- *
- * This file used to be nineteen unqualified `export *` lines, which meant every
- * symbol in every module -- including internal helpers that exist only to keep
- * `effects.ts` readable -- was reachable from `packages/web`, `packages/agents`
- * and every tool. Nothing inside the kernel could be renamed or moved without
- * the possibility that something outside it had bound to the old name.
- *
- * The exports below are the symbols consumers actually use. They are grouped by
- * the question they answer, and each group states what it is for, so an agent
- * adding a feature can tell at a glance whether the thing it needs is already
- * public -- and, if it is not, has to make a deliberate decision to widen the
- * surface rather than getting it by accident.
- *
- * Adding an export is fine. Do it in the group it belongs to, and only for
- * something a consumer outside this package genuinely needs.
+ * The rules kernel's public surface, grouped by concern. Add an export only when
+ * a consumer outside this package genuinely needs it.
  */
 
 // --- Core state and transitions ---------------------------------------------
@@ -148,8 +134,7 @@ export {
   rulesStamp,
   type RulesStamp,
 } from "./provenance.js";
-export { nextInt, seedRng } from "./rng.js";
-export { sha256Hex } from "./sha256.js";
+export { nextInt, seedRng, sha256Hex } from "@one-piece-sim/protocol";
 
 // `findOfferedAction` is how an `actionId` becomes the offer it names -- the
 // lookup every seat's `act` does -- and `reorderAction` composes the one action
@@ -166,12 +151,14 @@ export {
   type ReplayFixture,
 } from "./replay.js";
 export {
+  isSimulatingAgent,
   simulateAction,
   simulateLine,
   toGameAction,
   type Plan,
   type Simulate,
   type SimulatedLine,
+  type SimulatingAgent,
 } from "./simulate.js";
 export { walkLegalActions } from "./random-walk.js";
 

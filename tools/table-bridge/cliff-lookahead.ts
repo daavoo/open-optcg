@@ -1,3 +1,4 @@
+import { other } from "./position.js";
 /**
  * Gated non-cheating System-2 cliff lookahead for `DeciderCore`.
  *
@@ -39,10 +40,6 @@ export interface CliffLookaheadOptions {
   horizon?: number;
   maxCandidates?: number;
   overrideMargin?: number;
-}
-
-function other(player: PlayerId): PlayerId {
-  return player === "p1" ? "p2" : "p1";
 }
 
 function collectReferencedStrings(value: unknown, out: Set<string>): void {

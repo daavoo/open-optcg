@@ -15,19 +15,19 @@
  * into the header instead of repeating in every call.
  *
  * Usage:
- *   tsx tools/llm-matchup.ts --left ST31 --right OP16-ENEL-SHONEN \
+ *   tsx tools/llm-matchup.ts --left "(Red) Monkey.D.Luffy - Starter Deck 31" --right "(Purple) Enel - Official Feature Deck" \
  *     --games 10 --out traces/st31-vs-op16-enel
  *
  * Pilots are addressable per deck or per seat, and the two forms may not be
  * mixed. Per deck follows the deck as it alternates seats, which is what a series
  * with one deck under test wants:
- *   tsx tools/llm-matchup.ts --left ST36 --right ST31 \
+ *   tsx tools/llm-matchup.ts --left "(Yellow) Eustass Kid - Starter Deck 36" --right "(Red) Monkey.D.Luffy - Starter Deck 31" \
  *     --left-pilot rules --right-pilot llm --games 4
  *
  * A `rules` seat can have modules switched off, which is how an LLM series gets a
  * control arm: run the same `--seed-prefix` twice, once with the layer on and once
  * without it.
- *   tsx tools/llm-matchup.ts --left ST36 --right ST31 \
+ *   tsx tools/llm-matchup.ts --left "(Yellow) Eustass Kid - Starter Deck 36" --right "(Red) Monkey.D.Luffy - Starter Deck 31" \
  *     --left-pilot rules --right-pilot llm --games 4 \
  *     --left-disable strategy:midrange,strategy:midrange-kid-st36
  *
@@ -36,13 +36,13 @@
  * "Nx CARD-NUMBER" per line, Leader first). `--left`/`--right` then name the
  * custom deck; when omitted the name is the file's base name.
  *   tsx tools/llm-matchup.ts --left MyST31 --left-file decks/my-st31.txt \
- *     --right OP16-NAMI-6738 --games 3
+ *     --right "(Blue/Yellow) Nami - Official Feature Deck" --games 3
  *
  * A custom deck has no dossier of its own, so an LLM seat playing one is given
  * the plan of a shipped deck with `--<side>-dossier`, the batch-runner form of
  * the web app's dossier picker:
  *   tsx tools/llm-matchup.ts --left MyST31 --left-file decks/my-st31.txt \
- *     --left-dossier "(Red) Monkey.D.Luffy - Starter Deck 31" --right ST35
+ *     --left-dossier "(Red) Monkey.D.Luffy - Starter Deck 31" --right "(Red/Black) Sabo - Starter Deck 35"
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";

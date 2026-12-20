@@ -13,7 +13,7 @@
  * variance.
  *
  * Usage:
- *   pnpm benchmark:diff --deck ST32 before.json after.json
+ *   pnpm benchmark:diff --deck "(Green) Roronoa Zoro - Starter Deck 32" before.json after.json
  */
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -43,7 +43,9 @@ function parse(argv: string[]): Options {
   }
   const [before, after] = positional;
   if (!before || !after)
-    throw new Error("Usage: benchmark:diff --deck ST32 before.json after.json");
+    throw new Error(
+      'Usage: benchmark:diff --deck "(Green) Roronoa Zoro - Starter Deck 32" before.json after.json',
+    );
   return {
     deck: flags.get("deck") ?? "(Green) Roronoa Zoro - Starter Deck 32",
     before,

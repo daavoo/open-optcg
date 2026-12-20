@@ -9,14 +9,12 @@
  * `pnpm census` reads it as every `block:resolve-effect` the seat is asked.
  */
 import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
-import { counterCardsFromHand } from "../combat.js";
-import { leaderCounterBudget } from "../format/defence.js";
 import {
   chooseGenericCounter,
   decision,
-  mustPreventCurrentLeaderHit,
   type PolicyDecision,
 } from "../generic-policy.js";
+import { counterWindowCloses } from "../format/defence.js";
 import { createMulliganModule } from "../mulligan.js";
 import type { RulesPolicy } from "../policy-chain.js";
 import type { PolicyModule } from "../policy-module.js";
@@ -76,21 +74,6 @@ function leaderOffer(observation: GameObservation) {
  * is not spent. Only a Leader hit is priced this way: a Character under attack
  * is saved from hand only by a rule that names it, and this deck names none.
  */
-function counterWindowCloses(
-  observation: GameObservation,
-  residual: number,
-): boolean {
-  if (residual <= 0) return true;
-  const battle = observation.activeBattle;
-  if (!battle?.targetInstanceId.endsWith("-leader")) return false;
-  if (!mustPreventCurrentLeaderHit(observation)) return false;
-  const cards = counterCardsFromHand(
-    observation.self.hand.map((card) => card.currentCounter),
-    residual,
-  );
-  return cards <= leaderCounterBudget(observation.self.lifeCount);
-}
-
 /**
  * The Leader's `[On Your Opponent's Attack]`: rest exactly the DON!! that wins
  * the battle, and none where they cannot.
@@ -133,7 +116,11 @@ export function createOp13LuffyLeaderPolicy(): RulesPolicy {
         );
       }
       if (
-        counterWindowCloses(observation, shortfall - affordable * REST_STEP)
+        counterWindowCloses(
+          observation,
+          shortfall - affordable * REST_STEP,
+          true,
+        )
       ) {
         return decision(
           offer.apply,

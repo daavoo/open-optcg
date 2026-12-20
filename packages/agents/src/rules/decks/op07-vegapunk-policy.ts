@@ -108,9 +108,7 @@ interface LeaderPlan {
  * the selected card is still in hand and nothing on the action names it; the
  * hand is the same at both, so both reads agree.
  */
-export function leaderPlan(
-  observation: GameObservation,
-): LeaderPlan | undefined {
+function leaderPlan(observation: GameObservation): LeaderPlan | undefined {
   let best: { cardNumber: string; value: number } | undefined;
   for (const card of observation.self.hand) {
     if (!LEADER_TARGETS.has(card.cardNumber)) continue;

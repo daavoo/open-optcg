@@ -31,7 +31,7 @@ export const SWISS_BOTS = 3;
 export const SWISS_MAX_BOTS = 31;
 
 /** The rounds a field of `players` runs: until one player can be unbeaten. */
-export function swissRounds(players: number): number {
+function swissRounds(players: number): number {
   return Math.max(1, Math.ceil(Math.log2(players)));
 }
 /** The opponent seat of a bye table: no one, and the table's seat wins it. */
@@ -194,7 +194,7 @@ export function yourOpponent(event: SwissEvent): number {
  * up; a small field that has run out of new pairings takes rematches rather
  * than stopping.
  */
-export function pairRound(event: SwissEvent): SwissTable[] {
+function pairRound(event: SwissEvent): SwissTable[] {
   const round = event.rounds.length;
   const order =
     round === 0

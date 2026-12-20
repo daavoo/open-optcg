@@ -13,7 +13,11 @@
  * base-cost-4-or-more Character from a K.O., once a turn.
  */
 import type { GameObservation } from "@one-piece-sim/protocol";
-import { optionCard, type EffectAction } from "../generic-policy.js";
+import {
+  isOwnChoice,
+  optionCard,
+  type EffectAction,
+} from "../generic-policy.js";
 import { heuristics, never, prefer, WEIGHT } from "../heuristics.js";
 import { createMulliganModule } from "../mulligan.js";
 import type { PolicyModule } from "../policy-module.js";
@@ -26,19 +30,6 @@ const BLOCKER_VIVI = "EB03-024";
 const DIGGER_VIVI = "OP13-012";
 
 type BoardCard = GameObservation["self"]["board"][number];
-
-/**
- * A choice the card's own program is asking. The engine names the played card
- * as the source of an `area-replacement` too -- "trash one of your five
- * Characters to make room" -- so a rule keyed on the source alone would also
- * rank which body is thrown away.
- */
-function isOwnChoice(action: EffectAction, source: string): boolean {
-  return (
-    action.sourceCardNumber === source &&
-    action.effectKind === "mechanic-choice"
-  );
-}
 
 /**
  * A body the Leader's [Rush] turns into an attack this turn: played this turn,

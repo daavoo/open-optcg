@@ -54,8 +54,6 @@ export interface ReleaseInfo {
 export interface ReleaseSource {
   /** The newest non-draft release whose tag starts with `prefix`, or none. */
   newest(prefix: string): Promise<ReleaseInfo | undefined>;
-  /** Every release tag with the prefix, newest first. */
-  tags(prefix: string): Promise<string[]>;
   /** An asset's bytes. */
   download(url: string): Promise<Uint8Array>;
 }
@@ -170,7 +168,7 @@ export async function modelStatus(options: {
 }
 
 /** The public GitHub releases, read without an account (a token only lifts the rate limit). */
-export function githubReleaseSource(
+function githubReleaseSource(
   repository = process.env.GITHUB_REPOSITORY ?? "daavoo/open-optcg",
 ): ReleaseSource {
   return releaseSourceOf(new Github(repository));
@@ -190,11 +188,6 @@ export function releaseSourceOf(github: ReleaseClient): ReleaseSource {
             })),
           }
         : undefined;
-    },
-    async tags(prefix) {
-      return (await github.releases())
-        .filter((release) => release.tag.startsWith(prefix))
-        .map((release) => release.tag);
     },
     download: (url) => github.download(url),
   };

@@ -68,7 +68,7 @@ type PrintedCard = { name: string; effect: string; trigger: string };
  * `packages/cards/src/sealed-promo.ts`), so its text and art have no Bandai
  * source to come from.
  */
-export function wantedCards(): string[] {
+function wantedCards(): string[] {
   return [...cardRegistry.keys()]
     .filter((number) => !number.startsWith("FIX-") && number !== SEALED_LEADER)
     .sort((left, right) => left.localeCompare(right));
@@ -309,7 +309,7 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export async function main(args: readonly string[]): Promise<void> {
+async function main(args: readonly string[]): Promise<void> {
   if (args.includes("--help") || args.includes("-h")) {
     console.log(
       "Usage: pnpm assets:download [--output=<dir>] [--set=<code>] [--text-only]\n\n" +

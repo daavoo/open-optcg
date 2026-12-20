@@ -8,9 +8,6 @@
  * only lifts the anonymous rate limit (60 requests an hour), which a launcher
  * checking for updates on every start can otherwise reach.
  */
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
-
 export interface GithubAsset {
   name: string;
   url: string;
@@ -94,14 +91,6 @@ export class Github implements ReleaseClient {
     const response = await fetch(url, { headers: this.#headers });
     if (!response.ok) throw await httpError(response);
     return new Uint8Array(await response.arrayBuffer());
-  }
-
-  /** An asset's bytes, written to `path` (making its folder first). */
-  async downloadTo(url: string, path: string): Promise<number> {
-    const bytes = await this.download(url);
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, bytes);
-    return bytes.byteLength;
   }
 
   async #list(): Promise<GithubRelease[]> {

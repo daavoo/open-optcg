@@ -15,7 +15,7 @@ const CATALOG_SORT_OPTIONS: ReadonlyArray<{
   { value: "number", label: "Number" },
 ];
 
-export function renderSortSelect(id: string, sort: CatalogSortKey): string {
+function renderSortSelect(id: string, sort: CatalogSortKey): string {
   return `<label class="catalog-sort">Sort<select id="${id}">${CATALOG_SORT_OPTIONS.map(
     (option) =>
       `<option value="${option.value}" ${option.value === sort ? "selected" : ""}>${option.label}</option>`,

@@ -9,7 +9,7 @@ import {
 } from "@one-piece-sim/decks";
 import {
   deckGroups,
-  deckLabel,
+  pickerDeckLabel,
   deckPickerDialog,
   leaderTitle,
 } from "../packages/web/src/deck-select.js";
@@ -35,27 +35,29 @@ const leaderTiles = (html: string): string[] =>
 
 describe("deck labels", () => {
   it("names a shipped deck by its Leader and colours", () => {
-    expect(deckLabel({}, LUFFY_ST31)).toBe("Monkey.D.Luffy (Red)");
+    expect(pickerDeckLabel({}, LUFFY_ST31)).toBe("Monkey.D.Luffy (Red)");
     for (const deckId of SELECTABLE_DECK_IDS) {
-      expect(deckLabel({}, deckId)).toBe(deckDisplayName(deckId));
+      expect(pickerDeckLabel({}, deckId)).toBe(deckDisplayName(deckId));
     }
   });
 
   it("names a build by its Leader alone", () => {
     const build = deckBuildsFor("OP18-079")[0]!;
-    expect(deckLabel({}, build.id)).toBe(leaderTitle("OP18-079"));
+    expect(pickerDeckLabel({}, build.id)).toBe(leaderTitle("OP18-079"));
   });
 
   it("names a Leader by its printed name, nickname and all", () => {
-    expect(deckLabel({}, KID_ST36)).toBe('Eustass"Captain"Kid (Yellow)');
+    expect(pickerDeckLabel({}, KID_ST36)).toBe('Eustass"Captain"Kid (Yellow)');
   });
 
   it("still names the Leader for a deck whose own name does not", () => {
-    expect(deckLabel(savedDecks, "CUSTOM-1")).toBe("MyST31 · Monkey.D.Luffy");
+    expect(pickerDeckLabel(savedDecks, "CUSTOM-1")).toBe(
+      "MyST31 · Monkey.D.Luffy",
+    );
   });
 
   it("labels a deck it cannot resolve by its id alone", () => {
-    expect(deckLabel({}, "CUSTOM-gone")).toBe("CUSTOM-gone");
+    expect(pickerDeckLabel({}, "CUSTOM-gone")).toBe("CUSTOM-gone");
   });
 });
 

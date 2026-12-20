@@ -25,8 +25,6 @@ export interface PolicyContext {
   actions: readonly LegalAction[];
   selfLeader: string;
   opponentLeader: string;
-  selfArchetype: Archetype;
-  opponentArchetype: Archetype;
 }
 
 export function policyContext(observation: GameObservation): PolicyContext {
@@ -37,8 +35,6 @@ export function policyContext(observation: GameObservation): PolicyContext {
     actions: observation.legalActions,
     selfLeader,
     opponentLeader,
-    selfArchetype: archetypeOf(selfLeader),
-    opponentArchetype: archetypeOf(opponentLeader),
   };
 }
 
@@ -63,12 +59,10 @@ export type ScoreContribution =
  * types. Every deck in the registry is a `decide` module that answers nearly
  * every decision point, so a scoring module could only take effect by claiming
  * the whole decision -- at which point it has to score *every* action type,
- * including the ones it knows nothing about, and an attack it never priced
- * loses to a DON!! attachment it did. `analysis/architecture-refactor-2026-08-07.md`
- * records that failure. Every tier here is subtractive for that reason: a
- * module narrows what the chooser sees and can never be silently outvoted on
- * a type it never looked at. `mustAct` in `heuristics.ts` is the one additive
- * rule, and it is a veto on `pass`.
+ * including the ones it knows nothing about. Every tier here is subtractive
+ * for that reason: a module narrows what the chooser sees and can never be
+ * silently outvoted on a type it never looked at. `mustAct` in `heuristics.ts`
+ * is the one additive rule, and it is a veto on `pass`.
  *
  * ## Why `rank` exists
  *
@@ -584,35 +578,4 @@ export function decideModule(
   policy: (observation: GameObservation) => PolicyDecision | undefined,
 ): PolicyModule {
   return { id, decide: (context) => policy(context.observation) };
-}
-
-/** Restricts a module to a specific self-Leader / opponent-Leader pairing. */
-export function forMatchup(
-  module: PolicyModule,
-  selfLeader: string,
-  opponentLeader?: string,
-): PolicyModule {
-  return {
-    ...module,
-    applies: (context) =>
-      context.selfLeader === selfLeader &&
-      (opponentLeader === undefined ||
-        context.opponentLeader === opponentLeader) &&
-      (module.applies?.(context) ?? true),
-  };
-}
-
-/** Restricts a module to a self-Leader facing a whole opponent archetype. */
-export function forArchetype(
-  module: PolicyModule,
-  selfLeader: string,
-  opponentArchetype: Archetype,
-): PolicyModule {
-  return {
-    ...module,
-    applies: (context) =>
-      context.selfLeader === selfLeader &&
-      context.opponentArchetype === opponentArchetype &&
-      (module.applies?.(context) ?? true),
-  };
 }

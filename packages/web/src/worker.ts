@@ -12,30 +12,26 @@ import {
   type LearnedModelMessage,
 } from "./learned-model-source.js";
 import {
-  CompactBatcher,
-  CompactGpu,
   CompactScorerAgent,
   GpuEncoder,
   ScorerAgent,
   adapterFor,
   isCompactPack,
-  loadCompact,
   loadScorer,
   requestGpuDevice,
   type CompactAdapter,
   type CompactPack,
   type ScorerPack,
 } from "@one-piece-sim/agents/scorer";
+import { createCompactScorerAgent } from "./compact-loader.js";
 import { findDeckManifest, type DeckManifest } from "@one-piece-sim/decks";
 import type { GameObservation } from "@one-piece-sim/protocol";
 import type { ControllerKind } from "./controller.js";
 import { rulesSeatLeader } from "./rules-seat.js";
 
 /**
- * One loaded scorer shared by every seat that asks for it: the pack decodes
- * to megabytes of weights, and the text scorer's GPU upload is done once. The
- * small scorer's pack (`kind: "compact"`) runs on the CPU and needs no GPU.
- * Each deck adapter is its own model over the same pack, loaded once too.
+ * One loaded scorer shared by every seat that asks for it. Each deck adapter
+ * is its own model over the same pack, loaded once too.
  */
 const scorers = new Map<string, Promise<Agent>>();
 /** One WebGPU device per worker, asked for once; null where there is none. */
@@ -50,17 +46,8 @@ function loadedScorer(
   if (cached) return cached;
   const loading = (async () => {
     if (isCompactPack(pack)) {
-      if (adapter)
-        console.info(`Learned model: the ${adapter.deck.id} deck adapter`);
-      const model = loadCompact(pack, adapter);
-      // The blocks on the GPU where the browser has one: a decision in a few
-      // milliseconds rather than ~150 on the CPU.
       const device = await (gpuDevice ??= requestGpuDevice());
-      return new CompactScorerAgent(
-        device
-          ? new CompactBatcher(model, new CompactGpu(device, model))
-          : model,
-      );
+      return createCompactScorerAgent(pack, adapter, device);
     }
     const loaded = loadScorer(pack);
     // Seconds a decision on the CPU; milliseconds on WebGPU where the

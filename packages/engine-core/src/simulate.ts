@@ -130,19 +130,9 @@ export function simulateAction(
 export type Simulate = (actionId: string) => GameObservation | undefined;
 
 /**
- * One node in a hypothetical line of play, resumable to any depth.
- *
- * `simulateAction` can only answer "what does the board look like after this one
- * action", which is why the DON!! lookahead built on it could only ever count
- * the attacks an attachment unlocked.
- * `analysis/architecture-refactor-2026-08-07.md` records that this was the
- * limiting factor rather than the mechanism: "the objective ('count viable
- * attacks after this attachment') is too shallow. The human-test analysis asks
- * for the value of the whole attack *sequence*, which needs deeper search."
- *
- * A line keeps the hypothetical `GameState` alive behind the observation, so a
- * planner can keep going. Hidden information is still safe by construction:
- * every node reports what the *simulating seat* would see, never the opponent's
+ * One node in a hypothetical line of play, resumable to any depth. Keeps the
+ * hypothetical `GameState` alive behind the observation while preserving hidden
+ * information for the simulating seat.
  * private zones, exactly as `simulateAction` does.
  */
 export interface SimulatedLine {

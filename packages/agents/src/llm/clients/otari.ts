@@ -99,12 +99,9 @@ function describeGatewayError(error: unknown): unknown {
 /**
  * An `LlmChatClient` that reaches a model through the otari gateway.
  *
- * The gateway exposes the same Responses contract this project already
- * targets, so the request body and the result reader are shared verbatim with
- * `OpenAiChatClient` -- the reasoning-item replay, the explicit cache
- * breakpoints, and the strict `legal_action` schema that constrains `actionIds`
- * to the legal enum all survive the hop. What changes is the routing: one token
- * reaches every provider, and each request carries a cost label.
+ * The gateway exposes the same `/v1/responses` contract, so the request body
+ * and result reader are shared directly with `OpenAiChatClient` (including
+ * explicit cache breakpoints and the strict `legal_action` JSON schema).
  */
 export class OtariChatClient implements LlmChatClient {
   readonly #client: OtariClient;
@@ -131,7 +128,7 @@ export class OtariChatClient implements LlmChatClient {
   }
 
   async complete(request: LlmChatRequest): Promise<LlmChatResponse> {
-    const { body } = responsesRequestBody(
+    const body = responsesRequestBody(
       this.#model,
       {
         temperature: this.#temperature,

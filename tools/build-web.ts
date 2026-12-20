@@ -119,9 +119,6 @@ const cardArtRoots = artPackPath
 const ART_ANCHORS: Readonly<Record<string, string>> = {
   "mat-self": "--art-mat-self",
   "mat-opponent": "--art-mat-opponent",
-  /* Per-deck mats, keyed by the set the Leader comes from: mat-st31.jpg
-     paints either half of the table whose Leader is an ST31 card. */
-  "mat-st31": "--art-mat-st31",
   /* Mat sprites: art a deck lays over its colour mat, placed by
      mat-skins.css rather than painted into the mat itself. */
   "sprite-st31": "--art-sprite-st31",
@@ -136,14 +133,11 @@ const ART_ANCHORS: Readonly<Record<string, string>> = {
   "character-area": "--art-character-area",
   "hand-tray": "--art-hand-tray",
   don: "--art-don",
-  life: "--art-life",
-  brand: "--art-brand",
   lobby: "--art-lobby",
   home: "--art-home",
   "menu-card": "--art-menu-card",
   "mode-1v1": "--art-mode-1v1",
   "mode-sealed": "--art-mode-sealed",
-  "end-turn": "--art-end-turn",
   vs: "--art-vs",
 };
 const IMAGE_MEDIA_TYPES: Readonly<Record<string, string>> = {

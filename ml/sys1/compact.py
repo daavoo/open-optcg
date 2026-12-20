@@ -6,7 +6,7 @@
 The text scorer reads ~220 BPE tokens a decision through a 17M encoder, which
 caps training at a few hundred decisions a second -- far below what a policy
 gradient whose noise scale is tens of thousands of decisions needs. This one
-reads `bridge/compact.ts`'s encoding: a global token, a token per visible card
+reads `packages/agents/src/scorer/compact.ts`'s encoding: a global token, a token per visible card
 and a token per offered option, about 33 tokens of a few dozen numbers, through
 four layers of width 256. Tokens carry no positions, so reordering the options
 or the cards changes nothing; an option points at the card tokens it acts on.
@@ -38,13 +38,13 @@ import os
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
-# Must match bridge/compact.ts. Each experiment is an independent, explicitly
+# Must match packages/agents/src/scorer/compact.ts. Each experiment is an independent, explicitly
 # selected suffix of version 8; no feature is enabled in the app by default.
 FEATURES = frozenset(filter(None, os.environ.get("SYS1_COMPACT_FEATURES", "").split(",")))
 COMPACT_VERSION = 9
 V6_ZONES = 28
 ZONES = V6_ZONES + (2 if "life-order" in FEATURES else 0)
-# Version 2 appends zones after every version-1 token (bridge/compact.ts), so
+# Version 2 appends zones after every version-1 token (packages/agents/src/scorer/compact.ts), so
 # a model trained on the first 16 reads a version-2 decision with the rest
 # dropped: `CompactPolicy` does that for an older checkpoint.
 V1_ZONES = 16
@@ -513,7 +513,7 @@ class CompactScorer(nn.Module):
             return self._card_cache[r]
         return self.card(r)
 
-    def __call__(self, batch: dict, with_aux: bool = False, with_card_facts: bool = False):
+    def _encode(self, batch: dict):
         ci, oi = batch["card_idx"], batch["option_idx"]
         unique_vecs = None
         if self.text_encoder is not None and "unique_card_ids" in batch:
@@ -547,9 +547,6 @@ class CompactScorer(nn.Module):
         card_keep = batch["card_mask"]
         pools, pool_keep = [], []
         if self.pooled:
-            # Each pooled zone's cards become one token, their sum projected;
-            # the cards themselves leave the sequence. The browser drops them
-            # outright (compact-model.ts), which is the same thing.
             zone = ci[..., 1]
             for z in POOLED_ZONES:
                 member = card_keep & (zone == z)
@@ -558,9 +555,6 @@ class CompactScorer(nn.Module):
                 card_keep = card_keep & (zone != z)
         tokens = cards
         if self.pooled and "sequence" in batch:
-            # Only the cards that are tokens of their own (`collate`); the
-            # rest are in the pools. Nothing reads a token's position, so
-            # gathering them changes no output, only the sequence's length.
             sequence = batch["sequence"]
             tokens = mx.take_along_axis(cards, mx.maximum(sequence, 0)[..., None], axis=1)
             card_keep = sequence >= 0
@@ -570,8 +564,11 @@ class CompactScorer(nn.Module):
         mask = mx.where(keep, 0.0, -1e9)[:, None, None, :].astype(x.dtype)
         for block in self.blocks:
             x = block(x, mask)
-        x = self.norm(x.astype(mx.float32))
-        logits = self.policy_out(self.policy(x[:, 1 + S + len(pools) :])).squeeze(-1)
+        return self.norm(x.astype(mx.float32)), 1 + S + len(pools), unique_vecs, card_vec
+
+    def __call__(self, batch: dict, with_aux: bool = False, with_card_facts: bool = False):
+        x, opt_start, unique_vecs, card_vec = self._encode(batch)
+        logits = self.policy_out(self.policy(x[:, opt_start:])).squeeze(-1)
         logits = mx.where(batch["option_mask"], logits, -1e9)
         head = mx.stop_gradient(x[:, 0]) if self.detach_value else x[:, 0]
         values = mx.tanh(self.value_out(self.value(head)).squeeze(-1))
@@ -587,64 +584,8 @@ class CompactScorer(nn.Module):
 
     def value_only(self, batch: dict, trunk_grad_scale: float = 0.0) -> mx.array:
         """Compute only the win-value estimate `tanh(v_raw)` without touching
-        `policy` or `policy_out` (`--ranked-value-corpus` calibration).
-
-        When `trunk_grad_scale == 0.0` (default), `mx.stop_gradient` blocks all
-        gradients into the shared transformer trunk so only `self.value` and
-        `self.value_out` update. Setting `trunk_grad_scale > 0.0` (e.g. `0.1`
-        for full generalist training) scales gradients flowing back into the
-        trunk by that factor.
-        """
-        ci, oi = batch["card_idx"], batch["option_idx"]
-        if self.text_encoder is not None and "unique_card_ids" in batch:
-            unique_vecs = self.text_encoder(batch["unique_card_ids"])
-            card_vec = unique_vecs[batch["card_local"]]
-            opt_card_vec = unique_vecs[batch["option_card_local"]]
-            searched_card_vec = unique_vecs[batch["searched_card_local"]]
-        else:
-            card_vec = self._card(ci[..., 0])
-            opt_card_vec = self._card(oi[..., 4])
-            searched_card_vec = self._card(oi[..., 5])
-        cards = card_vec + self.zone(mx.maximum(ci[..., 1], 0)) + self.card_num(batch["card_num"])
-        B = cards.shape[0]
-
-        def pointed(ptr):
-            gathered = mx.take_along_axis(cards, mx.maximum(ptr, 0)[..., None].astype(mx.int32), axis=1)
-            return gathered * (ptr >= 0)[..., None]
-
-        has_row = (oi[..., 4] >= 0)[..., None]
-        has_searched = (oi[..., 5] >= 0)[..., None]
-        options = (
-            self.type(mx.maximum(oi[..., 0], 0))
-            + self.kind(mx.maximum(oi[..., 1], 0))
-            + self.option_num(batch["option_num"])
-            + self.ptr1(pointed(oi[..., 2]))
-            + self.ptr2(pointed(oi[..., 3]))
-            + self.option_card(opt_card_vec) * has_row
-            + self.searched_card(searched_card_vec) * has_searched
-        )
-        glob = self.glob(batch["glob"])[:, None]
-        card_keep = batch["card_mask"]
-        pools, pool_keep = [], []
-        if self.pooled:
-            zone = ci[..., 1]
-            for z in POOLED_ZONES:
-                member = card_keep & (zone == z)
-                pools.append(self.pool((cards * member[..., None]).sum(axis=1))[:, None])
-                pool_keep.append(member.any(axis=1)[:, None])
-                card_keep = card_keep & (zone != z)
-        tokens = cards
-        if self.pooled and "sequence" in batch:
-            sequence = batch["sequence"]
-            tokens = mx.take_along_axis(cards, mx.maximum(sequence, 0)[..., None], axis=1)
-            card_keep = sequence >= 0
-        S = tokens.shape[1]
-        x = mx.concatenate([glob, tokens, *pools, options], axis=1).astype(self.compute)
-        keep = mx.concatenate([mx.ones((B, 1), dtype=mx.bool_), card_keep, *pool_keep, batch["option_mask"]], axis=1)
-        mask = mx.where(keep, 0.0, -1e9)[:, None, None, :].astype(x.dtype)
-        for block in self.blocks:
-            x = block(x, mask)
-        x = self.norm(x.astype(mx.float32))
+        `policy` or `policy_out` (`--ranked-value-corpus` calibration)."""
+        x, opt_start, _, _ = self._encode(batch)
         raw_head = x[:, 0]
         if trunk_grad_scale <= 0.0:
             head = mx.stop_gradient(raw_head)
@@ -654,7 +595,7 @@ class CompactScorer(nn.Module):
             head = trunk_grad_scale * raw_head + (1.0 - trunk_grad_scale) * mx.stop_gradient(raw_head)
         v_raw = self.value_out(self.value(head))
         if getattr(self, "opp_pred", False):
-            x_opt = mx.stop_gradient(x[:, 1 + S + len(pools) :])
+            x_opt = mx.stop_gradient(x[:, opt_start:])
             base_logits = mx.stop_gradient(self.policy_out(self.policy(x_opt)))
             t_prob = mx.stop_gradient(mx.sigmoid(self.opp_threat_out(self.opp_threat(x_opt))))
             logits = (base_logits + mx.stop_gradient(self.opp_threat_policy(t_prob))).squeeze(-1)

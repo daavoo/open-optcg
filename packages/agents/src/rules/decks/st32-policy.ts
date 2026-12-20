@@ -60,32 +60,12 @@ const ZORO_RESTAND_DON = 3;
  *     surplus to the next play.
  *  5. Attack: Leader into a Character to earn the restand, then Characters.
  *
- * The previous ladder ran 4, 3, 5, 2 in that order. It attached three active
- * DON!! to the Leader before considering a single play, which capped development
- * at whatever was left; then it activated Kuina at a point in the turn where the
- * rested pool was still empty, so the ability that exists to pay for the Leader
- * paid it nothing.
- *
  * ## Why this one is still a ladder
  *
- * Issue #170 is about dissolving these six ST ladders into `heuristics()` rules,
- * and this deck is the case where most of the ladder has to stay. Every numbered
- * step above is a judgement *between action types* -- a play beats an
- * attachment, an attachment beats an attack -- and `rank` only ever compares
- * candidates of one type, so there is no tier in `heuristics.ts` that can say
- * any of it. `Heuristic.tier` states that limitation directly. The sequence is
- * also this deck's measured 35.2% -> 66.4%, so it is the last thing to guess at.
- *
- * What did move is the part that was a *preference among candidates of one
- * kind*: which play to make at step 3. That was one `scoreSt32Play` function
- * carrying six unmeasured card claims, and it is now
- * {@link ST32_PLAY_RULES} -- six named rules, each priceable on its own. Step 3
- * reads the first surviving play, because the rules have already ordered them.
- *
- * The effect decisions in `chooseSt32Effect` are the other candidate and are
- * deliberately left alone for now: unlike ST-35's, they are already split by
- * `effectKind`, one branch per question, which is the shape the coverage gate
- * wants. They are a migration on their own with its own measurement.
+ * Every numbered step above compares *between action types* (play vs attach vs
+ * attack), whereas `rank` in `heuristics.ts` only compares candidates within a
+ * single action type. Step 3 reads the first surviving play ordered by
+ * {@link ST32_PLAY_RULES}.
  */
 export function createSt32RulesPolicy(): RulesPolicy {
   return (observation): PolicyDecision | undefined => {

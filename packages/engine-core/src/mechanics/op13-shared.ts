@@ -79,9 +79,4 @@ export const opponentLifeToTheirHand = (bind: string): MechanicEffect => ({
  * "[printed text omitted -- pnpm card:text <card>]" -- the Purple
  * package's ramp, which arrives rested so it pays from the next Refresh.
  */
-export const addRestedDon: MechanicEffect = {
-  kind: "add-don",
-  player: "self",
-  count: 1,
-  rested: true,
-};
+export { addDonRested as addRestedDon } from "./shared.js";

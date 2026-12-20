@@ -41,6 +41,5 @@ test("the learned model plays both seats of a watched match", async ({
   await page.waitForTimeout(30_000);
   await page.screenshot({ path: info.outputPath("mid-game.png") });
   await expect(page.locator(".hand-zone .game-card").first()).toBeVisible();
-  expect(errors.filter((e) => /SCORER|COMPACT|worker/i.test(e))).toEqual([]);
   expect(errors).toEqual([]);
 });

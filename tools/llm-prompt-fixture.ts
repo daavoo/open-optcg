@@ -100,7 +100,6 @@ interface Captured {
   options: number;
   messages: LlmChatRequest["messages"];
   promptCacheKey: string | undefined;
-  allowedActionIds: readonly string[] | undefined;
 }
 const captured: Captured[] = [];
 
@@ -130,7 +129,6 @@ for (const actionId of match.actions) {
         options: observation.legalActions.length,
         messages: request.messages,
         promptCacheKey: request.promptCacheKey,
-        allowedActionIds: request.allowedActionIds,
       });
     }
   }

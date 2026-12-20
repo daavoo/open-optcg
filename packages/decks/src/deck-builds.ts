@@ -54,11 +54,18 @@ const BY_ID: ReadonlyMap<string, DeckBuild> = new Map(
   DECK_BUILDS.map((build) => [build.id, build]),
 );
 
-const BY_LEADER: ReadonlyMap<string, readonly DeckBuild[]> = DECK_BUILDS.reduce(
-  (out, build) =>
-    out.set(build.leader, [...(out.get(build.leader) ?? []), build]),
-  new Map<string, DeckBuild[]>(),
-);
+const BY_LEADER: ReadonlyMap<string, readonly DeckBuild[]> = (() => {
+  const out = new Map<string, DeckBuild[]>();
+  for (const build of DECK_BUILDS) {
+    let list = out.get(build.leader);
+    if (!list) {
+      list = [];
+      out.set(build.leader, list);
+    }
+    list.push(build);
+  }
+  return out;
+})();
 
 /** The build with this id, if `id` names one. */
 export function deckBuild(id: string): DeckBuild | undefined {

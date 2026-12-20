@@ -29,7 +29,7 @@ SERVER = "ml/bridge/server.ts"
 FAILED = ROOT / "checkpoints" / "failed-games.jsonl"
 
 
-# Must match bridge/compact.ts; repeated here so the workers' protocol does not
+# Must match packages/agents/src/scorer/compact.ts; repeated here so the workers' protocol does not
 # import MLX. The experiment suffix is selected in the parent and inherited by
 # every bridge worker.
 FEATURES = frozenset(filter(None, os.environ.get("SYS1_COMPACT_FEATURES", "").split(",")))
@@ -83,7 +83,7 @@ class Worker:
         # Every decision in each supported render version, current first: a
         # policy reads its own (`Policy.tokens_of`).
         env.setdefault("SYS1_RENDERS", ",".join(map(str, SUPPORTED_RENDERS)))
-        # And the small scorer's encoding (bridge/compact.ts), which is cheap.
+        # And the small scorer's encoding (packages/agents/src/scorer/compact.ts), which is cheap.
         env.setdefault("SYS1_COMPACT", "1")
         if tokens:
             # Decisions arrive as token ids (bridge/decision-tokens.ts), exact
@@ -177,16 +177,6 @@ class VectorEnv:
         for index in workers:
             results.extend(self.workers[index].receive()["results"])
         return record_failures(results)
-
-    def fork(self, forks: list[dict]) -> list[dict]:
-        """`forks`: {from, actions}, each a game waiting on a decision and
-        indices into its offered actions. Every action is played on a copy
-        that both rules agents finish (server.ts `fork`); the game itself is
-        untouched. Returns {from, outcomes: [{action, winner, truncated}]}."""
-        grouped: dict[int, list[dict]] = {}
-        for entry in forks:
-            grouped.setdefault(entry["from"] % len(self.workers), []).append(entry)
-        return self._fan({w: {"cmd": "fork", "forks": g} for w, g in grouped.items()})
 
     def close(self) -> None:
         for worker in self.workers:

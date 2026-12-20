@@ -28,7 +28,7 @@ export function formatBoard(
       );
 }
 
-export function printHumanObservation(
+function printHumanObservation(
   observation: GameObservation,
   labels: Record<PlayerId, string>,
 ): void {
@@ -74,6 +74,10 @@ export async function chooseHumanAction(
   observation: GameObservation,
   prompt: Prompt,
   labels: Record<PlayerId, string>,
+  onOrder?: (
+    action: Extract<LegalAction, { type: "resolve-effect" }>,
+    prompt: Prompt,
+  ) => Promise<LegalAction>,
 ): Promise<LegalAction | null> {
   printHumanObservation(observation, labels);
   console.log("Legal actions:");
@@ -85,8 +89,17 @@ export async function chooseHumanAction(
       await prompt.question("Choose an action (or q to quit): ")
     ).trim();
     if (answer.toLowerCase() === "q") return null;
-    const selected = observation.legalActions.at(Number(answer) - 1);
-    if (selected !== undefined) return selected;
+    const index = Number(answer) - 1;
+    const selected = Number.isInteger(index)
+      ? observation.legalActions.at(index)
+      : undefined;
+    if (selected !== undefined) {
+      return onOrder &&
+        selected.type === "resolve-effect" &&
+        selected.option.kind === "order"
+        ? await onOrder(selected, prompt)
+        : selected;
+    }
     console.log(`Enter a number from 1 to ${observation.legalActions.length}.`);
   }
 }

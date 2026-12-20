@@ -49,7 +49,8 @@ import {
 } from "../../packages/web/src/controller.js";
 import { buildDiagnosticsJsonl } from "../../packages/web/src/diagnostics.js";
 import { simMove } from "./decide.js";
-import { countCards, importPosition, normalized } from "./position.js";
+import { countCards, importPosition, normalized, other } from "./position.js";
+import type { Decision } from "./decide-core.js";
 import type { SimMove, SimSide, SimStep, TableSnapshot } from "./snapshot.js";
 
 const SEATS = ["p1", "p2"] as const;
@@ -93,16 +94,7 @@ export interface Divergence {
   differences: string[];
 }
 
-export interface ShadowResult {
-  move: SimMove;
-  summary: string;
-  value?: number;
-  offered: string[];
-}
-
-function other(player: PlayerId): PlayerId {
-  return player === "p1" ? "p2" : "p1";
-}
+type ShadowResult = Decision;
 
 function sorted(values: readonly string[]): string[] {
   return [...values].sort();

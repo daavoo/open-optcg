@@ -1,15 +1,7 @@
 /**
- * The match view: the board, everything you can do to it, and the loop that
- * lets the AI take its turn.
- *
- * By far the largest screen, and the one that shares the least -- which is why
- * docs/proposals/web-screen-modules.md moved it last. It is built as a factory
- * rather than as bare `render(state, ctx)` functions on purpose: roughly sixty
- * internal helpers read the same state, and threading two arguments through all
- * of them (and their call sites) would be a large diff with plenty of room for
- * a silently-wrong argument. Closing over `state` and `ctx` once gives the same
- * unit boundary -- nothing here touches a global, and a test can drive it with
- * a state it built itself -- with no call-site churn at all.
+ * Match view screen: renders the board, handles player actions, and drives the
+ * AI turn loop. Factory closes over `state` and `ctx` so screen helpers share
+ * the same boundary without touching globals.
  */
 import {
   printedClauses,
@@ -3668,10 +3660,6 @@ export function createBattleScreen(
     }
   }
 
-  /**
-   * One card, one mark, one verb: the same row a pair is, with nothing on the
-   * far side of the arrow because the step had nothing on the far side.
-   */
   /**
    * One card, and everything that clause did through it.
    *

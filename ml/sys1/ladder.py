@@ -26,7 +26,7 @@ import numpy as np
 
 from .env import VectorEnv
 from .evaluate import head_to_head, play_vs_rules
-from .policy import Policy, load_policy
+from .policy import load_policy
 
 RULES = "rules"
 

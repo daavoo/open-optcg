@@ -33,12 +33,6 @@ function fakeSource(
       if (options.fail) throw new Error("offline");
       return releases.find((release) => release.tag.startsWith(prefix));
     },
-    async tags(prefix: string) {
-      if (options.fail) throw new Error("offline");
-      return releases
-        .map((release) => release.tag)
-        .filter((tag) => tag.startsWith(prefix));
-    },
     async download(url: string) {
       source.downloads += 1;
       // The bytes a real release serves: the pack for the pack asset, an

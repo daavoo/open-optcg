@@ -42,7 +42,7 @@ const DOCKING_SIX_MILL = 3;
  * The deck to leave behind after any mill that is not the finishing one: one
  * draw a turn for the turns a game still has left once the trash is built.
  */
-export const BROOK_DECK_RESERVE = 10;
+const BROOK_DECK_RESERVE = 10;
 
 /** True when a mill of `count` would leave less than the reserve. */
 function millOverdraws(t: Tactics, count: number): boolean {

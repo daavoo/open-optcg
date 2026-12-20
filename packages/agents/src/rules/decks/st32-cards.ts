@@ -51,7 +51,7 @@ export type PlayAction = Extract<LegalAction, { type: "play-card" }>;
  * pieces sit at the top because they convert rested DON!! into Leader DON!!,
  * which is the deck's whole reason to exist.
  */
-export const ST32_CARD_VALUE: ReadonlyMap<string, number> = new Map([
+const ST32_CARD_VALUE: ReadonlyMap<string, number> = new Map([
   ["OP15-036", 95], // Ryuma: K.O.s a rested cost-4 body on play and on attack
   ["OP12-031", 90], // Tashigi: rests a body, then loads the Leader with 3 DON!!
   ["OP12-026", 88], // Kuina: the same, repeatable every turn
@@ -105,7 +105,7 @@ export const ST32_KEEPABLE_OPENERS: ReadonlySet<string> = new Set([
   "ST32-004",
 ]);
 
-export function st32CardValue(cardNumber: string): number {
+function st32CardValue(cardNumber: string): number {
   return ST32_CARD_VALUE.get(cardNumber) ?? 0;
 }
 

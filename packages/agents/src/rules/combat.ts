@@ -1,19 +1,8 @@
 import type { GameObservation } from "@one-piece-sim/protocol";
 
 /**
- * The format's combat arithmetic, in one place.
- *
- * This module is a leaf: it imports nothing from the policy layer, so both
- * `generic-policy.ts` (which decides) and `tactics.ts` (which describes) can
- * depend on it without a cycle.
- *
- * It exists because the alternative was measured and rejected. `tactics.ts`
- * carried a standing comment refusing to add a defence forecast, on the grounds
- * that `generic-policy.ts` already had one and "a second implementation with
- * slightly different semantics is exactly the failure this file exists to
- * stop". That reasoning was right, and the fix it implies is this: move the one
- * implementation somewhere both layers can reach, rather than leaving the
- * vocabulary permanently missing a word.
+ * Shared combat arithmetic leaf module, imported by both `generic-policy.ts`
+ * and `tactics.ts` so both layers share one implementation without a cycle.
  */
 
 /** The largest single Counter card in the format. */

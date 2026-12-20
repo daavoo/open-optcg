@@ -448,28 +448,6 @@ export function programRestedDonGift(
 }
 
 /**
- * Binding every program starts with, holding the card the program is printed on.
- *
- * Card text says "play this card" and "trash this card" often enough that a
- * program with no way to name its own source cannot express them. OP09-112 Belo
- * Betty's Trigger was left unimplemented for exactly this reason rather than
- * registered as a silent no-op.
- */
-/**
- * The battle power a program would add for `playerId`, if every "you may" in it
- * were taken.
- *
- * The forecast half of `battle-power`. A defender's unpaid-for ability is
- * invisible in `currentPower`, so an attacker reading only the board is told an
- * attack connects that the ability alone turns away -- see `pendingDefenseBoost`
- * in `engine.ts`, and the run it lost. Walking the program rather than
- * restating the number in the registry is what stops the two from drifting:
- * there is one place the amount is written.
- *
- * `participant` is passed rather than read off `state` so the forecast can ask
- * about a battle that has not been declared yet.
- */
-/**
  * Whether a program's outcome includes battle-scoped power at all.
  *
  * The companion to `programBattlePower`, which cannot distinguish "this program

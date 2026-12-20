@@ -1084,7 +1084,6 @@ export class LlmAgent implements Agent {
       this.#client.complete({
         messages: structuredClone([this.#messages[0]!, message]),
         promptCacheKey: this.#promptCacheKey,
-        allowedActionIds,
         ...(effort ? { reasoningEffort: effort } : {}),
         ...(signal ? { signal } : {}),
       });

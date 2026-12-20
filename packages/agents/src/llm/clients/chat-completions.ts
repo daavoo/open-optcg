@@ -1,5 +1,5 @@
 import {
-  isTransientTransportError,
+  isTransientHttpError,
   withTransientRetry,
   type LlmChatClient,
   type LlmChatRequest,
@@ -15,12 +15,6 @@ import {
  * rest, to `/chat/completions` only. `OpenAiChatClient` already reaches the
  * first through `baseURL`; this reaches the second, so the choice of model is
  * not also a choice of whether the simulator can talk to it.
- *
- * The two contracts differ in what carries the conversation. `/responses`
- * replays provider-shaped items and this replays plain messages, so the items
- * the agent is holding are converted on the way out and the answer is handed
- * back in the same shape the agent already appends -- the agent does not learn
- * which transport it is on.
  *
  * What is deliberately not sent: `prompt_cache_key`, cache breakpoints and
  * `context_management`. Those are Responses-API fields, and a proxy that
@@ -146,7 +140,7 @@ export function chatCompletionsBody(
  * stepping down for, and every other 400 is a real request bug that stepping
  * down would only hide.
  */
-export function isResponseFormatRejection(error: unknown): boolean {
+function isResponseFormatRejection(error: unknown): boolean {
   const status = (error as { status?: unknown } | null)?.status;
   if (status !== 400) return false;
   const message = error instanceof Error ? error.message : String(error);
@@ -207,7 +201,7 @@ export class ChatCompletionsChatClient implements LlmChatClient {
     const url = `${this.#options.baseURL.replace(/\/$/, "")}/chat/completions`;
     const result = await withTransientRetry(
       this.#maxRetries,
-      isTransientChatError,
+      isTransientHttpError,
       async () => {
         const response = await this.#fetch(url, {
           method: "POST",
@@ -236,16 +230,7 @@ export class ChatCompletionsChatClient implements LlmChatClient {
   }
 }
 
-/** A status worth retrying: the endpoint saying "not now" rather than "never". */
-function isTransientChatError(error: unknown): boolean {
-  const status = (error as { status?: unknown } | null)?.status;
-  if (typeof status === "number" && (status === 429 || status >= 500)) {
-    return true;
-  }
-  return isTransientTransportError(error);
-}
-
-export function readChatCompletionsResult(
+function readChatCompletionsResult(
   result: unknown,
   body: Record<string, unknown>,
 ): LlmChatResponse {

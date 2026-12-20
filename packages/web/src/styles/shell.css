@@ -360,18 +360,6 @@
   background: rgba(10, 10, 11, 0.82);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
 }
-.status-dot {
-  width: 0.42rem;
-  height: 0.42rem;
-  border-radius: 50%;
-  background: var(--state-playable);
-  box-shadow: 0 0 10px var(--state-playable);
-}
-.toolbar {
-  display: flex;
-  gap: 0.28rem;
-}
-.toolbar button,
 .actions-heading button {
   width: 2rem;
   height: 2rem;
@@ -383,22 +371,12 @@
   color: var(--mist);
   cursor: pointer;
 }
-.toolbar button:hover,
-.toolbar button[aria-pressed="true"],
 .actions-heading button:hover {
   border-color: var(--flag);
   background: color-mix(in srgb, var(--flag) 16%, transparent);
   color: var(--parchment);
 }
-.toolbar button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-.toolbar svg,
 .actions-heading svg {
   width: 0.95rem;
   height: 0.95rem;
-}
-.mobile-only {
-  display: none;
 }

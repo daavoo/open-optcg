@@ -36,20 +36,20 @@ import {
 import { requireSupportedDeck } from "@one-piece-sim/decks";
 import type { BenchmarkDecision, BenchmarkDeckId } from "./deck-benchmark.js";
 
-export const CENSUS_SCHEMA_VERSION = 1;
+const CENSUS_SCHEMA_VERSION = 1;
 
 /**
  * What decided one decision: a registered module's scope, or `generic` for the
  * fallthrough to `chooseGenericRules`.
  */
-export type AttributionClass = ModuleScope | "narrowed" | "generic";
+type AttributionClass = ModuleScope | "narrowed" | "generic";
 
 /**
  * Narrowest first. `narrowed` sits between the scopes and `generic`: a module
  * shaped the decision without owning it, which is neither "this deck's policy
  * chose" nor "no rule applied".
  */
-export const ATTRIBUTION_CLASSES: readonly AttributionClass[] = [
+const ATTRIBUTION_CLASSES: readonly AttributionClass[] = [
   "matchup",
   "deck",
   "strategy",
@@ -59,7 +59,7 @@ export const ATTRIBUTION_CLASSES: readonly AttributionClass[] = [
 ];
 
 /** Decisions split by whether the deck's own policy was reached. */
-export interface SliceCounts {
+interface SliceCounts {
   decisions: number;
   /**
    * Of the *unforced* ones, how many fell through to `chooseGenericRules`.
@@ -83,7 +83,7 @@ export interface SliceCounts {
   forced: number;
 }
 
-export interface DeckCensus {
+interface DeckCensus {
   deck: BenchmarkDeckId;
   leader: string;
   decisions: number;
@@ -297,21 +297,17 @@ export class AttributionCensus {
   /** Folds another census in place. Addition, per counter. */
   merge(other: AttributionCensus): void {
     for (const [deckId, source] of other.#decks) {
-      const target = this.#deck(deckId);
-      target.decisions += source.decisions;
-      for (const key of ATTRIBUTION_CLASSES)
-        target.byClass[key] += source.byClass[key];
-      for (const key of SCOPES)
-        target.byNarrowedScope[key] += source.byNarrowedScope[key];
-      for (const [id, count] of source.byModule)
-        target.byModule.set(id, (target.byModule.get(id) ?? 0) + count);
-      for (const [key, counts] of source.byPhase)
-        add(target.byPhase, key, counts);
-      for (const [key, counts] of source.byActionType)
-        add(target.byActionType, key, counts);
-      for (const [key, counts] of source.bySurface)
-        add(target.bySurface, key, counts);
-      for (const id of source.contributors) target.contributors.add(id);
+      this.#fold(
+        this.#deck(deckId),
+        source.decisions,
+        source.byClass,
+        source.byNarrowedScope,
+        source.byModule,
+        source.byPhase,
+        source.byActionType,
+        source.bySurface,
+        source.contributors,
+      );
     }
   }
 
@@ -324,9 +320,9 @@ export class AttributionCensus {
         byClass: { ...accumulator.byClass },
         byNarrowedScope: { ...accumulator.byNarrowedScope },
         byModule: sortedRecord(accumulator.byModule),
-        byPhase: sortedSlices(accumulator.byPhase),
-        byActionType: sortedSlices(accumulator.byActionType),
-        bySurface: sortedSlices(accumulator.bySurface),
+        byPhase: sortedRecord(accumulator.byPhase),
+        byActionType: sortedRecord(accumulator.byActionType),
+        bySurface: sortedRecord(accumulator.bySurface),
         contributors: [...accumulator.contributors].sort(),
       })),
     };
@@ -335,22 +331,42 @@ export class AttributionCensus {
   /** Folds a snapshot in, as {@link merge} folds a census. */
   absorb(snapshot: CensusSnapshot): void {
     for (const source of snapshot.decks) {
-      const target = this.#deck(source.deck);
-      target.decisions += source.decisions;
-      for (const key of ATTRIBUTION_CLASSES)
-        target.byClass[key] += source.byClass[key];
-      for (const key of SCOPES)
-        target.byNarrowedScope[key] += source.byNarrowedScope[key];
-      for (const [id, count] of Object.entries(source.byModule))
-        target.byModule.set(id, (target.byModule.get(id) ?? 0) + count);
-      for (const [key, counts] of Object.entries(source.byPhase))
-        add(target.byPhase, key, counts);
-      for (const [key, counts] of Object.entries(source.byActionType))
-        add(target.byActionType, key, counts);
-      for (const [key, counts] of Object.entries(source.bySurface))
-        add(target.bySurface, key, counts);
-      for (const id of source.contributors) target.contributors.add(id);
+      this.#fold(
+        this.#deck(source.deck),
+        source.decisions,
+        source.byClass,
+        source.byNarrowedScope,
+        Object.entries(source.byModule),
+        Object.entries(source.byPhase),
+        Object.entries(source.byActionType),
+        Object.entries(source.bySurface),
+        source.contributors,
+      );
     }
+  }
+
+  #fold(
+    target: DeckAccumulator,
+    decisions: number,
+    byClass: Record<AttributionClass, number>,
+    byNarrowedScope: DeckAccumulator["byNarrowedScope"],
+    byModule: Iterable<[string, number]>,
+    byPhase: Iterable<[string, SliceCounts]>,
+    byActionType: Iterable<[string, SliceCounts]>,
+    bySurface: Iterable<[string, SliceCounts]>,
+    contributors: Iterable<string>,
+  ): void {
+    target.decisions += decisions;
+    for (const key of ATTRIBUTION_CLASSES) target.byClass[key] += byClass[key];
+    for (const key of SCOPES)
+      target.byNarrowedScope[key] += byNarrowedScope[key];
+    for (const [id, count] of byModule)
+      target.byModule.set(id, (target.byModule.get(id) ?? 0) + count);
+    for (const [key, counts] of byPhase) add(target.byPhase, key, counts);
+    for (const [key, counts] of byActionType)
+      add(target.byActionType, key, counts);
+    for (const [key, counts] of bySurface) add(target.bySurface, key, counts);
+    for (const id of contributors) target.contributors.add(id);
   }
 
   report(
@@ -392,9 +408,9 @@ export class AttributionCensus {
       byClass: { ...accumulator.byClass },
       byNarrowedScope: { ...accumulator.byNarrowedScope },
       byModule: sortedRecord(accumulator.byModule),
-      byPhase: sortedSlices(accumulator.byPhase),
-      byActionType: sortedSlices(accumulator.byActionType),
-      bySurface: sortedSlices(accumulator.bySurface),
+      byPhase: sortedRecord(accumulator.byPhase),
+      byActionType: sortedRecord(accumulator.byActionType),
+      bySurface: sortedRecord(accumulator.bySurface),
       silentModules,
     };
   }
@@ -423,11 +439,6 @@ export class AttributionCensus {
  */
 export function genericShare(deck: DeckCensus): number {
   return deck.decisions === 0 ? 0 : deck.byClass.generic / deck.decisions;
-}
-
-/** Share where a module narrowed the candidates but did not own the choice. */
-export function narrowedShare(deck: DeckCensus): number {
-  return deck.decisions === 0 ? 0 : deck.byClass.narrowed / deck.decisions;
 }
 
 /**
@@ -497,17 +508,7 @@ function add(
  * to reach a phase first, so serialising it directly would make two runs of the
  * same configuration produce different bytes for the same counts.
  */
-function sortedRecord(counts: Map<string, number>): Record<string, number> {
-  return Object.fromEntries(
-    [...counts.entries()].sort((left, right) =>
-      left[0].localeCompare(right[0]),
-    ),
-  );
-}
-
-function sortedSlices(
-  counts: Map<string, SliceCounts>,
-): Record<string, SliceCounts> {
+function sortedRecord<T>(counts: Map<string, T>): Record<string, T> {
   return Object.fromEntries(
     [...counts.entries()].sort((left, right) =>
       left[0].localeCompare(right[0]),

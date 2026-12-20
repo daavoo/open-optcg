@@ -134,7 +134,7 @@ export interface ImportDialogState {
 }
 
 /** Whether any effect -- even ones that net out to zero -- is currently touching this card's power. */
-export function hasActivePowerEffects(details: ObservedPowerDetails): boolean {
+function hasActivePowerEffects(details: ObservedPowerDetails): boolean {
   return (
     details.basePower !== undefined ||
     details.attachedDon > 0 ||
@@ -203,7 +203,7 @@ function renderPowerBreakdown(
 /** The three headline numbers, as their own block so a caller can column them.
     Cost and power are the live ones when the caller has an observation; only
     Counter is always the printed figure, having nothing that moves it. */
-export function renderRuleStats(
+function renderRuleStats(
   cardNumber: string,
   powerDetails?: ObservedPowerDetails,
 ): string {
@@ -232,7 +232,7 @@ export function renderRuleStats(
 }
 
 /** The card's type line. */
-export function renderRuleTypes(cardNumber: string): string {
+function renderRuleTypes(cardNumber: string): string {
   const card = requireKnownCard(cardNumber);
   return `<div class="rule-types"><small>Type</small><span>${card.types.length ? card.types.map((type) => `<b>${escapeHtml(type)}</b>`).join("") : "—"}</span></div>`;
 }
@@ -259,7 +259,7 @@ export function renderRuleText(cardNumber: string): string {
  * not one of them: that belongs to the number it explains, and
  * `renderRuleStats` prints it inside the power tile.
  */
-export function renderCardStatusBadges(
+function renderCardStatusBadges(
   cardNumber: string,
   powerDetails?: ObservedPowerDetails,
   removalImmunity?: ObservedRemovalImmunity,

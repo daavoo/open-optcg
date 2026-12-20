@@ -82,10 +82,6 @@
   .deck-build-strip {
     grid-template-columns: repeat(auto-fill, minmax(3.9rem, 1fr));
   }
-  .deck-columns-divider {
-    width: auto;
-    height: 1px;
-  }
   /* The lobby keeps its two Leaders side by side -- two cards a phone wide
      still read -- with the versus mark in the seam between them. */
   .lobby-columns {
@@ -118,9 +114,6 @@
      The page is still the brand -- there is nothing else on it. */
   .lobby-hub .hub-brand {
     display: none;
-  }
-  .form-row {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -305,12 +298,6 @@
     right: 0.35rem;
     padding: 0.25rem 0.35rem;
     gap: 0.35rem;
-  }
-  .desktop-secondary {
-    display: none;
-  }
-  .mobile-only {
-    display: grid !important;
   }
   /* The cluster shrinks: a phone's board has no room for a hexagon the size of
      a card. It keeps the right edge and the faces it stands on there, as on a

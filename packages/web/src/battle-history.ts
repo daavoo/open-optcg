@@ -184,9 +184,7 @@ export function renderHistoryHeader(model: HistoryModel, id?: string): string {
  * it is the last thing anyone scrolls for, and as a fold inside the attack that
  * caused it nobody would find it.
  */
-export function groupHistory(
-  steps: readonly HistoryStep[],
-): readonly HistoryEntry[] {
+function groupHistory(steps: readonly HistoryStep[]): readonly HistoryEntry[] {
   const entries: HistoryEntry[] = [];
   let events: PublicEvent[] = [];
   let band: HistoryBand = { kind: "setup" };

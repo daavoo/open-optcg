@@ -44,7 +44,6 @@ export interface CounterPolicyOptions {
    * Character is ever worth the Counter cards that stop a lethal Leader hit.
    */
   characterDefensePower?: (cardNumber: string) => number;
-  efficientCombination?: boolean;
   /**
    * Spend a [Counter] Event rather than an ordinary Counter line this many
    * cards long or longer. Omitted, the Event stays a last resort.
@@ -64,22 +63,6 @@ export interface CounterPolicyOptions {
    * right for a seat whose Life converts into a card it cannot cast.
    */
   refreshedBoardHorizonAtLife?: number;
-  /**
-   * Treat a {@link protectedCards} entry as spendable while a second copy of it
-   * is in hand.
-   *
-   * `protectedCards` is a set of card *numbers*, so every copy of a named card
-   * is equally shielded from the Counter step. That is right where the card is
-   * protected for what it does on the board -- one is on the field or it is not
-   * -- and wrong where it is protected for being a card the deck needs to cast,
-   * because a list running four of it needs one. With four in hand the shield
-   * makes the policy spend a card it *can* replace in order to keep three it
-   * cannot use, which inverts the order the protection was written to produce.
-   *
-   * Off by default: which of the two readings a deck's protected set has is a
-   * property of why the cards are in it.
-   */
-  duplicateCopiesAreSpendable?: boolean;
 }
 
 /** The default for {@link CounterPolicyOptions.refreshedBoardHorizonAtLife}. */
@@ -96,6 +79,17 @@ type CounterAction = Extract<LegalAction, { type: "counter" }>;
  * Character on the board") instead of parsing `optionId` strings or matching on
  * summary text, both of which silently break when the engine renames anything.
  */
+/**
+ * True when an effect choice comes from `source`'s own mechanic program rather
+ * than an area replacement or other wrapper that reuses the same source card.
+ */
+export function isOwnChoice(action: EffectAction, source: string): boolean {
+  return (
+    action.sourceCardNumber === source &&
+    action.effectKind === "mechanic-choice"
+  );
+}
+
 export function optionCard(action: EffectAction) {
   return action.option.kind === "card" ? action.option : undefined;
 }
@@ -233,7 +227,7 @@ export function decision(
  * carrying the most, which is the least likely to drop below a relevant
  * threshold from losing a single card.
  */
-export function chooseDonReturn(
+function chooseDonReturn(
   effects: readonly EffectAction[],
 ): PolicyDecision | undefined {
   const options = effects.filter(
@@ -319,7 +313,7 @@ const RUSH_KEYWORDS = new Set(["Rush", "Rush: Character"]);
  * Life card comes to hand (or flips a [Trigger]), so the trade only pays when
  * there is no Life left to take: at 0 Life the damage ends the game.
  */
-export function chooseDamageReplacement(
+function chooseDamageReplacement(
   observation: GameObservation,
   effects: readonly EffectAction[],
 ): PolicyDecision | undefined {
@@ -741,19 +735,7 @@ function bestCounterCombination(
   actions: readonly LegalAction[],
   required: number,
   protectedCards: ReadonlySet<string>,
-  duplicateCopiesAreSpendable = false,
 ): CounterAction[] | undefined {
-  // Copies of each card the hand is holding, so a protected card with a spare
-  // can be priced as the spare rather than as the one the deck needs.
-  const copies = new Map<string, number>();
-  for (const card of observation.self.hand) {
-    copies.set(card.cardNumber, (copies.get(card.cardNumber) ?? 0) + 1);
-  }
-  const isProtected = (cardNumber: string): boolean => {
-    if (!protectedCards.has(cardNumber)) return false;
-    if (!duplicateCopiesAreSpendable) return true;
-    return (copies.get(cardNumber) ?? 0) < 2;
-  };
   const options = actions
     .filter((action): action is CounterAction => action.type === "counter")
     .map((action) => {
@@ -767,7 +749,7 @@ function bestCounterCombination(
         // `currentCounter` is the same number when a fixture built the action
         // without one.
         power: action.counterPower ?? card?.currentCounter ?? 0,
-        protected: isProtected(card?.cardNumber ?? "") ? 1 : 0,
+        protected: protectedCards.has(card?.cardNumber ?? "") ? 1 : 0,
       };
     });
   const combinations = new Map<number, Array<(typeof options)[number]>>([
@@ -951,22 +933,12 @@ export function chooseGenericCounter(
       (action.counterPower ?? counterPower.get(action.cardInstanceId) ?? 0),
     0,
   );
-  const counterCombination =
-    (options.efficientCombination ?? true)
-      ? bestCounterCombination(
-          observation,
-          actions,
-          required,
-          protectedCards,
-          options.duplicateCopiesAreSpendable ?? false,
-        )
-      : available >= required
-        ? counters.sort(
-            (left, right) =>
-              (counterPower.get(left.cardInstanceId) ?? 0) -
-              (counterPower.get(right.cardInstanceId) ?? 0),
-          )
-        : undefined;
+  const counterCombination = bestCounterCombination(
+    observation,
+    actions,
+    required,
+    protectedCards,
+  );
   // Which [Counter] Event to reach for, if any.
   //
   // The Counter step is a *loop*: each decision spends one card and the engine

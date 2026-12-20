@@ -270,41 +270,7 @@ export const germaSwapUp = (
  * `maxCurrentPower` says: a card on the field is worth what the board says it
  * is worth, so a body the opponent has spent DON!! on climbs out of reach.
  */
-export const koPowerAtMost = (
-  maxPower: number,
-  bind: string,
-): MechanicEffect => ({
-  kind: "choose",
-  selector: {
-    player: "opponent",
-    zone: "board",
-    category: "character",
-    maxCurrentPower: maxPower,
-  },
-  bind,
-  min: 0,
-  max: 1,
-  effect: { kind: "knock-out", binding: bind },
-});
-
-/** "K.O. up to 1 of your opponent's rested Characters with a cost of C or less." */
-export const koRestedCostAtMost = (
-  maxCost: number,
-  bind: string,
-): MechanicEffect => ({
-  kind: "choose",
-  selector: {
-    player: "opponent",
-    zone: "board",
-    category: "character",
-    rested: true,
-    maxCost,
-  },
-  bind,
-  min: 0,
-  max: 1,
-  effect: { kind: "knock-out", binding: bind },
-});
+export { koPowerAtMost, koRestedCostAtMost } from "./shared.js";
 
 /**
  * "Place up to 1 of your opponent's Characters with a cost of C or less at the

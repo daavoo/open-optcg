@@ -139,7 +139,7 @@ export function supportedCardNumbers(): string[] {
  * Every supported card of one sealed expansion, for the per-expansion
  * pseudo-decks -- `pnpm art -- OP16` and the sealed-only web build.
  */
-export function expansionCardNumbers(expansion: string): string[] {
+function expansionCardNumbers(expansion: string): string[] {
   const prefix = sealedSetPrefix(expansion);
   return supportedCardNumbers().filter((cardNumber) =>
     cardNumber.startsWith(prefix),
@@ -282,7 +282,7 @@ export async function convertArt(bytes: Buffer): Promise<Buffer> {
  * reaching the pack: measured, the older three are byte-identical at every
  * threshold from 0 to 40.
  */
-export async function convertBoosterPackArt(bytes: Buffer): Promise<Buffer> {
+async function convertBoosterPackArt(bytes: Buffer): Promise<Buffer> {
   return (await sharp(bytes))
     .trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 40 })
     .webp({ quality: CONVERTED_QUALITY, effort: CONVERTED_EFFORT })
@@ -401,7 +401,7 @@ async function writeDownloadManifest(
   );
 }
 
-export async function downloadDeckArt(
+async function downloadDeckArt(
   options: DeckDownloadOptions,
   reused: Map<string, string> = new Map(),
 ): Promise<void> {
@@ -667,34 +667,6 @@ async function downloadSealedLeaderArt(
     downloads: [download],
   });
   console.log(`Ready to import 1 image from ${options.output}`);
-}
-
-/**
- * Fetch a set of card art into `local-art/`, skipping every file already
- * there. `pnpm web:build` calls this so a fresh clone builds with art instead
- * of placeholder card faces; the CLI below is the same code for one deck.
- *
- * Best-effort: a card whose source is unreachable is warned about and left
- * out rather than failing the build. Nothing is written outside `output`, and
- * `local-art/` is gitignored, so no art enters the repository.
- */
-export async function ensureCardArt(options: {
-  /** `"all"`, a deck id, a sealed set code, `"BOOSTERS"`, or `"SEALED"`. */
-  readonly sets: readonly string[];
-  readonly output?: string;
-  readonly force?: boolean;
-  /** Keep the fetched format instead of converting to WebP. */
-  readonly raw?: boolean;
-}): Promise<void> {
-  for (const set of options.sets) {
-    await runArtDownload({
-      deckIds: set === ALL_OUTPUT_DIR ? [] : [set.toUpperCase()],
-      all: set === ALL_OUTPUT_DIR,
-      output: resolve(options.output ?? "local-art"),
-      force: options.force ?? false,
-      raw: options.raw ?? false,
-    });
-  }
 }
 
 async function runArtDownload(options: Options): Promise<void> {

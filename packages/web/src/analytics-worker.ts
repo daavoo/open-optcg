@@ -9,14 +9,12 @@
  */
 import type { Agent } from "@one-piece-sim/agents/local";
 import {
-  CompactBatcher,
-  CompactGpu,
-  CompactScorerAgent,
+  type CompactScorerAgent,
   adapterFor,
   isCompactPack,
-  loadCompact,
   requestGpuDevice,
 } from "@one-piece-sim/agents/scorer";
+import { createCompactScorerAgent } from "./compact-loader.js";
 import { findDeckManifest, type DeckManifest } from "@one-piece-sim/decks";
 import {
   matchupSeed,
@@ -126,12 +124,7 @@ function learnedSeat(
   const key = adapter?.deck.id ?? "";
   let model = models.get(key);
   if (!model) {
-    if (adapter)
-      console.info(`Learned model: the ${adapter.deck.id} deck adapter`);
-    const compact = loadCompact(pack, adapter);
-    model = new CompactScorerAgent(
-      gpu ? new CompactBatcher(compact, new CompactGpu(gpu, compact)) : compact,
-    );
+    model = createCompactScorerAgent(pack, adapter, gpu);
     models.set(key, model);
   }
   return manifest ? model.withDeck(manifest.cards) : model;

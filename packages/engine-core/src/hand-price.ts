@@ -47,15 +47,6 @@ function boardPower(
 }
 
 /**
- * The DON!! cost of playing `cardNumber` from `playerId`'s hand right now.
- *
- * One place, because the cost is asked twice -- once to decide whether the play
- * is legal and once to pay for it -- and the two answers drifting apart would
- * let a player play a card they cannot afford, or pay twice for a discount.
- * `spend` is what separates the two calls: the legality check reads the price,
- * the payment consumes the discount that produced it.
- */
-/**
  * A card's own printed "give this card in your hand −N cost" clause, gated on
  * a fixed condition rather than a discount another effect granted.
  *

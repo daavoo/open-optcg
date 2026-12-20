@@ -50,7 +50,7 @@ export interface ImportedPosition {
   ownDeck: Record<string, number>;
 }
 
-function other(player: PlayerId): PlayerId {
+export function other(player: PlayerId): PlayerId {
   return player === "p1" ? "p2" : "p1";
 }
 

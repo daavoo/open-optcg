@@ -28,7 +28,7 @@ const sleep = (ms: number) =>
 /** Up to a second of jitter, so retries from many requests do not line up. */
 const jitter = () => crypto.getRandomValues(new Uint32Array(1))[0]! % 1000;
 
-export class PermanentError extends Error {}
+class PermanentError extends Error {}
 
 export interface PoliteFetcherOptions {
   /** Requests in flight at the start. */

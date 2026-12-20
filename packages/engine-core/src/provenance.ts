@@ -15,7 +15,7 @@ import { cardRegistry } from "@one-piece-sim/cards";
 import { canonicalJson } from "./canonical.js";
 import { RULES_VERSION } from "./rules-version.js";
 import { mechanicProgramsByClause } from "./card-mechanics.js";
-import { sha256Hex } from "./sha256.js";
+import { sha256Hex } from "@one-piece-sim/protocol";
 import { STATIC_ABILITIES } from "./static-abilities.js";
 
 export interface RulesStamp {

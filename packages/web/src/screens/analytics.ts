@@ -234,11 +234,11 @@ function workerInstances(
   count: number,
 ): Worker[] {
   while (state.workers.length < count) {
-    const worker = new Worker(
-      URL.createObjectURL(
-        new Blob([__ANALYTICS_WORKER_SOURCE__], { type: "text/javascript" }),
-      ),
+    const workerUrl = URL.createObjectURL(
+      new Blob([__ANALYTICS_WORKER_SOURCE__], { type: "text/javascript" }),
     );
+    const worker = new Worker(workerUrl);
+    URL.revokeObjectURL(workerUrl);
     worker.addEventListener(
       "message",
       (event: MessageEvent<AnalyticsResponse>) => {

@@ -22,11 +22,12 @@ import {
   type CatalogFilter,
   type CatalogSortKey,
 } from "../catalog.js";
-import { assetUrl, printedTextCount } from "../assets.js";
+import { loadedPrintedTextCount } from "@one-piece-sim/cards";
+import { assetUrl } from "../assets.js";
 import { escapeHtml } from "../card-text.js";
 import { icon } from "../icons.js";
 import { downloadText, valueOf } from "../dom.js";
-import { deckLabel, renderDeckLeaderPreview } from "../deck-select.js";
+import { pickerDeckLabel, renderDeckLeaderPreview } from "../deck-select.js";
 import { SELECTABLE_DECK_IDS, findDeckManifest } from "@one-piece-sim/decks";
 
 /** The deck editor's state, reset each time it's opened. */
@@ -344,7 +345,7 @@ function renderOverviewBlock(
  */
 function renderTextSearchNote(state: EditorState): string {
   if (!state.filter.text.trim()) return "";
-  if (printedTextCount() > 0) return "";
+  if (loadedPrintedTextCount() > 0) return "";
   return `<p class="catalog-note">No card text in this build, so this searches keywords and timings only -- try <b>DON!!</b>, <b>On Play</b> or <b>Blocker</b>.</p>`;
 }
 
@@ -455,7 +456,7 @@ function renderBaseDeckTiles(ctx: EditorContext): string {
       (deckId) =>
         `<button class="deck-tile" type="button" data-pick-base="${escapeHtml(deckId)}">
         ${renderDeckLeaderPreview(ctx.savedDecks, deckId)}
-        <span class="deck-tile-name">${escapeHtml(deckLabel(ctx.savedDecks, deckId))}</span>
+        <span class="deck-tile-name">${escapeHtml(pickerDeckLabel(ctx.savedDecks, deckId))}</span>
       </button>`,
     )
     .join("");

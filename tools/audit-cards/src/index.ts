@@ -353,21 +353,7 @@ const communityDecks: Array<{
       "ST24-004",
     ],
   },
-  // EB04-BONNEY, Bandai's own Red/Yellow Jewelry Bonney feature deck. Its
-  // EB04-058 and EB03-053 are stamped by the Nami entry, and its EB04-002,
-  // OP12-119 and OP13-108 by the set-level passes below, so these nine are the
-  // identities nothing else in the repo carries: the contents of
-  // `cards/src/eb04-bonney.ts`.
-  //
-  // EB-04 sits on the OP15 page rather than a page of its own, the same way
-  // EB04-002 and EB04-059 already reach the pool; OP07-107 and OP07-114 are on
-  // the PRB-02 page rather than the OP-07 one, which is the reprint Bandai's
-  // own feature list links. ST-29 (569029) was added to
-  // `tools/fetch-reference` for ST29-010.
-  // Singles the hand-authored card files carried that no deck entry above
-  // listed: ST-21 upgrades from published lists, off-set slots of the Luffy,
-  // Nami and Enel feature decks. Listed here so they are generated like every
-  // other card rather than typed in by hand.
+  // Singles pulled from cardlist files for off-set slots in shipped decks.
   {
     id: "Hand-authored singles",
     cardlistFiles: [

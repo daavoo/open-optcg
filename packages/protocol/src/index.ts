@@ -3,8 +3,7 @@ export { sha256Bytes, sha256Hex, sha256HexPortable } from "./sha256.js";
 
 import { z } from "zod";
 
-export { PROTOCOL_VERSION } from "./version.js";
-import { PROTOCOL_VERSION } from "./version.js";
+export const PROTOCOL_VERSION = "1" as const;
 export type PlayerId = "p1" | "p2";
 export type Phase =
   "mulligan" | "main" | "block" | "counter" | "trigger" | "finished";
@@ -674,61 +673,13 @@ export type LegalAction =
       attackerInstanceId: string;
       targetInstanceId: string;
       /**
-       * The declaration arithmetic for this attack, as the engine would freeze
-       * it if the attack were declared now.
-       *
-       * `attackPower` is the attacker's current power including given DON!!;
-       * `targetPower` is the target's defence before Blockers and Counters;
-       * `counterShortfall` is the Counter power the defender must still add to
-       * survive, 0 when the attack already fails. `unspentActiveDon` is the
-       * active DON!! the attacker would leave behind: attack power is captured
-       * at declaration, so DON!! given afterwards cannot raise a live attack,
-       * and a Leader that has attacked is rested for the rest of the turn.
-       *
-       * `attackerIsBlocker` is the other half of that cost: declaring rests the
-       * attacker, and a rested card cannot block, so attacking with a Blocker
-       * sells the defence for the opponent's next turn. An LLM run swung a 6000
-       * Blocker into a 7000 Leader at 1 Life on the theory that a failed attack
-       * still taxes the defender's hand -- it does not, and the only thing that
-       * decision changed was that the Blocker was rested when the turn passed.
-       *
-       * `attackerIsLeader` is the case where that cost does not exist at all: a
-       * Leader can never block and remains a legal attack target whether rested
-       * or active, so resting it by declaring gives up nothing. A run held a
-       * Leader back from a sure-fail swing at an OP11-041 Leader's 7000
-       * effective defense as if the same cost applied -- it does not, and
-       * passing only threw away the free chance the defender lacked the card
-       * to pay for the ability, or misplayed and let the attack through.
-       *
-       * `effectiveTargetPower` is `targetPower` plus any defensive ability the
-       * defender still holds and has not paid for -- an OP11-041 Leader that
-       * can still discard for +2000 defends at 7000, not 5000. `targetPower`
-       * and `counterShortfall` describe the board as it stands right now, so
-       * against such a Leader they call an attack a hit that the ability alone
-       * turns away. `effectiveTargetPower` is the number to plan *this* attack
-       * against; it equals `targetPower` whenever nothing is pending.
-       *
-       * How long the boost lasts is a separate question the summary answers,
-       * because it decides what the *next* attack this turn meets: OP11-041's
-       * +2000 is printed "during this turn" and every later attack meets it too,
-       * while OP11-062 Katakuri's +1000 is printed "during this battle" and the
-       * attack after it faces the unraised number again.
-       *
-       * `donToReach` closes the loop on an attack that currently fails: it is
-       * how many active DON!! this attacker must be given for its power to
-       * reach `effectiveTargetPower` -- the attacker wins ties, so reaching is
-       * hitting -- and it is present only while the attack does fail. `counterShortfall === 0` tells a policy an attack is worth
-       * nothing; it does not tell it the attack is one DON!! away from being
-       * worth something, and an LLM run repeatedly spent its whole DON!! pool
-       * on bodies that could not attack yet while a 4000 Character sat idle in
-       * front of a 5000 Leader -- one DON!! short, every turn, for four turns.
-       * Read together with `unspentActiveDon`: the attack is reachable this
-       * turn only when `donToReach <= unspentActiveDon`.
-       *
-       * A policy that had to derive these from the two power fields of the
-       * observation kept declaring attacks before the pumps that would have
-       * won them. Optional only because test fixtures build attack actions by
-       * hand; every attack action the engine offers reports all of them.
+       * Declaration arithmetic frozen at attack declaration: `attackPower`
+       * includes given DON!!; `targetPower` is defence before Blockers/Counters;
+       * `effectiveTargetPower` adds any unpaid defensive ability; `counterShortfall`
+       * is Counter needed to survive (0 when already failing); `donToReach` is
+       * active DON!! needed to reach `effectiveTargetPower` (present only while
+       * failing); `attackerIsBlocker`/`attackerIsLeader` flag the resting cost.
+       * Optional only for hand-built test fixtures.
        */
       attackPower?: number;
       targetPower?: number;
@@ -736,23 +687,8 @@ export type LegalAction =
       counterShortfall?: number;
       donToReach?: number;
       /**
-       * `donToReach` measured against `targetPower` instead: what it takes to
-       * win this battle as the board stands, before any unpaid defensive
-       * ability is priced in.
-       *
-       * Both exist because they answer different questions, and which one a
-       * caller wants was measured rather than argued. `donToReach` is the
-       * number for "can I beat everything they still hold"; this is the number
-       * for "is this lift worth buying at all", and a policy that spent DON!!
-       * only on lifts clearing the *effective* number -- declining to buy one
-       * the defender could turn away -- lost 9.5pt against ST34 Katakuri, whose
-       * Leader raises its own defence for a card, and gained nothing overall.
-       * Making the defender spend that card is worth more than holding the
-       * swing back; it is the same lesson `legal-actions/main.ts` records for a
-       * Leader declining a sure-fail swing.
-       *
-       * Present under the same condition as `donToReach`: only while the attack
-       * falls short of the number it is measured against.
+       * Active DON!! needed to reach `targetPower` (before unpaid defensive
+       * abilities). Present only while falling short of `targetPower`.
        */
       donToWinBattle?: number;
       unspentActiveDon?: number;
@@ -1547,18 +1483,6 @@ export type CardKeyword =
 export type CardCategory = "leader" | "character" | "event" | "stage";
 
 /**
- * The public, printed identity of a card number.
- *
- * Card text is public knowledge in this game: both players may read every card
- * in the format. Exposing it on the observation rather than making policies
- * carry their own tables is what lets a heuristic say "play the highest-power
- * Blocker" instead of naming four card numbers that happen to be Blockers.
- *
- * Only card numbers the viewer can currently see are included, so this adds no
- * hidden information: it answers "what is this card", never "which cards
- * exist".
- */
-/**
  * The cost and payout of one printed clause, without quoting it.
  *
  * A label needs three things from a `[Counter]` or an `[On Your Opponent's
@@ -1695,23 +1619,11 @@ export interface CardFacts {
   /**
    * DON!! that must be attached before the card's own text switches on, from its
    * `[DON!! xN]` condition. Zero when it has none.
-   *
-   * This is load-bearing for DON!! allocation and cannot be inferred from power.
-   * Three of the six Leaders in the format gate an ability this way -- ST31's
-   * Luffy at x1, ST35's Sabo at x1, ST32's Zoro at x3 -- and until that DON!! is
-   * on the card it is buying an ability, not 1000 power. A heuristic that prices
-   * attachments purely by the power they add will happily starve a `[DON!! x3]`
-   * Leader forever; `analysis/rules-api-2026-08-07.md` change 4 measures what
-   * that costs.
    */
   donRequirement: number;
   /**
-   * Size of the controller's DON!! deck, from a Leader that overrides it.
-   *
-   * Ten unless the card says otherwise. OP15-058 Enel reads "[printed text omitted -- pnpm card:text OP15-058]", and its entire archetype is
-   * built on being under that ceiling -- five other cards in its deck check "[printed text omitted -- pnpm card:text OP15-058]". A Leader that rewrites a
-   * setup rule has to be readable before setup runs, which is why this is a
-   * printed fact rather than engine state.
+   * Size of the controller's DON!! deck (10 unless overridden by the Leader,
+   * e.g. OP15-058 Enel starts with 6).
    */
   donDeckSize: number;
   /** Whether the card has any [Trigger] text, i.e. is live in the Life deck. */

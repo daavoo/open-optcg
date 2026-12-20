@@ -59,17 +59,6 @@ export interface ReplacementOption {
 }
 
 /**
- * Replacement effects that may apply when `sourcePlayerId`'s effect would K.O.
- * `target`, which is controlled by `targetPlayerId`.
- *
- * All three cards in the format read "would be K.O.'d **by your opponent's
- * effect**", so battle destruction and self-inflicted K.O. are correctly
- * excluded by the `sourcePlayerId !== targetPlayerId` check at each call site.
- *
- * `optionPrefix` is the id the caller uses for the plain K.O., so the returned
- * options stay addressable by whatever pending effect is driving the choice.
- */
-/**
  * The once-per-turn key a replacement effect books against, so a K.O. offered
  * and declined does not burn the turn's use.
  */

@@ -174,7 +174,7 @@ function resources(prefix: string, side: Side, handCount: number): string {
   return `${prefix} life ${lifeText(side)} deck ${side.deckCount} hand ${handCount} don ${side.activeDon}/${side.restedDon}/${side.donDeckCount}`;
 }
 
-export function renderState(observation: GameObservation): string {
+function renderState(observation: GameObservation): string {
   const labels = labelMap(observation);
   const { self, opponent } = observation;
   const lines: string[] = [
@@ -312,7 +312,7 @@ export function historyFacts(observation: GameObservation): {
 }
 
 /** `historyFacts` as the state's closing lines (render version 4). */
-export function renderHistory(observation: GameObservation): string[] {
+function renderHistory(observation: GameObservation): string[] {
   const { played, used, known } = historyFacts(observation);
   const lines: string[] = [];
   if (played.length > 0) lines.push(`op played ${cardList(played)}`);
@@ -341,7 +341,7 @@ function effectAnnotations(
  * and placeholder, and the numbers the engine already computed for it --
  * arithmetic a scorer would otherwise have to learn to do in its head.
  */
-export function renderAction(
+function renderAction(
   action: LegalAction,
   observation: GameObservation,
   labels: Map<string, string>,

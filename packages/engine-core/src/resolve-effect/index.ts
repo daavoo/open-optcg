@@ -1,15 +1,6 @@
 /**
- * One resolver per pending-effect kind, and the table `resolveEffect`
- * dispatches through.
- *
- * `resolveEffect` was 2,229 lines of `if (effect.kind === ...)`, in an order
- * that mattered in two places and nowhere said so. Those two are now local:
- * the shared `skip` answer lives in the K.O./rest resolver that was the only
- * kind able to reach it, and the fallthrough tail is registered under the kind
- * it always handled, `add-top-deck-to-life`.
- *
- * Keyed by every member of `PendingEffect`, so a new kind without a resolver
- * is a compile error rather than an effect that silently resolves to nothing.
+ * Per-kind pending-effect resolvers and dispatch table for `resolveEffect`.
+ * Keyed by every `PendingEffect` kind so missing handlers fail to compile.
  */
 import {
   resolveKinemonCost,
@@ -52,7 +43,6 @@ import {
   resolveReturnOwnForFreePlay,
 } from "./plays.js";
 import {
-  resolveGatlingGun,
   resolveKoCharacter,
   resolveReducePower,
   resolveSetBasePowerZero,
@@ -67,9 +57,7 @@ import {
 } from "./replacements.js";
 import {
   resolveGrantPrisonerBlocker,
-  resolvePreventRefresh,
   resolvePreventRest,
-  resolveRestOpponentCard,
   resolveSt34PowerBoost,
 } from "./restrictions.js";
 import type { EffectResolvers } from "./context.js";
@@ -94,7 +82,6 @@ export const EFFECT_RESOLVERS: EffectResolvers = {
   "draw-trash": resolveDrawTrash,
   "free-play": resolveFreePlay,
   "free-play-rested": resolveFreePlayRested,
-  "gatling-gun": resolveGatlingGun,
   "give-rested-don": resolveGiveRestedDon,
   "grant-prisoner-blocker": resolveGrantPrisonerBlocker,
   "hand-trash-replacement": resolveHandTrashReplacement,
@@ -110,13 +97,11 @@ export const EFFECT_RESOLVERS: EffectResolvers = {
   "opponent-discard": resolveOpponentDiscard,
   "p105-life-cost": resolveP105LifeCost,
   "prevent-attack": resolveBottomDeckCharacter,
-  "prevent-refresh": resolvePreventRefresh,
   "prevent-rest": resolvePreventRest,
   "reduce-cost": resolveReduceCost,
   "reduce-power": resolveReducePower,
   "replacement-choice": resolveReplacementChoice,
   "rest-character": resolveKoCharacter,
-  "rest-opponent-card": resolveRestOpponentCard,
   "return-don": resolveReturnDon,
   "return-own-for-free-play": resolveReturnOwnForFreePlay,
   "search-top-five": resolveSearchTopFive,

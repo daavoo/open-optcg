@@ -65,88 +65,34 @@ function isTransientOpenAiError(error: unknown): boolean {
  */
 const ACTION_ID_PATTERN = "^action-[0-9]+$";
 
-/** Content block types a breakpoint may attach to in the Responses API. */
-const CACHEABLE_BLOCK_TYPES = new Set([
-  "input_text",
-  "input_image",
-  "input_file",
-]);
-
 /**
- * Whether a breakpoint can attach to this item's last content block.
+ * Mark the system message as the cached prefix.
  *
- * Assistant messages render as `output_text` and reasoning items carry no
- * content at all, so neither can hold one; marking them is an API error, not a
- * missed optimisation.
+ * A request is two messages and the first never changes during a game, so only
+ * the leading item gets an explicit cache breakpoint.
  */
-function canCarryBreakpoint(item: unknown): boolean {
-  const content = promptRecord(item)?.["content"];
-  if (typeof content === "string") return true;
-  if (!Array.isArray(content) || content.length === 0) return false;
-  const type = promptRecord(content.at(-1))?.["type"];
-  return typeof type === "string" && CACHEABLE_BLOCK_TYPES.has(type);
-}
-
-/** The item carrying a breakpoint on its last content block, and nowhere else. */
-function withBreakpoint(item: unknown, marked: boolean): unknown {
-  const record = promptRecord(item);
-  const content = record?.["content"];
-  if (!record) return item;
-  if (typeof content === "string") {
-    return marked
+function cacheBreakpoints(
+  items: readonly { role: string; content: string }[],
+): unknown[] {
+  return items.map((item, index) =>
+    index === 0
       ? {
-          ...record,
+          ...item,
           content: [
             {
               type: "input_text" as const,
-              text: content,
+              text: item.content,
               prompt_cache_breakpoint: { mode: "explicit" as const },
             },
           ],
         }
-      : item;
-  }
-  if (!Array.isArray(content)) return item;
-  const blocks: unknown[] = content as unknown[];
-  const last = blocks.length - 1;
-  return {
-    ...record,
-    content: blocks.map((block, index): unknown => {
-      const fields = promptRecord(block);
-      if (!fields) return block;
-      const rest: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(fields)) {
-        if (key !== "prompt_cache_breakpoint") rest[key] = value;
-      }
-      return marked && index === last
-        ? { ...rest, prompt_cache_breakpoint: { mode: "explicit" as const } }
-        : rest;
-    }),
-  };
-}
-
-/**
- * Mark the system message as the cached prefix.
- *
- * A request is two messages and the first of them never changes for the length
- * of a game, so there is exactly one prefix worth writing and it is always in
- * the same place. This used to place three breakpoints and strip older ones,
- * because the conversation grew and each call wanted the previous call's
- * position to stay readable. Nothing grows now: the user message is fresh every
- * time and marking it would write an entry no later request could ever read.
- */
-function cacheBreakpoints(items: readonly unknown[]): unknown[] {
-  const head = items.findIndex((item) => canCarryBreakpoint(item));
-  return items.map((item, index) => withBreakpoint(item, index === head));
+      : item,
+  );
 }
 
 /**
  * The provider request body for one decision, in OpenAI Responses shape.
- *
- * Extracted from `OpenAiChatClient` because the gateway client sends the same
- * body to the same `/v1/responses` contract. The caching reasoning below is the
- * expensive part to get right, so both transports read from one copy of it
- * rather than drifting apart.
+ * Shared by `OpenAiChatClient` and the gateway client.
  */
 export function responsesRequestBody(
   model: string,
@@ -155,7 +101,7 @@ export function responsesRequestBody(
     reasoningSummary?: "auto" | "concise" | "detailed" | null | undefined;
   },
   request: LlmChatRequest,
-): { body: Record<string, unknown> } {
+): Record<string, unknown> {
   const { temperature } = options;
   const summary = options.reasoningSummary;
   const reasoningSummary = summary ? { summary } : {};
@@ -229,7 +175,7 @@ export function responsesRequestBody(
       },
     },
   };
-  return { body };
+  return body;
 }
 
 /**
@@ -296,7 +242,7 @@ export class OpenAiChatClient implements LlmChatClient {
   }
 
   async complete(request: LlmChatRequest): Promise<LlmChatResponse> {
-    const { body } = responsesRequestBody(
+    const body = responsesRequestBody(
       this.#model,
       {
         temperature: this.#temperature,

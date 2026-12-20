@@ -433,7 +433,6 @@ export function donPoolSize(
   return held.filter((don) => onFieldAtPayment.includes(don)).length;
 }
 
-/** The ids of every DON!! on the player's field, in every pool. */
 /**
  * The card number a DON!! carries when a card choice offers one.
  *

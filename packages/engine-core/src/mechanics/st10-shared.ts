@@ -6,7 +6,7 @@
  * card -- printed text is a runtime asset, not repo content
  * (`pnpm card:text ST10-0xx` prints it from the local cache).
  */
-import { type MechanicEffect, type MechanicProgram } from "../mechanics.js";
+import { type MechanicProgram } from "../mechanics.js";
 import { donMinus } from "./shared.js";
 
 /**
@@ -17,20 +17,12 @@ import { donMinus } from "./shared.js";
  * it is the Purple half of the product in one line -- the deck returns DON!!
  * to buy effects and takes it back a turn later.
  */
-export const rampRested: MechanicEffect = {
-  kind: "add-don",
-  player: "self",
-  count: 1,
-  rested: true,
-};
-
-/** The same ramp without the delay: one DON!! out of the DON!! deck, active. */
-export const rampActive: MechanicEffect = {
-  kind: "add-don",
-  player: "self",
-  count: 1,
-  rested: false,
-};
+import { addDonRested } from "./shared.js";
+export {
+  addDonActive as rampActive,
+  addDonRested as rampRested,
+} from "./shared.js";
+const rampRested = addDonRested;
 
 /**
  * ST10-012 Bepo: a rested ramp, but only while the opponent is the one ahead

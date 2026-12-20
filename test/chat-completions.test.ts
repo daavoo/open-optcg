@@ -22,7 +22,6 @@ describe("chat completions transport", () => {
           { role: "user", content: "state 2" },
         ],
         reasoningEffort: "low",
-        allowedActionIds: ["r0:pass"],
       },
     ) as {
       messages: unknown;

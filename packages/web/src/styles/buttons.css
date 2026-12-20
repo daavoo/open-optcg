@@ -92,22 +92,6 @@
   color: var(--ember-deep);
 }
 
-.deck-edit-button {
-  width: 100%;
-  padding: 0.55rem 0.75rem !important;
-  font-size: 0.72rem !important;
-}
 .text-button.wide {
   width: 100%;
-}
-/* Card art is asset management, not part of starting or resuming a match —
-   set off below a rule so it doesn't read as one more way to begin playing. */
-.setup-footer {
-  display: flex;
-  justify-content: center;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--menu-border);
-}
-.setup-footer .text-button {
-  font-size: 0.7rem;
 }

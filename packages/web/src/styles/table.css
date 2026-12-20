@@ -449,15 +449,6 @@ html[data-self-rainbow] .self-board::before {
   box-shadow: inset 0 0 90px rgba(255, 255, 255, 0.05);
 }
 
-/* The kicker over a hand's count -- "You", "Opponent" -- the last survivor of
-   the nameplate chips this board used to wear in both top corners. The Leader
-   card names the seat better than a chip repeating its name did. */
-.side-kicker {
-  color: rgba(255, 255, 255, 0.55);
-  font: 0.46rem var(--font-mono);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
 /* Sized and labelled like the Deck pile it sits next to — a "Trash" caption
    under the pile — rather than a small icon-plus-count pill. */
 .trash-zone-button {

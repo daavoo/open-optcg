@@ -61,11 +61,11 @@ function playInOneWorker(
   seedPrefix: string,
   pilot: AnalyticsPilot,
 ): Promise<Array<Seat | null>> {
-  const worker = new Worker(
-    URL.createObjectURL(
-      new Blob([__ANALYTICS_WORKER_SOURCE__], { type: "text/javascript" }),
-    ),
+  const workerUrl = URL.createObjectURL(
+    new Blob([__ANALYTICS_WORKER_SOURCE__], { type: "text/javascript" }),
   );
+  const worker = new Worker(workerUrl);
+  URL.revokeObjectURL(workerUrl);
   if (pilot === "scorer") sendLearnedModel(worker);
   runs += 1;
   const runId = runs;

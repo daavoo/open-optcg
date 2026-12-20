@@ -4,7 +4,6 @@ import {
   isSearchResult,
   policiesForDeck,
   policyContext,
-  REJECTED_SEARCH_TABLES,
   SEARCH_TABLES,
   tabledCards,
 } from "@one-piece-sim/agents/local";
@@ -47,23 +46,8 @@ describe("search tables", () => {
     }
   });
 
-  it("leaves the measured-negative tables unregistered", () => {
-    // Kept in the file for the next attempt, and kept *out* of the registry
-    // because each one measured worse than the deck order it replaced. The
-    // numbers are in `search-values.ts`.
-    expect(REJECTED_SEARCH_TABLES.length).toBeGreaterThan(0);
-    for (const table of REJECTED_SEARCH_TABLES) {
-      const ids = policiesForDeck(table.leader).map((module) => module.id);
-      expect(ids).not.toContain(`search:${table.slug}`);
-    }
-    const registered = new Set(SEARCH_TABLES.map((table) => table.slug));
-    for (const table of REJECTED_SEARCH_TABLES) {
-      expect(registered.has(table.slug)).toBe(false);
-    }
-  });
-
   it("names only cards its deck actually plays", () => {
-    for (const table of [...SEARCH_TABLES, ...REJECTED_SEARCH_TABLES]) {
+    for (const table of SEARCH_TABLES) {
       const decks = decksFor(table.leader);
       expect(decks, `no deck for leader ${table.leader}`).not.toEqual([]);
       const list = new Set(decks.flatMap((id) => resolveDeck(id).cards));
@@ -77,7 +61,7 @@ describe("search tables", () => {
   });
 
   it("ranks every card in the order exactly once", () => {
-    for (const table of [...SEARCH_TABLES, ...REJECTED_SEARCH_TABLES]) {
+    for (const table of SEARCH_TABLES) {
       const named = tabledCards(table.order);
       expect(new Set(named).size, `${table.slug} repeats a card`).toBe(
         named.length,

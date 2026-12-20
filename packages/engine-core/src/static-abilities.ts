@@ -70,7 +70,7 @@ export interface AbilityContext {
   db: CardDatabase;
 }
 
-export type PowerLayer =
+type PowerLayer =
   | { kind: "set-base"; value: (context: AbilityContext) => number | undefined }
   | { kind: "add"; value: (context: AbilityContext) => number };
 
@@ -564,7 +564,7 @@ export interface RemovalImmunity {
  * it: `"own-ceiling"` for "6 or less DON!! on your field" or "equal to or fewer
  * than your opponent", `"opponent"` for one that reads the other player's.
  */
-export type DonCountRead = "own-ceiling" | "opponent";
+type DonCountRead = "own-ceiling" | "opponent";
 
 let REMOVAL_IMMUNITIES: readonly RemovalImmunity[] = [];
 
@@ -1048,7 +1048,7 @@ function selfCostReads(
 }
 
 /** Total static cost contribution for a card. */
-export function staticCostDelta(
+function staticCostDelta(
   state: GameState,
   playerId: PlayerId,
   card: CardInstance,
@@ -1099,7 +1099,7 @@ export function staticCostDeltaWhere(
 }
 
 /** One static ability's net effect on a card's power, for UI breakdowns. */
-export interface StaticPowerContribution {
+interface StaticPowerContribution {
   cardNumber: string;
   amount: number;
 }
@@ -1166,7 +1166,6 @@ function highestStaticSetBase(
   return highest;
 }
 
-/** Static power contribution, applied over printed power and modifiers. */
 /**
  * A board Character's current power, including its static layers, its
  * turn-scoped modifiers and the DON!! given to it.
@@ -1336,22 +1335,6 @@ export function staticPower(
   ).reduce((total, contribution) => total + contribution.amount, printed);
 }
 
-/**
- * Whether a card has a keyword from static text.
- *
- * Unconditional keywords are read straight off printed card text; the table is
- * consulted only for cards that condition the keyword on board state, and a
- * table entry *overrides* the text for that card and keyword.
- *
- * It used to work the other way round: every Blocker in the format had to be
- * hand-added to a list here. Three cards in the OP16 Nami playtest deck --
- * PRB02-008 Marco, EB04-058 Borsalino and OP13-042 Edward.Newgate -- print
- * [Blocker], had their On Play and On K.O. effects implemented, and silently
- * could not block, because nobody added them to the list. Deriving the default
- * from text removes the whole class: a card entering the format through
- * `pnpm reference:audit` gets its printed keywords automatically, and only a
- * genuinely conditional one needs an entry.
- */
 /**
  * Extra Counter power a hand card gains from another card's static text,
  * printed on top of the two cards in this set that give Counter power to a
@@ -1541,7 +1524,7 @@ function leaderContext(
 }
 
 /** The other side of a lost fight, as `battleKoImmune` sees it. */
-export interface BattleKoAttacker {
+interface BattleKoAttacker {
   isLeader: boolean;
   cardNumber: string;
   /** Printed and granted together; see `boardCardAttributes`. */
@@ -1624,7 +1607,6 @@ export function trashPlayGrantsRush(
   );
 }
 
-/** Whether this player's Characters arrive rested. See `charactersPlayRested`. */
 /**
  * Whether a continuous clause holds this rested Character down through its
  * controller's Refresh Phase -- OP05-040 Birdcage. See

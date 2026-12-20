@@ -11,8 +11,8 @@
  * that has done its job, and hold OP13-082's board reset until the trash can
  * pay for it.
  */
-import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
-import { isOptionCardIn, optionCard } from "../generic-policy.js";
+import type { GameObservation } from "@one-piece-sim/protocol";
+import { isOptionCardIn, isOwnChoice, optionCard } from "../generic-policy.js";
 import {
   heuristics,
   never,
@@ -52,19 +52,6 @@ const SPENT_BODIES = new Set(["OP13-086", "OP13-087", "OP13-095"]);
 
 /** The early diggers the feature page opens on, and the 4-cost Elders. */
 const OPENERS = new Set(["OP13-086", "OP13-096", "OP13-083", "OP13-089"]);
-
-type ResolveEffect = Extract<LegalAction, { type: "resolve-effect" }>;
-
-/**
- * A choice the card's own program is asking, rather than a replacement or an
- * area limit the engine names the same card as the source of.
- */
-function isOwnChoice(action: ResolveEffect, source: string): boolean {
-  return (
-    action.sourceCardNumber === source &&
-    action.effectKind === "mechanic-choice"
-  );
-}
 
 /**
  * Whether the Stage can play `card` right now: it is untapped, three DON!! are

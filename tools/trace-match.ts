@@ -7,8 +7,8 @@
  * tell is to read what actually happened.
  *
  * Usage:
- *   pnpm trace:match --p1 OP16-NAMI-6738 --p2 ST32 --seed s-0
- *   pnpm trace:match --p1 OP16-NAMI-6738 --p2 ST32 --seed s-0 --events-only
+ *   pnpm trace:match --p1 "(Blue/Yellow) Nami - Official Feature Deck" --p2 "(Green) Roronoa Zoro - Starter Deck 32" --seed s-0
+ *   pnpm trace:match --p1 "(Blue/Yellow) Nami - Official Feature Deck" --p2 "(Green) Roronoa Zoro - Starter Deck 32" --seed s-0 --events-only
  */
 import { createRulesAgent } from "../packages/cli/src/agent-factory.js";
 import { GameService } from "@one-piece-sim/engine-core";
@@ -17,15 +17,17 @@ import { acceptsSimulator } from "@one-piece-sim/agents/local";
 import { resolveDeck } from "@one-piece-sim/decks";
 
 const flags = new Map<string, string>();
-for (let index = 0; index < process.argv.length; index += 1) {
+for (let index = 2; index < process.argv.length; index += 1) {
   const argument = process.argv[index]!;
   if (!argument.startsWith("--")) continue;
   const [key, inline] = argument.slice(2).split("=", 2);
   if (!key) continue;
   const next = process.argv[index + 1];
   if (inline !== undefined) flags.set(key, inline);
-  else if (next && !next.startsWith("--")) flags.set(key, next);
-  else flags.set(key, "true");
+  else if (next && !next.startsWith("--")) {
+    flags.set(key, next);
+    index += 1;
+  } else flags.set(key, "true");
 }
 
 const p1Deck = flags.get("p1") ?? "(Blue/Yellow) Nami - Official Feature Deck";

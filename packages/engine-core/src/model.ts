@@ -611,15 +611,6 @@ export interface ActiveAttack {
   battleAttackBonus: number;
   counterPower: number;
   /**
-   * Whether the defender has already been asked about a replacement for this
-   * battle's K.O.
-   *
-   * `resolveBattle` is re-entered once the answer comes back, so without this it
-   * would ask again and never resolve. Only the OP12-061 Leader reaches it: its
-   * protection is the one in the pool that is not scoped to "your opponent's
-   * effect", and battle destruction is therefore inside it.
-   */
-  /**
    * Whether [Blocker] has been switched off for this battle -- OP06-055
    * Monkey.D.Garp's "[When Attacking] ... your opponent cannot activate
    * [Blocker] during this battle".
@@ -890,25 +881,6 @@ export type PendingEffect =
       expiresAtTurn: number;
     }
   | {
-      kind: "rest-opponent-card";
-      playerId: PlayerId;
-      targetPlayerId: PlayerId;
-      sourceCardNumber: string;
-      sourceInstanceId: string;
-      eligibleInstanceIds: string[];
-      remaining: number;
-    }
-  | {
-      kind: "prevent-refresh";
-      playerId: PlayerId;
-      targetPlayerId: PlayerId;
-      sourceCardNumber: string;
-      sourceInstanceId: string;
-      eligibleInstanceIds: string[];
-      remaining: number;
-      expiresAtTurn: number;
-    }
-  | {
       kind: "search-top-five";
       playerId: PlayerId;
       sourceCardNumber: string;
@@ -992,7 +964,7 @@ export type PendingEffect =
        * controller's* choice. The engine used to offer the replacements in the
        * same list as the K.O. targets, which handed the decision to the player
        * whose effect was doing the removing -- documented as a known defect in
-       * `analysis/architecture-refactor-2026-08-07.md`. This is the second step
+       * `battle.ts` stores whether a Blocker is disabled for the current battle.
        * that document said it needed: the source picks the target, then control
        * passes here.
        */
@@ -1166,14 +1138,6 @@ export type PendingEffect =
       sourceInstanceId: string;
       eligibleInstanceIds: string[];
       resumePlayerId: PlayerId;
-    }
-  | {
-      kind: "gatling-gun";
-      playerId: PlayerId;
-      sourceCardNumber: "OP13-021";
-      sourceInstanceId: string;
-      stage: "give-don" | "reduce-power";
-      eligibleInstanceIds: string[];
     }
   | {
       kind: "bad-manners-counter";

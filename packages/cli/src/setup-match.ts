@@ -6,14 +6,7 @@ import type {
   LegalAction,
   PlayerId,
 } from "@one-piece-sim/protocol";
-import {
-  St31RulesAgent,
-  St32RulesAgent,
-  St33RulesAgent,
-  St34RulesAgent,
-  St35RulesAgent,
-  St36RulesAgent,
-} from "@one-piece-sim/agents/local";
+import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import {
   createAgent,
   type FormatDeckId,
@@ -76,14 +69,7 @@ function makeController(
     };
   }
   const agent = createAgent(kind, deckId, seed);
-  if (
-    agent instanceof St31RulesAgent ||
-    agent instanceof St32RulesAgent ||
-    agent instanceof St33RulesAgent ||
-    agent instanceof St34RulesAgent ||
-    agent instanceof St35RulesAgent ||
-    agent instanceof St36RulesAgent
-  ) {
+  if (agent instanceof RegistryRulesAgent) {
     return {
       kind,
       async chooseAction(observation) {

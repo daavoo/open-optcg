@@ -1014,62 +1014,9 @@ export function programSelectsNothing(
 }
 
 /**
- * True when a sequence step only charges the controller -- it moves no card and
- * grants no resource the controller could not have had for free at the same
- * decision.
- *
- * ## Why this exists
- *
- * `[Activate: Main]` text is written "<price>: <payoff>", and the DSL builds
- * that as one `sequence` with the price in front. Until this function the
- * `sequence` case of {@link effectSelectsNothing} required *every* step to
- * select nothing, so a single price step -- which selects nothing because it
- * selects at all -- made the whole program non-inert, and `inert-activation` in
- * `packages/agents` could never see it.
- *
- * The reach, probed over all 196 `[Activate: Main]` programs in the pool
- * against a bare table with an empty opposing board: **69 reported inert
- * before, 122 after**. Of the 58 programs written as a price followed by a
- * single `min: 0` selection, 47 are now reachable and 11 stay out because a
- * step beside the price is a genuine payoff; the other 6 of the 53 come from
- * outside that shape, mostly `donMinus`, which is `sequence[return-don,
- * payoff]`. Nothing that was reported inert before stopped being so -- the
- * change is a strict widening, which is the property to re-check if the price
- * vocabulary below ever grows.
- *
- * The card that found it is OP13-007 Ace & Sabo & Luffy, in a real game
- * (`open-optcg-trace(20).jsonl`, turn 3): the seat activated it into an *empty*
- * opposing board, which trashed the Character to give a DON!! the same Main
- * phase was offering for free. Its own mechanic entry calls the two front steps
- * "two costs joined by 'and'", which is what this function had no way to know.
- *
- * ## The test, and why each kind passes or fails it
- *
- * "Grants nothing the controller could not have for free" is the whole
- * discrimination, and it is deliberately narrow -- a step wrongly called a price
- * suppresses an offer that was worth taking, which is worse than the waste this
- * catches. Every kind the census actually found, decided:
- *
- *  - `rest` of the source, `move` of the source off the field, `return-don` and
- *    `rest-don` of the controller's own DON!!: prices. The first two are also
- *    exactly what `costOfEffect` in `legal-actions/action-costs.ts` cannot
- *    summarise, which is why that function could not have been reused here.
- *  - `attach-don` and `give-rested-don` **from `"active"`**: prices, because
- *    `donOffers` in `legal-actions/main/don.ts` offers an unconditional, free
- *    `attach-don` to the Leader and to every board Character whenever the
- *    controller holds one active DON!!. Moving an active DON!! onto one's own
- *    card is therefore already available at this decision at no charge, so a
- *    program doing it grants nothing.
- *  - the same two **from `"rested"`**: payoffs. A *rested* DON!! cannot be
- *    attached by any free action, so +1000 power out of one is real value. This
- *    is the single distinction that keeps OP16-021 Moby Dick and EB03-015 out,
- *    and it is why the `from` field is read rather than the kind.
- *  - `draw`, `add-don`, `trash-top`, `update` and everything else: payoffs, by
- *    falling through. `draw` is the trap worth naming -- OP10-082 and OP10-093
- *    trash themselves to draw *and* then offer a `min: 0` selection, so calling
- *    a self-trash a price is only safe because the `draw` beside it is not.
- *
- * Static except for the source's identity, which the `rest` guard needs.
+ * True when a sequence step only charges the controller or grants something
+ * already freely available (e.g. moving an `"active"` DON!! onto a friendly
+ * unit). Moving a `"rested"` DON!! is a real payoff and returns false.
  */
 export function stepIsPriceOnly(
   context: MechanicContext,

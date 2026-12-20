@@ -16,8 +16,8 @@
  *
  * Usage:
  *   pnpm heuristic:ab --module don-reservation --seeds 200
- *   pnpm heuristic:ab --module don-reservation --deck ST31 --seeds 400
- *   pnpm heuristic:ab --module free-block --deck OP17-LUFFY-ELBAPH --seeds 300
+ *   pnpm heuristic:ab --module don-reservation --deck "(Red) Monkey.D.Luffy - Starter Deck 31" --seeds 400
+ *   pnpm heuristic:ab --module free-block --deck "(Black) Monkey.D.Luffy - Official Feature Deck" --seeds 300
  *   pnpm heuristic:ab --module free-block --format --seeds 100
  *
  * Decks are played in parallel, one worker per core; `--jobs 1` forces the
@@ -92,14 +92,9 @@ function parse(argv: string[]): Options {
   const deck = flags.get("deck");
   const formatOnly = flags.get("format") !== undefined;
   const modules = (flags.get("module") ?? "").split(",").filter(Boolean);
-  const enable: RegistryAgentOptions = {
-    ...(flags.get("don-sequence") ? { donSequence: true } : {}),
-    ...(flags.get("don-lookahead") ? { donLookahead: true } : {}),
-  };
-  if (modules.length === 0 && Object.keys(enable).length === 0) {
-    throw new Error(
-      "Pass --module <id[,id]> to A/B a registered module, or --don-sequence / --don-lookahead to A/B an opt-in one.",
-    );
+  const enable: RegistryAgentOptions = {};
+  if (modules.length === 0) {
+    throw new Error("Pass --module <id[,id]> to A/B a registered module.");
   }
   const decks = deck
     ? deck.split(",").map(requireDeck)

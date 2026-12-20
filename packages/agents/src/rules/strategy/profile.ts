@@ -90,13 +90,6 @@ export interface StrategyParams {
   targetCloseTurn: number;
   /** Bodies the plan wants on the field before quality beats quantity. */
   targetBoardWidth: number;
-  /**
-   * Turns behind on the clock before the race is treated as lost.
-   *
-   * Passed to `race()` as its abandon margin. A deck whose only plan is the race
-   * should abandon it later than one that has another way to win.
-   */
-  raceAbandonMargin: number;
 }
 
 /**
@@ -114,7 +107,6 @@ export const DEFAULT_STRATEGY_PARAMS: StrategyParams = {
   lifeFloor: 2,
   targetCloseTurn: 6,
   targetBoardWidth: 3,
-  raceAbandonMargin: 1,
 };
 
 export interface StrategyProfile {
@@ -197,7 +189,7 @@ export function resolveProfile(id: string): ResolvedProfile {
 }
 
 /** The module id a profile compiles to. */
-export function strategyModuleId(profileId: string): string {
+function strategyModuleId(profileId: string): string {
   return `strategy:${profileId}`;
 }
 

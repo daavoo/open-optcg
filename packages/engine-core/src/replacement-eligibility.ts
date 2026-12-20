@@ -394,14 +394,6 @@ export function boardCardNames(
 }
 
 /**
- * The effect a chosen replacement runs instead of the K.O.
- *
- * Exported because both offer paths have to run the same cost: the `knock-out`
- * node below, and the older `ko-character` pending effect in
- * `resolve-effect/removal.ts`, which reaches it for the cost shapes that need a
- * choice it has no bespoke pending effect for.
- */
-/**
  * The cards a `rest-own-cards` replacement may be paid with.
  *
  * Written once because the affordability check and the cost itself must agree:

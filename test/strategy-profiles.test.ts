@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   BUILT_IN_STRATEGY_PROFILES,
   compileProfile,
-  DEFAULT_STRATEGY_PARAMS,
   LEADERS,
   leadersWithPattern,
   patternOf,
@@ -37,10 +36,6 @@ describe("strategy profiles", () => {
 
   it("merges parameters child-over-parent, over the root defaults", () => {
     const { params } = resolveProfile("red-aggro-luffy-st31");
-    // From the root defaults, untouched by any layer.
-    expect(params.raceAbandonMargin).toBe(
-      DEFAULT_STRATEGY_PARAMS.raceAbandonMargin,
-    );
     // Set by `aggro` against the format's default of 2.
     expect(params.leaderCounterBudget).toBe(1);
     // Set by `red-aggro`, overriding `aggro`'s 6.

@@ -14,46 +14,46 @@ import {
 } from "./text.js";
 import { formatCardRecords } from "./generated.js";
 import { communityCardRecords } from "./generated-community.js";
-import { op05Cards } from "./op05.js";
-import { op06Cards } from "./op06.js";
-import { op07Cards } from "./op07.js";
-import { op08Cards } from "./op08.js";
-import { op09Cards } from "./op09.js";
-import { op10Cards } from "./op10.js";
-import { op11Cards } from "./op11.js";
-import { op12Cards } from "./op12.js";
-import { op13Cards } from "./op13.js";
-import { op14Cards } from "./op14.js";
-import { op15Cards } from "./op15.js";
-import { op16Cards } from "./op16.js";
-import { op17Cards } from "./op17.js";
-import { op18Cards } from "./op18.js";
-import { eb05Cards } from "./eb05.js";
-import { eb04Cards } from "./eb04.js";
-import { eb03Cards } from "./eb03.js";
-import { eb02Cards } from "./eb02.js";
-import { eb01Cards } from "./eb01.js";
-import { prb02Cards } from "./prb02.js";
-import { st10Cards } from "./st10.js";
-import { st14Cards } from "./st14.js";
-import { st29Cards } from "./st29.js";
-import { st30Cards } from "./st30.js";
-import { st37Cards } from "./st37.js";
-import { st38Cards } from "./st38.js";
-import { st21Cards } from "./st21.js";
-import { st22Cards } from "./st22.js";
-import { st16Cards } from "./st16.js";
-import { st24Cards } from "./st24.js";
-import { st25Cards } from "./st25.js";
-import { st27Cards } from "./st27.js";
-import { pCards } from "./p.js";
-import { st11Cards } from "./st11.js";
-import { st12Cards } from "./st12.js";
-import { st13Cards } from "./st13.js";
-import { st15Cards } from "./st15.js";
-import { st17Cards } from "./st17.js";
-import { st19Cards } from "./st19.js";
-import { st20Cards } from "./st20.js";
+import { op05CardRecords } from "./generated-op05.js";
+import { op06CardRecords } from "./generated-op06.js";
+import { op07CardRecords } from "./generated-op07.js";
+import { op08CardRecords } from "./generated-op08.js";
+import { op09CardRecords } from "./generated-op09.js";
+import { op10CardRecords } from "./generated-op10.js";
+import { op11CardRecords } from "./generated-op11.js";
+import { op12CardRecords } from "./generated-op12.js";
+import { op13CardRecords } from "./generated-op13.js";
+import { op14CardRecords } from "./generated-op14.js";
+import { op15CardRecords } from "./generated-op15.js";
+import { op16CardRecords } from "./generated-op16.js";
+import { op17CardRecords } from "./generated-op17.js";
+import { op18CardRecords } from "./generated-op18.js";
+import { eb05CardRecords } from "./generated-eb05.js";
+import { eb04CardRecords } from "./generated-eb04.js";
+import { eb03CardRecords } from "./generated-eb03.js";
+import { eb02CardRecords } from "./generated-eb02.js";
+import { eb01CardRecords } from "./generated-eb01.js";
+import { prb02CardRecords } from "./generated-prb02.js";
+import { st10CardRecords } from "./generated-st10.js";
+import { st14CardRecords } from "./generated-st14.js";
+import { st29CardRecords } from "./generated-st29.js";
+import { st30CardRecords } from "./generated-st30.js";
+import { st37CardRecords } from "./generated-st37.js";
+import { st38CardRecords } from "./generated-st38.js";
+import { st21CardRecords } from "./generated-st21.js";
+import { st22CardRecords } from "./generated-st22.js";
+import { st16CardRecords } from "./generated-st16.js";
+import { st24CardRecords } from "./generated-st24.js";
+import { st25CardRecords } from "./generated-st25.js";
+import { st27CardRecords } from "./generated-st27.js";
+import { pCardRecords } from "./generated-p.js";
+import { st11CardRecords } from "./generated-st11.js";
+import { st12CardRecords } from "./generated-st12.js";
+import { st13CardRecords } from "./generated-st13.js";
+import { st15CardRecords } from "./generated-st15.js";
+import { st17CardRecords } from "./generated-st17.js";
+import { st19CardRecords } from "./generated-st19.js";
+import { st20CardRecords } from "./generated-st20.js";
 import { sealedPromoCards } from "./sealed-promo.js";
 
 export {
@@ -380,46 +380,46 @@ export const cardRegistry = new Map<string, CardDefinition>([
   // rest this Character" on the EB-04 reprint page. The set record wins, so
   // the record's rules and its text hash describe the same sentence -- which
   // is what `pnpm decks:provenance:check` exists to catch.
-  ...op05Cards.map(setRecord),
-  ...op06Cards.map(setRecord),
-  ...op07Cards.map(setRecord),
-  ...op08Cards.map(setRecord),
-  ...op09Cards.map(setRecord),
-  ...op10Cards.map(setRecord),
-  ...op11Cards.map(setRecord),
-  ...op12Cards.map(setRecord),
-  ...op13Cards.map(setRecord),
-  ...op14Cards.map(setRecord),
-  ...op15Cards.map(setRecord),
-  ...op16Cards.map(setRecord),
-  ...op17Cards.map(setRecord),
-  ...op18Cards.map(setRecord),
-  ...eb05Cards.map(setRecord),
-  ...eb04Cards.map(setRecord),
-  ...eb03Cards.map(setRecord),
-  ...eb02Cards.map(setRecord),
-  ...eb01Cards.map(setRecord),
-  ...prb02Cards.map(setRecord),
-  ...st10Cards.map(setRecord),
-  ...st14Cards.map(setRecord),
-  ...st29Cards.map(setRecord),
-  ...st30Cards.map(setRecord),
-  ...st37Cards.map(setRecord),
-  ...st38Cards.map(setRecord),
-  ...st21Cards.map(setRecord),
-  ...st22Cards.map(setRecord),
-  ...st16Cards.map(setRecord),
-  ...st24Cards.map(setRecord),
-  ...st25Cards.map(setRecord),
-  ...st27Cards.map(setRecord),
-  ...pCards.map(setRecord),
-  ...st11Cards.map(setRecord),
-  ...st12Cards.map(setRecord),
-  ...st13Cards.map(setRecord),
-  ...st15Cards.map(setRecord),
-  ...st17Cards.map(setRecord),
-  ...st19Cards.map(setRecord),
-  ...st20Cards.map(setRecord),
+  ...op05CardRecords.map(setRecord),
+  ...op06CardRecords.map(setRecord),
+  ...op07CardRecords.map(setRecord),
+  ...op08CardRecords.map(setRecord),
+  ...op09CardRecords.map(setRecord),
+  ...op10CardRecords.map(setRecord),
+  ...op11CardRecords.map(setRecord),
+  ...op12CardRecords.map(setRecord),
+  ...op13CardRecords.map(setRecord),
+  ...op14CardRecords.map(setRecord),
+  ...op15CardRecords.map(setRecord),
+  ...op16CardRecords.map(setRecord),
+  ...op17CardRecords.map(setRecord),
+  ...op18CardRecords.map(setRecord),
+  ...eb05CardRecords.map(setRecord),
+  ...eb04CardRecords.map(setRecord),
+  ...eb03CardRecords.map(setRecord),
+  ...eb02CardRecords.map(setRecord),
+  ...eb01CardRecords.map(setRecord),
+  ...prb02CardRecords.map(setRecord),
+  ...st10CardRecords.map(setRecord),
+  ...st14CardRecords.map(setRecord),
+  ...st29CardRecords.map(setRecord),
+  ...st30CardRecords.map(setRecord),
+  ...st37CardRecords.map(setRecord),
+  ...st38CardRecords.map(setRecord),
+  ...st21CardRecords.map(setRecord),
+  ...st22CardRecords.map(setRecord),
+  ...st16CardRecords.map(setRecord),
+  ...st24CardRecords.map(setRecord),
+  ...st25CardRecords.map(setRecord),
+  ...st27CardRecords.map(setRecord),
+  ...pCardRecords.map(setRecord),
+  ...st11CardRecords.map(setRecord),
+  ...st12CardRecords.map(setRecord),
+  ...st13CardRecords.map(setRecord),
+  ...st15CardRecords.map(setRecord),
+  ...st17CardRecords.map(setRecord),
+  ...st19CardRecords.map(setRecord),
+  ...st20CardRecords.map(setRecord),
 ]);
 
 /**
