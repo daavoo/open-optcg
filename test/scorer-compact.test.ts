@@ -1346,6 +1346,82 @@ describe("compact scorer deck adapter", () => {
     );
   });
 
+  it("applies Leader AdaLN-Zero identically at zero init and invariantly under card permutation", async () => {
+    const baseTensors = tinyTensors();
+    const zeroAdaln = new Map(baseTensors);
+    const d = TINY_CONFIG.d;
+    zeroAdaln.set("blocks.0.adaln.w", {
+      data: new Float32Array(d * 4 * d),
+      shape: [d, 4 * d],
+    });
+    zeroAdaln.set("blocks.0.adaln.b", {
+      data: new Float32Array(4 * d),
+      shape: [4 * d],
+    });
+    const baseModel = new CompactModel(TINY_CONFIG, baseTensors, CARDS);
+    const zeroModel = new CompactModel(
+      { ...TINY_CONFIG, leaderAdaln: true },
+      zeroAdaln,
+      CARDS,
+    );
+    const baseScore = baseModel.score(decision);
+    const zeroScore = zeroModel.score(decision);
+    zeroScore.probs.forEach((p, k) => {
+      expect(p).toBeCloseTo(baseScore.probs[k]!, 6);
+    });
+    expect(zeroScore.value).toBeCloseTo(baseScore.value, 6);
+
+    const activeTensors = new Map(baseTensors);
+    const w = new Float32Array(d * 4 * d);
+    for (let i = 0; i < w.length; i += 1) w[i] = ((i % 7) - 3) / 32;
+    const b = new Float32Array(4 * d);
+    for (let i = 0; i < b.length; i += 1) b[i] = ((i % 5) - 2) / 16;
+    activeTensors.set("blocks.0.adaln.w", { data: w, shape: [d, 4 * d] });
+    activeTensors.set("blocks.0.adaln.b", { data: b, shape: [4 * d] });
+    const activeModel = new CompactModel(
+      { ...TINY_CONFIG, leaderAdaln: true },
+      activeTensors,
+      CARDS,
+    );
+    const activeScore = activeModel.score(decision);
+    expect(activeScore.value).not.toBeCloseTo(baseScore.value, 4);
+
+    const C = decision.cards.length;
+    const moved = (ptr: number) => (ptr < 0 ? ptr : C - 1 - ptr);
+    const shuffled: CompactDecision = {
+      ...decision,
+      cards: [...decision.cards].reverse(),
+      options: decision.options.map((row) => [
+        row[0]!,
+        row[1]!,
+        moved(row[2]!),
+        moved(row[3]!),
+        ...row.slice(4),
+      ]),
+    };
+    const shuffledScore = activeModel.score(shuffled);
+    shuffledScore.probs.forEach((p, k) => {
+      expect(p).toBeCloseTo(activeScore.probs[k]!, 6);
+    });
+    expect(shuffledScore.value).toBeCloseTo(activeScore.value, 6);
+
+    const otherLeader: CompactDecision = {
+      ...decision,
+      cards: decision.cards.map((row) =>
+        row[1] === 0 ? [(row[0]! + 5) % CARDS.length, ...row.slice(1)] : row,
+      ),
+    };
+    const batched = await activeModel.scoreMany(
+      [decision, otherLeader],
+      (stage) => activeModel.runOnCpu(stage),
+    );
+    expect(batched[0]!.value).toBeCloseTo(activeScore.value, 6);
+    expect(batched[1]!.value).toBeCloseTo(
+      activeModel.score(otherLeader).value,
+      6,
+    );
+  });
+
   it("refuses a base pack it was not trained over", () => {
     expect(() => loadCompact(pack, adapter({ base: "other" }))).toThrow(
       "ADAPTER_BASE_MISMATCH",

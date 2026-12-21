@@ -79,6 +79,24 @@ fn main(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocation_id) l: v
   for (var i = l.x; i < n; i += 64u) { out[base + i] = (x[base + i] - mean) * scale * gain[i] + beta[i]; }
 }`;
 
+const MODULATE = `${HEADER}
+@group(0) @binding(1) var<storage, read_write> h: array<f32>;
+@group(0) @binding(2) var<storage, read> mod_params: array<f32>;
+@group(0) @binding(3) var<storage, read> decisions: array<i32>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) g: vec3<u32>) {
+  let idx = g.x + g.y * 65535u * 64u;
+  let total = dims.m * dims.n;
+  if (idx >= total) { return; }
+  let row = idx / dims.n;
+  let col = idx % dims.n;
+  let b = u32(decisions[row]);
+  let base = b * 4u * dims.n + dims.a * 2u * dims.n;
+  let shift = mod_params[base + col];
+  let scale = mod_params[base + dims.n + col];
+  h[idx] = h[idx] * (1.0 + scale) + shift;
+}`;
+
 // Exact GELU through Abramowitz & Stegun 7.1.26, as compact-model.ts computes it.
 const GELU = `${HEADER}
 @group(0) @binding(1) var<storage, read_write> x: array<f32>;
@@ -151,6 +169,7 @@ export class CompactGpu {
     for (const [name, code] of Object.entries({
       matmul: MATMUL,
       layernorm: LAYERNORM,
+      modulate: MODULATE,
       gelu: GELU,
       attention: ATTENTION,
     })) {
@@ -268,7 +287,16 @@ export class CompactGpu {
     for (const request of stage) {
       if ("blocks" in request) {
         outputs.push(
-          this.#recordBlocks(request.x, request.spans, dispatch, flat, linear),
+          this.#recordBlocks(
+            request.x,
+            request.spans,
+            request.adaln,
+            request.decisions,
+            transient,
+            dispatch,
+            flat,
+            linear,
+          ),
         );
         continue;
       }
@@ -320,6 +348,9 @@ export class CompactGpu {
   #recordBlocks(
     input: Float32Array,
     spans: Int32Array,
+    adaln: Float32Array[] | undefined,
+    decisions: Int32Array | undefined,
+    transient: GpuBuffer[],
     dispatch: (
       kernel: string,
       buffers: GpuBuffer[],
@@ -342,6 +373,12 @@ export class CompactGpu {
     const s = this.#scratchFor(M);
     this.#device.queue.writeBuffer(s.x, 0, input);
     this.#device.queue.writeBuffer(s.spans, 0, spans);
+    let decBuf: GpuBuffer | undefined;
+    if (adaln && decisions) {
+      decBuf = this.#buffer(decisions.byteLength);
+      transient.push(decBuf);
+      this.#device.queue.writeBuffer(decBuf, 0, decisions);
+    }
     const norm = (from: GpuBuffer, name: string, to: GpuBuffer) => {
       dispatch(
         "layernorm",
@@ -359,7 +396,22 @@ export class CompactGpu {
     const hd = d / heads;
     for (let l = 0; l < layers; l += 1) {
       const p = `blocks.${l}`;
+      let modBuf: GpuBuffer | undefined;
+      if (adaln?.[l] && decBuf) {
+        modBuf = this.#buffer(adaln[l]!.byteLength);
+        transient.push(modBuf);
+        this.#device.queue.writeBuffer(modBuf, 0, adaln[l]!);
+      }
       norm(s.x, `${p}.norm1`, s.h);
+      if (modBuf && decBuf) {
+        dispatch(
+          "modulate",
+          [s.h, modBuf, decBuf],
+          [M, d, 0, 0],
+          [0, 0],
+          flat(M * d),
+        );
+      }
       linear(s.h, M, `${p}.qkv`, s.qkv);
       dispatch(
         "attention",
@@ -370,6 +422,15 @@ export class CompactGpu {
       );
       linear(s.att, M, `${p}.out`, s.x, true);
       norm(s.x, `${p}.norm2`, s.h);
+      if (modBuf && decBuf) {
+        dispatch(
+          "modulate",
+          [s.h, modBuf, decBuf],
+          [M, d, 0, 1],
+          [0, 0],
+          flat(M * d),
+        );
+      }
       linear(s.h, M, `${p}.ff.layers.0`, s.ff);
       dispatch("gelu", [s.ff], [M * 4 * d], [0, 0], flat(M * 4 * d));
       linear(s.ff, M, `${p}.ff.layers.2`, s.x, true);

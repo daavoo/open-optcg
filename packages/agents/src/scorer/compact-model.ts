@@ -20,6 +20,7 @@ export interface CompactConfig {
   layers: number;
   heads: number;
   cards: number;
+  leaderAdaln?: boolean;
 }
 
 const CARD_INDEX = 2;
@@ -87,7 +88,13 @@ export type CompactOp = { linear: string } | "gelu";
 
 export type CompactRequest =
   | { x: Float32Array; rows: number; ops: CompactOp[] }
-  | { blocks: true; x: Float32Array; spans: Int32Array };
+  | {
+      blocks: true;
+      x: Float32Array;
+      spans: Int32Array;
+      adaln?: Float32Array[];
+      decisions?: Int32Array;
+    };
 
 export type CompactRunner = (
   stage: CompactRequest[],
@@ -115,6 +122,8 @@ export class CompactModel {
 
   readonly #cardNumbers: number;
 
+  readonly #leaderAdaln: boolean;
+
   constructor(
     config: CompactConfig,
     tensors: Map<string, Tensor>,
@@ -129,6 +138,8 @@ export class CompactModel {
     this.#globals = this.#t("glob.layers.0.w").shape[0]!;
     this.#options = this.#t("option_num.layers.0.w").shape[0]!;
     this.#cardNumbers = this.#t("card_num.layers.0.w").shape[0]!;
+    this.#leaderAdaln =
+      (config.leaderAdaln ?? false) || this.#tensors.has("blocks.0.adaln.w");
   }
 
   get rows(): Map<string, number> {
@@ -205,12 +216,16 @@ export class CompactModel {
     const d = this.config.d;
     return stage.map((request) => {
       if ("blocks" in request) {
-        const { x, spans } = request;
+        const { x, spans, adaln } = request;
         const out = new Float32Array(x.length);
-        for (let t = 0; t < spans.length / 2;) {
+        let b = 0;
+        for (let t = 0; t < spans.length / 2; b += 1) {
           const [start, end] = [spans[t * 2]!, spans[t * 2 + 1]!];
+          const rowMod = adaln?.map((layerMod) =>
+            layerMod.subarray(b * 4 * d, (b + 1) * 4 * d),
+          );
           out.set(
-            this.blocks(x.subarray(start * d, end * d), end - start),
+            this.blocks(x.subarray(start * d, end * d), end - start, rowMod),
             start * d,
           );
           t = end;
@@ -433,7 +448,29 @@ export class CompactModel {
         rows: pools.length,
         ops: [{ linear: "pool" }],
       });
-    const [p1, p2, optionCard, searched, poolOut] = yield second;
+    const adalnOffset = second.length;
+    if (this.#leaderAdaln) {
+      const leader = new Float32Array(B * d);
+      decisions.forEach((decision, b) => {
+        decision.cards.forEach((row) => {
+          if (row[1] === 0)
+            this.#embed("card", this.#cardRow(row[0]!), leader, b * d);
+        });
+      });
+      for (let l = 0; l < this.config.layers; l += 1) {
+        second.push({
+          x: leader,
+          rows: B,
+          ops: [{ linear: `blocks.${l}.adaln` }],
+        });
+      }
+    }
+    const secondOut = yield second;
+    const [p1, p2, optionCard, searched] = secondOut;
+    const poolOut = pools.length > 0 ? secondOut[4] : undefined;
+    const adalnOut = this.#leaderAdaln
+      ? secondOut.slice(adalnOffset)
+      : undefined;
 
     const length: number[] = [];
     const before: number[] = [];
@@ -448,6 +485,9 @@ export class CompactModel {
     const total = length.reduce((a, b) => a + b, 0);
     const x = new Float32Array(total * d);
     const spans = new Int32Array(total * 2);
+    const decisionOfToken = this.#leaderAdaln
+      ? new Int32Array(total)
+      : undefined;
     const tokenStart: number[] = [];
     let at = 0;
     decisions.forEach((decision, b) => {
@@ -455,6 +495,7 @@ export class CompactModel {
       for (let t = 0; t < length[b]!; t += 1) {
         spans[(at + t) * 2] = at;
         spans[(at + t) * 2 + 1] = at + length[b]!;
+        if (decisionOfToken) decisionOfToken[at + t] = b;
       }
       let t = at;
       x.set(glob!.subarray(b * d, b * d + d), t * d);
@@ -488,7 +529,16 @@ export class CompactModel {
       });
       at += length[b]!;
     });
-    const [encoded] = yield [{ blocks: true, x, spans }];
+    const [encoded] = yield [
+      {
+        blocks: true,
+        x,
+        spans,
+        ...(adalnOut && decisionOfToken
+          ? { adaln: adalnOut, decisions: decisionOfToken }
+          : {}),
+      },
+    ];
 
     const optionRows = new Float32Array(K * d);
     const globalRows = new Float32Array(B * d);
@@ -526,16 +576,37 @@ export class CompactModel {
     });
   }
 
-  blocks(input: Float32Array, T: number): Float32Array {
+  blocks(
+    input: Float32Array,
+    T: number,
+    adaln?: readonly Float32Array[],
+  ): Float32Array {
     const { d, heads, layers } = this.config;
     const x = new Float32Array(input);
     const hd = d / heads;
     const scale = 1 / Math.sqrt(hd);
+    const modulate = (
+      normed: Float32Array,
+      mod: Float32Array | undefined,
+      half: 0 | 1,
+    ): Float32Array => {
+      if (!mod) return normed;
+      const base = half * 2 * d;
+      for (let r = 0; r < T; r += 1) {
+        const ro = r * d;
+        for (let i = 0; i < d; i += 1) {
+          normed[ro + i] =
+            normed[ro + i]! * (1 + mod[base + d + i]!) + mod[base + i]!;
+        }
+      }
+      return normed;
+    };
     for (let l = 0; l < layers; l += 1) {
       const p = `blocks.${l}`;
+      const mod = adaln?.[l];
       const qkv = this.#linear(
         `${p}.qkv`,
-        this.#layerNorm(`${p}.norm1`, x, T),
+        modulate(this.#layerNorm(`${p}.norm1`, x, T), mod, 0),
         T,
       );
       const attended = new Float32Array(T * d);
@@ -572,7 +643,7 @@ export class CompactModel {
         geluInPlace(
           this.#linear(
             `${p}.ff.layers.0`,
-            this.#layerNorm(`${p}.norm2`, x, T),
+            modulate(this.#layerNorm(`${p}.norm2`, x, T), mod, 1),
             T,
           ),
         ),

@@ -63,6 +63,7 @@ console.log(
 );
 
 const adaptersRoot = join(webRoot, "scorer-adapters");
+await rm(adaptersRoot, { recursive: true, force: true });
 await mkdir(adaptersRoot, { recursive: true });
 for (const asset of release.assets) {
   const deck = /^scorer-adapter-(.+\.json)$/.exec(asset.name)?.[1];
