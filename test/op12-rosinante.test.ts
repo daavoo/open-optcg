@@ -11,7 +11,12 @@ import {
   type BoardCard,
   type GameState,
 } from "@one-piece-sim/engine-core";
-import { covers, setTurnPlayer } from "./support/index.js";
+import {
+  covers,
+  instance,
+  scenario as table,
+  setTurnPlayer,
+} from "./support/index.js";
 
 const character = (
   instanceId: string,
@@ -375,7 +380,8 @@ describe("the Leader's K.O. protection", () => {
     const saved = submit(
       resolved,
       (action) =>
-        action.type === "resolve-effect" && action.optionId === "apply",
+        action.type === "resolve-effect" &&
+        action.optionId === "mechanic:p1-p093:p1-leader",
     );
     expect(saved.players.p1.life.length).toBe(life - 1);
     expect(saved.players.p1.hand.length).toBe(1);
@@ -418,8 +424,57 @@ describe("the Leader's K.O. protection", () => {
       "ST10-010",
     );
     expect(lost.oncePerTurn).not.toContain(
-      `${lost.turn}:p1:OP12-061:replacement`,
+      `${lost.turn}:p1:p1-leader:replacement`,
     );
+  });
+
+  it("saves [Trafalgar Law] from a DSL K.O. once per turn and ignores off-field bounce", () => {
+    const game = table()
+      .seed("op12-061-dsl-ko")
+      .atTurn(5, { active: "p2" })
+      .bareTable()
+      .withLeader("p1", "OP12-061")
+      .withLife("p1", [instance("life-0", "ST31-001")])
+      .withBoard("p1", [character("law", "OP09-069")])
+      .withHand("p2", [
+        instance("haruta-1", "OP17-009"),
+        instance("haruta-2", "OP17-009"),
+      ])
+      .build();
+
+    game.play({ type: "play-card", cardInstanceId: "haruta-1" });
+    game.play({ type: "resolve-effect", optionId: "law" });
+    game.play({ type: "resolve-effect", optionId: "replace:p1-leader" });
+
+    expect(game.state.players.p1.life).toHaveLength(0);
+    expect(game.state.players.p1.hand.map((c) => c.instanceId)).toEqual([
+      "life-0",
+    ]);
+    expect(game.state.players.p1.board.map((c) => c.instanceId)).toEqual([
+      "law",
+    ]);
+    expect(game.state.oncePerTurn).toContain(
+      `${game.state.turn}:p1:p1-leader:replacement`,
+    );
+
+    const bounce = table()
+      .seed("op12-061-bounce")
+      .atTurn(9, { active: "p2" })
+      .bareTable()
+      .withLeader("p1", "OP12-061")
+      .withLife("p1", [instance("life-0", "ST31-001")])
+      .withBoard("p1", [character("law", "OP09-069")])
+      .withHand("p2", [instance("gravity", "OP06-058")])
+      .build();
+
+    bounce.play({ summary: "Activate Gravity Blade Raging Tiger" });
+    bounce.play({ type: "resolve-effect", optionId: "law" });
+    if (bounce.state.pendingEffect) {
+      bounce.play({ type: "resolve-effect", optionId: "done" });
+    }
+    expect(bounce.state.pendingEffect).toBeNull();
+    expect(bounce.state.players.p1.board).toHaveLength(0);
+    expect(bounce.state.players.p1.deck.at(-1)?.instanceId).toBe("law");
   });
 
   it("is not offered for a Character that is not a [Trafalgar Law]", () => {

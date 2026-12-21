@@ -75,7 +75,7 @@ export {
 } from "./mechanics/registry.js";
 export { leaderEffectsNegated, STATIC_ABILITIES } from "./static-abilities.js";
 export { damageReplacementCards } from "./damage-replacement.js";
-export { knockOut, replacementOptionsFor } from "./removal.js";
+export { knockOut } from "./removal.js";
 
 export {
   cardLabel,

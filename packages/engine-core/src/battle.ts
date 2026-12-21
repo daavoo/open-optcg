@@ -12,7 +12,6 @@ import {
   getOnOpponentAttackProgram,
   getWhenAttackingMechanicProgram,
 } from "./card-mechanics.js";
-import { rosinanteLifeProtectionAvailable } from "./removal.js";
 import { registeredReplacementOptions } from "./mechanics-replacements.js";
 import {
   effectsNegated,
@@ -777,13 +776,6 @@ export function resolveBattle(
       resumeMainAfterBattle(state);
       return;
     }
-    const lifeProtection =
-      threatened !== undefined &&
-      rosinanteLifeProtectionAvailable(
-        state,
-        attack.defenderPlayerId,
-        threatened,
-      );
     const mechanicOptions =
       threatened === undefined
         ? []
@@ -799,7 +791,7 @@ export function resolveBattle(
     if (
       threatened &&
       !attack.koReplacementOffered &&
-      (lifeProtection || mechanicOptions.length > 0)
+      mechanicOptions.length > 0
     ) {
       attack.koReplacementOffered = true;
       state.pendingEffect = {
@@ -812,8 +804,7 @@ export function resolveBattle(
           )?.cardNumber ??
           state.players[attack.attackerPlayerId].leaderCardNumber,
         sourceInstanceId: attack.attackerInstanceId,
-        ...(lifeProtection ? {} : { lifeProtection: false }),
-        ...(mechanicOptions.length > 0 ? { mechanicOptions } : {}),
+        mechanicOptions,
       };
       state.activePlayer = attack.defenderPlayerId;
       return;

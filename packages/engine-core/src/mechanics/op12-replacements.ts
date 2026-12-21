@@ -23,5 +23,15 @@ export const op12ReplacementMechanics: SetMechanics = {
         cost: { kind: "rest-self" },
       },
     ],
+    [
+      "OP12-061",
+      {
+        opponentEffectOnly: false,
+        oncePerTurn: true,
+        protects: { category: "character", name: "Trafalgar Law" },
+        label: "Add the top Life card to your hand",
+        cost: { kind: "life-to-hand", count: 1 },
+      },
+    ],
   ],
 };

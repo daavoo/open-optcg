@@ -479,15 +479,6 @@ function computeEffectOptions(
   }
   if (effect.kind === "battle-ko-replacement") {
     return [
-      ...(effect.lifeProtection === false
-        ? []
-        : [
-            {
-              optionId: "apply",
-              summary:
-                "Add the top Life card to your hand instead of losing this Character",
-            },
-          ]),
       ...(effect.mechanicOptions ?? []),
       { optionId: "skip", summary: "Let the Character be K.O.'d" },
     ];

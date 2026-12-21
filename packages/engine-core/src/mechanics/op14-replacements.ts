@@ -8,6 +8,7 @@ export const op14ReplacementMechanics: SetMechanics = {
         opponentEffectOnly: true,
         opponentTurnOnly: true,
         oncePerTurn: true,
+        removal: "off-field",
         protects: { category: "character", type: "Supernovas" },
         label: "Leader takes −2000",
         cost: { kind: "leader-power-penalty", amount: -2000 },
@@ -19,6 +20,7 @@ export const op14ReplacementMechanics: SetMechanics = {
         opponentEffectOnly: true,
         opponentTurnOnly: true,
         oncePerTurn: false,
+        removal: "off-field",
         label: "Rest 1 of your cards",
         cost: { kind: "rest-own-cards", count: 1 },
       },
@@ -35,6 +37,17 @@ export const op14ReplacementMechanics: SetMechanics = {
           count: 1,
           match: { category: "character" },
         },
+      },
+    ],
+    [
+      "OP14-061",
+      {
+        opponentEffectOnly: true,
+        removal: "off-field",
+        oncePerTurn: true,
+        protects: { category: "character", type: "Donquixote Pirates" },
+        label: "Return 1 DON!!",
+        cost: { kind: "return-don", count: 1 },
       },
     ],
     [

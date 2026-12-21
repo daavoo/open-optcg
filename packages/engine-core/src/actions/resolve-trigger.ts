@@ -12,7 +12,7 @@ import {
 import { opponentOf } from "../board.js";
 import { bankDamagedLifeCard } from "../life.js";
 import { addPowerModifier, resumeAfterTrigger } from "../pending.js";
-import { knockOut, replacementOptionsFor } from "../removal.js";
+import { knockOut } from "../removal.js";
 import { registeredReplacementOptions } from "../mechanics-replacements.js";
 import { type ActionContext } from "./context.js";
 
@@ -230,24 +230,16 @@ export function applyResolveTrigger({
       instanceId: trigger.card.instanceId,
       cardNumber: trigger.card.cardNumber,
     });
-    const replacements = koTarget && [
-      ...replacementOptionsFor(
+    const replacements =
+      koTarget &&
+      registeredReplacementOptions(
         state,
         trigger.playerId,
         opponentId,
         koTarget,
         koTarget.instanceId,
         db,
-      ),
-      ...registeredReplacementOptions(
-        state,
-        trigger.playerId,
-        opponentId,
-        koTarget,
-        koTarget.instanceId,
-        db,
-      ),
-    ];
+      );
     if (koTarget && replacements && replacements.length > 0) {
       // Keep activePlayer on trigger.playerId to match all other ko-character replacement paths (do not switch to target's controller here).
       if (!trigger.resume) state.activeAttack = null;

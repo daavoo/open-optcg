@@ -51,6 +51,17 @@ export const op17ReplacementMechanics: SetMechanics = {
       },
     ],
     [
+      "OP17-045",
+      {
+        opponentEffectOnly: true,
+        removal: "off-field",
+        oncePerTurn: false,
+        protects: { category: "character" },
+        label: "Trash 2 from hand",
+        cost: { kind: "trash-from-hand", count: 2 },
+      },
+    ],
+    [
       "OP17-095",
       {
         opponentEffectOnly: true,

@@ -22,12 +22,12 @@ import {
   hasKeyword,
   observe,
   reorderAction,
-  replacementOptionsFor,
   returnDonToDeck,
   type GameState,
 } from "@one-piece-sim/engine-core";
 import {
   character as boardCharacter,
+  copies,
   covers,
   fabricatedAttack,
   instance,
@@ -946,96 +946,128 @@ describe("OP17-119 Loki On Play", () => {
 
 describe("OP17-045 Kyo's hand-trash replacement", () => {
   covers("OP17-045", "[On Play]", "static");
-  it("offers the replacement, gated on the hand holding 2 cards", () => {
-    const state = scenario();
-    state.players.p1.board = [
-      character("kyo", "OP17-045"),
-      character("victim", "OP17-082"),
-    ];
-    state.players.p1.hand = [
-      { instanceId: "h1", cardNumber: "FIX-001" },
-      { instanceId: "h2", cardNumber: "FIX-002" },
-    ];
-    const target = state.players.p1.board[1]!;
-    expect(replacementOptionsFor(state, "p2", "p1", target, "victim")).toEqual([
-      {
-        optionId: "handtrash045:victim:kyo",
-        summary: "Trash 2 cards from your hand instead of K.O. Sanji",
-      },
+
+  const effectOffers = (state: GameState): string[] =>
+    getLegalActions(state, state.activePlayer)
+      .filter((action) => action.type === "resolve-effect")
+      .map((action) => action.optionId);
+
+  it("saves a Character from an opponent DSL K.O. by trashing 2 hand cards, and is withheld below 2 cards", () => {
+    const game = table()
+      .seed("op17-045-dsl-ko")
+      .atTurn(5, { active: "p2" })
+      .bareTable()
+      .withHand("p2", [instance("haruta", "OP17-009")])
+      .withHand("p1", copies(2, "FIX-001", "h"))
+      .withBoard("p1", [
+        boardCharacter("kyo", "OP17-045"),
+        boardCharacter("victim", "OP17-082"),
+      ])
+      .build();
+
+    game.play({ type: "play-card", cardNumber: "OP17-009" });
+    game.play({ type: "resolve-effect", optionId: "victim" });
+    expect(effectOffers(game.state)).toEqual(["ko:victim", "replace:kyo"]);
+
+    game.play({ type: "resolve-effect", optionId: "replace:kyo" });
+    game.play({ type: "resolve-effect", optionId: "h-1" });
+    game.play({ type: "resolve-effect", optionId: "h-2" });
+
+    expect(game.state.pendingEffect).toBeNull();
+    expect(game.state.players.p1.hand).toHaveLength(0);
+    expect(game.state.players.p1.trash.map((c) => c.instanceId)).toEqual([
+      "h-1",
+      "h-2",
+    ]);
+    expect(game.state.players.p1.board.map((c) => c.instanceId)).toEqual([
+      "kyo",
+      "victim",
     ]);
 
-    state.players.p1.hand = [{ instanceId: "h1", cardNumber: "FIX-001" }];
-    expect(replacementOptionsFor(state, "p2", "p1", target, "victim")).toEqual(
-      [],
-    );
+    const short = table()
+      .seed("op17-045-dsl-ko-short")
+      .atTurn(5, { active: "p2" })
+      .bareTable()
+      .withHand("p2", [instance("haruta", "OP17-009")])
+      .withHand("p1", [instance("h-1", "FIX-001")])
+      .withBoard("p1", [
+        boardCharacter("kyo", "OP17-045"),
+        boardCharacter("victim", "OP17-082"),
+      ])
+      .build();
+
+    short.play({ type: "play-card", cardNumber: "OP17-009" });
+    short.play({ type: "resolve-effect", optionId: "victim" });
+    expect(short.state.pendingEffect).toBeNull();
+    expect(short.state.players.p1.board.map((c) => c.instanceId)).toEqual([
+      "kyo",
+    ]);
   });
 
-  it("trashes 2 chosen hand cards one at a time and lets the Character survive", () => {
-    const state = scenario();
-    state.players.p1.board = [
-      character("kyo", "OP17-045"),
-      character("victim", "OP17-082"),
-    ];
-    state.players.p1.hand = [
-      { instanceId: "h1", cardNumber: "FIX-001" },
-      { instanceId: "h2", cardNumber: "FIX-002" },
-    ];
-    state.phase = "main";
-    setTurnPlayer(state, "p1");
-    state.pendingEffect = {
-      kind: "replacement-choice",
-      playerId: "p1",
-      sourcePlayerId: "p2",
-      targetInstanceId: "victim",
-      sourceCardNumber: "OP12-113",
-      sourceInstanceId: "trigger-1",
-      options: [
-        {
-          optionId: "handtrash045:victim:kyo",
-          summary: "Trash 2 cards from your hand instead",
-        },
-      ],
-      resumePhase: "main",
-      resumePlayerId: "p1",
-    };
+  it("saves a Character from an opponent DSL bottom-deck effect (OP06-058 Gravity Blade)", () => {
+    const game = table()
+      .seed("op17-045-gravity")
+      .atTurn(9, { active: "p2" })
+      .bareTable()
+      .withHand("p2", [instance("gravity", "OP06-058")])
+      .withHand("p1", copies(2, "FIX-001", "h"))
+      .withBoard("p1", [
+        boardCharacter("kyo", "OP17-045"),
+        boardCharacter("victim", "OP17-082"),
+      ])
+      .build();
 
-    let current = submit(
-      state,
-      requireAction(
-        state,
-        (action) =>
-          action.type === "resolve-effect" &&
-          action.optionId === "handtrash045:victim:kyo",
-      ),
-    );
-    expect(current.pendingEffect?.kind).toBe("hand-trash-replacement");
+    game.play({ summary: "Activate Gravity Blade Raging Tiger" });
+    game.play({ type: "resolve-effect", optionId: "victim" });
+    if (game.state.activePlayer === "p2") {
+      game.play({ type: "resolve-effect", optionId: "done" });
+    }
+    expect(effectOffers(game.state)).toEqual(["remove:victim", "replace:kyo"]);
 
-    current = submit(
-      current,
-      requireAction(
-        current,
-        (action) =>
-          action.type === "resolve-effect" && action.optionId === "h1",
-      ),
-    );
-    current = submit(
-      current,
-      requireAction(
-        current,
-        (action) =>
-          action.type === "resolve-effect" && action.optionId === "h2",
-      ),
-    );
+    game.play({ type: "resolve-effect", optionId: "replace:kyo" });
+    game.play({ type: "resolve-effect", optionId: "h-1" });
+    game.play({ type: "resolve-effect", optionId: "h-2" });
 
-    expect(current.pendingEffect).toBeNull();
-    expect(current.players.p1.hand).toHaveLength(0);
-    expect(current.players.p1.trash.map((card) => card.instanceId)).toEqual([
-      "h1",
-      "h2",
+    expect(game.state.pendingEffect).toBeNull();
+    expect(game.state.players.p1.hand).toHaveLength(0);
+    expect(game.state.players.p1.board.map((c) => c.instanceId)).toEqual([
+      "kyo",
+      "victim",
     ]);
-    expect(
-      current.players.p1.board.some((card) => card.instanceId === "victim"),
-    ).toBe(true);
+  });
+
+  it("one payment saves all Characters (including Kyo itself) from OP18-117 Buster Call", () => {
+    const game = table()
+      .seed("op17-045-buster-call")
+      .atTurn(11, { active: "p2" })
+      .bareTable()
+      .withLeader("p2", "OP18-079")
+      .withLife("p2", [instance("life-0", "FIX-001")])
+      .withHand("p2", [instance("buster", "OP18-117")])
+      .withHand("p1", copies(2, "FIX-001", "h"))
+      .withBoard("p1", [
+        boardCharacter("kyo", "OP17-045"),
+        boardCharacter("victim", "OP17-082"),
+      ])
+      .build();
+
+    game.play({ type: "activate-main", sourceCardNumber: "OP18-117" });
+    game.play({
+      type: "resolve-effect",
+      optionId: effectOffers(game.state).find((id) => id !== "skip")!,
+    });
+    expect(effectOffers(game.state)).toEqual(["remove:kyo", "replace:kyo"]);
+
+    game.play({ type: "resolve-effect", optionId: "replace:kyo" });
+    game.play({ type: "resolve-effect", optionId: "h-1" });
+    game.play({ type: "resolve-effect", optionId: "h-2" });
+
+    expect(game.state.pendingEffect).toBeNull();
+    expect(game.state.players.p1.hand).toHaveLength(0);
+    expect(game.state.players.p1.board.map((c) => c.instanceId)).toEqual([
+      "kyo",
+      "victim",
+    ]);
   });
 
   it("On Play draws 1 card", () => {

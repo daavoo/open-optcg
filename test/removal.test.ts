@@ -4,7 +4,6 @@ import {
   createGame,
   getLegalActions,
   knockOut,
-  replacementOptionsFor,
   type GameState,
 } from "@one-piece-sim/engine-core";
 
@@ -13,11 +12,8 @@ import { registeredReplacementOptions } from "../packages/engine-core/src/mechan
 import { setTurnPlayer } from "./support/index.js";
 
 const allReplacementOptions = (
-  ...args: Parameters<typeof replacementOptionsFor>
-) => [
-  ...replacementOptionsFor(...args),
-  ...registeredReplacementOptions(...args),
-];
+  ...args: Parameters<typeof registeredReplacementOptions>
+) => registeredReplacementOptions(...args);
 
 function game(p1Deck: string, p2Deck: string): GameState {
   return createGame({

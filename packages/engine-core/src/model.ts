@@ -431,7 +431,6 @@ export type PendingEffect =
       targetInstanceId: string;
       sourceCardNumber: string;
       sourceInstanceId: string;
-      lifeProtection?: boolean;
       mechanicOptions?: { optionId: string; summary: string }[];
     }
   // Offered before Life/0-Life loss check (EB05-052#1); accepting cancels all battle damage including [Double Attack] (EB05-052#2).

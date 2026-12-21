@@ -431,6 +431,45 @@ describe("OP14-061 Vergo", () => {
     ]);
     expect(game.state.players.p2.activeDon.length).toBe(p2DonBefore - 1);
   });
+
+  it("OP14-061:positive returns a DON!! instead of losing a Donquixote Pirates Character to off-field removal, once per turn", () => {
+    const game = scenario()
+      .seed("op14-061-off-field")
+      .atTurn(9, { active: "p1" })
+      .bareTable()
+      .withHand("p1", [instance("gravity", "OP06-058")])
+      .withBoard("p2", [
+        character("vergo", "OP14-061"),
+        character("threatened", "OP10-065"),
+      ])
+      .withDon("p2", { active: 2 })
+      .build();
+    const p2DonBefore = game.state.players.p2.activeDon.length;
+
+    game.play({ summary: "Activate Gravity Blade Raging Tiger" });
+    game.play({ type: "resolve-effect", optionId: "vergo" });
+    game.play({ type: "resolve-effect", optionId: "threatened" });
+    if (game.state.activePlayer === "p1") {
+      game.play({ type: "resolve-effect", optionId: "done" });
+    }
+    game.play({ type: "resolve-effect", optionId: "order:0,1" });
+
+    expect(effectOptions(game.state)).toEqual([
+      "remove:vergo",
+      "replace:vergo",
+    ]);
+    game.play({ type: "resolve-effect", optionId: "replace:vergo" });
+
+    expect(game.state.pendingEffect).toBeNull();
+    expect(game.state.players.p2.board.map((card) => card.instanceId)).toEqual([
+      "vergo",
+      "threatened",
+    ]);
+    expect(game.state.players.p2.activeDon.length).toBe(p2DonBefore - 1);
+    expect(game.state.oncePerTurn).toContain(
+      `${game.state.turn}:p2:vergo:replacement`,
+    );
+  });
 });
 
 describe("ST18-001 Uso-Hachi On Play", () => {

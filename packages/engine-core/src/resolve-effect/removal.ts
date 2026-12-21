@@ -1,4 +1,4 @@
-import { fieldDonCount, returnDonToDeck } from "../don.js";
+import { returnDonToDeck } from "../don.js";
 import {
   applyAfterRest,
   createOnKoResult,
@@ -11,12 +11,7 @@ import { dispatchMechanicInvocations } from "../card-mechanics.js";
 import { addBasePowerSetter } from "../mechanic-conditions.js";
 import { replacementCostEffect } from "../mechanics.js";
 import { currentPower } from "../queries.js";
-import {
-  applyRosinanteLifeProtection,
-  knockOut,
-  replacementKey,
-  replacementOptionsFor,
-} from "../removal.js";
+import { knockOut, replacementKey } from "../removal.js";
 import {
   registeredReplacementOptions,
   replacementHandPayers,
@@ -47,13 +42,7 @@ export function resolveKoCharacter({
 
   if (
     !effect.eligibleInstanceIds.includes(optionId) &&
-    !(
-      effect.kind === "ko-character" &&
-      (optionId.startsWith("rosinante:") ||
-        optionId.startsWith("vergo:") ||
-        optionId.startsWith("handtrash045:") ||
-        optionId.startsWith("mechanic:"))
-    )
+    !(effect.kind === "ko-character" && optionId.startsWith("mechanic:"))
   ) {
     throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
   }
@@ -85,68 +74,6 @@ export function resolveKoCharacter({
       events.push(...applyAfterRest(state, effect.playerId, effect.afterRest));
     }
     return events;
-  }
-  if (optionId.startsWith("rosinante:")) {
-    const [, protectedId] = optionId.split(":");
-    if (!protectedId || !effect.eligibleInstanceIds.includes(protectedId)) {
-      throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
-    }
-    const events = applyRosinanteLifeProtection(state, effect.targetPlayerId);
-    if (effect.resumePhase && effect.resumePlayerId) {
-      state.phase = effect.resumePhase;
-      state.activePlayer = effect.resumePlayerId;
-    }
-    return events;
-  }
-  if (optionId.startsWith("vergo:")) {
-    const [, protectedId, vergoId] = optionId.split(":");
-    if (!protectedId || !vergoId) {
-      throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
-    }
-    const vergo = targetPlayer.board.find(
-      (card) => card.instanceId === vergoId && card.cardNumber === "OP14-061",
-    );
-    if (!vergo || fieldDonCount(state, effect.targetPlayerId) < 1) {
-      throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
-    }
-    const events: PublicEvent[] = [];
-    returnDonToDeck(state, effect.targetPlayerId, 1, vergo, events);
-    state.oncePerTurn.push(
-      replacementKey(state, effect.targetPlayerId, vergo.instanceId),
-    );
-    if (effect.resumePhase && effect.resumePlayerId) {
-      state.phase = effect.resumePhase;
-      state.activePlayer = effect.resumePlayerId;
-    }
-    return events;
-  }
-  if (optionId.startsWith("handtrash045:")) {
-    const [, protectedId, kyoId] = optionId.split(":");
-    if (!protectedId || !kyoId) {
-      throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
-    }
-    if (
-      !targetPlayer.board.some(
-        (card) => card.instanceId === kyoId && card.cardNumber === "OP17-045",
-      ) ||
-      targetPlayer.hand.length < 2
-    ) {
-      throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
-    }
-    state.pendingEffect = {
-      kind: "hand-trash-replacement",
-      playerId: effect.targetPlayerId,
-      sourceCardNumber: "OP17-045",
-      sourceInstanceId: kyoId,
-      eligibleInstanceIds: targetPlayer.hand.map((card) => card.instanceId),
-      remaining: 2,
-      ...(effect.resumePhase ? { resumePhase: effect.resumePhase } : {}),
-      ...(effect.resumePlayerId
-        ? { resumePlayerId: effect.resumePlayerId }
-        : {}),
-    };
-    state.activePlayer = effect.targetPlayerId;
-    return [];
   }
   if (optionId.startsWith("mechanic:")) {
     const [, threatenedId, protectorId] = optionId.split(":");
@@ -299,24 +226,14 @@ export function resolveKoCharacter({
     (card) => card.instanceId === optionId,
   );
   if (threatened) {
-    const replacements = [
-      ...replacementOptionsFor(
-        state,
-        effect.playerId,
-        effect.targetPlayerId,
-        threatened,
-        optionId,
-        db,
-      ),
-      ...registeredReplacementOptions(
-        state,
-        effect.playerId,
-        effect.targetPlayerId,
-        threatened,
-        optionId,
-        db,
-      ),
-    ];
+    const replacements = registeredReplacementOptions(
+      state,
+      effect.playerId,
+      effect.targetPlayerId,
+      threatened,
+      optionId,
+      db,
+    );
     if (replacements.length > 0) {
       state.pendingEffect = {
         kind: "replacement-choice",

@@ -66,6 +66,7 @@ export const replacementMechanics: SetMechanics = {
       {
         opponentEffectOnly: true,
         oncePerTurn: false,
+        removal: "off-field",
         protects: { category: "character", type: "Straw Hat Crew" },
         excludesSelf: true,
         label: "Trash Roronoa Zoro",
@@ -122,6 +123,7 @@ export const replacementMechanics: SetMechanics = {
       {
         opponentEffectOnly: true,
         oncePerTurn: false,
+        removal: "off-field",
         protects: { category: "character" },
         label: "K.O. Marco",
         cost: { kind: "ko-self" },

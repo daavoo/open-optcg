@@ -10,11 +10,7 @@ import { replacementCostEffect, SOURCE_BINDING } from "../mechanics.js";
 import { replacementPrograms } from "../mechanics/index.js";
 import { replacementProtector } from "../mechanics-replacements.js";
 import { type PendingEffect } from "../model.js";
-import {
-  applyRosinanteLifeProtection,
-  knockOut,
-  replacementKey,
-} from "../removal.js";
+import { knockOut, replacementKey } from "../removal.js";
 import { type EffectContext } from "./context.js";
 import { damageReplacementOption } from "../damage-replacement.js";
 import { resumeMainAfterBattle } from "../pending.js";
@@ -183,76 +179,68 @@ export function resolveBattleKoReplacement({
         (option) => option.optionId === optionId,
       )
     : undefined;
-  if (optionId !== "apply" && optionId !== "skip" && !mechanic) {
+  if (optionId !== "skip" && !mechanic) {
     throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
   }
   // Declining returns [] because resolveBattle re-enters with koReplacementOffered set and performs the K.O.
   if (optionId === "skip") return [];
   const events: PublicEvent[] = [];
-  if (mechanic) {
-    const [, , protectorId] = optionId.split(":");
-    const protector =
-      protectorId === undefined
-        ? undefined
-        : replacementProtector(state, effect.playerId, protectorId);
-    const entry = protector && replacementPrograms.get(protector.cardNumber);
-    if (!protector || !entry) {
-      throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
-    }
-    if (entry.oncePerTurn) {
-      state.oncePerTurn.push(
-        replacementKey(state, effect.playerId, protector.instanceId),
-      );
-    }
-    const dispatched = dispatchMechanicInvocations(
-      state,
-      [
-        {
-          context: { sourcePlayerId: effect.playerId, source: protector },
-          program: {
-            // Must pass SOURCE_BINDING: ko-self and trash-self costs act on the card bound to SOURCE_BINDING.
-            effect: replacementCostEffect(
-              { protector, entry },
-              true,
-              SOURCE_BINDING,
-            ),
-          },
-          bindings: {
-            [`${SOURCE_BINDING}-threatened`]: [effect.targetInstanceId],
-          },
-        },
-      ],
-      db,
-    );
-    events.push(...dispatched.events);
-    const attackerPlayerId = state.activeAttack?.attackerPlayerId;
-    state.activeAttack = null;
-    state.pendingTrigger = null;
-    if (dispatched.pending && dispatched.invocation) {
-      state.pendingEffect = mechanicPendingEffect(
-        dispatched.invocation,
-        dispatched.pending,
-        dispatched.continuations,
-      );
-      if (attackerPlayerId) {
-        state.pendingEffectResume = {
-          phase: "main",
-          playerId: attackerPlayerId,
-        };
-      }
-      state.activePlayer = effect.playerId;
-      return events;
-    }
-    if (attackerPlayerId) {
-      state.phase = "main";
-      state.activePlayer = attackerPlayerId;
-    }
-    return events;
+  if (!mechanic) {
+    throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
   }
-  events.push(...applyRosinanteLifeProtection(state, effect.playerId));
+  const [, , protectorId] = optionId.split(":");
+  const protector =
+    protectorId === undefined
+      ? undefined
+      : replacementProtector(state, effect.playerId, protectorId);
+  const entry = protector && replacementPrograms.get(protector.cardNumber);
+  if (!protector || !entry) {
+    throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
+  }
+  if (entry.oncePerTurn) {
+    state.oncePerTurn.push(
+      replacementKey(state, effect.playerId, protector.instanceId),
+    );
+  }
+  const dispatched = dispatchMechanicInvocations(
+    state,
+    [
+      {
+        context: { sourcePlayerId: effect.playerId, source: protector },
+        program: {
+          // Must pass SOURCE_BINDING: ko-self and trash-self costs act on the card bound to SOURCE_BINDING.
+          effect: replacementCostEffect(
+            { protector, entry },
+            true,
+            SOURCE_BINDING,
+          ),
+        },
+        bindings: {
+          [`${SOURCE_BINDING}-threatened`]: [effect.targetInstanceId],
+        },
+      },
+    ],
+    db,
+  );
+  events.push(...dispatched.events);
   const attackerPlayerId = state.activeAttack?.attackerPlayerId;
   state.activeAttack = null;
   state.pendingTrigger = null;
+  if (dispatched.pending && dispatched.invocation) {
+    state.pendingEffect = mechanicPendingEffect(
+      dispatched.invocation,
+      dispatched.pending,
+      dispatched.continuations,
+    );
+    if (attackerPlayerId) {
+      state.pendingEffectResume = {
+        phase: "main",
+        playerId: attackerPlayerId,
+      };
+    }
+    state.activePlayer = effect.playerId;
+    return events;
+  }
   if (attackerPlayerId) {
     state.phase = "main";
     state.activePlayer = attackerPlayerId;
