@@ -9,7 +9,7 @@ const appUrl = pathToFileURL(
 test("an optional effect's buttons say which clause is being decided", async ({
   page,
 }) => {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
 
   const savedMatch = {

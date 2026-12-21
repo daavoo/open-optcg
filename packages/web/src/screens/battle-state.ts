@@ -3,6 +3,7 @@
  * build the store without importing the whole board.
  */
 import type { PlayerId, PublicEvent } from "@one-piece-sim/protocol";
+import type { HandSortMode } from "../arena-ui.js";
 import type { LlmDebugRecord } from "../battle-llm-debug.js";
 import type { ReplayState } from "../replay.js";
 import type { SimulationState } from "../simulate.js";
@@ -207,6 +208,26 @@ export interface BattleState {
     manual: Record<string, number>;
     plan: string[];
   } | null;
+  /** Visual-only hand sort mode used by the Arena UI (never mutates state). */
+  handSort: HandSortMode;
+  /** Drag offset applied to the Arena floating Decision Dock. */
+  dockOffset: { x: number; y: number };
+  /** Decision identity for resetting `dockOffset` when a new prompt appears. */
+  dockPhaseKey: string | null;
+  /** Whether the floating right-hand Arena side panel is collapsed to a pill. */
+  arenaPanelMinimized: boolean;
+  /** Number of active DON!! cards picked in Arena `"cards"` mode (`0` = none). */
+  arenaDonPickCount: number;
+  /** Whether Arena `"panel"` mode is waiting for a Leader/Character click. */
+  arenaGiveDonMode: boolean;
+  /** Whether the Arena side-panel Settings popover is open. */
+  arenaSettingsOpen: boolean;
+  /** Instance id currently selecting an attack target directly on the Arena board. */
+  arenaAttackerId: string | null;
+  /** Source instance id aiming a multi-target `[Activate: Main]` on the Arena board. */
+  arenaActivateSourceId: string | null;
+  /** Brief non-blocking feedback message shown in the Arena side panel prompt. */
+  arenaHint: string | null;
 }
 
 export function initialBattleState(): BattleState {
@@ -239,5 +260,15 @@ export function initialBattleState(): BattleState {
     heldAutomaticNoticeTitle: null,
     donReturn: null,
     bottomOrder: null,
+    handSort: "original",
+    dockOffset: { x: 0, y: 0 },
+    dockPhaseKey: null,
+    arenaPanelMinimized: false,
+    arenaDonPickCount: 0,
+    arenaGiveDonMode: false,
+    arenaSettingsOpen: false,
+    arenaAttackerId: null,
+    arenaActivateSourceId: null,
+    arenaHint: null,
   };
 }

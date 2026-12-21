@@ -9,7 +9,7 @@ const appUrl = pathToFileURL(
 test("a DON!! payment is named before the Leader's answer to it is reported", async ({
   page,
 }) => {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
 
   const savedMatch = {

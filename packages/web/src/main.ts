@@ -30,6 +30,20 @@ import {
 import { inspectExportedMatch, type RawLlmRecord } from "./diagnostics.js";
 import { parseScorerReview, type ScorerReview } from "./scorer-review.js";
 import { forgetMatch, rememberMatch, resumableMatch } from "./match-resume.js";
+import {
+  BOARD_SKIN_KEY,
+  rememberArenaAnimTier,
+  rememberArenaDonAssign,
+  rememberArenaTheme,
+  resolveArenaAnimTier,
+  resolveArenaDonAssign,
+  resolveArenaTheme,
+  resolveBoardSkin,
+  type ArenaAnimTier,
+  type ArenaDonAssign,
+  type ArenaTheme,
+  type BoardSkin,
+} from "./board-skin.js";
 import { rememberedSetupDecks, rememberSetupDecks } from "./setup-decks.js";
 import { replayTurnStarts, replayViewer, takeoverConfig } from "./replay.js";
 import { beginSimulation } from "./simulate.js";
@@ -53,6 +67,12 @@ import {
 } from "./learned-model.js";
 import * as setupScreen from "./screens/setup.js";
 import type { SeatPilot, SetupContext } from "./screens/setup.js";
+import * as tournamentScreen from "./screens/tournament.js";
+import type {
+  TournamentContext,
+  TournamentState,
+} from "./screens/tournament.js";
+import { bestDeckForLeader, META_LEADER_SHARES } from "./meta-distribution.js";
 import { createBattleScreen, type BattleContext } from "./screens/battle.js";
 import {
   initialBattleState,
@@ -157,6 +177,20 @@ function deleteSavedDeck(deckId: string): void {
     store.analytics,
     (game) => game.firstDeck === deckId || game.secondDeck === deckId,
   );
+  if (store.tournament.yourDeckId === deckId) {
+    store.tournament.yourDeckId = DEFAULT_SETUP_DECKS.p1;
+    store.setupDecks.p1 = DEFAULT_SETUP_DECKS.p1;
+    persistSetupDecks();
+  }
+  store.tournament.opponents = store.tournament.opponents.map((opponent) => {
+    if (opponent.deckId !== deckId) return opponent;
+    const fallbackDeck = bestDeckForLeader(opponent.leader);
+    return {
+      ...opponent,
+      deckId: fallbackDeck,
+      metaShare: META_LEADER_SHARES[opponent.leader] ?? 0,
+    };
+  });
 }
 
 /** A fresh, unique `CUSTOM-` id that no saved deck already owns. */
@@ -185,6 +219,14 @@ interface Store {
   /** Who plays each seat in a local match. Two agents is a match to watch;
       two people is one screen passed between them. */
   seatPilots: Record<PlayerId, SeatPilot>;
+  /** Active 1v1 tabletop UI (`arena` default, `classic` legacy sea-chart). */
+  boardSkin: BoardSkin;
+  /** Arena tabletop lighting (`light` day default, `dark` night). */
+  arenaTheme: ArenaTheme;
+  /** Arena Give DON!! interaction (`cards` default, `panel` floating button). */
+  arenaDonAssign: ArenaDonAssign;
+  /** Arena animation intensity (`immersive` default, `reduced`, `competitive`). */
+  arenaAnimTier: ArenaAnimTier;
   /** The card shown in the "Card details" popup — shared by the deck
       editor's catalog and any in-game card that's clickable but not
       actionable, like a mulligan preview. The two screens never render at
@@ -208,7 +250,17 @@ interface Store {
   editor: EditorState;
   sealed: SealedState;
   analytics: AnalyticsState;
+  tournament: TournamentState;
+  activeView: "tournament" | "setup" | "modes" | "sealed" | "editor" | "analytics";
 }
+
+type EditorReturnTarget =
+  | { kind: "setup" }
+  | { kind: "tournament-self" }
+  | { kind: "tournament-opponent"; index: number };
+
+let editorReturn: EditorReturnTarget = { kind: "setup" };
+let editorInitialDeck = "";
 
 /** Set once a fetched learned model has failed to arrive; see `learnedModelAvailable`. */
 let learnedModelMissing = false;
@@ -221,14 +273,28 @@ const mainWorkerUrl = URL.createObjectURL(
 const mainWorker = new Worker(mainWorkerUrl);
 URL.revokeObjectURL(mainWorkerUrl);
 
+try {
+  localStorage.removeItem(BOARD_SKIN_KEY);
+} catch {
+  // Blocked storage: nothing to clear.
+}
+
+const initialSetupDecks = rememberedSetupDecks(
+  localStorage,
+  DEFAULT_SETUP_DECKS,
+  (id) => Boolean(findDeckManifest(id) ?? initialSavedDecks[id]),
+);
+
 const store: Store = {
   game: null,
   worker: mainWorker,
   savedDecks: initialSavedDecks,
-  setupDecks: rememberedSetupDecks(localStorage, DEFAULT_SETUP_DECKS, (id) =>
-    Boolean(findDeckManifest(id) ?? initialSavedDecks[id]),
-  ),
+  setupDecks: initialSetupDecks,
   seatPilots: { p1: "you", p2: "ai" },
+  boardSkin: resolveBoardSkin(window.location.search),
+  arenaTheme: resolveArenaTheme(localStorage),
+  arenaDonAssign: resolveArenaDonAssign(localStorage),
+  arenaAnimTier: resolveArenaAnimTier(localStorage),
   cardDetailCard: null,
   cardDetailInstance: null,
   importDialogOpen: false,
@@ -254,6 +320,8 @@ const store: Store = {
   },
   sealed: sealedScreen.emptyState(),
   analytics: analyticsScreen.emptyState(),
+  tournament: tournamentScreen.emptyState(initialSetupDecks.p1),
+  activeView: "tournament",
 };
 
 function randomSeed(): string {
@@ -271,6 +339,15 @@ function matDecks(): { self: DeckManifest; opponent: DeckManifest } {
       : findDeckManifest(deckId)) ??
     deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!;
   if (!store.game) {
+    if (store.activeView === "tournament") {
+      const oppDeck =
+        tournamentScreen.activeOpponentDeckId(store.tournament) ??
+        store.tournament.yourDeckId;
+      return {
+        self: deckFor("p1", store.tournament.yourDeckId),
+        opponent: deckFor("p2", oppDeck),
+      };
+    }
     const p1Deck =
       valueOfOptional("p1-deck") ?? "(Red) Monkey.D.Luffy - Starter Deck 31";
     const p2Deck =
@@ -323,7 +400,27 @@ function setMat(
   else root.setAttribute(attribute, mat);
 }
 
+function setArenaTheme(theme: ArenaTheme): void {
+  store.arenaTheme = theme;
+  rememberArenaTheme(localStorage, theme);
+  document.documentElement.dataset.arenaTheme = theme;
+}
+
+function setArenaDonAssign(mode: ArenaDonAssign): void {
+  store.arenaDonAssign = mode;
+  rememberArenaDonAssign(localStorage, mode);
+}
+
+function setArenaAnimTier(tier: ArenaAnimTier): void {
+  store.arenaAnimTier = tier;
+  rememberArenaAnimTier(localStorage, tier);
+  document.documentElement.dataset.anim = tier;
+}
+
 function applyTheme(): void {
+  document.documentElement.dataset.boardSkin = store.boardSkin;
+  document.documentElement.dataset.arenaTheme = store.arenaTheme;
+  document.documentElement.dataset.anim = store.arenaAnimTier;
   const decks = matDecks();
   const [self, selfSecondary] = leaderColors(decks.self);
   const [opponent, opponentSecondary] = leaderColors(decks.opponent);
@@ -353,6 +450,26 @@ function applyTheme(): void {
 }
 
 function goHome(): void {
+  if (tournamentScreen.playingTournamentRound(store.tournament)) {
+    const observation = store.game?.activeObservation;
+    const finished = observation?.phase === "finished";
+    if (
+      !finished &&
+      !window.confirm(
+        "Leave this match? Leaving an unfinished tournament match counts as a loss.",
+      )
+    ) {
+      return;
+    }
+    forgetMatch(localStorage);
+    tournamentScreen.finishRound(
+      store.tournament,
+      tournamentDeps,
+      finished ? (observation.winner ?? null) : null,
+    );
+    showTournament();
+    return;
+  }
   // A Swiss round's match goes back to its event, recorded, rather than home.
   if (sealedScreen.playingEventRound(store.sealed)) {
     const observation = store.game?.activeObservation;
@@ -380,14 +497,29 @@ const battleDeps: BattleContext = {
   worker: store.worker,
   cardDetail: store,
   applyTheme,
+  boardSkin: () => store.boardSkin,
+  arenaTheme: () => store.arenaTheme,
+  setArenaTheme,
+  arenaDonAssign: () => store.arenaDonAssign,
+  setArenaDonAssign,
+  arenaAnimTier: () => store.arenaAnimTier,
+  setArenaAnimTier,
   goHome,
+  exitLabel: () =>
+    tournamentScreen.playingTournamentRound(store.tournament)
+      ? "Back to tournament"
+      : "New match",
   takeSeat,
   onBoardPainted: () => {
     // After the paint, not before: the board may still take a forced pass or
     // two on its way to the screen, and the position remembered should be the
     // one shown. Not a replay: the remembered match is the one to be picked
     // back up, and a trace being watched is nobody's match to resume.
-    if (store.game && !store.battle.replay)
+    if (
+      store.game &&
+      !store.battle.replay &&
+      !tournamentScreen.playingTournamentRound(store.tournament)
+    )
       rememberMatch(localStorage, store.game);
   },
   renderCardDetailDialog: (powerDetails?: ObservedPowerDetails) =>
@@ -509,17 +641,65 @@ function leaveMatch(): void {
  * tests that drive them; nothing on the page leads there.
  */
 function showHome(): void {
-  if (window.location.hash !== "#modes") {
+  if (window.location.hash === "#modes") {
+    store.activeView = "modes";
+    leaveMatch();
+    app.innerHTML = homeScreen.render(homeDeps);
+    // Bound before the icons are hydrated, not after: binding is what points
+    // each painted mode card at its image, and a mode with no painting is
+    // rewritten there as a composed card whose icon still needs hydrating.
+    homeScreen.bind(homeDeps);
+    hydrateIcons();
+    return;
+  }
+  if (window.location.hash === "#1v1") {
     showSetup();
     return;
   }
-  leaveMatch();
-  app.innerHTML = homeScreen.render(homeDeps);
-  // Bound before the icons are hydrated, not after: binding is what points
-  // each painted mode card at its image, and a mode with no painting is
-  // rewritten there as a composed card whose icon still needs hydrating.
-  homeScreen.bind(homeDeps);
+  showTournament();
+}
+
+const tournamentDeps: TournamentContext = {
+  savedDecks: store.savedDecks,
+  persistYourDeck: (deckId) => {
+    store.setupDecks.p1 = deckId;
+    persistSetupDecks();
+  },
+  scorerAvailable: learnedModelAvailable,
+  randomSeed,
+  applyTheme,
+  beginMatch,
+  editDeck: (target, basedOn) => {
+    if (target.kind === "self") {
+      openDeckEditor("p1", basedOn, { kind: "tournament-self" });
+    } else {
+      openDeckEditor("p2", basedOn, {
+        kind: "tournament-opponent",
+        index: target.index,
+      });
+    }
+  },
+  deleteDeck: deleteSavedDeck,
+  rerender: () => {
+    if (store.activeView === "tournament" && !store.game) {
+      renderTournament();
+    }
+  },
+  playTables: playHeadlessTables,
+  storage: localStorage,
+};
+
+function renderTournament(): void {
+  app.innerHTML = tournamentScreen.render(store.tournament, tournamentDeps);
   hydrateIcons();
+  tournamentScreen.bind(store.tournament, tournamentDeps);
+  applyTheme();
+}
+
+function showTournament(): void {
+  store.activeView = "tournament";
+  leaveMatch();
+  renderTournament();
 }
 
 const setupDeps: SetupContext = {
@@ -561,6 +741,7 @@ function renderSetup(): void {
 }
 
 function showSetup(): void {
+  store.activeView = "setup";
   leaveMatch();
   renderSetup();
 }
@@ -595,8 +776,15 @@ function startMatch(config: MatchConfig): void {
  * Leader and no cards: "build your own deck" used to start as a copy of
  * whatever was selected, which meant deleting fifty cards before adding one.
  */
-function openDeckEditor(target: PlayerId, basedOn?: string): void {
+function openDeckEditor(
+  target: PlayerId,
+  basedOn?: string,
+  returnTo: EditorReturnTarget = { kind: "setup" },
+): void {
   readDeckSelects();
+  editorReturn = returnTo;
+  editorInitialDeck = store.setupDecks[target];
+  store.activeView = "editor";
   store.editor.target = target;
   const saved = basedOn ? store.savedDecks[basedOn] : undefined;
   const manifest =
@@ -661,6 +849,7 @@ const sealedDeps: SealedContext = {
 };
 
 function showSealedLobby(): void {
+  store.activeView = "sealed";
   store.game = null;
   battle.clearSelection();
   // An event in progress is where sealed opens until it is left.
@@ -722,7 +911,39 @@ const editorDeps: EditorContext = {
     );
   },
   rerender: renderEditor,
-  goToSetup: showSetup,
+  goToSetup: () => {
+    const returnTarget = editorReturn;
+    editorReturn = { kind: "setup" };
+    if (returnTarget.kind === "tournament-self") {
+      if (store.setupDecks.p1 !== editorInitialDeck) {
+        store.tournament.yourDeckId = store.setupDecks.p1;
+        persistSetupDecks();
+      }
+      showTournament();
+      return;
+    }
+    if (returnTarget.kind === "tournament-opponent") {
+      const updatedDeckId = store.setupDecks.p2;
+      if (updatedDeckId !== editorInitialDeck) {
+        const opp = store.tournament.opponents[returnTarget.index];
+        const manifest =
+          store.savedDecks[updatedDeckId]?.deck ??
+          findDeckManifest(updatedDeckId);
+        if (opp && manifest) {
+          store.tournament.opponents[returnTarget.index] = {
+            ...opp,
+            deckId: updatedDeckId,
+            leader: manifest.leader,
+            metaShare: META_LEADER_SHARES[manifest.leader] ?? 0,
+            source: "edited",
+          };
+        }
+      }
+      showTournament();
+      return;
+    }
+    showSetup();
+  },
 };
 
 function renderEditor(): void {
@@ -771,6 +992,7 @@ const analyticsDeps: AnalyticsContext = {
 };
 
 function showAnalytics(): void {
+  store.activeView = "analytics";
   store.game = null;
   battle.clearSelection();
   readDeckSelects();
@@ -946,5 +1168,9 @@ if (typeof __TEST_HOOKS__ !== "undefined" && __TEST_HOOKS__) {
     window as unknown as { __openOptcgLoadText?: typeof loadPrintedText }
   ).__openOptcgLoadText = loadPrintedText;
 }
+
+window.addEventListener("hashchange", () => {
+  if (!store.game) showHome();
+});
 
 goHome();

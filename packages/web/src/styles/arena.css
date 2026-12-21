@@ -1,0 +1,3382 @@
+/* ============================================================================
+   ARENA 1v1 TABLETOP UI — Faithful OPlayTCG /play design
+   Scoped entirely under html[data-board-skin="arena"] so Classic remains
+   untouched when selected. Defaults to OPlayTCG's crisp Day/Light theme with
+   a live Day/Night toggle (data-arena-theme="light" | "dark").
+   ========================================================================= */
+
+/* Hide Arena-only markup when Classic is active. */
+html[data-board-skin="classic"] .don-peek-fan,
+html[data-board-skin="classic"] .arena-don-stats,
+html[data-board-skin="classic"] .arena-cost-title,
+html[data-board-skin="classic"] .arena-no-don,
+html[data-board-skin="classic"] .cost-don-gap,
+html[data-board-skin="classic"] .arena-don-panel,
+html[data-board-skin="classic"] .arena-don-pick-badge,
+html[data-board-skin="classic"] .arena-settings-popover,
+html[data-board-skin="classic"] .arena-don-cancel-btn,
+html[data-board-skin="classic"] .power-delta,
+html[data-board-skin="classic"] .arena-seam-battle,
+html[data-board-skin="classic"] .arena-arrow-layer,
+html[data-board-skin="classic"] .arena-hover-preview,
+html[data-board-skin="classic"] .arena-dock-grip,
+html[data-board-skin="classic"] .arena-hand-sort,
+html[data-board-skin="classic"] .arena-hand-header,
+html[data-board-skin="classic"] .arena-hand-count-pill,
+html[data-board-skin="classic"] .arena-player-chip,
+html[data-board-skin="classic"] .arena-mat-watermark,
+html[data-board-skin="classic"] .arena-life-title,
+html[data-board-skin="classic"] .arena-side-rail,
+html[data-board-skin="classic"] .arena-pile-edge,
+html[data-board-skin="classic"] .arena-kw-badges,
+html[data-board-skin="classic"] .arena-card-foil,
+html[data-board-skin="classic"] .arena-card-actions,
+html[data-board-skin="classic"] .sim-lockon,
+html[data-board-skin="classic"] .arena-trigger-stage,
+html[data-board-skin="classic"] .arena-mulligan-hint,
+html[data-board-skin="classic"] .mulligan-label-arena,
+html[data-board-skin="classic"] .arena-fullscreen-btn,
+html[data-board-skin="classic"] .arena-end-turn-float {
+  display: none !important;
+}
+
+html[data-board-skin="classic"] .arena-cost-wrap {
+  display: contents;
+}
+
+/* ----------------------------------------------------------------------------
+   OPlayTCG Day (default) & Night Theme Tokens
+   ------------------------------------------------------------------------- */
+html[data-board-skin="arena"] {
+  --sim-table: radial-gradient(
+    130% 90% at 50% 40%,
+    #f3f7fb 0%,
+    #e3ebf4 55%,
+    #d3dfec 100%
+  );
+  --sim-felt-1: #e6edf5;
+  --sim-felt-2: #d9e3ee;
+  --arena-surface: #ffffff;
+  --arena-surface-2: #f1f5f9;
+  --arena-text: #0f172a;
+  --arena-text-muted: #475569;
+  --arena-text-faint: #64748b;
+  --arena-line: rgba(15, 23, 42, 0.16);
+  --arena-tray-bg: rgba(0, 0, 0, 0.14);
+  --arena-tray-shadow: inset 0 1px 8px rgba(0, 0, 0, 0.24);
+  --arena-accent: #1e68b8;
+  --arena-accent-soft: #eff6ff;
+  --arena-gold: #d97706;
+  --arena-rosa: #be123c;
+  --arena-panel-bg: linear-gradient(180deg, #ffffff 0%, #f5f8fc 100%);
+  --arena-panel-edge: rgba(15, 23, 42, 0.15);
+  --arena-panel-shadow:
+    0 1px 2px rgba(10, 26, 46, 0.08),
+    0 14px 34px rgba(10, 26, 46, 0.16);
+  --arena-key-bg: #eef2f7;
+  --arena-key-lip: #cbd5e1;
+  --arena-key-fg: #1e293b;
+  --arena-key-hover: #e2e8f0;
+  --arena-chip-bg: rgba(10, 26, 46, 0.07);
+  --arena-btn-primary-bg: #0b192c;
+  --arena-btn-primary-fg: #ffffff;
+  --arena-action-bg: #0a1a2e;
+  --arena-action-fg: #fff4e2;
+  --arena-btn-secondary-bg: #e2e8f0;
+  --arena-btn-secondary-fg: #0f172a;
+  --arena-mat-inset: rgba(255, 255, 255, 0.55);
+  --arena-watermark-opacity: 0.18;
+  --arena-slot-border: rgba(71, 85, 105, 0.5);
+  --arena-m-menta: #016a2f;
+  --arena-m-lavanda: #6441c0;
+  --arena-m-azur: #1e68b8;
+  --arena-m-arena: #8a5a00;
+  --arena-scrim: rgba(10, 26, 46, 0.5);
+}
+
+html[data-board-skin="arena"][data-arena-theme="dark"] {
+  --sim-table: radial-gradient(
+    130% 90% at 50% 40%,
+    #0f1d30 0%,
+    #0a1524 55%,
+    #050b16 100%
+  );
+  --sim-felt-1: #10203a;
+  --sim-felt-2: #0b172a;
+  --arena-surface: #0c1a2d;
+  --arena-surface-2: #11233a;
+  --arena-text: #f3f6fa;
+  --arena-text-muted: #c5cdd8;
+  --arena-text-faint: #97a3b4;
+  --arena-line: rgba(170, 200, 240, 0.2);
+  --arena-tray-bg: rgba(0, 0, 0, 0.24);
+  --arena-tray-shadow: inset 0 1px 8px rgba(0, 0, 0, 0.38);
+  --arena-accent: #5ccbf2;
+  --arena-accent-soft: rgba(92, 203, 242, 0.14);
+  --arena-gold: #fbbf24;
+  --arena-rosa: #fb7185;
+  --arena-panel-bg: linear-gradient(180deg, #11243d 0%, #0c1a2d 62%);
+  --arena-panel-edge: rgba(170, 200, 240, 0.22);
+  --arena-panel-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  --arena-key-bg: #162944;
+  --arena-key-lip: #091322;
+  --arena-key-fg: #e2e8f0;
+  --arena-key-hover: #1e3759;
+  --arena-chip-bg: rgba(255, 255, 255, 0.1);
+  --arena-btn-primary-bg: #5ccbf2;
+  --arena-btn-primary-fg: #04121f;
+  --arena-action-bg: #fff4e2;
+  --arena-action-fg: #0a1a2e;
+  --arena-btn-secondary-bg: #1e334f;
+  --arena-btn-secondary-fg: #f1f5f9;
+  --arena-mat-inset: rgba(255, 255, 255, 0.08);
+  --arena-watermark-opacity: 0.12;
+  --arena-slot-border: rgba(148, 163, 184, 0.45);
+  --arena-m-menta: #0ec65f;
+  --arena-m-lavanda: #aa99fe;
+  --arena-m-azur: #5ccbf2;
+  --arena-m-arena: #ffc872;
+  --arena-scrim: rgba(2, 7, 15, 0.74);
+}
+
+/* Vibrant OPlayTCG Leader RGB values for dual-corner mat washes. */
+html[data-board-skin="arena"][data-theme="red"] { --arena-self-c1: #ef4444; }
+html[data-board-skin="arena"][data-theme="blue"] { --arena-self-c1: #3b82f6; }
+html[data-board-skin="arena"][data-theme="green"] { --arena-self-c1: #22c55e; }
+html[data-board-skin="arena"][data-theme="purple"] { --arena-self-c1: #a855f7; }
+html[data-board-skin="arena"][data-theme="yellow"] { --arena-self-c1: #eab308; }
+html[data-board-skin="arena"][data-theme="black"] { --arena-self-c1: #05070a; }
+html[data-board-skin="arena"][data-arena-theme="dark"][data-theme="black"] { --arena-self-c1: #9ca3af; }
+
+html[data-board-skin="arena"][data-theme-secondary="red"] { --arena-self-c2: #ef4444; }
+html[data-board-skin="arena"][data-theme-secondary="blue"] { --arena-self-c2: #3b82f6; }
+html[data-board-skin="arena"][data-theme-secondary="green"] { --arena-self-c2: #22c55e; }
+html[data-board-skin="arena"][data-theme-secondary="purple"] { --arena-self-c2: #a855f7; }
+html[data-board-skin="arena"][data-theme-secondary="yellow"] { --arena-self-c2: #eab308; }
+html[data-board-skin="arena"][data-theme-secondary="black"] { --arena-self-c2: #05070a; }
+html[data-board-skin="arena"][data-arena-theme="dark"][data-theme-secondary="black"] { --arena-self-c2: #9ca3af; }
+
+html[data-board-skin="arena"][data-opp-theme="red"] { --arena-opp-c1: #ef4444; }
+html[data-board-skin="arena"][data-opp-theme="blue"] { --arena-opp-c1: #3b82f6; }
+html[data-board-skin="arena"][data-opp-theme="green"] { --arena-opp-c1: #22c55e; }
+html[data-board-skin="arena"][data-opp-theme="purple"] { --arena-opp-c1: #a855f7; }
+html[data-board-skin="arena"][data-opp-theme="yellow"] { --arena-opp-c1: #eab308; }
+html[data-board-skin="arena"][data-opp-theme="black"] { --arena-opp-c1: #05070a; }
+html[data-board-skin="arena"][data-arena-theme="dark"][data-opp-theme="black"] { --arena-opp-c1: #9ca3af; }
+
+html[data-board-skin="arena"][data-opp-theme-secondary="red"] { --arena-opp-c2: #ef4444; }
+html[data-board-skin="arena"][data-opp-theme-secondary="blue"] { --arena-opp-c2: #3b82f6; }
+html[data-board-skin="arena"][data-opp-theme-secondary="green"] { --arena-opp-c2: #22c55e; }
+html[data-board-skin="arena"][data-opp-theme-secondary="purple"] { --arena-opp-c2: #a855f7; }
+html[data-board-skin="arena"][data-opp-theme-secondary="yellow"] { --arena-opp-c2: #eab308; }
+html[data-board-skin="arena"][data-opp-theme-secondary="black"] { --arena-opp-c2: #05070a; }
+html[data-board-skin="arena"][data-arena-theme="dark"][data-opp-theme-secondary="black"] { --arena-opp-c2: #9ca3af; }
+
+/* ----------------------------------------------------------------------------
+   Full-Viewport Table Shell
+   ------------------------------------------------------------------------- */
+html[data-board-skin="arena"] .game-shell {
+  --cf: clamp(92px, 15.4svh, 200px);
+  --cw: calc(var(--cf) * 5 / 7);
+  --cs: calc(var(--cf) * 0.62);
+  --csw: calc(var(--cs) * 5 / 7);
+  --arena-ch: clamp(112px, 15.9svh, 206px);
+  --arena-ch-opp: calc(var(--arena-ch) * 0.72);
+  --hand-h: var(--arena-ch);
+  --arena-mat-max-w: min(calc(var(--cf) * 6 + 48px), 58vw);
+
+  background: var(--sim-table);
+  color: var(--arena-text);
+}
+
+html[data-board-skin="arena"] .arena-fullscreen-btn {
+  position: fixed;
+  top: max(0.5rem, env(safe-area-inset-top));
+  left: 8px;
+  z-index: 40;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--arena-panel-edge);
+  background: var(--arena-surface);
+  color: var(--arena-text);
+  box-shadow: var(--arena-panel-shadow);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+html[data-board-skin="arena"] .arena-fullscreen-btn:hover {
+  background: var(--arena-surface-2);
+}
+
+html[data-board-skin="arena"] .arena-fullscreen-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+html[data-board-skin="arena"] .table {
+  background: var(--sim-table);
+  overflow: hidden;
+}
+
+/* Drop Classic sea chart. */
+html[data-board-skin="arena"] .table::before {
+  display: none;
+}
+
+/* Subtle centered gold divider line between both mats. */
+html[data-board-skin="arena"] .table::after {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  width: min(44vw, 560px);
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(251, 191, 36, 0.45) 50%,
+    transparent 100%
+  );
+  background-color: transparent;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+html[data-board-skin="arena"] .table.targeting::after {
+  background-color: transparent;
+  opacity: 0.45;
+}
+
+html[data-board-skin="arena"] .player-board::before,
+html[data-board-skin="arena"] .self-board::after,
+html[data-board-skin="arena"] .opponent-board::after {
+  display: none;
+}
+
+/* ----------------------------------------------------------------------------
+   Dual-Corner Pastel Leader Mat Felt & Active Border Glow
+   ------------------------------------------------------------------------- */
+html[data-board-skin="arena"] .player-mat {
+  position: relative;
+  border: 1.5px solid color-mix(in srgb, var(--arena-self-c1, #3b82f6) 55%, transparent);
+  border-radius: 12px;
+  background:
+    radial-gradient(
+      115% 90% at 0% 0%,
+      color-mix(in srgb, var(--arena-self-c1, #3b82f6) 55%, transparent) 0%,
+      color-mix(in srgb, var(--arena-self-c1, #3b82f6) 25%, transparent) 38%,
+      transparent 75%
+    ),
+    radial-gradient(
+      115% 90% at 100% 100%,
+      color-mix(in srgb, var(--arena-self-c2, var(--arena-self-c1, #3b82f6)) 55%, transparent) 0%,
+      color-mix(in srgb, var(--arena-self-c2, var(--arena-self-c1, #3b82f6)) 25%, transparent) 38%,
+      transparent 75%
+    ),
+    linear-gradient(160deg, var(--sim-felt-1), var(--sim-felt-2));
+  box-shadow:
+    inset 0 1px 0 var(--arena-mat-inset),
+    inset 0 2px 26px rgba(0, 0, 0, 0.14);
+}
+
+html[data-board-skin="arena"] .opponent-board .player-mat {
+  border-color: color-mix(in srgb, var(--arena-opp-c1, #a855f7) 55%, transparent);
+  background:
+    radial-gradient(
+      115% 90% at 0% 0%,
+      color-mix(in srgb, var(--arena-opp-c1, #a855f7) 55%, transparent) 0%,
+      color-mix(in srgb, var(--arena-opp-c1, #a855f7) 25%, transparent) 38%,
+      transparent 75%
+    ),
+    radial-gradient(
+      115% 90% at 100% 100%,
+      color-mix(in srgb, var(--arena-opp-c2, var(--arena-opp-c1, #a855f7)) 55%, transparent) 0%,
+      color-mix(in srgb, var(--arena-opp-c2, var(--arena-opp-c1, #a855f7)) 25%, transparent) 38%,
+      transparent 75%
+    ),
+    linear-gradient(160deg, var(--sim-felt-1), var(--sim-felt-2));
+}
+
+html[data-board-skin="arena"][data-arena-theme="dark"] .player-mat {
+  background:
+    radial-gradient(
+      115% 90% at 0% 0%,
+      color-mix(in srgb, var(--arena-self-c1, #3b82f6) 42%, transparent) 0%,
+      color-mix(in srgb, var(--arena-self-c1, #3b82f6) 19%, transparent) 38%,
+      transparent 75%
+    ),
+    radial-gradient(
+      115% 90% at 100% 100%,
+      color-mix(in srgb, var(--arena-self-c2, var(--arena-self-c1, #3b82f6)) 42%, transparent) 0%,
+      color-mix(in srgb, var(--arena-self-c2, var(--arena-self-c1, #3b82f6)) 19%, transparent) 38%,
+      transparent 75%
+    ),
+    linear-gradient(160deg, var(--sim-felt-1), var(--sim-felt-2));
+}
+
+html[data-board-skin="arena"][data-arena-theme="dark"] .opponent-board .player-mat {
+  background:
+    radial-gradient(
+      115% 90% at 0% 0%,
+      color-mix(in srgb, var(--arena-opp-c1, #a855f7) 42%, transparent) 0%,
+      color-mix(in srgb, var(--arena-opp-c1, #a855f7) 19%, transparent) 38%,
+      transparent 75%
+    ),
+    radial-gradient(
+      115% 90% at 100% 100%,
+      color-mix(in srgb, var(--arena-opp-c2, var(--arena-opp-c1, #a855f7)) 42%, transparent) 0%,
+      color-mix(in srgb, var(--arena-opp-c2, var(--arena-opp-c1, #a855f7)) 19%, transparent) 38%,
+      transparent 75%
+    ),
+    linear-gradient(160deg, var(--sim-felt-1), var(--sim-felt-2));
+}
+
+html[data-board-skin="arena"] .player-board.active-side {
+  box-shadow: none;
+}
+
+html[data-board-skin="arena"] .self-board.active-side .player-mat {
+  border-color: var(--arena-accent);
+  box-shadow:
+    0 0 0 1px var(--arena-accent),
+    0 0 16px -4px color-mix(in srgb, var(--arena-accent) 65%, transparent),
+    inset 0 1px 0 var(--arena-mat-inset),
+    inset 0 2px 22px rgba(0, 0, 0, 0.12);
+}
+
+html[data-board-skin="arena"] .opponent-board.active-side .player-mat {
+  border-color: var(--arena-opp-c1, #a855f7);
+  box-shadow:
+    0 0 0 1px var(--arena-opp-c1, #a855f7),
+    0 0 16px -4px color-mix(in srgb, var(--arena-opp-c1, #a855f7) 60%, transparent),
+    inset 0 1px 0 var(--arena-mat-inset),
+    inset 0 2px 22px rgba(0, 0, 0, 0.12);
+}
+
+/* Tactile OPlayTCG .ms-key button style. */
+html[data-board-skin="arena"] .arena-ms-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 28px;
+  padding: 0 0.55rem;
+  border: 1px solid var(--arena-line);
+  border-radius: 8px;
+  background: var(--arena-key-bg);
+  color: var(--arena-key-fg);
+  box-shadow: 0 2px 0 var(--arena-key-lip);
+  font: 600 0.72rem/1 var(--font-display);
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    transform 80ms ease,
+    box-shadow 80ms ease;
+}
+
+html[data-board-skin="arena"] .arena-ms-key:hover {
+  background: var(--arena-key-hover);
+}
+
+html[data-board-skin="arena"] .arena-ms-key:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--arena-key-lip);
+}
+
+html[data-board-skin="arena"] .arena-ms-key svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+/* ----------------------------------------------------------------------------
+   Desktop 3-Column OPlayTCG Layout (Mats centered, Hands/Chips/Panel outside)
+   ------------------------------------------------------------------------- */
+@media (min-width: 761px) {
+  html[data-board-skin="arena"] .table {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 4px 12px;
+  }
+
+  html[data-board-skin="arena"] .player-board {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    flex: 0 0 auto;
+    padding: 0;
+    gap: 0;
+    overflow: visible;
+  }
+
+  html[data-board-skin="arena"] .mat-frame {
+    position: relative;
+    container-type: normal;
+    display: block;
+    width: var(--arena-mat-max-w);
+    height: auto;
+    overflow: visible;
+  }
+
+  /* Outside-left Player Chips (AI · Expert / You Turn). */
+  html[data-board-skin="arena"] .arena-player-chip {
+    position: absolute;
+    right: calc(100% + 10px);
+    top: 4px;
+    z-index: 12;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    padding: 0.34rem 0.65rem;
+    border-radius: 9px;
+    background: rgba(10, 10, 12, 0.68);
+    border: 1.5px solid color-mix(in srgb, var(--arena-opp-c1, #a855f7) 85%, transparent);
+    color: #fff;
+    font: 800 0.78rem/1 var(--font-display);
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+  }
+
+  html[data-board-skin="arena"] .arena-player-chip.self-chip {
+    border-color: color-mix(in srgb, var(--arena-self-c1, #ef4444) 85%, transparent);
+  }
+
+  html[data-board-skin="arena"] .arena-player-chip.is-turn {
+    background: var(--arena-accent);
+    border-color: var(--arena-accent);
+    color: #fff;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--arena-accent) 45%, transparent);
+  }
+
+  html[data-board-skin="arena"][data-arena-theme="dark"] .arena-player-chip.is-turn {
+    color: #04121f;
+  }
+
+  html[data-board-skin="arena"] .arena-player-chip.opp-chip.is-turn {
+    border-color: color-mix(in srgb, var(--arena-opp-c1, #a855f7) 95%, transparent);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--arena-opp-c1, #a855f7) 45%, transparent);
+  }
+
+  html[data-board-skin="arena"] .arena-chip-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--arena-opp-c1, #a855f7);
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.55);
+  }
+
+  html[data-board-skin="arena"] .arena-player-chip.self-chip .arena-chip-dot {
+    background: var(--arena-self-c1, #ef4444);
+  }
+
+  html[data-board-skin="arena"] .arena-turn-badge {
+    padding: 0.16rem 0.35rem;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font: 800 0.56rem/1 var(--font-display);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  html[data-board-skin="arena"][data-arena-theme="dark"] .arena-player-chip.is-turn .arena-turn-badge {
+    background: rgba(4, 18, 31, 0.2);
+    color: #04121f;
+  }
+
+  /* Two-column OPlayTCG mat grid: side column (Life + DON!! deck) + non-equal 3-row field stack. */
+  html[data-board-skin="arena"] .player-mat {
+    container-type: normal;
+    width: 100%;
+    height: auto;
+    --card-h: var(--cf);
+    --leader-h: var(--cf);
+    --slot-h: var(--cf);
+    padding: 4px;
+    column-gap: 8px;
+    row-gap: 4px;
+    justify-content: stretch;
+    align-items: stretch;
+    grid-template-columns: calc(var(--cf) + 24px) minmax(0, 1fr);
+    grid-template-rows: calc(var(--cf) + 16px) calc(var(--cf) + 12px) calc(var(--cs) + 14px);
+  }
+
+  html[data-board-skin="arena"] .opponent-board .player-mat {
+    grid-template-columns: minmax(0, 1fr) calc(var(--cf) + 24px);
+    grid-template-rows: calc(var(--cs) + 14px) calc(var(--cf) + 12px) calc(var(--cf) + 16px);
+  }
+
+  /* Subtle OPEN OPTCG watermark in the open side of the middle row (never overlaps Leader). */
+  html[data-board-skin="arena"] .arena-mat-watermark {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: start;
+    align-self: center;
+    width: calc(86% - var(--cw) * 3 - 86px);
+    margin-left: 1%;
+    text-align: center;
+    font: 900 italic clamp(0.85rem, 1.35vw, 1.2rem) / 1 var(--font-display);
+    letter-spacing: 0.06em;
+    color: var(--arena-text);
+    opacity: var(--arena-watermark-opacity);
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  html[data-board-skin="arena"] .opponent-board .arena-mat-watermark {
+    grid-column: 1;
+    justify-self: end;
+    margin-left: 0;
+    margin-right: 1%;
+  }
+
+  /* Self Mat placement (Life top-left, DON!! deck bottom-left, Char row seam). */
+  html[data-board-skin="arena"] .self-board .player-mat > .life-zone {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: start;
+  }
+  html[data-board-skin="arena"] .self-board .player-mat > .don-deck-zone {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: end;
+    justify-self: center;
+    width: fit-content;
+  }
+  html[data-board-skin="arena"] .self-board .player-mat > .character-row {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  html[data-board-skin="arena"] .self-board .player-mat > .mat-leader {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    margin-right: calc(14% + var(--cw) * 2 + 64px);
+  }
+  html[data-board-skin="arena"] .self-board .player-mat > .mat-stage {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    margin-right: calc(8% + var(--cw) + 26px);
+  }
+  html[data-board-skin="arena"] .self-board .player-mat > .deck-pile {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    margin-right: 8%;
+  }
+  html[data-board-skin="arena"] .self-board .player-mat > .arena-cost-wrap {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: start;
+    width: calc(100% - var(--csw) - 26px);
+    height: 100%;
+    position: relative;
+    overflow: visible;
+  }
+  html[data-board-skin="arena"] .self-board .arena-cost-wrap > .cost-area {
+    width: 100%;
+    height: 100%;
+  }
+  html[data-board-skin="arena"] .self-board .player-mat > .trash-zone-button {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: end;
+  }
+
+  /* Opponent Mat placement (mirrored: DON!! deck top-right, Life bottom-right). */
+  html[data-board-skin="arena"] .opponent-board .player-mat > .trash-zone-button {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+  html[data-board-skin="arena"] .opponent-board .player-mat > .cost-area {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+    width: calc(100% - var(--csw) - 26px);
+  }
+  html[data-board-skin="arena"] .opponent-board .player-mat > .deck-pile {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    margin-left: 8%;
+  }
+  html[data-board-skin="arena"] .opponent-board .player-mat > .mat-stage {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    margin-left: calc(8% + var(--cw) + 26px);
+  }
+  html[data-board-skin="arena"] .opponent-board .player-mat > .mat-leader {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    margin-left: calc(14% + var(--cw) * 2 + 64px);
+  }
+  html[data-board-skin="arena"] .opponent-board .player-mat > .character-row {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  html[data-board-skin="arena"] .opponent-board .player-mat > .don-deck-zone {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    justify-self: center;
+    width: fit-content;
+  }
+  html[data-board-skin="arena"] .opponent-board .player-mat > .life-zone {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    align-self: end;
+  }
+
+  /* Recessed OPlayTCG Zone Trays. */
+  html[data-board-skin="arena"] .character-row,
+  html[data-board-skin="arena"] .mat-leader,
+  html[data-board-skin="arena"] .mat-stage,
+  html[data-board-skin="arena"] .deck-pile,
+  html[data-board-skin="arena"] .trash-zone-button,
+  html[data-board-skin="arena"] .don-deck-zone,
+  html[data-board-skin="arena"] .cost-area {
+    border: 1px solid var(--arena-line);
+    border-radius: 6px;
+    background: var(--arena-tray-bg);
+    box-shadow: var(--arena-tray-shadow);
+  }
+
+  html[data-board-skin="arena"] .mat-leader,
+  html[data-board-skin="arena"] .mat-stage,
+  html[data-board-skin="arena"] .deck-pile,
+  html[data-board-skin="arena"] .trash-zone-button,
+  html[data-board-skin="arena"] .don-deck-zone {
+    padding: 4px 6px;
+  }
+
+  html[data-board-skin="arena"] .deck-pile small,
+  html[data-board-skin="arena"] .trash-zone-button small,
+  html[data-board-skin="arena"] .don-deck-zone small,
+  html[data-board-skin="arena"] .cost-area-label {
+    display: none;
+  }
+
+  /* Bottom-right black count badges on Deck and DON!! deck (matching OPlayTCG 45 / 10). */
+  html[data-board-skin="arena"] .deck-pile b,
+  html[data-board-skin="arena"] .don-deck-zone > b,
+  html[data-board-skin="arena"] .trash-zone-button b {
+    top: auto;
+    left: auto;
+    right: 6px;
+    bottom: 6px;
+    transform: none;
+    padding: 0.18rem 0.38rem;
+    border-radius: 6px;
+    background: rgba(10, 14, 22, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font: 700 0.72rem/1 var(--font-mono);
+  }
+
+  html[data-board-skin="arena"] .trash-zone-button:has(.trash-empty-slot) b {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .trash-zone-button {
+    width: calc(var(--csw) + 16px);
+    height: 100%;
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  html[data-board-skin="arena"] .trash-zone-button .trash-empty-slot,
+  html[data-board-skin="arena"] .trash-zone-button .trash-top-face,
+  html[data-board-skin="arena"] .trash-zone-button .trash-top-face .game-card {
+    height: var(--cs);
+    width: var(--csw);
+  }
+
+  html[data-board-skin="arena"] .trash-empty-slot {
+    border: 1px dashed var(--arena-slot-border);
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+  }
+
+  html[data-board-skin="arena"] .trash-empty-slot::after {
+    content: "Trash";
+    color: var(--arena-text-faint);
+    font: 600 0.68rem/1 var(--font-display);
+  }
+
+  html[data-board-skin="arena"] .don-deck-zone .don-slot,
+  html[data-board-skin="arena"] .don-deck-zone .don-card {
+    height: calc(var(--cf) * 0.82);
+    width: calc(var(--cf) * 0.82 * 5 / 7);
+  }
+
+  /* Character Area tray + 5 dashed Character slots + corner label. */
+  html[data-board-skin="arena"] .character-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 4px 10px;
+  }
+
+  html[data-board-skin="arena"] .opponent-board .character-row {
+    justify-content: center;
+  }
+
+  html[data-board-skin="arena"] .character-row::after {
+    content: "Character area";
+    position: absolute;
+    font: 600 0.64rem/1 var(--font-display);
+    color: var(--arena-text-muted);
+    opacity: 0.72;
+    pointer-events: none;
+  }
+
+  html[data-board-skin="arena"] .self-board .character-row::after {
+    top: 4px;
+    right: 8px;
+  }
+
+  html[data-board-skin="arena"] .opponent-board .character-row::after {
+    bottom: 4px;
+    left: 8px;
+  }
+
+  html[data-board-skin="arena"] .character-row > * {
+    flex: 0 0 auto;
+    transition:
+      margin 160ms ease,
+      transform 160ms ease;
+  }
+
+  html[data-board-skin="arena"] .empty-slot,
+  html[data-board-skin="arena"] .empty-slot.character {
+    height: var(--cf);
+    border: 1px dashed var(--arena-slot-border);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--arena-text-faint);
+    font: 600 0.64rem/1 var(--font-display);
+    letter-spacing: 0.01em;
+    text-transform: none;
+  }
+
+  /* Rose-framed Life · N box with horizontal 90deg stacked Life cards. */
+  html[data-board-skin="arena"] .life-zone {
+    width: 100%;
+    padding: 6px 5px;
+    border: 1px solid rgba(244, 63, 94, 0.45);
+    border-radius: 8px;
+    background: rgba(244, 63, 94, 0.16);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  html[data-board-skin="arena"] .life-stack {
+    width: 100%;
+    height: auto;
+    min-height: 30px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  html[data-board-skin="arena"] .arena-life-title {
+    display: block;
+    color: var(--arena-rosa);
+    font: 800 0.72rem/1 var(--font-display);
+    white-space: nowrap;
+  }
+
+  html[data-board-skin="arena"] .life-stack > b {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  html[data-board-skin="arena"] .life-slots {
+    position: relative;
+    display: block;
+    width: var(--cf);
+    height: calc(var(--cw) + 4 * min(30px, var(--cf) * 0.215));
+  }
+
+  html[data-board-skin="arena"] .life-stack.life-empty .life-slots {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .life-zone:has(.life-empty) {
+    padding: 7px 6px;
+  }
+
+  html[data-board-skin="arena"] .life-stack.life-empty {
+    min-height: 0;
+    gap: 0;
+  }
+
+  html[data-board-skin="arena"] .life-slot {
+    left: 50%;
+    right: auto;
+    top: calc(var(--stack) * min(30px, var(--cf) * 0.215));
+    margin-top: calc((var(--cw) - var(--cf)) / 2);
+    width: var(--cw);
+    height: var(--cf);
+    transform: translateX(-50%) rotate(90deg);
+    transform-origin: center center;
+  }
+
+  html[data-board-skin="arena"] .life-slot .physical-card-back {
+    height: 100%;
+  }
+
+  html[data-board-skin="arena"] .life-slot.face-up {
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.92);
+  }
+
+  html[data-board-skin="arena"] .life-slot.face-up .game-card {
+    width: 100%;
+    height: 100%;
+  }
+
+  html[data-board-skin="arena"] .life-stack.life-danger::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 9px;
+    pointer-events: none;
+    box-shadow:
+      0 0 16px 3px rgba(244, 63, 94, 0.65),
+      inset 0 0 0 1.5px rgba(244, 63, 94, 0.9);
+    animation: arena-life-danger 1.4s ease-in-out infinite;
+  }
+
+  /* Cost Area tray matching OPlayTCG legends. */
+  html[data-board-skin="arena"] .cost-area {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 10px 18px;
+    height: 100%;
+    width: 100%;
+    cursor: pointer;
+  }
+
+  html[data-board-skin="arena"] .cost-dons {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  html[data-board-skin="arena"] .arena-empty-don-slot {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .arena-no-don {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    font: 600 0.72rem/1 var(--font-display);
+    color: var(--arena-text-muted);
+    opacity: 0.78;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  html[data-board-skin="arena"] .arena-don-stats {
+    position: absolute;
+    left: 8px;
+    bottom: 4px;
+    font: 600 11.5px/1.1 var(--font-display);
+    letter-spacing: 0.01em;
+    color: rgba(255, 255, 255, 0.95);
+    text-shadow:
+      0 0 1px #000,
+      0 0 1px #000,
+      0 0 2px #000,
+      0 1px 3px rgba(0, 0, 0, 0.75);
+    opacity: 1;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  html[data-board-skin="arena"] .arena-cost-title {
+    position: absolute;
+    right: 8px;
+    bottom: 4px;
+    font: 600 11.5px/1.1 var(--font-display);
+    color: rgba(255, 255, 255, 0.95);
+    text-shadow:
+      0 0 1px #000,
+      0 0 1px #000,
+      0 0 2px #000,
+      0 1px 3px rgba(0, 0, 0, 0.75);
+    opacity: 1;
+    pointer-events: none;
+  }
+
+  html[data-board-skin="arena"] .cost-don-gap {
+    flex: 0 0 calc(var(--cf) * 0.24);
+  }
+
+  html[data-board-skin="arena"] .cost-area .don-slot,
+  html[data-board-skin="arena"] .cost-area .don-slot .don-card {
+    height: calc(var(--cs) * 0.92);
+    width: calc(var(--cs) * 0.92 * 5 / 7);
+  }
+
+  html[data-board-skin="arena"] .cost-area .don-slot.rested {
+    width: calc(var(--cs) * 0.92);
+  }
+
+  html[data-board-skin="arena"] .don-slot.active + .don-slot.active {
+    margin-left: min(
+      6px,
+      calc(
+        (var(--cf) * 3.8 - var(--don-count, 1) * var(--cf) * 0.56) /
+          max(1, var(--don-count, 1) - 1)
+      )
+    );
+  }
+
+  html[data-board-skin="arena"] .don-slot.rested + .don-slot.rested {
+    margin-left: calc(var(--cf) * -0.58);
+  }
+
+  html[data-board-skin="arena"] .don-slot.rested .don-card {
+    filter: grayscale(1) brightness(0.45);
+  }
+
+  html[data-board-skin="arena"] .don-slot.active .don-card {
+    box-shadow: 0 0 0 1px #fcd34d, 0 1px 3px rgba(0, 0, 0, 0.35);
+    border-radius: 4px;
+  }
+
+  html[data-board-skin="arena"] .don-slot.arena-don-interactive {
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.14s ease;
+  }
+
+  html[data-board-skin="arena"] .don-slot.arena-don-picked {
+    transform: translateY(-6px);
+    z-index: 12;
+  }
+
+  html[data-board-skin="arena"] .don-slot.arena-don-picked .don-card {
+    box-shadow: 0 0 0 2px #34d399, 0 4px 10px rgba(0, 0, 0, 0.4);
+    filter: brightness(1.1);
+  }
+
+  html[data-board-skin="arena"] .arena-don-pick-badge {
+    position: absolute;
+    right: -4px;
+    top: -4px;
+    z-index: 20;
+    display: grid;
+    min-width: 16px;
+    height: 16px;
+    place-items: center;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #34d399;
+    color: #000000;
+    font: 800 11px/1 var(--font-display);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+  }
+
+  /* OPlayTCG "panel" mode vertical floating Give DON!! card anchored above left edge of Cost Area. */
+  html[data-board-skin="arena"] .self-board .arena-don-panel {
+    position: absolute;
+    bottom: calc(100% + 2px);
+    left: 4px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px;
+    border: 2px solid var(--arena-accent);
+    border-radius: 12px;
+    background: var(--arena-panel-bg);
+    box-shadow: var(--arena-panel-shadow);
+  }
+
+  html[data-board-skin="arena"] .arena-don-give-btn {
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--arena-action-bg);
+    color: var(--arena-action-fg);
+    font: 800 13px/1 var(--font-display);
+    text-align: center;
+    white-space: nowrap;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+    transition: filter 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+  }
+
+  html[data-board-skin="arena"] .arena-don-give-btn:hover {
+    filter: brightness(1.05);
+  }
+
+  html[data-board-skin="arena"] .arena-don-give-btn:active {
+    filter: brightness(0.95);
+  }
+
+  html[data-board-skin="arena"] .arena-don-give-btn.is-choosing {
+    background: var(--arena-surface-2);
+    color: var(--arena-text);
+    box-shadow: 0 0 0 2px var(--arena-accent);
+  }
+
+  html[data-board-skin="arena"] .arena-don-stepper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  html[data-board-skin="arena"] .arena-don-step {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--arena-panel-edge);
+    border-radius: 8px;
+    background: var(--arena-surface-2);
+    color: var(--arena-text);
+    font: 700 16px/1 var(--font-display);
+    cursor: pointer;
+    transition: background-color 0.12s ease, opacity 0.12s ease;
+  }
+
+  html[data-board-skin="arena"] .arena-don-step:hover:enabled {
+    background: var(--arena-key-hover);
+  }
+
+  html[data-board-skin="arena"] .arena-don-step:disabled {
+    opacity: 0.25;
+    cursor: not-allowed;
+  }
+
+  html[data-board-skin="arena"] .arena-don-qty {
+    min-width: 48px;
+    text-align: center;
+    color: var(--arena-text);
+    font: 800 13px/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+
+  html[data-board-skin="arena"] .arena-don-max {
+    color: var(--arena-text-faint);
+    font-weight: 800;
+  }
+
+  /* OPlayTCG sky-blue recipient ring when giving DON!! without dimming the board. */
+  html[data-board-skin="arena"] .game-card.arena-don-target {
+    cursor: pointer;
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.85), 0 2px 12px rgba(56, 189, 248, 0.45);
+    z-index: 8;
+  }
+
+  /* Side-panel Settings popover and Give DON!! cancel action. */
+  html[data-board-skin="arena"] .arena-panel-toolbar .arena-tool-btn.is-active {
+    background: var(--arena-accent-soft);
+    border-color: var(--arena-accent);
+    color: var(--arena-accent);
+  }
+
+  html[data-board-skin="arena"] .arena-settings-popover {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--arena-panel-edge);
+    border-radius: 10px;
+    background: var(--arena-surface-2);
+  }
+
+  html[data-board-skin="arena"] .arena-settings-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--arena-text);
+    font: 700 0.72rem/1 var(--font-display);
+  }
+
+  html[data-board-skin="arena"] .arena-settings-label svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  html[data-board-skin="arena"] .arena-settings-seg {
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  html[data-board-skin="arena"] .arena-settings-seg-btn {
+    flex: 1;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--arena-line);
+    border-radius: 8px;
+    background: var(--arena-surface);
+    color: var(--arena-text-muted);
+    font: 700 0.72rem/1 var(--font-display);
+    cursor: pointer;
+  }
+
+  html[data-board-skin="arena"] .arena-settings-seg-btn.is-active {
+    background: var(--arena-accent-soft);
+    border-color: var(--arena-accent);
+    color: var(--arena-accent);
+  }
+
+  html[data-board-skin="arena"] .arena-settings-hint {
+    margin: 0;
+    color: var(--arena-text-faint);
+    font: 500 0.66rem/1.3 var(--font-display);
+  }
+
+  html[data-board-skin="arena"] .arena-don-cancel-btn {
+    width: 100%;
+    padding: 0.42rem 0.65rem;
+    border: 1.5px solid var(--arena-accent);
+    border-radius: 9px;
+    background: var(--arena-surface-2);
+    color: var(--arena-text);
+    font: 700 0.74rem/1 var(--font-display);
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+  }
+
+  html[data-board-skin="arena"] .arena-don-cancel-btn:hover {
+    background: var(--arena-key-hover);
+  }
+
+  /* ----------------------------------------------------------------------------
+     Floating Hands Outside Both Mats:
+       Self Hand -> BOTTOM-LEFT outside Self Mat (matching screenshot!)
+       Opponent Hand -> TOP-RIGHT outside Opponent Mat
+     ------------------------------------------------------------------------- */
+  html[data-board-skin="arena"] .self-board .hand-zone {
+    position: absolute;
+    right: calc(50% + var(--arena-mat-max-w) / 2 + 8px);
+    bottom: 5.5%;
+    z-index: 14;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    max-width: calc(50vw - var(--arena-mat-max-w) / 2 - 12px);
+    display: block;
+  }
+
+  /* Keep replay/simulate topbar in empty top-left gutter so it never covers Opponent's hand. */
+  html[data-board-skin="arena"] .topbar {
+    left: 0.75rem;
+    right: auto;
+    top: 0.6rem;
+    max-width: calc(50vw - var(--arena-mat-max-w) / 2 + 12rem);
+  }
+
+  html[data-board-skin="arena"] .opponent-board .hand-zone {
+    position: absolute;
+    left: calc(50% + var(--arena-mat-max-w) / 2 + 12px);
+    top: 2.5%;
+    z-index: 14;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    display: block;
+  }
+
+  html[data-board-skin="arena"] .hand-zone::before {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .hand-cards.arena-hand-fan,
+  html[data-board-skin="arena"] .opponent-hand-fan.arena-hand-fan {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+    gap: 0.28rem;
+    height: auto;
+    overflow: visible;
+  }
+
+  html[data-board-skin="arena"] .arena-hand-header {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    position: relative;
+    z-index: 42;
+  }
+
+  html[data-board-skin="arena"] .arena-hand-count-pill {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.7rem;
+    padding: 0.24rem 0.45rem;
+    border-radius: 7px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    font: 800 0.88rem/1 var(--font-display);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  }
+
+  html[data-board-skin="arena"] .arena-hand-fan .hand-row {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: visible;
+  }
+
+  html[data-board-skin="arena"] .opponent-hand-fan.arena-hand-fan .hand-row {
+    align-items: flex-start;
+  }
+
+  html[data-board-skin="arena"] .arena-fan-slot {
+    position: relative;
+    z-index: var(--arc-z, 1);
+    flex: 0 0 auto;
+    margin-left: calc(var(--arena-ch) * -0.34);
+    transform: rotate(var(--arc-rot, 0deg)) translateY(var(--arc-drop, 0px));
+    transform-origin: bottom center;
+    transition:
+      transform 140ms ease,
+      z-index 0s;
+  }
+
+  @media (max-width: 1540px) {
+    html[data-board-skin="arena"] .self-board .arena-fan-slot {
+      margin-left: calc(var(--arena-ch) * -0.46);
+    }
+    html[data-board-skin="arena"] .self-board .arena-fan-slot:first-child {
+      margin-left: 0;
+    }
+  }
+
+  html[data-board-skin="arena"] .opponent-hand-fan .arena-fan-slot {
+    margin-left: calc(var(--arena-ch-opp) * -0.24);
+    transform-origin: top center;
+  }
+
+  html[data-board-skin="arena"] .arena-fan-slot:first-child {
+    margin-left: 0;
+  }
+
+  html[data-board-skin="arena"] .arena-fan-slot .game-card {
+    margin-left: 0;
+    height: var(--arena-ch);
+  }
+
+  html[data-board-skin="arena"]
+    .opponent-hand-fan
+    .arena-fan-slot
+    .physical-card-back,
+  html[data-board-skin="arena"]
+    .opponent-hand-fan.revealed-hand
+    .arena-fan-slot
+    .game-card {
+    margin-left: 0;
+    height: var(--arena-ch-opp);
+  }
+
+  html[data-board-skin="arena"] .arena-fan-slot:hover,
+  html[data-board-skin="arena"] .arena-fan-slot:focus-within {
+    z-index: 45;
+    transform: rotate(0deg) translateY(-1.5rem) scale(1.06);
+  }
+
+  html[data-board-skin="arena"] .arena-fan-slot .game-card:hover,
+  html[data-board-skin="arena"] .arena-fan-slot .game-card:focus-visible {
+    transform: none;
+  }
+
+  /* ----------------------------------------------------------------------------
+     Floating Collapsible 324px Right OPlayTCG Side Panel (.arena-side-rail)
+     ------------------------------------------------------------------------- */
+  html[data-board-skin="arena"] .arena-side-rail {
+    position: fixed;
+    z-index: 25;
+    left: min(
+      calc(50% + var(--arena-mat-max-w) / 2 + 12px),
+      calc(100vw - 336px)
+    );
+    top: var(--arena-panel-top, 168px);
+    width: min(324px, calc(50vw - var(--arena-mat-max-w) / 2 - 20px));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  html[data-board-skin="arena"] .arena-side-rail:not(.minimized) .arena-panel-restore {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .arena-side-rail.minimized .arena-side-panel {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-restore {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--arena-panel-edge);
+    border-radius: 14px;
+    background: var(--arena-panel-bg);
+    box-shadow: var(--arena-panel-shadow);
+    align-self: flex-start;
+  }
+
+  html[data-board-skin="arena"] .arena-side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.48rem;
+    height: var(--arena-panel-h, min(560px, 58svh));
+    max-height: calc(100svh - var(--arena-panel-top, 168px) - 68px);
+    padding: 0.65rem;
+    border: 1px solid var(--arena-panel-edge);
+    border-radius: 16px;
+    background: var(--arena-panel-bg);
+    box-shadow: var(--arena-panel-shadow);
+    color: var(--arena-text);
+  }
+
+  html[data-board-skin="arena"] .hub-face.end-turn-button.arena-end-turn-float {
+    position: static;
+    inset: auto;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    transform: none;
+    filter: none;
+    isolation: auto;
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--arena-action-bg);
+    color: var(--arena-action-fg);
+    font: 800 14px/1 var(--font-display);
+    text-transform: none;
+    letter-spacing: 0.01em;
+    box-shadow: var(--arena-panel-shadow);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: filter 120ms ease, transform 80ms ease;
+  }
+
+  html[data-board-skin="arena"] .hub-face.end-turn-button.arena-end-turn-float::before {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .hub-face.end-turn-button.arena-end-turn-float:hover {
+    filter: brightness(1.06);
+  }
+
+  html[data-board-skin="arena"] .hub-face.end-turn-button.arena-end-turn-float:active {
+    transform: translateY(1px);
+  }
+
+  html[data-board-skin="arena"] .hub-face.end-turn-button.arena-end-turn-float.end-turn-ready {
+    background: #16a34a;
+    color: #fff;
+  }
+
+  html[data-board-skin="arena"] .hub-face.end-turn-button.arena-end-turn-float svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-status-chip {
+    min-width: 0;
+    padding: 0.3rem 0.6rem;
+    border-radius: 7px;
+    background: var(--arena-chip-bg);
+    color: var(--arena-text-faint);
+    font: 600 0.72rem/1 var(--font-display);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-min-btn {
+    margin-left: auto;
+    min-width: 26px;
+    min-height: 24px;
+    padding: 0 0.45rem;
+  }
+
+  /* Reset Classic .board-hub geometry inside the Arena panel toolbar. */
+  html[data-board-skin="arena"] .arena-panel-toolbar.board-hub {
+    position: static;
+    top: auto;
+    right: auto;
+    width: 100%;
+    height: auto;
+    transform: none;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.2rem;
+    z-index: auto;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-toolbar .hub-face,
+  html[data-board-skin="arena"] .arena-panel-toolbar .hub-brand {
+    position: static;
+    top: auto;
+    left: auto;
+    width: auto;
+    height: auto;
+    min-width: 26px;
+    min-height: 28px;
+    padding: 0 0.34rem;
+    transform: none;
+    clip-path: none;
+    filter: none;
+    border: 1px solid var(--arena-line);
+    border-radius: 8px;
+    background: var(--arena-key-bg);
+    color: var(--arena-key-fg);
+    box-shadow: 0 2px 0 var(--arena-key-lip);
+    isolation: auto;
+    font-size: 0.66rem;
+    flex: 0 0 auto;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-toolbar .hub-face::before {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-toolbar .hub-brand .brand-mark.small {
+    width: 1.05rem;
+    height: 1.05rem;
+    transform: none;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-toolbar .arena-ms-key.arena-tool-btn {
+    min-width: 26px;
+    padding: 0 0.34rem;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-toolbar .hub-face:hover,
+  html[data-board-skin="arena"] .arena-panel-toolbar .hub-brand:hover {
+    background: var(--arena-key-hover);
+    color: var(--arena-text);
+  }
+
+  html[data-board-skin="arena"] .arena-panel-toolbar .hub-command {
+    position: static;
+    top: auto;
+    left: auto;
+    width: auto;
+    height: auto;
+    margin-left: auto;
+    transform: none;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-toolbar .hub-face.end-turn-button {
+    padding: 0 0.6rem;
+    background: var(--arena-btn-primary-bg);
+    color: var(--arena-btn-primary-fg);
+    border-color: transparent;
+    font: 700 0.66rem/1 var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+  }
+
+  html[data-board-skin="arena"] .arena-panel-toolbar .hub-face.end-turn-button.end-turn-ready {
+    background: #16a34a;
+    color: #fff;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-toolbar .hub-face.hub-waiting {
+    padding: 0 0.6rem;
+    font: 600 0.66rem/1 var(--font-display);
+    opacity: 0.6;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-prompt {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 0.7rem;
+    border: 1.5px solid var(--arena-accent);
+    border-radius: 10px;
+    background: var(--arena-accent-soft);
+    color: var(--arena-text);
+    font: 600 0.76rem/1.3 var(--font-display);
+  }
+
+  html[data-board-skin="arena"] .arena-panel-prompt p {
+    margin: 0;
+  }
+
+  html[data-board-skin="arena"] .arena-prompt-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--arena-accent);
+    flex: 0 0 auto;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-turn-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: 9px;
+    background: var(--arena-chip-bg);
+  }
+
+  html[data-board-skin="arena"] .arena-panel-turn-bar .turn-status {
+    position: static;
+    top: auto;
+    left: auto;
+    transform: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--arena-text);
+    font: 800 0.78rem/1 var(--font-display);
+    text-shadow: none;
+    text-transform: none;
+    letter-spacing: 0.01em;
+    pointer-events: auto;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-turn-bar .turn-status b::before {
+    position: static;
+    transform: none;
+    margin-right: 0.25rem;
+    color: var(--arena-text-faint);
+  }
+
+  html[data-board-skin="arena"] .arena-panel-turn-bar .turn-limit {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .arena-phase-pill {
+    padding: 0.16rem 0.42rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--arena-accent) 16%, transparent);
+    color: var(--arena-accent);
+    font: 700 0.62rem/1 var(--font-mono);
+  }
+
+  html[data-board-skin="arena"] .arena-live-log {
+    flex: 1 1 auto;
+    min-height: 70px;
+    overflow-y: auto;
+    font-size: 12.5px;
+    color: var(--arena-text-muted);
+    --editor-paper: transparent;
+    --editor-field: transparent;
+    --editor-border: transparent;
+    --editor-ink: var(--arena-text);
+    --editor-muted: var(--arena-text-muted);
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-list {
+    gap: 2px;
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-band-head {
+    justify-content: center;
+    margin: 4px 0 2px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--arena-chip-bg);
+    font: 700 12.5px/1.2 var(--font-display);
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-band-head::after {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-band-head b {
+    font-size: 12.5px;
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-group.theirs {
+    padding-left: 0;
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-entry {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 2px 3px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-entry::before {
+    content: "▷";
+    flex: 0 0 auto;
+    color: var(--history-seat, var(--arena-text-faint));
+    font-size: 11px;
+    line-height: 1;
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-ordinal {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-entry p {
+    font-size: 12.5px;
+    line-height: 1.38;
+    color: var(--arena-text);
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-steps {
+    margin-left: 16px;
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-reset {
+    display: none;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   Card Micro-Chrome: Mini DON!! Peeks, Power Delta, Left-Edge Ribbons, 3D Tilt
+   ------------------------------------------------------------------------- */
+html[data-board-skin="arena"] .game-card {
+  overflow: visible;
+  transform-style: preserve-3d;
+}
+
+html[data-board-skin="arena"] .game-card:not(.rested):hover {
+  transform: perspective(760px) rotateX(var(--tilt-x, 0deg))
+    rotateY(var(--tilt-y, 0deg)) translateZ(14px) translateY(-4px);
+}
+
+html[data-board-skin="arena"] .game-card.rested {
+  transform: rotate(90deg) scale(0.9);
+  opacity: 0.92;
+}
+
+html[data-board-skin="arena"] .game-card.rested:hover {
+  transform: rotate(90deg) scale(0.94);
+  opacity: 1;
+}
+
+html[data-board-skin="arena"] .don-peek-fan {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  z-index: -1;
+  display: flex;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+html[data-board-skin="arena"] .don-peek-card {
+  width: 18px;
+  height: 24px;
+  margin-left: -10px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 3px;
+  background:
+    var(--art-don) center / cover no-repeat,
+    linear-gradient(165deg, #0f172a, #fbbf24);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+
+html[data-board-skin="arena"] .don-peek-card:first-child {
+  margin-left: 0;
+}
+
+html[data-board-skin="arena"] .don-badge {
+  top: auto;
+  bottom: -4px;
+  left: auto;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.28rem;
+  border-color: rgba(251, 191, 36, 0.9);
+  background: rgba(15, 23, 42, 0.94);
+  color: #fde68a;
+}
+
+html[data-board-skin="arena"] .don-badge small {
+  display: none;
+}
+
+html[data-board-skin="arena"] .power-overlay {
+  top: -4px;
+  right: -4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 2px 4px;
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  border-radius: 6px;
+  background: rgba(8, 47, 73, 0.95);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(125, 211, 252, 0.22);
+  line-height: 1;
+}
+
+html[data-board-skin="arena"] .power-overlay small {
+  display: none;
+}
+
+html[data-board-skin="arena"] .power-overlay b {
+  font: 800 13px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: #f5f5f5;
+}
+
+html[data-board-skin="arena"] .power-overlay.increased b {
+  color: #6ee7b7;
+}
+
+html[data-board-skin="arena"] .power-overlay.decreased b {
+  color: #fda4af;
+}
+
+html[data-board-skin="arena"] .game-card.rested .power-overlay {
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+
+html[data-board-skin="arena"] .power-delta {
+  font: 700 9px/1.1 var(--font-display);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: #e5e5e5;
+}
+
+html[data-board-skin="arena"] .card-flags {
+  top: 0.35rem;
+  left: -3px;
+  transform: none;
+  align-items: flex-start;
+  gap: 0.16rem;
+}
+
+/* ----------------------------------------------------------------------------
+   Clean OPlayTCG Modals & Draggable Bottom-Center Decision Dock
+   ------------------------------------------------------------------------- */
+html[data-board-skin="arena"] .decision-modal {
+  background: var(--arena-panel-bg);
+  border: 1px solid var(--arena-panel-edge);
+  border-radius: 16px;
+  color: var(--arena-text);
+  box-shadow: var(--arena-panel-shadow);
+  --editor-paper: var(--arena-surface);
+  --editor-field: var(--arena-surface-2);
+  --editor-border: var(--arena-line);
+  --editor-ink: var(--arena-text);
+  --editor-muted: var(--arena-text-muted);
+}
+
+html[data-board-skin="arena"] .decision-modal::before {
+  display: none;
+}
+
+html[data-board-skin="arena"] .decision-modal .actions-heading h2 {
+  color: var(--arena-text);
+}
+
+html[data-board-skin="arena"] .decision-modal .primary {
+  background: var(--arena-btn-primary-bg);
+  color: var(--arena-btn-primary-fg);
+  border-color: transparent;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+
+html[data-board-skin="arena"] .decision-modal .secondary {
+  background: var(--arena-btn-secondary-bg);
+  color: var(--arena-btn-secondary-fg);
+  border-color: var(--arena-line);
+}
+
+html[data-board-skin="arena"] .decision-modal.arena-dock {
+  top: auto;
+  bottom: 14svh;
+  left: 50%;
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: min(56svh, calc(100svh - 4rem));
+  padding: 0.75rem 1rem 0.85rem 1.85rem;
+  transform: translate(calc(-50% + var(--dock-x, 0px)), var(--dock-y, 0px));
+}
+
+html[data-board-skin="arena"] .decision-modal.arena-dock .arena-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+html[data-board-skin="arena"] .decision-modal.arena-dock .arena-dock-head h2 {
+  margin: 0;
+  font: 700 15px/1.2 var(--font-display);
+  color: var(--arena-text);
+}
+
+html[data-board-skin="arena"] .decision-modal.arena-dock .arena-dock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+html[data-board-skin="arena"] .decision-modal.arena-dock .effect-clause {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+html[data-board-skin="arena"] .decision-modal.targeting-bar.arena-dock {
+  left: 1rem;
+  right: auto;
+  bottom: 1rem;
+  width: min(21rem, calc(100vw - 2rem));
+  transform: translate(var(--dock-x, 0px), var(--dock-y, 0px));
+}
+
+html[data-board-skin="arena"] .arena-dock-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1.15rem;
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--arena-line);
+  border-radius: 16px 0 0 16px;
+  background: var(--arena-chip-bg);
+  color: var(--arena-text-faint);
+  cursor: grab;
+  touch-action: none;
+}
+
+html[data-board-skin="arena"] .arena-dock-grip svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+html[data-board-skin="arena"] .decision-modal.arena-dock .action-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+}
+
+html[data-board-skin="arena"] .decision-modal.arena-dock .action-button {
+  flex: 1 1 8rem;
+  min-height: 2.3rem;
+  padding: 0.4rem 0.65rem;
+  border-color: var(--arena-line);
+  background: var(--arena-key-bg);
+  color: var(--arena-text);
+}
+
+html[data-board-skin="arena"] .decision-modal.arena-dock .battle-context {
+  display: none;
+}
+
+/* ----------------------------------------------------------------------------
+   Top-Left Full-Bleed Card Hover Zoom Preview & SVG Attack Arrow & Seam Battle Pill
+   ------------------------------------------------------------------------- */
+html[data-board-skin="arena"] .arena-hover-preview {
+  position: fixed;
+  z-index: 120;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: 12px;
+  right: auto;
+  height: min(86svh, calc(100svh - 1.5rem), 600px, calc((100vw - 24px) * 1.4));
+  aspect-ratio: 5 / 7;
+  width: auto;
+  overflow: hidden;
+  border: 2px solid var(--arena-panel-edge);
+  border-radius: max(12px, calc(4.5% + 2px)) / max(12px, calc(3.2% + 2px));
+  background: var(--arena-panel-bg);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  color: var(--arena-text);
+}
+
+html[data-board-skin="arena"] .arena-hover-preview[data-side="left"] { left: 12px; right: auto; }
+html[data-board-skin="arena"] .arena-hover-preview[data-side="right"] { left: 12px; right: auto; }
+
+html[data-board-skin="arena"] .arena-preview-art-only {
+  width: 100%;
+  height: 100%;
+  background-color: var(--arena-surface-2);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+html[data-board-skin="arena"] .arena-preview-art {
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  max-height: 52svh;
+  background-color: var(--arena-surface-2);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  display: grid;
+  place-items: center;
+  padding: 0.8rem;
+  text-align: center;
+  font: 700 1rem/1.2 var(--font-display);
+}
+
+html[data-board-skin="arena"] .arena-preview-meta {
+  display: grid;
+  gap: 0.32rem;
+  padding: 0.58rem 0.72rem 0.68rem;
+}
+
+html[data-board-skin="arena"] .arena-preview-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+html[data-board-skin="arena"] .arena-preview-head strong {
+  font: 700 0.86rem/1.2 var(--font-display);
+}
+
+html[data-board-skin="arena"] .arena-preview-head small {
+  color: var(--arena-text-faint);
+  font: 600 0.64rem/1 var(--font-mono);
+}
+
+html[data-board-skin="arena"] .arena-preview-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  font: 600 0.64rem/1 var(--font-mono);
+}
+
+html[data-board-skin="arena"] .arena-preview-stats span {
+  padding: 0.16rem 0.42rem;
+  border-radius: 999px;
+  background: var(--arena-chip-bg);
+}
+
+html[data-board-skin="arena"] .arena-preview-text {
+  max-height: 18svh;
+  overflow: hidden;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--arena-text-muted);
+}
+
+html[data-board-skin="arena"] .arena-arrow-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+html[data-board-skin="arena"] .arena-arrow-glow {
+  fill: none;
+  stroke: rgba(249, 115, 22, 0.32);
+  stroke-width: 11;
+  stroke-linecap: round;
+  filter: blur(4px);
+}
+
+html[data-board-skin="arena"] .arena-arrow-path {
+  fill: none;
+  stroke: url(#arena-atk-grad);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 12 9;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+  animation: arena-dash 0.7s linear infinite;
+}
+
+html[data-board-skin="arena"] .arena-arrow-layer[data-tone="don"] .arena-arrow-glow {
+  stroke: rgba(56, 189, 248, 0.35);
+}
+
+html[data-board-skin="arena"] .arena-arrow-layer[data-tone="don"] .arena-arrow-path {
+  stroke: #38bdf8;
+}
+
+@keyframes arena-dash {
+  to { stroke-dashoffset: -21; }
+}
+
+@keyframes arena-life-danger {
+  0%, 100% { opacity: 0.16; }
+  50% { opacity: 1; }
+}
+
+html[data-board-skin="arena"] .arena-seam-battle {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 24;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.36rem 0.85rem;
+  border: 1.5px solid var(--arena-accent);
+  border-radius: 999px;
+  background: var(--arena-panel-bg);
+  box-shadow: var(--arena-panel-shadow);
+  color: var(--arena-text);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+html[data-board-skin="arena"] .arena-seam-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font: 700 0.64rem/1 var(--font-display);
+  text-transform: uppercase;
+}
+
+html[data-board-skin="arena"] .arena-step-chip {
+  padding: 0.18rem 0.42rem;
+  border-radius: 999px;
+  color: var(--arena-text-faint);
+}
+
+html[data-board-skin="arena"] .arena-step-chip.active {
+  background: var(--arena-accent-soft);
+  border: 1px solid var(--arena-accent);
+  color: var(--arena-accent);
+}
+
+html[data-board-skin="arena"] .arena-seam-versus {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  font: 800 0.78rem/1 var(--font-mono);
+}
+
+html[data-board-skin="arena"] .arena-atk-val { color: #ea580c; }
+html[data-board-skin="arena"] .arena-vs-tag { font-size: 0.6rem; color: var(--arena-text-faint); }
+html[data-board-skin="arena"] .arena-def-val.holds { color: #16a34a; }
+html[data-board-skin="arena"] .arena-def-val.hits { color: #e11d48; }
+
+html[data-board-skin="arena"] .arena-outcome-tag {
+  padding: 0.16rem 0.44rem;
+  border-radius: 999px;
+  font: 700 0.6rem/1 var(--font-display);
+  text-transform: uppercase;
+}
+
+html[data-board-skin="arena"] .arena-outcome-tag.holds {
+  background: rgba(22, 163, 74, 0.16);
+  color: #15803d;
+}
+
+html[data-board-skin="arena"] .arena-outcome-tag.hits {
+  background: rgba(225, 29, 72, 0.16);
+  color: #be123c;
+}
+
+/* History modal uses clean OPlayTCG panel colors when opened. */
+@media (min-width: 761px) {
+  html[data-board-skin="arena"] .history-modal-backdrop.arena-sidebar-backdrop {
+    justify-content: flex-end;
+    align-items: stretch;
+    padding: 0;
+    background: rgba(10, 26, 46, 0.32);
+  }
+
+  html[data-board-skin="arena"] .history-modal.arena-sidebar {
+    width: 324px;
+    max-width: 324px;
+    height: 100dvh;
+    max-height: 100dvh;
+    flex-direction: column;
+    padding: 0.9rem;
+    border-top: 0;
+    border-left: 1px solid var(--arena-panel-edge);
+    border-radius: 0;
+    background: var(--arena-panel-bg);
+    color: var(--arena-text);
+    --editor-paper: var(--arena-surface);
+    --editor-field: var(--arena-surface-2);
+    --editor-border: var(--arena-line);
+    --editor-ink: var(--arena-text);
+    --editor-muted: var(--arena-text-muted);
+  }
+}
+
+html[data-board-skin="arena"] .arena-sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+
+html[data-board-skin="arena"] .arena-sidebar-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+html[data-board-skin="arena"] .arena-phase-chip {
+  padding: 0.22rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--arena-accent) 45%, transparent);
+  border-radius: 999px;
+  background: var(--arena-accent-soft);
+  color: var(--arena-accent);
+  font: 700 0.65rem/1 var(--font-display);
+  text-transform: uppercase;
+}
+
+html[data-board-skin="arena"] .arena-phase-chip.subtle {
+  border-color: var(--arena-line);
+  background: var(--arena-chip-bg);
+  color: var(--arena-text-muted);
+}
+
+/* Pointer Drag-and-Drop Feedback */
+html[data-board-skin="arena"] .arena-drag-source {
+  opacity: 0.55;
+  outline: 2px solid var(--arena-gold);
+}
+
+html[data-board-skin="arena"] .arena-drop-target {
+  outline: 2px dashed var(--arena-gold);
+  outline-offset: 2px;
+}
+
+html[data-board-skin="arena"] .arena-drop-target.arena-drop-hover {
+  outline-style: solid;
+  outline-color: var(--arena-accent);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--arena-accent) 45%, transparent);
+}
+
+/* Phone / narrow fallback preserves Classic phone layout & honeycomb hub. */
+@media (max-width: 760px) {
+  html[data-board-skin="arena"] .arena-side-rail,
+  html[data-board-skin="arena"] .arena-side-panel,
+  html[data-board-skin="arena"] .arena-panel-turn-bar,
+  html[data-board-skin="arena"] .arena-cost-wrap {
+    display: contents;
+  }
+
+  html[data-board-skin="arena"] .arena-panel-restore,
+  html[data-board-skin="arena"] .arena-panel-head,
+  html[data-board-skin="arena"] .arena-panel-prompt,
+  html[data-board-skin="arena"] .arena-live-log,
+  html[data-board-skin="arena"] .arena-phase-pill,
+  html[data-board-skin="arena"] .arena-tool-btn:not(.hub-face):not(.hub-brand),
+  html[data-board-skin="arena"] .arena-player-chip,
+  html[data-board-skin="arena"] .arena-mat-watermark,
+  html[data-board-skin="arena"] .arena-life-title,
+  html[data-board-skin="arena"] .arena-cost-title,
+  html[data-board-skin="arena"] .arena-don-stats,
+  html[data-board-skin="arena"] .arena-no-don,
+  html[data-board-skin="arena"] .arena-don-panel,
+  html[data-board-skin="arena"] .arena-don-pick-badge,
+  html[data-board-skin="arena"] .arena-settings-popover,
+  html[data-board-skin="arena"] .arena-don-cancel-btn,
+  html[data-board-skin="arena"] .arena-hand-header,
+  html[data-board-skin="arena"] .arena-hand-count-pill,
+  html[data-board-skin="arena"] .arena-hover-preview {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .arena-seam-battle {
+    gap: 0.45rem;
+    padding: 0.28rem 0.6rem;
+    font-size: 0.62rem;
+  }
+
+  html[data-board-skin="arena"] .arena-seam-steps {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-dock {
+    bottom: 0.75rem;
+    width: calc(100vw - 1.2rem);
+    max-height: 45svh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-board-skin="arena"] .life-stack.life-danger::after,
+  html[data-board-skin="arena"] .arena-arrow-path {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+   OPlayTCG Component & Animation Parity Layer
+   ========================================================================= */
+
+/* --- Exact OPlayTCG Keyframes --- */
+@keyframes sim-active-glow {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+@keyframes sim-cta-pop {
+  0% { opacity: 0; transform: scale(0.9); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes sim-cta-glow {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+
+@keyframes sim-pick-glow {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+@keyframes sim-lockon {
+  0% { box-shadow: 0 0 0 10px rgba(251, 113, 133, 0), inset 0 0 0 rgba(251, 113, 133, 0); }
+  100% { box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.95), 0 0 10px 2px rgba(251, 113, 133, 0.45); }
+}
+
+@keyframes sim-life-danger {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 1; }
+}
+
+@keyframes sim-trigger-shine {
+  0% { transform: rotate(12deg) translateX(0); }
+  100% { transform: rotate(12deg) translateX(420%); }
+}
+
+@keyframes sim-trigger-card {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+@keyframes sim-drawn {
+  0% { opacity: 0; }
+  14% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes sim-arrive {
+  0% { outline-color: var(--arena-accent); }
+  100% { outline-color: transparent; }
+}
+
+@keyframes card-rise {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes overlay-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes sheet-in {
+  0% { opacity: 0; translate: 0 18px; scale: 0.985; }
+  100% { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+@keyframes ms-dock-nudge {
+  0% { translate: 0; rotate: none; }
+  15% { translate: -7px; rotate: -1deg; }
+  32% { translate: 6px; rotate: 0.8deg; }
+  50% { translate: -4px; rotate: none; }
+  68% { translate: 2px; }
+  100% { translate: 0; rotate: none; }
+}
+
+@keyframes ms-shake {
+  0%, 100% { translate: 0; }
+  30% { translate: -3px; }
+  65% { translate: 3px; }
+}
+
+@keyframes ms-flash {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+/* --- Turn Ribbon Banner (.cinta-turno) --- */
+.arena-turn-banner {
+  --cinta-luz: #ffffff;
+  --cinta-cuerpo: #ffffff;
+  --cinta-fondo: #f1f5f9;
+  --cinta-filo: rgba(255, 255, 255, 0.95);
+  --cinta-sombra: 0 16px 34px -14px rgba(10, 26, 46, 0.34), 0 1px 3px rgba(10, 26, 46, 0.12);
+  --cinta-rival: rgba(100, 116, 139, 0.7);
+  --cinta-tono: #2563eb;
+  --cinta-tono-texto: #2563eb;
+  --cinta-text: #0f172a;
+  position: fixed;
+  inset-inline: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 68;
+  pointer-events: none;
+}
+
+html[data-arena-theme="dark"] .arena-turn-banner {
+  --cinta-luz: #11233a;
+  --cinta-cuerpo: #0c1a2d;
+  --cinta-fondo: #050b16;
+  --cinta-filo: rgba(170, 200, 240, 0.2);
+  --cinta-sombra: 0 22px 46px -18px rgba(0, 0, 0, 0.82), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --cinta-rival: rgba(151, 163, 180, 0.62);
+  --cinta-tono: #5ccbf2;
+  --cinta-tono-texto: #5ccbf2;
+  --cinta-text: #f3f6fa;
+}
+
+.arena-turn-banner[data-mine="false"] {
+  --cinta-tono: var(--cinta-rival);
+  --cinta-tono-texto: var(--cinta-rival);
+}
+
+.arena-turn-banner .cinta-turno {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 16px 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--cinta-luz) 0%, var(--cinta-cuerpo) 52%, var(--cinta-fondo) 100%);
+  box-shadow: inset 0 1px 0 var(--cinta-filo), var(--cinta-sombra);
+  color: var(--cinta-text);
+}
+
+.arena-turn-banner .cinta-canto {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--cinta-tono);
+}
+
+.arena-turn-banner .arena-banner-slash {
+  top: calc(50% - 1px);
+  z-index: 2;
+}
+
+.arena-turn-banner .arena-banner-top {
+  top: 0;
+}
+
+.arena-turn-banner .arena-banner-bot {
+  bottom: 0;
+}
+
+.arena-turn-banner .cinta-rotulo {
+  font: 700 13px/1.2 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cinta-tono-texto);
+}
+
+.arena-turn-banner .arena-banner-text {
+  margin-top: 6px;
+  padding: 0 16px;
+  font: 800 clamp(22px, 3.4vw, 36px)/1 var(--font-display);
+  color: var(--cinta-text);
+  text-align: center;
+}
+
+/* --- Active Mat Glow & Shake --- */
+html[data-board-skin="arena"] .player-mat.sim-active-mat {
+  position: relative;
+}
+
+html[data-board-skin="arena"] .player-mat.sim-active-mat::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 1.5px var(--arena-accent), 0 0 16px -3px var(--arena-accent);
+  opacity: 0;
+  animation: 3.4s ease-in-out 2 sim-active-glow;
+  z-index: 2;
+}
+
+.ms-shake {
+  animation: 0.35s ms-shake;
+}
+
+/* --- Card-to-Trash Transient Flight Ghost --- */
+.arena-flight-ghost {
+  position: fixed;
+  z-index: 95;
+  pointer-events: none;
+  border-radius: 6px;
+  background-color: #1e293b;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.4);
+  transform-origin: center center;
+}
+
+/* --- Drawn Card Golden Border Pulse --- */
+html[data-board-skin="arena"] .game-card.sim-drawn {
+  position: relative;
+}
+
+html[data-board-skin="arena"] .game-card.sim-drawn::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 6px;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.95), 0 0 16px 4px rgba(251, 191, 36, 0.6);
+  animation: sim-drawn 1.6s ease-out 0.25s 1 both;
+  z-index: 25;
+}
+
+/* --- Attack Target Lock-On Ring --- */
+html[data-board-skin="arena"] .sim-lockon {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border-radius: 6px;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.95), 0 0 10px 2px rgba(251, 113, 133, 0.45);
+  animation: 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) both sim-lockon;
+}
+
+/* --- Subtle Holographic Card Foil Shimmer on Hover --- */
+html[data-board-skin="arena"] .arena-card-foil {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.28) 48%,
+    rgba(196, 181, 253, 0.18) 56%,
+    transparent 80%
+  );
+  transition: opacity 0.18s ease;
+}
+
+@media (hover: hover) {
+  html[data-board-skin="arena"] .game-card:hover .arena-card-foil {
+    opacity: 1;
+  }
+}
+
+/* --- OPlayTCG Field Keyword Badges (Left-Edge Flush Pills) --- */
+html[data-board-skin="arena"] .arena-kw-badges {
+  position: absolute;
+  left: 0;
+  top: 26%;
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  pointer-events: none;
+}
+
+html[data-board-skin="arena"] .arena-kw-pill {
+  padding: 1px 4px;
+  border-radius: 0 4px 4px 0;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  border-left: 0;
+  font: 800 8px/1.1 var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  white-space: nowrap;
+}
+
+html[data-board-skin="arena"] .arena-kw-pill[data-arena-kw="Blocker"] {
+  background: rgba(14, 165, 233, 0.92);
+}
+
+html[data-board-skin="arena"] .arena-kw-pill[data-arena-kw="Rush"] {
+  background: rgba(245, 158, 11, 0.94);
+  color: #0f172a;
+}
+
+html[data-board-skin="arena"] .arena-kw-pill[data-arena-kw="Double Attack"] {
+  background: rgba(244, 63, 94, 0.92);
+}
+
+html[data-board-skin="arena"] .arena-kw-pill[data-arena-kw="Banish"] {
+  background: rgba(147, 51, 234, 0.92);
+}
+
+/* --- On-Card Floating Quick Action Pill (Block / Play / Attack) --- */
+html[data-board-skin="arena"] .arena-card-actions {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 4px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  transform: scale(0.88);
+  transition: opacity 0.13s ease-out, transform 0.13s ease-out;
+  pointer-events: none;
+}
+
+html[data-board-skin="arena"] .game-card:hover .arena-card-actions,
+html[data-board-skin="arena"] .game-card:focus-visible .arena-card-actions,
+html[data-board-skin="arena"] .arena-card-actions:has(.tone-block) {
+  opacity: 1;
+  transform: scale(1);
+}
+
+html[data-board-skin="arena"] .arena-quick-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--arena-action-bg);
+  color: var(--arena-action-fg);
+  font: 800 11px/1.1 var(--font-display);
+  white-space: nowrap;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+html[data-board-skin="arena"] .arena-quick-pill.tone-block {
+  background: #0ea5e9;
+  color: #ffffff;
+}
+
+html[data-board-skin="arena"] .arena-quick-pill:hover {
+  filter: brightness(1.1);
+}
+
+/* --- 3D Stacked Deck & DON!! Deck Edges --- */
+html[data-board-skin="arena"] .deck-pile,
+html[data-board-skin="arena"] .don-deck-zone {
+  position: relative;
+}
+
+html[data-board-skin="arena"] .arena-pile-edge {
+  position: absolute;
+  inset: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, #334155 0%, #0f172a 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transform: translate(calc(var(--edge-i, 1) * 0.8px), calc(var(--edge-i, 1) * 2.1px));
+  pointer-events: none;
+  z-index: 0;
+}
+
+html[data-board-skin="arena"] .deck-pile .physical-card-back,
+html[data-board-skin="arena"] .don-deck-zone .don-deck-pile {
+  position: relative;
+  z-index: 2;
+}
+
+html[data-board-skin="arena"] .deck-pile > b,
+html[data-board-skin="arena"] .don-deck-zone > b {
+  z-index: 4;
+}
+
+/* --- Trigger Reveal Card Stage (.sim-trigger-card + .sim-trigger-shine + ribbon) --- */
+html[data-board-skin="arena"] .arena-trigger-stage {
+  display: flex;
+  justify-content: center;
+  margin: 0.4rem 0 0.7rem;
+}
+
+html[data-board-skin="arena"] .arena-trigger-card {
+  position: relative;
+  width: 112px;
+  aspect-ratio: 5 / 7;
+  border-radius: 10px;
+  border: 2px solid rgba(251, 191, 36, 0.85);
+  background-color: #1e293b;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(252, 211, 77, 0.4);
+  display: grid;
+  place-items: center;
+  color: #f8fafc;
+  font: 700 11px/1.2 var(--font-display);
+  text-align: center;
+  padding: 6px;
+}
+
+html[data-board-skin="arena"] .sim-trigger-card {
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.9), 0 0 18px 4px rgba(251, 191, 36, 0.35);
+}
+
+html[data-board-skin="arena"] .sim-trigger-card::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 0 0 2px #fbbf24, 0 0 28px 8px rgba(251, 191, 36, 0.7);
+  animation: 1.2s ease-in-out infinite sim-trigger-card;
+}
+
+html[data-board-skin="arena"] .sim-trigger-shine {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+html[data-board-skin="arena"] .sim-trigger-shine::after {
+  content: "";
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: -60%;
+  width: 45%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 236, 170, 0.75) 50%, transparent 100%);
+  transform: rotate(12deg) translateX(0);
+  animation: 1.1s cubic-bezier(0.3, 0.7, 0.4, 1) both sim-trigger-shine;
+}
+
+html[data-board-skin="arena"] .arena-trigger-ribbon {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-8deg);
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fbbf24;
+  color: #000000;
+  font: 900 10px/1.2 var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.38), 0 0 0 2px #fde68a;
+  white-space: nowrap;
+  z-index: 4;
+}
+
+/* --- Compact Desktop OPlayTCG Mulligan Card & .ms-panel Entrance --- */
+html[data-board-skin="arena"] .decision-modal,
+html[data-board-skin="arena"] .trash-inspector-dialog,
+html[data-board-skin="arena"] .card-detail-dialog,
+html[data-board-skin="arena"] .rewind-confirm-dialog {
+  animation: 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both sheet-in;
+}
+
+html[data-board-skin="arena"] .card-detail-backdrop {
+  animation: 0.18s both overlay-in;
+}
+
+html[data-board-skin="arena"] .arena-dock-dragging {
+  box-shadow: 0 2px 4px rgba(10, 26, 46, 0.1), 0 26px 48px rgba(10, 26, 46, 0.32);
+}
+
+html[data-board-skin="arena"] .mulligan-label-arena {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan {
+    top: auto;
+    bottom: 24svh;
+    left: 50%;
+    transform: translateX(-50%);
+    width: auto;
+    min-width: 280px;
+    max-width: min(92vw, 400px);
+    padding: 12px 18px 14px;
+    border-radius: 16px;
+    background: var(--arena-surface);
+    opacity: 1;
+    text-align: center;
+    overflow: visible;
+    animation: none;
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .choice-modal-close {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .actions-heading {
+    justify-content: center;
+    margin-bottom: 0;
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .actions-heading h2 {
+    font: 800 15px/1.2 var(--font-display);
+    margin: 0;
+  }
+
+  html[data-board-skin="arena"] .arena-mulligan-hint {
+    margin: 2px 0 0;
+    color: var(--arena-text-muted);
+    font: 500 12px/1.3 var(--font-display);
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .mulligan-hand-preview {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .phase-mulligan .hand-zone {
+    display: block;
+    visibility: visible;
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .action-list {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .mulligan-decision {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 96px;
+    min-height: 34px;
+    padding: 0 20px;
+    border-radius: 10px;
+    border: 0;
+    font: 700 13px/1 var(--font-display);
+    justify-content: center;
+    align-items: center;
+    transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.12s ease;
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .mulligan-keep {
+    background: var(--arena-action-bg);
+    color: var(--arena-action-fg);
+    box-shadow: 0 4px 0 rgba(11, 26, 46, 0.35), 0 6px 14px rgba(10, 26, 46, 0.18);
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .mulligan-redraw {
+    background: var(--arena-btn-secondary-bg);
+    color: var(--arena-btn-secondary-fg);
+    box-shadow: 0 4px 0 rgba(100, 116, 139, 0.35), 0 6px 14px rgba(10, 26, 46, 0.1);
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .mulligan-decision:hover {
+    filter: brightness(1.06);
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .mulligan-decision:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 rgba(10, 26, 46, 0.28);
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .mulligan-label-full {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .decision-modal.arena-mulligan .mulligan-label-arena {
+    display: inline;
+  }
+}
+
+/* Mobile fallback hides desktop-only extras cleanly. */
+@media (max-width: 760px) {
+  html[data-board-skin="arena"] .arena-mulligan-hint,
+  html[data-board-skin="arena"] .mulligan-label-arena,
+  html[data-board-skin="arena"] .arena-pile-edge,
+  html[data-board-skin="arena"] .arena-card-foil,
+  html[data-board-skin="arena"] .arena-card-actions,
+  html[data-board-skin="arena"] .arena-trigger-stage {
+    display: none;
+  }
+
+  html[data-board-skin="arena"] .decision-modal {
+    animation: none;
+  }
+}
+
+/* --- Reduced & Competitive Animation Tier Overrides --- */
+html[data-anim="reduced"] .player-mat.sim-active-mat::after,
+html[data-anim="competitive"] .player-mat.sim-active-mat::after,
+html[data-anim="reduced"] .sim-lockon,
+html[data-anim="competitive"] .sim-lockon,
+html[data-anim="reduced"] .sim-trigger-card::after,
+html[data-anim="competitive"] .sim-trigger-card::after,
+html[data-anim="reduced"] .sim-trigger-shine::after,
+html[data-anim="competitive"] .sim-trigger-shine::after,
+html[data-anim="reduced"] .game-card.sim-drawn::after,
+html[data-anim="competitive"] .game-card.sim-drawn::after,
+html[data-anim="competitive"] .decision-modal,
+html[data-anim="competitive"] .arena-arrow-path,
+html[data-anim="competitive"] .life-stack.life-danger::after {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-board-skin="arena"] .player-mat.sim-active-mat::after,
+  html[data-board-skin="arena"] .sim-lockon,
+  html[data-board-skin="arena"] .sim-trigger-card::after,
+  html[data-board-skin="arena"] .sim-trigger-shine::after,
+  html[data-board-skin="arena"] .game-card.sim-drawn::after,
+  html[data-board-skin="arena"] .decision-modal,
+  html[data-board-skin="arena"] .arena-arrow-path,
+  html[data-board-skin="arena"] .life-stack.life-danger::after {
+    animation: none !important;
+  }
+}
+
+/* --- Zero-Popup Direct Play, Target & Effect Highlights --- */
+html[data-board-skin="arena"] .game-card.arena-playable {
+  cursor: pointer;
+  border-color: rgba(56, 189, 248, 0.92);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.78), 0 2px 12px rgba(56, 189, 248, 0.38);
+}
+
+html[data-board-skin="arena"] .game-card.arena-attacker {
+  cursor: pointer;
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px #fcd34d, 0 0 16px 3px rgba(251, 191, 36, 0.55);
+  z-index: 12;
+}
+
+html[data-board-skin="arena"] .game-card.arena-attack-target {
+  cursor: pointer;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px #38bdf8, 0 0 16px 3px rgba(56, 189, 248, 0.55);
+  z-index: 12;
+}
+
+html[data-board-skin="arena"] .game-card.arena-effect-target {
+  cursor: pointer;
+  border-color: #fcd34d;
+  box-shadow: 0 0 0 3px #fcd34d, 0 0 14px 3px rgba(251, 191, 36, 0.62), 0 0 26px 7px rgba(251, 191, 36, 0.38);
+  animation: 1.15s ease-in-out infinite sim-pick-glow;
+  z-index: 12;
+}
+
+html[data-board-skin="arena"] .arena-card-actions.is-always-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+html[data-board-skin="arena"] .arena-dock-hint {
+  margin: 2px 0 0;
+  color: var(--arena-text-muted);
+  font: 500 12px/1.3 var(--font-display);
+}
+
+/* ----------------------------------------------------------------------------
+   OPlayTCG Centered Card Picker / Trigger / Order / Trash Modals (ts + tc + to)
+   ------------------------------------------------------------------------- */
+html[data-board-skin="arena"] .decision-modal.arena-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  padding: 16px 24px;
+  transform: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--arena-scrim);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  animation: 0.18s both overlay-in;
+}
+
+html[data-board-skin="arena"] .arena-pk-shell {
+  width: min(768px, 100%);
+  max-height: 90svh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1.5px solid var(--pk-tone, var(--arena-accent));
+  border-radius: 16px;
+  background: var(--arena-panel-bg);
+  color: var(--arena-text);
+  box-shadow: var(--arena-panel-shadow);
+  animation: 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both sheet-in;
+}
+
+html[data-board-skin="arena"] .arena-pk-shell--compact {
+  width: min(512px, 100%);
+}
+
+html[data-board-skin="arena"] .arena-pk-head {
+  flex: 0 0 auto;
+  padding: 14px 20px 8px;
+}
+
+html[data-board-skin="arena"] .arena-pk-head-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+html[data-board-skin="arena"] .pk-medal {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--pk-tone, var(--arena-accent));
+  background: color-mix(in srgb, var(--pk-tone, var(--arena-accent)) 14%, var(--arena-surface));
+  border: 1.5px solid color-mix(in srgb, var(--pk-tone, var(--arena-accent)) 55%, transparent);
+}
+
+html[data-board-skin="arena"] .pk-medal svg {
+  width: 15px;
+  height: 15px;
+}
+
+html[data-board-skin="arena"] .arena-pk-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html[data-board-skin="arena"] .arena-pk-title {
+  margin: 0;
+  font: 700 18px/1.2 var(--font-display);
+  color: var(--arena-text);
+  text-align: left;
+}
+
+html[data-board-skin="arena"] .arena-pk-line {
+  margin: 0;
+  font: 500 13.5px/1.35 var(--font-display);
+  color: var(--arena-text-muted);
+  text-align: left;
+}
+
+html[data-board-skin="arena"] .arena-pk-close {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--arena-line);
+  border-radius: 9999px;
+  background: var(--arena-surface-2);
+  color: var(--arena-text-muted);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+html[data-board-skin="arena"] .arena-pk-close:hover {
+  background: var(--arena-key-hover);
+  color: var(--arena-text);
+  border-color: var(--arena-text-faint);
+}
+
+html[data-board-skin="arena"] .arena-pk-close svg {
+  width: 15px;
+  height: 15px;
+}
+
+html[data-board-skin="arena"] .arena-pk-source-row {
+  margin-top: 8px;
+}
+
+html[data-board-skin="arena"] .pk-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 10px 2px 3px;
+  border-radius: 9999px;
+  background: var(--arena-surface-2);
+  color: var(--arena-text-muted);
+  font: 600 12.5px/1.3 var(--font-display);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+html[data-board-skin="arena"] .pk-source-art {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  border-radius: 9999px;
+  overflow: hidden;
+  display: block;
+  background-color: var(--arena-chip-bg);
+  background-size: cover;
+  background-position: 50% 18%;
+  background-repeat: no-repeat;
+}
+
+html[data-board-skin="arena"] .arena-pk-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 20px 14px;
+}
+
+html[data-board-skin="arena"] .arena-pk-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+
+html[data-board-skin="arena"] .arena-pk-tile {
+  position: relative;
+  flex: 0 0 auto;
+  width: 121px;
+  height: 170px;
+  min-height: 0;
+  aspect-ratio: 5 / 7;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  display: block;
+  transition: transform 150ms ease;
+}
+
+html[data-board-skin="arena"] .arena-pk-tile:hover:not(.is-dim),
+html[data-board-skin="arena"] .arena-pk-tile:focus-visible:not(.is-dim) {
+  transform: translateY(-3px);
+  outline: none;
+}
+
+html[data-board-skin="arena"] .arena-pk-tile:hover:not(.is-dim) .arena-pk-art,
+html[data-board-skin="arena"] .arena-pk-tile:focus-visible:not(.is-dim) .arena-pk-art {
+  outline: 3px solid var(--pk-tone, var(--arena-accent));
+  outline-offset: 1px;
+  box-shadow: 0 8px 18px rgba(10, 26, 46, 0.28);
+}
+
+html[data-board-skin="arena"] .arena-pk-tile.is-dim {
+  opacity: 0.45;
+  cursor: zoom-in;
+}
+
+html[data-board-skin="arena"] .arena-pk-tile.is-order-tile {
+  cursor: zoom-in;
+}
+
+html[data-board-skin="arena"] .arena-pk-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+html[data-board-skin="arena"] .arena-pk-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  background-color: var(--arena-surface-2);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+html[data-board-skin="arena"] .arena-pk-art .game-card {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  pointer-events: none;
+}
+
+html[data-board-skin="arena"] .arena-pk-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: rgba(10, 26, 46, 0.88);
+  color: #ffffff;
+  font: 700 11px/1.2 var(--font-display);
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+html[data-board-skin="arena"] .pk-mark {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 2;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: var(--pk-tone, var(--arena-accent));
+  color: #ffffff;
+  font: 800 13px/1 var(--font-display);
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+html[data-board-skin="arena"] .arena-pk-footer {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--arena-line);
+  padding: 12px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+html[data-board-skin="arena"] .arena-pk-foot-hint {
+  font: 500 12.5px/1.2 var(--font-display);
+  color: var(--arena-text-faint);
+}
+
+html[data-board-skin="arena"] .arena-pk-btn,
+html[data-board-skin="arena"] .decision-modal .arena-pk-btn,
+html[data-board-skin="arena"] .decision-modal.arena-dock .arena-pk-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 72px;
+  min-height: 36px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font: 700 13px/1 var(--font-display);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 120ms ease, transform 80ms ease;
+}
+
+html[data-board-skin="arena"] .arena-pk-btn.is-primary,
+html[data-board-skin="arena"] .decision-modal .arena-pk-btn.is-primary {
+  background: var(--arena-action-bg);
+  color: var(--arena-action-fg);
+  border-color: transparent;
+  box-shadow: 0 3px 0 rgba(10, 26, 46, 0.28);
+}
+
+html[data-board-skin="arena"] .arena-pk-btn.is-ghost,
+html[data-board-skin="arena"] .decision-modal .arena-pk-btn.is-ghost {
+  background: var(--arena-btn-secondary-bg);
+  color: var(--arena-btn-secondary-fg);
+  border-color: var(--arena-line);
+  box-shadow: 0 2px 0 rgba(100, 116, 139, 0.22);
+}
+
+html[data-board-skin="arena"] .arena-pk-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+html[data-board-skin="arena"] .arena-pk-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+html[data-board-skin="arena"] .arena-pk-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Bottom-order tiles with compact arrow strip. */
+html[data-board-skin="arena"] .arena-order-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+html[data-board-skin="arena"] .arena-order-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 12px/1 var(--font-display);
+  color: var(--arena-text-muted);
+}
+
+html[data-board-skin="arena"] .arena-order-btn {
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--arena-line);
+  border-radius: 6px;
+  background: var(--arena-surface-2);
+  color: var(--arena-text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+html[data-board-skin="arena"] .arena-order-btn:hover:not(:disabled) {
+  border-color: var(--pk-tone, var(--arena-accent));
+  color: var(--pk-tone, var(--arena-accent));
+}
+
+html[data-board-skin="arena"] .arena-order-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Arena Trigger modal body inside .arena-pk-shell. */
+html[data-board-skin="arena"] .arena-pk-shell .trigger-context {
+  margin-top: 8px;
+  border: 1px solid var(--arena-line);
+  border-radius: 10px;
+  background: var(--arena-surface-2);
+  color: var(--arena-text);
+}
+
+html[data-board-skin="arena"] .arena-pk-shell .trigger-context strong {
+  color: var(--arena-text);
+}
+
+html[data-board-skin="arena"] .arena-pk-shell .trigger-context .card-text {
+  color: var(--arena-text-muted);
+}
+
+/* Arena DON!! Return composer inside .arena-pk-shell. */
+html[data-board-skin="arena"] .arena-pk-shell .don-pool-list {
+  margin: 0;
+}
+
+/* Arena Trash modal (OPlayTCG style). */
+html[data-board-skin="arena"] .card-detail-backdrop.arena-trash-backdrop {
+  z-index: 75;
+  background: var(--arena-scrim);
+}
+
+html[data-board-skin="arena"] .trash-inspector-dialog.arena-trash-modal {
+  width: min(768px, calc(100vw - 2rem));
+  max-height: 90svh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--pk-tone, var(--arena-m-azur));
+  border-radius: 16px;
+  background: var(--arena-panel-bg);
+  color: var(--arena-text);
+  box-shadow: var(--arena-panel-shadow);
+}
+
+html[data-board-skin="arena"] .arena-trash-head {
+  border-bottom: 1px solid var(--arena-line);
+  padding-bottom: 12px;
+}
+
+html[data-board-skin="arena"] .arena-trash-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+html[data-board-skin="arena"] .arena-trash-chip {
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: var(--arena-chip-bg);
+  color: var(--arena-text-muted);
+  font: 600 11.5px/1.2 var(--font-display);
+}
+
+@media (max-width: 760px) {
+  html[data-board-skin="arena"] .decision-modal.arena-picker {
+    padding: 12px;
+  }
+
+  html[data-board-skin="arena"] .arena-pk-tile {
+    width: calc((100% - 20px) / 3);
+    height: auto;
+  }
+}
+
+html[data-anim="reduced"] .game-card.arena-effect-target,
+html[data-anim="competitive"] .game-card.arena-effect-target {
+  animation: none !important;
+}

@@ -9,7 +9,7 @@ const appUrl = pathToFileURL(
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 async function watchOnAPhone(page: Page): Promise<void> {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
   await page.locator('[data-seat-pilot="p1"][data-pilot="ai"]').tap();
   await page.locator("#open-matchup-config").tap();

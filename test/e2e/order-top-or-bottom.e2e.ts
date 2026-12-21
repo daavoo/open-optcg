@@ -9,7 +9,7 @@ const appUrl = pathToFileURL(
 test("a top-or-bottom placement offers both ends, in the composed order", async ({
   page,
 }) => {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
 
   const savedMatch = {

@@ -8,7 +8,7 @@ const appUrl = pathToFileURL(
 ).href;
 
 async function startRolled(page: Page, seed: string): Promise<void> {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
   await page.locator("#open-matchup-config").click();
   await page.locator("#seed").fill(seed);

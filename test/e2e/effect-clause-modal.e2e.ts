@@ -9,7 +9,7 @@ const appUrl = pathToFileURL(
 test("a decision modal says which clause it is resolving, and what each card choice does", async ({
   page,
 }) => {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
 
   const savedMatch = {

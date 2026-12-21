@@ -49,7 +49,7 @@ const savedMatch = {
 };
 
 async function watchTheTrace(page: Page): Promise<void> {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
   await page.locator("#trace-input").setInputFiles({
     name: "agents.json",
@@ -61,7 +61,7 @@ async function watchTheTrace(page: Page): Promise<void> {
 }
 
 test("a trace is loaded to be piloted or to be watched", async ({ page }) => {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
   await page.locator("#trace-input").setInputFiles({
     name: "agents.json",

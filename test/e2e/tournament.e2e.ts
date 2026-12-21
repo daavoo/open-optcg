@@ -1,0 +1,119 @@
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { expect, test, type Page } from "./fixtures.js";
+
+const appUrl = pathToFileURL(
+  resolve(process.cwd(), "dist/open-optcg.html"),
+).href;
+
+async function settleTurnOrder(page: Page): Promise<void> {
+  const firstBtn = page.getByRole("button", { name: /Go first/i });
+  const continueBtn = page.getByRole("button", { name: /Continue/i });
+  await expect(firstBtn.or(continueBtn)).toBeVisible();
+  if (await firstBtn.isVisible()) {
+    await firstBtn.click();
+  } else {
+    await continueBtn.click();
+  }
+}
+
+test("tournament flow: pick leader, size (3/7/15), edit opponents, play round, continue/abandon after loss", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(appUrl);
+
+  // Step 1: Select your Leader / deck
+  await expect(page.locator("#tournament-self-picker")).toBeVisible();
+  await expect(page.locator("#tournament-next-size")).toBeVisible();
+  await page
+    .locator('[data-pick-self-deck][data-leader="OP17-039"]')
+    .first()
+    .click();
+  await expect(page.locator(".tournament-hero-copy")).toContainText(
+    "Rocks.D.Xebec",
+  );
+  await page.locator("#tournament-next-size").click();
+
+  // Step 2: Pick AI opponent count (3, 7, 15)
+  await expect(page.locator(".tournament-size-grid")).toBeVisible();
+  await expect(page.locator('[data-opponent-count="3"]')).toBeVisible();
+  await expect(page.locator('[data-opponent-count="7"]')).toBeVisible();
+  await expect(page.locator('[data-opponent-count="15"]')).toBeVisible();
+  await page.locator('[data-opponent-count="3"]').click();
+
+  // Step 3: Review and edit auto-selected meta opponents
+  await expect(page.locator(".tournament-opponent-card")).toHaveCount(3);
+  await page.locator('[data-edit-opponent="0"]').click();
+  const picker = page.locator("#opponent-deck-picker");
+  await expect(picker).toBeVisible();
+  await picker
+    .locator('[data-pick-deck][data-leader="OP09-042"]')
+    .first()
+    .click();
+  await expect(picker).toBeHidden();
+  await expect(
+    page.locator(".tournament-opponent-card").first(),
+  ).toContainText("Buggy");
+  await expect(
+    page.locator(".tournament-opponent-card").first(),
+  ).toContainText("Edited");
+
+  // Re-roll regenerates opponents
+  await page.locator("#tournament-reroll").click();
+  await expect(page.locator(".tournament-opponent-card")).toHaveCount(3);
+
+  // Step 4: Start Bandai Swiss tournament
+  await page.locator("#tournament-start").click();
+  await expect(page.locator(".tournament-standings")).toContainText("OMW%");
+  await expect(page.locator(".tournament-standings")).toContainText("OOMW%");
+  await expect(page.locator("#tournament-play-round")).toContainText(
+    "Play Round 1",
+  );
+
+  // Launch Round 1 into the Arena tabletop
+  await page.locator("#tournament-play-round").click();
+  await settleTurnOrder(page);
+  await expect(page.locator(".game-shell")).toBeVisible();
+
+  // Leaving before the match ends concedes it (with confirmation)
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#new-game").click();
+
+  // Post-loss decision prompt appears with Continue / Abandon
+  await expect(page.locator("#tournament-loss-prompt")).toBeVisible();
+  await expect(page.locator("#tournament-continue-loss")).toBeVisible();
+  await expect(page.locator("#tournament-abandon-loss")).toBeVisible();
+
+  // Continue advances to Round 2 once the other AI table finishes
+  await page.locator("#tournament-continue-loss").click();
+  await expect(page.locator("#tournament-loss-prompt")).toHaveCount(0);
+  await expect(page.locator("#tournament-play-round")).toContainText(
+    "Play Round 2",
+    { timeout: 60_000 },
+  );
+});
+
+test("tournament flow: abandon after a loss ends the event as dropped", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(appUrl);
+  await page.locator("#tournament-next-size").click();
+  await page.locator('[data-opponent-count="3"]').click();
+  await page.locator("#tournament-start").click();
+  await page.locator("#tournament-play-round").click();
+  await settleTurnOrder(page);
+  await expect(page.locator(".game-shell")).toBeVisible();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#new-game").click();
+
+  await expect(page.locator("#tournament-loss-prompt")).toBeVisible();
+  await page.locator("#tournament-abandon-loss").click();
+  await expect(page.locator(".tournament-complete-card")).toContainText(
+    "Tournament abandoned",
+  );
+  await expect(page.locator(".tournament-standings")).toContainText("Dropped");
+});

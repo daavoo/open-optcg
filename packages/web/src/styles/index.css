@@ -62,6 +62,10 @@
 /* The screens that stand on their own. */
 @import "./analytics.css";
 @import "./sealed.css";
+@import "./tournament.css";
 
 /* Last, so its overrides beat everything above at the same specificity. */
 @import "./responsive.css";
+
+/* OPlayTCG-inspired 1v1 tabletop UI (default), scoped to [data-board-skin="arena"]. */
+@import "./arena.css";

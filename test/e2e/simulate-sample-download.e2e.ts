@@ -12,7 +12,7 @@ test("a finished run downloads its sample games as traces the lobby loads", asyn
   page,
 }) => {
   test.setTimeout(120_000);
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
   await page.locator('[data-seat-pilot="p1"][data-pilot="ai"]').click();
   await page.getByRole("button", { name: "AI vs AI", exact: true }).click();

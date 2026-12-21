@@ -7,7 +7,7 @@ const appUrl = pathToFileURL(
 ).href;
 
 async function watchASimulation(page: Page): Promise<void> {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
   await page.locator('[data-seat-pilot="p1"][data-pilot="ai"]').click();
   await page.locator("#open-matchup-config").click();
@@ -26,6 +26,10 @@ async function watchASimulation(page: Page): Promise<void> {
 
 async function playUntilTheHandsAreDealt(page: Page): Promise<void> {
   await page.locator("#simulate-play").click();
+  await expect(page.locator(".game-shell")).not.toHaveClass(
+    /phase-mulligan/,
+    { timeout: 15000 },
+  );
   await expect(page.locator(".hand-zone .game-card").first()).toBeVisible();
   await page.locator("#simulate-play").click();
   await expect(page.locator("#simulate-play")).toHaveAttribute(
@@ -37,7 +41,7 @@ async function playUntilTheHandsAreDealt(page: Page): Promise<void> {
 test("a seat's heading is the choice of who plays it, and says what that starts", async ({
   page,
 }) => {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
 
   await expect(
@@ -184,7 +188,7 @@ test("a simulation plays itself to a finish, with nothing thrown over the board"
   page,
 }) => {
   test.setTimeout(240000);
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
   await page.locator('[data-seat-pilot="p1"][data-pilot="ai"]').click();
   await page.locator("#open-matchup-config").click();

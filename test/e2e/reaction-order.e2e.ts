@@ -9,7 +9,7 @@ const appUrl = pathToFileURL(
 test("simultaneous DON!!-returned clauses ask which resolves first", async ({
   page,
 }) => {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
 
   const savedMatch = {

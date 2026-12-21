@@ -25,14 +25,18 @@ export async function playHeadlessTables(
   seedPrefix: string,
   pilot: AnalyticsPilot,
 ): Promise<Array<Seat | null>> {
-  const workers = workerCount(tables.length);
+  const indexed: HeadlessTable[] = tables.map((table, index) => ({
+    first: { ...table.first, id: `${table.first.id}#t${index}a` },
+    second: { ...table.second, id: `${table.second.id}#t${index}b` },
+  }));
+  const workers = workerCount(indexed.length);
   const shares = Array.from({ length: workers }, (_, worker) =>
-    tables.filter((_, index) => index % workers === worker),
+    indexed.filter((_, index) => index % workers === worker),
   );
   const results = await Promise.all(
     shares.map((share) => playInOneWorker(share, seedPrefix, pilot)),
   );
-  return tables.map(
+  return indexed.map(
     (_, index) =>
       results[index % workers]![Math.floor(index / workers)] ?? null,
   );

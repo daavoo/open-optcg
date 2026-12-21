@@ -30,8 +30,11 @@ async function enterSetup(page: Page): Promise<void> {
 /** The fan of modes is off the page; `#modes` is the one way to it. */
 const modesUrl = `${appUrl}#modes`;
 
-async function openSetup(page: Page): Promise<void> {
-  await page.goto(appUrl);
+async function openSetup(
+  page: Page,
+  skin?: "arena" | "classic",
+): Promise<void> {
+  await page.goto(skin ? `${appUrl}?skin=${skin}#1v1` : `${appUrl}#1v1`);
   await enterSetup(page);
 }
 
@@ -44,7 +47,7 @@ async function loadTextPack(
   page: Page,
   cards: Record<string, { effect: string; trigger?: string }>,
 ): Promise<void> {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await page.evaluate((pack) => {
     (
       window as unknown as {
@@ -147,8 +150,11 @@ async function freezeAi(page: Page): Promise<void> {
   });
 }
 
-async function openMatch(page: Page): Promise<void> {
-  await openSetup(page);
+async function openMatch(
+  page: Page,
+  skin?: "arena" | "classic",
+): Promise<void> {
+  await openSetup(page, skin);
   await openMatchupConfig(page);
   await page.locator("#starting-player").selectOption("p1");
   await page.locator("#seed").fill(seed);
@@ -168,8 +174,11 @@ async function settleTurnOrder(page: Page): Promise<void> {
   await expect(dialog).toHaveCount(0);
 }
 
-async function enterMainPhase(page: Page): Promise<void> {
-  await openMatch(page);
+async function enterMainPhase(
+  page: Page,
+  skin?: "arena" | "classic",
+): Promise<void> {
+  await openMatch(page, skin);
   await expect(page.locator(".decision-modal")).toBeVisible();
   await expect(page.locator(".context-tray")).toHaveCount(0);
   await page.getByRole("button", { name: /Keep these cards/ }).click();
@@ -199,7 +208,7 @@ async function enterMainPhase(page: Page): Promise<void> {
 test("every menu page floors on the same footer, pinned in view", async ({
   page,
 }) => {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   const footerInView = async () => {
     const footer = page.locator(".home-footer");
     await expect(footer).toHaveCount(1);
@@ -1214,7 +1223,7 @@ test("persistent End turn control passes priority", async ({ page }) => {
   // Gated but not yet frozen: the opponent still has to answer its own
   // mulligan for the match to reach the main phase at all.
   await gateAiWorker(page);
-  await enterMainPhase(page);
+  await enterMainPhase(page, "classic");
   // The seam says the turn and whose it is, and nothing else: the phase and the
   // step were a second sentence in a place with room for one.
   // The dot between the two is drawn by the stylesheet, so the text is the
@@ -1278,7 +1287,7 @@ test("persistent End turn control passes priority", async ({ page }) => {
 test("active DON counter attaches multiple DON to one recipient", async ({
   page,
 }) => {
-  await enterMainPhase(page);
+  await enterMainPhase(page, "classic");
   await page.getByRole("button", { name: "End turn", exact: true }).click();
 
   const turnStatus = page.locator(".turn-status");
@@ -1825,7 +1834,7 @@ test("opponent DON attachments name and show their recipient", async ({
 test("an attack picks its target on the board, and can be backed out of", async ({
   page,
 }) => {
-  await openSetup(page);
+  await openSetup(page, "classic");
   // The same position the power-change test replays, stopped one action before
   // its first attack: p1 is human, in its Main Phase, with a Leader that can
   // swing.
@@ -2447,7 +2456,7 @@ test("a phone drops the deck art a desktop lays on the mat", async ({
     });
 
   await page.setViewportSize({ width: 1600, height: 950 });
-  await enterMainPhase(page);
+  await enterMainPhase(page, "classic");
   expect(await spriteDisplay()).toBe("block");
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -2508,7 +2517,7 @@ for (const [shape, size] of Object.entries({
 })) {
   test(`the mat holds every zone inside it on ${shape}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await enterMainPhase(page);
+    await enterMainPhase(page, "classic");
 
     for (const seat of ["self", "opponent"] as const) {
       const zones = await matBoxes(page, seat);
@@ -2584,7 +2593,7 @@ for (const [shape, size] of Object.entries({
  */
 test("every zone on the mat stands in a Character column", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 950 });
-  await enterMainPhase(page);
+  await enterMainPhase(page, "classic");
 
   const mat = await page.evaluate(() => {
     const span = (element: Element | null) => {
@@ -2642,7 +2651,7 @@ test("every zone on the mat stands in a Character column", async ({ page }) => {
  */
 test("every card on the mat is the same size", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 950 });
-  await enterMainPhase(page);
+  await enterMainPhase(page, "classic");
 
   const sizes = await page.evaluate(() =>
     [
@@ -2677,7 +2686,7 @@ test("every card on the mat is the same size", async ({ page }) => {
  */
 test("the hand stands beside the mat, and never on it", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 950 });
-  await enterMainPhase(page);
+  await enterMainPhase(page, "classic");
 
   for (const seat of ["self", "opponent"] as const) {
     const { mat, hand } = await matBoxes(page, seat);
@@ -2700,7 +2709,7 @@ test("the hand stands beside the mat, and never on it", async ({ page }) => {
  */
 test("a phone draws every DON!! card, name or no name", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await enterMainPhase(page);
+  await enterMainPhase(page, "classic");
 
   const rig = page.locator("#active-don");
   await expect(rig.locator(".don-slot")).toHaveCount(1);
@@ -2714,7 +2723,7 @@ test("a phone draws every DON!! card, name or no name", async ({ page }) => {
 /** A desktop has the width for the printed label as well as the cards. */
 test("a desktop keeps the cost area's label", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 950 });
-  await enterMainPhase(page);
+  await enterMainPhase(page, "classic");
 
   const rig = page.locator("#active-don");
   await expect(rig.locator(".cost-area-label")).toBeVisible();
@@ -2765,7 +2774,7 @@ test("a stacked hand keeps its size, its column and its distance", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 2048, height: 926 });
-  await enterMainPhase(page);
+  await enterMainPhase(page, "classic");
   const handFan = page.locator(".opponent-hand-fan");
 
   // Laid-out height, not the painted box: a fanned card is rotated, and a
@@ -2921,7 +2930,7 @@ test("the lobby's AI-vs-AI choice plays the games it was asked for, then shows t
 test("a DON!! attachment reaches the history, and Life is drawn as cards", async ({
   page,
 }) => {
-  await enterMainPhase(page);
+  await enterMainPhase(page, "classic");
 
   // Life is a stack of cards, not a counter: one slot per card, and a
   // face-down slot names nothing, because nobody may read it.

@@ -18,6 +18,27 @@ import type {
   PublicEvent,
 } from "@one-piece-sim/protocol";
 import type { BrowserGameController, ControllerKind } from "../controller.js";
+import type {
+  ArenaAnimTier,
+  ArenaDonAssign,
+  ArenaTheme,
+  BoardSkin,
+} from "../board-skin.js";
+import {
+  captureArenaSnapshot,
+  playArenaTransitions,
+  type ArenaMotionSnapshot,
+} from "../arena-motion.js";
+import {
+  battleStepIndex,
+  computeAttackArrowPath,
+  computeHandArc,
+  computeRestedMargins,
+  handSortLabel,
+  isDockableDecision,
+  nextHandSort,
+  sortHandCards,
+} from "../arena-ui.js";
 import { buildDiagnosticsJsonl } from "../diagnostics.js";
 import { assetUrl } from "../assets.js";
 import {
@@ -44,17 +65,21 @@ import {
 } from "../battle-ui.js";
 import { escapeHtml, renderCardText } from "../card-text.js";
 import {
-  cardLabel,
   collectCardInstances,
   formatCompactStat,
   gameEndText,
   reorderAction,
-  restrictionClause,
   seat,
-  seatOwns,
   type CardInstanceNames,
   GRANTED_KEYWORD_CONSEQUENCE,
 } from "@one-piece-sim/engine-core";
+import {
+  faceUpLifeCards,
+  observationCardName,
+  renderOpponentNotice,
+  renderSpectatorNotice,
+  visibleObservationCard,
+} from "../battle-notices.js";
 import {
   renderHistoryHeader,
   renderHistoryList,
@@ -95,7 +120,15 @@ export interface BattleContext {
   /** The shared card-detail popup's state (see ../dialogs.ts). */
   cardDetail: CardDetailState;
   applyTheme(): void;
+  boardSkin(): BoardSkin;
+  arenaTheme(): ArenaTheme;
+  setArenaTheme(theme: ArenaTheme): void;
+  arenaDonAssign(): ArenaDonAssign;
+  setArenaDonAssign(mode: ArenaDonAssign): void;
+  arenaAnimTier(): ArenaAnimTier;
+  setArenaAnimTier(tier: ArenaAnimTier): void;
   goHome(): void;
+  exitLabel?: () => string;
   /**
    * The board has just been painted from the position it shows. Called on
    * every paint, including the ones this screen makes for itself after an
@@ -143,25 +176,37 @@ interface DonReturnComposition {
   prepaid: boolean;
 }
 
-/**
- * "Base power 8000", or "Base power stays 7000" when a higher "becomes"
- * effect already in force outranked this one (rule 4-9-2-1) -- the chip names
- * the number the card is at, not the one an outranked effect asked for.
- */
-function basePowerSetLabel(
-  event: Extract<PublicEvent, { type: "base-power-set" }>,
-  lead: string,
-): string {
-  return event.outrankedBy === undefined
-    ? `${lead} ${formatCompactStat(event.basePower)}`
-    : `${lead} stays ${formatCompactStat(event.outrankedBy)}`;
-}
 export function createBattleScreen(
   state: BattleState,
   ctx: BattleContext,
 ): BattleScreen {
   /** The pending beat of a playing replay; see {@link scheduleReplay}. */
   let replayTimer: number | null = null;
+  /** Arena-mode listener/observer cleanups torn down before every re-render. */
+  let arenaCleanup: (() => void) | null = null;
+  let prevArenaSnap: ArenaMotionSnapshot | null = null;
+  let prevArenaGame: BrowserGameController | null = null;
+  let arenaHintTimer: number | null = null;
+  let justDragged = false;
+
+  function showArenaHint(text: string): void {
+    state.arenaHint = text;
+    if (arenaHintTimer !== null) window.clearTimeout(arenaHintTimer);
+    arenaHintTimer = window.setTimeout(() => {
+      arenaHintTimer = null;
+      if (state.arenaHint === text) {
+        state.arenaHint = null;
+        renderGame();
+      }
+    }, 2200);
+  }
+
+  function teardownArenaBindings(): void {
+    if (arenaCleanup) {
+      arenaCleanup();
+      arenaCleanup = null;
+    }
+  }
 
   /**
    * The spectator's half of the board, whichever mode put it there: a trace
@@ -183,10 +228,13 @@ export function createBattleScreen(
   }
 
   function renderGame(): void {
+    teardownArenaBindings();
     if (!ctx.match.game) {
       ctx.goHome();
       return;
     }
+    const skin = ctx.boardSkin();
+    const isArena = skin === "arena";
     let active = ctx.match.game.activeObservation;
     // A Block step with nothing to block is not a decision, so it is taken for
     // the player rather than shown as a one-button modal.
@@ -209,6 +257,11 @@ export function createBattleScreen(
       }
     }
     const viewer = viewerFor(ctx.match.game);
+    const sameGame = prevArenaGame === ctx.match.game;
+    if (!isArena || !sameGame) {
+      prevArenaSnap = null;
+      prevArenaGame = isArena ? ctx.match.game : null;
+    }
     // A payment the player has already composed answers its own pool prompts.
     // Returning here rather than falling through: `performAction` re-renders,
     // and the next prompt comes back through this same check until the plan
@@ -266,21 +319,75 @@ export function createBattleScreen(
       spectating() && state.spectatorNotice
         ? renderSpectatorNotice(state.spectatorNotice, viewer, observation)
         : "";
+    const isDonReturnPrompt = donReturnComposition(actions, active) !== null;
+    const isOrderingPrompt = actions.some(
+      (action) =>
+        action.type === "resolve-effect" && action.option.kind === "order",
+    );
+    const boardEffectTargets = isArena
+      ? arenaBoardEffectTargets(observation)
+      : new Map<string, LegalAction>();
+    const dockKey = decisionMode
+      ? `${active.phase}:${active.turn}:${active.activeBattle?.attackerInstanceId ?? ""}:${actions.length}`
+      : boardTargeting()
+        ? `target:${boardTargeting()}`
+        : null;
+    if (state.dockPhaseKey !== dockKey) {
+      state.dockPhaseKey = dockKey;
+      state.dockOffset = { x: 0, y: 0 };
+    }
+    const dockActive =
+      isArena &&
+      !spectating() &&
+      playerIsActive &&
+      (active.phase === "block" ||
+        active.phase === "counter" ||
+        boardEffectTargets.size > 0 ||
+        isDockableDecision(
+          active.phase,
+          actions,
+          isDonReturnPrompt,
+          isOrderingPrompt,
+        ));
+    const dockStyle =
+      dockActive || (isArena && boardTargeting())
+        ? ` style="--dock-x:${state.dockOffset.x}px;--dock-y:${state.dockOffset.y}px"`
+        : "";
+    const dockGrip =
+      dockActive || (isArena && boardTargeting())
+        ? `<div class="arena-dock-grip" title="Drag dock" aria-hidden="true">${icon("grip-vertical", "")}</div>`
+        : "";
+    const nonBoardActivateModal =
+      isArena && state.mainSelection?.kind === "card" && state.targetMode === "activate-main";
+    const isArenaPicker =
+      isArena &&
+      !spectating() &&
+      playerIsActive &&
+      decisionMode &&
+      active.phase !== "mulligan" &&
+      active.phase !== "finished" &&
+      !dockActive;
     const commandSurface = spectating()
       ? active.phase === "finished"
         ? `<aside class="command-surface decision-modal">${renderActions(actions, playerIsActive, active)}</aside>`
         : renderReplayReview()
-      : state.opponentNotice
+      : !isArena && state.opponentNotice
         ? `<aside class="command-surface decision-modal opponent-action-modal" role="dialog" aria-modal="true" aria-labelledby="opponent-action-title">${renderOpponentNotice(state.opponentNotice, viewer, observation, "Opponent action")}</aside>`
-        : state.automaticNotice
+        : !isArena && state.automaticNotice
           ? `<aside class="command-surface decision-modal opponent-action-modal" role="dialog" aria-modal="true" aria-labelledby="opponent-action-title">${renderOpponentNotice(state.automaticNotice, viewer, observation, state.automaticNoticeTitle ?? "Fired on its own")}</aside>`
           : state.choiceModalHidden
             ? ""
             : decisionMode
-              ? `<aside class="command-surface decision-modal dismissable-choice-modal ${playerIsActive ? "" : "waiting-modal"}">${minimizeChoice}${lookStrip}${renderActions(actions, playerIsActive, active)}</aside>`
-              : state.mainSelection
-                ? `<aside class="command-surface decision-modal dismissable-choice-modal card-action-modal ${boardTargeting() ? "targeting-bar" : state.targetMode === "activate-main" ? "target-picker" : ""}">${renderMainSelection(active)}</aside>`
-                : "";
+              ? isArena && !playerIsActive && active.phase !== "finished"
+                ? ""
+                : isArenaPicker
+                  ? `<aside class="command-surface decision-modal dismissable-choice-modal arena-picker" role="dialog" aria-modal="true">${renderActions(actions, playerIsActive, active)}</aside>`
+                  : `<aside class="command-surface decision-modal dismissable-choice-modal ${isArena && active.phase === "mulligan" ? "arena-mulligan" : ""} ${playerIsActive ? "" : "waiting-modal"} ${dockActive ? "arena-dock" : ""}"${dockStyle}>${dockGrip}${minimizeChoice}${isArena ? "" : lookStrip}${renderActions(actions, playerIsActive, active)}</aside>`
+              : nonBoardActivateModal
+                ? `<aside class="command-surface decision-modal dismissable-choice-modal card-action-modal target-picker arena-dock"${dockStyle}>${dockGrip}${renderMainSelection(active)}</aside>`
+                : !isArena && state.mainSelection
+                  ? `<aside class="command-surface decision-modal dismissable-choice-modal card-action-modal ${boardTargeting() ? "targeting-bar" : state.targetMode === "activate-main" ? "target-picker" : ""}">${renderMainSelection(active)}</aside>`
+                  : "";
     // History must not show the private side of an opponent's search: the raw
     // controller stream carries `card-revealed` events with a `visibleTo`, which
     // only the searcher is entitled to see (OP15-118 Enel's look-and-add).
@@ -307,19 +414,23 @@ export function createBattleScreen(
       rewindVerb: state.replay ? "Jump" : "Reset",
     };
     ctx.app.innerHTML = `
-    <div class="game-shell phase-${active.phase}">
+    <div class="game-shell phase-${active.phase}" data-board-skin="${skin}">
       <main class="table ${boardTargeting() ? "targeting" : ""}" aria-label="Game board">
         ${renderOpponent(observation, active, viewer, revealedOpponentHand())}
         ${renderSelf(observation, active, viewer)}
       </main>
-      ${renderBoardHub(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive)}
+      ${isArena && !spectating() && !state.replay ? `<button type="button" class="arena-fullscreen-btn" data-arena-fullscreen title="Toggle fullscreen" aria-label="Toggle fullscreen">${icon(document.fullscreenElement ? "minimize" : "maximize", "Toggle fullscreen")}</button>` : ""}
+      ${isArena ? renderArenaSeamBattle(active) : ""}
+      ${isArena ? renderArenaArrowLayer() : ""}
+      ${isArena ? `<aside class="arena-hover-preview" id="arena-hover-preview" data-side="left" hidden aria-hidden="true"></aside>` : ""}
+      ${isArena ? renderArenaSidePanel(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive, history) : renderBoardHub(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive)}
       ${boardTargeting() ? "" : renderHandToggle(observation, active)}
       ${renderTopbar()}
       ${state.battleNotice ? renderBattleNotice(state.battleNotice, viewer, active) : ""}
-      ${state.historyOpen ? renderHistoryModal(history) : ""}
+      ${state.historyOpen ? renderHistoryModal(history, active, viewer, skin) : ""}
       ${watchedNotice}
       ${commandSurface}
-      ${lookStrip && commandSurface === "" && !state.choiceModalHidden ? `<aside class="command-surface decision-modal look-notice-modal" role="dialog" aria-modal="true" aria-labelledby="look-notice-title">${lookStrip}<button class="action-button secondary" id="dismiss-look" type="button"><b>Continue</b></button></aside>` : ""}
+      ${lookStrip && commandSurface === "" && !state.choiceModalHidden ? (isArena && state.lookNotice ? renderArenaLookOnlyModal(state.lookNotice) : `<aside class="command-surface decision-modal look-notice-modal" role="dialog" aria-modal="true" aria-labelledby="look-notice-title">${lookStrip}<button class="action-button secondary" id="dismiss-look" type="button"><b>Continue</b></button></aside>`) : ""}
       ${state.choiceModalHidden && hasChoiceSurface && !noticeOnScreen() ? `<button class="review-choice-button" id="review-choice" type="button">${icon("maximize-2", "Review choice")}<span>Review choice</span></button>` : ""}
       ${renderTrashInspector(observation)}
       ${state.handOpen ? renderHandSheet(state.handOpen, observation, active) : ""}
@@ -327,9 +438,15 @@ export function createBattleScreen(
       ${renderRewindConfirmDialog()}
     </div>`;
     bindGameEvents();
+    if (isArena) bindArenaInteractions(observation, active);
     ctx.applyTheme();
     hydrateIcons();
     restoreHistoryScroll();
+    if (isArena) {
+      const nextSnap = captureArenaSnapshot(observation, active, viewer);
+      playArenaTransitions(prevArenaSnap, nextSnap, ctx.arenaAnimTier());
+      prevArenaSnap = nextSnap;
+    }
     ctx.onBoardPainted();
     scheduleAi();
     scheduleReplay();
@@ -762,6 +879,271 @@ export function createBattleScreen(
     return game.observe(watched.viewer === "p1" ? "p2" : "p1").self.hand;
   }
 
+  function attachedDonTotal(
+    leader: GameObservation["self"]["leader"],
+    board: GameObservation["self"]["board"],
+  ): number {
+    let total = leader.attachedDon;
+    for (const card of board) total += card.attachedDon;
+    return total;
+  }
+
+  function renderArenaArrowLayer(): string {
+    return `<svg class="arena-arrow-layer" id="arena-arrow-layer" aria-hidden="true" hidden>
+      <defs>
+        <linearGradient id="arena-atk-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100">
+          <stop offset="0%" stop-color="#ef4444" id="arena-atk-stop-from"></stop>
+          <stop offset="100%" stop-color="#f97316" id="arena-atk-stop-to"></stop>
+        </linearGradient>
+        <marker id="arena-arrowhead-attack" markerWidth="12" markerHeight="12" refX="8" refY="6" orient="auto">
+          <path id="arena-arrowhead-attack-path" d="M1,1 L10,6 L1,11 L3.2,6 Z" fill="#f97316"></path>
+        </marker>
+        <marker id="arena-arrowhead-don" markerWidth="12" markerHeight="12" refX="8" refY="6" orient="auto">
+          <path d="M1,1 L10,6 L1,11 L3.2,6 Z" fill="#38bdf8"></path>
+        </marker>
+      </defs>
+      <path class="arena-arrow-glow" id="arena-arrow-glow" d=""></path>
+      <path class="arena-arrow-path" id="arena-arrow-path" d=""></path>
+    </svg>`;
+  }
+
+  function renderArenaSeamBattle(active: GameObservation): string {
+    const battle = active.activeBattle;
+    if (!battle) return "";
+    const step = battleStepIndex(active.phase);
+    const totalDefense = battle.targetPower + battle.counterPower;
+    const holds = battle.counterShortfall <= 0;
+    const stepChip = (index: 0 | 1 | 2, label: string): string =>
+      `<span class="arena-step-chip${step === index ? " active" : step !== null && index < step ? " done" : ""}">${label}</span>`;
+    return `<div class="arena-seam-battle" role="status" aria-live="polite">
+      <div class="arena-seam-steps">
+        ${stepChip(0, "Block")}
+        <span class="arena-step-sep" aria-hidden="true">→</span>
+        ${stepChip(1, "Counter")}
+        <span class="arena-step-sep" aria-hidden="true">→</span>
+        ${stepChip(2, "Damage")}
+      </div>
+      <div class="arena-seam-versus">
+        <span class="arena-atk-val">${formatCompactStat(battle.attackPower)}</span>
+        <span class="arena-vs-tag">VS</span>
+        <span class="arena-def-val${holds ? " holds" : " hits"}">${formatCompactStat(totalDefense)}</span>
+        <span class="arena-outcome-tag${holds ? " holds" : " hits"}">${holds ? "Holds" : `Need +${formatCompactStat(battle.counterShortfall)}`}</span>
+      </div>
+    </div>`;
+  }
+
+  function arenaDonGivingActive(observation: GameObservation): boolean {
+    if (ctx.boardSkin() !== "arena") return false;
+    if (activeController() !== "human") return false;
+    if (observation.phase !== "main") return false;
+    if (observation.self.activeDon <= 0) return false;
+    if (!observation.legalActions.some((action) => action.type === "attach-don")) {
+      return false;
+    }
+    return ctx.arenaDonAssign() === "cards"
+      ? state.arenaDonPickCount > 0
+      : state.arenaGiveDonMode;
+  }
+
+  function arenaDonGivingCount(observation: GameObservation): number {
+    const raw =
+      ctx.arenaDonAssign() === "cards"
+        ? state.arenaDonPickCount
+        : state.donAttachCount;
+    return Math.max(1, Math.min(raw, Math.max(observation.self.activeDon, 1)));
+  }
+
+  function arenaVisibleInstanceIds(observation: GameObservation): Set<string> {
+    const viewer = observation.viewer;
+    const oppId: PlayerId = viewer === "p1" ? "p2" : "p1";
+    const ids = new Set<string>([`${viewer}-leader`, `${oppId}-leader`]);
+    for (const card of observation.self.hand) ids.add(card.instanceId);
+    for (const card of observation.self.board) ids.add(card.instanceId);
+    if (observation.self.stage) ids.add(observation.self.stage.instanceId);
+    for (const card of observation.opponent.board) ids.add(card.instanceId);
+    if (observation.opponent.stage) ids.add(observation.opponent.stage.instanceId);
+    return ids;
+  }
+
+  function arenaBoardEffectTargets(
+    observation: GameObservation,
+  ): Map<string, LegalAction> {
+    const map = new Map<string, LegalAction>();
+    if (ctx.boardSkin() !== "arena" || activeController() !== "human") {
+      return map;
+    }
+    const resolveActions = observation.legalActions.filter(
+      (action) => action.type === "resolve-effect",
+    );
+    if (!resolveActions.length) return map;
+    if (
+      resolveActions.some(
+        (action) =>
+          action.option.kind === "order" ||
+          action.option.kind === "don-return" ||
+          action.option.kind === "don-return-count",
+      )
+    ) {
+      return map;
+    }
+    const visibleIds = arenaVisibleInstanceIds(observation);
+    for (const action of resolveActions) {
+      if (action.optionId === "skip" || action.optionId.endsWith(":skip")) {
+        continue;
+      }
+      const instanceId = action.optionId.split(":").at(-1) ?? action.optionId;
+      if (!visibleIds.has(instanceId) || map.has(instanceId)) {
+        return new Map<string, LegalAction>();
+      }
+      map.set(instanceId, action);
+    }
+    return map;
+  }
+
+  function arenaActivateTargets(
+    observation: GameObservation,
+    sourceInstanceId: string,
+  ): Map<string, LegalAction> {
+    const map = new Map<string, LegalAction>();
+    const visibleIds = arenaVisibleInstanceIds(observation);
+    for (const action of observation.legalActions) {
+      if (
+        action.type !== "activate-main" ||
+        action.sourceInstanceId !== sourceInstanceId ||
+        !action.targetInstanceId
+      ) {
+        continue;
+      }
+      if (!visibleIds.has(action.targetInstanceId) || map.has(action.targetInstanceId)) {
+        return new Map<string, LegalAction>();
+      }
+      map.set(action.targetInstanceId, action);
+    }
+    return map;
+  }
+
+  function renderArenaSidePanel(
+    active: GameObservation,
+    observation: GameObservation,
+    viewer: PlayerId,
+    endTurnAction: LegalAction | undefined,
+    hasOtherActions: boolean,
+    playerIsActive: boolean,
+    history: HistoryModel,
+  ): string {
+    const theme = ctx.arenaTheme();
+    const isDark = theme === "dark";
+    const donAssign = ctx.arenaDonAssign();
+    const animTier = ctx.arenaAnimTier();
+    const givingDon = arenaDonGivingActive(active);
+    const givingCount = givingDon ? arenaDonGivingCount(active) : 0;
+    const attackingName = state.arenaAttackerId
+      ? observationCardName(active, state.arenaAttackerId)
+      : null;
+    const activatingName = state.arenaActivateSourceId
+      ? observationCardName(active, state.arenaActivateSourceId)
+      : null;
+    const turnChip =
+      active.phase === "mulligan"
+        ? active.viewer === active.turnPlayer
+          ? "You play first"
+          : "Opponent plays first"
+        : active.phase === "finished"
+          ? "Match complete"
+          : active.activePlayer === viewer
+            ? "Your turn"
+            : "Opponent turn";
+    const promptText = state.arenaHint
+      ? state.arenaHint
+      : givingDon
+        ? donAssign === "cards"
+          ? `${givingCount} DON!! ready: tap your Leader or a Character.`
+          : `Give DON!!: tap your Leader or Character (${active.self.activeDon} available).`
+        : attackingName
+          ? `Attacking with ${attackingName}: tap a target.`
+          : activatingName
+            ? `Choose a target for ${activatingName}.`
+            : active.phase === "mulligan"
+              ? "Mulligan: keep the hand or redraw."
+              : active.phase === "block"
+                ? playerIsActive
+                  ? "Tap a glowing Blocker or pass."
+                  : "Waiting for Blocker step..."
+                : active.phase === "counter"
+                  ? playerIsActive
+                    ? "Tap Counter cards in hand or finish."
+                    : "Waiting for Counter step..."
+                  : active.phase === "trigger"
+                    ? "Resolve Trigger effect."
+                    : active.phase === "finished"
+                      ? "Game over."
+                      : playerIsActive
+                        ? hasOtherActions
+                          ? "Play cards, give DON!!, or attack."
+                          : "No actions left — end your turn."
+                        : "Opponent is thinking...";
+    const settingsPopover = state.arenaSettingsOpen
+      ? `<div class="arena-settings-popover" role="region" aria-label="Settings">
+          <div class="arena-settings-label">${icon("zap", "")}<span>Give DON!!</span></div>
+          <div class="arena-settings-seg" role="group" aria-label="Give DON!! mode">
+            <button type="button" class="arena-settings-seg-btn ${donAssign === "cards" ? "is-active" : ""}" data-arena-don-assign="cards" aria-pressed="${donAssign === "cards"}">Cards</button>
+            <button type="button" class="arena-settings-seg-btn ${donAssign === "panel" ? "is-active" : ""}" data-arena-don-assign="panel" aria-pressed="${donAssign === "panel"}">Panel</button>
+          </div>
+          <p class="arena-settings-hint">${donAssign === "cards" ? "tap your DON!! cards, then the target." : "floating \u201cGive DON!!\u201d button on the table."}</p>
+          <div class="arena-settings-label">${icon("sparkles", "")}<span>Animations</span></div>
+          <div class="arena-settings-seg" role="group" aria-label="Animations">
+            <button type="button" class="arena-settings-seg-btn ${animTier === "immersive" ? "is-active" : ""}" data-arena-anim-tier="immersive" aria-pressed="${animTier === "immersive"}">Immersive</button>
+            <button type="button" class="arena-settings-seg-btn ${animTier === "reduced" ? "is-active" : ""}" data-arena-anim-tier="reduced" aria-pressed="${animTier === "reduced"}">Reduced</button>
+            <button type="button" class="arena-settings-seg-btn ${animTier === "competitive" ? "is-active" : ""}" data-arena-anim-tier="competitive" aria-pressed="${animTier === "competitive"}">Fast</button>
+          </div>
+          <p class="arena-settings-hint">${animTier === "immersive" ? "full flights, ribbons, and impact juice." : animTier === "reduced" ? "short, calm transitions." : "instant snap with zero flights."}</p>
+        </div>`
+      : "";
+    const donCancelBtn = givingDon
+      ? `<button type="button" class="arena-don-cancel-btn" data-arena-don-cancel>Stop giving DON!!</button>`
+      : attackingName
+        ? `<button type="button" class="arena-don-cancel-btn" data-arena-attack-cancel>Cancel attack</button>`
+        : activatingName
+          ? `<button type="button" class="arena-don-cancel-btn" data-arena-activate-cancel>Cancel activation</button>`
+          : "";
+    const endTurnFloat =
+      endTurnAction && !spectating()
+        ? `<button class="hub-face end-turn-button arena-end-turn-float ${hasOtherActions ? "end-turn-available" : "end-turn-ready"}" data-action="${escapeHtml(endTurnAction.actionId)}" title="End turn"><span>End turn</span>${icon("play", "")}</button>`
+        : "";
+    const minimized = state.arenaPanelMinimized;
+    return `<div class="arena-side-rail ${minimized ? "minimized" : ""}" aria-label="Match panel">
+      <div class="arena-panel-restore">
+        <span class="arena-panel-status-chip">${escapeHtml(`Turn ${active.turn} · ${turnChip}`)}</span>
+        <button type="button" class="arena-ms-key" data-arena-panel-toggle title="Expand panel" aria-label="Expand panel">+</button>
+      </div>
+      <aside class="arena-side-panel">
+        <div class="arena-panel-head">
+          <span class="arena-panel-status-chip">${escapeHtml(turnChip)}</span>
+          <button type="button" class="arena-ms-key arena-panel-min-btn" data-arena-panel-toggle title="Minimize panel" aria-label="Minimize panel">─</button>
+        </div>
+        <div class="arena-panel-toolbar board-hub">
+          <button type="button" class="arena-ms-key arena-tool-btn" data-arena-theme-toggle title="${isDark ? "Switch to day theme" : "Switch to night theme"}" aria-label="${isDark ? "Theme: night. Click to change." : "Theme: day. Click to change."}">${icon(isDark ? "moon" : "sun", isDark ? "Night theme" : "Day theme")}</button>
+          <button type="button" class="arena-ms-key arena-tool-btn ${state.arenaSettingsOpen ? "is-active" : ""}" data-arena-settings-toggle title="Settings" aria-label="Settings" aria-pressed="${state.arenaSettingsOpen}">${icon("settings", "Settings")}</button>
+          <button class="hub-face hub-history arena-ms-key arena-tool-btn" id="history-toggle" type="button" title="Match history" aria-pressed="${state.historyOpen}">${icon("history", "Match history")}</button>
+          <button class="hub-face hub-trace arena-ms-key arena-tool-btn" id="trace" type="button" title="Export trace">${icon("download", "Export trace")}</button>
+          <button class="hub-brand arena-ms-key arena-tool-btn" id="new-game" type="button" title="New match" aria-label="New match"><svg class="brand-mark small"><use href="#brand-hex" /></svg></button>
+        </div>
+        ${settingsPopover}
+        <div class="arena-panel-prompt">
+          <span class="arena-prompt-dot" aria-hidden="true"></span>
+          <p>${escapeHtml(promptText)}</p>
+        </div>
+        ${donCancelBtn}
+        <div class="arena-panel-turn-bar">
+          <p class="turn-status"><span>Turn ${active.turn}</span><b>${active.activePlayer === viewer ? "Your turn" : "Opponent turn"}</b>${timeLimitLine(active)}</p>
+          <span class="arena-phase-pill">${escapeHtml(phaseLabel(active.phase))}</span>
+        </div>
+        <div class="arena-live-log">${renderHistoryList(history)}</div>
+      </aside>
+      ${endTurnFloat}
+    </div>`;
+  }
+
   function renderOpponent(
     observation: GameObservation,
     active: GameObservation,
@@ -769,15 +1151,25 @@ export function createBattleScreen(
     revealedHand: GameObservation["self"]["hand"] | null = null,
   ): string {
     const side = observation.opponent;
-    return `<section class="player-board opponent-board ${active.activePlayer !== viewer ? "active-side" : ""}">
-    <div class="mat-frame"><div class="player-mat">
-      <div class="life-zone">${renderLife(side.life)}</div>
-      <div class="character-row">${renderBoard(side.board, active)}</div>
-      <div class="mat-leader">${renderLeader(side.leader, viewer === "p1" ? "p2" : "p1", active, side.onPlayNegated)}</div>
-      <div class="mat-stage">${renderStage(side.stage)}</div>
-      ${renderDeckPile(side.deckCount)}${renderTrashButton("opponent", side.trash)}${renderDonDeck(side.donDeckCount)}
-      <div class="cost-area" aria-label="${side.activeDon} active, ${side.restedDon} rested, ${side.donDeckCount} in DON!! deck">${renderCostArea(side.activeDon, side.restedDon)}</div>
-    </div></div>
+    const attachedDon = attachedDonTotal(side.leader, side.board);
+    const opponentIsHuman =
+      ctx.match.game?.config[viewer === "p1" ? "p2Controller" : "p1Controller"] ===
+      "human";
+    const oppLabel = opponentIsHuman ? "Opponent" : "AI · Expert";
+    const oppTurn = active.activePlayer !== viewer;
+    return `<section class="player-board opponent-board ${oppTurn ? "active-side" : ""}">
+    <div class="mat-frame">
+      <div class="arena-player-chip opp-chip ${oppTurn ? "is-turn" : ""}" aria-hidden="true"><span class="arena-chip-dot"></span><span>${oppLabel}</span>${oppTurn ? `<span class="arena-turn-badge">Turn</span>` : ""}</div>
+      <div class="player-mat ${oppTurn ? "sim-active-mat" : ""}">
+        <div class="arena-mat-watermark" aria-hidden="true"><span>OPEN OPTCG</span></div>
+        <div class="life-zone">${renderLife(side.life)}</div>
+        <div class="character-row">${renderBoard(side.board, active)}</div>
+        <div class="mat-leader">${renderLeader(side.leader, viewer === "p1" ? "p2" : "p1", active, side.onPlayNegated)}</div>
+        <div class="mat-stage">${renderStage(side.stage)}</div>
+        ${renderDeckPile(side.deckCount)}${renderTrashButton("opponent", side.trash)}${renderDonDeck(side.donDeckCount)}
+        <div class="cost-area" aria-label="${side.activeDon} active, ${side.restedDon} rested, ${side.donDeckCount} in DON!! deck">${renderCostArea(side.activeDon, side.restedDon, attachedDon, { skin: ctx.boardSkin() })}</div>
+      </div>
+    </div>
     <div class="hand-zone opponent-hand-zone">${revealedHand ? renderRevealedHand(revealedHand) : renderHiddenHand(side.handCount)}</div>
     ${
       // On a phone the far hand is a count on the edge of their half, because
@@ -797,15 +1189,58 @@ export function createBattleScreen(
     viewer: PlayerId,
   ): string {
     const side = observation.self;
-    return `<section class="player-board self-board ${active.activePlayer === viewer ? "active-side" : ""}">
-    <div class="mat-frame"><div class="player-mat">
-      <div class="life-zone">${renderLife(side.life)}</div>
-      <div class="character-row">${renderBoard(side.board, active, true)}</div>
-      <div class="mat-leader">${renderLeader(side.leader, viewer, active, side.onPlayNegated)}</div>
-      <div class="mat-stage">${renderStage(side.stage)}</div>
-      ${renderDeckPile(side.deckCount)}${renderTrashButton("self", side.trash)}${renderDonDeck(side.donDeckCount)}
-      <button class="cost-area ${active.phase === "main" && activeController() === "human" && active.legalActions.some((action) => action.type === "attach-don") ? "actionable-source" : ""} ${state.mainSelection?.kind === "don" ? "selected-source" : ""}" id="active-don" type="button" aria-label="${side.activeDon} active, ${side.restedDon} rested, ${side.donDeckCount} in DON!! deck">${renderCostArea(side.activeDon, side.restedDon)}</button>
-    </div></div>
+    const attachedDon = attachedDonTotal(side.leader, side.board);
+    const canAttachDon =
+      active.phase === "main" &&
+      activeController() === "human" &&
+      active.legalActions.some((action) => action.type === "attach-don");
+    if (!canAttachDon || side.activeDon <= 0) {
+      state.arenaDonPickCount = 0;
+      state.arenaGiveDonMode = false;
+    } else if (state.arenaDonPickCount > side.activeDon) {
+      state.arenaDonPickCount = side.activeDon;
+    }
+    const clampedDonCount = Math.max(
+      1,
+      Math.min(state.donAttachCount, Math.max(side.activeDon, 1)),
+    );
+    const skin = ctx.boardSkin();
+    const donAssign = ctx.arenaDonAssign();
+    const pickedActiveCount =
+      skin === "arena" && canAttachDon && donAssign === "cards"
+        ? Math.min(state.arenaDonPickCount, side.activeDon)
+        : 0;
+    const panelDonControls =
+      skin === "arena" &&
+      canAttachDon &&
+      side.activeDon > 0 &&
+      donAssign === "panel"
+        ? `<div class="arena-don-panel" role="group" aria-label="Give DON!!">
+            <button type="button" class="arena-don-give-btn ${state.arenaGiveDonMode ? "is-choosing" : ""}" data-arena-don-toggle>${state.arenaGiveDonMode ? "Choose…" : "Give DON!!"}</button>
+            <div class="arena-don-stepper">
+              <button type="button" class="arena-don-step" data-inline-don-dec ${clampedDonCount <= 1 ? "disabled" : ""} aria-label="Fewer DON!!" title="Fewer DON!!">−</button>
+              <span class="arena-don-qty">×${clampedDonCount}<span class="arena-don-max">/${side.activeDon}</span></span>
+              <button type="button" class="arena-don-step" data-inline-don-inc ${clampedDonCount >= side.activeDon ? "disabled" : ""} aria-label="More DON!!" title="More DON!!">+</button>
+            </div>
+          </div>`
+        : "";
+    const selfTurn = active.activePlayer === viewer;
+    return `<section class="player-board self-board ${selfTurn ? "active-side" : ""}">
+    <div class="mat-frame">
+      <div class="arena-player-chip self-chip ${selfTurn ? "is-turn" : ""}" aria-hidden="true"><span class="arena-chip-dot"></span><span>You</span>${selfTurn ? `<span class="arena-turn-badge">Turn</span>` : ""}</div>
+      <div class="player-mat ${selfTurn ? "sim-active-mat" : ""}">
+        <div class="arena-mat-watermark" aria-hidden="true"><span>OPEN OPTCG</span></div>
+        <div class="life-zone">${renderLife(side.life)}</div>
+        <div class="character-row">${renderBoard(side.board, active, true)}</div>
+        <div class="mat-leader">${renderLeader(side.leader, viewer, active, side.onPlayNegated)}</div>
+        <div class="mat-stage">${renderStage(side.stage)}</div>
+        ${renderDeckPile(side.deckCount)}${renderTrashButton("self", side.trash)}${renderDonDeck(side.donDeckCount)}
+        <div class="arena-cost-wrap">
+          <button class="cost-area ${canAttachDon ? "actionable-source" : ""} ${state.mainSelection?.kind === "don" ? "selected-source" : ""}" id="active-don" type="button" aria-label="${side.activeDon} active, ${side.restedDon} rested, ${side.donDeckCount} in DON!! deck">${renderCostArea(side.activeDon, side.restedDon, attachedDon, { interactive: skin === "arena" && canAttachDon, pickedCount: pickedActiveCount, skin })}</button>
+          ${panelDonControls}
+        </div>
+      </div>
+    </div>
     <div class="hand-zone">${renderHand(side.hand, active)}</div>
   </section>`;
   }
@@ -850,23 +1285,72 @@ export function createBattleScreen(
    * the board. The figures live on in the zone's accessible name, which is the
    * one reader that cannot see which way a card is lying.
    */
-  function renderCostArea(activeDon: number, restedDon: number): string {
-    const slot = (kind: "active" | "rested"): string =>
-      `<span class="don-slot ${kind}"><span class="don-card"></span></span>`;
-    const cards = [
-      ...Array.from({ length: activeDon }, () => slot("active")),
-      ...Array.from({ length: restedDon }, () => slot("rested")),
-    ].join("");
-    const empty = `<span class="don-slot active"><span class="don-card pile-empty"></span></span>`;
+  function renderCostArea(
+    activeDon: number,
+    restedDon: number,
+    attachedDon = 0,
+    opts?: { interactive?: boolean; pickedCount?: number; skin?: BoardSkin },
+  ): string {
+    const skin = opts?.skin ?? "classic";
+    const interactive = Boolean(opts?.interactive);
+    const pickedCount = opts?.pickedCount ?? 0;
+    const restedSlot = (): string =>
+      `<span class="don-slot rested"><span class="don-card"></span></span>`;
+    const activeSlot = (index: number): string => {
+      const picked = skin === "arena" && index <= pickedCount;
+      const badge =
+        skin === "arena" && index === pickedCount && pickedCount > 0
+          ? `<span class="arena-don-pick-badge" aria-hidden="true">${pickedCount}</span>`
+          : "";
+      const attrs =
+        skin === "arena" ? ` data-don-active-index="${index}"` : "";
+      const classes = [
+        "don-slot",
+        "active",
+        interactive ? "arena-don-interactive" : "",
+        picked ? "arena-don-picked" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `<span class="${classes}"${attrs}><span class="don-card"></span>${badge}</span>`;
+    };
+    const activeSlots = Array.from({ length: activeDon }, (_, i) =>
+      activeSlot(i + 1),
+    ).join("");
+    const restedSlots = Array.from({ length: restedDon }, () =>
+      restedSlot(),
+    ).join("");
+    const gap =
+      activeDon > 0 && restedDon > 0
+        ? `<span class="cost-don-gap" aria-hidden="true"></span>`
+        : "";
+    // OPlayTCG places rested DON!! on the left and active DON!! on the right.
+    const cards =
+      skin === "arena"
+        ? `${restedSlots}${gap}${activeSlots}`
+        : `${activeSlots}${gap}${restedSlots}`;
+    const empty = `<span class="don-slot active arena-empty-don-slot"><span class="don-card pile-empty"></span></span><span class="arena-no-don" aria-hidden="true">no DON!!</span>`;
+    const stats = `<span class="arena-don-stats" title="Active / Rested / Attached DON!!">Active: <b>${activeDon}</b> · Rested: <b>${restedDon}</b> · Given: <b>${attachedDon}</b></span>`;
+    const costTitle = `<span class="arena-cost-title" aria-hidden="true">Cost area</span>`;
     /* How many cards the row holds, which is the one thing its CSS cannot work
        out for itself: from it the row divides the width it has between them, so
        a full cost area closes up into a pile instead of the cards shrinking. */
-    return `<span class="cost-area-label">Cost area</span><span class="cost-dons" style="--don-count:${Math.max(activeDon + restedDon, 1)}">${cards || empty}</span>`;
+    return `<span class="cost-area-label">Cost area</span><span class="cost-dons" style="--don-count:${Math.max(activeDon + restedDon, 1)}">${cards || empty}</span>${stats}${costTitle}`;
+  }
+
+  function renderPileEdges(count: number): string {
+    const layers = Math.min(4, Math.max(0, Math.floor((count - 1) / 12)));
+    if (layers <= 0) return "";
+    return Array.from(
+      { length: layers },
+      (_, i) =>
+        `<span class="arena-pile-edge" aria-hidden="true" style="--edge-i:${layers - i}"></span>`,
+    ).join("");
   }
 
   /** The DON!! deck: its own face-down pile at the outer edge of the cost row. */
   function renderDonDeck(count: number): string {
-    return `<div class="don-deck-zone" title="${count} cards in the DON!! deck" aria-label="${count} cards in DON!! deck"><span class="don-deck-pile don-slot"><span class="don-card ${count ? "" : "pile-empty"}"></span></span><small>DON!! deck</small><b>${count}</b></div>`;
+    return `<div class="don-deck-zone" title="${count} cards in the DON!! deck" aria-label="${count} cards in DON!! deck">${renderPileEdges(count)}<span class="don-deck-pile don-slot"><span class="don-card ${count ? "" : "pile-empty"}"></span></span><small>DON!! deck</small><b>${count}</b></div>`;
   }
 
   /**
@@ -903,6 +1387,18 @@ export function createBattleScreen(
     hand: GameObservation["self"]["hand"],
     active: GameObservation,
   ): string {
+    if (ctx.boardSkin() === "arena") {
+      const sorted = sortHandCards(hand, state.handSort, requireKnownCard);
+      const sortBtn = `<button class="arena-hand-sort arena-ms-key" id="arena-hand-sort" type="button" title="Sort view (key: S)" aria-label="Sort hand: ${handSortLabel(state.handSort)}">${icon("arrow-up-down", "")}<span>${handSortLabel(state.handSort)}</span></button>`;
+      const header = `<div class="arena-hand-header"><span class="arena-hand-count-pill">${sorted.length}</span>${sortBtn}</div>`;
+      const cardsHtml = sorted
+        .map((card, index) => {
+          const arc = computeHandArc(sorted.length, index, false);
+          return `<span class="arena-fan-slot" style="--arc-rot:${arc.rotateDeg.toFixed(2)}deg;--arc-drop:${arc.dropPx.toFixed(1)}px;--arc-z:${arc.zIndex}">${handCard(card, active)}</span>`;
+        })
+        .join("");
+      return `<div class="hand-cards arena-hand-fan" data-count="${sorted.length}">${header}<div class="hand-row">${cardsHtml}</div></div>`;
+    }
     const rows = hand.length > 5 ? [hand.slice(0, 5), hand.slice(5)] : [hand];
     return `<div class="hand-cards ${rows.length > 1 ? "hand-two-rows" : ""}">${rows
       .map(
@@ -919,6 +1415,15 @@ export function createBattleScreen(
    * for.
    */
   function renderRevealedHand(hand: GameObservation["self"]["hand"]): string {
+    if (ctx.boardSkin() === "arena") {
+      const cardsHtml = hand
+        .map((card, index) => {
+          const arc = computeHandArc(hand.length, index, true);
+          return `<span class="arena-fan-slot" style="--arc-rot:${arc.rotateDeg.toFixed(2)}deg;--arc-drop:${arc.dropPx.toFixed(1)}px;--arc-z:${arc.zIndex}">${renderCard(card, null, "normal")}</span>`;
+        })
+        .join("");
+      return `<div class="opponent-hand-fan revealed-hand arena-hand-fan" aria-label="Opponent hand, face up: ${hand.length} card${hand.length === 1 ? "" : "s"}"><div class="hand-row">${cardsHtml}</div><span class="arena-hand-count-pill opp-count">${hand.length}</span></div>`;
+    }
     const shown = hand.length > 5 ? [hand.slice(0, 5), hand.slice(5)] : [hand];
     return `<div class="opponent-hand-fan revealed-hand ${shown.length > 1 ? "hand-two-rows" : ""}" aria-label="Opponent hand, face up: ${hand.length} card${hand.length === 1 ? "" : "s"}">${shown
       .map(
@@ -934,6 +1439,13 @@ export function createBattleScreen(
   /** Their hand: the same rows of five, face down. */
   function renderHiddenHand(count: number): string {
     const shown = Math.min(count, 10);
+    if (ctx.boardSkin() === "arena") {
+      const backsHtml = Array.from({ length: shown }, (_, index) => {
+        const arc = computeHandArc(shown, index, true);
+        return `<span class="arena-fan-slot" style="--arc-rot:${arc.rotateDeg.toFixed(2)}deg;--arc-drop:${arc.dropPx.toFixed(1)}px;--arc-z:${arc.zIndex}"><span class="physical-card-back"></span></span>`;
+      }).join("");
+      return `<div class="opponent-hand-fan arena-hand-fan" aria-label="Opponent hand: ${count} cards"><div class="hand-row">${backsHtml}</div><span class="arena-hand-count-pill opp-count">${count}</span></div>`;
+    }
     const rows = shown > 5 ? [5, shown - 5] : [shown];
     return `<div class="opponent-hand-fan ${rows.length > 1 ? "hand-two-rows" : ""}" aria-label="Opponent hand: ${count} cards">${rows
       .map(
@@ -1034,7 +1546,7 @@ export function createBattleScreen(
   }
 
   function renderDeckPile(count: number): string {
-    return `<div class="deck-pile" title="${count} cards in deck"><span class="physical-card-back"></span><small>Deck</small><b>${count}</b></div>`;
+    return `<div class="deck-pile" title="${count} cards in deck">${renderPileEdges(count)}<span class="physical-card-back"></span><small>Deck</small><b>${count}</b></div>`;
   }
 
   /**
@@ -1046,27 +1558,6 @@ export function createBattleScreen(
    * observation now carries the stack in order, so each slot renders whatever is
    * actually at that depth: a real card when it is face-up, a back when it is not.
    */
-  /**
-   * The Life cards a viewer may name, in the `{instanceId, cardNumber, name}`
-   * shape the card-lookup helpers index on. Face-down slots have no identity, so
-   * they are not candidates for "which card is this instance id".
-   */
-  function faceUpLifeCards(
-    life: readonly LifeCardObservation[],
-  ): Array<{ instanceId: string; cardNumber: string; name: string }> {
-    return life.flatMap((card) =>
-      card.faceUp && card.instanceId && card.cardNumber && card.name
-        ? [
-            {
-              instanceId: card.instanceId,
-              cardNumber: card.cardNumber,
-              name: card.name,
-            },
-          ]
-        : [],
-    );
-  }
-
   function renderLife(life: readonly LifeCardObservation[]): string {
     const faceUpCount = life.filter((card) => card.faceUp).length;
     const label = `${life.length} Life${faceUpCount ? `, ${faceUpCount} face-up` : ""}`;
@@ -1094,7 +1585,7 @@ export function createBattleScreen(
           : `<span class="life-slot" style="--stack:${index}" title="Face-down Life card (${depth})"><span class="physical-card-back"></span></span>`;
       })
       .join("");
-    return `<div class="life-stack ${faceUpCount ? "has-face-up" : ""}" aria-label="${label}"><span class="life-slots">${slots}</span><b>${life.length}</b></div>`;
+    return `<div class="life-stack ${faceUpCount ? "has-face-up" : ""} ${life.length === 1 ? "life-danger" : life.length === 0 ? "life-empty" : ""}" aria-label="${label}"><span class="arena-life-title" aria-hidden="true">Life · ${life.length}</span><span class="life-slots">${slots}</span><b>${life.length}</b></div>`;
   }
 
   function renderLeader(
@@ -1264,11 +1755,22 @@ export function createBattleScreen(
     // highlight.
     const targetOffer =
       interactive && active ? targetAction(active, card.instanceId) : undefined;
+    const arenaDonTarget =
+      interactive &&
+      active !== null &&
+      arenaDonGivingActive(active) &&
+      active.legalActions.some(
+        (action) =>
+          action.type === "attach-don" &&
+          action.targetInstanceId === card.instanceId,
+      );
     const targetLabel = targetOffer
       ? targetOffer.type === "attack"
         ? ", legal attack target"
         : ", legal DON!! recipient"
-      : "";
+      : arenaDonTarget
+        ? ", legal DON!! recipient"
+        : "";
     const color = definition.colors?.[0]?.toLowerCase() ?? "neutral";
     const battleRole =
       active?.activeBattle?.attackerInstanceId === card.instanceId
@@ -1368,7 +1870,9 @@ export function createBattleScreen(
       ? targetOffer.type === "attack"
         ? `Attack ${card.name}`
         : `Attach ${state.donAttachCount} DON!! to ${card.name}`
-      : `Select ${card.name}`;
+      : arenaDonTarget
+        ? `Give ${arenaDonGivingCount(active)} DON!! to ${card.name}`
+        : `Select ${card.name}`;
     const attributes = interactive
       ? `data-card="${escapeHtml(card.cardNumber)}" data-instance="${escapeHtml(card.instanceId)}" title="${escapeHtml(clickTitle)}"`
       : `role="img"`;
@@ -1403,7 +1907,152 @@ export function createBattleScreen(
         ? `<span class="granted-keyword-badge" title="Can attack the opponent's active Characters, not only rested ones, through turn ${card.attacksActiveUntilTurn}">Hits active</span>`
         : "",
     ].filter(Boolean);
-    return `<${element} class="game-card ${size} ${card.rested ? "rested" : ""} ${attackLocked ? "attack-locked" : ""} ${restLocked ? "rest-locked" : ""} ${refreshLocked ? "refresh-locked" : ""} ${attachedDon ? "has-don" : ""} ${actions.length && !boardTargeting() ? "actionable-source" : ""} ${targetOffer ? "valid-target" : ""} ${isSelected ? "selected-source" : ""} ${battleRole} ${art ? "has-art" : ""}" ${attributes} style="--card-color:var(--${color})${art ? `;--card-art:url('${art}')` : ""}" aria-label="${escapeHtml(card.name)}${battleLabel}${blockerLabel}${attackLockLabel}${restLockLabel}${refreshLockLabel}${summoningSickLabel}${negatedLabel}${onPlayNegatedLabel}${grantedLabel}${attacksActiveLabel}${donLabel}${targetLabel}${costLabel}">
+    const powerDelta = powerModified ? power - basePower : 0;
+    const donPeekFan = attachedDon
+      ? `<span class="don-peek-fan" aria-hidden="true">${Array.from(
+          { length: Math.min(attachedDon, 6) },
+          (_, index) =>
+            `<span class="don-peek-card" style="--peek-i:${index}"></span>`,
+        ).join("")}</span>`
+      : "";
+    const lockon =
+      battleRole === "attack-target"
+        ? `<span class="sim-lockon" aria-hidden="true"></span>`
+        : "";
+    const arenaKwSet = new Set<string>();
+    if (size === "normal" || size === "leader") {
+      if (card.blocker) arenaKwSet.add("Blocker");
+      for (const kw of definition.rules.keywords) {
+        if (
+          kw === "Blocker" ||
+          kw === "Rush" ||
+          kw === "Double Attack" ||
+          kw === "Banish"
+        ) {
+          arenaKwSet.add(kw);
+        }
+      }
+      for (const grant of granted) {
+        if (
+          grant.keyword === "Blocker" ||
+          grant.keyword === "Rush" ||
+          grant.keyword === "Double Attack" ||
+          grant.keyword === "Banish"
+        ) {
+          arenaKwSet.add(grant.keyword);
+        }
+      }
+    }
+    const arenaKwBadges = arenaKwSet.size
+      ? `<span class="arena-kw-badges" aria-hidden="true">${[...arenaKwSet]
+          .map(
+            (kw) =>
+              `<span class="arena-kw-pill" data-arena-kw="${escapeHtml(kw)}">${kw === "Double Attack" ? "Double Atk" : escapeHtml(kw)}</span>`,
+          )
+          .join("")}</span>`
+      : "";
+    const isArenaCard = ctx.boardSkin() === "arena";
+    const blockOffer =
+      interactive &&
+      active?.phase === "block" &&
+      activeController() === "human"
+        ? active.legalActions.find(
+            (candidate) =>
+              candidate.type === "block" &&
+              candidate.blockerInstanceId === card.instanceId,
+          )
+        : undefined;
+    const isArenaAttacker =
+      isArenaCard && state.arenaAttackerId === card.instanceId;
+    const isArenaAttackTarget =
+      isArenaCard &&
+      active !== null &&
+      state.arenaAttackerId !== null &&
+      active.legalActions.some(
+        (candidate) =>
+          candidate.type === "attack" &&
+          candidate.attackerInstanceId === state.arenaAttackerId &&
+          candidate.targetInstanceId === card.instanceId,
+      );
+    const boardEffectMap =
+      isArenaCard && active !== null
+        ? arenaBoardEffectTargets(active)
+        : new Map<string, LegalAction>();
+    const activateTargetMap =
+      isArenaCard && active !== null && state.arenaActivateSourceId !== null
+        ? arenaActivateTargets(active, state.arenaActivateSourceId)
+        : new Map<string, LegalAction>();
+    const isArenaEffectTarget =
+      boardEffectMap.has(card.instanceId) ||
+      activateTargetMap.has(card.instanceId);
+    const hasCounterOffer =
+      isArenaCard &&
+      interactive &&
+      active?.phase === "counter" &&
+      activeController() === "human" &&
+      active.legalActions.some(
+        (candidate) =>
+          (candidate.type === "counter" &&
+            candidate.cardInstanceId === card.instanceId) ||
+          (candidate.type === "activate-counter-event" &&
+            candidate.eventInstanceId === card.instanceId),
+      );
+    const inSelfHand =
+      active !== null &&
+      active.self.hand.some(
+        (candidate) => candidate.instanceId === card.instanceId,
+      );
+    const isArenaPlayable =
+      isArenaCard &&
+      interactive &&
+      active !== null &&
+      activeController() === "human" &&
+      !arenaDonGivingActive(active) &&
+      !state.arenaAttackerId &&
+      !state.arenaActivateSourceId &&
+      boardEffectMap.size === 0 &&
+      (blockOffer !== undefined ||
+        hasCounterOffer ||
+        (active.phase === "main" &&
+          ((inSelfHand &&
+            actions.some(
+              (candidate) =>
+                candidate.type === "play-card" ||
+                candidate.type === "activate-main",
+            )) ||
+            (!inSelfHand &&
+              (size === "normal" || size === "leader") &&
+              actions.some((candidate) => candidate.type === "attack")))));
+    const hasActivateOffer =
+      isArenaCard &&
+      interactive &&
+      active?.phase === "main" &&
+      activeController() === "human" &&
+      !arenaDonGivingActive(active) &&
+      !state.arenaAttackerId &&
+      !state.arenaActivateSourceId &&
+      boardEffectMap.size === 0 &&
+      !inSelfHand &&
+      (size === "normal" || size === "leader" || size === "stage") &&
+      actions.some((candidate) => candidate.type === "activate-main");
+    const quickActionHtml =
+      interactive &&
+      active &&
+      activeController() === "human" &&
+      !boardTargeting() &&
+      !arenaDonTarget
+        ? blockOffer
+          ? `<span class="arena-card-actions is-always-visible"><span class="arena-quick-pill tone-block" data-arena-quick-action="${escapeHtml(blockOffer.actionId)}">Block</span></span>`
+          : hasActivateOffer
+            ? `<span class="arena-card-actions is-always-visible"><span class="arena-quick-pill" data-arena-quick-activate="${escapeHtml(card.instanceId)}">Activate</span></span>`
+            : ""
+        : "";
+    return `<${element} class="game-card ${size} ${card.rested ? "rested" : ""} ${attackLocked ? "attack-locked" : ""} ${restLocked ? "rest-locked" : ""} ${refreshLocked ? "refresh-locked" : ""} ${attachedDon ? "has-don" : ""} ${actions.length && !boardTargeting() && !arenaDonTarget ? "actionable-source" : ""} ${targetOffer ? "valid-target" : ""} ${arenaDonTarget ? "arena-don-target" : ""} ${isArenaPlayable ? "arena-playable" : ""} ${isArenaAttacker ? "arena-attacker" : ""} ${isArenaAttackTarget ? "arena-attack-target" : ""} ${isArenaEffectTarget ? "arena-effect-target" : ""} ${isSelected ? "selected-source" : ""} ${battleRole} ${art ? "has-art" : ""}" ${attributes} style="--card-color:var(--${color})${art ? `;--card-art:url('${art}')` : ""}" aria-label="${escapeHtml(card.name)}${battleLabel}${blockerLabel}${attackLockLabel}${restLockLabel}${refreshLockLabel}${summoningSickLabel}${negatedLabel}${onPlayNegatedLabel}${grantedLabel}${attacksActiveLabel}${donLabel}${targetLabel}${costLabel}">
+    <span class="arena-card-foil" aria-hidden="true"></span>
+    ${lockon}
+    ${donPeekFan}
+    ${arenaKwBadges}
+    ${quickActionHtml}
     <span class="card-top"><b>${card.cost ?? "L"}</b><small>${escapeHtml(card.cardNumber)}</small></span>
     ${cost ? `<span class="cost-overlay ${cost.direction}" title="${escapeHtml(cost.title)}"><small>C</small><b>${cost.cost}</b></span>` : ""}
     ${card.blocker ? `<span class="blocker-badge" title="Blocker ready">${icon("shield", "Blocker ready")}</span>` : ""}
@@ -1412,10 +2061,386 @@ export function createBattleScreen(
     <strong>${escapeHtml(card.name)}</strong>
     ${
       powerModified
-        ? `<span class="power-overlay ${powerDirection}" title="Power ${powerDirection} from ${formatCompactStat(basePower)} to ${formatCompactStat(power)}"><small>P</small><b>${formatCompactStat(power)}</b></span>`
+        ? `<span class="power-overlay ${powerDirection}" data-power-delta="${powerDelta}" title="Power ${powerDirection} from ${formatCompactStat(basePower)} to ${formatCompactStat(power)}"><small>P</small><b>${formatCompactStat(power)}</b><em class="power-delta">(${powerDelta > 0 ? `+${formatCompactStat(powerDelta)}` : formatCompactStat(powerDelta)})</em></span>`
         : ""
     }
   </${element}>`;
+  }
+
+  function renderArenaSourceChip(cardNumber: string): string {
+    const def = requireKnownCard(cardNumber);
+    const art = assetUrl(cardNumber);
+    return `<span class="pk-source" data-card="${escapeHtml(cardNumber)}" title="From ${escapeHtml(def.name)}"><span class="pk-source-art"${art ? ` style="background-image:url('${art}')"` : ""} aria-hidden="true"></span><span>${escapeHtml(def.name)} · ${escapeHtml(cardNumber)}</span></span>`;
+  }
+
+  function renderArenaPickerTile(opts: {
+    cardNumber: string;
+    name: string;
+    actionId?: string;
+    disabled?: boolean;
+    badge?: string;
+    mark?: string;
+    extraClass?: string;
+    inspectTrash?: boolean;
+  }): string {
+    const {
+      cardNumber,
+      name,
+      actionId,
+      disabled = false,
+      badge,
+      mark,
+      extraClass = "",
+      inspectTrash = false,
+    } = opts;
+    const art = assetUrl(cardNumber);
+    const artInner = art
+      ? `<span class="arena-pk-img" style="background-image:url('${art}')" role="img" aria-label="${escapeHtml(name)}"></span>`
+      : renderCard({ instanceId: "", cardNumber, name }, null, "effect-preview", false);
+    const inner = `<span class="arena-pk-art">${artInner}</span>${badge ? `<span class="arena-pk-badge">${escapeHtml(badge)}</span>` : ""}${mark ? `<span class="pk-mark" aria-hidden="true">${escapeHtml(mark)}</span>` : ""}`;
+    if (disabled || (!actionId && !inspectTrash)) {
+      return `<div class="arena-pk-tile is-dim ${extraClass}" data-card="${escapeHtml(cardNumber)}" title="${escapeHtml(name)}">${inner}</div>`;
+    }
+    if (inspectTrash) {
+      return `<button type="button" class="arena-pk-tile ${extraClass}" data-card="${escapeHtml(cardNumber)}" data-inspect-trash-card="${escapeHtml(cardNumber)}" title="${escapeHtml(name)}" aria-label="View ${escapeHtml(name)} details">${inner}</button>`;
+    }
+    return `<button type="button" class="arena-pk-tile action-button ${extraClass}" data-action="${escapeHtml(actionId!)}" data-card="${escapeHtml(cardNumber)}" title="${escapeHtml(name)}" aria-label="${escapeHtml(badge ? `${badge}: ${name}` : name)}">${inner}</button>`;
+  }
+
+  function renderArenaPickerShell(opts: {
+    tone: string;
+    iconName: string;
+    title: string;
+    titleId?: string;
+    line?: string;
+    sourceCardNumber?: string | null;
+    bodyHtml: string;
+    footerHtml: string;
+    compact?: boolean;
+    closable?: boolean;
+  }): string {
+    const {
+      tone,
+      iconName,
+      title,
+      titleId,
+      line,
+      sourceCardNumber,
+      bodyHtml,
+      footerHtml,
+      compact = false,
+      closable = true,
+    } = opts;
+    const closeBtn = closable
+      ? `<button class="arena-pk-close" id="hide-choice-modal" type="button" title="Peek at board" aria-label="Peek at board">${icon("x", "Peek at board")}</button>`
+      : "";
+    return `<div class="arena-pk-shell ${compact ? "arena-pk-shell--compact" : ""}" style="--pk-tone:${tone}">
+      <header class="arena-pk-head">
+        <div class="arena-pk-head-row">
+          <span class="pk-medal" aria-hidden="true">${icon(iconName, "")}</span>
+          <div class="arena-pk-heading">
+            <h2 class="arena-pk-title"${titleId ? ` id="${escapeHtml(titleId)}"` : ""}>${escapeHtml(title)}</h2>
+            ${line ? `<p class="arena-pk-line">${escapeHtml(line)}</p>` : ""}
+          </div>
+          ${closeBtn}
+        </div>
+        ${sourceCardNumber ? `<div class="arena-pk-source-row">${renderArenaSourceChip(sourceCardNumber)}</div>` : ""}
+      </header>
+      <div class="arena-pk-body">${bodyHtml}</div>
+      <footer class="arena-pk-footer">${footerHtml}</footer>
+    </div>`;
+  }
+
+  function renderArenaLookOnlyModal(look: LookNotice): string {
+    const tiles = look.cardNumbers
+      .map((cardNumber) =>
+        renderArenaPickerTile({
+          cardNumber,
+          name: requireKnownCard(cardNumber).name,
+          disabled: true,
+        }),
+      )
+      .join("");
+    const inner = renderArenaPickerShell({
+      tone: "var(--arena-m-menta)",
+      iconName: "eye",
+      title: "Look at top cards",
+      titleId: "look-notice-title",
+      line: `Looked at ${look.cardNumbers.length} card${look.cardNumbers.length === 1 ? "" : "s"}. No matching cards found.`,
+      sourceCardNumber: look.sourceCardNumber,
+      bodyHtml: `<div class="arena-pk-grid">${tiles}</div>`,
+      footerHtml: `<button class="arena-pk-btn is-primary" id="dismiss-look" type="button">Continue</button>`,
+      closable: false,
+    });
+    return `<aside class="command-surface decision-modal arena-picker" role="dialog" aria-modal="true" aria-labelledby="look-notice-title">${inner}</aside>`;
+  }
+
+  function renderArenaBottomOrder(
+    action: Extract<LegalAction, { type: "resolve-effect" }>,
+  ): string {
+    if (action.option.kind !== "order") return "";
+    const { cards, destination, alternate } = action.option;
+    const order = bottomOrderFor(action.actionId, cards.length);
+    const slots = order
+      .map((cardIndex, position) => {
+        const card = cards[cardIndex]!;
+        const move = (delta: number, label: string, glyph: string) =>
+          `<button class="bottom-order-move arena-order-btn" type="button" data-order-move="${position},${delta}" ${position + delta < 0 || position + delta >= order.length ? "disabled" : ""} aria-label="Move ${escapeHtml(card.name)} ${label}">${glyph}</button>`;
+        const tile = renderArenaPickerTile({
+          cardNumber: card.cardNumber,
+          name: card.name,
+          mark: String(position + 1),
+          extraClass: "is-order-tile",
+        });
+        return `<li class="arena-order-slot">${tile}<div class="arena-order-controls">${move(-1, "earlier", "&#8592;")}<span>${position + 1}</span>${move(1, "later", "&#8594;")}</div></li>`;
+      })
+      .join("");
+    const confirmBtn = (chosen: LegalAction, label: string, primary: boolean) =>
+      `<button class="arena-pk-btn ${primary ? "is-primary" : "is-ghost"} resolve-effect" type="button" data-action="${escapeHtml(chosen.actionId)}">${escapeHtml(label)}</button>`;
+    const footerHtml =
+      alternate === undefined
+        ? confirmBtn(reorderAction(action, order), "Confirm order", true)
+        : (
+            [
+              [destination ?? "the bottom of your deck", cards.length, true],
+              [alternate, 0, false],
+            ] as const
+          )
+            .map(([end, atPrimary, primary]) =>
+              confirmBtn(
+                reorderAction(action, order, atPrimary),
+                `Place at ${end}`,
+                primary,
+              ),
+            )
+            .join("");
+    return renderArenaPickerShell({
+      tone: "var(--arena-m-azur)",
+      iconName: "layers",
+      title:
+        alternate === undefined
+          ? "Order cards to deck bottom"
+          : "Choose order and placement",
+      line: "Placed left to right (rightmost card ends up outermost).",
+      sourceCardNumber: action.sourceCardNumber,
+      bodyHtml: `<ol class="arena-pk-grid arena-order-grid">${slots}</ol>`,
+      footerHtml,
+    });
+  }
+
+  function renderArenaCardPicker(
+    listedActions: readonly LegalAction[],
+    active: GameObservation,
+    effectAction: Extract<LegalAction, { type: "resolve-effect" }> | undefined,
+  ): string {
+    const cardActions = listedActions.filter(
+      (action) => actionChoiceCard(action, active) !== null,
+    );
+    const footerActions = listedActions.filter(
+      (action) => actionChoiceCard(action, active) === null,
+    );
+    const isLookMatch =
+      state.lookNotice !== null &&
+      effectAction !== undefined &&
+      state.lookNotice.sourceCardNumber === effectAction.sourceCardNumber;
+    const isLookSearch =
+      isLookMatch ||
+      effectAction?.effectKind === "search-top-five" ||
+      effectAction?.effectKind === "navy-search" ||
+      (effectAction?.option.kind === "card" &&
+        effectAction.option.zone === "revealed");
+    const hasSkip = footerActions.some(
+      (action) =>
+        action.type === "pass" ||
+        (action.type === "resolve-effect" && action.option.kind === "skip"),
+    );
+
+    let tone = "var(--arena-m-menta)";
+    let iconName = "sparkles";
+    let title = "Choose a card";
+    let line = "Select a card below.";
+
+    if (isLookSearch) {
+      tone = "var(--arena-m-menta)";
+      iconName = "eye";
+      title = "Look at top cards";
+      const toHand = cardActions.some(
+        (action) =>
+          action.type === "resolve-effect" &&
+          action.destination?.zone === "hand",
+      );
+      line = toHand
+        ? hasSkip
+          ? "Choose a matching card to add to your hand, or None."
+          : "Choose a matching card to add to your hand."
+        : hasSkip
+          ? "Choose a matching card, or None."
+          : "Choose a matching card.";
+    } else if (effectAction?.optionId.startsWith("reaction:")) {
+      tone = "var(--arena-m-azur)";
+      iconName = "layers";
+      title = "Choose effect order";
+      line = "Pick which ability resolves first.";
+    } else if (effectAction?.option.kind === "card") {
+      const zone = effectAction.option.zone;
+      if (zone === "trash") {
+        tone = "var(--arena-m-lavanda)";
+        iconName = "trash-2";
+        title = "Choose from Trash";
+        line = hasSkip ? "Select a card, or None." : "Select a card.";
+      } else if (zone === "deck") {
+        tone = "var(--arena-m-lavanda)";
+        iconName = "search";
+        title = "Search deck";
+        line = hasSkip ? "Select a matching card, or None." : "Select a matching card.";
+      } else if (zone === "hand") {
+        const trashes = cardActions.some(
+          (action) =>
+            action.type === "resolve-effect" &&
+            action.destination?.zone === "trash",
+        );
+        tone = "var(--arena-m-arena)";
+        iconName = "hand";
+        title = trashes ? "Trash from hand" : "Choose from hand";
+        line = trashes
+          ? hasSkip
+            ? "Select a card to trash, or None."
+            : "Select a card to trash."
+          : hasSkip
+            ? "Select a card, or None."
+            : "Select a card.";
+      } else {
+        line = hasSkip ? "Select a card, or None." : "Select a card.";
+      }
+    }
+
+    const shortVerbs = cardActions.map((action) => {
+      const card = actionChoiceCard(action, active);
+      if (!card) return "";
+      return action.type === "resolve-effect"
+        ? action.destination
+          ? (destinationVerb(action.destination) ?? "")
+          : action.optionId.startsWith("reaction:")
+            ? "First"
+            : ""
+        : "";
+    });
+    const showBadges = new Set(shortVerbs.filter(Boolean)).size > 1;
+
+    let tilesHtml: string;
+    if (isLookMatch && state.lookNotice) {
+      const unused = cardActions.map((action, index) => ({
+        action,
+        card: actionChoiceCard(action, active)!,
+        badge: showBadges ? shortVerbs[index] : undefined,
+        used: false,
+      }));
+      const ordered: string[] = [];
+      for (const cardNumber of state.lookNotice.cardNumbers) {
+        const match = unused.find(
+          (entry) => !entry.used && entry.card.cardNumber === cardNumber,
+        );
+        if (match) {
+          match.used = true;
+          ordered.push(
+            renderArenaPickerTile({
+              cardNumber: match.card.cardNumber,
+              name: match.card.name,
+              actionId: match.action.actionId,
+              badge: match.badge,
+            }),
+          );
+        } else {
+          ordered.push(
+            renderArenaPickerTile({
+              cardNumber,
+              name: requireKnownCard(cardNumber).name,
+              disabled: true,
+            }),
+          );
+        }
+      }
+      for (const entry of unused) {
+        if (entry.used) continue;
+        ordered.push(
+          renderArenaPickerTile({
+            cardNumber: entry.card.cardNumber,
+            name: entry.card.name,
+            actionId: entry.action.actionId,
+            badge: entry.badge,
+          }),
+        );
+      }
+      tilesHtml = ordered.join("");
+    } else {
+      tilesHtml = cardActions
+        .map((action, index) => {
+          const card = actionChoiceCard(action, active)!;
+          return renderArenaPickerTile({
+            cardNumber: card.cardNumber,
+            name: card.name,
+            actionId: action.actionId,
+            badge: showBadges ? shortVerbs[index] : undefined,
+          });
+        })
+        .join("");
+    }
+
+    const footerHtml = footerActions.length
+      ? footerActions
+          .map((action) => {
+            const isSkip =
+              action.type === "pass" ||
+              (action.type === "resolve-effect" &&
+                action.option.kind === "skip");
+            const label =
+              isSkip && isLookSearch
+                ? "None"
+                : action.type === "resolve-effect"
+                  ? optionalEffectSummary(
+                      actionSummary(action, active),
+                      action.sourceCardNumber,
+                    )
+                  : actionSummary(action, active);
+            return `<button class="arena-pk-btn ${isSkip ? "is-ghost" : "is-primary"} action-button ${action.type} ${actionStateClass(action, active)}" type="button" data-action="${escapeHtml(action.actionId)}">${escapeHtml(label)}</button>`;
+          })
+          .join("")
+      : `<span class="arena-pk-foot-hint">Click a card to select · Hover to zoom</span>`;
+
+    return renderArenaPickerShell({
+      tone,
+      iconName,
+      title,
+      line,
+      sourceCardNumber: effectAction?.sourceCardNumber ?? null,
+      bodyHtml: `<div class="arena-pk-grid">${tilesHtml}</div>`,
+      footerHtml,
+    });
+  }
+
+  function renderArenaTriggerModal(
+    listedActions: readonly LegalAction[],
+    active: GameObservation,
+  ): string {
+    const triggerCardNumber = active.pendingTriggerCardNumber;
+    const footerHtml = listedActions
+      .map((action) => {
+        const isSkip =
+          action.type === "pass" ||
+          (action.type === "resolve-trigger" && action.optionId === "skip");
+        return `<button class="arena-pk-btn ${isSkip ? "is-ghost" : "is-primary"} action-button ${action.type} ${actionStateClass(action, active)}" type="button" data-action="${escapeHtml(action.actionId)}">${escapeHtml(actionSummary(action, active))}</button>`;
+      })
+      .join("");
+    return renderArenaPickerShell({
+      tone: "var(--arena-m-arena)",
+      iconName: "zap",
+      title: "Life Trigger",
+      line: "Revealed from your Life.",
+      sourceCardNumber: triggerCardNumber ?? null,
+      bodyHtml: renderTriggerContext(active),
+      footerHtml,
+      compact: true,
+    });
   }
 
   function renderActions(
@@ -1424,29 +2449,27 @@ export function createBattleScreen(
     active: GameObservation,
   ): string {
     if (active.phase === "finished")
-      return `<div class="result"><p class="eyebrow">Match complete</p><h2>${active.winner?.toUpperCase()} wins</h2><p>${active.resultReason ? `Won ${gameEndText(active.resultReason, active.timeLimit?.decidedBy)}` : ""}</p><button class="primary" id="result-new">New match</button></div>`;
+      return `<div class="result"><p class="eyebrow">Match complete</p><h2>${active.winner?.toUpperCase()} wins</h2><p>${active.resultReason ? `Won ${gameEndText(active.resultReason, active.timeLimit?.decidedBy)}` : ""}</p><button class="primary" id="result-new">${ctx.exitLabel?.() ?? "New match"}</button></div>`;
     if (!playerIsActive)
       return `<div class="waiting"><span class="compass"></span><h2>Opponent thinking</h2><p>The board will advance automatically.</p></div>`;
     const effectAction = actions.find(
       (action) => action.type === "resolve-effect",
     );
-    // A DON!! payment is titled for the DON!! deck the cards are going to, not
-    // for "cost". The card's own cost is the number printed on it, which was
-    // paid to put it on the board; this is a price its text asks for
-    // afterwards, and naming it "cost" made the modal read as a bill for
-    // something already settled.
     const composing = donReturnComposition(actions, active);
+    const isArenaView = ctx.boardSkin() === "arena";
+    const isArenaMulligan = isArenaView && active.phase === "mulligan";
     const title =
       active.phase === "mulligan"
-        ? active.viewer === active.turnPlayer
-          ? "Keep this opening hand? (You go first)"
-          : "Keep this opening hand? (You go second)"
+        ? isArenaMulligan
+          ? active.viewer === active.turnPlayer
+            ? "You play first"
+            : "You play second"
+          : active.viewer === active.turnPlayer
+            ? "Keep this opening hand? (You go first)"
+            : "Keep this opening hand? (You go second)"
         : composing
           ? "Return DON!! to your DON!! deck"
-          : // Several cards answering one event: the source the pending effect
-            // names is just the first of them, so the title says what is
-            // being decided instead of crediting one card.
-            effectAction?.optionId.startsWith("reaction:")
+          : effectAction?.optionId.startsWith("reaction:")
             ? "Choose which effect resolves first"
             : effectAction
               ? `Resolve ${requireKnownCard(effectAction.sourceCardNumber).name}'s card effect`
@@ -1455,12 +2478,6 @@ export function createBattleScreen(
       active.phase === "main"
         ? actions.filter((action) => action.type !== "pass")
         : actions;
-    // The opening hand is the one hand a player has to read whole before
-    // choosing, so on a phone it is read the way the hand sheet is read: one
-    // card to a row, its printed text beside it. The text is drawn at every
-    // width and shown only below 760px (responsive.css), where the row of
-    // faces gives way to that column -- a face small enough to sit five
-    // across carries no legible words.
     const mulliganHand =
       active.phase === "mulligan"
         ? `<div class="mulligan-hand-preview" aria-label="Opening hand">${active.self.hand
@@ -1471,23 +2488,126 @@ export function createBattleScreen(
             .join("")}</div>`
         : "";
     if (composing) {
+      if (isArenaView) {
+        const parts = renderDonReturnParts(composing, active);
+        return renderArenaPickerShell({
+          tone: "var(--arena-m-arena)",
+          iconName: "coins",
+          title: "Return DON!!",
+          line: "Choose which DON!! return to your DON!! deck.",
+          sourceCardNumber: composing.sourceCardNumber,
+          bodyHtml: parts.body,
+          footerHtml: parts.footer,
+          compact: true,
+        });
+      }
       return `<div class="actions-heading"><div><h2>${escapeHtml(title)}</h2></div></div>${renderDonReturnComposer(composing, active)}`;
     }
     const ordering = listedActions.find(
-      (action) =>
+      (action): action is Extract<LegalAction, { type: "resolve-effect" }> =>
         action.type === "resolve-effect" && action.option.kind === "order",
     );
     if (ordering) {
+      if (isArenaView) return renderArenaBottomOrder(ordering);
       return `<div class="actions-heading"><div><h2>${escapeHtml(title)}</h2></div></div>${renderBottomOrder(ordering)}`;
+    }
+    const clause = effectAction ? renderEffectClause(effectAction, active) : "";
+    if (isArenaView && active.phase === "block") {
+      const passActions = listedActions.filter(
+        (action) => action.type !== "block",
+      );
+      return `<div class="arena-dock-head"><span class="pk-medal" style="--pk-tone:var(--arena-m-azur)" aria-hidden="true">${icon("shield", "")}</span><div><h2>Block step</h2><p class="arena-dock-hint">Tap a glowing Blocker on the board, or pass.</p></div></div><div class="action-list arena-dock-actions">${passActions.map((action) => renderArenaDockButton(action, active)).join("")}</div>`;
+    }
+    if (isArenaView && active.phase === "counter") {
+      const passActions = listedActions.filter(
+        (action) =>
+          action.type !== "counter" &&
+          action.type !== "activate-counter-event",
+      );
+      return `<div class="arena-dock-head"><span class="pk-medal" style="--pk-tone:var(--arena-m-azur)" aria-hidden="true">${icon("sparkles", "")}</span><div><h2>Counter step</h2><p class="arena-dock-hint">Tap Counter cards in your hand, or finish.</p></div></div><div class="action-list arena-dock-actions">${passActions.map((action) => renderArenaDockButton(action, active)).join("")}</div>`;
+    }
+    if (isArenaView && active.phase === "trigger") {
+      return renderArenaTriggerModal(listedActions, active);
+    }
+    const effectTargetMap = isArenaView
+      ? arenaBoardEffectTargets(active)
+      : new Map<string, LegalAction>();
+    if (isArenaView && effectTargetMap.size > 0) {
+      const nonBoardActions = listedActions.filter(
+        (action) =>
+          action.type !== "resolve-effect" ||
+          action.optionId === "skip" ||
+          action.optionId.endsWith(":skip"),
+      );
+      const sourceName = effectAction
+        ? requireKnownCard(effectAction.sourceCardNumber).name
+        : "Effect";
+      return `<div class="arena-dock-head"><span class="pk-medal" style="--pk-tone:var(--arena-m-arena)" aria-hidden="true">${icon("zap", "")}</span><div><h2>${escapeHtml(sourceName)}</h2><p class="arena-dock-hint">Tap a highlighted card on the board.</p></div></div>${clause}${nonBoardActions.length ? `<div class="action-list arena-dock-actions">${nonBoardActions.map((action) => renderArenaDockButton(action, active)).join("")}</div>` : ""}`;
     }
     const hasCardChoices = listedActions.some(
       (action) => actionChoiceCard(action, active) !== null,
     );
+    if (isArenaView && hasCardChoices) {
+      return renderArenaCardPicker(listedActions, active, effectAction);
+    }
+    if (isArenaView && effectAction) {
+      const isFaceDown = effectAction.option.kind === "face-down";
+      const sourceName = requireKnownCard(effectAction.sourceCardNumber).name;
+      if (isFaceDown) {
+        const bodyHtml = `<div class="arena-pk-grid">${listedActions
+          .filter(
+            (action) =>
+              action.type === "resolve-effect" &&
+              action.option.kind === "face-down",
+          )
+          .map(
+            (action) =>
+              `<button class="arena-pk-btn is-ghost action-button" type="button" data-action="${escapeHtml(action.actionId)}">${escapeHtml(actionSummary(action, active))}</button>`,
+          )
+          .join("")}</div>`;
+        const footerHtml = listedActions
+          .filter(
+            (action) =>
+              action.type !== "resolve-effect" ||
+              action.option.kind !== "face-down",
+          )
+          .map((action) => renderArenaDockButton(action, active))
+          .join("");
+        return renderArenaPickerShell({
+          tone: "var(--arena-m-arena)",
+          iconName: "hand",
+          title: "Choose a card",
+          line: "Pick a face-down card.",
+          sourceCardNumber: effectAction.sourceCardNumber,
+          bodyHtml,
+          footerHtml,
+          compact: true,
+        });
+      }
+      return `<div class="arena-dock-head"><span class="pk-medal" style="--pk-tone:var(--arena-accent)" aria-hidden="true">${icon("sparkles", "")}</span><div><h2>${escapeHtml(sourceName)}</h2></div>${renderArenaSourceChip(effectAction.sourceCardNumber)}</div>${clause}<div class="action-list arena-dock-actions">${listedActions.map((action) => renderArenaDockButton(action, active)).join("")}</div>`;
+    }
     const decisionContext = renderEffectDecisionContext(listedActions);
-    const clause = effectAction ? renderEffectClause(effectAction, active) : "";
-    // No second X in the heading: it never had a handler, and the surface's own
-    // close button in the corner is the one that does the closing.
-    return `<div class="actions-heading"><div><h2>${escapeHtml(title)}</h2>${clause}</div></div>${decisionContext}${mulliganHand}${renderTriggerContext(active)}${renderBattleContext(active)}<div class="action-list ${hasCardChoices ? "card-choice-list" : ""}">${listedActions.map((action) => renderActionButton(action, active)).join("") || `<p class="muted">No other legal actions.</p>`}</div>`;
+    const arenaMulliganHint = isArenaMulligan
+      ? `<p class="arena-mulligan-hint">Mulligan: shuffle your hand back and draw 5 new cards (once).</p>`
+      : "";
+    return `<div class="actions-heading"><div><h2>${escapeHtml(title)}</h2>${arenaMulliganHint}${clause}</div></div>${decisionContext}${mulliganHand}${renderTriggerContext(active)}${renderBattleContext(active)}<div class="action-list ${hasCardChoices ? "card-choice-list" : ""}">${listedActions.map((action) => renderActionButton(action, active)).join("") || `<p class="muted">No other legal actions.</p>`}</div>`;
+  }
+
+  function renderArenaDockButton(
+    action: LegalAction,
+    observation: GameObservation,
+  ): string {
+    const isSkip =
+      action.type === "pass" ||
+      (action.type === "resolve-effect" && action.option.kind === "skip");
+    const summary =
+      action.type === "resolve-effect"
+        ? optionalEffectSummary(
+            actionSummary(action, observation),
+            action.sourceCardNumber,
+          )
+        : actionSummary(action, observation);
+    return `<button class="arena-pk-btn ${isSkip ? "is-ghost" : "is-primary"} action-button ${action.type} ${actionStateClass(action, observation)}" type="button" data-action="${escapeHtml(action.actionId)}">${escapeHtml(summary)}</button>`;
   }
 
   /**
@@ -1717,10 +2837,10 @@ export function createBattleScreen(
    * For a fixed cost the sum cannot move at all, and the steppers are how a
    * DON!! is moved from one pool to another.
    */
-  function renderDonReturnComposer(
+  function renderDonReturnParts(
     composition: DonReturnComposition,
     observation: GameObservation,
-  ): string {
+  ): { body: string; footer: string } {
     const { rows, counts, sourceCardNumber } = composition;
     const pools = rows.map((row) => row.pool);
     const floor = counts[0] ?? 1;
@@ -1786,9 +2906,19 @@ export function createBattleScreen(
     const short = composition.prepaid
       ? `Choose ${floor} DON!!`
       : `Choose at least ${floor} DON!!`;
-    return `<ul class="don-pool-list">${poolList}</ul>
-    <p class="don-return-summary">Afterwards: <b>${left("active")}</b> active · <b>${left("rested")}</b> rested · <b>${donDeck}</b> in your DON!! deck</p>
-    <div class="action-list"><button class="action-button don-return-confirm" id="don-return-confirm" type="button" ${payable ? "" : "disabled"}><b>${payable ? `Return ${total} DON!!` : short}</b></button></div>`;
+    return {
+      body: `<ul class="don-pool-list">${poolList}</ul>
+    <p class="don-return-summary">Afterwards: <b>${left("active")}</b> active · <b>${left("rested")}</b> rested · <b>${donDeck}</b> in your DON!! deck</p>`,
+      footer: `<button class="arena-pk-btn is-primary action-button don-return-confirm" id="don-return-confirm" type="button" ${payable ? "" : "disabled"}><b>${payable ? `Return ${total} DON!!` : short}</b></button>`,
+    };
+  }
+
+  function renderDonReturnComposer(
+    composition: DonReturnComposition,
+    observation: GameObservation,
+  ): string {
+    const parts = renderDonReturnParts(composition, observation);
+    return `${parts.body}<div class="action-list">${parts.footer}</div>`;
   }
 
   /**
@@ -1965,8 +3095,12 @@ export function createBattleScreen(
     action: LegalAction,
     observation: GameObservation,
   ): string {
-    if (action.type === "mulligan-decision")
-      return `<button class="action-button mulligan-decision mulligan-${action.decision === "keep" ? "keep" : "redraw"}" data-action="${escapeHtml(action.actionId)}"><b>${action.decision === "keep" ? "Keep these cards" : "Draw a new hand"}</b></button>`;
+    if (action.type === "mulligan-decision") {
+      const keep = action.decision === "keep";
+      const label = keep ? "Keep these cards" : "Draw a new hand";
+      const short = keep ? "Keep" : "Mulligan";
+      return `<button class="action-button mulligan-decision mulligan-${keep ? "keep" : "redraw"}" data-action="${escapeHtml(action.actionId)}" aria-label="${label}"><b class="mulligan-label-full">${label}</b><b class="mulligan-label-arena" aria-hidden="true">${short}</b></button>`;
+    }
     const effectCard = effectOptionCard(action, observation);
     const classes = `${action.type} ${action.type === "pass" ? "secondary" : ""} ${actionStateClass(action, observation)}`;
     if (effectCard)
@@ -2081,35 +3215,6 @@ export function createBattleScreen(
       name: definition.name,
       ...(definition.cost === null ? {} : { cost: definition.cost }),
     };
-  }
-
-  function visibleObservationCard(
-    instanceId: string,
-    observation: GameObservation,
-  ): Parameters<typeof renderCard>[0] | null {
-    if (instanceId === `${observation.viewer}-leader`) {
-      return {
-        instanceId,
-        ...observation.self.leader,
-      };
-    }
-    if (instanceId.endsWith("-leader")) {
-      return {
-        instanceId,
-        ...observation.opponent.leader,
-      };
-    }
-    return (
-      [
-        ...observation.self.hand,
-        ...observation.self.board,
-        ...(observation.self.stage ? [observation.self.stage] : []),
-        ...faceUpLifeCards(observation.self.life),
-        ...observation.opponent.board,
-        ...(observation.opponent.stage ? [observation.opponent.stage] : []),
-        ...faceUpLifeCards(observation.opponent.life),
-      ].find((card) => card.instanceId === instanceId) ?? null
-    );
   }
 
   function actionChoiceCard(
@@ -2632,21 +3737,6 @@ export function createBattleScreen(
     return { active: fieldDon <= 6, fieldDon };
   }
 
-  function observationCardName(
-    observation: GameObservation,
-    instanceId: string,
-  ): string {
-    if (instanceId === `${observation.viewer}-leader`)
-      return `${observation.self.leader.name} (Leader)`;
-    if (instanceId.endsWith("-leader"))
-      return `${observation.opponent.leader.name} (Leader)`;
-    const card = [
-      ...observation.self.board,
-      ...observation.opponent.board,
-    ].find((candidate) => candidate.instanceId === instanceId);
-    return card ? `${card.name} (Character)` : "Card";
-  }
-
   function actionSummary(
     action: LegalAction,
     observation: GameObservation,
@@ -2711,7 +3801,18 @@ export function createBattleScreen(
       : trigger
         ? renderCardText(trigger)
         : "This card has a Trigger; its text is not in the loaded asset pack.";
-    return `<section class="trigger-context"><p class="eyebrow">Revealed from Life</p><div><strong>${escapeHtml(card.name)}</strong><span>${escapeHtml(card.cardNumber)}</span></div><p class="card-text">${triggerText}</p></section>`;
+    const art =
+      ctx.boardSkin() === "arena" ? assetUrl(card.cardNumber) : null;
+    const triggerStage =
+      ctx.boardSkin() === "arena"
+        ? `<div class="arena-trigger-stage">
+            <div class="arena-trigger-card ${card.rules.hasTrigger ? "sim-trigger-card" : ""}" data-card="${escapeHtml(card.cardNumber)}"${art ? ` style="background-image:url('${art}')"` : ""}>
+              ${card.rules.hasTrigger ? `<div class="sim-trigger-shine" aria-hidden="true"></div><span class="arena-trigger-ribbon" data-trigger-ribbon aria-hidden="true">TRIGGER!</span>` : ""}
+              ${art ? "" : `<span>${escapeHtml(card.name)}</span>`}
+            </div>
+          </div>`
+        : "";
+    return `${triggerStage}<section class="trigger-context"><p class="eyebrow">Revealed from Life</p><div><strong>${escapeHtml(card.name)}</strong><span>${escapeHtml(card.cardNumber)}</span></div><p class="card-text">${triggerText}</p></section>`;
   }
 
   function renderBattleContext(observation: GameObservation): string {
@@ -2797,8 +3898,56 @@ export function createBattleScreen(
   function renderTrashInspector(observation: GameObservation): string {
     if (!state.trashInspector) return "";
     const cards = observation[state.trashInspector].trash;
-    const title =
-      state.trashInspector === "self" ? "Your trash" : "Opponent's trash";
+    const isSelf = state.trashInspector === "self";
+    const title = isSelf ? "Your trash" : "Opponent's trash";
+    if (ctx.boardSkin() === "arena") {
+      const counterCounts = { c2k: 0, c1k: 0, c0: 0 };
+      const typeCounts = new Map<string, number>();
+      for (const card of cards) {
+        const def = requireKnownCard(card.cardNumber);
+        const typeLabel =
+          def.category.charAt(0).toUpperCase() + def.category.slice(1);
+        typeCounts.set(typeLabel, (typeCounts.get(typeLabel) ?? 0) + 1);
+        if (def.counter === 2000) counterCounts.c2k += 1;
+        else if (def.counter === 1000) counterCounts.c1k += 1;
+        else counterCounts.c0 += 1;
+      }
+      const chips = [
+        ...Array.from(typeCounts.entries()).map(
+          ([label, count]) => `<span class="arena-trash-chip">${escapeHtml(label)}: ${count}</span>`,
+        ),
+        `<span class="arena-trash-chip">+2000: ${counterCounts.c2k}</span>`,
+        `<span class="arena-trash-chip">+1000: ${counterCounts.c1k}</span>`,
+        `<span class="arena-trash-chip">No counter: ${counterCounts.c0}</span>`,
+      ].join("");
+      const tiles = [...cards]
+        .reverse()
+        .map((card) =>
+          renderArenaPickerTile({
+            cardNumber: card.cardNumber,
+            name: card.name,
+            inspectTrash: true,
+          }),
+        )
+        .join("");
+      return `<div class="card-detail-backdrop trash-inspector-backdrop arena-trash-backdrop" data-close-trash-inspector>
+        <aside class="trash-inspector-dialog arena-trash-modal" role="dialog" aria-modal="true" aria-label="${title}" style="--pk-tone:var(--arena-m-azur)">
+          <header class="arena-pk-head arena-trash-head">
+            <div class="arena-pk-head-row">
+              <span class="pk-medal" aria-hidden="true">${icon("trash-2", "")}</span>
+              <div class="arena-pk-heading">
+                <h2 class="arena-pk-title">${title} · ${cards.length}</h2>
+              </div>
+              <button class="arena-pk-btn is-ghost" type="button" data-close-trash-inspector>Close</button>
+            </div>
+            <div class="arena-trash-chips">${chips}</div>
+          </header>
+          <div class="arena-pk-body">
+            ${cards.length ? `<div class="arena-pk-grid">${tiles}</div>` : `<p class="trash-empty">No cards in trash.</p>`}
+          </div>
+        </aside>
+      </div>`;
+    }
     return `<div class="card-detail-backdrop trash-inspector-backdrop" data-close-trash-inspector><aside class="trash-inspector-dialog" role="dialog" aria-modal="true" aria-label="${title}"><button class="card-detail-close" data-close-trash-inspector title="Close">${icon("x", "Close")}</button><header><p class="eyebrow">Public zone</p><h2>${title}</h2><span>${cards.length} card${cards.length === 1 ? "" : "s"}</span></header>${
       cards.length
         ? `<div class="trash-card-list">${cards
@@ -2831,7 +3980,17 @@ export function createBattleScreen(
    * it now has to hold a provider payload as well as a one-line step, and the
    * old 22rem column could show neither well.
    */
-  function renderHistoryModal(history: HistoryModel): string {
+  function renderHistoryModal(
+    history: HistoryModel,
+    active: GameObservation,
+    viewer: PlayerId,
+    skin: BoardSkin,
+  ): string {
+    if (skin === "arena") {
+      const turnText = `Turn ${active.turn} · ${active.activePlayer === viewer ? "Your turn" : "Opponent"}`;
+      const phaseText = phaseLabel(active.phase);
+      return `<div class="card-detail-backdrop history-modal-backdrop arena-sidebar-backdrop" data-close-history><aside class="history-modal arena-sidebar" role="dialog" aria-modal="true" aria-labelledby="history-modal-title"><div class="arena-sidebar-top"><div class="arena-sidebar-chips"><span class="arena-phase-chip">${escapeHtml(turnText)}</span><span class="arena-phase-chip subtle">${escapeHtml(phaseText)}</span></div><button class="card-detail-close" data-close-history title="Close">${icon("panel-right-close", "Close")}</button></div><section class="history">${renderHistoryHeader(history, "history-modal-title")}${renderHistoryList(history)}</section></aside></div>`;
+    }
     return `<div class="card-detail-backdrop history-modal-backdrop" data-close-history><aside class="history-modal" role="dialog" aria-modal="true" aria-labelledby="history-modal-title"><button class="card-detail-close" data-close-history title="Close">${icon("x", "Close")}</button><section class="history">${renderHistoryHeader(history, "history-modal-title")}${renderHistoryList(history)}</section></aside></div>`;
   }
 
@@ -2864,951 +4023,6 @@ export function createBattleScreen(
     if (pending === null) return "";
     const discarded = `The ${pending.discards} entr${pending.discards === 1 ? "y" : "ies"} after it ${pending.discards === 1 ? "is" : "are"} discarded, and can't be recovered.`;
     return `<div class="card-detail-backdrop" data-cancel-rewind><aside class="card-detail-dialog rewind-confirm-dialog" role="dialog" aria-modal="true" aria-label="Confirm reset"><h2>${icon("rotate-ccw", "Reset")}Reset the match to here?</h2><blockquote class="rewind-confirm-point">${escapeHtml(pending.label)}</blockquote><p>The match goes back to just after that. ${discarded}</p><div class="rewind-confirm-actions"><button class="secondary" data-cancel-rewind>Cancel</button><button class="primary" data-confirm-rewind>Reset</button></div></aside></div>`;
-  }
-
-  function renderOpponentNotice(
-    events: readonly PublicEvent[],
-    viewer: PlayerId,
-    observation: GameObservation,
-    title: string,
-  ): string {
-    // The body scrolls, the button does not. A long turn -- five steps of a
-    // search, say -- pushed OK below the fold, and the only way to dismiss the
-    // panel was to scroll to the end of a report the reader had already read.
-    return `<div class="opponent-action-content"><div class="opponent-action-body"><h2 id="opponent-action-title">${escapeHtml(title)}</h2>${renderOpponentActionSteps(events, observation, viewer)}</div><div class="opponent-action-footer"><button class="primary" id="acknowledge-opponent-action">OK</button></div></div>`;
-  }
-
-  /**
-   * The same report, for somebody who is only watching.
-   *
-   * Three differences, all of them because nobody here is being asked
-   * anything. It is drawn on the half of the table that acted, so the seat is
-   * said by where the panel is rather than by whose turn it is. It has no OK,
-   * because there is nothing to acknowledge and the next action will replace
-   * it. And it is inert -- no dialog role, no pointer events -- so it neither
-   * takes the focus nor stands between a watcher and the board underneath.
-   */
-  function renderSpectatorNotice(
-    notice: NonNullable<BattleState["spectatorNotice"]>,
-    viewer: PlayerId,
-    observation: GameObservation,
-  ): string {
-    const side = notice.actor === viewer ? "on-self" : "on-opponent";
-    return `<aside class="spectator-notice ${side}" aria-live="polite">
-      <p class="spectator-notice-seat">${escapeHtml(seat(notice.actor, viewer))}</p>
-      ${renderOpponentActionSteps(notice.events, observation, viewer)}
-    </aside>`;
-  }
-
-  /**
-   * A step with no card of its own to draw: the turn ending, DON!! being set
-   * active, Life being spent. A mark and the few words that say it.
-   *
-   * Every other step is drawn beside its card, so this is the only place the
-   * panel still writes one out, and the phrase carries the numbers no picture
-   * can (how much power, how many DON!!, how much Life is left).
-   *
-   * Cards the opponent moved without showing are drawn rather than named:
-   * covers in the opponent's colour, one per card, which is what makes "drew
-   * 2" and "drew 5" look different at a glance.
-   */
-  function renderNoticeNote(step: NoticeStep): string {
-    const covers = step.covers
-      ? `<span class="notice-covers" aria-hidden="true">${Array.from(
-          { length: Math.min(step.covers, 6) },
-          () => `<span class="physical-card-back opponent-cover"></span>`,
-        ).join("")}${step.covers > 6 ? `<b>×${step.covers}</b>` : ""}</span>`
-      : "";
-    return `<div class="notice-step"><span class="notice-step-mark">${icon(step.icon, "")}</span><span class="notice-step-label">${escapeHtml(step.label)}</span>${covers}</div>`;
-  }
-
-  /**
-   * " · via Nami" -- the card whose effect caused the step, when that is not the
-   * card the step happened to. Both faces are already printed above the list, so
-   * this only has to say which of them acted.
-   */
-  function viaSource(
-    cardNumber: string | null,
-    sourceCardNumber: string,
-  ): string {
-    return sourceCardNumber && sourceCardNumber !== cardNumber
-      ? ` · via ${cardLabel(sourceCardNumber)}`
-      : "";
-  }
-
-  /**
-   * A step with a cause and a subject: the card whose effect fired, the mark
-   * and verb for what it did, and the card it happened to.
-   *
-   * Written as a sentence -- "Rested X.Drake · via Monkey.D.Luffy" -- this was
-   * the hardest line in the panel to read, because the panel prints every card
-   * of the turn in one row above and the reader has to match names to faces to
-   * find out which one acted. Drawn as cause → effect, the two faces are the
-   * sentence and the middle column only has to carry the verb.
-   *
-   * A step whose subject cannot be drawn at all falls back to the written line,
-   * which still names both cards.
-   */
-  interface NoticePair {
-    sourceCardNumber: string;
-    /** What the step landed on: a face, or cards the opponent never showed. */
-    affected: NoticeSubject;
-    /** The mark for this kind of step. */
-    icon: string;
-    /** The verb alone: the two sides are drawn either side of it. */
-    label: string;
-    /** What each side is called. An attack has sharper words for it. */
-    roles: readonly [string, string];
-  }
-
-  /**
-   * The right-hand side of a pair.
-   *
-   * A card the opponent moved without showing has no face to print -- adding
-   * the top of their Life to their hand is the whole point of OP10-103's
-   * [On Play] and the reader is not entitled to see which card it was -- so
-   * that side is drawn as covers, the same mark the written steps use for a
-   * draw. A step still pairs in that case: which card *did* it is exactly what
-   * the panel is being asked, and the cover says the rest.
-   */
-  type NoticeSubject =
-    { kind: "card"; cardNumber: string } | { kind: "covers"; count: number };
-
-  function noticePair(
-    event: PublicEvent,
-    observation: GameObservation,
-  ): NoticePair | null {
-    // An attack is the same shape -- one card acting on another -- and was
-    // already drawn this way before effects were. It names its two sides for
-    // what they are, and finds them by instance rather than by card number.
-    if (event.type === "attack-declared") {
-      const attacker = visibleObservationCard(
-        event.attackerInstanceId,
-        observation,
-      );
-      const target = visibleObservationCard(
-        event.targetInstanceId,
-        observation,
-      );
-      if (!attacker || !target) return null;
-      return {
-        sourceCardNumber: attacker.cardNumber,
-        affected: { kind: "card", cardNumber: target.cardNumber },
-        icon: "swords",
-        label: `Attacked for ${formatCompactStat(event.power)}`,
-        roles: ["Attacker", "Target"],
-      };
-    }
-    // Optional source fields are omitted rather than set to undefined, so the
-    // `in` check is the whole test.
-    if (!("sourceCardNumber" in event) || !event.sourceCardNumber) return null;
-    const verb = pairVerb(event);
-    if (!verb) return null;
-    const affected = pairSubject(event, observation);
-    if (!affected) return null;
-    // A card acting on itself is one face, not a pair: ST23-004 resting itself
-    // for its own [Activate: Main] has no second card to point an arrow at.
-    if (
-      affected.kind === "card" &&
-      (affected.cardNumber === event.sourceCardNumber ||
-        !isPrintableCard(affected.cardNumber))
-    )
-      return null;
-    if (!isPrintableCard(event.sourceCardNumber)) return null;
-    return {
-      sourceCardNumber: event.sourceCardNumber,
-      affected,
-      roles: ["Source", "Affected"],
-      ...verb,
-    };
-  }
-
-  /** What a step landed on, however that event happens to name it. */
-  function pairSubject(
-    event: PublicEvent,
-    observation: GameObservation,
-  ): NoticeSubject | null {
-    if (event.type === "cards-drawn")
-      return { kind: "covers", count: event.count };
-    // A redacted move is still one card, and drawing it as one cover is what
-    // makes "added a card to hand" and "drew two" different pictures.
-    if (event.type === "card-moved" && event.cardNumber === null)
-      return { kind: "covers", count: 1 };
-    if ("targetCardNumber" in event)
-      return { kind: "card", cardNumber: event.targetCardNumber };
-    if ("cardNumber" in event && typeof event.cardNumber === "string")
-      return { kind: "card", cardNumber: event.cardNumber };
-    if ("targetInstanceId" in event) {
-      const card = visibleObservationCard(event.targetInstanceId, observation);
-      return card ? { kind: "card", cardNumber: card.cardNumber } : null;
-    }
-    return null;
-  }
-
-  /** The mark and the verb for a paired step, or null if it does not pair. */
-  function pairVerb(
-    event: PublicEvent,
-  ): Pick<NoticePair, "icon" | "label"> | null {
-    switch (event.type) {
-      case "character-ko":
-        return { icon: "skull", label: "K.O.'d" };
-      case "character-rested":
-        return { icon: "refresh-cw", label: "Rested" };
-      case "card-revealed":
-        return { icon: "eye", label: "Revealed" };
-      case "power-changed":
-        return {
-          icon: "zap",
-          label: `${event.amount > 0 ? "+" : "−"}${formatCompactStat(Math.abs(event.amount))} power`,
-        };
-      case "base-power-set":
-        return {
-          icon: "zap",
-          label: basePowerSetLabel(event, "Base power"),
-        };
-      case "keyword-granted":
-        return { icon: "zap", label: `Granted [${event.keyword}]` };
-      case "attack-active-granted":
-        return { icon: "zap", label: "Can attack active Characters" };
-      case "attack-prevented":
-        return { icon: "ban", label: "Stopped from attacking" };
-      case "refresh-prevented":
-        return { icon: "ban", label: "Kept rested" };
-      case "rest-prevented":
-        // "Barred from resting" rather than "cannot be rested": resting is the
-        // cost of attacking and of [Blocker], so what the reader needs from the
-        // row is that the Character can do neither, not the zone rule.
-        return { icon: "ban", label: "Barred from resting" };
-      case "effect-negated":
-        return { icon: "ban", label: "Negated" };
-      case "cards-drawn":
-        return { icon: "hand", label: `Drew ${event.count}` };
-      case "card-moved":
-        // The written step names the destination ("To hand"), because there the
-        // card is the subject of its own row. Here the *source* card is, so the
-        // phrase has to be something it did.
-        return {
-          icon: cardMovedStep(event).icon,
-          label:
-            event.to === "hand"
-              ? "Added to hand"
-              : event.to === "trash"
-                ? "Sent to trash"
-                : event.to === "deck"
-                  ? `Put on ${event.position ?? "top"} of deck`
-                  : event.to === "life"
-                    ? `Put on ${event.position ?? "top"} of Life`
-                    : event.to === "board"
-                      ? "Put onto the field"
-                      : `Moved to ${ZONE_LABEL[event.to] ?? event.to}`,
-        };
-      default:
-        return null;
-    }
-  }
-
-  function isPrintableCard(cardNumber: string): boolean {
-    try {
-      requireKnownCard(cardNumber);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * One row of the panel: a step, or every repeat of the same step at once.
-   *
-   * `times` is how many identical steps this row stands for -- three cards put
-   * on the bottom of the deck by one effect is one thing that happened, and it
-   * was drawn as three identical rows of the same Leader doing the same verb.
-   * The affected side carries the count, because that is the side there is
-   * more than one of.
-   */
-  function renderNoticePair(pair: NoticePair, times: number): string {
-    const affected =
-      pair.affected.kind === "card"
-        ? `${times > 1 ? `${times} × ` : ""}${cardLabel(pair.affected.cardNumber)}`
-        : pair.affected.count === 1
-          ? "a card the opponent did not show"
-          : `${pair.affected.count} cards the opponent did not show`;
-    return `<div class="opponent-action-pair" role="group" aria-label="${escapeHtml(`${cardLabel(pair.sourceCardNumber)} — ${pair.label} — ${affected}`)}">${renderOpponentActionCard(pair.sourceCardNumber, pair.roles[0])}<span class="pair-direction" aria-hidden="true"><span class="pair-direction-mark">${icon(pair.icon, "")}</span><b>${escapeHtml(pair.label)}</b><i>→</i></span>${renderNoticeSubject(pair.affected, pair.roles[1], times)}</div>`;
-  }
-
-  /**
-   * The affected side: a card face, or covers for cards never shown.
-   *
-   * A cover carries no caption. There is nothing to say about a card the
-   * opponent did not show that the stack of backs has not already said, and
-   * "Face-down card" under it was a line of text that only ever repeated the
-   * picture -- and got cut in half doing it.
-   */
-  function renderNoticeSubject(
-    subject: NoticeSubject,
-    role: string,
-    times: number,
-  ): string {
-    if (subject.kind === "card")
-      return renderOpponentActionCard(subject.cardNumber, role, times);
-    const label =
-      subject.count === 1
-        ? "One card the opponent did not show"
-        : `${subject.count} cards the opponent did not show`;
-    return `<figure class="opponent-action-card opponent-cover-card" role="img" aria-label="${escapeHtml(label)}"><span class="cover-stack" aria-hidden="true">${Array.from(
-      { length: Math.min(subject.count, 4) },
-      () => `<span class="physical-card-back opponent-cover"></span>`,
-    ).join(
-      "",
-    )}${subject.count > 1 ? `<b class="opponent-action-count">×${subject.count}</b>` : ""}</span></figure>`;
-  }
-
-  interface NoticeStep {
-    /** The mark for this kind of step. */
-    icon: string;
-    /** The step in as few words as still say it. */
-    label: string;
-    /** Cards with no face to show: drawn as covers, one per card. */
-    covers?: number;
-  }
-
-  /**
-   * The mark and the phrase for one step.
-   *
-   * Deliberately not `eventText`: that writes a sentence for a log, where the
-   * cards are not on screen and every one of them has to be named. Here they
-   * are, so this says the part the picture leaves out.
-   */
-  function noticeStep(
-    event: PublicEvent,
-    observation: GameObservation,
-    viewer: PlayerId,
-  ): NoticeStep {
-    switch (event.type) {
-      case "game-created":
-        return { icon: "play", label: "Game started" };
-      case "mulligan-decided":
-        return {
-          icon: "rotate-ccw",
-          label: event.decision === "keep" ? "Kept their hand" : "Mulliganed",
-        };
-      case "setup-complete":
-        return { icon: "check", label: "Setup complete" };
-      case "card-played":
-        return { icon: "plus", label: `Played ${cardLabel(event.cardNumber)}` };
-      case "stage-played":
-        return {
-          icon: "plus",
-          label: `Played ${cardLabel(event.cardNumber)} as a Stage`,
-        };
-      case "event-activated":
-        return {
-          icon: "zap",
-          label: `Activated ${cardLabel(event.cardNumber)}`,
-        };
-      case "ability-triggered":
-        return {
-          icon: "sparkles",
-          label: event.noEffect
-            ? `${cardLabel(event.sourceCardNumber)} fired with nothing to do`
-            : `${cardLabel(event.sourceCardNumber)} fired on its own`,
-        };
-      case "ability-activated":
-        return {
-          icon: "zap",
-          label: `Activated ${cardLabel(event.sourceCardNumber)}`,
-        };
-      case "card-revealed":
-        return {
-          icon: "eye",
-          label: `Revealed ${cardLabel(event.cardNumber)}${viaSource(event.cardNumber, event.sourceCardNumber)}`,
-        };
-      case "cards-drawn":
-        return { icon: "hand", label: "Drew", covers: event.count };
-      case "card-moved":
-        return cardMovedStep(event);
-      case "character-ko":
-        return {
-          icon: "skull",
-          label: `K.O.'d ${cardLabel(event.cardNumber)}${viaSource(event.cardNumber, event.sourceCardNumber)}`,
-        };
-      case "character-trashed":
-        return {
-          icon: "trash-2",
-          label: `Trashed ${cardLabel(event.cardNumber)} to make room`,
-        };
-      case "character-rested":
-        return {
-          icon: "refresh-cw",
-          label: `Rested ${cardLabel(event.cardNumber)}${viaSource(event.cardNumber, event.sourceCardNumber)}`,
-        };
-      case "characters-refreshed":
-        return {
-          icon: "refresh-cw",
-          label: `Refreshed ${event.cardInstanceIds.length}`,
-        };
-      case "don-attached":
-        return {
-          icon: "coins",
-          label: `Attached ${event.count} DON!! to ${observationCardName(observation, event.targetInstanceId)}`,
-        };
-      case "don-activated":
-        return { icon: "coins", label: `${event.count} DON!! set active` };
-      case "don-added":
-        // Always an effect -- the DON!! phase moves its two with no event at
-        // all -- so a `don-added` with no card beside it read as if the rules
-        // had handed them over. It is the step OP09-061's Leader pays its ramp
-        // refund with, and that refund is the reason to return two DON!!.
-        return {
-          icon: "coins",
-          label: `Added ${event.count} ${event.rested ? "rested" : "active"} DON!!${viaSource(null, event.sourceCardNumber)}`,
-        };
-      case "don-returned":
-        return {
-          icon: "coins",
-          label: `Returned ${event.count} DON!! to the DON!! deck${viaSource(null, event.sourceCardNumber)}`,
-        };
-      case "attack-declared":
-        return {
-          icon: "swords",
-          label: `Attacked for ${formatCompactStat(event.power)}`,
-        };
-      case "attack-blocked":
-        return { icon: "shield", label: "Blocked the attack" };
-      case "attack-redirected":
-        return { icon: "shield", label: "Changed the attack target" };
-      case "counter-used":
-        return {
-          icon: "shield",
-          label: `Countered for ${formatCompactStat(event.power)}`,
-        };
-      case "battle-resolved":
-        return {
-          icon: event.outcome === "defended" ? "shield" : "swords",
-          label:
-            event.outcome === "defended"
-              ? `Attack stopped (${formatCompactStat(event.attackPower)} vs ${formatCompactStat(event.defensePower)})`
-              : event.outcome === "character-ko"
-                ? "Attack K.O.'d a Character"
-                : event.outcome === "game-win"
-                  ? "The final hit"
-                  : "Attack dealt 1 damage",
-        };
-      case "damage-taken":
-        return {
-          icon: "heart",
-          label: `${seat(event.playerId, viewer)} took damage — ${event.lifeRemaining} Life left`,
-        };
-      case "life-flipped":
-        return {
-          icon: "eye",
-          label: `Life card turned ${event.faceUp ? "face-up" : "face-down"}`,
-        };
-      case "power-changed":
-        return {
-          icon: "zap",
-          label: `${observationCardName(observation, event.targetInstanceId)} ${event.amount > 0 ? "+" : "−"}${formatCompactStat(Math.abs(event.amount))} power`,
-        };
-      case "base-power-set":
-        return {
-          icon: "zap",
-          label: `${observationCardName(observation, event.targetInstanceId)} ${basePowerSetLabel(event, "base power")}`,
-        };
-      case "keyword-granted":
-        return {
-          icon: "zap",
-          label: `${observationCardName(observation, event.targetInstanceId)} gained [${event.keyword}]`,
-        };
-      case "attack-active-granted":
-        return {
-          icon: "zap",
-          label: `${observationCardName(observation, event.targetInstanceId)} can attack active Characters this turn`,
-        };
-      case "attack-prevented":
-        return {
-          icon: "ban",
-          label: `${observationCardName(observation, event.targetInstanceId)} cannot attack through turn ${event.expiresAtTurn}`,
-        };
-      case "refresh-prevented":
-        return {
-          icon: "ban",
-          label: `${observationCardName(observation, event.targetInstanceId)} stays rested through turn ${event.expiresAtTurn}`,
-        };
-      case "rest-prevented":
-        return {
-          icon: "ban",
-          label: `${observationCardName(observation, event.targetInstanceId)} cannot be rested through turn ${event.expiresAtTurn} — so it can neither attack nor block`,
-        };
-      case "effect-negated":
-        return {
-          icon: "ban",
-          label: `${cardLabel(event.targetCardNumber)}'s effects negated`,
-        };
-      case "player-restricted":
-        return {
-          icon: "ban",
-          label: `${restrictionClause(event, seat(event.playerId, viewer), seatOwns(event.playerId, viewer))} through turn ${event.untilTurn}`,
-        };
-      case "turn-ended":
-        return { icon: "check", label: "Ended the turn" };
-      case "extra-turn-granted":
-        return {
-          icon: "rotate-ccw",
-          label: `${seat(event.playerId, viewer)} will take an extra turn`,
-        };
-      case "time-called":
-        return {
-          icon: "hourglass",
-          label: `Time called: decided at the end of turn ${event.finalTurn}`,
-        };
-      case "game-ended":
-        return {
-          icon: "crown",
-          label: `${seat(event.winner, viewer)} won ${gameEndText(event.reason, event.procedure)}`,
-        };
-    }
-  }
-
-  /**
-   * A card that changed zones: the mark says where it went, and a card the
-   * opponent never showed is drawn as a cover rather than named.
-   */
-  function cardMovedStep(
-    event: Extract<PublicEvent, { type: "card-moved" }>,
-  ): NoticeStep {
-    const covers = event.cardNumber === null ? 1 : 0;
-    const where =
-      event.to === "deck"
-        ? `To the ${event.position ?? "top"} of the deck`
-        : event.to === "life"
-          ? `To the ${event.position ?? "top"} of Life`
-          : event.to === "hand"
-            ? "To hand"
-            : event.to === "trash"
-              ? "To trash"
-              : event.to === "board"
-                ? "To the field"
-                : `To ${ZONE_LABEL[event.to] ?? event.to}`;
-    const mark =
-      event.to === "deck"
-        ? "layers"
-        : event.to === "life"
-          ? "heart"
-          : event.to === "hand"
-            ? "hand"
-            : event.to === "trash"
-              ? "trash-2"
-              : "plus";
-    return { icon: mark, label: where, ...(covers ? { covers } : {}) };
-  }
-
-  /** Zone names this screen has no phrase of its own for. */
-  const ZONE_LABEL: Readonly<Record<string, string>> = {
-    stage: "the Stage",
-    leader: "the Leader",
-    revealed: "the revealed cards",
-  };
-
-  function renderOpponentActionCard(
-    cardNumber: string,
-    role?: string,
-    times = 1,
-  ): string {
-    // Falls back to the drawn CSS face when there is no art, the way every other
-    // card surface here does. Returning "" instead meant an art-free build --
-    // `pnpm web:build --no-art`, which is what CI runs -- showed the opponent's
-    // action with no card at all, and left five e2e tests unable to pass without
-    // 600 image fetches.
-    const art = assetUrl(cardNumber);
-    const card = requireKnownCard(cardNumber);
-    const color = card.colors?.[0]?.toLowerCase() ?? "neutral";
-    // The caption prints the number, not the name. The face above it is
-    // already the name, at a size a name is legible at; the caption's column is
-    // five rem wide, so a printed name arrived as "Dracule Miha..." -- less
-    // identifying than the number it was crowding out.
-    return `<figure class="opponent-action-card"><button class="game-card ${art ? "has-art" : ""}" type="button" style="--card-color:var(--${color})${art ? `;--card-art:url('${art}')` : ""}" data-inspect-card="${escapeHtml(card.cardNumber)}" aria-label="View ${escapeHtml(card.name)} details"><span class="card-top"><small>${card.cardNumber}</small></span><strong>${escapeHtml(card.name)}</strong>${times > 1 ? `<b class="opponent-action-count">×${times}</b>` : ""}</button><figcaption>${role ? `<span>${role}</span>` : ""}<small>${card.cardNumber}</small></figcaption></figure>`;
-  }
-
-  /**
-   * A step with one card in it, and what happened to that card.
-   *
-   * The phrase never names the card: its face is drawn right beside it, and
-   * "Played Kouzuki Oden" printed next to a picture of Kouzuki Oden was the
-   * duplication the separate block of text underneath existed to create.
-   */
-  interface NoticeSingle {
-    cardNumber: string;
-    /** The mark for this kind of step. */
-    icon: string;
-    /** The verb alone -- the card beside it is the subject. */
-    label: string;
-  }
-
-  function noticeSingle(
-    event: PublicEvent,
-    observation: GameObservation,
-    viewer: PlayerId,
-  ): NoticeSingle | null {
-    const single = singleStep(event, observation, viewer);
-    return single && isPrintableCard(single.cardNumber) ? single : null;
-  }
-
-  /** The card and the verb for a one-card step, or null if it has no card. */
-  function singleStep(
-    event: PublicEvent,
-    observation: GameObservation,
-    viewer: PlayerId,
-  ): NoticeSingle | null {
-    switch (event.type) {
-      case "card-played":
-        return { cardNumber: event.cardNumber, icon: "plus", label: "Played" };
-      case "stage-played":
-        return {
-          cardNumber: event.cardNumber,
-          icon: "plus",
-          label: "Played as a Stage",
-        };
-      case "event-activated":
-        return {
-          cardNumber: event.cardNumber,
-          icon: "zap",
-          label: "Activated",
-        };
-      case "ability-triggered":
-        // The card that acted, with no arrow: what it went on to do is the
-        // step under this one, drawn against whatever it landed on.
-        return {
-          cardNumber: event.sourceCardNumber,
-          icon: "sparkles",
-          label: event.noEffect
-            ? "Fired with nothing to do"
-            : "Fired on its own",
-        };
-      case "ability-activated":
-        // Same shape as the marker above it, and the same reason: the card
-        // that acted, with what it did listed underneath.
-        return {
-          cardNumber: event.sourceCardNumber,
-          icon: "zap",
-          label: "Activated",
-        };
-      case "counter-used":
-        return {
-          cardNumber: event.cardNumber,
-          icon: "shield",
-          label: `Countered for ${formatCompactStat(event.power)}`,
-        };
-      case "character-trashed":
-        return {
-          cardNumber: event.cardNumber,
-          icon: "trash-2",
-          label: "Trashed to make room",
-        };
-      case "character-ko":
-        return { cardNumber: event.cardNumber, icon: "skull", label: "K.O.'d" };
-      case "character-rested":
-        return {
-          cardNumber: event.cardNumber,
-          icon: "refresh-cw",
-          label: "Rested",
-        };
-      case "card-revealed":
-        return { cardNumber: event.cardNumber, icon: "eye", label: "Revealed" };
-      case "card-moved": {
-        if (event.cardNumber === null) return null;
-        // Same phrase the written note used -- there the card was the subject
-        // of its own line, and beside its face it still is.
-        const step = cardMovedStep(event);
-        return {
-          cardNumber: event.cardNumber,
-          icon: step.icon,
-          label: step.label,
-        };
-      }
-      case "life-flipped":
-        // Only a card turned face-up has an identity to draw; turning one back
-        // face-down publishes nothing, so that stays a written note.
-        return event.cardNumber === null
-          ? null
-          : {
-              cardNumber: event.cardNumber,
-              icon: "eye",
-              label: "Turned face-up in Life",
-            };
-      case "attack-blocked": {
-        const blocker = visibleObservationCard(
-          event.blockerInstanceId,
-          observation,
-        );
-        return blocker
-          ? {
-              cardNumber: blocker.cardNumber,
-              icon: "shield",
-              label: "Blocked the attack",
-            }
-          : null;
-      }
-      case "attack-redirected":
-        return {
-          cardNumber: event.sourceCardNumber,
-          icon: "shield",
-          label: "Changed the attack target",
-        };
-      case "don-attached": {
-        const target = visibleObservationCard(
-          event.targetInstanceId,
-          observation,
-        );
-        return target
-          ? {
-              cardNumber: target.cardNumber,
-              icon: "coins",
-              label: `Given ${event.count} DON!!`,
-            }
-          : null;
-      }
-      case "don-activated":
-        return {
-          cardNumber: event.sourceCardNumber,
-          icon: "coins",
-          label: `Set ${event.count} DON!! active`,
-        };
-      case "don-added":
-        return {
-          cardNumber: event.sourceCardNumber,
-          icon: "coins",
-          label: `Added ${event.count} ${event.rested ? "rested" : "active"} DON!!`,
-        };
-      case "don-returned":
-        return {
-          cardNumber: event.sourceCardNumber,
-          icon: "coins",
-          label: `Returned ${event.count} DON!!`,
-        };
-      case "power-changed": {
-        const target = visibleObservationCard(
-          event.targetInstanceId,
-          observation,
-        );
-        return target
-          ? {
-              cardNumber: target.cardNumber,
-              icon: "zap",
-              label: `${event.amount > 0 ? "+" : "−"}${formatCompactStat(Math.abs(event.amount))} power`,
-            }
-          : null;
-      }
-      case "base-power-set": {
-        const target = visibleObservationCard(
-          event.targetInstanceId,
-          observation,
-        );
-        return target
-          ? {
-              cardNumber: target.cardNumber,
-              icon: "zap",
-              label: basePowerSetLabel(event, "Base power"),
-            }
-          : null;
-      }
-      case "keyword-granted":
-        return {
-          cardNumber: event.targetCardNumber,
-          icon: "zap",
-          label: `Gained [${event.keyword}]`,
-        };
-      case "attack-active-granted":
-        return {
-          cardNumber: event.targetCardNumber,
-          icon: "zap",
-          label: "Can attack active Characters this turn",
-        };
-      case "attack-prevented":
-        return {
-          cardNumber: event.targetCardNumber,
-          icon: "ban",
-          label: `Cannot attack through turn ${event.expiresAtTurn}`,
-        };
-      case "refresh-prevented":
-        return {
-          cardNumber: event.targetCardNumber,
-          icon: "ban",
-          label: `Stays rested through turn ${event.expiresAtTurn}`,
-        };
-      case "rest-prevented":
-        return {
-          cardNumber: event.targetCardNumber,
-          icon: "ban",
-          label: `Cannot be rested through turn ${event.expiresAtTurn}`,
-        };
-      case "effect-negated":
-        return {
-          cardNumber: event.targetCardNumber,
-          icon: "ban",
-          label: "Effects negated",
-        };
-      // A restriction lands on a player, so the far side of the arrow is not a
-      // card and this is a single rather than a pair. The card is still the
-      // news: the whole question a reader has is which card did this to them.
-      case "player-restricted":
-        return {
-          cardNumber: event.sourceCardNumber,
-          icon: "ban",
-          label: `${restrictionClause(event, seat(event.playerId, viewer), seatOwns(event.playerId, viewer))} through turn ${event.untilTurn}`,
-        };
-      default:
-        return null;
-    }
-  }
-
-  /**
-   * One card, and everything that clause did through it.
-   *
-   * The verbs stack beside a single face rather than each getting a face of
-   * their own. A Leader's `[Activate: Main]` is the shape that forces it:
-   * OP14-020 Dracule Mihawk rests a card, stands three DON!! up and takes the
-   * turn's plays away, and drawn a card apiece that is the same Leader printed
-   * three times down a panel capped at `46rem` -- which pushed the third step,
-   * the one no other surface reports, under the fold.
-   */
-  function renderNoticeSingleGroup(
-    cardNumber: string,
-    entries: readonly { icon: string; label: string; times: number }[],
-  ): string {
-    const label = `${cardLabel(cardNumber)} — ${entries
-      .map(
-        (entry) => `${entry.label}${entry.times > 1 ? ` ×${entry.times}` : ""}`,
-      )
-      .join(", ")}`;
-    // The count belongs to the verb once there is more than one of them: a
-    // "×2" under the face would not say which of the steps happened twice.
-    const cardTimes = entries.length === 1 ? (entries[0]?.times ?? 1) : 1;
-    const actions = entries
-      .map(
-        (entry) =>
-          `<span class="single-action"><span class="pair-direction-mark">${icon(entry.icon, "")}</span><b>${escapeHtml(entry.label)}${entries.length > 1 && entry.times > 1 ? ` ×${entry.times}` : ""}</b></span>`,
-      )
-      .join("");
-    return `<div class="opponent-action-single" role="group" aria-label="${escapeHtml(label)}">${renderOpponentActionCard(cardNumber, undefined, cardTimes)}<span class="single-actions" aria-hidden="true">${actions}</span></div>`;
-  }
-
-  /** One row of the panel, and how many identical steps it stands for. */
-  type NoticeRow = { key: string; times: number } & (
-    | { kind: "pair"; pair: NoticePair }
-    | {
-        kind: "single";
-        cardNumber: string;
-        entries: { icon: string; label: string; times: number }[];
-      }
-    | { kind: "note"; step: NoticeStep }
-  );
-
-  /**
-   * Every step of the opponent's turn, in the order it happened, each drawn
-   * beside the card it happened to.
-   *
-   * One list, not a strip of faces with a report underneath. The panel used to
-   * print every card of the turn in a row and then say what happened to them in
-   * a separate block of text below, which named each card twice -- once as a
-   * face, once in a sentence -- and left the reader matching the names back to
-   * the faces to work out which card did what. A step now carries its own card:
-   * a pair keeps its two faces either side of the verb, a step with one card
-   * puts the mark and the verb beside that card, and only a step with no card
-   * at all is still written as a line.
-   */
-  function renderOpponentActionSteps(
-    events: readonly PublicEvent[],
-    observation: GameObservation,
-    viewer: PlayerId,
-  ): string {
-    /** Identical steps collapse into the row they first appeared as: three
-        cards put on the bottom of the deck by one effect is one thing that
-        happened, and was drawn as three identical rows of it. */
-    const rows: NoticeRow[] = [];
-    for (const event of events) {
-      // The engine always follows this outcome with the `character-ko` it
-      // caused, and that step draws the attacker, the skull and the Character
-      // it killed. "Attack K.O.'d a Character" above that picture only says
-      // again, in words, what the row underneath already shows.
-      if (event.type === "battle-resolved" && event.outcome === "character-ko")
-        continue;
-      // A step with a cause and a subject -- an attack, or an effect landing on
-      // another card -- draws both its cards itself, either side of the verb.
-      const pair = noticePair(event, observation);
-      if (pair) {
-        const subject =
-          pair.affected.kind === "card" ? pair.affected.cardNumber : "covers";
-        const key = `pair|${pair.sourceCardNumber}|${pair.icon}|${pair.label}|${subject}`;
-        const seen = rows.find((row) => row.key === key);
-        if (!seen || seen.kind !== "pair") {
-          rows.push({ kind: "pair", key, pair, times: 1 });
-          continue;
-        }
-        seen.times += 1;
-        // Covers count cards rather than steps: two steps of one hidden card
-        // each are one stack of two, not a stack of one marked "×2".
-        if (
-          seen.pair.affected.kind === "covers" &&
-          pair.affected.kind === "covers"
-        ) {
-          seen.pair = {
-            ...seen.pair,
-            affected: {
-              kind: "covers",
-              count: seen.pair.affected.count + pair.affected.count,
-            },
-          };
-        }
-        continue;
-      }
-      const single = noticeSingle(event, observation, viewer);
-      if (single) {
-        // Grouped by card, not by step: every verb one clause applied through
-        // the same card belongs under that card's one face.
-        const key = `single|${single.cardNumber}`;
-        const seen = rows.find((row) => row.key === key);
-        if (seen && seen.kind === "single") {
-          const entry = seen.entries.find(
-            (candidate) =>
-              candidate.icon === single.icon &&
-              candidate.label === single.label,
-          );
-          if (entry) entry.times += 1;
-          else
-            seen.entries.push({
-              icon: single.icon,
-              label: single.label,
-              times: 1,
-            });
-          continue;
-        }
-        rows.push({
-          kind: "single",
-          key,
-          cardNumber: single.cardNumber,
-          entries: [{ icon: single.icon, label: single.label, times: 1 }],
-          times: 1,
-        });
-        continue;
-      }
-      // A written note is never collapsed: with no card to count on, two of
-      // them are two things that happened at two points in the turn.
-      rows.push({
-        kind: "note",
-        key: `note|${rows.length}`,
-        step: noticeStep(event, observation, viewer),
-        times: 1,
-      });
-    }
-    if (rows.length === 0) return "";
-    return `<div class="opponent-action-steps" aria-label="Steps in opponent action">${rows
-      .map((row) =>
-        row.kind === "pair"
-          ? renderNoticePair(row.pair, row.times)
-          : row.kind === "single"
-            ? renderNoticeSingleGroup(row.cardNumber, row.entries)
-            : renderNoticeNote(row.step),
-      )
-      .join("")}</div>`;
   }
 
   function bindGameEvents(): void {
@@ -4326,18 +4540,48 @@ export function createBattleScreen(
         });
       });
     document.querySelectorAll<HTMLElement>("[data-card]").forEach((card) => {
-      card.addEventListener("click", () => {
+      card.addEventListener("click", (event) => {
+        if (justDragged) {
+          justDragged = false;
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         selectCard(card.dataset.card!, card.dataset.instance!);
       });
     });
-    document.querySelector("#active-don")?.addEventListener("click", () => {
+    document.querySelector("#active-don")?.addEventListener("click", (event) => {
+      if (justDragged) {
+        justDragged = false;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (!ctx.match.game || activeController() !== "human") return;
-      if (
-        ctx.match.game.activeObservation.phase === "main" &&
-        ctx.match.game.activeObservation.legalActions.some(
-          (action) => action.type === "attach-don",
-        )
-      ) {
+      const obs = ctx.match.game.activeObservation;
+      const canAttach =
+        obs.phase === "main" &&
+        obs.legalActions.some((action) => action.type === "attach-don");
+      if (ctx.boardSkin() === "arena") {
+        if (ctx.arenaDonAssign() !== "cards") return;
+        const slot = (event.target as HTMLElement).closest<HTMLElement>(
+          "[data-don-active-index]",
+        );
+        if (slot && canAttach) {
+          const idx = Number(slot.dataset.donActiveIndex);
+          state.mainSelection = null;
+          state.targetMode = null;
+          state.arenaGiveDonMode = false;
+          state.arenaDonPickCount = state.arenaDonPickCount === idx ? 0 : idx;
+          state.historyOpen = false;
+          renderGame();
+        } else if (state.arenaDonPickCount > 0) {
+          state.arenaDonPickCount = 0;
+          renderGame();
+        }
+        return;
+      }
+      if (canAttach) {
         state.mainSelection = { kind: "don" };
         state.donAttachCount = 1;
         state.targetMode = null;
@@ -4347,7 +4591,24 @@ export function createBattleScreen(
     });
     document.querySelector(".table")?.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
-      if (target.closest("[data-card], #active-don")) return;
+      if (
+        target.closest("[data-card], #active-don, .arena-don-panel, .arena-side-rail")
+      ) {
+        return;
+      }
+      if (
+        state.arenaDonPickCount > 0 ||
+        state.arenaGiveDonMode ||
+        state.arenaAttackerId !== null ||
+        state.arenaActivateSourceId !== null
+      ) {
+        state.arenaDonPickCount = 0;
+        state.arenaGiveDonMode = false;
+        state.arenaAttackerId = null;
+        state.arenaActivateSourceId = null;
+        renderGame();
+        return;
+      }
       // While the board is being aimed at, the table itself is the way out:
       // clicking past every lit card is the gesture for "none of these", and
       // it steps back to the panel that made the offer rather than dropping
@@ -4362,6 +4623,889 @@ export function createBattleScreen(
         renderGame();
       }
     });
+  }
+
+  function cardToneHex(el: HTMLElement | null, fallback: string): string {
+    const colorMap: Record<string, string> = {
+      red: "#ef4444",
+      green: "#22c55e",
+      blue: "#3b82f6",
+      purple: "#a855f7",
+      black: "#9ca3af",
+      yellow: "#eab308",
+    };
+    const code = el?.dataset.card;
+    if (!code) return fallback;
+    try {
+      const first = requireKnownCard(code).colors?.[0]?.toLowerCase();
+      return (first && colorMap[first]) || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function updateArenaArrow(
+    fromRect: DOMRect | { left: number; top: number; width: number; height: number },
+    toRect: DOMRect | { left: number; top: number; width: number; height: number },
+    tone: "attack" | "don",
+    colors?: { from: string; to: string },
+  ): void {
+    const svg = document.querySelector<SVGSVGElement>("#arena-arrow-layer");
+    const mainPath = document.querySelector<SVGPathElement>("#arena-arrow-path");
+    const glowPath = document.querySelector<SVGPathElement>("#arena-arrow-glow");
+    if (!svg || !mainPath || !glowPath) return;
+    svg.setAttribute("viewBox", `0 0 ${window.innerWidth} ${window.innerHeight}`);
+    svg.dataset.tone = tone;
+    const { d } = computeAttackArrowPath(fromRect, toRect);
+    mainPath.setAttribute("d", d);
+    glowPath.setAttribute("d", d);
+    if (tone === "attack") {
+      const grad = document.querySelector<SVGLinearGradientElement>("#arena-atk-grad");
+      const stopFrom = document.querySelector<SVGStopElement>("#arena-atk-stop-from");
+      const stopTo = document.querySelector<SVGStopElement>("#arena-atk-stop-to");
+      const headPath = document.querySelector<SVGPathElement>("#arena-arrowhead-attack-path");
+      const fromHex = colors?.from ?? "#ef4444";
+      const toHex = colors?.to ?? "#f97316";
+      if (grad) {
+        grad.setAttribute("x1", String(fromRect.left + fromRect.width / 2));
+        grad.setAttribute("y1", String(fromRect.top + fromRect.height / 2));
+        grad.setAttribute("x2", String(toRect.left + toRect.width / 2));
+        grad.setAttribute("y2", String(toRect.top + toRect.height / 2));
+      }
+      stopFrom?.setAttribute("stop-color", fromHex);
+      stopTo?.setAttribute("stop-color", toHex);
+      headPath?.setAttribute("fill", toHex);
+    }
+    mainPath.setAttribute(
+      "marker-end",
+      `url(#arena-arrowhead-${tone === "don" ? "don" : "attack"})`,
+    );
+    svg.hidden = false;
+  }
+
+  function clearArenaArrow(): void {
+    const svg = document.querySelector<SVGSVGElement>("#arena-arrow-layer");
+    if (svg) svg.hidden = true;
+  }
+
+  function syncBattleArrow(active: GameObservation): void {
+    const battle = active.activeBattle;
+    if (!battle) {
+      clearArenaArrow();
+      return;
+    }
+    const fromEl = document.querySelector<HTMLElement>(
+      `[data-instance="${CSS.escape(battle.attackerInstanceId)}"]`,
+    );
+    const toEl = document.querySelector<HTMLElement>(
+      `[data-instance="${CSS.escape(battle.targetInstanceId)}"]`,
+    );
+    if (!fromEl || !toEl) {
+      clearArenaArrow();
+      return;
+    }
+    updateArenaArrow(
+      fromEl.getBoundingClientRect(),
+      toEl.getBoundingClientRect(),
+      "attack",
+      {
+        from: cardToneHex(fromEl, "#ef4444"),
+        to: cardToneHex(toEl, "#f97316"),
+      },
+    );
+  }
+
+  function renderArenaHoverContent(
+    cardNumber: string,
+    instanceId: string | null,
+    observation: GameObservation,
+  ): string {
+    const def = requireKnownCard(cardNumber);
+    const art = assetUrl(cardNumber);
+    if (art) {
+      return `<div class="arena-preview-art-only" style="background-image:url('${art}')" role="img" aria-label="${escapeHtml(def.name)}"></div>`;
+    }
+    const details = instanceId
+      ? observedPowerDetails(observation, instanceId)
+      : null;
+    const powerValue = details?.currentPower ?? def.power;
+    const costValue = details?.currentCost ?? def.cost;
+    const statsParts: string[] = [];
+    if (costValue !== null) {
+      statsParts.push(`Cost ${costValue}`);
+    }
+    if (powerValue !== null) {
+      statsParts.push(`Power ${formatCompactStat(powerValue)}`);
+    }
+    if (def.counter) {
+      statsParts.push(`Counter +${formatCompactStat(def.counter)}`);
+    }
+    const deltaHtml =
+      details &&
+      def.power !== null &&
+      typeof details.currentPower === "number" &&
+      details.currentPower !== def.power
+        ? `<span class="arena-preview-delta">${details.currentPower > def.power ? `+${formatCompactStat(details.currentPower - def.power)}` : formatCompactStat(details.currentPower - def.power)}</span>`
+        : "";
+    return `<div class="arena-preview-card">
+      <div class="arena-preview-art"${art ? ` style="background-image:url('${art}')"` : ""}>
+        ${art ? "" : `<span>${escapeHtml(def.name)}</span>`}
+      </div>
+      <div class="arena-preview-meta">
+        <div class="arena-preview-head">
+          <strong>${escapeHtml(def.name)}</strong>
+          <small>${escapeHtml(def.cardNumber)}</small>
+        </div>
+        <div class="arena-preview-stats">${statsParts.map((part) => `<span>${escapeHtml(part)}</span>`).join("")}${deltaHtml}</div>
+        <div class="arena-preview-text">${renderRuleText(cardNumber)}</div>
+      </div>
+    </div>`;
+  }
+
+  function bindArenaInteractions(
+    observation: GameObservation,
+    active: GameObservation,
+  ): void {
+    const cleanups: Array<() => void> = [];
+    const register = (fn: () => void) => {
+      cleanups.push(fn);
+    };
+
+    // Day / Night theme toggle inside the Arena side panel.
+    document
+      .querySelectorAll<HTMLElement>("[data-arena-theme-toggle]")
+      .forEach((button) => {
+        button.addEventListener("click", () => {
+          const next: ArenaTheme =
+            ctx.arenaTheme() === "dark" ? "light" : "dark";
+          ctx.setArenaTheme(next);
+          renderGame();
+        });
+      });
+
+    // Minimize / expand the floating right Arena side panel.
+    document
+      .querySelectorAll<HTMLElement>("[data-arena-panel-toggle]")
+      .forEach((button) => {
+        button.addEventListener("click", () => {
+          state.arenaPanelMinimized = !state.arenaPanelMinimized;
+          renderGame();
+        });
+      });
+
+    // Top-left fullscreen toggle matching OPlayTCG.
+    const fullscreenBtn = document.querySelector<HTMLButtonElement>(
+      "[data-arena-fullscreen]",
+    );
+    if (fullscreenBtn) {
+      const syncFullscreenIcon = () => {
+        fullscreenBtn.innerHTML = icon(
+          document.fullscreenElement ? "minimize" : "maximize",
+          "Toggle fullscreen",
+        );
+        hydrateIcons();
+      };
+      fullscreenBtn.addEventListener("click", () => {
+        if (document.fullscreenElement) {
+          void document.exitFullscreen();
+        } else {
+          document.documentElement.requestFullscreen().catch(() => {
+            // Fullscreen may be blocked outside user-initiated contexts.
+          });
+        }
+      });
+      document.addEventListener("fullscreenchange", syncFullscreenIcon);
+      register(() => {
+        document.removeEventListener("fullscreenchange", syncFullscreenIcon);
+      });
+    }
+
+    // Dynamic right side-panel positioning directly beneath Opponent's floating hand.
+    const syncSidePanelLayout = () => {
+      const rail = document.querySelector<HTMLElement>(".arena-side-rail");
+      const oppHand = document.querySelector<HTMLElement>(
+        ".opponent-board .hand-zone",
+      );
+      if (!rail) return;
+      const handRect = oppHand?.getBoundingClientRect();
+      const topPx =
+        Math.max(
+          Math.round(handRect && handRect.height > 0 ? handRect.bottom : 0),
+          12,
+        ) + 8;
+      const maxBottom = Math.floor(window.innerHeight * 0.82) - 64;
+      const heightPx = Math.min(640, Math.max(260, maxBottom - topPx));
+      rail.style.setProperty("--arena-panel-top", `${topPx}px`);
+      rail.style.setProperty("--arena-panel-h", `${heightPx}px`);
+    };
+    syncSidePanelLayout();
+    window.addEventListener("resize", syncSidePanelLayout);
+    register(() => {
+      window.removeEventListener("resize", syncSidePanelLayout);
+    });
+
+    // Settings popover toggle & Give DON!! mode switch inside the Arena side panel.
+    document
+      .querySelectorAll<HTMLElement>("[data-arena-settings-toggle]")
+      .forEach((button) => {
+        button.addEventListener("click", () => {
+          state.arenaSettingsOpen = !state.arenaSettingsOpen;
+          renderGame();
+        });
+      });
+    document
+      .querySelectorAll<HTMLElement>("[data-arena-don-assign]")
+      .forEach((button) => {
+        button.addEventListener("click", () => {
+          const mode = button.dataset.arenaDonAssign;
+          if (mode !== "cards" && mode !== "panel") return;
+          ctx.setArenaDonAssign(mode);
+          state.arenaDonPickCount = 0;
+          state.arenaGiveDonMode = false;
+          renderGame();
+        });
+      });
+    document
+      .querySelectorAll<HTMLElement>("[data-arena-anim-tier]")
+      .forEach((button) => {
+        button.addEventListener("click", () => {
+          const tier = button.dataset.arenaAnimTier;
+          if (
+            tier !== "immersive" &&
+            tier !== "reduced" &&
+            tier !== "competitive"
+          ) {
+            return;
+          }
+          ctx.setArenaAnimTier(tier);
+          renderGame();
+        });
+      });
+    // Floating on-card quick-action pills (Block / Play / Attack).
+    document
+      .querySelectorAll<HTMLElement>("[data-arena-quick-action]")
+      .forEach((pill) => {
+        pill.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const actionId = pill.dataset.arenaQuickAction;
+          if (actionId) performAction(actionId);
+        });
+      });
+    document
+      .querySelectorAll<HTMLElement>("[data-arena-quick-activate]")
+      .forEach((pill) => {
+        pill.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const instanceId = pill.dataset.arenaQuickActivate;
+          if (!instanceId || !ctx.match.game) return;
+          const obs = ctx.match.game.activeObservation;
+          const activateActions = obs.legalActions.filter(
+            (action) =>
+              action.type === "activate-main" &&
+              action.sourceInstanceId === instanceId,
+          );
+          if (activateActions.length === 1 && activateActions[0]) {
+            performAction(activateActions[0].actionId);
+            return;
+          }
+          const boardMap = arenaActivateTargets(obs, instanceId);
+          if (boardMap.size > 0) {
+            state.arenaAttackerId = null;
+            state.arenaDonPickCount = 0;
+            state.arenaGiveDonMode = false;
+            state.arenaActivateSourceId = instanceId;
+            renderGame();
+            return;
+          }
+          if (activateActions.length > 1) {
+            const cardEl = pill.closest<HTMLElement>("[data-card]");
+            const cardNumber = cardEl?.dataset.card;
+            if (!cardNumber) return;
+            state.mainSelection = { kind: "card", instanceId, cardNumber };
+            state.targetMode = "activate-main";
+            state.historyOpen = false;
+            renderGame();
+          }
+        });
+      });
+
+    // Visual-only hand sort button + 'S' hotkey (and Escape cancels DON!! / settings).
+    const cycleHandSort = () => {
+      state.handSort = nextHandSort(state.handSort);
+      renderGame();
+    };
+    document
+      .querySelector("#arena-hand-sort")
+      ?.addEventListener("click", cycleHandSort);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (
+          state.arenaDonPickCount > 0 ||
+          state.arenaGiveDonMode ||
+          state.arenaAttackerId !== null ||
+          state.arenaActivateSourceId !== null ||
+          state.arenaSettingsOpen
+        ) {
+          state.arenaDonPickCount = 0;
+          state.arenaGiveDonMode = false;
+          state.arenaAttackerId = null;
+          state.arenaActivateSourceId = null;
+          state.arenaSettingsOpen = false;
+          renderGame();
+        }
+        return;
+      }
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        (event.key !== "s" && event.key !== "S")
+      ) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      cycleHandSort();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    register(() => {
+      document.removeEventListener("keydown", onKeyDown);
+    });
+
+    // OPlayTCG "panel" mode Give DON!! widget + cancel action.
+    document
+      .querySelector("[data-inline-don-dec]")
+      ?.addEventListener("click", () => {
+        state.donAttachCount = Math.max(1, state.donAttachCount - 1);
+        renderGame();
+      });
+    document
+      .querySelector("[data-inline-don-inc]")
+      ?.addEventListener("click", () => {
+        state.donAttachCount = Math.min(
+          Math.max(1, observation.self.activeDon),
+          state.donAttachCount + 1,
+        );
+        renderGame();
+      });
+    document
+      .querySelector("[data-arena-don-toggle]")
+      ?.addEventListener("click", () => {
+        if (!ctx.match.game || activeController() !== "human") return;
+        state.mainSelection = null;
+        state.targetMode = null;
+        state.arenaDonPickCount = 0;
+        state.arenaGiveDonMode = !state.arenaGiveDonMode;
+        state.donAttachCount = Math.max(
+          1,
+          Math.min(state.donAttachCount, observation.self.activeDon),
+        );
+        state.historyOpen = false;
+        renderGame();
+      });
+    document
+      .querySelector("[data-arena-don-cancel]")
+      ?.addEventListener("click", () => {
+        state.arenaDonPickCount = 0;
+        state.arenaGiveDonMode = false;
+        renderGame();
+      });
+    document
+      .querySelector("[data-arena-attack-cancel]")
+      ?.addEventListener("click", () => {
+        state.arenaAttackerId = null;
+        renderGame();
+      });
+    document
+      .querySelector("[data-arena-activate-cancel]")
+      ?.addEventListener("click", () => {
+        state.arenaActivateSourceId = null;
+        renderGame();
+      });
+
+    // Dynamic rested-card spacing on Character rows.
+    const applyCharacterRowMargins = () => {
+      document
+        .querySelectorAll<HTMLElement>(".character-row")
+        .forEach((row) => {
+          const children = [...row.children] as HTMLElement[];
+          if (!children.length) return;
+          const containerW = row.getBoundingClientRect().width;
+          const sampleCard = children.find(
+            (el) => el.getBoundingClientRect().height > 0,
+          );
+          if (!sampleCard || containerW <= 0) return;
+          const cardH = sampleCard.offsetHeight;
+          const cardW = sampleCard.offsetWidth || cardH * 0.71;
+          const margins = computeRestedMargins(
+            children.map((el) => ({ rested: el.classList.contains("rested") })),
+            cardW,
+            cardH,
+            containerW,
+          );
+          children.forEach((el, idx) => {
+            const extra = margins[idx] ?? 0;
+            el.style.marginLeft = extra > 0.5 ? `${extra.toFixed(1)}px` : "";
+            el.style.marginRight = extra > 0.5 ? `${extra.toFixed(1)}px` : "";
+          });
+        });
+    };
+    applyCharacterRowMargins();
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(() => {
+        applyCharacterRowMargins();
+        syncBattleArrow(active);
+      });
+      document
+        .querySelectorAll<HTMLElement>(".character-row")
+        .forEach((row) => {
+          observer.observe(row);
+        });
+      register(() => {
+        observer.disconnect();
+      });
+    }
+
+    // Active battle Bezier arrow (and keep synced on resize).
+    const onResize = () => {
+      syncBattleArrow(active);
+    };
+    window.addEventListener("resize", onResize);
+    register(() => {
+      window.removeEventListener("resize", onResize);
+    });
+
+    // Live SVG Bezier arrow during board targeting mode (or direct Arena attack).
+    const targetingMode = boardTargeting();
+    const directAttackerId = state.arenaAttackerId;
+    if (targetingMode || directAttackerId) {
+      const sourceEl = directAttackerId
+        ? document.querySelector<HTMLElement>(
+            `[data-instance="${CSS.escape(directAttackerId)}"]`,
+          )
+        : targetingMode === "attach-don"
+          ? document.querySelector<HTMLElement>("#active-don")
+          : state.mainSelection?.kind === "card"
+            ? document.querySelector<HTMLElement>(
+                `[data-instance="${CSS.escape(state.mainSelection.instanceId)}"]`,
+              )
+            : null;
+      const onTargetMove = (event: PointerEvent) => {
+        if (!sourceEl) return;
+        const hoveredTarget = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+          directAttackerId ? ".arena-attack-target" : ".valid-target",
+        );
+        const toRect = hoveredTarget
+          ? hoveredTarget.getBoundingClientRect()
+          : { left: event.clientX, top: event.clientY, width: 0, height: 0 };
+        const arrowTone =
+          directAttackerId || targetingMode !== "attach-don" ? "attack" : "don";
+        updateArenaArrow(
+          sourceEl.getBoundingClientRect(),
+          toRect,
+          arrowTone,
+          arrowTone === "attack"
+            ? {
+                from: cardToneHex(sourceEl, "#ef4444"),
+                to: hoveredTarget
+                  ? cardToneHex(hoveredTarget, "#f97316")
+                  : "#f97316",
+              }
+            : undefined,
+        );
+      };
+      document.addEventListener("pointermove", onTargetMove);
+      register(() => {
+        document.removeEventListener("pointermove", onTargetMove);
+      });
+    } else {
+      syncBattleArrow(active);
+    }
+
+    // Opposite-corner hover zoom preview & per-card 3D tilt (hover devices only).
+    const preview = document.querySelector<HTMLElement>("#arena-hover-preview");
+    const shell = document.querySelector<HTMLElement>(".game-shell");
+    const table = document.querySelector<HTMLElement>(".table");
+    const canHover =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(hover: hover)").matches
+        : false;
+    let isDragging = false;
+    if (preview && shell && canHover) {
+      let currentCardKey = "";
+      const hidePreview = () => {
+        currentCardKey = "";
+        preview.hidden = true;
+      };
+      const onPointerOver = (event: PointerEvent) => {
+        if (isDragging) return;
+        const cardEl = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+          "[data-card], [data-inspect-card]",
+        );
+        if (!cardEl) return;
+        const cardNumber = cardEl.dataset.card ?? cardEl.dataset.inspectCard;
+        if (!cardNumber) return;
+        const instanceId = cardEl.dataset.instance ?? null;
+        const key = `${cardNumber}:${instanceId ?? ""}`;
+        preview.dataset.side = "left";
+        if (key !== currentCardKey) {
+          currentCardKey = key;
+          preview.innerHTML = renderArenaHoverContent(
+            cardNumber,
+            instanceId,
+            observation,
+          );
+        }
+        preview.hidden = false;
+      };
+      const onPointerOut = (event: PointerEvent) => {
+        const cardEl = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+          "[data-card], [data-inspect-card]",
+        );
+        if (!cardEl) return;
+        const related = event.relatedTarget as HTMLElement | null;
+        if (related && cardEl.contains(related)) return;
+        hidePreview();
+      };
+      const onCardMove = (event: PointerEvent) => {
+        if (isDragging) return;
+        const cardEl = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+          ".game-card",
+        );
+        if (!cardEl) return;
+        const rect = cardEl.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const rx = ((event.clientY - rect.top) / rect.height - 0.5) * -18;
+        const ry = ((event.clientX - rect.left) / rect.width - 0.5) * 18;
+        cardEl.style.setProperty("--tilt-x", `${rx.toFixed(1)}deg`);
+        cardEl.style.setProperty("--tilt-y", `${ry.toFixed(1)}deg`);
+      };
+      const onCardLeave = (event: PointerEvent) => {
+        const cardEl = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+          ".game-card",
+        );
+        if (!cardEl) return;
+        const related = event.relatedTarget as HTMLElement | null;
+        if (related && cardEl.contains(related)) return;
+        cardEl.style.removeProperty("--tilt-x");
+        cardEl.style.removeProperty("--tilt-y");
+      };
+      shell.addEventListener("pointerover", onPointerOver);
+      shell.addEventListener("pointerout", onPointerOut);
+      if (table) {
+        table.addEventListener("pointermove", onCardMove);
+        table.addEventListener("pointerout", onCardLeave);
+      }
+      register(() => {
+        shell.removeEventListener("pointerover", onPointerOver);
+        shell.removeEventListener("pointerout", onPointerOut);
+        if (table) {
+          table.removeEventListener("pointermove", onCardMove);
+          table.removeEventListener("pointerout", onCardLeave);
+        }
+      });
+    }
+
+    // Draggable bottom-center Decision Dock.
+    const dockGrip = document.querySelector<HTMLElement>(".arena-dock-grip");
+    const dockPanel = dockGrip?.closest<HTMLElement>(".decision-modal.arena-dock");
+    if (dockGrip && dockPanel) {
+      const onGripDown = (event: PointerEvent) => {
+        event.preventDefault();
+        const startX = event.clientX;
+        const startY = event.clientY;
+        const baseX = state.dockOffset.x;
+        const baseY = state.dockOffset.y;
+        dockPanel.classList.add("arena-dock-dragging");
+        const onMove = (moveEvent: PointerEvent) => {
+          const nextX = baseX + (moveEvent.clientX - startX);
+          const nextY = baseY + (moveEvent.clientY - startY);
+          state.dockOffset = { x: nextX, y: nextY };
+          dockPanel.style.setProperty("--dock-x", `${nextX}px`);
+          dockPanel.style.setProperty("--dock-y", `${nextY}px`);
+        };
+        const onUp = () => {
+          dockPanel.classList.remove("arena-dock-dragging");
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+      };
+      dockGrip.addEventListener("pointerdown", onGripDown);
+      register(() => {
+        dockGrip.removeEventListener("pointerdown", onGripDown);
+      });
+    }
+
+    // Phase 4: Pointer drag-and-drop over LegalAction[] (human turn only).
+    if (activeController() === "human" && !spectating() && table) {
+      type DragKind = "play" | "attach-don" | "attack" | "counter";
+      interface ActiveDrag {
+        kind: DragKind;
+        sourceEl: HTMLElement;
+        sourceInstanceId: string;
+        startX: number;
+        startY: number;
+        started: boolean;
+        playActionId?: string;
+        counterActionId?: string;
+        donDragCount?: number;
+        targetMap?: Map<string, LegalAction>;
+      }
+      let activeDrag: ActiveDrag | null = null;
+      const clearDropHighlights = () => {
+        document
+          .querySelectorAll(".arena-drop-target, .arena-drag-source, .arena-drop-hover")
+          .forEach((el) => {
+            el.classList.remove(
+              "arena-drop-target",
+              "arena-drag-source",
+              "arena-drop-hover",
+            );
+          });
+      };
+
+      const startDragCandidate = (event: PointerEvent) => {
+        if (event.button !== 0 || boardTargeting()) return;
+        const target = event.target as HTMLElement | null;
+        if (!target) return;
+
+        // 1) Cost area -> attach-don drag (allowed while cards are picked too).
+        const costEl = target.closest<HTMLElement>("#active-don");
+        if (
+          costEl &&
+          active.phase === "main" &&
+          active.legalActions.some((a) => a.type === "attach-don")
+        ) {
+          const slotEl = target.closest<HTMLElement>("[data-don-active-index]");
+          const slotIdx = slotEl ? Number(slotEl.dataset.donActiveIndex) : 0;
+          const donDragCount =
+            ctx.arenaDonAssign() === "cards" &&
+            state.arenaDonPickCount > 1 &&
+            slotIdx > 0 &&
+            slotIdx <= state.arenaDonPickCount
+              ? state.arenaDonPickCount
+              : 1;
+          const targetMap = new Map<string, LegalAction>();
+          for (const action of active.legalActions) {
+            if (action.type === "attach-don") {
+              targetMap.set(action.targetInstanceId, action);
+            }
+          }
+          activeDrag = {
+            kind: "attach-don",
+            sourceEl: slotEl ?? costEl,
+            sourceInstanceId: "don",
+            startX: event.clientX,
+            startY: event.clientY,
+            started: false,
+            donDragCount,
+            targetMap,
+          };
+        } else {
+          const cardEl = target.closest<HTMLElement>("[data-card][data-instance]");
+          if (!cardEl) return;
+          const instanceId = cardEl.dataset.instance!;
+          const inHand = Boolean(cardEl.closest(".self-board .hand-zone"));
+
+          // 2) Counter phase hand drag -> counter / activate-counter-event.
+          if (inHand && active.phase === "counter") {
+            const counterAction = active.legalActions.find(
+              (a) =>
+                (a.type === "counter" && a.cardInstanceId === instanceId) ||
+                (a.type === "activate-counter-event" &&
+                  a.eventInstanceId === instanceId),
+            );
+            if (!counterAction) return;
+            activeDrag = {
+              kind: "counter",
+              sourceEl: cardEl,
+              sourceInstanceId: instanceId,
+              startX: event.clientX,
+              startY: event.clientY,
+              started: false,
+              counterActionId: counterAction.actionId,
+            };
+          } else if (inHand && active.phase === "main") {
+            // 3) Main phase hand drag -> play-card.
+            const playAction = active.legalActions.find(
+              (a) => a.type === "play-card" && a.cardInstanceId === instanceId,
+            );
+            if (!playAction) return;
+            activeDrag = {
+              kind: "play",
+              sourceEl: cardEl,
+              sourceInstanceId: instanceId,
+              startX: event.clientX,
+              startY: event.clientY,
+              started: false,
+              playActionId: playAction.actionId,
+            };
+          } else if (!inHand && active.phase === "main") {
+            // 4) Board attacker drag -> attack.
+            const attackActions = active.legalActions.filter(
+              (a) => a.type === "attack" && a.attackerInstanceId === instanceId,
+            );
+            if (!attackActions.length) return;
+            const targetMap = new Map<string, LegalAction>();
+            for (const action of attackActions) {
+              if (action.type === "attack") {
+                targetMap.set(action.targetInstanceId, action);
+              }
+            }
+            activeDrag = {
+              kind: "attack",
+              sourceEl: cardEl,
+              sourceInstanceId: instanceId,
+              startX: event.clientX,
+              startY: event.clientY,
+              started: false,
+              targetMap,
+            };
+          }
+        }
+
+        if (!activeDrag) return;
+        const drag = activeDrag;
+
+        const onMove = (moveEvent: PointerEvent) => {
+          const dist = Math.hypot(
+            moveEvent.clientX - drag.startX,
+            moveEvent.clientY - drag.startY,
+          );
+          if (!drag.started && dist < 10) return;
+          if (!drag.started) {
+            drag.started = true;
+            isDragging = true;
+            if (preview) preview.hidden = true;
+            drag.sourceEl.classList.add("arena-drag-source");
+            if (drag.kind === "play") {
+              document
+                .querySelector(".self-board .player-mat")
+                ?.classList.add("arena-drop-target");
+            } else if (drag.kind === "counter") {
+              document
+                .querySelector(".self-board .player-mat")
+                ?.classList.add("arena-drop-target");
+              const defenderId = active.activeBattle?.targetInstanceId;
+              if (defenderId) {
+                document
+                  .querySelector(`[data-instance="${CSS.escape(defenderId)}"]`)
+                  ?.classList.add("arena-drop-target");
+              }
+            } else if (drag.targetMap) {
+              for (const tid of drag.targetMap.keys()) {
+                document
+                  .querySelector(`[data-instance="${CSS.escape(tid)}"]`)
+                  ?.classList.add("arena-drop-target");
+              }
+            }
+          }
+          const under = document.elementFromPoint(
+            moveEvent.clientX,
+            moveEvent.clientY,
+          ) as HTMLElement | null;
+          document
+            .querySelectorAll(".arena-drop-hover")
+            .forEach((el) => {
+              el.classList.remove("arena-drop-hover");
+            });
+          const hoveredDrop = under?.closest<HTMLElement>(".arena-drop-target");
+          hoveredDrop?.classList.add("arena-drop-hover");
+          const toRect = hoveredDrop
+            ? hoveredDrop.getBoundingClientRect()
+            : {
+                left: moveEvent.clientX,
+                top: moveEvent.clientY,
+                width: 0,
+                height: 0,
+              };
+          updateArenaArrow(
+            drag.sourceEl.getBoundingClientRect(),
+            toRect,
+            drag.kind === "attach-don" ? "don" : "attack",
+          );
+        };
+
+        const finish = (upEvent?: PointerEvent) => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", finish);
+          window.removeEventListener("pointercancel", finish);
+          const wasStarted = drag.started;
+          activeDrag = null;
+          isDragging = false;
+          clearDropHighlights();
+          if (!wasStarted) return;
+          justDragged = true;
+          setTimeout(() => {
+            justDragged = false;
+          }, 0);
+          syncBattleArrow(active);
+          if (!upEvent) return;
+          const under = document.elementFromPoint(
+            upEvent.clientX,
+            upEvent.clientY,
+          ) as HTMLElement | null;
+          if (!under) return;
+
+          if (drag.kind === "play" && drag.playActionId) {
+            if (under.closest(".self-board .player-mat")) {
+              performAction(drag.playActionId);
+            }
+          } else if (drag.kind === "counter" && drag.counterActionId) {
+            const defenderId = active.activeBattle?.targetInstanceId;
+            const onDefender = defenderId
+              ? Boolean(
+                  under.closest(`[data-instance="${CSS.escape(defenderId)}"]`),
+                )
+              : false;
+            if (onDefender || under.closest(".self-board .player-mat")) {
+              performAction(drag.counterActionId);
+            }
+          } else if (drag.kind === "attach-don" && drag.targetMap) {
+            const dropCard = under.closest<HTMLElement>("[data-instance]");
+            const tid = dropCard?.dataset.instance;
+            if (tid && drag.targetMap.has(tid)) {
+              performDonAttachments(tid, drag.donDragCount ?? 1);
+            }
+          } else if (drag.kind === "attack" && drag.targetMap) {
+            const dropCard = under.closest<HTMLElement>("[data-instance]");
+            const tid = dropCard?.dataset.instance;
+            const action = tid ? drag.targetMap.get(tid) : undefined;
+            if (action) performAction(action.actionId);
+          }
+        };
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", finish);
+        window.addEventListener("pointercancel", finish);
+      };
+
+      table.addEventListener("pointerdown", startDragCandidate);
+      register(() => {
+        table.removeEventListener("pointerdown", startDragCandidate);
+        clearDropHighlights();
+      });
+    }
+
+    arenaCleanup = () => {
+      for (const fn of cleanups) fn();
+    };
   }
 
   function selectCard(cardNumber: string, instanceId: string): void {
@@ -4384,6 +5528,181 @@ export function createBattleScreen(
       ctx.cardDetail.cardDetailCard = cardNumber;
       ctx.cardDetail.cardDetailInstance = instanceId;
       renderGame();
+      return;
+    }
+    if (arenaDonGivingActive(observation)) {
+      const donAction = observation.legalActions.find(
+        (candidate) =>
+          candidate.type === "attach-don" &&
+          candidate.targetInstanceId === instanceId,
+      );
+      if (donAction) {
+        performDonAttachments(instanceId, arenaDonGivingCount(observation));
+      } else {
+        state.arenaDonPickCount = 0;
+        state.arenaGiveDonMode = false;
+        renderGame();
+      }
+      return;
+    }
+    if (ctx.boardSkin() === "arena") {
+      if (activeController() !== "human") return;
+      const inHand = observation.self.hand.some(
+        (card) => card.instanceId === instanceId,
+      );
+      // 1) Board-target resolve-effect (e.g. pick a card on board or in hand).
+      const effectMap = arenaBoardEffectTargets(observation);
+      const effectAction = effectMap.get(instanceId);
+      if (effectAction) {
+        performAction(effectAction.actionId);
+        return;
+      }
+      // 2) Block phase: clicking a legal Blocker blocks immediately.
+      if (observation.phase === "block") {
+        const blockAction = observation.legalActions.find(
+          (candidate) =>
+            candidate.type === "block" &&
+            candidate.blockerInstanceId === instanceId,
+        );
+        if (blockAction) performAction(blockAction.actionId);
+        return;
+      }
+      // 3) Counter phase: clicking a legal Counter card in hand uses it immediately.
+      if (observation.phase === "counter") {
+        const counterAction = observation.legalActions.find(
+          (candidate) =>
+            (candidate.type === "counter" &&
+              candidate.cardInstanceId === instanceId) ||
+            (candidate.type === "activate-counter-event" &&
+              candidate.eventInstanceId === instanceId),
+        );
+        if (counterAction) performAction(counterAction.actionId);
+        return;
+      }
+      // 4) Main phase direct interaction — zero card-action-modal popups!
+      if (observation.phase === "main") {
+        if (state.arenaActivateSourceId !== null) {
+          const actMap = arenaActivateTargets(
+            observation,
+            state.arenaActivateSourceId,
+          );
+          const actAction = actMap.get(instanceId);
+          if (actAction) {
+            performAction(actAction.actionId);
+          } else {
+            state.arenaActivateSourceId = null;
+            renderGame();
+          }
+          return;
+        }
+        if (state.arenaAttackerId !== null) {
+          if (instanceId === state.arenaAttackerId) {
+            state.arenaAttackerId = null;
+            renderGame();
+            return;
+          }
+          const attackAction = observation.legalActions.find(
+            (candidate) =>
+              candidate.type === "attack" &&
+              candidate.attackerInstanceId === state.arenaAttackerId &&
+              candidate.targetInstanceId === instanceId,
+          );
+          if (attackAction) {
+            performAction(attackAction.actionId);
+            return;
+          }
+          const switchAttack = observation.legalActions.some(
+            (candidate) =>
+              candidate.type === "attack" &&
+              candidate.attackerInstanceId === instanceId,
+          );
+          if (switchAttack) {
+            state.arenaAttackerId = instanceId;
+            renderGame();
+            return;
+          }
+          state.arenaAttackerId = null;
+          renderGame();
+          return;
+        }
+        if (inHand) {
+          const playAction = observation.legalActions.find(
+            (candidate) =>
+              candidate.type === "play-card" &&
+              candidate.cardInstanceId === instanceId,
+          );
+          if (playAction) {
+            performAction(playAction.actionId);
+            return;
+          }
+          const handActivate = observation.legalActions.filter(
+            (candidate) =>
+              candidate.type === "activate-main" &&
+              candidate.sourceInstanceId === instanceId,
+          );
+          if (handActivate.length === 1 && handActivate[0]) {
+            performAction(handActivate[0].actionId);
+            return;
+          }
+          if (arenaActivateTargets(observation, instanceId).size > 0) {
+            state.arenaActivateSourceId = instanceId;
+            state.arenaHint = null;
+            renderGame();
+            return;
+          }
+          if (handActivate.length > 1) {
+            state.mainSelection = { kind: "card", instanceId, cardNumber };
+            state.targetMode = "activate-main";
+            state.historyOpen = false;
+            renderGame();
+            return;
+          }
+          showArenaHint("Can't play this card right now.");
+          renderGame();
+          const freshEl = document.querySelector<HTMLElement>(
+            `[data-instance="${CSS.escape(instanceId)}"]`,
+          );
+          if (freshEl) {
+            freshEl.classList.remove("ms-shake");
+            freshEl.getBoundingClientRect();
+            freshEl.classList.add("ms-shake");
+          }
+          return;
+        }
+        const canAttack = observation.legalActions.some(
+          (candidate) =>
+            candidate.type === "attack" &&
+            candidate.attackerInstanceId === instanceId,
+        );
+        if (canAttack) {
+          state.arenaAttackerId = instanceId;
+          state.arenaHint = null;
+          renderGame();
+          return;
+        }
+        const activateActions = observation.legalActions.filter(
+          (candidate) =>
+            candidate.type === "activate-main" &&
+            candidate.sourceInstanceId === instanceId,
+        );
+        if (activateActions.length === 1 && activateActions[0]) {
+          performAction(activateActions[0].actionId);
+          return;
+        }
+        const actBoardMap = arenaActivateTargets(observation, instanceId);
+        if (actBoardMap.size > 0) {
+          state.arenaActivateSourceId = instanceId;
+          state.arenaHint = null;
+          renderGame();
+          return;
+        }
+        if (activateActions.length > 1) {
+          state.mainSelection = { kind: "card", instanceId, cardNumber };
+          state.targetMode = "activate-main";
+          state.historyOpen = false;
+          renderGame();
+        }
+      }
       return;
     }
     // While the board is the question, a click on it answers it: a lit card
@@ -4412,6 +5731,11 @@ export function createBattleScreen(
     state.mainSelection = null;
     state.targetMode = null;
     state.donAttachCount = 1;
+    state.arenaDonPickCount = 0;
+    state.arenaGiveDonMode = false;
+    state.arenaAttackerId = null;
+    state.arenaActivateSourceId = null;
+    state.arenaHint = null;
   }
 
   /**
@@ -4444,12 +5768,15 @@ export function createBattleScreen(
       );
   }
 
-  function performDonAttachments(targetInstanceId: string): void {
+  function performDonAttachments(
+    targetInstanceId: string,
+    count = state.donAttachCount,
+  ): void {
     if (!ctx.match.game) return;
     try {
       // The count picker is a convenience, not a rule: each attachment is its
       // own action, taken against the position the one before it left.
-      for (let attached = 0; attached < state.donAttachCount; attached += 1) {
+      for (let attached = 0; attached < count; attached += 1) {
         const action = ctx.match.game.activeObservation.legalActions.find(
           (candidate) =>
             candidate.type === "attach-don" &&
@@ -4494,15 +5821,18 @@ export function createBattleScreen(
     // steps gathered into one sheet is the wall this is drawn small to avoid.
     // Nothing is held back either, because nothing here is waiting to be read
     // before the game may go on.
-    if (spectating()) {
-      if (newEvents.length > 0)
+    if (spectating() || ctx.boardSkin() === "arena") {
+      if (spectating() && newEvents.length > 0)
         state.spectatorNotice = { actor, events: newEvents };
       state.opponentNotice = null;
       state.automaticNotice = null;
       state.automaticNoticeTitle = null;
       state.heldAutomaticNotice = null;
       state.heldAutomaticNoticeTitle = null;
-      state.lookNotice = null;
+      state.lookNotice =
+        ctx.boardSkin() === "arena" && actor === viewer
+          ? lookedAtCards(newEvents, viewer)
+          : null;
       state.battleNotice = null;
       return;
     }
@@ -4634,7 +5964,15 @@ export function createBattleScreen(
     // unacknowledged modal is already that pause, so ask right away instead --
     // and a watched simulation sets its own beat, which is the whole of what
     // its pace control does.
-    const delay = noticeOnScreen() ? 0 : (simulation?.paceMs ?? 420);
+    const arenaPace =
+      ctx.boardSkin() === "arena"
+        ? ctx.arenaAnimTier() === "competitive"
+          ? 120
+          : ctx.arenaAnimTier() === "reduced"
+            ? 300
+            : 540
+        : 420;
+    const delay = noticeOnScreen() ? 0 : (simulation?.paceMs ?? arenaPace);
     window.setTimeout(() => {
       if (id !== state.workerSequence) return;
       // A worker that failed to load never answers, and a new match clears the

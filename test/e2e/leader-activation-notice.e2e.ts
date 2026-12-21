@@ -9,7 +9,7 @@ const appUrl = pathToFileURL(
 test("a Leader's activation reports what it did to the player who clicked it", async ({
   page,
 }) => {
-  await page.goto(appUrl);
+  await page.goto(`${appUrl}#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
 
   const savedMatch = {
