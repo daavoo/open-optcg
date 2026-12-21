@@ -232,6 +232,44 @@ describe("arena motion helpers", () => {
     });
     expect(diff.lifeDamagedSides).toEqual(["opponent"]);
   });
+
+  it("does not emit turnChanged when priority passes to defender for Block/Counter", () => {
+    const startSnap: ArenaMotionSnapshot = {
+      ...baseSnap,
+      turn: 3,
+      phase: "main",
+      activePlayer: "p1",
+      turnPlayer: "p1",
+    };
+    const blockSnap: ArenaMotionSnapshot = {
+      ...startSnap,
+      phase: "block",
+      activePlayer: "p2",
+      turnPlayer: "p1",
+    };
+    const counterSnap: ArenaMotionSnapshot = {
+      ...startSnap,
+      phase: "counter",
+      activePlayer: "p2",
+      turnPlayer: "p1",
+    };
+    expect(diffArenaMotion(startSnap, blockSnap).turnChanged).toBeNull();
+    expect(diffArenaMotion(blockSnap, counterSnap).turnChanged).toBeNull();
+
+    const nextTurnSnap: ArenaMotionSnapshot = {
+      ...startSnap,
+      turn: 4,
+      phase: "main",
+      activePlayer: "p2",
+      turnPlayer: "p2",
+    };
+    expect(diffArenaMotion(counterSnap, nextTurnSnap).turnChanged).toEqual({
+      turn: 4,
+      mine: false,
+      kicker: "TURN 4",
+      text: "Opponent's turn",
+    });
+  });
 });
 
 describe("arena hand sorting", () => {
@@ -352,7 +390,6 @@ describe("arena layout geometry helpers", () => {
   it("maps battle phases and dockable decisions accurately", () => {
     expect(battleStepIndex("block")).toBe(0);
     expect(battleStepIndex("counter")).toBe(1);
-    expect(battleStepIndex("damage")).toBe(2);
     expect(battleStepIndex("trigger")).toBe(2);
     expect(battleStepIndex("main")).toBeNull();
 

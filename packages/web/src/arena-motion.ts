@@ -39,6 +39,7 @@ export interface ArenaMotionSnapshot {
   turn: number;
   phase: GameObservation["phase"];
   activePlayer: PlayerId;
+  turnPlayer?: PlayerId;
   viewer: PlayerId;
   selfActiveDon: number;
   oppActiveDon: number;
@@ -109,18 +110,20 @@ export function diffArenaMotion(
   prev: ArenaMotionSnapshot,
   next: ArenaMotionSnapshot,
 ): ArenaMotionDiff {
+  const prevTp = prev.turnPlayer ?? prev.activePlayer;
+  const nextTp = next.turnPlayer ?? next.activePlayer;
   const turnChanged =
     next.phase !== "mulligan" &&
     next.phase !== "finished" &&
     (prev.turn !== next.turn ||
-      prev.activePlayer !== next.activePlayer ||
+      prevTp !== nextTp ||
       (prev.phase === "mulligan" && next.phase === "main"))
       ? {
           turn: next.turn,
-          mine: next.activePlayer === next.viewer,
+          mine: nextTp === next.viewer,
           kicker: `TURN ${next.turn}`,
           text:
-            next.activePlayer === next.viewer
+            nextTp === next.viewer
               ? "Your turn"
               : "Opponent's turn",
         }
@@ -371,6 +374,7 @@ export function captureArenaSnapshot(
     turn: active.turn,
     phase: active.phase,
     activePlayer: active.activePlayer,
+    turnPlayer: active.turnPlayer,
     viewer,
     selfActiveDon: observation.self.activeDon,
     oppActiveDon: observation.opponent.activeDon,
@@ -817,14 +821,17 @@ export function playArenaTransitions(
       const dr = defEl.getBoundingClientRect();
       const dy = (dr.top - ar.top) * 0.14;
       const dx = (dr.left - ar.left) * 0.08;
+      const restedSuffix = atkEl.classList.contains("rested")
+        ? " rotate(90deg) scale(0.9)"
+        : "";
       atkEl.animate(
         [
-          { transform: "translate(0px, 0px) scale(1)" },
+          { transform: `translate(0px, 0px) scale(1)${restedSuffix}` },
           {
-            transform: `translate(${dx}px, ${dy}px) scale(1.06)`,
+            transform: `translate(${dx}px, ${dy}px) scale(1.06)${restedSuffix}`,
             offset: 0.45,
           },
-          { transform: "translate(0px, 0px) scale(1)" },
+          { transform: `translate(0px, 0px) scale(1)${restedSuffix}` },
         ],
         { duration: 300, easing: FLIGHT_EASE },
       );

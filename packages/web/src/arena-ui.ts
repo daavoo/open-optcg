@@ -191,13 +191,13 @@ export function computeAttackArrowPath(
   return { d, start, end, angleDeg };
 }
 
-/** Map combat phases to the Block (0) -> Counter (1) -> Damage (2) seam pill. */
+/** Map combat phases to the Block (0) -> Counter (1) -> Trigger (2) seam pill. */
 export function battleStepIndex(
   phase: GameObservation["phase"],
 ): 0 | 1 | 2 | null {
   if (phase === "block") return 0;
   if (phase === "counter") return 1;
-  if (phase === "damage" || phase === "trigger") return 2;
+  if (phase === "trigger") return 2;
   return null;
 }
 

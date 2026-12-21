@@ -420,7 +420,6 @@ export function createBattleScreen(
         ${renderSelf(observation, active, viewer)}
       </main>
       ${isArena && !spectating() && !state.replay ? `<button type="button" class="arena-fullscreen-btn" data-arena-fullscreen title="Toggle fullscreen" aria-label="Toggle fullscreen">${icon(document.fullscreenElement ? "minimize" : "maximize", "Toggle fullscreen")}</button>` : ""}
-      ${isArena ? renderArenaSeamBattle(active) : ""}
       ${isArena ? renderArenaArrowLayer() : ""}
       ${isArena ? `<aside class="arena-hover-preview" id="arena-hover-preview" data-side="left" hidden aria-hidden="true"></aside>` : ""}
       ${isArena ? renderArenaSidePanel(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive, history) : renderBoardHub(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive)}
@@ -513,6 +512,18 @@ export function createBattleScreen(
           `<option value="${start.actionCount}" ${start === current ? "selected" : ""}>Turn ${start.turn} — ${escapeHtml(seat(start.player, replay.viewer))}</option>`,
       )
       .join("");
+    if (ctx.boardSkin() === "arena") {
+      return `<div class="spectator-bar replay-bar arena-replay-bar" aria-label="Replay controls">
+        <button class="text-button replay-play" type="button" id="replay-play" ${atEnd ? "disabled" : ""} aria-pressed="${String(replay.playing)}" title="${replay.playing ? "Pause" : "Play"}">${replay.playing ? icon("pause", "Pause") : icon("play", "Play")}</button>
+        <button class="text-button" type="button" id="replay-back" ${applied === 0 ? "disabled" : ""} title="Back one action">${icon("skip-back", "Back one action")}</button>
+        <input type="range" class="arena-replay-scrubber" id="replay-scrubber" min="0" max="${total}" value="${applied}" aria-label="Replay step" />
+        <button class="text-button" type="button" id="replay-forward" ${atEnd ? "disabled" : ""} title="Forward one action">${icon("skip-forward", "Forward one action")}</button>
+        <span class="replay-position">${applied} / ${total}</span>
+        <select class="replay-turn" id="replay-turn" aria-label="Jump to a turn">${options}</select>
+        <button class="text-button arena-replay-swap" type="button" id="replay-swap" title="Watch from the other seat">${icon("arrow-left-right", "Swap sides")}<span>Swap sides</span></button>
+        <button class="text-button spectator-takeover" type="button" id="replay-takeover" title="Take this seat and play on from here">${icon("hand", "Pilot from here")}<span class="spectator-takeover-label">Pilot</span></button>
+      </div>`;
+    }
     return `<div class="spectator-bar replay-bar" aria-label="Replay controls">
       <span class="spectator-tag">Replay</span>
       <button class="text-button" type="button" id="replay-back" ${applied === 0 ? "disabled" : ""} title="Back one action">${icon("skip-back", "Back one action")}</button>
@@ -538,6 +549,9 @@ export function createBattleScreen(
     const replay = state.replay;
     const game = ctx.match.game;
     if (!replay || !game) return "";
+    if (ctx.boardSkin() === "arena" && replay.review === null && replay.flagging === null) {
+      return "";
+    }
     const index = appliedActionCount();
     const actionId = replay.actions[index];
     if (!actionId) return "";
@@ -907,27 +921,49 @@ export function createBattleScreen(
     </svg>`;
   }
 
-  function renderArenaSeamBattle(active: GameObservation): string {
+  function renderArenaBattleStepPill(
+    active: GameObservation,
+    side: "self" | "opponent",
+    viewer: PlayerId,
+  ): string {
     const battle = active.activeBattle;
     if (!battle) return "";
     const step = battleStepIndex(active.phase);
+    if (step === null) return "";
+    const defenderIsSelf =
+      battle.targetInstanceId === `${viewer}-leader` ||
+      active.self.board.some((card) => card.instanceId === battle.targetInstanceId);
+    if ((side === "self") !== defenderIsSelf) return "";
+    const label = step === 0 ? "Block" : step === 1 ? "Counter" : "Trigger";
+    return `<span class="arena-battle-step-pill" aria-hidden="true">${icon("zap", "")}<span>${label}</span><span class="arena-step-dots">•••</span></span>`;
+  }
+
+  function renderArenaInFocus(active: GameObservation): string {
+    const battle = active.activeBattle;
+    if (!battle) return "";
     const totalDefense = battle.targetPower + battle.counterPower;
     const holds = battle.counterShortfall <= 0;
-    const stepChip = (index: 0 | 1 | 2, label: string): string =>
-      `<span class="arena-step-chip${step === index ? " active" : step !== null && index < step ? " done" : ""}">${label}</span>`;
-    return `<div class="arena-seam-battle" role="status" aria-live="polite">
-      <div class="arena-seam-steps">
-        ${stepChip(0, "Block")}
-        <span class="arena-step-sep" aria-hidden="true">→</span>
-        ${stepChip(1, "Counter")}
-        <span class="arena-step-sep" aria-hidden="true">→</span>
-        ${stepChip(2, "Damage")}
+    const atkName = observationCardName(active, battle.attackerInstanceId);
+    const tgtName = observationCardName(active, battle.targetInstanceId);
+    const findCode = (instanceId: string): string => {
+      if (instanceId === `${active.viewer}-leader`) return active.self.leader.cardNumber;
+      const selfCard = active.self.board.find((c) => c.instanceId === instanceId);
+      if (selfCard) return selfCard.cardNumber;
+      if (instanceId.endsWith("-leader")) return active.opponent.leader.cardNumber;
+      const oppCard = active.opponent.board.find((c) => c.instanceId === instanceId);
+      return oppCard?.cardNumber ?? "";
+    };
+    const atkCode = findCode(battle.attackerInstanceId);
+    const tgtCode = findCode(battle.targetInstanceId);
+    return `<div class="arena-in-focus" role="status" aria-live="polite">
+      <div class="arena-focus-row">
+        <span class="arena-focus-label">In focus</span>
+        <span class="arena-focus-chip"${atkCode ? ` data-card="${escapeHtml(atkCode)}"` : ""}><b>${escapeHtml(atkName)}</b><em>${battle.attackPower}</em></span>
       </div>
-      <div class="arena-seam-versus">
-        <span class="arena-atk-val">${formatCompactStat(battle.attackPower)}</span>
-        <span class="arena-vs-tag">VS</span>
-        <span class="arena-def-val${holds ? " holds" : " hits"}">${formatCompactStat(totalDefense)}</span>
-        <span class="arena-outcome-tag${holds ? " holds" : " hits"}">${holds ? "Holds" : `Need +${formatCompactStat(battle.counterShortfall)}`}</span>
+      <div class="arena-focus-row">
+        <span class="arena-focus-label">Target</span>
+        <span class="arena-focus-chip"${tgtCode ? ` data-card="${escapeHtml(tgtCode)}"` : ""}><b>${escapeHtml(tgtName)}</b><em>${totalDefense}</em></span>
+        <span class="arena-focus-outcome ${holds ? "holds" : "hits"}">${holds ? "Holds" : `Need +${battle.counterShortfall}`}</span>
       </div>
     </div>`;
   }
@@ -1050,7 +1086,7 @@ export function createBattleScreen(
           : "Opponent plays first"
         : active.phase === "finished"
           ? "Match complete"
-          : active.activePlayer === viewer
+          : active.turnPlayer === viewer
             ? "Your turn"
             : "Opponent turn";
     const promptText = state.arenaHint
@@ -1133,12 +1169,13 @@ export function createBattleScreen(
           <span class="arena-prompt-dot" aria-hidden="true"></span>
           <p>${escapeHtml(promptText)}</p>
         </div>
+        ${renderArenaInFocus(active)}
         ${donCancelBtn}
         <div class="arena-panel-turn-bar">
-          <p class="turn-status"><span>Turn ${active.turn}</span><b>${active.activePlayer === viewer ? "Your turn" : "Opponent turn"}</b>${timeLimitLine(active)}</p>
+          <p class="turn-status"><span>Turn ${active.turn}</span><b>${active.turnPlayer === viewer ? "Your turn" : "Opponent turn"}</b>${timeLimitLine(active)}</p>
           <span class="arena-phase-pill">${escapeHtml(phaseLabel(active.phase))}</span>
         </div>
-        <div class="arena-live-log">${renderHistoryList(history)}</div>
+        <div class="arena-live-log">${renderHistoryList(history, { chronological: true, expandSteps: true })}</div>
       </aside>
       ${endTurnFloat}
     </div>`;
@@ -1156,14 +1193,14 @@ export function createBattleScreen(
       ctx.match.game?.config[viewer === "p1" ? "p2Controller" : "p1Controller"] ===
       "human";
     const oppLabel = opponentIsHuman ? "Opponent" : "AI · Expert";
-    const oppTurn = active.activePlayer !== viewer;
+    const oppTurn = active.turnPlayer !== viewer;
     return `<section class="player-board opponent-board ${oppTurn ? "active-side" : ""}">
     <div class="mat-frame">
       <div class="arena-player-chip opp-chip ${oppTurn ? "is-turn" : ""}" aria-hidden="true"><span class="arena-chip-dot"></span><span>${oppLabel}</span>${oppTurn ? `<span class="arena-turn-badge">Turn</span>` : ""}</div>
       <div class="player-mat ${oppTurn ? "sim-active-mat" : ""}">
         <div class="arena-mat-watermark" aria-hidden="true"><span>OPEN OPTCG</span></div>
         <div class="life-zone">${renderLife(side.life)}</div>
-        <div class="character-row">${renderBoard(side.board, active)}</div>
+        <div class="character-row">${renderBoard(side.board, active)}${ctx.boardSkin() === "arena" ? renderArenaBattleStepPill(active, "opponent", viewer) : ""}</div>
         <div class="mat-leader">${renderLeader(side.leader, viewer === "p1" ? "p2" : "p1", active, side.onPlayNegated)}</div>
         <div class="mat-stage">${renderStage(side.stage)}</div>
         ${renderDeckPile(side.deckCount)}${renderTrashButton("opponent", side.trash)}${renderDonDeck(side.donDeckCount)}
@@ -1224,14 +1261,14 @@ export function createBattleScreen(
             </div>
           </div>`
         : "";
-    const selfTurn = active.activePlayer === viewer;
+    const selfTurn = active.turnPlayer === viewer;
     return `<section class="player-board self-board ${selfTurn ? "active-side" : ""}">
     <div class="mat-frame">
       <div class="arena-player-chip self-chip ${selfTurn ? "is-turn" : ""}" aria-hidden="true"><span class="arena-chip-dot"></span><span>You</span>${selfTurn ? `<span class="arena-turn-badge">Turn</span>` : ""}</div>
       <div class="player-mat ${selfTurn ? "sim-active-mat" : ""}">
         <div class="arena-mat-watermark" aria-hidden="true"><span>OPEN OPTCG</span></div>
         <div class="life-zone">${renderLife(side.life)}</div>
-        <div class="character-row">${renderBoard(side.board, active, true)}</div>
+        <div class="character-row">${renderBoard(side.board, active, true)}${skin === "arena" ? renderArenaBattleStepPill(active, "self", viewer) : ""}</div>
         <div class="mat-leader">${renderLeader(side.leader, viewer, active, side.onPlayNegated)}</div>
         <div class="mat-stage">${renderStage(side.stage)}</div>
         ${renderDeckPile(side.deckCount)}${renderTrashButton("self", side.trash)}${renderDonDeck(side.donDeckCount)}
@@ -1723,6 +1760,7 @@ export function createBattleScreen(
        */
       onPlayNegated?: boolean;
       grantedKeywords?: readonly GrantedKeywordObservation[];
+      effectiveKeywords?: readonly string[];
       attacksActiveUntilTurn?: number;
     },
     active: GameObservation | null,
@@ -1875,7 +1913,9 @@ export function createBattleScreen(
         : `Select ${card.name}`;
     const attributes = interactive
       ? `data-card="${escapeHtml(card.cardNumber)}" data-instance="${escapeHtml(card.instanceId)}" title="${escapeHtml(clickTitle)}"`
-      : `role="img"`;
+      : card.instanceId
+        ? `role="img" data-card="${escapeHtml(card.cardNumber)}" data-instance="${escapeHtml(card.instanceId)}"`
+        : `role="img"`;
     const flags = [
       attackLocked
         ? `<span class="attack-lock-badge" title="${attackLockSourceName ? `${escapeHtml(attackLockSourceName)} — ` : ""}Cannot attack through turn ${card.cannotAttackUntilTurn}">Can't attack</span>`
@@ -1920,34 +1960,34 @@ export function createBattleScreen(
         ? `<span class="sim-lockon" aria-hidden="true"></span>`
         : "";
     const arenaKwSet = new Set<string>();
+    const addArenaKw = (kw: string) => {
+      if (
+        kw === "Blocker" ||
+        kw === "Rush" ||
+        kw === "Rush: Character" ||
+        kw === "Double Attack" ||
+        kw === "Banish" ||
+        kw === "Unblockable"
+      ) {
+        arenaKwSet.add(kw === "Rush: Character" ? "Rush" : kw);
+      }
+    };
     if (size === "normal" || size === "leader") {
       if (card.blocker) arenaKwSet.add("Blocker");
-      for (const kw of definition.rules.keywords) {
-        if (
-          kw === "Blocker" ||
-          kw === "Rush" ||
-          kw === "Double Attack" ||
-          kw === "Banish"
-        ) {
-          arenaKwSet.add(kw);
-        }
-      }
-      for (const grant of granted) {
-        if (
-          grant.keyword === "Blocker" ||
-          grant.keyword === "Rush" ||
-          grant.keyword === "Double Attack" ||
-          grant.keyword === "Banish"
-        ) {
-          arenaKwSet.add(grant.keyword);
-        }
-      }
+      for (const kw of definition.rules.keywords) addArenaKw(kw);
+      for (const kw of card.effectiveKeywords ?? []) addArenaKw(kw);
+      for (const grant of granted) addArenaKw(grant.keyword);
     }
+    const arenaKwLabel = (kw: string): string => {
+      if (kw === "Double Attack") return "Double Atk";
+      if (kw === "Unblockable") return "Unblock";
+      return kw;
+    };
     const arenaKwBadges = arenaKwSet.size
       ? `<span class="arena-kw-badges" aria-hidden="true">${[...arenaKwSet]
           .map(
             (kw) =>
-              `<span class="arena-kw-pill" data-arena-kw="${escapeHtml(kw)}">${kw === "Double Attack" ? "Double Atk" : escapeHtml(kw)}</span>`,
+              `<span class="arena-kw-pill" data-arena-kw="${escapeHtml(kw)}">${escapeHtml(arenaKwLabel(kw))}</span>`,
           )
           .join("")}</span>`
       : "";
@@ -2061,7 +2101,9 @@ export function createBattleScreen(
     <strong>${escapeHtml(card.name)}</strong>
     ${
       powerModified
-        ? `<span class="power-overlay ${powerDirection}" data-power-delta="${powerDelta}" title="Power ${powerDirection} from ${formatCompactStat(basePower)} to ${formatCompactStat(power)}"><small>P</small><b>${formatCompactStat(power)}</b><em class="power-delta">(${powerDelta > 0 ? `+${formatCompactStat(powerDelta)}` : formatCompactStat(powerDelta)})</em></span>`
+        ? isArenaCard
+          ? `<span class="power-overlay ${powerDirection}" data-power-delta="${powerDelta}" title="Power ${powerDirection} from ${basePower} to ${power}"><small>P</small><b>${power}</b><em class="power-delta">(${powerDelta > 0 ? `+${powerDelta}` : powerDelta})</em></span>`
+          : `<span class="power-overlay ${powerDirection}" data-power-delta="${powerDelta}" title="Power ${powerDirection} from ${formatCompactStat(basePower)} to ${formatCompactStat(power)}"><small>P</small><b>${formatCompactStat(power)}</b><em class="power-delta">(${powerDelta > 0 ? `+${formatCompactStat(powerDelta)}` : formatCompactStat(powerDelta)})</em></span>`
         : ""
     }
   </${element}>`;
@@ -2078,7 +2120,7 @@ export function createBattleScreen(
     name: string;
     actionId?: string;
     disabled?: boolean;
-    badge?: string;
+    badge?: string | undefined;
     mark?: string;
     extraClass?: string;
     inspectTrash?: boolean;
@@ -4165,6 +4207,13 @@ export function createBattleScreen(
         state.replay.playing = false;
         replayJumpTo(Number((event.target as HTMLSelectElement).value));
       });
+    document
+      .querySelector<HTMLInputElement>("#replay-scrubber")
+      ?.addEventListener("input", (event) => {
+        if (!state.replay) return;
+        state.replay.playing = false;
+        replayJumpTo(Number((event.target as HTMLInputElement).value));
+      });
     onPress("#replay-takeover", () => {
       if (!state.replay) return;
       ctx.takeSeat(state.replay.viewer);
@@ -4680,12 +4729,12 @@ export function createBattleScreen(
       "marker-end",
       `url(#arena-arrowhead-${tone === "don" ? "don" : "attack"})`,
     );
-    svg.hidden = false;
+    svg.removeAttribute("hidden");
   }
 
   function clearArenaArrow(): void {
     const svg = document.querySelector<SVGSVGElement>("#arena-arrow-layer");
-    if (svg) svg.hidden = true;
+    if (svg) svg.setAttribute("hidden", "");
   }
 
   function syncBattleArrow(active: GameObservation): void {
@@ -5132,6 +5181,15 @@ export function createBattleScreen(
       });
     } else {
       syncBattleArrow(active);
+      requestAnimationFrame(() => {
+        syncBattleArrow(active);
+      });
+    }
+
+    // Auto-scroll chronological live log to the latest entry.
+    const liveLog = document.querySelector<HTMLElement>(".arena-live-log");
+    if (liveLog) {
+      liveLog.scrollTop = liveLog.scrollHeight;
     }
 
     // Opposite-corner hover zoom preview & per-card 3D tilt (hover devices only).

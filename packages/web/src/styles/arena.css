@@ -29,6 +29,8 @@ html[data-board-skin="classic"] .arena-life-title,
 html[data-board-skin="classic"] .arena-side-rail,
 html[data-board-skin="classic"] .arena-pile-edge,
 html[data-board-skin="classic"] .arena-kw-badges,
+html[data-board-skin="classic"] .arena-battle-step-pill,
+html[data-board-skin="classic"] .arena-in-focus,
 html[data-board-skin="classic"] .arena-card-foil,
 html[data-board-skin="classic"] .arena-card-actions,
 html[data-board-skin="classic"] .sim-lockon,
@@ -739,6 +741,7 @@ html[data-board-skin="arena"] .arena-ms-key svg {
   }
 
   html[data-board-skin="arena"] .opponent-board .character-row {
+    flex-direction: row-reverse;
     justify-content: center;
   }
 
@@ -971,11 +974,21 @@ html[data-board-skin="arena"] .arena-ms-key svg {
   }
 
   html[data-board-skin="arena"] .don-slot.rested + .don-slot.rested {
-    margin-left: calc(var(--cf) * -0.58);
+    margin-left: max(
+      calc(var(--cs) * -0.66),
+      min(
+        calc(var(--cs) * -0.24),
+        calc(
+          (var(--cf) * 3.85 - var(--don-count, 1) * var(--cs) * 0.6) /
+            max(1, var(--don-count, 1) - 1)
+        )
+      )
+    );
   }
 
   html[data-board-skin="arena"] .don-slot.rested .don-card {
-    filter: grayscale(1) brightness(0.45);
+    opacity: 0.52;
+    filter: grayscale(1) brightness(0.8);
   }
 
   html[data-board-skin="arena"] .don-slot.active .don-card {
@@ -1205,12 +1218,98 @@ html[data-board-skin="arena"] .arena-ms-key svg {
     display: block;
   }
 
-  /* Keep replay/simulate topbar in empty top-left gutter so it never covers Opponent's hand. */
+  /* Keep replay bar centered at the bottom in a single clean OPlayTCG row. */
   html[data-board-skin="arena"] .topbar {
-    left: 0.75rem;
+    top: auto;
+    left: 50%;
     right: auto;
-    top: 0.6rem;
-    max-width: calc(50vw - var(--arena-mat-max-w) / 2 + 12rem);
+    bottom: 4px;
+    transform: translateX(-50%);
+    width: auto;
+    max-width: min(860px, calc(100vw - 24px));
+    padding: 4px 10px;
+    border: 1px solid var(--arena-panel-edge);
+    border-radius: 12px;
+    background: var(--arena-panel-bg);
+    box-shadow: var(--arena-panel-shadow);
+    color: var(--arena-text);
+  }
+
+  html[data-board-skin="arena"] .spectator-bar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    width: auto;
+    white-space: nowrap;
+  }
+
+  html[data-board-skin="arena"] .arena-replay-scrubber {
+    width: clamp(110px, 16vw, 210px);
+    accent-color: var(--arena-accent);
+    cursor: pointer;
+    margin: 0 2px;
+  }
+
+  html[data-board-skin="arena"] .arena-replay-swap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font: 600 12px/1 var(--font-display);
+  }
+
+  html[data-board-skin="arena"] .spectator-tag {
+    border-color: var(--arena-line);
+    background: var(--arena-chip-bg);
+    color: var(--arena-text);
+  }
+
+  html[data-board-skin="arena"] .spectator-bar .text-button {
+    color: var(--arena-text);
+    padding: 4px 6px;
+    border-radius: 8px;
+  }
+
+  html[data-board-skin="arena"] .spectator-bar .text-button:hover:not(:disabled) {
+    background: var(--arena-chip-bg);
+    color: var(--arena-accent);
+  }
+
+  html[data-board-skin="arena"] .spectator-bar .text-button:disabled {
+    color: var(--arena-text-faint);
+  }
+
+  html[data-board-skin="arena"] .replay-position {
+    color: var(--arena-text-muted);
+  }
+
+  html[data-board-skin="arena"] .replay-turn {
+    max-width: 10.5rem;
+    border-color: var(--arena-line);
+    background: var(--arena-surface-2);
+    color: var(--arena-text);
+  }
+
+  html[data-board-skin="arena"] .spectator-takeover {
+    border-left-color: var(--arena-line);
+    color: var(--arena-text);
+    white-space: nowrap;
+  }
+
+  html[data-board-skin="arena"] .replay-review {
+    top: 64px;
+    left: 12px;
+    right: auto;
+    width: min(260px, calc(50vw - var(--arena-mat-max-w) / 2 - 24px));
+    transform: none;
+    border: 1px solid var(--arena-panel-edge);
+    border-radius: 12px;
+    background: var(--arena-panel-bg);
+    box-shadow: var(--arena-panel-shadow);
+    color: var(--arena-text);
+    --editor-paper: var(--arena-surface);
+    --editor-field: var(--arena-surface-2);
+    --editor-border: var(--arena-line);
+    --editor-ink: var(--arena-text);
+    --editor-muted: var(--arena-text-muted);
   }
 
   html[data-board-skin="arena"] .opponent-board .hand-zone {
@@ -1642,11 +1741,23 @@ html[data-board-skin="arena"] .arena-ms-key svg {
 
   html[data-board-skin="arena"] .arena-live-log .history-band-head {
     justify-content: center;
-    margin: 4px 0 2px;
-    padding: 3px 8px;
+    gap: 5px;
+    margin: 6px 0 3px;
+    padding: 4px 8px;
     border-radius: 6px;
-    background: var(--arena-chip-bg);
-    font: 700 12.5px/1.2 var(--font-display);
+    background: var(--arena-accent);
+    color: #ffffff;
+    font: 800 11.5px/1.2 var(--font-display);
+    letter-spacing: 0.02em;
+  }
+
+  html[data-board-skin="arena"][data-arena-theme="dark"] .arena-live-log .history-band-head {
+    color: #04121f;
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-band-head span {
+    color: inherit;
+    opacity: 0.92;
   }
 
   html[data-board-skin="arena"] .arena-live-log .history-band-head::after {
@@ -1654,7 +1765,8 @@ html[data-board-skin="arena"] .arena-ms-key svg {
   }
 
   html[data-board-skin="arena"] .arena-live-log .history-band-head b {
-    font-size: 12.5px;
+    font-size: 11.5px;
+    color: inherit;
   }
 
   html[data-board-skin="arena"] .arena-live-log .history-group.theirs {
@@ -1675,7 +1787,7 @@ html[data-board-skin="arena"] .arena-ms-key svg {
     content: "▷";
     flex: 0 0 auto;
     color: var(--history-seat, var(--arena-text-faint));
-    font-size: 11px;
+    font-size: 10px;
     line-height: 1;
   }
 
@@ -1684,9 +1796,30 @@ html[data-board-skin="arena"] .arena-ms-key svg {
   }
 
   html[data-board-skin="arena"] .arena-live-log .history-entry p {
-    font-size: 12.5px;
+    font-size: 12px;
     line-height: 1.38;
     color: var(--arena-text);
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .history-steps-open {
+    margin: 2px 0 4px 10px;
+    padding: 0 0 0 8px;
+    list-style: none;
+    border-left: 2px solid var(--arena-line);
+    display: grid;
+    gap: 2px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--arena-text-muted);
+  }
+
+  html[data-board-skin="arena"] .arena-live-log .arena-log-code {
+    display: inline-block;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--arena-chip-bg);
+    color: var(--arena-accent);
+    font: 700 10.5px/1.3 var(--font-mono);
   }
 
   html[data-board-skin="arena"] .arena-live-log .history-steps {
@@ -1695,6 +1828,111 @@ html[data-board-skin="arena"] .arena-ms-key svg {
 
   html[data-board-skin="arena"] .arena-live-log .history-reset {
     display: none;
+  }
+
+  /* Compact OPlayTCG "In focus" battle readout inside right side panel. */
+  html[data-board-skin="arena"] .arena-in-focus {
+    display: grid;
+    gap: 4px;
+    padding: 7px 9px;
+    border: 1px solid color-mix(in srgb, var(--arena-gold) 42%, var(--arena-line));
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--arena-gold) 10%, var(--arena-surface));
+    font: 600 11.5px/1.25 var(--font-display);
+  }
+
+  html[data-board-skin="arena"] .arena-focus-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  html[data-board-skin="arena"] .arena-focus-label {
+    color: var(--arena-text-muted);
+    font: 700 10.5px/1 var(--font-display);
+    min-width: 44px;
+  }
+
+  html[data-board-skin="arena"] .arena-focus-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--arena-chip-bg);
+    color: var(--arena-text);
+    max-width: 100%;
+    cursor: default;
+  }
+
+  html[data-board-skin="arena"] .arena-focus-chip b {
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 120px;
+  }
+
+  html[data-board-skin="arena"] .arena-focus-chip em {
+    font: 800 10.5px/1 var(--font-mono);
+    font-style: normal;
+    color: var(--arena-accent);
+  }
+
+  html[data-board-skin="arena"] .arena-focus-outcome {
+    margin-left: auto;
+    padding: 2px 6px;
+    border-radius: 999px;
+    font: 800 10px/1 var(--font-display);
+    text-transform: uppercase;
+  }
+
+  html[data-board-skin="arena"] .arena-focus-outcome.holds {
+    background: rgba(22, 163, 74, 0.16);
+    color: #15803d;
+  }
+
+  html[data-board-skin="arena"] .arena-focus-outcome.hits {
+    background: rgba(225, 29, 72, 0.16);
+    color: #be123c;
+  }
+
+  /* Small OPlayTCG Block/Counter/Trigger pill anchored in defender Character row. */
+  html[data-board-skin="arena"] .arena-battle-step-pill {
+    position: absolute;
+    left: 10px;
+    z-index: 22;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--arena-panel-edge);
+    background: var(--arena-panel-bg);
+    box-shadow: 0 3px 10px rgba(10, 26, 46, 0.22);
+    color: var(--arena-text);
+    font: 800 11px/1 var(--font-display);
+    pointer-events: none;
+  }
+
+  html[data-board-skin="arena"] .arena-battle-step-pill svg {
+    width: 12px;
+    height: 12px;
+    color: var(--arena-gold);
+  }
+
+  html[data-board-skin="arena"] .arena-step-dots {
+    color: var(--arena-text-faint);
+    letter-spacing: 0.08em;
+  }
+
+  html[data-board-skin="arena"] .opponent-board .arena-battle-step-pill {
+    bottom: -11px;
+  }
+
+  html[data-board-skin="arena"] .self-board .arena-battle-step-pill {
+    top: -11px;
   }
 }
 
@@ -1725,7 +1963,7 @@ html[data-board-skin="arena"] .don-peek-fan {
   position: absolute;
   left: 50%;
   bottom: -8px;
-  z-index: -1;
+  z-index: 4;
   display: flex;
   transform: translateX(-50%);
   pointer-events: none;
@@ -1747,20 +1985,17 @@ html[data-board-skin="arena"] .don-peek-card:first-child {
   margin-left: 0;
 }
 
-html[data-board-skin="arena"] .don-badge {
-  top: auto;
-  bottom: -4px;
+html[data-board-skin="arena"] .game-card.rested .don-peek-fan {
   left: auto;
-  right: -4px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0.1rem 0.28rem;
-  border-color: rgba(251, 191, 36, 0.9);
-  background: rgba(15, 23, 42, 0.94);
-  color: #fde68a;
+  right: -14px;
+  top: 50%;
+  bottom: auto;
+  z-index: 4;
+  transform: translateY(-50%) rotate(-90deg);
+  transform-origin: center;
 }
 
-html[data-board-skin="arena"] .don-badge small {
+html[data-board-skin="arena"] .don-badge {
   display: none;
 }
 
@@ -1798,6 +2033,9 @@ html[data-board-skin="arena"] .power-overlay.decreased b {
 }
 
 html[data-board-skin="arena"] .game-card.rested .power-overlay {
+  top: 2px;
+  left: -14px;
+  right: auto;
   transform: rotate(-90deg);
   transform-origin: center;
 }
@@ -2575,8 +2813,24 @@ html[data-board-skin="arena"] .arena-kw-pill[data-arena-kw="Double Attack"] {
   background: rgba(244, 63, 94, 0.92);
 }
 
+html[data-board-skin="arena"] .hand-zone .arena-kw-badges {
+  display: none;
+}
+
+html[data-board-skin="arena"] .game-card.rested .arena-kw-badges {
+  top: auto;
+  bottom: 4px;
+  left: 22%;
+  transform: rotate(-90deg);
+  transform-origin: left bottom;
+}
+
 html[data-board-skin="arena"] .arena-kw-pill[data-arena-kw="Banish"] {
   background: rgba(147, 51, 234, 0.92);
+}
+
+html[data-board-skin="arena"] .arena-kw-pill[data-arena-kw="Unblockable"] {
+  background: rgba(22, 163, 74, 0.94);
 }
 
 /* --- On-Card Floating Quick Action Pill (Block / Play / Attack) --- */

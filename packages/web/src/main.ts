@@ -333,9 +333,9 @@ function randomSeed(): string {
 /** Whose deck colours each half of the mat: yours and theirs. */
 function matDecks(): { self: DeckManifest; opponent: DeckManifest } {
   const deckFor = (player: PlayerId, deckId: string): DeckManifest =>
+    store.game?.config[`${player}CustomDeck`] ??
     (deckId.startsWith("CUSTOM-") || deckId.startsWith("SEALED-")
-      ? (store.game?.config[`${player}CustomDeck`] ??
-        store.savedDecks[deckId]?.deck)
+      ? store.savedDecks[deckId]?.deck
       : findDeckManifest(deckId)) ??
     deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!;
   if (!store.game) {
