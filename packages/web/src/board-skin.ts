@@ -1,7 +1,7 @@
 /**
  * Which 1v1 tabletop UI the browser renders: the OPlayTCG-inspired Arena board
- * (always the default), with a URL query parameter (`?skin=arena` /
- * `?skin=classic`) for automated tests.
+ * (default) or the original Open OPTCG sea-chart board (`classic`), selectable
+ * in the UI or via `?skin=arena` / `?skin=classic`.
  */
 import type { StorageLike } from "./match-resume.js";
 
@@ -13,24 +13,72 @@ export const DEFAULT_BOARD_SKIN: BoardSkin = "arena";
 function parseBoardSkin(value: string | null | undefined): BoardSkin | null {
   if (!value) return null;
   const normalized = value.trim().toLowerCase();
-  if (normalized === "arena" || normalized === "classic") return normalized;
+  if (normalized === "arena" || normalized === "oplaytcg") return "arena";
+  if (normalized === "classic" || normalized === "open-optcg") return "classic";
   return null;
 }
 
 /**
- * Resolve the active board skin from the URL query string, else
- * {@link DEFAULT_BOARD_SKIN}. Stale values in storage are ignored so removed
- * UI choices can never trap a returning browser off Arena.
+ * Resolve the active board skin: URL `?skin=` override first, then persisted
+ * preference from storage, else {@link DEFAULT_BOARD_SKIN}.
  */
-export function resolveBoardSkin(search: string): BoardSkin {
+export function resolveBoardSkin(
+  search: string,
+  storage?: Pick<StorageLike, "getItem">,
+): BoardSkin {
   try {
     const query = new URLSearchParams(search).get("skin");
     const fromQuery = parseBoardSkin(query);
     if (fromQuery) return fromQuery;
   } catch {
-    // Malformed search string: fall through to default.
+    // Malformed search string: fall through to storage / default.
+  }
+  if (storage) {
+    try {
+      const fromStorage = parseBoardSkin(storage.getItem(BOARD_SKIN_KEY));
+      if (fromStorage) return fromStorage;
+    } catch {
+      // Blocked storage: fall through to default.
+    }
   }
   return DEFAULT_BOARD_SKIN;
+}
+
+/** Persist the selected board UI; ignores quota or privacy errors. */
+export function rememberBoardSkin(
+  storage: Pick<StorageLike, "setItem">,
+  skin: BoardSkin,
+): void {
+  try {
+    storage.setItem(BOARD_SKIN_KEY, skin);
+  } catch {
+    // Storage full or blocked: choice still applies for this session.
+  }
+}
+
+/** Shared segmented toggle for switching between OPlayTCG and Open OPTCG UIs. */
+export function renderBoardSkinPicker(
+  skin: BoardSkin,
+  options?: { compact?: boolean },
+): string {
+  const compact = Boolean(options?.compact);
+  return `<div class="board-skin-picker${compact ? " is-compact" : ""}" role="group" aria-label="Board UI">
+    ${compact ? "" : `<span class="board-skin-picker-label">Board UI</span>`}
+    <button type="button" class="board-skin-option${skin === "arena" ? " is-active" : ""}" data-switch-board-skin="arena" aria-pressed="${String(skin === "arena")}">OPlayTCG</button>
+    <button type="button" class="board-skin-option${skin === "classic" ? " is-active" : ""}" data-switch-board-skin="classic" aria-pressed="${String(skin === "classic")}">Open OPTCG</button>
+  </div>`;
+}
+
+/** Bind click handlers for all rendered {@link renderBoardSkinPicker} buttons. */
+export function bindBoardSkinPicker(onSelect: (skin: BoardSkin) => void): void {
+  document
+    .querySelectorAll<HTMLElement>("[data-switch-board-skin]")
+    .forEach((button) => {
+      button.addEventListener("click", () => {
+        const next = parseBoardSkin(button.dataset.switchBoardSkin);
+        if (next) onSelect(next);
+      });
+    });
 }
 
 export type ArenaTheme = "light" | "dark";

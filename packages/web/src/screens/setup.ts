@@ -17,6 +17,11 @@ import {
   deckPickerDialog,
   playsLeader,
 } from "../deck-select.js";
+import {
+  bindBoardSkinPicker,
+  renderBoardSkinPicker,
+  type BoardSkin,
+} from "../board-skin.js";
 import { bindDeckBuilds, renderDeckBuilds } from "../deck-builds-view.js";
 import { bindAppDialogDismissal, toggleAppDialog } from "../dialogs.js";
 import { hydrateIcons, icon } from "../icons.js";
@@ -61,6 +66,8 @@ export interface SetupContext {
 
   randomSeed(): string;
   applyTheme(): void;
+  boardSkin(): BoardSkin;
+  setBoardSkin(skin: BoardSkin): void;
   beginMatch(config: MatchConfig): void;
   bindTraceImport(buttonSelector: string, inputSelector: string): void;
 
@@ -155,6 +162,7 @@ export function render(ctx: SetupContext): string {
           ${fixedControllerField("p2-controller", pilots.p2 === "ai" ? browserAgent(ctx) : "human")}
           <input type="file" id="trace-input" accept=".json,.jsonl,application/json" hidden />
         </form>
+        <div class="lobby-skin-bar">${renderBoardSkinPicker(ctx.boardSkin())}</div>
         ${landing.below ?? ""}
       </div>
       ${footer.render()}
@@ -510,6 +518,9 @@ function startFromForm(ctx: SetupContext): void {
 
 export function bind(ctx: SetupContext): void {
   footer.bind();
+  bindBoardSkinPicker((skin) => {
+    ctx.setBoardSkin(skin);
+  });
   document.querySelector("#setup-form")?.addEventListener("submit", (event) => {
     submitForm(ctx, event);
   });

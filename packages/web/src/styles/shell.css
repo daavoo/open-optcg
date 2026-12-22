@@ -249,3 +249,9 @@
   width: 0.95rem;
   height: 0.95rem;
 }
+.classic-board-skin-bar {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.75rem;
+  z-index: 26;
+}

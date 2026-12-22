@@ -840,3 +840,51 @@
 .agents-choice-note {
   font-size: 0.78rem;
 }
+
+.board-skin-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.22rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(10, 10, 11, 0.62);
+  backdrop-filter: blur(8px);
+}
+.board-skin-picker-label {
+  padding: 0 0.45rem 0 0.55rem;
+  color: var(--mist);
+  font: 600 0.7rem/1 var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.board-skin-option {
+  padding: 0.3rem 0.65rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--parchment);
+  font: 700 0.72rem/1 var(--font-display);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    color 140ms ease;
+}
+.board-skin-option:hover,
+.board-skin-option:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+}
+.board-skin-option.is-active {
+  background: var(--ember);
+  color: #241109;
+}
+.board-skin-picker.is-compact .board-skin-option {
+  padding: 0.26rem 0.55rem;
+  font-size: 0.68rem;
+}
+.lobby-skin-bar {
+  display: flex;
+  justify-content: center;
+}

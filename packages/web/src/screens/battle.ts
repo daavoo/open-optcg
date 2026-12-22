@@ -18,11 +18,13 @@ import type {
   PublicEvent,
 } from "@one-piece-sim/protocol";
 import type { BrowserGameController, ControllerKind } from "../controller.js";
-import type {
-  ArenaAnimTier,
-  ArenaDonAssign,
-  ArenaTheme,
-  BoardSkin,
+import {
+  bindBoardSkinPicker,
+  renderBoardSkinPicker,
+  type ArenaAnimTier,
+  type ArenaDonAssign,
+  type ArenaTheme,
+  type BoardSkin,
 } from "../board-skin.js";
 import {
   captureArenaSnapshot,
@@ -121,6 +123,7 @@ export interface BattleContext {
   cardDetail: CardDetailState;
   applyTheme(): void;
   boardSkin(): BoardSkin;
+  setBoardSkin(skin: BoardSkin): void;
   arenaTheme(): ArenaTheme;
   setArenaTheme(theme: ArenaTheme): void;
   arenaDonAssign(): ArenaDonAssign;
@@ -422,7 +425,7 @@ export function createBattleScreen(
       ${isArena && !spectating() && !state.replay ? `<button type="button" class="arena-fullscreen-btn" data-arena-fullscreen title="Toggle fullscreen" aria-label="Toggle fullscreen">${icon(document.fullscreenElement ? "minimize" : "maximize", "Toggle fullscreen")}</button>` : ""}
       ${isArena ? renderArenaArrowLayer() : ""}
       ${isArena ? `<aside class="arena-hover-preview" id="arena-hover-preview" data-side="left" hidden aria-hidden="true"></aside>` : ""}
-      ${isArena ? renderArenaSidePanel(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive, history) : renderBoardHub(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive)}
+      ${isArena ? renderArenaSidePanel(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive, history) : `${renderBoardHub(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive)}<div class="classic-board-skin-bar">${renderBoardSkinPicker(skin, { compact: true })}</div>`}
       ${boardTargeting() ? "" : renderHandToggle(observation, active)}
       ${renderTopbar()}
       ${state.battleNotice ? renderBattleNotice(state.battleNotice, viewer, active) : ""}
@@ -1120,6 +1123,12 @@ export function createBattleScreen(
                         : "Opponent is thinking...";
     const settingsPopover = state.arenaSettingsOpen
       ? `<div class="arena-settings-popover" role="region" aria-label="Settings">
+          <div class="arena-settings-label">${icon("layers", "")}<span>Board UI</span></div>
+          <div class="arena-settings-seg" role="group" aria-label="Board UI">
+            <button type="button" class="arena-settings-seg-btn is-active" data-switch-board-skin="arena" aria-pressed="true">OPlayTCG</button>
+            <button type="button" class="arena-settings-seg-btn" data-switch-board-skin="classic" aria-pressed="false">Open OPTCG</button>
+          </div>
+          <p class="arena-settings-hint">switch between OPlayTCG and Open OPTCG layouts.</p>
           <div class="arena-settings-label">${icon("zap", "")}<span>Give DON!!</span></div>
           <div class="arena-settings-seg" role="group" aria-label="Give DON!! mode">
             <button type="button" class="arena-settings-seg-btn ${donAssign === "cards" ? "is-active" : ""}" data-arena-don-assign="cards" aria-pressed="${donAssign === "cards"}">Cards</button>
@@ -4033,7 +4042,7 @@ export function createBattleScreen(
       const phaseText = phaseLabel(active.phase);
       return `<div class="card-detail-backdrop history-modal-backdrop arena-sidebar-backdrop" data-close-history><aside class="history-modal arena-sidebar" role="dialog" aria-modal="true" aria-labelledby="history-modal-title"><div class="arena-sidebar-top"><div class="arena-sidebar-chips"><span class="arena-phase-chip">${escapeHtml(turnText)}</span><span class="arena-phase-chip subtle">${escapeHtml(phaseText)}</span></div><button class="card-detail-close" data-close-history title="Close">${icon("panel-right-close", "Close")}</button></div><section class="history">${renderHistoryHeader(history, "history-modal-title")}${renderHistoryList(history)}</section></aside></div>`;
     }
-    return `<div class="card-detail-backdrop history-modal-backdrop" data-close-history><aside class="history-modal" role="dialog" aria-modal="true" aria-labelledby="history-modal-title"><button class="card-detail-close" data-close-history title="Close">${icon("x", "Close")}</button><section class="history">${renderHistoryHeader(history, "history-modal-title")}${renderHistoryList(history)}</section></aside></div>`;
+    return `<div class="card-detail-backdrop history-modal-backdrop" data-close-history><aside class="history-modal" role="dialog" aria-modal="true" aria-labelledby="history-modal-title"><button class="card-detail-close" data-close-history title="Close">${icon("x", "Close")}</button><section class="history"><div class="classic-skin-row">${renderBoardSkinPicker(skin)}</div>${renderHistoryHeader(history, "history-modal-title")}${renderHistoryList(history)}</section></aside></div>`;
   }
 
   /**
@@ -4069,6 +4078,15 @@ export function createBattleScreen(
 
   function bindGameEvents(): void {
     ctx.bindCardDetailDialog(renderGame);
+    bindBoardSkinPicker((nextSkin) => {
+      state.arenaSettingsOpen = false;
+      state.arenaAttackerId = null;
+      state.arenaActivateSourceId = null;
+      state.arenaDonPickCount = 0;
+      state.arenaGiveDonMode = false;
+      state.arenaHint = null;
+      ctx.setBoardSkin(nextSkin);
+    });
     document.querySelector("#new-game")?.addEventListener("click", () => {
       ctx.goHome();
     });

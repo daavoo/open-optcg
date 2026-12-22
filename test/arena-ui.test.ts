@@ -4,6 +4,7 @@ import {
   ARENA_ANIM_TIER_KEY,
   ARENA_DON_ASSIGN_KEY,
   ARENA_THEME_KEY,
+  BOARD_SKIN_KEY,
   DEFAULT_ARENA_ANIM_TIER,
   DEFAULT_ARENA_DON_ASSIGN,
   DEFAULT_ARENA_THEME,
@@ -11,6 +12,7 @@ import {
   rememberArenaAnimTier,
   rememberArenaDonAssign,
   rememberArenaTheme,
+  rememberBoardSkin,
   resolveArenaAnimTier,
   resolveArenaDonAssign,
   resolveArenaTheme,
@@ -48,14 +50,25 @@ describe("board skin resolution", () => {
     expect(resolveBoardSkin("")).toBe("arena");
   });
 
-  it("lets the ?skin= query override the default case-insensitively", () => {
-    expect(resolveBoardSkin("?skin=ARENA")).toBe("arena");
+  it("lets the ?skin= query override storage and accepts friendly aliases", () => {
+    const storedClassic = memoryStorage({ [BOARD_SKIN_KEY]: "classic" });
+    expect(resolveBoardSkin("?skin=ARENA", storedClassic)).toBe("arena");
+    expect(resolveBoardSkin("?skin=oplaytcg", storedClassic)).toBe("arena");
     expect(resolveBoardSkin("?skin=Classic")).toBe("classic");
+    expect(resolveBoardSkin("?skin=open-optcg")).toBe("classic");
   });
 
-  it("ignores invalid query values and falls back to arena", () => {
+  it("persists board skin choice in storage and ignores invalid values", () => {
+    const storage = memoryStorage();
+    expect(resolveBoardSkin("", storage)).toBe("arena");
+    rememberBoardSkin(storage, "classic");
+    expect(storage.getItem(BOARD_SKIN_KEY)).toBe("classic");
+    expect(resolveBoardSkin("", storage)).toBe("classic");
+    rememberBoardSkin(storage, "arena");
+    expect(storage.getItem(BOARD_SKIN_KEY)).toBe("arena");
+    expect(resolveBoardSkin("", storage)).toBe("arena");
     expect(resolveBoardSkin("?skin=unknown")).toBe("arena");
-    expect(resolveBoardSkin("?skin=invalid")).toBe("arena");
+    expect(resolveBoardSkin("", memoryStorage({ [BOARD_SKIN_KEY]: "invalid" }))).toBe("arena");
   });
 
   it("defaults arena theme to light and persists dark/light choices", () => {

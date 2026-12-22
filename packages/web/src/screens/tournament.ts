@@ -7,6 +7,11 @@ import {
   type ControllerKind,
   type MatchConfig,
 } from "../controller.js";
+import {
+  bindBoardSkinPicker,
+  renderBoardSkinPicker,
+  type BoardSkin,
+} from "../board-skin.js";
 import { bindDeckBuilds, renderDeckBuilds } from "../deck-builds-view.js";
 import {
   deckLabel,
@@ -86,6 +91,8 @@ export interface TournamentContext {
   scorerAvailable(): boolean;
   randomSeed(): string;
   applyTheme(): void;
+  boardSkin(): BoardSkin;
+  setBoardSkin(skin: BoardSkin): void;
   beginMatch(config: MatchConfig): void;
   editDeck(
     target: { kind: "self" } | { kind: "opponent"; index: number },
@@ -305,7 +312,7 @@ function renderDeckStep(
   </div>`;
 
   return `<main class="setup-shell tournament-shell">
-    ${renderTopbar(renderBrand(), renderStepper(1))}
+    ${renderTopbar(renderBrand(), renderStepper(1), renderBoardSkinPicker(ctx.boardSkin()))}
     <div class="tournament-main">
       ${resumeBanner}
       <section class="tournament-hero menu-card" aria-label="Selected deck">
@@ -379,6 +386,7 @@ function renderSizeStep(
     ${renderTopbar(
       `<button class="text-button tournament-nav-back" type="button" id="tournament-back-deck">${icon("arrow-left", "Back")}Your Deck</button>`,
       renderStepper(2),
+      renderBoardSkinPicker(ctx.boardSkin()),
     )}
     <div class="tournament-main tournament-main-centered">
       <div class="tournament-deck-chip">
@@ -459,6 +467,7 @@ function renderOpponentsStep(
     ${renderTopbar(
       `<button class="text-button tournament-nav-back" type="button" id="tournament-back-size">${icon("arrow-left", "Back")}Opponents</button>`,
       renderStepper(3),
+      renderBoardSkinPicker(ctx.boardSkin()),
     )}
     <div class="tournament-main">
       <section class="menu-card tournament-field-header">
@@ -657,7 +666,7 @@ function renderActiveStep(
     ${renderTopbar(
       renderBrand(),
       `<span class="tournament-event-pill">${event.players.length} Players &middot; Bandai Swiss</span>`,
-      `<button class="text-button tournament-nav-back" type="button" id="tournament-leave">${icon("arrow-left", leaveLabel)}${leaveLabel}</button>`,
+      `${renderBoardSkinPicker(ctx.boardSkin(), { compact: true })}<button class="text-button tournament-nav-back" type="button" id="tournament-leave">${icon("arrow-left", leaveLabel)}${leaveLabel}</button>`,
     )}
     <div class="tournament-main">
       ${heroHtml}
@@ -1180,6 +1189,9 @@ function bindActiveStep(state: TournamentState, ctx: TournamentContext): void {
 export function bind(state: TournamentState, ctx: TournamentContext): void {
   footer.bind();
   bindAppDialogDismissal();
+  bindBoardSkinPicker((skin) => {
+    ctx.setBoardSkin(skin);
+  });
   switch (state.stage) {
     case "deck":
       bindDeckStep(state, ctx);

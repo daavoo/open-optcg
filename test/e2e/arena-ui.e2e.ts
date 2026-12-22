@@ -37,27 +37,46 @@ async function startArenaMatch(page: Page): Promise<void> {
   }
 }
 
-test("lobby defaults to Arena with no Classic UI picker or controls anywhere", async ({
+test("published page and lobby allow switching between OPlayTCG and Open OPTCG UI", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.addInitScript(() => {
-    localStorage.setItem("open-optcg.board-skin", "classic");
-  });
-  await page.goto(`${appUrl}#1v1`);
+  await page.goto(appUrl);
 
-  await expect(page.locator("#setup-form")).toBeVisible();
+  const picker = page.locator(".board-skin-picker");
+  await expect(picker).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-board-skin", "arena");
-  await expect(page.locator(".board-skin-picker")).toHaveCount(0);
-  await expect(page.locator('[data-board-skin="classic"]')).toHaveCount(0);
-  await expect(page.locator('[data-switch-board-skin="classic"]')).toHaveCount(
-    0,
+  await expect(
+    picker.locator('[data-switch-board-skin="arena"]'),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  await picker.locator('[data-switch-board-skin="classic"]').click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-board-skin",
+    "classic",
   );
-  await expect(page.locator("body")).not.toContainText(/classic/i);
-  const stored = await page.evaluate(() =>
-    localStorage.getItem("open-optcg.board-skin"),
+  expect(
+    await page.evaluate(() => localStorage.getItem("open-optcg.board-skin")),
+  ).toBe("classic");
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-board-skin",
+    "classic",
   );
-  expect(stored).toBeNull();
+
+  await page.goto(`${appUrl}#1v1`);
+  await expect(page.locator("#setup-form")).toBeVisible();
+  const lobbyPicker = page.locator(".lobby-skin-bar .board-skin-picker");
+  await expect(lobbyPicker).toBeVisible();
+  await expect(
+    lobbyPicker.locator('[data-switch-board-skin="classic"]'),
+  ).toHaveAttribute("aria-pressed", "true");
+  await lobbyPicker.locator('[data-switch-board-skin="arena"]').click();
+  await expect(page.locator("html")).toHaveAttribute("data-board-skin", "arena");
+  expect(
+    await page.evaluate(() => localStorage.getItem("open-optcg.board-skin")),
+  ).toBe("arena");
 });
 
 test("arena tabletop renders OPlayTCG layout, day/night toggle, floating hands, and side panel", async ({
@@ -162,24 +181,32 @@ test("arena tabletop renders OPlayTCG layout, day/night toggle, floating hands, 
   await page.locator(".arena-panel-restore [data-arena-panel-toggle]").click();
   await expect(sidePanel).toBeVisible();
 
-  // Verify no Classic UI toggle or text exists in the side panel, Settings popover, or History sidebar.
-  await expect(page.locator("[data-switch-board-skin]")).toHaveCount(0);
-  await expect(sidePanel).not.toContainText(/classic/i);
+  // Verify Board UI switcher inside Arena Settings popover swaps live with Open OPTCG UI and back.
   await page.locator("[data-arena-settings-toggle]").click();
   const settingsPopover = page.locator(".arena-settings-popover");
   await expect(settingsPopover).toBeVisible();
-  await expect(settingsPopover).not.toContainText(/classic/i);
+  await expect(
+    settingsPopover.locator('[data-switch-board-skin="arena"]'),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.locator('[data-arena-don-assign="panel"]').click();
-  await expect(settingsPopover).not.toContainText(/classic/i);
   await page.locator('[data-arena-don-assign="cards"]').click();
-  await page.locator("[data-arena-settings-toggle]").click();
+  await settingsPopover.locator('[data-switch-board-skin="classic"]').click();
+  await expect(page.locator(".game-shell")).toHaveAttribute(
+    "data-board-skin",
+    "classic",
+  );
+  await expect(page.locator(".board-hub")).toBeVisible();
+  const classicBar = page.locator(".classic-board-skin-bar");
+  await expect(classicBar).toBeVisible();
+  await classicBar.locator('[data-switch-board-skin="arena"]').click();
+  await expect(page.locator(".game-shell")).toHaveAttribute(
+    "data-board-skin",
+    "arena",
+  );
+  await expect(sidePanel).toBeVisible();
   await page.locator("#history-toggle").click();
   const historySidebar = page.locator(".arena-sidebar");
   await expect(historySidebar).toBeVisible();
-  await expect(historySidebar.locator("[data-switch-board-skin]")).toHaveCount(
-    0,
-  );
-  await expect(historySidebar).not.toContainText(/classic/i);
   await historySidebar.locator("[data-close-history]").first().click();
 });
 

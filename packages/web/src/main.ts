@@ -31,10 +31,10 @@ import { inspectExportedMatch, type RawLlmRecord } from "./diagnostics.js";
 import { parseScorerReview, type ScorerReview } from "./scorer-review.js";
 import { forgetMatch, rememberMatch, resumableMatch } from "./match-resume.js";
 import {
-  BOARD_SKIN_KEY,
   rememberArenaAnimTier,
   rememberArenaDonAssign,
   rememberArenaTheme,
+  rememberBoardSkin,
   resolveArenaAnimTier,
   resolveArenaDonAssign,
   resolveArenaTheme,
@@ -273,12 +273,6 @@ const mainWorkerUrl = URL.createObjectURL(
 const mainWorker = new Worker(mainWorkerUrl);
 URL.revokeObjectURL(mainWorkerUrl);
 
-try {
-  localStorage.removeItem(BOARD_SKIN_KEY);
-} catch {
-  // Blocked storage: nothing to clear.
-}
-
 const initialSetupDecks = rememberedSetupDecks(
   localStorage,
   DEFAULT_SETUP_DECKS,
@@ -291,7 +285,7 @@ const store: Store = {
   savedDecks: initialSavedDecks,
   setupDecks: initialSetupDecks,
   seatPilots: { p1: "you", p2: "ai" },
-  boardSkin: resolveBoardSkin(window.location.search),
+  boardSkin: resolveBoardSkin(window.location.search, localStorage),
   arenaTheme: resolveArenaTheme(localStorage),
   arenaDonAssign: resolveArenaDonAssign(localStorage),
   arenaAnimTier: resolveArenaAnimTier(localStorage),
@@ -400,6 +394,20 @@ function setMat(
   else root.setAttribute(attribute, mat);
 }
 
+function setBoardSkin(skin: BoardSkin): void {
+  if (store.boardSkin === skin) return;
+  store.boardSkin = skin;
+  rememberBoardSkin(localStorage, skin);
+  document.documentElement.dataset.boardSkin = skin;
+  if (store.game) {
+    battle.render();
+    return;
+  }
+  if (store.activeView === "tournament") renderTournament();
+  else if (store.activeView === "setup") renderSetup();
+  else if (store.activeView === "modes") showHome();
+}
+
 function setArenaTheme(theme: ArenaTheme): void {
   store.arenaTheme = theme;
   rememberArenaTheme(localStorage, theme);
@@ -498,6 +506,7 @@ const battleDeps: BattleContext = {
   cardDetail: store,
   applyTheme,
   boardSkin: () => store.boardSkin,
+  setBoardSkin,
   arenaTheme: () => store.arenaTheme,
   setArenaTheme,
   arenaDonAssign: () => store.arenaDonAssign,
@@ -668,6 +677,8 @@ const tournamentDeps: TournamentContext = {
   scorerAvailable: learnedModelAvailable,
   randomSeed,
   applyTheme,
+  boardSkin: () => store.boardSkin,
+  setBoardSkin,
   beginMatch,
   editDeck: (target, basedOn) => {
     if (target.kind === "self") {
@@ -713,6 +724,8 @@ const setupDeps: SetupContext = {
   scorerAvailable: learnedModelAvailable,
   randomSeed,
   applyTheme,
+  boardSkin: () => store.boardSkin,
+  setBoardSkin,
   beginMatch,
   bindTraceImport: bindImport,
   landing: {
