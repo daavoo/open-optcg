@@ -295,21 +295,52 @@ class Linear(nn.Linear):
         return y
 
 
-def lora_target(name: str) -> bool:
-    """The layers a deck adapter changes: every block and the two heads. The
-    card table and the input projections stay shared, so an adapter plays the
-    same cards the base model reads."""
-    return name.startswith(("blocks.", "policy", "value"))
+PLAY_CARD_TYPE = 1
+PLAY_PAYOFF_COLUMNS = (10, 11, 12, 13, 15, *range(28, 47))
 
 
-def add_lora(model: nn.Module, rank: int, alpha: float) -> list[str]:
+def mask_play_payoff(decisions: list[dict]) -> list[dict]:
+    """Zero live `play-card` payoff/selectsNothing columns for checkpoints
+    trained without `SYS1_COMPACT_FEATURES=play-payoff`."""
+    raw_cols = [OPTION_INDEX + c for c in PLAY_PAYOFF_COLUMNS]
+    out = None
+    for idx, d in enumerate(decisions):
+        opts = np.asarray(d["compact"]["options"], dtype=np.float32)
+        if len(opts) == 0:
+            if out is not None:
+                out.append(d)
+            continue
+        play_rows = opts[:, 0] == PLAY_CARD_TYPE
+        if play_rows.any() and np.any(opts[np.ix_(play_rows, raw_cols)] != 0):
+            if out is None:
+                out = list(decisions[:idx])
+            copied = opts.copy()
+            copied[np.ix_(play_rows, raw_cols)] = 0.0
+            out.append({**d, "compact": {**d["compact"], "options": copied}})
+        elif out is not None:
+            out.append(d)
+    return decisions if out is None else out
+
+
+def lora_target(name: str, include_inputs: bool = False) -> bool:
+    """The layers a deck adapter changes: every block and the two heads, plus
+    (when `include_inputs=True`) the option/card input projections so a
+    specialist can separate deck-local combo cards from vanilla peers."""
+    if name.startswith(("blocks.", "policy", "value")):
+        return True
+    if include_inputs and name.startswith(("option_num", "ptr1", "ptr2", "option_card", "card_num")):
+        return True
+    return False
+
+
+def add_lora(model: nn.Module, rank: int, alpha: float, include_inputs: bool = False) -> list[str]:
     """Gives each target `Linear` a low-rank update, weight + (alpha / rank) *
     B @ A, B zero so the model starts as it was; freezes everything else. Returns
     the adapted layers' names."""
     model.freeze()
     names = []
     for name, module in model.named_modules():
-        if isinstance(module, Linear) and lora_target(name):
+        if isinstance(module, Linear) and lora_target(name, include_inputs=include_inputs):
             out, inp = module.weight.shape
             module.lora_a = mx.random.normal((rank, inp), key=mx.random.key(len(names))) * inp**-0.5
             module.lora_b = mx.zeros((out, rank))
@@ -790,6 +821,7 @@ class CompactPolicy:
         self.globs = globals_of(config)
         self.opts = options_of(config)
         self.card_nums = cards_of(config)
+        self.play_payoff = bool(config.get("play_payoff", False))
         text_encoder = None
         self.card_ids: mx.array | None = None
         baked = legacy_card_table(checkpoint, config) if config.get("text_encoder") else None
@@ -827,7 +859,12 @@ class CompactPolicy:
             leader_adaln=bool(config.get("leader_adaln", False)),
         )
         if config.get("lora"):
-            add_lora(self.model, config["lora"]["rank"], config["lora"]["alpha"])
+            add_lora(
+                self.model,
+                config["lora"]["rank"],
+                config["lora"]["alpha"],
+                include_inputs=bool(config["lora"].get("inputs", False)),
+            )
         weights = dict(mx.load(str(checkpoint / "weights.safetensors")))
         if baked is not None:
             for name in [k for k in weights if k.split(".")[0] in ("card_proj", "card_aux", "text_encoder")]:
@@ -862,6 +899,8 @@ class CompactPolicy:
         of its last row, dropped after) so the compiled forward pass sees a
         few batch shapes, not a new one every call."""
         with timed("corpus"):
+            if not getattr(self, "play_payoff", False):
+                decisions = mask_play_payoff(decisions)
             corpus = CompactCorpus.from_records(known_cards(
                 known_options(known_globals(known_zones(decisions, self.zones), self.globs), self.opts), self.card_nums))
         order = size_order(corpus, np.arange(len(decisions)))

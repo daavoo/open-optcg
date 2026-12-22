@@ -90,6 +90,7 @@ def main() -> None:
         "base": over,
         "source": str(checkpoint),
         "trainedOnPrintedText": printed,
+        **({"playPayoff": True} if config.get("play_payoff") else {}),
         "rank": config["lora"]["rank"],
         **({"cardRows": card_rows} if card_rows else {}),
         "tensors": entries,

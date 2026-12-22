@@ -143,6 +143,18 @@ export const POOLED_ZONES: readonly number[] = [16, 17];
 export const V3_OPTION_NUMBERS = 28;
 export const OPTION_COST_COLUMN = V3_OPTION_NUMBERS;
 export const OPTION_PAYOFF_COLUMN = OPTION_COST_COLUMN + 3;
+export const PLAY_CARD_TYPE = TYPES.indexOf("play-card");
+export const PLAY_PAYOFF_COLUMNS: readonly number[] = [
+  10,
+  11,
+  12,
+  13,
+  15,
+  OPTION_COST_COLUMN,
+  OPTION_COST_COLUMN + 1,
+  OPTION_COST_COLUMN + 2,
+  ...PAYOFF_KINDS.map((_, i) => OPTION_PAYOFF_COLUMN + i),
+];
 export const V4_OPTION_NUMBERS = OPTION_PAYOFF_COLUMN + PAYOFF_KINDS.length;
 export const OPTION_MODE_COLUMN = V4_OPTION_NUMBERS;
 const MODE_BITS = 8;
@@ -771,6 +783,10 @@ export function compactDecision(
         break;
       case "play-card":
         p1 = ptr(action.cardInstanceId);
+        if (!COMPACT_FEATURES.v8Inputs) {
+          n[15] = action.selectsNothing ? 1 : 0;
+          shared(action);
+        }
         break;
       case "attach-don":
         p1 = ptr(action.targetInstanceId);

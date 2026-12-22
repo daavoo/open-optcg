@@ -46,6 +46,8 @@ import {
   KIND_MODE,
   KIND_OTHER,
   OPTION_MODE_COLUMN,
+  PLAY_CARD_TYPE,
+  PLAY_PAYOFF_COLUMNS,
   SICK_COLUMN,
   ZONES,
   leaderPrior,
@@ -1652,4 +1654,233 @@ describe("compact scorer encoding, experimental version 7", () => {
       expect(model.score(decision)).toEqual(model.score(v6));
     },
   );
+});
+
+describe("play-card live combo annotations", () => {
+  const playActionFor = (
+    obs: ReturnType<typeof observe>,
+    instanceId: string,
+  ) => {
+    const found = obs.legalActions.find(
+      (a) => a.type === "play-card" && a.cardInstanceId === instanceId,
+    );
+    if (!found || found.type !== "play-card") {
+      throw new Error(`Missing play-card action for ${instanceId}`);
+    }
+    return found;
+  };
+
+  it("gates OP18-085 Cerberus grant payoff on Saint Shamrock being on board", () => {
+    const build = (boardCard: string) =>
+      scenario()
+        .decks(
+          "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release",
+          "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+        )
+        .seed(`play-payoff-cerb-${boardCard}`)
+        .atTurn(9, { active: "p1" })
+        .bareTable()
+        .withBoard("p1", [character("ally", boardCard, { playedTurn: 7 })])
+        .withHand("p1", [instance("cerb", "OP18-085")])
+        .build();
+    const live = build("OP18-119");
+    const dead = build("OP18-088");
+    const liveAct = playActionFor(observe(live.state, "p1"), "cerb");
+    const deadAct = playActionFor(observe(dead.state, "p1"), "cerb");
+    expect(liveAct.selectsNothing).toBeUndefined();
+    expect(liveAct.payoff).toContain("keyword");
+    expect(deadAct.selectsNothing).toBe(true);
+    expect(deadAct.payoff).toBeUndefined();
+  });
+
+  it("gates ST21-003 Sanji Unblockable grant on a >=6000 Straw Hat target", () => {
+    const build = (given: number) => {
+      const g = scenario()
+        .decks(
+          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+        )
+        .seed(`play-payoff-sanji-${given}`)
+        .atTurn(7, { active: "p1" })
+        .bareTable()
+        .withBoard("p1", [character("luffy4", "OP12-015", { playedTurn: 5 })])
+        .withHand("p1", [instance("sanji2k", "ST21-003")])
+        .build();
+      if (given > 0) {
+        const pool = [...g.state.players.p1.activeDon.splice(0, given)];
+        g.state.players.p1.board[0]!.attachedDon = pool;
+      }
+      return g;
+    };
+    const deadAct = playActionFor(observe(build(0).state, "p1"), "sanji2k");
+    const liveAct = playActionFor(observe(build(2).state, "p1"), "sanji2k");
+    expect(deadAct.selectsNothing).toBe(true);
+    expect(deadAct.grants).toBeUndefined();
+    expect(liveAct.selectsNothing).toBeUndefined();
+    expect(liveAct.grants?.keyword).toBe("Unblockable");
+  });
+
+  it("gates EB05-061 Nami play payoff on a <=2c Red Character in hand", () => {
+    const build = (extra: string) =>
+      scenario()
+        .decks(
+          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+        )
+        .seed(`play-payoff-nami-${extra}`)
+        .atTurn(3, { active: "p1" })
+        .bareTable()
+        .withHand("p1", [
+          instance("nami3", "EB05-061"),
+          instance("extra", extra),
+        ])
+        .build();
+    const liveAct = playActionFor(observe(build("ST01-011").state, "p1"), "nami3");
+    const deadAct = playActionFor(observe(build("ST31-004").state, "p1"), "nami3");
+    expect(liveAct.selectsNothing).toBeUndefined();
+    expect(liveAct.payoff).toContain("play");
+    expect(deadAct.selectsNothing).toBe(true);
+    expect(deadAct.payoff).toBeUndefined();
+  });
+
+  it("gates OP12-015 Luffy payoff on 2 Events in hand", () => {
+    const build = (handExtras: string[]) =>
+      scenario()
+        .decks(
+          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+        )
+        .seed(`play-payoff-luffy4-${handExtras.join("-")}`)
+        .atTurn(5, { active: "p1" })
+        .bareTable()
+        .withHand("p1", [
+          instance("luffy4", "OP12-015"),
+          ...handExtras.map((c, i) => instance(`e${i}`, c)),
+        ])
+        .build();
+    const liveAct = playActionFor(
+      observe(build(["EB05-009", "OP13-021", "ST01-011"]).state, "p1"),
+      "luffy4",
+    );
+    const deadAct = playActionFor(
+      observe(build(["OP18-004", "ST01-011"]).state, "p1"),
+      "luffy4",
+    );
+    expect(liveAct.selectsNothing).toBeUndefined();
+    expect(liveAct.payoff).toContain("play");
+    expect(deadAct.selectsNothing).toBe(true);
+    expect(deadAct.payoff).toBeUndefined();
+  });
+
+  it("gates EB05-033 Robin ramp payoff on trailing opponent DON by 6", () => {
+    const build = (myRested: number, oppRested: number) => {
+      const g = scenario()
+        .decks(
+          "(Red/Purple) Monkey.D.Luffy - OP18 Ladder List",
+          "(Blue) Rocks.D.Xebec - TCG Match Making EB05 2026-11-12 #1",
+        )
+        .seed(`play-payoff-robin-${myRested}-${oppRested}`)
+        .atTurn(5, { active: "p1" })
+        .bareTable()
+        .withHand("p1", [instance("robin", "EB05-033")])
+        .build();
+      for (const [pid, act, res] of [
+        ["p1", 1, myRested],
+        ["p2", 2, oppRested],
+      ] as const) {
+        const p = g.state.players[pid];
+        const pool = [...p.donDeck, ...p.activeDon, ...p.restedDon];
+        p.donDeck = pool;
+        p.activeDon = p.donDeck.splice(0, act);
+        p.restedDon = p.donDeck.splice(0, res);
+      }
+      return g;
+    };
+    const liveAct = playActionFor(observe(build(1, 6).state, "p1"), "robin");
+    const deadAct = playActionFor(observe(build(5, 6).state, "p1"), "robin");
+    expect(liveAct.selectsNothing).toBeUndefined();
+    expect(liveAct.ramps).toEqual({ active: 0, rested: 4 });
+    expect(deadAct.selectsNothing).toBe(true);
+    expect(deadAct.ramps).toBeUndefined();
+  });
+
+  it("encodes play-card payoff and selectsNothing by default in compactDecision", () => {
+    const build = (myRested: number, oppRested: number) => {
+      const g = scenario()
+        .decks(
+          "(Red/Purple) Monkey.D.Luffy - OP18 Ladder List",
+          "(Blue) Rocks.D.Xebec - TCG Match Making EB05 2026-11-12 #1",
+        )
+        .seed(`compact-default-play-payoff-${myRested}-${oppRested}`)
+        .atTurn(5, { active: "p1" })
+        .bareTable()
+        .withHand("p1", [instance("robin", "EB05-033")])
+        .build();
+      for (const [pid, act, res] of [
+        ["p1", 1, myRested],
+        ["p2", 2, oppRested],
+      ] as const) {
+        const p = g.state.players[pid];
+        const pool = [...p.donDeck, ...p.activeDon, ...p.restedDon];
+        p.donDeck = pool;
+        p.activeDon = p.donDeck.splice(0, act);
+        p.restedDon = p.donDeck.splice(0, res);
+      }
+      return observe(g.state, "p1");
+    };
+    const rows = new Map<string, number>();
+    const liveObs = build(1, 6);
+    const deadObs = build(5, 6);
+    const liveIdx = liveObs.legalActions.findIndex(
+      (a) => a.type === "play-card" && a.cardInstanceId === "robin",
+    );
+    const deadIdx = deadObs.legalActions.findIndex(
+      (a) => a.type === "play-card" && a.cardInstanceId === "robin",
+    );
+    const liveRow = compactDecision(liveObs, liveObs.legalActions, rows)
+      .options[liveIdx]!;
+    const deadRow = compactDecision(deadObs, deadObs.legalActions, rows)
+      .options[deadIdx]!;
+    expect(liveRow[0]).toBe(PLAY_CARD_TYPE);
+    expect(liveRow[5 + 10]).toBe(4);
+    expect(liveRow[5 + 15]).toBe(0);
+    expect(deadRow[5 + 10]).toBe(0);
+    expect(deadRow[5 + 15]).toBe(1);
+  });
+
+  it("masks play-card payoff columns for legacy packs without playPayoff", () => {
+    const tensors = tinyTensors(
+      ZONES.length,
+      GLOBAL_NUMBERS,
+      OPTION_NUMBERS,
+      CARD_NUMBERS,
+    );
+    const legacy = new CompactModel(TINY_CONFIG, tensors, CARDS);
+    const enabled = new CompactModel(
+      { ...TINY_CONFIG, playPayoff: true },
+      tensors,
+      CARDS,
+    );
+    const baseOption = (type: number) => [
+      type,
+      0,
+      -1,
+      -1,
+      -1,
+      ...new Array<number>(OPTION_NUMBERS).fill(0),
+    ];
+    const playClean = baseOption(PLAY_CARD_TYPE);
+    const playDirty = baseOption(PLAY_CARD_TYPE);
+    for (const col of PLAY_PAYOFF_COLUMNS) playDirty[5 + col] = 1;
+    const other = baseOption(0);
+    const mk = (row: number[]): CompactDecision => ({
+      global: new Array<number>(GLOBAL_NUMBERS).fill(0),
+      cards: [],
+      options: [row, other],
+    });
+    expect(legacy.score(mk(playDirty))).toEqual(legacy.score(mk(playClean)));
+    expect(enabled.score(mk(playDirty)).probs).not.toEqual(
+      enabled.score(mk(playClean)).probs,
+    );
+  });
 });

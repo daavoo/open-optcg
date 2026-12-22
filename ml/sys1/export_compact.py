@@ -199,6 +199,7 @@ def main() -> None:
             "heads": config["heads"],
             "cards": config["cards"],
             **({"leaderAdaln": True} if config.get("leader_adaln") else {}),
+            **({"playPayoff": True} if config.get("play_payoff") else {}),
         },
         "cards": cards,
         "tensors": entries,

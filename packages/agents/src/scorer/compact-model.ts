@@ -4,6 +4,8 @@ import {
   KIND_FACE_DOWN,
   KIND_MODE,
   KIND_OTHER,
+  PLAY_CARD_TYPE,
+  PLAY_PAYOFF_COLUMNS,
   POOLED_ZONES,
   SICK_COLUMN,
   STAGE_COLUMNS,
@@ -21,6 +23,7 @@ export interface CompactConfig {
   heads: number;
   cards: number;
   leaderAdaln?: boolean;
+  playPayoff?: boolean;
 }
 
 const CARD_INDEX = 2;
@@ -124,6 +127,8 @@ export class CompactModel {
 
   readonly #leaderAdaln: boolean;
 
+  readonly #playPayoff: boolean;
+
   constructor(
     config: CompactConfig,
     tensors: Map<string, Tensor>,
@@ -140,6 +145,7 @@ export class CompactModel {
     this.#cardNumbers = this.#t("card_num.layers.0.w").shape[0]!;
     this.#leaderAdaln =
       (config.leaderAdaln ?? false) || this.#tensors.has("blocks.0.adaln.w");
+    this.#playPayoff = config.playPayoff ?? false;
   }
 
   get rows(): Map<string, number> {
@@ -243,6 +249,17 @@ export class CompactModel {
   }
 
   #known(input: CompactDecision): CompactDecision {
+    if (!this.#playPayoff)
+      input = {
+        ...input,
+        options: input.options.map((row) =>
+          row[0] === PLAY_CARD_TYPE
+            ? row.map((v, i) =>
+                PLAY_PAYOFF_COLUMNS.includes(i - OPTION_INDEX) ? 0 : v,
+              )
+            : row,
+        ),
+      };
     if (this.#cardNumbers < V8_CARD_NUMBERS)
       input = {
         ...input,

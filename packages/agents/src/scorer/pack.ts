@@ -69,6 +69,7 @@ export interface CompactAdapter {
   base: string;
   source: string;
   trainedOnPrintedText?: boolean;
+  playPayoff?: boolean;
   rank: number;
   cardRows?: string[];
   tensors: Record<string, { offset: number; shape: number[] }>;
@@ -179,7 +180,7 @@ export function loadCompact(
     applyAdapter(tensors, adapter, pack.cards);
   }
   return new CompactModel(
-    pack.config,
+    adapter?.playPayoff ? { ...pack.config, playPayoff: true } : pack.config,
     tensors,
     pack.cards,
     pack.compactVersion === 1 ? V1_ZONES : undefined,

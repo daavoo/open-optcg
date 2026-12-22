@@ -184,6 +184,16 @@ export type LegalAction =
       actionId: string;
       type: "play-card";
       cardInstanceId: string;
+      selectsNothing?: true;
+      grants?: { keyword: string; expiresThisTurn: boolean };
+      donGift?: {
+        count: number;
+        from: "active" | "rested" | "cost-area";
+        priced?: true;
+      };
+      cost?: ActionCost;
+      ramps?: { active: number; rested: number };
+      payoff?: readonly PayoffKind[];
       summary: string;
     }
   | {

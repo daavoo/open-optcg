@@ -1,5 +1,14 @@
-import { getEventMainProgram } from "../../card-mechanics.js";
-import { donAddedByProgram } from "../action-costs.js";
+import {
+  getActivateMainProgram,
+  getEventMainProgram,
+  getOnPlayMechanicProgram,
+} from "../../card-mechanics.js";
+import { activateMainAvailable } from "../../ability-availability.js";
+import {
+  costOfProgram,
+  donAddedByProgram,
+  payoffOfEffect,
+} from "../action-costs.js";
 import { fieldDonCount } from "../../don.js";
 import { eventActivationCost, playCostFromHand } from "../../hand-price.js";
 import { activationSummary } from "../../board.js";
@@ -8,15 +17,119 @@ import {
   bareGateCondition,
   conditionMatches,
   programKeywordGrant,
+  programRestedDonGift,
   programSelectsNothing,
+  type MechanicProgram,
 } from "../../mechanics.js";
-import type { GameState } from "../../model.js";
-import type { CardDatabase } from "@one-piece-sim/cards";
-import type {
-  ActionCost,
-  LegalAction,
-  PlayerId,
+import type { BoardCard, CardInstance, GameState } from "../../model.js";
+import {
+  PAYOFF_KINDS,
+  type ActionCost,
+  type LegalAction,
+  type PayoffKind,
+  type PlayerId,
 } from "@one-piece-sim/protocol";
+import type { CardDatabase } from "@one-piece-sim/cards";
+
+type PlayCardOffer = Extract<LegalAction, { type: "play-card" }>;
+
+function playCardAnnotations(
+  state: GameState,
+  playerId: PlayerId,
+  instance: CardInstance,
+  cost: number,
+  category: "character" | "stage",
+  db: CardDatabase,
+): Pick<
+  PlayCardOffer,
+  "selectsNothing" | "grants" | "donGift" | "cost" | "ramps" | "payoff"
+> {
+  const player = state.players[playerId];
+  const syntheticBoardCard: BoardCard = {
+    instanceId: instance.instanceId,
+    cardNumber: instance.cardNumber,
+    rested: false,
+    playedTurn: state.turn,
+    attachedDon: [],
+    powerModifiers: [],
+    costModifiers: [],
+  };
+  const postPlayState: GameState = {
+    ...state,
+    players: {
+      ...state.players,
+      [playerId]: {
+        ...player,
+        hand: player.hand.filter((card) => card !== instance),
+        activeDon: player.activeDon.slice(cost),
+        restedDon: [...player.restedDon, ...player.activeDon.slice(0, cost)],
+        ...(category === "stage"
+          ? {
+              stage: {
+                instanceId: instance.instanceId,
+                cardNumber: instance.cardNumber,
+                rested: false,
+              },
+            }
+          : { board: [...player.board, syntheticBoardCard] }),
+      },
+    },
+  };
+  const candidates: MechanicProgram[] = [];
+  if ((player.onPlayNegatedUntilTurn ?? -1) < state.turn) {
+    const onPlay = getOnPlayMechanicProgram(instance.cardNumber);
+    if (onPlay) candidates.push(onPlay);
+  }
+  const actMain = getActivateMainProgram(instance.cardNumber);
+  if (
+    actMain &&
+    activateMainAvailable(
+      postPlayState,
+      playerId,
+      syntheticBoardCard,
+      actMain,
+      db,
+    )
+  ) {
+    candidates.push(actMain.program);
+  }
+  if (candidates.length === 0) return {};
+
+  const ctx = { sourcePlayerId: playerId, source: instance };
+  const live = candidates.filter(
+    (program) => !programSelectsNothing(postPlayState, ctx, program, db),
+  );
+  if (live.length === 0) return { selectsNothing: true as const };
+
+  let grants: PlayCardOffer["grants"];
+  let donGift: PlayCardOffer["donGift"];
+  let actionCost: ActionCost | undefined;
+  let ramps: { active: number; rested: number } | undefined;
+  const payoffs = new Set<PayoffKind>();
+
+  for (const program of live) {
+    grants ??= programKeywordGrant(program);
+    donGift ??= programRestedDonGift(ctx, program);
+    actionCost ??= costOfProgram(program);
+    const r = donAddedByProgram(program);
+    if (r) {
+      ramps = ramps
+        ? { active: ramps.active + r.active, rested: ramps.rested + r.rested }
+        : { ...r };
+    }
+    for (const kind of payoffOfEffect(program.effect) ?? []) {
+      payoffs.add(kind);
+    }
+  }
+  const orderedPayoffs = PAYOFF_KINDS.filter((kind) => payoffs.has(kind));
+  return {
+    ...(grants ? { grants } : {}),
+    ...(donGift ? { donGift } : {}),
+    ...(actionCost ? { cost: actionCost } : {}),
+    ...(ramps ? { ramps } : {}),
+    ...(orderedPayoffs.length > 0 ? { payoff: orderedPayoffs } : {}),
+  };
+}
 
 export function handOffers(
   state: GameState,
@@ -52,6 +165,14 @@ export function handOffers(
         actionId: `r${state.revision}:play:${index}:${instance.instanceId}`,
         type: "play-card",
         cardInstanceId: instance.instanceId,
+        ...playCardAnnotations(
+          state,
+          playerId,
+          instance,
+          cost,
+          definition.category,
+          db,
+        ),
         summary: `Play ${definition.name} [${definition.cardNumber}] (cost ${cost} DON!!)`,
       });
     }

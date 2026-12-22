@@ -50,7 +50,7 @@ import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
 from .card_text_encoder import CardTextEncoder, DEFAULT_MAX_LEN, encode_card_facts, encode_card_table
-from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION, DATA, GLOBAL_NUMBERS, HIDDEN_INDICES, KINDS,
+from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION, DATA, FEATURES, GLOBAL_NUMBERS, HIDDEN_INDICES, KINDS,
                       OPTION_NUMBERS, V2_ZONES, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
                       check_version, collate, globals_of, kinds_of, known_cards, known_globals, known_options, known_zones, load_card_vectors,
                       load_widened, merge_lora, options_of, size_order, zones_of)
@@ -209,12 +209,14 @@ class LivePolicy(CompactPolicy):
     """`CompactPolicy` over a model being trained, rather than one loaded from disk."""
 
     def __init__(self, model: CompactScorer, card_ids: mx.array | None = None,
-                 zones: int = ZONES, globs: int = GLOBAL_NUMBERS, opts: int = OPTION_NUMBERS, card_nums: int = CARD_NUMBERS):
+                 zones: int = ZONES, globs: int = GLOBAL_NUMBERS, opts: int = OPTION_NUMBERS, card_nums: int = CARD_NUMBERS,
+                 play_payoff: bool = False):
         self.model = model
         self.zones = zones
         self.globs = globs
         self.opts = opts
         self.card_nums = card_nums
+        self.play_payoff = play_payoff
         self.render = None
         self.card_ids = card_ids
         self.refresh()
@@ -1318,6 +1320,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--lora-alpha", type=float, default=32.0, help="the update's scale is this over --lora")
     parser.add_argument(
+        "--lora-inputs", action="store_true",
+        help="with --lora: also adapt option_num, card_num, ptr1, ptr2, and option_card projections",
+    )
+    parser.add_argument(
         "--deck-weights",
         help="a JSON {deck: weight}: how often each deck is the learner's (default 1); the decks it pilots worst",
     )
@@ -1472,6 +1478,8 @@ def main() -> None:
     model_kinds = kinds_of(config)
     if args.aux_hidden:
         config = {**config, "aux": AUX_DIM}
+    if "v8-inputs" not in FEATURES:
+        config = {**config, "play_payoff": True}
     use_text_encoder = bool(args.text_encoder or config.get("text_encoder"))
     text_encoder = None
     card_ids_np: np.ndarray | None = None
@@ -1530,7 +1538,7 @@ def main() -> None:
         # over (export_adapter), which is no longer this run's start.
         if args.lora and args.lora != resumed["rank"]:
             raise SystemExit(f"{init} carries a rank-{resumed['rank']} adapter, not rank {args.lora}")
-        add_lora(model, resumed["rank"], resumed["alpha"])
+        add_lora(model, resumed["rank"], resumed["alpha"], include_inputs=bool(resumed.get("inputs", False)))
         config = {**config, "lora": {**resumed, "base": resumed.get("base", config["init"])}}
     # A start without the auxiliary head, text encoder, or card-facts head loads
     # everything else; the new modules start fresh.
@@ -1541,10 +1549,13 @@ def main() -> None:
     )
     if args.lora and not resumed:
         # A deck adapter: the start's weights frozen, only the low-rank updates train.
-        config = {**config, "lora": {"rank": args.lora, "alpha": args.lora_alpha, "base": args.init}}
-        adapted = add_lora(model, args.lora, args.lora_alpha)
+        lora_cfg = {"rank": args.lora, "alpha": args.lora_alpha, "base": args.init}
+        if args.lora_inputs:
+            lora_cfg["inputs"] = True
+        config = {**config, "lora": lora_cfg}
+        adapted = add_lora(model, args.lora, args.lora_alpha, include_inputs=bool(args.lora_inputs))
         trainable = sum(v.size for _, v in tree_flatten(model.trainable_parameters()))
-        print(f"lora rank {args.lora} on {len(adapted)} layers: {trainable / 1e3:.0f}k trainable parameters", flush=True)
+        print(f"lora rank {args.lora} (inputs={bool(args.lora_inputs)}) on {len(adapted)} layers: {trainable / 1e3:.0f}k trainable parameters", flush=True)
     # A deck adapter may also train the card-table rows of cards only its deck
     # plays: LoRA leaves the table frozen, and the general run, where the deck is
     # a few percent of games, barely moves a card no other list carries. Every
@@ -1579,7 +1590,8 @@ def main() -> None:
             # with the encoder frozen it would only train the probe head.
             print("frozen encoder: card-facts loss off", flush=True)
             args.card_facts_coef = 0.0
-    policy = LivePolicy(model, card_ids=card_ids_mx, zones=model_zones, globs=model_globs, opts=model_opts, card_nums=model_card_nums)
+    policy = LivePolicy(model, card_ids=card_ids_mx, zones=model_zones, globs=model_globs, opts=model_opts, card_nums=model_card_nums,
+                        play_payoff=bool(config.get("play_payoff", False)))
     optimizer = optim.AdamW(learning_rate=args.lr, weight_decay=0.0)
     if resume is not None:
         # Before `apply` is compiled below: it captures `optimizer.state` as it

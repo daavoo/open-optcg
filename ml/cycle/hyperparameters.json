@@ -55,6 +55,7 @@
     "awr-horizon": 0.50,
     "awr-value-coef": 0.5,
     "awr-target-prob": 0.28,
+    "awr-grad-cap": 0.25,
     "save-every": 8,
     "eval-every": 0,
     "h2h-back": 0
@@ -95,6 +96,7 @@
     "awr-horizon": 0.40,
     "awr-value-coef": 0.5,
     "awr-target-prob": 0.30,
+    "awr-grad-cap": 0.25,
     "opponent-temper": 0.7,
     "opponent-floor": 0.15,
     "guard-every": 10,
