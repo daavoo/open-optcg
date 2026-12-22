@@ -24,19 +24,31 @@ test("tournament flow: pick leader, size (3/7/15), edit opponents, play round, c
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(appUrl);
 
-  // Step 1: Select your Leader / deck
-  await expect(page.locator("#tournament-self-picker")).toBeVisible();
+  // Step 1: Select your Leader / deck (picker starts closed and opens on Leader click)
+  await expect(page.locator(".tournament-brand")).toBeVisible();
+  const selfPicker = page.locator("#self-deck-picker");
+  await expect(selfPicker).toBeHidden();
+  await expect(page.locator("#tournament-leader-button")).toBeVisible();
   await expect(page.locator("#tournament-next-size")).toBeVisible();
-  await page
-    .locator('[data-pick-self-deck][data-leader="OP17-039"]')
+  await page.locator("#tournament-leader-button").click();
+  await expect(selfPicker).toBeVisible();
+  await selfPicker
+    .locator('[data-pick-deck="self"][data-leader="OP17-039"]')
     .first()
     .click();
-  await expect(page.locator(".tournament-hero-copy")).toContainText(
-    "Rocks.D.Xebec",
+  await expect(selfPicker).toBeHidden();
+  await expect(page.locator("#tournament-leader-button")).toHaveAttribute(
+    "aria-label",
+    /Rocks\.D\.Xebec/,
   );
   await page.locator("#tournament-next-size").click();
 
-  // Step 2: Pick AI opponent count (3, 7, 15)
+  // Step 2: Pick AI opponent count (3, 7, 15); top-left brand stays visible and stepper navigates
+  await expect(page.locator(".tournament-brand")).toBeVisible();
+  await expect(page.locator(".tournament-size-grid")).toBeVisible();
+  await page.locator('[data-tournament-step="deck"]').click();
+  await expect(page.locator("#tournament-leader-button")).toBeVisible();
+  await page.locator('[data-tournament-step="size"]').click();
   await expect(page.locator(".tournament-size-grid")).toBeVisible();
   await expect(page.locator('[data-opponent-count="3"]')).toBeVisible();
   await expect(page.locator('[data-opponent-count="7"]')).toBeVisible();
@@ -44,6 +56,7 @@ test("tournament flow: pick leader, size (3/7/15), edit opponents, play round, c
   await page.locator('[data-opponent-count="3"]').click();
 
   // Step 3: Review and edit auto-selected meta opponents
+  await expect(page.locator(".tournament-brand")).toBeVisible();
   await expect(page.locator(".tournament-opponent-card")).toHaveCount(3);
   await page.locator('[data-edit-opponent="0"]').click();
   const picker = page.locator("#opponent-deck-picker");

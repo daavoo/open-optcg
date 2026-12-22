@@ -1,5 +1,5 @@
 import { requireKnownCard } from "@one-piece-sim/cards";
-import { deckDisplayName, findDeckManifest } from "@one-piece-sim/decks";
+import { deckDisplayName } from "@one-piece-sim/decks";
 import { escapeHtml } from "../card-text.js";
 import type { Seat } from "../analytics.js";
 import {
@@ -21,10 +21,7 @@ import {
 } from "../deck-labels.js";
 import {
   bindDeckPickerFilter,
-  deckGroups,
   deckPickerDialog,
-  leaderTitle,
-  playsLeader,
   renderDeckLeaderPreview,
 } from "../deck-select.js";
 import { bindAppDialogDismissal, toggleAppDialog } from "../dialogs.js";
@@ -34,7 +31,6 @@ import {
   DEFAULT_SURPRISE_RATE,
   META_LEADER_SHARES,
   META_SNAPSHOT,
-  metaSharePercent,
   sampleTournamentOpponents,
   type TournamentOpponentDraft,
 } from "../meta-distribution.js";
@@ -170,13 +166,18 @@ function shortBuildLabel(
 }
 
 function renderStepper(current: 1 | 2 | 3): string {
+  const stageFor: Record<1 | 2 | 3, TournamentStage> = {
+    1: "deck",
+    2: "size",
+    3: "opponents",
+  };
   const step = (num: 1 | 2 | 3, label: string): string => {
     const status =
       num < current ? "done" : num === current ? "current" : "upcoming";
-    return `<li class="tournament-step ${status}"${num === current ? ' aria-current="step"' : ""}>
+    return `<li><button type="button" class="tournament-step ${status}" data-tournament-step="${stageFor[num]}"${num === current ? ' aria-current="step"' : ""}>
       <span class="tournament-step-num">${num < current ? icon("check", "Done") : num}</span>
       <span class="tournament-step-label">${escapeHtml(label)}</span>
-    </li>`;
+    </button></li>`;
   };
   return `<ol class="tournament-stepper" aria-label="Tournament setup steps">
     ${step(1, "Your Deck")}
@@ -228,16 +229,7 @@ function renderDeckStep(
   state: TournamentState,
   ctx: TournamentContext,
 ): string {
-  const manifest = deckManifestFor(state.yourDeckId, ctx.savedDecks);
-  const leaderCode = manifest?.leader ?? "";
-  const leaderCard = leaderCode ? requireKnownCard(leaderCode) : null;
-  const leaderName = leaderCard?.name ?? deckLeaderName(state.yourDeckId, ctx.savedDecks);
-  const colors = leaderCard?.colors?.join(" / ") ?? "—";
-  const share = leaderCode ? metaSharePercent(leaderCode) : 0;
-  const isCustom = Boolean(ctx.savedDecks[state.yourDeckId]);
-  const buildName = isCustom
-    ? ctx.savedDecks[state.yourDeckId]!.name
-    : shortBuildLabel(state.yourDeckId, ctx.savedDecks);
+  const leaderName = deckLeaderName(state.yourDeckId, ctx.savedDecks);
 
   const savedEvent = state.resumableDismissed
     ? null
@@ -247,113 +239,29 @@ function renderDeckStep(
       ? renderResumeBanner(savedEvent)
       : "";
 
-  const [own, leaders] = deckGroups(Object.keys(ctx.savedDecks));
-
-  const savedTile = (deckId: string): string => {
-    const label = deckLabel(deckId, ctx.savedDecks);
-    const tileLeader = deckManifestFor(deckId, ctx.savedDecks)?.leader;
-    const card = tileLeader ? requireKnownCard(tileLeader) : undefined;
-    const filter = [
-      label,
-      card?.name ?? "",
-      card?.cardNumber ?? "",
-      ...(card?.colors ?? []),
-    ]
-      .join(" ")
-      .toLowerCase();
-    const picked = deckId === state.yourDeckId;
-    return `<div class="deck-tile-wrap" data-deck-filter="${escapeHtml(filter)}">
-      <button class="deck-tile ${picked ? "picked" : ""}" type="button" data-pick-self-deck="${escapeHtml(deckId)}" aria-pressed="${picked}">
-        ${renderDeckLeaderPreview(ctx.savedDecks, deckId)}
-        <span class="deck-tile-name">${escapeHtml(label)}</span>
-      </button>
-      <button class="deck-tile-edit" type="button" data-edit-self-deck="${escapeHtml(deckId)}" title="Edit ${escapeHtml(label)}">${icon("settings", `Edit ${label}`)}</button>
-      <button class="deck-tile-delete" type="button" data-delete-self-deck="${escapeHtml(deckId)}" title="Delete ${escapeHtml(label)}">${icon("trash-2", `Delete ${label}`)}</button>
-    </div>`;
-  };
-
-  const leaderTile = (deckId: string): string => {
-    const tileLeader = findDeckManifest(deckId)!.leader;
-    const card = requireKnownCard(tileLeader);
-    const label = leaderTitle(tileLeader);
-    const tileShare = metaSharePercent(tileLeader);
-    const picked = playsLeader(state.yourDeckId, tileLeader);
-    const filter = [
-      label,
-      card.name,
-      card.cardNumber,
-      ...(card.colors ?? []),
-    ]
-      .join(" ")
-      .toLowerCase();
-    return `<div class="deck-tile-wrap" data-deck-filter="${escapeHtml(filter)}">
-      <button class="deck-tile ${picked ? "picked" : ""}" type="button" data-pick-self-deck="${escapeHtml(deckId)}" data-leader="${escapeHtml(tileLeader)}" aria-pressed="${picked}">
-        ${renderDeckLeaderPreview(ctx.savedDecks, deckId)}
-        <span class="deck-tile-name">${escapeHtml(label)}</span>
-        ${tileShare > 0 ? `<span class="tournament-tile-meta">${tileShare.toFixed(1)}% meta</span>` : ""}
-      </button>
-      <button class="deck-tile-builds" type="button" data-self-builds="${escapeHtml(tileLeader)}" title="${escapeHtml(`Builds of ${label}`)}">${icon("layers", `Builds of ${label}`)}</button>
-    </div>`;
-  };
-
-  const builderTile = `<button class="deck-tile deck-tile-builder" type="button" data-edit-self-deck="">
-    <span class="deck-tile-slot" aria-hidden="true">+</span>
-    <span class="deck-tile-name">Build and save your own deck</span>
-  </button>`;
-
-  const buildsDialog = `<div class="app-dialog-backdrop" id="tournament-builds-dialog" hidden>
-    <div class="app-dialog deck-picker" role="dialog" aria-modal="true" aria-label="Leader builds">
-      <div class="app-dialog-head">
-        <h2>Choose a build</h2>
-        <button class="text-button" type="button" data-close-dialog="tournament-builds-dialog">${icon("x", "Close")}Close</button>
-      </div>
-      <div class="deck-builds" id="tournament-builds-body"></div>
-    </div>
-  </div>`;
-
   return `<main class="setup-shell tournament-shell">
     ${renderTopbar(renderBrand(), renderStepper(1), renderBoardSkinPicker(ctx.boardSkin()))}
-    <div class="tournament-main">
+    <div class="tournament-main tournament-deck-stage">
       ${resumeBanner}
-      <section class="tournament-hero menu-card" aria-label="Selected deck">
-        <div class="tournament-hero-preview">
+      <section class="tournament-hero" aria-label="Selected deck">
+        <button
+          class="tournament-leader-trigger"
+          type="button"
+          id="tournament-leader-button"
+          data-open-self-picker
+          aria-label="${escapeHtml(`Change deck: ${leaderName}`)}"
+          title="Change deck"
+        >
           ${renderDeckLeaderPreview(ctx.savedDecks, state.yourDeckId)}
-        </div>
-        <div class="tournament-hero-copy">
-          <p class="eyebrow">Step 1 &middot; Select your Leader &amp; Deck</p>
-          <h1>${escapeHtml(leaderName)}</h1>
-          <p class="tournament-hero-sub">${escapeHtml(leaderCode)} &middot; ${escapeHtml(colors)}${share > 0 ? ` &middot; <span class="tournament-badge badge-meta">${share.toFixed(1)}% meta</span>` : ""}</p>
-          <p class="tournament-hero-build">List: <strong>${escapeHtml(buildName)}</strong></p>
-          <div class="tournament-hero-actions">
-            ${!isCustom && leaderCode ? `<button class="secondary" type="button" id="tournament-hero-builds" data-self-builds="${escapeHtml(leaderCode)}">${icon("layers", "Builds")}Builds</button>` : ""}
-            <button class="secondary" type="button" id="tournament-hero-edit" data-edit-self-deck="${escapeHtml(state.yourDeckId)}">${icon("pencil", "Edit deck")}Edit deck</button>
-            <button class="primary" type="button" id="tournament-next-size">Continue ${icon("arrow-right", "Continue to opponent count")}</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="tournament-picker menu-card" id="tournament-self-picker" aria-label="Choose a Leader or saved deck">
-        <div class="deck-picker-shelves">
-          <section class="deck-picker-group">
-            <h3>${escapeHtml(own!.label)}</h3>
-            <div class="deck-picker-grid">${builderTile}${own!.deckIds.map(savedTile).join("")}</div>
-          </section>
-          <section class="deck-picker-group">
-            <div class="deck-picker-group-head">
-              <h3>${escapeHtml(leaders!.label)}</h3>
-              <label class="deck-picker-filter">
-                <span class="sr-only">Filter Leaders</span>
-                <input type="search" data-deck-filter-input placeholder="Filter by name, number or colour" autocomplete="off" />
-              </label>
-            </div>
-            <div class="deck-picker-grid">${leaders!.deckIds.map(leaderTile).join("")}</div>
-            <p class="deck-picker-empty muted small" hidden>No Leader matches.</p>
-          </section>
+        </button>
+        <div class="tournament-hero-actions">
+          <button class="secondary" type="button" id="tournament-hero-edit" data-edit-self-deck="${escapeHtml(state.yourDeckId)}">${icon("pencil", "Edit deck")}Edit deck</button>
+          <button class="primary" type="button" id="tournament-next-size">Continue ${icon("arrow-right", "Continue to opponent count")}</button>
         </div>
       </section>
     </div>
     ${footer.render()}
-    ${buildsDialog}
+    ${deckPickerDialog(ctx.savedDecks, "self", "Choose your deck", state.yourDeckId)}
   </main>`;
 }
 
@@ -384,7 +292,7 @@ function renderSizeStep(
 
   return `<main class="setup-shell tournament-shell">
     ${renderTopbar(
-      `<button class="text-button tournament-nav-back" type="button" id="tournament-back-deck">${icon("arrow-left", "Back")}Your Deck</button>`,
+      renderBrand(),
       renderStepper(2),
       renderBoardSkinPicker(ctx.boardSkin()),
     )}
@@ -465,7 +373,7 @@ function renderOpponentsStep(
 
   return `<main class="setup-shell tournament-shell">
     ${renderTopbar(
-      `<button class="text-button tournament-nav-back" type="button" id="tournament-back-size">${icon("arrow-left", "Back")}Opponents</button>`,
+      renderBrand(),
       renderStepper(3),
       renderBoardSkinPicker(ctx.boardSkin()),
     )}
@@ -867,32 +775,53 @@ function resetToSetup(
   ctx.rerender();
 }
 
-function openSelfBuildsDialog(
+function showSelfBuilds(
   state: TournamentState,
   ctx: TournamentContext,
-  leader: string,
+  leader: string | null,
 ): void {
-  const body = document.querySelector<HTMLElement>("#tournament-builds-body");
-  if (!body) return;
-  body.innerHTML = renderDeckBuilds(leader, state.yourDeckId);
+  const picker = document.querySelector("#self-deck-picker");
+  const view = picker?.querySelector<HTMLElement>("#self-deck-builds");
+  const shelves = picker?.querySelector<HTMLElement>(".deck-picker-shelves");
+  if (!picker || !view || !shelves) return;
+  picker
+    .querySelector(".deck-picker")
+    ?.classList.toggle("showing-builds", leader !== null);
+  if (leader === null) {
+    const from = view.dataset.from;
+    view.hidden = true;
+    view.innerHTML = "";
+    shelves.hidden = false;
+    if (from) {
+      picker
+        .querySelector<HTMLElement>(
+          `[data-builds-deck][data-leader="${CSS.escape(from)}"]`,
+        )
+        ?.focus();
+    }
+    return;
+  }
+  view.innerHTML = renderDeckBuilds(leader, state.yourDeckId);
+  view.dataset.from = leader;
+  view.hidden = false;
+  shelves.hidden = true;
   hydrateIcons();
-  bindDeckBuilds(body, leader, {
+  bindDeckBuilds(view, leader, {
     play(buildId) {
       state.yourDeckId = buildId;
       ctx.persistYourDeck(buildId);
-      toggleAppDialog("tournament-builds-dialog", false);
+      toggleAppDialog("self-deck-picker", false);
       ctx.applyTheme();
       ctx.rerender();
     },
     edit(buildId) {
-      toggleAppDialog("tournament-builds-dialog", false);
+      toggleAppDialog("self-deck-picker", false);
       ctx.editDeck({ kind: "self" }, buildId);
     },
     back() {
-      toggleAppDialog("tournament-builds-dialog", false);
+      showSelfBuilds(state, ctx, null);
     },
   });
-  toggleAppDialog("tournament-builds-dialog", true);
 }
 
 function showOpponentBuilds(
@@ -964,9 +893,6 @@ function applyOpponentDeck(
 }
 
 function bindDeckStep(state: TournamentState, ctx: TournamentContext): void {
-  const picker = document.querySelector("#tournament-self-picker");
-  if (picker) bindDeckPickerFilter(picker);
-
   document.querySelector("#tournament-resume")?.addEventListener("click", () => {
     const saved = loadTournament(ctx.storage, ctx.savedDecks);
     if (!saved) {
@@ -992,25 +918,10 @@ function bindDeckStep(state: TournamentState, ctx: TournamentContext): void {
   });
 
   document
-    .querySelectorAll<HTMLElement>("[data-pick-self-deck]")
-    .forEach((tile) => {
-      tile.addEventListener("click", () => {
-        const deckId = tile.dataset.pickSelfDeck;
-        if (!deckId) return;
-        state.yourDeckId = deckId;
-        ctx.persistYourDeck(deckId);
-        ctx.applyTheme();
-        ctx.rerender();
-      });
-    });
-
-  document
-    .querySelectorAll<HTMLElement>("[data-self-builds]")
-    .forEach((button) => {
-      button.addEventListener("click", () => {
-        const leader = button.dataset.selfBuilds;
-        if (leader) openSelfBuildsDialog(state, ctx, leader);
-      });
+    .querySelector("#tournament-leader-button")
+    ?.addEventListener("click", () => {
+      showSelfBuilds(state, ctx, null);
+      toggleAppDialog("self-deck-picker", true);
     });
 
   document
@@ -1023,35 +934,52 @@ function bindDeckStep(state: TournamentState, ctx: TournamentContext): void {
     });
 
   document
-    .querySelectorAll<HTMLElement>("[data-delete-self-deck]")
-    .forEach((button) => {
-      button.addEventListener("click", () => {
-        const deckId = button.dataset.deleteSelfDeck;
-        if (!deckId) return;
-        const label = ctx.savedDecks[deckId]?.name ?? deckId;
-        if (!window.confirm(`Delete "${label}"? This cannot be undone.`)) return;
-        ctx.deleteDeck(deckId);
-        ctx.applyTheme();
-        ctx.rerender();
-      });
-    });
-
-  document
     .querySelector("#tournament-next-size")
     ?.addEventListener("click", () => {
       state.stage = "size";
       ctx.rerender();
     });
+
+  const picker = document.querySelector("#self-deck-picker");
+  if (!picker) return;
+  bindDeckPickerFilter(picker);
+  picker.querySelectorAll<HTMLElement>("[data-pick-deck]").forEach((tile) => {
+    tile.addEventListener("click", () => {
+      const deckId = tile.dataset.deckId;
+      if (!deckId) return;
+      state.yourDeckId = deckId;
+      ctx.persistYourDeck(deckId);
+      toggleAppDialog("self-deck-picker", false);
+      ctx.applyTheme();
+      ctx.rerender();
+    });
+  });
+  picker.querySelectorAll<HTMLElement>("[data-builds-deck]").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      showSelfBuilds(state, ctx, pill.dataset.leader ?? null);
+    });
+  });
+  picker.querySelectorAll<HTMLElement>("[data-edit-deck]").forEach((tile) => {
+    tile.addEventListener("click", () => {
+      toggleAppDialog("self-deck-picker", false);
+      ctx.editDeck({ kind: "self" }, tile.dataset.deckId);
+    });
+  });
+  picker.querySelectorAll<HTMLElement>("[data-delete-deck]").forEach((bin) => {
+    bin.addEventListener("click", () => {
+      const deckId = bin.dataset.deleteDeck;
+      if (!deckId) return;
+      const label = ctx.savedDecks[deckId]?.name ?? deckId;
+      if (!window.confirm(`Delete "${label}"? This cannot be undone.`)) return;
+      ctx.deleteDeck(deckId);
+      ctx.applyTheme();
+      ctx.rerender();
+      toggleAppDialog("self-deck-picker", true);
+    });
+  });
 }
 
 function bindSizeStep(state: TournamentState, ctx: TournamentContext): void {
-  document
-    .querySelector("#tournament-back-deck")
-    ?.addEventListener("click", () => {
-      state.stage = "deck";
-      ctx.rerender();
-    });
-
   document
     .querySelectorAll<HTMLElement>("[data-opponent-count]")
     .forEach((button) => {
@@ -1070,13 +998,6 @@ function bindOpponentsStep(
   state: TournamentState,
   ctx: TournamentContext,
 ): void {
-  document
-    .querySelector("#tournament-back-size")
-    ?.addEventListener("click", () => {
-      state.stage = "size";
-      ctx.rerender();
-    });
-
   document.querySelector("#tournament-reroll")?.addEventListener("click", () => {
     generateField(state, ctx, state.opponentCount);
     ctx.rerender();
@@ -1186,6 +1107,27 @@ function bindActiveStep(state: TournamentState, ctx: TournamentContext): void {
   });
 }
 
+function bindStepper(state: TournamentState, ctx: TournamentContext): void {
+  document
+    .querySelectorAll<HTMLElement>("[data-tournament-step]")
+    .forEach((button) => {
+      button.addEventListener("click", () => {
+        const target = button.dataset.tournamentStep as
+          | TournamentStage
+          | undefined;
+        if (!target || target === state.stage) return;
+        if (
+          target === "opponents" &&
+          state.opponents.length !== state.opponentCount
+        ) {
+          generateField(state, ctx, state.opponentCount);
+        }
+        state.stage = target;
+        ctx.rerender();
+      });
+    });
+}
+
 export function bind(state: TournamentState, ctx: TournamentContext): void {
   footer.bind();
   bindAppDialogDismissal();
@@ -1194,12 +1136,15 @@ export function bind(state: TournamentState, ctx: TournamentContext): void {
   });
   switch (state.stage) {
     case "deck":
+      bindStepper(state, ctx);
       bindDeckStep(state, ctx);
       break;
     case "size":
+      bindStepper(state, ctx);
       bindSizeStep(state, ctx);
       break;
     case "opponents":
+      bindStepper(state, ctx);
       bindOpponentsStep(state, ctx);
       break;
     case "active":

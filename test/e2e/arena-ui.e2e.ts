@@ -8,7 +8,7 @@ const appUrl = pathToFileURL(
 const seed = "match-f27275158584c9c5";
 
 async function startArenaMatch(page: Page): Promise<void> {
-  await page.goto(`${appUrl}#1v1`);
+  await page.goto(`${appUrl}?skin=arena#1v1`);
   await expect(page.locator("#setup-form")).toBeVisible();
   await page.locator("#open-matchup-config").click();
   await page.locator("#starting-player").selectOption("p1");
@@ -37,7 +37,7 @@ async function startArenaMatch(page: Page): Promise<void> {
   }
 }
 
-test("published page and lobby allow switching between OPlayTCG and Open OPTCG UI", async ({
+test("published page and lobby allow switching between Default and OPlayTCG UI", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -45,24 +45,24 @@ test("published page and lobby allow switching between OPlayTCG and Open OPTCG U
 
   const picker = page.locator(".board-skin-picker");
   await expect(picker).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("data-board-skin", "arena");
-  await expect(
-    picker.locator('[data-switch-board-skin="arena"]'),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-board-skin", "classic");
+  const defaultOption = picker.locator('[data-switch-board-skin="classic"]');
+  await expect(defaultOption).toHaveText("Default");
+  await expect(defaultOption).toHaveAttribute("aria-pressed", "true");
 
-  await picker.locator('[data-switch-board-skin="classic"]').click();
+  await picker.locator('[data-switch-board-skin="arena"]').click();
   await expect(page.locator("html")).toHaveAttribute(
     "data-board-skin",
-    "classic",
+    "arena",
   );
   expect(
     await page.evaluate(() => localStorage.getItem("open-optcg.board-skin")),
-  ).toBe("classic");
+  ).toBe("arena");
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute(
     "data-board-skin",
-    "classic",
+    "arena",
   );
 
   await page.goto(`${appUrl}#1v1`);
@@ -70,13 +70,16 @@ test("published page and lobby allow switching between OPlayTCG and Open OPTCG U
   const lobbyPicker = page.locator(".lobby-skin-bar .board-skin-picker");
   await expect(lobbyPicker).toBeVisible();
   await expect(
-    lobbyPicker.locator('[data-switch-board-skin="classic"]'),
+    lobbyPicker.locator('[data-switch-board-skin="arena"]'),
   ).toHaveAttribute("aria-pressed", "true");
-  await lobbyPicker.locator('[data-switch-board-skin="arena"]').click();
-  await expect(page.locator("html")).toHaveAttribute("data-board-skin", "arena");
+  await lobbyPicker.locator('[data-switch-board-skin="classic"]').click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-board-skin",
+    "classic",
+  );
   expect(
     await page.evaluate(() => localStorage.getItem("open-optcg.board-skin")),
-  ).toBe("arena");
+  ).toBe("classic");
 });
 
 test("arena tabletop renders OPlayTCG layout, day/night toggle, floating hands, and side panel", async ({

@@ -45,9 +45,9 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 describe("board skin resolution", () => {
-  it("defaults to arena when query is empty", () => {
-    expect(DEFAULT_BOARD_SKIN).toBe("arena");
-    expect(resolveBoardSkin("")).toBe("arena");
+  it("defaults to classic when query is empty", () => {
+    expect(DEFAULT_BOARD_SKIN).toBe("classic");
+    expect(resolveBoardSkin("")).toBe("classic");
   });
 
   it("lets the ?skin= query override storage and accepts friendly aliases", () => {
@@ -55,20 +55,23 @@ describe("board skin resolution", () => {
     expect(resolveBoardSkin("?skin=ARENA", storedClassic)).toBe("arena");
     expect(resolveBoardSkin("?skin=oplaytcg", storedClassic)).toBe("arena");
     expect(resolveBoardSkin("?skin=Classic")).toBe("classic");
+    expect(resolveBoardSkin("?skin=default")).toBe("classic");
     expect(resolveBoardSkin("?skin=open-optcg")).toBe("classic");
   });
 
   it("persists board skin choice in storage and ignores invalid values", () => {
     const storage = memoryStorage();
-    expect(resolveBoardSkin("", storage)).toBe("arena");
-    rememberBoardSkin(storage, "classic");
-    expect(storage.getItem(BOARD_SKIN_KEY)).toBe("classic");
     expect(resolveBoardSkin("", storage)).toBe("classic");
     rememberBoardSkin(storage, "arena");
     expect(storage.getItem(BOARD_SKIN_KEY)).toBe("arena");
     expect(resolveBoardSkin("", storage)).toBe("arena");
-    expect(resolveBoardSkin("?skin=unknown")).toBe("arena");
-    expect(resolveBoardSkin("", memoryStorage({ [BOARD_SKIN_KEY]: "invalid" }))).toBe("arena");
+    rememberBoardSkin(storage, "classic");
+    expect(storage.getItem(BOARD_SKIN_KEY)).toBe("classic");
+    expect(resolveBoardSkin("", storage)).toBe("classic");
+    expect(resolveBoardSkin("?skin=unknown")).toBe("classic");
+    expect(
+      resolveBoardSkin("", memoryStorage({ [BOARD_SKIN_KEY]: "invalid" })),
+    ).toBe("classic");
   });
 
   it("defaults arena theme to light and persists dark/light choices", () => {

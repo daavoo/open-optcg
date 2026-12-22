@@ -1,20 +1,27 @@
 /**
- * Which 1v1 tabletop UI the browser renders: the OPlayTCG-inspired Arena board
- * (default) or the original Open OPTCG sea-chart board (`classic`), selectable
- * in the UI or via `?skin=arena` / `?skin=classic`.
+ * Which 1v1 tabletop UI the browser renders: the original Open OPTCG sea-chart
+ * board (`classic`, default, labeled "Default") or the OPlayTCG-inspired Arena
+ * board (`arena`), selectable in the UI or via `?skin=default` / `?skin=classic`
+ * / `?skin=arena` / `?skin=oplaytcg`.
  */
 import type { StorageLike } from "./match-resume.js";
 
 export type BoardSkin = "arena" | "classic";
 
 export const BOARD_SKIN_KEY = "open-optcg.board-skin";
-export const DEFAULT_BOARD_SKIN: BoardSkin = "arena";
+export const DEFAULT_BOARD_SKIN: BoardSkin = "classic";
 
 function parseBoardSkin(value: string | null | undefined): BoardSkin | null {
   if (!value) return null;
   const normalized = value.trim().toLowerCase();
   if (normalized === "arena" || normalized === "oplaytcg") return "arena";
-  if (normalized === "classic" || normalized === "open-optcg") return "classic";
+  if (
+    normalized === "classic" ||
+    normalized === "default" ||
+    normalized === "open-optcg"
+  ) {
+    return "classic";
+  }
   return null;
 }
 
@@ -56,7 +63,7 @@ export function rememberBoardSkin(
   }
 }
 
-/** Shared segmented toggle for switching between OPlayTCG and Open OPTCG UIs. */
+/** Shared segmented toggle for switching between Default (Open OPTCG) and OPlayTCG UIs. */
 export function renderBoardSkinPicker(
   skin: BoardSkin,
   options?: { compact?: boolean },
@@ -64,8 +71,8 @@ export function renderBoardSkinPicker(
   const compact = Boolean(options?.compact);
   return `<div class="board-skin-picker${compact ? " is-compact" : ""}" role="group" aria-label="Board UI">
     ${compact ? "" : `<span class="board-skin-picker-label">Board UI</span>`}
+    <button type="button" class="board-skin-option${skin === "classic" ? " is-active" : ""}" data-switch-board-skin="classic" aria-pressed="${String(skin === "classic")}">Default</button>
     <button type="button" class="board-skin-option${skin === "arena" ? " is-active" : ""}" data-switch-board-skin="arena" aria-pressed="${String(skin === "arena")}">OPlayTCG</button>
-    <button type="button" class="board-skin-option${skin === "classic" ? " is-active" : ""}" data-switch-board-skin="classic" aria-pressed="${String(skin === "classic")}">Open OPTCG</button>
   </div>`;
 }
 

@@ -1125,10 +1125,10 @@ export function createBattleScreen(
       ? `<div class="arena-settings-popover" role="region" aria-label="Settings">
           <div class="arena-settings-label">${icon("layers", "")}<span>Board UI</span></div>
           <div class="arena-settings-seg" role="group" aria-label="Board UI">
+            <button type="button" class="arena-settings-seg-btn" data-switch-board-skin="classic" aria-pressed="false">Default</button>
             <button type="button" class="arena-settings-seg-btn is-active" data-switch-board-skin="arena" aria-pressed="true">OPlayTCG</button>
-            <button type="button" class="arena-settings-seg-btn" data-switch-board-skin="classic" aria-pressed="false">Open OPTCG</button>
           </div>
-          <p class="arena-settings-hint">switch between OPlayTCG and Open OPTCG layouts.</p>
+          <p class="arena-settings-hint">switch between Default and OPlayTCG layouts.</p>
           <div class="arena-settings-label">${icon("zap", "")}<span>Give DON!!</span></div>
           <div class="arena-settings-seg" role="group" aria-label="Give DON!! mode">
             <button type="button" class="arena-settings-seg-btn ${donAssign === "cards" ? "is-active" : ""}" data-arena-don-assign="cards" aria-pressed="${donAssign === "cards"}">Cards</button>

@@ -28,6 +28,7 @@ import { escapeHtml } from "../card-text.js";
 import { icon } from "../icons.js";
 import { downloadText, valueOf } from "../dom.js";
 import { pickerDeckLabel, renderDeckLeaderPreview } from "../deck-select.js";
+import { META_LEADER_SHARES } from "../meta-distribution.js";
 import { SELECTABLE_DECK_IDS, findDeckManifest } from "@one-piece-sim/decks";
 
 export interface EditorState {
@@ -295,7 +296,12 @@ function renderStartChoice(): string {
 }
 
 function renderLeaderTiles(chosen: string): string {
-  return supportedLeaders
+  return [...supportedLeaders]
+    .sort(
+      (left, right) =>
+        (META_LEADER_SHARES[right.cardNumber] ?? 0) -
+        (META_LEADER_SHARES[left.cardNumber] ?? 0),
+    )
     .map((card) => {
       const art = assetUrl(card.cardNumber);
       const color = card.colors?.[0]?.toLowerCase() ?? "neutral";
@@ -313,7 +319,12 @@ function renderLeaderTiles(chosen: string): string {
 }
 
 function renderBaseDeckTiles(ctx: EditorContext): string {
-  const deckIds = [...SELECTABLE_DECK_IDS, ...Object.keys(ctx.savedDecks)];
+  const shipped = [...SELECTABLE_DECK_IDS].sort(
+    (left, right) =>
+      (META_LEADER_SHARES[findDeckManifest(right)?.leader ?? ""] ?? 0) -
+      (META_LEADER_SHARES[findDeckManifest(left)?.leader ?? ""] ?? 0),
+  );
+  const deckIds = [...shipped, ...Object.keys(ctx.savedDecks)];
   return deckIds
     .map(
       (deckId) =>

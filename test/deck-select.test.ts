@@ -15,6 +15,7 @@ import {
 } from "../packages/web/src/deck-select.js";
 import { escapeHtml } from "../packages/web/src/card-text.js";
 import type { SavedDeck } from "../packages/web/src/deck-labels.js";
+import { META_LEADER_SHARES } from "../packages/web/src/meta-distribution.js";
 
 const LUFFY_ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const KID_ST36 = "(Yellow) Eustass Kid - Starter Deck 36";
@@ -88,14 +89,32 @@ describe("the picker's two sections", () => {
     expect(group!.deckIds).not.toContain(LUFFY_ST31);
   });
 
-  it("orders the Leaders by their first build's model win rate", () => {
-    const [, plain] = deckGroups([], null);
+  it("orders the Leaders by meta share descending", () => {
+    const [, group] = deckGroups([], null);
+    const shares = group!.deckIds.map(
+      (deckId) => META_LEADER_SHARES[findDeckManifest(deckId)!.leader] ?? 0,
+    );
+    for (let index = 1; index < shares.length; index += 1) {
+      expect(shares[index - 1]!).toBeGreaterThanOrEqual(shares[index]!);
+    }
+    const maxShare = Math.max(
+      ...leaders.map((leader) => META_LEADER_SHARES[leader] ?? 0),
+    );
+    expect(shares[0]).toBe(maxShare);
+  });
+
+  it("breaks meta-share ties by first build's model win rate", () => {
+    const [, plain] = deckGroups([], null, {});
     const last = plain!.deckIds.at(-1)!;
-    const [, ranked] = deckGroups([], {
-      model: "test",
-      decks: {},
-      builds: { [last]: { winRate: 0.7, games: 100 } },
-    });
+    const [, ranked] = deckGroups(
+      [],
+      {
+        model: "test",
+        decks: {},
+        builds: { [last]: { winRate: 0.7, games: 100 } },
+      },
+      {},
+    );
     expect(ranked!.deckIds[0]).toBe(last);
     expect(ranked!.deckIds.slice(1)).toEqual(plain!.deckIds.slice(0, -1));
   });

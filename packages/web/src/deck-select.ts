@@ -15,6 +15,7 @@ import {
 import { escapeHtml } from "./card-text.js";
 import { icon } from "./icons.js";
 import { deckManifestFor, type SavedDeck } from "./deck-labels.js";
+import { META_LEADER_SHARES } from "./meta-distribution.js";
 
 export function renderDeckLeaderPreview(
   savedDecks: Record<string, SavedDeck>,
@@ -87,6 +88,7 @@ export interface DeckGroup {
 export function deckGroups(
   saved: readonly string[],
   standings: DeckStandings | null = builtInDeckStandings(),
+  metaShares: Readonly<Record<string, number>> = META_LEADER_SHARES,
 ): DeckGroup[] {
   const leaders = [
     ...new Set(
@@ -96,15 +98,20 @@ export function deckGroups(
   const defaults = leaders.map(
     (leader) => defaultDeckFor(leader, standings) ?? leader,
   );
+  const byWinRate = orderByWinRate(defaults, {
+    model: standings?.model ?? "",
+    decks: standings?.builds ?? {},
+  });
+  const share = (deckId: string): number =>
+    metaShares[findDeckManifest(deckId)?.leader ?? ""] ?? 0;
   return [
     { key: "saved", label: "Your decks", deckIds: [...saved] },
     {
       key: "leaders",
       label: "Leaders",
-      deckIds: orderByWinRate(defaults, {
-        model: standings?.model ?? "",
-        decks: standings?.builds ?? {},
-      }),
+      deckIds: [...byWinRate].sort(
+        (left, right) => share(right) - share(left),
+      ),
     },
   ];
 }
