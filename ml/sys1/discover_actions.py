@@ -164,6 +164,8 @@ def extract_dormant_candidates(
     include_early_defensive: bool,
     max_prob_defensive: float,
     turn: int,
+    include_activate_main: bool = False,
+    target_cards: set[str] | None = None,
 ) -> list[tuple[int, str, str]]:
     """Return `(alt_idx, label, kind_tag)` for dormant candidate actions at this decision."""
     p = np.asarray(probs, dtype=np.float64)
@@ -195,10 +197,30 @@ def extract_dormant_candidates(
             if not (0 <= c_row < len(card_names)):
                 continue
             label = card_names[c_row]
+            if target_cards is not None and label not in target_cards:
+                continue
             key = ("play", label)
             if key not in seen_keys:
                 seen_keys.add(key)
                 results.append((oi, label, "play-card"))
+
+        elif include_activate_main and otype == OPTION_TYPE_ACTIVATE_MAIN:
+            if prob >= max_prob:
+                continue
+            ptr1 = int(opts_arr[oi, 2])
+            if not (0 <= ptr1 < cards_arr.shape[0]):
+                continue
+            c_row = int(cards_arr[ptr1, 0])
+            if not (0 <= c_row < len(card_names)):
+                continue
+            card = card_names[c_row]
+            if target_cards is not None and card not in target_cards:
+                continue
+            label = f"activate:{card}"
+            key = ("activate", card)
+            if key not in seen_keys:
+                seen_keys.add(key)
+                results.append((oi, label, "activate-main"))
 
         elif include_early_defensive and turn <= 4 and otype == OPTION_TYPE_MULLIGAN:
             if prob >= max_prob_defensive:
@@ -245,6 +267,7 @@ def main() -> None:
     parser.add_argument("--out", required=True, help="output directory for awr-corpus.npz, discovered-starts.jsonl, summary.json")
     parser.add_argument("--pilot-leader", default=None, help="single mover Leader filter")
     parser.add_argument("--pilot-leaders", nargs="*", default=None, help="multiple mover Leaders to probe")
+    parser.add_argument("--pilot-decks-file", default=None, help="optional text file of pilot deck IDs (overrides meta-leader-lists for --pilot-leader)")
     parser.add_argument("--opponent-leader", default=None, help="single opponent Leader filter")
     parser.add_argument("--opponent-leaders", nargs="*", default=None, help="multiple opponent Leaders to probe")
     parser.add_argument("--adapters", default=None, help="JSON mapping Leader code -> adapter checkpoint path")
@@ -256,6 +279,10 @@ def main() -> None:
                         help="curated lists per Leader from meta-leader-lists.json used in --fresh-games")
     parser.add_argument("--include-early-defensive", action="store_true",
                         help="also probe Turn 1 mulligans and Turn 1-4 multi-option counter choices in fresh games")
+    parser.add_argument("--include-activate-main", action="store_true",
+                        help="also probe dormant [Activate: Main] options with prob < --max-prob")
+    parser.add_argument("--target-cards", nargs="*", default=None,
+                        help="optional allowlist of card numbers to restrict play-card and activate-main probes")
     parser.add_argument("--max-prob-defensive", type=float, default=0.12,
                         help="probability ceiling for dormant early mulligan/counter options")
     parser.add_argument("--max-prefix", type=int, default=14,
@@ -269,6 +296,12 @@ def main() -> None:
     parser.add_argument("--rollouts", type=int, default=24, help="total paired-seed rollouts for Stage-2 confirmation")
     parser.add_argument("--min-lift", type=float, default=0.125, help="minimum confirmed mean(win_alt - win_greedy) to keep")
     parser.add_argument("--min-z", type=float, default=1.15, help="minimum paired z-score across confirmed rollouts")
+    parser.add_argument("--keep-negatives", action="store_true",
+                        help="also screen and keep confirmed negative-lift contrastive rows (awr_weight < 0)")
+    parser.add_argument("--neg-min-drop", type=float, default=0.125,
+                        help="minimum equity drop mean(win_greedy - win_alt) to keep a negative contrastive row")
+    parser.add_argument("--save-pre-starts", action="store_true",
+                        help="also save pre-decision snapshots to discovered-starts.jsonl for on-policy PPO practice")
     parser.add_argument("--workers", type=int, default=8, help="VectorEnv bridge worker count")
     parser.add_argument("--concurrent", type=int, default=192, help="concurrent rollout slots in flight")
     parser.add_argument("--chunk", type=int, default=128, help="scoring batch chunk size")
@@ -321,6 +354,8 @@ def main() -> None:
         opp_set.add(args.opponent_leader)
     if args.opponent_leaders:
         opp_set.update(args.opponent_leaders)
+    target_cards_set = set(args.target_cards) if args.target_cards else None
+    probe_fresh_prefix = args.include_early_defensive or args.include_activate_main or bool(target_cards_set)
 
     card_names = load_card_names(cards_path)
     candidates_raw = load_snapshots(
@@ -363,6 +398,13 @@ def main() -> None:
         seen_fresh_fp: set[str] = set()
         if args.fresh_games > 0:
             leader_decks = resolve_leader_decks(ML, args.max_variants)
+            if args.pilot_decks_file and args.pilot_leader:
+                pd_path = Path(args.pilot_decks_file)
+                if not pd_path.is_absolute():
+                    pd_path = (ML / pd_path).resolve()
+                custom_lists = [ln.strip() for ln in pd_path.read_text().splitlines() if ln.strip() and not ln.strip().startswith("#")]
+                if custom_lists:
+                    leader_decks[args.pilot_leader] = custom_lists
             pilots = sorted(pilot_set) if pilot_set else sorted(leader_decks)
             opps = sorted(opp_set) if opp_set else sorted(leader_decks)[:12]
             fresh_specs: list[dict] = []
@@ -448,9 +490,9 @@ def main() -> None:
                         my_l = st["p1_l"] if seat == "p1" else st["p2_l"]
                         op_l = st["p2_l"] if seat == "p1" else st["p1_l"]
                         turn = int(r.get("turn", 0))
-                        # Check non-snapshot early defensive/mid-turn probes via deterministic prefix.
+                        # Check non-snapshot early defensive/mid-turn combo probes via deterministic prefix.
                         if (
-                            args.include_early_defensive
+                            probe_fresh_prefix
                             and len(st["prefix"]) <= args.max_prefix
                             and (not pilot_set or my_l in pilot_set)
                             and (not opp_set or op_l in opp_set)
@@ -460,10 +502,12 @@ def main() -> None:
                                 r["compact"],
                                 probs,
                                 card_names,
-                                max_prob=args.max_prob if r.get("snapshot") is None else 0.0,
-                                include_early_defensive=True,
+                                max_prob=args.max_prob if (r.get("snapshot") is None or args.include_activate_main or target_cards_set) else 0.0,
+                                include_early_defensive=args.include_early_defensive,
                                 max_prob_defensive=args.max_prob_defensive,
                                 turn=turn,
+                                include_activate_main=args.include_activate_main,
+                                target_cards=target_cards_set,
                             )
                             p_arr = np.asarray(probs, dtype=np.float64)
                             g_idx = int(np.argmax(p_arr))
@@ -485,7 +529,7 @@ def main() -> None:
                                     "greedy_prob": float(p_arr[g_idx]),
                                     "v_init": float(val),
                                     "compact": r["compact"],
-                                    "snapshot": None,
+                                    "snapshot": r.get("snapshot") if isinstance(r.get("snapshot"), dict) and "players" in r.get("snapshot") else None,
                                     "prefix_spec": {
                                         "p1": st["p1"],
                                         "p2": st["p2"],
@@ -559,6 +603,8 @@ def main() -> None:
                         include_early_defensive=False,
                         max_prob_defensive=0.0,
                         turn=int(r.get("turn", snap.get("turn", 0))),
+                        include_activate_main=args.include_activate_main,
+                        target_cards=target_cards_set,
                     )
                     p_arr = np.asarray(probs, dtype=np.float64)
                     greedy_idx = int(np.argmax(p_arr))
@@ -620,11 +666,13 @@ def main() -> None:
                     job["captured_snap"] = False
                     job["post_step"] = 0
                     active[slot] = job
-                    if pr["snapshot"] is not None:
+                    if pr["snapshot"] is not None and not pr["prefix_spec"]:
                         to_reset.append(make_snapshot_spec(slot, pr["snapshot"], job["seed"]))
-                    else:
+                    elif pr["prefix_spec"] is not None:
                         ps = pr["prefix_spec"]
                         to_reset.append(make_prefix_spec(slot, ps["p1"], ps["p2"], ps["seed"]))
+                    else:
+                        to_reset.append(make_snapshot_spec(slot, pr["snapshot"], job["seed"]))
                 return to_reset
 
             for r in env.reset(enqueue_slots(list(range(concurrent)))):
@@ -716,10 +764,12 @@ def main() -> None:
                     for k in range(screen_n)
                     if (pid, k, "alt") in outcomes and (pid, k, "greedy") in outcomes
                 ]
-                if diffs and float(np.mean(diffs)) >= args.screen_min_lift:
-                    survivors.append(pid)
+                if diffs:
+                    m_diff = float(np.mean(diffs))
+                    if m_diff >= args.screen_min_lift or (args.keep_negatives and m_diff <= -args.screen_min_lift):
+                        survivors.append(pid)
             print(
-                f"stage-1 screened {len(all_pids)} -> {len(survivors)} probes with lift >= {args.screen_min_lift:.3f}",
+                f"stage-1 screened {len(all_pids)} -> {len(survivors)} probes with |lift| >= {args.screen_min_lift:.3f}",
                 flush=True,
             )
             run_rollout_stage(survivors, screen_n, args.rollouts, f"stage-2 ({args.rollouts} pairs)")
@@ -739,7 +789,7 @@ def main() -> None:
     kept_cards: list[str] = []
     discovered_starts: list[dict] = []
     grouped: dict[tuple[str, str, str], dict] = collections.defaultdict(
-        lambda: {"probed": 0, "screened": 0, "kept": 0, "lifts": [], "q_alts": []}
+        lambda: {"probed": 0, "screened": 0, "kept": 0, "kept_neg": 0, "lifts": [], "q_alts": []}
     )
     survivor_set = set(survivors)
 
@@ -761,7 +811,7 @@ def main() -> None:
         mean_grd = float(np.mean(grd_wins))
         lift = float(np.mean(diffs))
         se = float(diffs.std(ddof=1) / math.sqrt(len(diffs))) if len(diffs) > 1 else 0.0
-        z = (lift / se) if se > 1e-6 else (99.0 if lift > 0 else 0.0)
+        z = (lift / se) if se > 1e-6 else (99.0 if lift > 0 else (-99.0 if lift < 0 else 0.0))
         q_alt = 2.0 * mean_alt - 1.0
         q_grd = 2.0 * mean_grd - 1.0
         gkey = (pr["leader"], pr["opp_leader"], pr["card_number"])
@@ -775,6 +825,12 @@ def main() -> None:
             pid in survivor_set
             and lift >= args.min_lift
             and (len(diffs) < 8 or z >= args.min_z)
+        )
+        confirmed_neg = (
+            args.keep_negatives
+            and pid in survivor_set
+            and lift <= -args.neg_min_drop
+            and (len(diffs) < 8 or z <= -args.min_z)
         )
         if confirmed_ok:
             grouped[gkey]["kept"] += 1
@@ -800,6 +856,23 @@ def main() -> None:
                 kept_opponents.append(pr["opp_leader"])
                 kept_cards.append(f"post:{pr['card_number']}")
 
+            if args.save_pre_starts and pr["snapshot"] is not None:
+                pre_s = pr["snapshot"]
+                discovered_starts.append({
+                    "snapshot": pre_s,
+                    "matchId": f"{args.seed}-pre-p{pid}",
+                    "runDir": "awr-discovery-pre",
+                    "file": f"{args.seed}-pre-p{pid}.json",
+                    "turn": int(pre_s.get("turn", pr["turn"])),
+                    "endTurn": int(pre_s.get("turn", pr["turn"])) + 4,
+                    "turnsToEnd": 4,
+                    "p1Leader": pre_s["players"]["p1"]["leader"]["cardNumber"],
+                    "p2Leader": pre_s["players"]["p2"]["leader"]["cardNumber"],
+                    "valueDrop": round(lift, 4),
+                    "valueSwing": round(lift, 4),
+                    "oversampled": True,
+                })
+
             post_snap = post_snaps.get(pid)
             if post_snap is not None:
                 discovered_starts.append({
@@ -814,6 +887,32 @@ def main() -> None:
                     "p2Leader": post_snap["players"]["p2"]["leader"]["cardNumber"],
                     "valueDrop": round(lift, 4),
                     "valueSwing": round(lift, 4),
+                    "oversampled": True,
+                })
+        elif confirmed_neg:
+            grouped[gkey]["kept_neg"] += 1
+            kept_records.append({"compact": pr["compact"]})
+            kept_chosen.append(int(pr["alt_idx"]))
+            kept_weight.append(float(lift))
+            kept_q.append(float(q_grd))
+            kept_value_only.append(0)
+            kept_leaders.append(pr["leader"])
+            kept_opponents.append(pr["opp_leader"])
+            kept_cards.append(f"neg:{pr['card_number']}")
+            if args.save_pre_starts and pr["snapshot"] is not None:
+                pre_s = pr["snapshot"]
+                discovered_starts.append({
+                    "snapshot": pre_s,
+                    "matchId": f"{args.seed}-neg-p{pid}",
+                    "runDir": "awr-discovery-neg",
+                    "file": f"{args.seed}-neg-p{pid}.json",
+                    "turn": int(pre_s.get("turn", pr["turn"])),
+                    "endTurn": int(pre_s.get("turn", pr["turn"])) + 4,
+                    "turnsToEnd": 4,
+                    "p1Leader": pre_s["players"]["p1"]["leader"]["cardNumber"],
+                    "p2Leader": pre_s["players"]["p2"]["leader"]["cardNumber"],
+                    "valueDrop": round(lift, 4),
+                    "valueSwing": round(abs(lift), 4),
                     "oversampled": True,
                 })
 
@@ -856,16 +955,21 @@ def main() -> None:
             "probed": st["probed"],
             "screened": st["screened"],
             "kept": st["kept"],
+            "kept_neg": st["kept_neg"],
             "mean_lift": round(float(np.mean(st["lifts"])), 4),
             "mean_q_alt": round(float(np.mean(st["q_alts"])), 4),
         })
-    n_policy_kept = sum(1 for v in kept_value_only if v == 0)
+    n_pos_kept = sum(1 for v, w in zip(kept_value_only, kept_weight) if v == 0 and w > 0)
+    n_neg_kept = sum(1 for v, w in zip(kept_value_only, kept_weight) if v == 0 and w < 0)
+    n_policy_kept = n_pos_kept + n_neg_kept
     n_post_kept = sum(1 for v in kept_value_only if v == 1)
     summary = {
         "base": str(base_path),
         "probes": len(probes),
         "screened": len(survivors),
         "kept_actions": n_policy_kept,
+        "kept_pos_actions": n_pos_kept,
+        "kept_neg_actions": n_neg_kept,
         "kept_post_value_rows": n_post_kept,
         "kept_total_rows": len(kept_records),
         "discovered_starts": len(discovered_starts),

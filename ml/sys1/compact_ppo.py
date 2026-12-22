@@ -1400,6 +1400,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--awr-value-coef", type=float, default=0.5, help="value MSE weight inside --awr-corpus loss")
     parser.add_argument("--awr-target-prob", type=float, default=0.40,
                         help="soft ceiling probability where AWR policy push tapers off so PPO sets final equilibrium")
+    parser.add_argument("--awr-grad-cap", type=float, default=0.25,
+                        help="cap ||awr_grads|| relative to ||ppo_grads|| per minibatch step (0 disables)")
     parser.add_argument("--awr-leaders", nargs="*", default=None, help="optional Leader filter for --awr-corpus")
     parser.add_argument(
         "--profile", action="store_true",
@@ -1733,6 +1735,12 @@ def main() -> None:
             awr_idx = awr_rng.choice(awr_valid, size=awr_n, replace=False) if awr_n < len(awr_valid) else awr_valid
             awr_batch = collate(awr_corpus, awr_idx, awr_extras, card_ids=None if freeze_encoder else card_ids_np, unknown=model.unknown)
             _, (awr_nll, awr_vmse), awr_grads = awr_gradient(awr_batch, awr_coef)
+            if args.awr_grad_cap > 0.0 and total is not None:
+                ppo_sq = sum((mx.sum(g.astype(mx.float32) * g.astype(mx.float32)) for _, g in tree_flatten(total)), mx.array(0.0))
+                awr_sq = sum((mx.sum(g.astype(mx.float32) * g.astype(mx.float32)) for _, g in tree_flatten(awr_grads)), mx.array(0.0))
+                max_awr_norm = args.awr_grad_cap * mx.maximum(mx.sqrt(ppo_sq), 1e-4)
+                awr_scale = mx.minimum(1.0, max_awr_norm / mx.maximum(mx.sqrt(awr_sq), 1e-8))
+                awr_grads = tree_map(lambda g: (g * awr_scale).astype(g.dtype), awr_grads)
             total = tree_map(mx.add, total, awr_grads)
             mx.eval(total, awr_nll, awr_vmse)
             awr_last_stats.append((float(awr_nll.item()), float(awr_vmse.item())))
