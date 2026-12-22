@@ -19,8 +19,19 @@ the client loads (`page.ts`) so every frame reaches `OplaySession`
 pnpm oplaytcg:login                     # sign in once; the browser profile keeps it
 pnpm oplaytcg:login --har export.har    # or take the session from a HAR export
 pnpm oplaytcg:play --levels normal,hard,expert --games 2
+pnpm oplaytcg:play --levels expert --matrix --games 2 \
+  --model ml/checkpoints/v60-long/scorer-model-v60.json \
+  --adapters ml/checkpoints/cycle/pack
+pnpm oplaytcg:play \
+  --url "https://oplaytcg.com/play?cpu=1&deck=1075526&cpudeck=op09-062&level=expert" \
+  --games 10 --cooldown-ms 2000
 pnpm oplaytcg:play --assist             # you play; the model's pick shows in a banner
 ```
+
+This adapter runs strictly against CPU games (`/play?cpu=1` and the
+`wss://coliseum.oplaytcg.com/cpu/` socket) in a single browser profile,
+sequentially (`concurrency=1`), with a configurable pause between games
+(`--cooldown-ms`, default `2000`). Ranked and human queues are not supported.
 
 `play` uses the newest `model-*` release and, by default, one deck per deck
 adapter in it, saving each list to the account through the deck builder the
@@ -53,4 +64,4 @@ game logs name the frame. A pending the adapter reads wrong is refused by the
 server, asked again with the refused move withheld, and after three refusals
 declined (`fallbackIntent`); the counts are in each game's result.
 
-Assist mode follows games against the AI only (the `/cpu/` socket).
+Assist mode follows games against the AI only (`/play?cpu=1` and the `/cpu/` socket).

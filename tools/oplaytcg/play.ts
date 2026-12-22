@@ -4,21 +4,31 @@
  *   pnpm oplaytcg:login [--har file]    sign in once; the profile keeps it
  *   pnpm oplaytcg:play [options]        play OPlayTCG's AI, or assist a person
  *
- *   --levels normal,hard,expert   the AI's difficulties to play (default all)
+ *   --url <play-url>              read `deck`, `cpudeck` and `level` directly
+ *                                 from an OPlayTCG `/play?cpu=1...` URL
+ *   --levels normal,hard,expert   the AI's difficulties to play (default all,
+ *                                 or `--level expert`)
+ *   --matrix                      play `--games N` (default 2) in every
+ *                                 `(ourDeck x cpuDeck x level)` cell
  *   --rounds R                    full rounds across every selected deck at every
  *                                 level (interleaved round -> deck -> level)
- *   --games N                     games per level when --rounds is omitted (default 2)
- *   --decks id,id|adapters        our lists: catalog deck ids, or every deck
- *                                 the model release has an adapter for (default);
- *                                 with --mirror, `--decks adapters` restricts to
- *                                 AI decks whose Leader has a trained adapter
- *   --cpu-decks id,id|all         OPlayTCG's AI decks (default all)
+ *   --games N                     games per cell with `--matrix`, or per level
+ *                                 when `--rounds` is omitted (default 2)
+ *   --decks id,id|adapters|file   our lists: catalog or curated build ids,
+ *                                 numeric OPlayTCG deck ids (`1075526`), a deck
+ *                                 list `.txt` file, or `adapters` (default)
+ *   --oplay-deck id               pinned OPlayTCG saved deck id (`?deck=1075526`)
+ *   --cpu-decks id,id|all         OPlayTCG's AI decks (default all, or `--cpu-deck`)
  *   --mirror                      play each AI deck's own list against it, so
  *                                 the result is the pilots' and not the decks'
+ *   --no-adapters                 score with the generalist base pack alone
+ *                                 (for base vs specialist A/B benchmarks)
  *   --turn-order first|second|balance|policy
  *                                 how to answer won coin tosses (default `balance`
- *                                 in --mirror, `first` otherwise). `policy` takes
- *                                 the Leader's measured seat (`turnOrderChoice`)
+ *                                 in `--mirror` / `--matrix`, `first` otherwise).
+ *                                 `policy` takes the Leader's measured seat
+ *   --cooldown-ms ms              pause between sequential games (default 2000)
+ *   --har file                    import session cookies if not yet signed in
  *   --assist                      a person plays; the model's pick is shown
  *   --out dir                     where games are written (analysis/oplaytcg)
  *   --model path [--adapters dir] a pinned pack instead of the newest release
@@ -29,10 +39,20 @@
  * frames and decisions) and summarised incrementally in `<out>/<run>/results.jsonl`
  * and `<out>/<run>/summary.json`.
  */
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { cards as cardDb } from "@one-piece-sim/cards";
-import { deckManifests } from "@one-piece-sim/decks";
+import {
+  CURATED_BUILDS,
+  deckBuildId,
+  deckManifests,
+} from "@one-piece-sim/decks";
 import { adapterFor } from "@one-piece-sim/agents/scorer";
 import { turnOrderChoice } from "@one-piece-sim/agents/local";
 import { Decider } from "../table-bridge/decide.js";
@@ -47,8 +67,11 @@ import {
   matchUrl,
   openBrowser,
   ORIGIN,
+  parseCpuPlayUrl,
+  savedDeckList,
   signedIn,
   visit,
+  type CpuDeck,
   type OplayBrowser,
 } from "./page.js";
 import { OplaySession, type MatchResult } from "./session.js";
@@ -88,7 +111,22 @@ if (command === "login") {
   process.exit(0);
 }
 
-const model = await resolveModel({
+const parsedUrl = (() => {
+  const raw = flag("url");
+  return raw ? parseCpuPlayUrl(raw) : null;
+})();
+
+const cooldownMs = (() => {
+  const raw = flag("cooldown-ms");
+  if (raw === undefined) return 2000;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error(`--cooldown-ms must be a non-negative number (got '${raw}')`);
+  }
+  return Math.floor(parsed);
+})();
+
+const loadedModel = await resolveModel({
   ...(flag("model") ? { modelPath: flag("model")! } : {}),
   ...(flag("adapters") ? { adapterDir: flag("adapters")! } : {}),
   cacheDir: modelCacheDir(),
@@ -98,10 +136,14 @@ const model = await resolveModel({
     log(`model: ${line}`);
   },
 });
+const noAdapters = has("no-adapters");
+const model = noAdapters
+  ? { ...loadedModel, adapters: [] }
+  : loadedModel;
 const decider = new Decider(model);
 const activateIndex = new Map<string, number>();
 log(
-  `model ${decider.source} (${decider.release}), ${model.adapters.length} deck adapters`,
+  `model ${decider.source} (${decider.release}), ${model.adapters.length} active deck adapters${noAdapters ? ` (--no-adapters; ${loadedModel.adapters.length} available for deck list selection)` : ""}`,
 );
 
 interface OurDeck {
@@ -110,25 +152,84 @@ interface OurDeck {
   leader: string;
   cards: Record<string, number>;
   adapted?: boolean;
+  /** Already-saved numeric OPlayTCG deck id (`?deck=1075526`), skipping deck-builder import. */
+  oplayDeckId?: string;
 }
 
-function ourDecks(): OurDeck[] {
-  const wanted = flag("decks") ?? "adapters";
+const curatedById = new Map(
+  CURATED_BUILDS.map((build) => [deckBuildId(build), build] as const),
+);
+
+function parseWantedDeckSpecs(raw: string): string[] {
+  if (existsSync(raw) && raw.endsWith(".txt")) {
+    return readFileSync(raw, "utf8")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !line.startsWith("#"));
+  }
+  return raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
+async function resolveOurDecks(
+  browser: OplayBrowser,
+  probeCpuDeck: string,
+): Promise<OurDeck[]> {
+  const pinnedOplay = flag("oplay-deck") ?? parsedUrl?.deck;
+  const wanted =
+    flag("decks") ?? (pinnedOplay ? pinnedOplay : "adapters");
   if (wanted === "adapters") {
-    return model.adapters.map((adapter) => ({
+    const sourceAdapters =
+      model.adapters.length > 0 ? model.adapters : loadedModel.adapters;
+    return sourceAdapters.map((adapter) => ({
       ...adapter.deck,
-      adapted: true,
+      adapted: Boolean(adapterFor(model.adapters, adapter.deck)),
     }));
   }
-  return wanted.split(",").map((id) => {
+  const specs = parseWantedDeckSpecs(wanted);
+  const out: OurDeck[] = [];
+  for (const id of specs) {
+    if (/^\d+$/.test(id)) {
+      const list = await savedDeckList(browser.page, id, probeCpuDeck);
+      const cards: Record<string, number> = {};
+      for (const code of list.deck) cards[code] = (cards[code] ?? 0) + 1;
+      const adapter = adapterFor(model.adapters, {
+        leader: list.leader,
+        cards,
+      });
+      log(
+        `saved OPlayTCG deck ${id} (${list.leader}, ${list.deck.length} cards): ${adapter ? `adapter ${adapter.deck.id}` : "base model"}`,
+      );
+      out.push({
+        id: `oplay-${id}`,
+        name: `OPlayTCG #${id} (${list.leader})`,
+        leader: list.leader,
+        cards,
+        adapted: Boolean(adapter),
+        oplayDeckId: id,
+      });
+      continue;
+    }
     const manifest = deckManifests[id];
-    if (!manifest) throw new Error(`no catalog deck ${id}`);
-    const deck = { id, leader: manifest.leader, cards: manifest.cards };
-    return {
-      ...deck,
-      adapted: Boolean(adapterFor(model.adapters, deck)),
-    };
-  });
+    const curated = curatedById.get(id);
+    const resolved = manifest
+      ? { id, leader: manifest.leader, cards: manifest.cards }
+      : curated
+        ? { id, leader: curated.leader, cards: { ...curated.cards } }
+        : undefined;
+    if (!resolved) {
+      throw new Error(
+        `unknown deck '${id}' (expected catalog deck id, curated build id, numeric OPlayTCG deck id, or .txt deck file)`,
+      );
+    }
+    out.push({
+      ...resolved,
+      adapted: Boolean(adapterFor(model.adapters, resolved)),
+    });
+  }
+  return out;
 }
 
 const browser = await openBrowser({
@@ -137,6 +238,15 @@ const browser = await openBrowser({
   headless: false,
   fast: !assist,
 });
+const harFlag = flag("har");
+if (harFlag) {
+  try {
+    await importHarSession(browser.context, harFlag);
+    log(`imported session cookies from ${harFlag}`);
+  } catch (error) {
+    log(`note: ${String(error)} (falling back to browser profile session)`);
+  }
+}
 if (!(await signedIn(browser.page))) {
   log("not signed in: run `pnpm oplaytcg:login` first");
   await browser.close();
@@ -154,6 +264,8 @@ interface ResultRow extends MatchResult {
   level: string;
   ours: string;
   theirs: string;
+  theirName?: string;
+  theirLeader?: string;
   leader: string;
   adapted: boolean;
 }
@@ -236,6 +348,7 @@ function summarizeGroup(rows: readonly ResultRow[]) {
 function buildSummary(
   levels: readonly string[],
   results: readonly ResultRow[],
+  runCooldownMs: number,
 ) {
   const byLevel = levels.map((level) => ({
     level,
@@ -264,34 +377,94 @@ function buildSummary(
       ),
     };
   });
+  const cpuIds = [...new Set(results.map((r) => r.theirs))];
+  const byCpuDeck = cpuIds.map((cpuId) => {
+    const cpuRows = results.filter((r) => r.theirs === cpuId);
+    const sample = cpuRows[0]!;
+    return {
+      cpuDeck: cpuId,
+      name: sample.theirName ?? cpuId,
+      leader: sample.theirLeader ?? null,
+      overall: summarizeGroup(cpuRows),
+      levels: Object.fromEntries(
+        levels.map((lvl) => [
+          lvl,
+          summarizeGroup(cpuRows.filter((r) => r.level === lvl)),
+        ]),
+      ),
+    };
+  });
+  const matchupKeys = [
+    ...new Set(results.map((r) => `${r.ours}__vs__${r.theirs}`)),
+  ];
+  const byMatchup = matchupKeys.map((key) => {
+    const mRows = results.filter((r) => `${r.ours}__vs__${r.theirs}` === key);
+    const sample = mRows[0]!;
+    return {
+      ours: sample.ours,
+      ourLeader: sample.leader,
+      adapted: sample.adapted,
+      theirs: sample.theirs,
+      theirLeader: sample.theirLeader ?? null,
+      overall: summarizeGroup(mRows),
+    };
+  });
   return {
     model: {
       source: decider.source,
       release: decider.release,
       adapters: model.adapters.length,
+      noAdapters,
+    },
+    run: {
+      concurrency: 1,
+      cooldownMs: runCooldownMs,
     },
     overall: summarizeGroup(results),
     byLevel,
     byDeck,
+    byCpuDeck,
+    byMatchup,
   };
 }
 
 async function runGames(browser: OplayBrowser): Promise<void> {
-  const levels = (flag("levels") ?? "normal,hard,expert").split(",");
+  const levelsRaw =
+    flag("levels") ?? flag("level") ?? parsedUrl?.level ?? "normal,hard,expert";
+  const levels = levelsRaw.split(",").map((s) => s.trim()).filter(Boolean);
   const roundsFlag = flag("rounds");
-  const gamesPerLevel = Number(flag("games") ?? "2");
+  const gamesCount = Number(flag("games") ?? "2");
   const available = await cpuDecks(browser.page);
-  const wantedCpu = flag("cpu-decks") ?? "all";
-  const cpu =
+  const wantedCpu =
+    flag("cpu-decks") ?? flag("cpu-deck") ?? parsedUrl?.cpuDeck ?? "all";
+  const cpu: CpuDeck[] =
     wantedCpu === "all"
       ? available
-      : available.filter((deck) => wantedCpu.split(",").includes(deck.id));
+      : available.filter((deck) =>
+          wantedCpu
+            .split(",")
+            .map((s) => s.trim())
+            .includes(deck.id),
+        );
+  if (cpu.length === 0) {
+    throw new Error(
+      `no matching CPU deck for '${wantedCpu}' (available: ${available.map((d) => d.id).join(", ")})`,
+    );
+  }
   const mirror = has("mirror");
-  const onlyAdaptedMirrors = mirror && flag("decks") === "adapters";
-  const turnOrderMode = flag("turn-order") ?? (mirror ? "balance" : "first");
+  const matrix =
+    has("matrix") ||
+    (!mirror &&
+      roundsFlag === undefined &&
+      (wantedCpu !== "all" || Boolean(flag("oplay-deck") ?? parsedUrl?.deck)));
+  const onlyAdaptedMirrors = mirror && (flag("decks") ?? "adapters") === "adapters";
+  const turnOrderMode =
+    flag("turn-order") ?? (mirror || matrix ? "balance" : "first");
 
   const ours = (
-    mirror ? await mirrorDecks(browser, cpu, onlyAdaptedMirrors) : ourDecks()
+    mirror
+      ? await mirrorDecks(browser, cpu, onlyAdaptedMirrors)
+      : await resolveOurDecks(browser, cpu[0]!.id)
   ).filter((deck) => {
     const missing = unknownCards([deck.leader, ...Object.keys(deck.cards)]);
     if (missing.length > 0) log(`skipping ${deck.id}: ${missing.join(", ")}`);
@@ -304,30 +477,47 @@ async function runGames(browser: OplayBrowser): Promise<void> {
   const run = new Date().toISOString().replace(/[:.]/g, "-");
   const out = join(flag("out") ?? "analysis/oplaytcg", run);
   mkdirSync(out, { recursive: true });
+  const stopSentinel = join(out, "STOP_AFTER_GAME");
 
-  // Build an interleaved schedule so all levels advance in lockstep over the
-  // exact same deck sequence and `summary.json` is comparable at any prefix.
-  const schedule: { level: string; deckSlot: number }[] = [];
-  if (roundsFlag !== undefined) {
+  // Build an interleaved schedule so all cells/levels advance in lockstep and
+  // `summary.json` is balanced at any partial prefix.
+  const schedule: {
+    level: string;
+    deckSlot: number;
+    round: number;
+    cpuId?: string;
+  }[] = [];
+  if (matrix) {
+    for (let g = 0; g < gamesCount; g++) {
+      for (let d = 0; d < ours.length; d++) {
+        for (const foe of cpu) {
+          for (const level of levels) {
+            schedule.push({ level, deckSlot: d, round: g, cpuId: foe.id });
+          }
+        }
+      }
+    }
+  } else if (roundsFlag !== undefined) {
     const rounds = Number(roundsFlag);
     for (let r = 0; r < rounds; r++) {
       for (let d = 0; d < ours.length; d++) {
         for (const level of levels) {
-          schedule.push({ level, deckSlot: d });
+          schedule.push({ level, deckSlot: d, round: r });
         }
       }
     }
   } else {
-    for (let g = 0; g < gamesPerLevel; g++) {
+    for (let g = 0; g < gamesCount; g++) {
       const deckSlot = g % ours.length;
+      const round = Math.floor(g / ours.length);
       for (const level of levels) {
-        schedule.push({ level, deckSlot });
+        schedule.push({ level, deckSlot, round });
       }
     }
   }
 
   log(
-    `${schedule.length} games (${levels.join(", ")}; turn-order=${turnOrderMode}), written to ${out}`,
+    `${schedule.length} games (${levels.join(", ")}; mode=${mirror ? "mirror" : matrix ? "matrix" : "sweep"}; turn-order=${turnOrderMode}; concurrency=1 (sequential), cooldown=${cooldownMs}ms), written to ${out}`,
   );
   const unsupported = new Set<string>();
   const results: ResultRow[] = [];
@@ -335,7 +525,11 @@ async function runGames(browser: OplayBrowser): Promise<void> {
 
   let index = 0;
   for (let s = 0; s < schedule.length; s++) {
-    const { level, deckSlot } = schedule[s]!;
+    if (existsSync(stopSentinel)) {
+      log(`STOP_AFTER_GAME detected in ${out}; stopping cleanly after ${results.length} games`);
+      break;
+    }
+    const { level, deckSlot, round, cpuId } = schedule[s]!;
     const playable = cpu.filter((deck) => !unsupported.has(deck.id));
     if (playable.length === 0) {
       throw new Error("every CPU deck has cards the engine lacks");
@@ -343,18 +537,22 @@ async function runGames(browser: OplayBrowser): Promise<void> {
     const mine = ours[deckSlot % ours.length]!;
     const others = playable.filter((deck) => deck.leader !== mine.leader);
     const pool = others.length > 0 ? others : playable;
-    const theirs = mirror
-      ? playable.find((deck) => deck.id === mine.id)
-      : pool[deckSlot % pool.length];
+    const theirs = cpuId
+      ? playable.find((deck) => deck.id === cpuId)
+      : mirror
+        ? playable.find((deck) => deck.id === mine.id)
+        : pool[(deckSlot + round) % pool.length];
     if (!theirs) continue;
 
     index++;
-    const deckId = await ensureDeck(
-      browser.page,
-      profileDir,
-      `oo ${mine.leader}`,
-      deckLines(mine),
-    );
+    const deckId =
+      mine.oplayDeckId ??
+      (await ensureDeck(
+        browser.page,
+        profileDir,
+        `oo ${mine.leader}`,
+        deckLines(mine),
+      ));
     const cellKey = `${level}:${mine.id}:${theirs.id}`;
     const cell = turnCounts.get(cellKey) ?? { first: 0, second: 0 };
     const chooseGoFirst = (): boolean => {
@@ -409,6 +607,8 @@ async function runGames(browser: OplayBrowser): Promise<void> {
       level,
       ours: mine.id,
       theirs: theirs.id,
+      theirName: theirs.name,
+      theirLeader: theirs.leader,
       leader: mine.leader,
       adapted: Boolean(mine.adapted),
     };
@@ -416,7 +616,7 @@ async function runGames(browser: OplayBrowser): Promise<void> {
     appendFileSync(join(out, "results.jsonl"), `${JSON.stringify(row)}\n`);
     writeFileSync(
       join(out, "summary.json"),
-      `${JSON.stringify(buildSummary(levels, results), null, 2)}\n`,
+      `${JSON.stringify(buildSummary(levels, results, cooldownMs), null, 2)}\n`,
     );
 
     const outcome =
@@ -434,9 +634,12 @@ async function runGames(browser: OplayBrowser): Promise<void> {
     log(
       `  ${outcome}${orderTag} in ${result.turns} turns; ${result.decisions} decisions (${result.evaluated ?? 0} val, ${result.guesses ?? 0} guess), ${result.fallbacks} fallbacks, ${result.rejects} refused`,
     );
+    if (cooldownMs > 0 && s + 1 < schedule.length && !existsSync(stopSentinel)) {
+      await browser.page.waitForTimeout(cooldownMs);
+    }
   }
 
-  const finalSummary = buildSummary(levels, results);
+  const finalSummary = buildSummary(levels, results, cooldownMs);
   writeFileSync(
     join(out, "summary.json"),
     `${JSON.stringify(finalSummary, null, 2)}\n`,
@@ -456,6 +659,28 @@ async function runGames(browser: OplayBrowser): Promise<void> {
     log(
       `${row.level.padEnd(9)} ${String(row.games).padStart(5)} ${String(row.decided).padStart(8)} ${String(row.won).padStart(4)} ${rate.padStart(6)} ${bal.padStart(8)} ${fStr.padStart(9)} ${sStr.padStart(9)} ${String(row.rejects).padStart(8)} ${String(row.fallbacks).padStart(10)}`,
     );
+  }
+  if (finalSummary.byCpuDeck.length > 0) {
+    log(
+      "\ncpuDeck      games  decided  won   rate     wilson95     balRate  1st(W/G)  2nd(W/G)",
+    );
+    for (const row of finalSummary.byCpuDeck) {
+      const o = row.overall;
+      const rate =
+        o.winRate === null ? "   -" : `${(o.winRate * 100).toFixed(1)}%`;
+      const ci = o.wilson95
+        ? `[${(o.wilson95[0] * 100).toFixed(0)}%,${(o.wilson95[1] * 100).toFixed(0)}%]`
+        : "          -";
+      const bal =
+        o.balancedWinRate === null
+          ? "      -"
+          : `${(o.balancedWinRate * 100).toFixed(1)}%`;
+      const fStr = `${o.first.won}/${o.first.games}`;
+      const sStr = `${o.second.won}/${o.second.games}`;
+      log(
+        `${row.cpuDeck.padEnd(12)} ${String(o.games).padStart(5)} ${String(o.decided).padStart(8)} ${String(o.won).padStart(4)} ${rate.padStart(6)} ${ci.padStart(12)} ${bal.padStart(8)} ${fStr.padStart(9)} ${sStr.padStart(9)}`,
+      );
+    }
   }
 }
 
@@ -612,8 +837,8 @@ async function runAssist(browser: OplayBrowser): Promise<void> {
     if (direction === "out") session?.sent(data);
     if (direction === "in") session?.received(data);
   });
-  await page.goto(`${ORIGIN}/play`);
-  log("Assisting: start a game in the window; close it to stop.");
+  await page.goto(`${ORIGIN}/play?cpu=1`);
+  log("Assisting (CPU mode only): start a CPU game in the window; close it to stop.");
   await new Promise<void>((resolve) => {
     browser.context.on("close", () => {
       resolve();

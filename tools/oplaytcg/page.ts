@@ -31,7 +31,14 @@ const PAGE_HOOK = `(() => {
   class Tapped extends Native {
     constructor(url, protocols) {
       super(url, protocols);
-      if (String(url).includes("coliseum.oplaytcg.com/cpu")) {
+      let isCpuSocket = false;
+      try {
+        const parsed = new URL(String(url), window.location.href);
+        isCpuSocket =
+          parsed.hostname === "coliseum.oplaytcg.com" &&
+          /^\\/cpu(\\/|$)/.test(parsed.pathname);
+      } catch {}
+      if (isCpuSocket) {
         window.__ooSocket = this;
         window.__ooFrame("open", String(url).split("?")[0]);
         this.addEventListener("message", (event) => {
@@ -188,6 +195,78 @@ export async function cpuDeckList(
     throw new Error(`the match page for ${cpuDeck} carries no deck list`);
   }
   return { leader: match[2]!, deck: JSON.parse(match[3]!) as string[] };
+}
+
+/**
+ * The list of an already-saved OPlayTCG deck (`?deck=1075526`), read from the
+ * signed `human` half of the match page's ticket without opening a match socket
+ * or re-saving through `/es/deck-builder`.
+ */
+export async function savedDeckList(
+  page: Page,
+  deckId: string,
+  cpuDeck: string,
+): Promise<{ leader: string; deck: string[] }> {
+  const html = await page.evaluate(
+    async (url) => (await fetch(url)).text(),
+    matchUrl({ deckId, cpuDeck, level: "normal" }),
+  );
+  const flat = html.replace(/\\+"/g, '"');
+  const start = flat.indexOf('"human":{');
+  if (start >= 0) {
+    const objStart = start + '"human":'.length;
+    let depth = 0;
+    for (let i = objStart; i < flat.length; i++) {
+      if (flat[i] === "{") depth++;
+      else if (flat[i] === "}") {
+        depth--;
+        if (depth === 0) {
+          const parsed = JSON.parse(flat.slice(objStart, i + 1)) as {
+            leader?: string;
+            deck?: string[];
+          };
+          if (parsed.leader && Array.isArray(parsed.deck)) {
+            return { leader: parsed.leader, deck: parsed.deck };
+          }
+          break;
+        }
+      }
+    }
+  }
+  throw new Error(
+    `the match page for deck ${deckId} carries no human deck list (verify deck ${deckId} belongs to the signed-in account)`,
+  );
+}
+
+export interface ParsedCpuPlayUrl {
+  deck?: string;
+  cpuDeck?: string;
+  level?: string;
+}
+
+/**
+ * Parses and validates an OPlayTCG CPU play URL, rejecting non-CPU pages.
+ */
+export function parseCpuPlayUrl(rawUrl: string): ParsedCpuPlayUrl {
+  const parsed = new URL(rawUrl, ORIGIN);
+  if (parsed.origin !== ORIGIN || parsed.pathname !== "/play") {
+    throw new Error(
+      `--url must point to ${ORIGIN}/play?cpu=1 (got ${parsed.origin}${parsed.pathname})`,
+    );
+  }
+  if (parsed.searchParams.get("cpu") !== "1") {
+    throw new Error(
+      `--url must include cpu=1; ranked and human queues are not supported`,
+    );
+  }
+  const deck = parsed.searchParams.get("deck") ?? undefined;
+  const cpuDeck = parsed.searchParams.get("cpudeck") ?? undefined;
+  const level = parsed.searchParams.get("level") ?? undefined;
+  return {
+    ...(deck ? { deck } : {}),
+    ...(cpuDeck ? { cpuDeck } : {}),
+    ...(level ? { level } : {}),
+  };
 }
 
 export function matchUrl(options: {

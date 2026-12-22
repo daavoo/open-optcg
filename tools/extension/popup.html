@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Open-OPTCG Table Bridge</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 12px 14px;
+        width: 280px;
+        background: #111827;
+        color: #f9fafb;
+        font:
+          500 12px/1.4 system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+      .title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #6cc3b1;
+      }
+      .section-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #9ca3af;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: 6px;
+      }
+      button {
+        width: 100%;
+        padding: 7px 10px;
+        border-radius: 6px;
+        border: 1px solid #374151;
+        background: #1f6f62;
+        color: #f9fafb;
+        font:
+          600 12px system-ui,
+          -apple-system,
+          sans-serif;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      button.secondary {
+        margin-top: 6px;
+        background: #1f2937;
+        color: #d1d5db;
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 8px;
+        font-size: 11px;
+        color: #d1d5db;
+      }
+      .controls label {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+      }
+      input[type="number"],
+      select {
+        padding: 2px 4px;
+        border-radius: 4px;
+        border: 1px solid #374151;
+        background: #1f2937;
+        color: #f9fafb;
+        font:
+          600 11px system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      input[type="number"] {
+        width: 48px;
+      }
+      .select-row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 4px;
+      }
+      .select-row label {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 11px;
+        color: #d1d5db;
+      }
+      .select-row select {
+        width: 100%;
+        padding: 4px 6px;
+      }
+      .divider {
+        margin: 10px 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .meta-btn {
+        margin-top: 8px;
+      }
+      .meta {
+        margin-top: 6px;
+        font-size: 11px;
+        color: #9ca3af;
+      }
+      #status {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        white-space: pre-wrap;
+        word-break: break-word;
+        color: #e5e7eb;
+        font-size: 11px;
+      }
+      #import-file {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <span class="title">Open-OPTCG Table Bridge</span>
+    </div>
+    <div class="section-label">OPlayTCG Replay Tickets</div>
+    <button id="download-btn" type="button">Download new tickets</button>
+    <div class="controls">
+      <label>
+        <input id="all-checkbox" type="checkbox" />
+        Download all
+      </label>
+      <label>
+        Max pages
+        <input id="max-pages" type="number" min="1" max="100" value="40" />
+      </label>
+    </div>
+    <button id="import-btn" class="secondary" type="button">
+      Import known JSON…
+    </button>
+    <input id="import-file" type="file" accept=".json,application/json" />
+    <div id="known-count" class="meta">Known IDs saved: 0</div>
+    <div class="divider"></div>
+    <div class="section-label">OPlayTCG Meta Stats</div>
+    <div class="select-row">
+      <label>
+        Window
+        <select id="meta-window">
+          <option value="d7" selected>7 days</option>
+          <option value="d30">30 days</option>
+          <option value="fmt">Format</option>
+        </select>
+      </label>
+      <label>
+        Scope
+        <select id="meta-scope">
+          <option value="ranked" selected>Ranked</option>
+          <option value="top20">Top 20%</option>
+          <option value="casual">Casual</option>
+          <option value="all">All</option>
+        </select>
+      </label>
+    </div>
+    <div class="controls">
+      <label>
+        <input id="meta-include-decks" type="checkbox" checked />
+        Include decklists &amp; card stats
+      </label>
+    </div>
+    <button id="meta-download-btn" class="meta-btn" type="button">
+      Download meta stats
+    </button>
+    <div id="status">Open an oplaytcg.com tab, then choose a download.</div>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

@@ -47,7 +47,7 @@ export async function decideByValue(
       .map((mode, idx) => ({ ...mode, idx }))
       .filter((mode) => mode.available);
     if (available.length === 0) return undefined;
-    if (available.length === 1) {
+    if (available.length === 1 && !step.optional) {
       return {
         move: { kind: "choose", cards: [], modeIndex: available[0]!.idx },
         summary: `evaluated mode ${available[0]!.idx}`,
@@ -67,6 +67,9 @@ export async function decideByValue(
       );
       states.push(next);
     }
+    if (step.optional) {
+      states.push(structuredClone(state));
+    }
     const values = await scoreStates(
       states,
       seat,
@@ -78,6 +81,14 @@ export async function decideByValue(
       if (values[i]! > values[best]!) best = i;
     }
     const bestVal = values[best];
+    if (step.optional && best === available.length) {
+      return {
+        move: { kind: "choose", cards: [], decline: true },
+        summary: "evaluated mode: decline",
+        ...(bestVal === undefined ? {} : { value: bestVal }),
+        offered: [...available.map((m) => m.text), "decline"],
+      };
+    }
     return {
       move: { kind: "choose", cards: [], modeIndex: available[best]!.idx },
       summary: `evaluated mode: ${available[best]!.text}`,
@@ -953,9 +964,48 @@ async function applyApproximateMode(
   scoreStates: ScoreStatesFn,
 ): Promise<void> {
   const lower = text.toLowerCase();
+  if (/^(?:don't|do not|skip|neither|cancel)\b/.test(lower)) return;
   const numMatch = /(\d+)/.exec(lower);
   const n = numMatch ? Number(numMatch[1]) : 1;
   const opp = other(seat);
+  const mentionsOpp =
+    lower.includes("opponent") ||
+    lower.includes("rival") ||
+    lower.includes("they ");
+
+  if (!mentionsOpp && /\b(?:add|gain)\b.*\blife\b/.test(lower)) {
+    const moved = state.players[seat].deck.splice(0, n);
+    state.players[seat].life.unshift(...moved);
+    return;
+  }
+  if (
+    (mentionsOpp && /\btakes?\b.*\blife\b/.test(lower)) ||
+    /\bdeal\s+\d+\s+damage\b/.test(lower)
+  ) {
+    const moved = state.players[opp].life.splice(0, n);
+    state.players[opp].hand.push(...moved);
+    return;
+  }
+  if (!mentionsOpp && /\btrash\b.*\blife\b/.test(lower)) {
+    const moved = state.players[seat].life.splice(0, n);
+    state.players[seat].trash.push(...moved);
+    return;
+  }
+  if (!mentionsOpp && /\btake\b.*\blife\b/.test(lower)) {
+    const moved = state.players[seat].life.splice(0, n);
+    state.players[seat].hand.push(...moved);
+    return;
+  }
+  if (!mentionsOpp && /\badd\b.*\bdon!!/.test(lower)) {
+    const take = Math.min(n, state.players[seat].donDeck.length);
+    const added = state.players[seat].donDeck.splice(0, take);
+    if (lower.includes("rested")) {
+      state.players[seat].restedDon.push(...added);
+    } else {
+      state.players[seat].activeDon.push(...added);
+    }
+    return;
+  }
   if (
     (lower.includes("opponent") || lower.includes("rival")) &&
     (lower.includes("draw") || lower.includes("roba"))
