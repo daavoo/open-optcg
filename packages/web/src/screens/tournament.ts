@@ -1,5 +1,4 @@
 import { requireKnownCard } from "@one-piece-sim/cards";
-import { deckDisplayName } from "@one-piece-sim/decks";
 import { escapeHtml } from "../card-text.js";
 import type { Seat } from "../analytics.js";
 import {
@@ -14,7 +13,6 @@ import {
 } from "../board-skin.js";
 import { bindDeckBuilds, renderDeckBuilds } from "../deck-builds-view.js";
 import {
-  deckLabel,
   deckLeaderName,
   deckManifestFor,
   type SavedDeck,
@@ -28,9 +26,7 @@ import { bindAppDialogDismissal, toggleAppDialog } from "../dialogs.js";
 import { hydrateIcons, icon } from "../icons.js";
 import type { StorageLike } from "../match-resume.js";
 import {
-  DEFAULT_SURPRISE_RATE,
   META_LEADER_SHARES,
-  META_SNAPSHOT,
   sampleTournamentOpponents,
   type TournamentOpponentDraft,
 } from "../meta-distribution.js";
@@ -154,17 +150,6 @@ function formatPct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-function shortBuildLabel(
-  deckId: string,
-  savedDecks: Record<string, SavedDeck>,
-): string {
-  const saved = savedDecks[deckId];
-  if (saved) return saved.name;
-  const separator = deckId.indexOf(" ~ ");
-  if (separator >= 0) return deckId.slice(separator + 3);
-  return deckDisplayName(deckId);
-}
-
 function renderStepper(current: 1 | 2 | 3): string {
   const stageFor: Record<1 | 2 | 3, TournamentStage> = {
     1: "deck",
@@ -269,24 +254,18 @@ function renderSizeStep(
   state: TournamentState,
   ctx: TournamentContext,
 ): string {
-  const leaderName = deckLeaderName(state.yourDeckId, ctx.savedDecks);
-  const yourLabel = deckLabel(state.yourDeckId, ctx.savedDecks);
-
   const cards = TOURNAMENT_OPPONENT_COUNTS.map((count) => {
-    const totalPlayers = count + 1;
-    const rounds = tournamentRoundCount(totalPlayers);
+    const rounds = tournamentRoundCount(count + 1);
     const active = state.opponentCount === count;
-    const label =
-      count === 3
-        ? "Quick bracket"
-        : count === 7
-          ? "Local Store Battle"
-          : "Full tournament";
+    const unit = count === 1 ? "AI Opponent" : "AI Opponents";
+    const detail =
+      count > 1
+        ? `<span class="tournament-size-detail">${rounds} Swiss Rounds</span>`
+        : "";
     return `<button class="tournament-size-card${active ? " picked" : ""}" type="button" data-opponent-count="${count}" aria-pressed="${active}">
-      <span class="tournament-size-eyebrow">${escapeHtml(label)}</span>
       <strong class="tournament-size-number">${count}</strong>
-      <span class="tournament-size-unit">AI opponents</span>
-      <span class="tournament-size-detail">${totalPlayers} players &middot; ${rounds} Swiss rounds</span>
+      <span class="tournament-size-unit">${unit}</span>
+      ${detail}
     </button>`;
   }).join("");
 
@@ -296,71 +275,30 @@ function renderSizeStep(
       renderStepper(2),
       renderBoardSkinPicker(ctx.boardSkin()),
     )}
-    <div class="tournament-main tournament-main-centered">
-      <div class="tournament-deck-chip">
-        <span class="tournament-deck-chip-preview">${renderDeckLeaderPreview(ctx.savedDecks, state.yourDeckId)}</span>
-        <div>
-          <span class="eyebrow">Playing</span>
-          <strong>${escapeHtml(leaderName)}</strong>
-          <small>${escapeHtml(yourLabel)}</small>
-        </div>
-      </div>
-
-      <section class="menu-card tournament-size-panel">
-        <p class="eyebrow">Step 2 &middot; Tournament Size</p>
-        <h1>How many AI opponents?</h1>
-        <p class="tournament-subtitle">Bandai official Swiss format: Best of 1, 3 points per win, ranked by Match Points &rarr; OMW% &rarr; OOMW% &rarr; random tiebreak.</p>
-        <div class="tournament-size-grid">${cards}</div>
-      </section>
+    <div class="tournament-main tournament-main-centered tournament-size-stage">
+      <section class="tournament-size-grid" aria-label="AI opponents">${cards}</section>
     </div>
     ${footer.render()}
   </main>`;
-}
-
-function sourceBadge(opponent: TournamentOpponentDraft): string {
-  if (opponent.source === "edited") {
-    return `<span class="tournament-badge badge-edited">Edited</span>`;
-  }
-  if (opponent.source === "surprise") {
-    return `<span class="tournament-badge badge-surprise" title="Off-meta surprise draw">Surprise</span>`;
-  }
-  return `<span class="tournament-badge badge-meta">${(opponent.metaShare * 100).toFixed(1)}% meta</span>`;
 }
 
 function renderOpponentsStep(
   state: TournamentState,
   ctx: TournamentContext,
 ): string {
-  const totalPlayers = state.opponents.length + 1;
-  const rounds = tournamentRoundCount(totalPlayers);
-  const uniqueLeaders = new Set(state.opponents.map((opp) => opp.leader)).size;
-  const surpriseCount = state.opponents.filter(
-    (opp) => opp.source === "surprise",
-  ).length;
-  const editedCount = state.opponents.filter(
-    (opp) => opp.source === "edited",
-  ).length;
-
   const cards = state.opponents
     .map((opponent, index) => {
       const card = requireKnownCard(opponent.leader);
-      const colors = card.colors?.join(" / ") ?? "—";
-      const build = shortBuildLabel(opponent.deckId, ctx.savedDecks);
-      return `<article class="tournament-opponent-card source-${opponent.source}">
-        <header class="tournament-opponent-head">
-          <span class="tournament-opponent-seat">${escapeHtml(opponent.name)}</span>
-          ${sourceBadge(opponent)}
-        </header>
-        <div class="tournament-opponent-body">
-          <div class="tournament-opponent-preview">${renderDeckLeaderPreview(ctx.savedDecks, opponent.deckId)}</div>
-          <div class="tournament-opponent-info">
-            <strong>${escapeHtml(card.name)}</strong>
-            <span class="tournament-opponent-meta">${escapeHtml(opponent.leader)} &middot; ${escapeHtml(colors)}</span>
-            <span class="tournament-opponent-build" title="${escapeHtml(build)}">${escapeHtml(build)}</span>
-          </div>
-        </div>
-        <button class="secondary tournament-opponent-edit" type="button" data-edit-opponent="${index}">${icon("pencil", `Edit ${opponent.name}`)}Edit</button>
-      </article>`;
+      return `<button
+        class="tournament-opponent-card"
+        type="button"
+        data-edit-opponent="${index}"
+        aria-label="${escapeHtml(`Edit ${opponent.name}: ${card.name}`)}"
+        title="${escapeHtml(`Edit ${opponent.name}`)}"
+      >
+        <span class="tournament-opponent-preview">${renderDeckLeaderPreview(ctx.savedDecks, opponent.deckId)}</span>
+        <span class="tournament-opponent-seat">${escapeHtml(opponent.name)}</span>
+      </button>`;
     })
     .join("");
 
@@ -377,23 +315,13 @@ function renderOpponentsStep(
       renderStepper(3),
       renderBoardSkinPicker(ctx.boardSkin()),
     )}
-    <div class="tournament-main">
-      <section class="menu-card tournament-field-header">
-        <div>
-          <p class="eyebrow">Step 3 &middot; Review &amp; Edit Opponents</p>
-          <h1>${state.opponents.length} AI opponents &middot; ${rounds} Swiss rounds</h1>
-          <p class="tournament-subtitle">
-            ${uniqueLeaders} unique leader${uniqueLeaders === 1 ? "" : "s"} &middot; ${surpriseCount} surprise${surpriseCount === 1 ? "" : "s"}${editedCount ? ` &middot; ${editedCount} edited` : ""}.
-            Sampled from ${escapeHtml(META_SNAPSHOT.source)} ${escapeHtml(META_SNAPSHOT.format)} meta (${escapeHtml(META_SNAPSHOT.retrievedAt)}) with ${Math.round(DEFAULT_SURPRISE_RATE * 100)}% surprise slots, using each leader&rsquo;s top benchmarked list.
-          </p>
-        </div>
-        <div class="tournament-field-actions">
-          <button class="secondary" type="button" id="tournament-reroll">${icon("shuffle", "Re-roll field")}Re-roll field</button>
-          <button class="primary" type="button" id="tournament-start">${icon("swords", "Start tournament")}Start tournament</button>
-        </div>
-      </section>
+    <div class="tournament-main tournament-field-stage">
+      <div class="tournament-field-actions">
+        <button class="secondary" type="button" id="tournament-reroll">${icon("shuffle", "Re-roll field")}Re-roll field</button>
+        <button class="primary" type="button" id="tournament-start">${icon("swords", "Start tournament")}Start tournament</button>
+      </div>
 
-      <section class="tournament-opponent-grid" aria-label="AI opponents">
+      <section class="tournament-opponent-grid${state.opponents.length === 1 ? " is-single" : ""}" aria-label="AI opponents">
         ${cards}
       </section>
     </div>
@@ -405,11 +333,11 @@ function renderOpponentsStep(
 function tableOutcomeHtml(
   event: SwissTournament,
   table: TournamentTable,
+  savedDecks: Record<string, SavedDeck>,
 ): string {
   const name = (seat: number): string => {
     const player = event.players[seat]!;
-    const leader = requireKnownCard(player.leader).name;
-    return `<span class="swiss-seat${seat === YOU ? " you" : ""}">${escapeHtml(player.name)} <small class="swiss-leader-tag">${escapeHtml(leader)}</small></span>`;
+    return `<span class="swiss-seat${seat === YOU ? " you" : ""}"><span class="tournament-leader-thumb">${renderDeckLeaderPreview(savedDecks, player.deckId)}</span><span class="swiss-seat-name">${escapeHtml(player.name)}</span></span>`;
   };
   if (table.b === BYE) {
     return `<li class="swiss-table-row">${name(table.a)} <span class="swiss-outcome">Bye (+3 pts)</span></li>`;
@@ -500,28 +428,22 @@ function renderActiveStep(
   } else if (oppSeat !== null) {
     const youPlayer = event.players[YOU]!;
     const oppPlayer = event.players[oppSeat]!;
-    const oppLeader = requireKnownCard(oppPlayer.leader).name;
-    const youLeader = requireKnownCard(youPlayer.leader).name;
     heroHtml = `<section class="menu-card tournament-pairing-card">
-      <p class="eyebrow">Round ${roundNumber} of ${event.roundCount} &middot; Your Match</p>
       <div class="tournament-pairing-duel">
         <div class="tournament-pairing-seat">
           ${renderDeckLeaderPreview(ctx.savedDecks, youPlayer.deckId)}
           <strong>You</strong>
-          <span>${escapeHtml(youLeader)}</span>
           <small>${recordText(event, YOU)} &middot; ${matchPoints(event, YOU)} pts</small>
         </div>
         <span class="tournament-pairing-vs" aria-hidden="true">VS</span>
         <div class="tournament-pairing-seat">
           ${renderDeckLeaderPreview(ctx.savedDecks, oppPlayer.deckId)}
           <strong>${escapeHtml(oppPlayer.name)}</strong>
-          <span>${escapeHtml(oppLeader)}</span>
           <small>${recordText(event, oppSeat)} &middot; ${matchPoints(event, oppSeat)} pts</small>
         </div>
       </div>
       <div class="tournament-pairing-actions">
         <button class="primary" type="button" id="tournament-play-round">${icon("play", "Play round")}Play Round ${roundNumber}</button>
-        <p class="swiss-note small">Leaving a match before it finishes counts as a loss.</p>
       </div>
     </section>`;
   } else {
@@ -531,7 +453,6 @@ function renderActiveStep(
   const standingsRows = ranking
     .map((seat, index) => {
       const player = event.players[seat]!;
-      const leaderName = requireKnownCard(player.leader).name;
       const isChamp = done && !event.abandoned && seat === champSeat;
       const rowClasses = [
         seat === YOU ? "you" : "",
@@ -548,7 +469,7 @@ function renderActiveStep(
       return `<tr class="${rowClasses}">
         <td>${index + 1}</td>
         <td>${escapeHtml(player.name)}${statusTag}</td>
-        <td>${escapeHtml(leaderName)}</td>
+        <td class="tournament-standings-leader"><span class="tournament-leader-thumb">${renderDeckLeaderPreview(ctx.savedDecks, player.deckId)}</span></td>
         <td>${recordText(event, seat)}</td>
         <td><strong>${matchPoints(event, seat)}</strong></td>
         <td>${formatPct(opponentMatchWinRate(event, seat))}</td>
@@ -562,7 +483,7 @@ function renderActiveStep(
       (round, index) =>
         `<section class="swiss-round">
           <h3>Round ${index + 1}</h3>
-          <ul>${round.map((table) => tableOutcomeHtml(event, table)).join("")}</ul>
+          <ul>${round.map((table) => tableOutcomeHtml(event, table, ctx.savedDecks)).join("")}</ul>
         </section>`,
     )
     .reverse()
@@ -573,8 +494,8 @@ function renderActiveStep(
   return `<main class="setup-shell tournament-shell">
     ${renderTopbar(
       renderBrand(),
-      `<span class="tournament-event-pill">${event.players.length} Players &middot; Bandai Swiss</span>`,
-      `${renderBoardSkinPicker(ctx.boardSkin(), { compact: true })}<button class="text-button tournament-nav-back" type="button" id="tournament-leave">${icon("arrow-left", leaveLabel)}${leaveLabel}</button>`,
+      `<button class="text-button tournament-nav-back" type="button" id="tournament-leave">${icon("arrow-left", leaveLabel)}${leaveLabel}</button>`,
+      renderBoardSkinPicker(ctx.boardSkin()),
     )}
     <div class="tournament-main">
       ${heroHtml}
@@ -636,7 +557,8 @@ function playAiTables(state: TournamentState, ctx: TournamentContext): void {
   const tables = pendingAiTables(event);
   if (!tables.length) return;
   const round = event.rounds.length;
-  const pilot = strongestPilot(ctx);
+  // Off-screen AI-vs-AI tables use the rules pilot so 7- and 31-opponent rounds
+  // settle quickly without blocking on CPU neural-network inference.
   const headless: HeadlessTable[] = tables.map((table) => ({
     first: event.players[table.a]!.deck,
     second: event.players[table.b]!.deck,
@@ -661,12 +583,7 @@ function playAiTables(state: TournamentState, ctx: TournamentContext): void {
     if (!state.playingTable) ctx.rerender();
   };
   ctx
-    .playTables(headless, seedPrefix, pilot)
-    .catch(() =>
-      pilot === "rules"
-        ? Promise.reject(new Error("The other tables could not be played."))
-        : ctx.playTables(headless, seedPrefix, "rules"),
-    )
+    .playTables(headless, seedPrefix, "rules")
     .then(record, (error: unknown) => {
       if (state.event !== event) return;
       state.message = error instanceof Error ? error.message : String(error);

@@ -2,7 +2,7 @@
    TOURNAMENT FLOW
    Four-stage Bandai official Swiss wizard:
      1. Select your Leader / deck
-     2. Choose opponent count (3, 7, or 15 AI)
+     2. Choose opponent count (1, 7, or 31 AI)
      3. Review & edit auto-sampled meta opponents (+ surprises)
      4. Play Swiss rounds with official tiebreakers & post-loss prompt
    ========================================================================= */
@@ -204,19 +204,6 @@
   color: #1b6b49;
 }
 
-.tournament-event-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.35rem 0.85rem;
-  border-radius: 999px;
-  border: 1px solid var(--tournament-line);
-  background: rgba(34, 29, 22, 0.05);
-  color: var(--tournament-ink);
-  font: 600 0.72rem var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .tournament-main {
   display: grid;
   gap: 1.25rem;
@@ -227,7 +214,8 @@
   justify-items: center;
 }
 
-.setup-shell.tournament-shell > .tournament-deck-stage {
+.setup-shell.tournament-shell > .tournament-deck-stage,
+.setup-shell.tournament-shell > .tournament-size-stage {
   align-self: center;
   justify-items: center;
 }
@@ -374,8 +362,6 @@
   font-size: 1.15rem;
 }
 
-.tournament-size-panel .eyebrow,
-.tournament-field-header .eyebrow,
 .tournament-loss-card .eyebrow,
 .tournament-complete-card .eyebrow,
 .tournament-pairing-card .eyebrow {
@@ -386,8 +372,6 @@
   text-transform: uppercase;
 }
 
-.tournament-size-panel h1,
-.tournament-field-header h1,
 .tournament-loss-card h1,
 .tournament-complete-card h1,
 .tournament-pairing-card h1 {
@@ -411,66 +395,28 @@
 }
 
 /* Step 2: Opponent count selector */
-.tournament-deck-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 0.6rem 1rem 0.6rem 0.65rem;
-  border-radius: 12px;
-  border: 1px solid #e2ddd0;
-  background: #fbf9f5;
-  backdrop-filter: none;
-  color: var(--tournament-ink);
-}
-
-.tournament-deck-chip-preview {
-  width: 3.1rem;
-  flex-shrink: 0;
-}
-
-.tournament-deck-chip .eyebrow {
-  display: block;
-  margin: 0;
-  color: var(--tournament-muted);
-  font: 600 0.6rem var(--font-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.tournament-deck-chip strong {
-  display: block;
-  font: 700 0.95rem var(--font-display);
-}
-
-.tournament-deck-chip small {
-  display: block;
-  color: var(--tournament-muted);
-  font-size: 0.75rem;
-}
-
-.tournament-size-panel {
-  width: min(50rem, 100%);
-  gap: 0.9rem;
-  padding: clamp(1.5rem, 3.5vw, 2.4rem);
-  text-align: center;
-}
-
 .tournament-size-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  margin-top: 0.6rem;
+  gap: 1.1rem;
+  width: min(46rem, 100%);
+  margin-top: 0;
 }
 
 .tournament-size-card {
   display: grid;
+  align-content: center;
   justify-items: center;
-  gap: 0.35rem;
-  padding: 1.4rem 1rem;
-  border-radius: 12px;
-  border: 2px solid var(--menu-border);
-  background: var(--menu-field);
-  color: var(--menu-ink);
+  gap: 0.45rem;
+  min-height: 11rem;
+  padding: 1.8rem 1.25rem;
+  border-radius: 14px;
+  border: 2px solid #e2ddd0;
+  background: #fbf9f5;
+  color: var(--tournament-ink);
+  box-shadow:
+    0 2px 6px rgba(34, 29, 22, 0.06),
+    0 10px 24px rgba(34, 29, 22, 0.08);
   font: inherit;
   cursor: pointer;
   transition:
@@ -483,20 +429,17 @@
 .tournament-size-card:focus-visible {
   transform: translateY(-3px);
   border-color: var(--ember);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.16);
+  box-shadow:
+    0 4px 10px rgba(34, 29, 22, 0.08),
+    0 14px 28px rgba(34, 29, 22, 0.12);
 }
 
 .tournament-size-card.picked {
   border-color: var(--flag);
-  background: var(--menu-card);
-  box-shadow: inset 0 0 0 1px var(--flag);
-}
-
-.tournament-size-eyebrow {
-  color: var(--menu-muted);
-  font: 600 0.62rem var(--font-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  background: #ffffff;
+  box-shadow:
+    inset 0 0 0 1px var(--flag),
+    0 4px 12px rgba(34, 29, 22, 0.08);
 }
 
 .tournament-size-number {
@@ -509,121 +452,96 @@
 }
 
 .tournament-size-detail {
-  color: var(--menu-muted);
+  color: var(--tournament-muted);
   font: 500 0.78rem var(--font-mono);
 }
 
 /* Step 3: Opponents review & edit grid */
-.tournament-field-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem 1.5rem;
-  padding: 1.35rem 1.6rem;
-}
-
-.tournament-field-header > div:first-child {
-  display: grid;
-  gap: 0.35rem;
-  max-width: 42rem;
+.tournament-field-stage {
+  justify-items: center;
+  gap: 1.5rem;
 }
 
 .tournament-field-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem;
+  justify-content: center;
+  gap: 0.75rem;
 }
 
 .tournament-opponent-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
-  gap: 0.95rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.15rem;
+  width: 100%;
 }
 
 .tournament-opponent-card {
   display: grid;
-  gap: 0.7rem;
-  padding: 0.9rem;
-  border-radius: 12px;
-  border: 1px solid #e2ddd0;
-  background: #fbf9f5;
-  color: #221d16;
-  box-shadow:
-    0 2px 6px rgba(34, 29, 22, 0.06),
-    0 8px 18px rgba(34, 29, 22, 0.07);
-}
-
-.tournament-opponent-card.source-surprise {
-  border-color: rgba(199, 106, 56, 0.65);
-  background: linear-gradient(180deg, #fffaf0 0%, #fbf9f5 100%);
-}
-
-.tournament-opponent-card.source-edited {
-  border-color: rgba(79, 174, 134, 0.6);
-}
-
-.tournament-opponent-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  justify-items: center;
   gap: 0.5rem;
+  width: clamp(7.5rem, 13vw, 10rem);
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--tournament-ink);
+  font: inherit;
+  cursor: pointer;
 }
 
-.tournament-opponent-seat {
-  font: 700 0.78rem var(--font-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #5a5245;
+.tournament-opponent-grid.is-single .tournament-opponent-card {
+  width: min(clamp(12rem, 32vh, 18rem), 64vw);
 }
 
-.tournament-opponent-body {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.75rem;
+.tournament-opponent-card:focus-visible {
+  outline: 3px solid var(--ember);
+  outline-offset: 6px;
 }
 
 .tournament-opponent-preview {
-  width: 4.5rem;
-}
-
-.tournament-opponent-info {
-  display: grid;
-  gap: 0.2rem;
-  min-width: 0;
-}
-
-.tournament-opponent-info strong {
-  font: 700 0.95rem/1.25 var(--font-display);
-}
-
-.tournament-opponent-meta {
-  font: 500 0.72rem var(--font-mono);
-  color: #635d51;
-}
-
-.tournament-opponent-build {
-  font-size: 0.75rem;
-  color: #635d51;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tournament-opponent-edit {
+  display: block;
   width: 100%;
-  padding-block: 0.55rem;
-  border-color: #d8d1c5;
-  background: #f0ede4;
-  color: #221d16;
+}
+
+.tournament-opponent-preview .deck-select-preview {
+  width: 100%;
+}
+
+.tournament-opponent-preview .deck-select-leader-card {
+  border-radius: 10px;
+  box-shadow:
+    0 10px 24px rgba(34, 29, 22, 0.18),
+    0 2px 8px rgba(34, 29, 22, 0.1);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.tournament-opponent-card:hover .deck-select-leader-card,
+.tournament-opponent-card:focus-visible .deck-select-leader-card {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow:
+    0 16px 32px rgba(34, 29, 22, 0.24),
+    0 4px 12px rgba(34, 29, 22, 0.12);
+}
+
+.tournament-opponent-preview .deck-select-leader-card:not(.has-art) .card-top small {
+  font-size: 0.55rem;
+}
+
+.tournament-opponent-preview .deck-select-leader-card:not(.has-art) > strong {
+  padding: 0.45rem;
   font-size: 0.78rem;
 }
 
-.tournament-opponent-edit:hover {
-  border-color: var(--ember);
-  background: #fbf9f5;
+.tournament-opponent-seat {
+  font: 700 0.72rem var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tournament-muted);
 }
 
 /* Step 4: Active tournament hub */
@@ -721,11 +639,6 @@
   font: 700 1rem var(--font-display);
 }
 
-.tournament-pairing-seat span {
-  font-size: 0.85rem;
-  color: var(--menu-ink);
-}
-
 .tournament-pairing-seat small {
   font: 600 0.72rem var(--font-mono);
   color: var(--menu-muted);
@@ -778,6 +691,29 @@
   overflow-x: auto;
 }
 
+.tournament-leader-thumb {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.tournament-leader-thumb .deck-select-preview {
+  width: 100%;
+}
+
+.tournament-leader-thumb .deck-select-leader-card {
+  border-radius: 4px;
+  box-shadow: 0 2px 5px rgba(34, 29, 22, 0.16);
+}
+
+.tournament-standings td {
+  vertical-align: middle;
+}
+
+.tournament-standings-leader .tournament-leader-thumb {
+  display: block;
+  width: 2.2rem;
+}
+
 .tournament-standings tr.dropped td {
   opacity: 0.58;
 }
@@ -796,7 +732,7 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.25rem 0;
+  padding: 0.35rem 0;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 }
 
@@ -808,27 +744,26 @@
 }
 
 .swiss-seat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.swiss-seat .tournament-leader-thumb {
+  width: 1.75rem;
+}
+
+.swiss-seat-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.swiss-leader-tag {
-  color: var(--menu-muted);
-  font-weight: 400;
 }
 
 .tournament-message {
   text-align: center;
   color: #82241d;
   text-shadow: none;
-}
-
-/* Override button contrast inside light menu-card panels */
-.tournament-opponent-card .secondary:not(.action-button) {
-  border-color: #d8d1c5;
-  background: #f0ede4;
-  color: #221d16;
 }
 
 @media (max-width: 900px) {

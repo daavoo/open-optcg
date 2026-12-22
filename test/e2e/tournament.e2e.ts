@@ -17,10 +17,12 @@ async function settleTurnOrder(page: Page): Promise<void> {
   }
 }
 
-test("tournament flow: pick leader, size (3/7/15), edit opponents, play round, continue/abandon after loss", async ({
+test.describe.configure({ mode: "serial" });
+
+test("tournament flow: pick leader, size (1/7/31), edit opponents, play round, continue/abandon after loss", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(appUrl);
 
@@ -43,21 +45,39 @@ test("tournament flow: pick leader, size (3/7/15), edit opponents, play round, c
   );
   await page.locator("#tournament-next-size").click();
 
-  // Step 2: Pick AI opponent count (3, 7, 15); top-left brand stays visible and stepper navigates
+  // Step 2: Pick AI opponent count (1, 7, 31); top-left brand stays visible and stepper navigates
   await expect(page.locator(".tournament-brand")).toBeVisible();
   await expect(page.locator(".tournament-size-grid")).toBeVisible();
   await page.locator('[data-tournament-step="deck"]').click();
   await expect(page.locator("#tournament-leader-button")).toBeVisible();
   await page.locator('[data-tournament-step="size"]').click();
   await expect(page.locator(".tournament-size-grid")).toBeVisible();
-  await expect(page.locator('[data-opponent-count="3"]')).toBeVisible();
-  await expect(page.locator('[data-opponent-count="7"]')).toBeVisible();
-  await expect(page.locator('[data-opponent-count="15"]')).toBeVisible();
-  await page.locator('[data-opponent-count="3"]').click();
+  await expect(page.locator("body")).not.toContainText("How many AI opponents?");
+  await expect(page.locator("body")).not.toContainText("Quick bracket");
+  const oneCard = page.locator('[data-opponent-count="1"]');
+  const sevenCard = page.locator('[data-opponent-count="7"]');
+  const thirtyOneCard = page.locator('[data-opponent-count="31"]');
+  await expect(oneCard).toBeVisible();
+  await expect(oneCard).toContainText("1");
+  await expect(oneCard).toContainText("AI Opponent");
+  await expect(oneCard).not.toContainText("Swiss");
+  await expect(sevenCard).toBeVisible();
+  await expect(sevenCard).toContainText("7");
+  await expect(sevenCard).toContainText("3 Swiss Rounds");
+  await expect(thirtyOneCard).toBeVisible();
+  await expect(thirtyOneCard).toContainText("31");
+  await expect(thirtyOneCard).toContainText("5 Swiss Rounds");
+  await sevenCard.click();
 
   // Step 3: Review and edit auto-selected meta opponents
   await expect(page.locator(".tournament-brand")).toBeVisible();
-  await expect(page.locator(".tournament-opponent-card")).toHaveCount(3);
+  await expect(page.locator(".tournament-opponent-card")).toHaveCount(7);
+  await expect(page.locator("body")).not.toContainText(
+    "Review & Edit Opponents",
+  );
+  await expect(page.locator("body")).not.toContainText("OPlayTCG Ranked");
+  await expect(page.locator("body")).not.toContainText("% meta");
+  await expect(page.locator("body")).not.toContainText("Surprise");
   await page.locator('[data-edit-opponent="0"]').click();
   const picker = page.locator("#opponent-deck-picker");
   await expect(picker).toBeVisible();
@@ -68,19 +88,26 @@ test("tournament flow: pick leader, size (3/7/15), edit opponents, play round, c
   await expect(picker).toBeHidden();
   await expect(
     page.locator(".tournament-opponent-card").first(),
-  ).toContainText("Buggy");
-  await expect(
-    page.locator(".tournament-opponent-card").first(),
-  ).toContainText("Edited");
+  ).toHaveAttribute("aria-label", /Buggy/);
 
   // Re-roll regenerates opponents
   await page.locator("#tournament-reroll").click();
-  await expect(page.locator(".tournament-opponent-card")).toHaveCount(3);
+  await expect(page.locator(".tournament-opponent-card")).toHaveCount(7);
 
   // Step 4: Start Bandai Swiss tournament
   await page.locator("#tournament-start").click();
   await expect(page.locator(".tournament-standings")).toContainText("OMW%");
   await expect(page.locator(".tournament-standings")).toContainText("OOMW%");
+  await expect(page.locator("body")).not.toContainText(
+    "Leaving a match before it finishes counts as a loss.",
+  );
+  await expect(page.locator(".tournament-pairing-seat > span")).toHaveCount(0);
+  await expect(
+    page.locator(".tournament-standings-leader .deck-select-leader-card"),
+  ).toHaveCount(8);
+  await expect(
+    page.locator(".swiss-seat .deck-select-leader-card"),
+  ).toHaveCount(8);
   await expect(page.locator("#tournament-play-round")).toContainText(
     "Play Round 1",
   );
@@ -104,7 +131,7 @@ test("tournament flow: pick leader, size (3/7/15), edit opponents, play round, c
   await expect(page.locator("#tournament-loss-prompt")).toHaveCount(0);
   await expect(page.locator("#tournament-play-round")).toContainText(
     "Play Round 2",
-    { timeout: 60_000 },
+    { timeout: 90_000 },
   );
 });
 
@@ -114,7 +141,7 @@ test("tournament flow: abandon after a loss ends the event as dropped", async ({
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(appUrl);
   await page.locator("#tournament-next-size").click();
-  await page.locator('[data-opponent-count="3"]').click();
+  await page.locator('[data-opponent-count="7"]').click();
   await page.locator("#tournament-start").click();
   await page.locator("#tournament-play-round").click();
   await settleTurnOrder(page);

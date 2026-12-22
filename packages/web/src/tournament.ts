@@ -8,7 +8,7 @@ import {
   type TournamentOpponentDraft,
 } from "./meta-distribution.js";
 
-export const TOURNAMENT_OPPONENT_COUNTS = [3, 7, 15] as const;
+export const TOURNAMENT_OPPONENT_COUNTS = [1, 7, 31] as const;
 export type TournamentOpponentCount =
   (typeof TOURNAMENT_OPPONENT_COUNTS)[number];
 

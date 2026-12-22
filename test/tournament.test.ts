@@ -39,7 +39,7 @@ function memoryStorage(): StorageLike {
   };
 }
 
-function buildTournament(count: 3 | 7 | 15, seed = "tourney-seed"): SwissTournament {
+function buildTournament(count: number, seed = "tourney-seed"): SwissTournament {
   const yourDeckId = "(Red) Monkey.D.Luffy - Starter Deck 31";
   const manifest = findDeckManifest(yourDeckId)!;
   const opponents = sampleTournamentOpponents(count, `${seed}:field`, null);
@@ -48,9 +48,9 @@ function buildTournament(count: 3 | 7 | 15, seed = "tourney-seed"): SwissTournam
 
 describe("Bandai official Swiss tournament", () => {
   it.each([
-    [3, 2],
+    [1, 1],
     [7, 3],
-    [15, 4],
+    [31, 5],
   ] as const)(
     "runs %i AI opponents across %i rounds with no rematches and an undefeated champion",
     (aiCount, expectedRounds) => {
