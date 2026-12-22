@@ -901,14 +901,31 @@ function runHarvester(
   const nextTurnLines: string[] = [];
 
   let totalMatches = 0;
+  let skippedDuplicateMatches = 0;
+  const seenMatchIds = new Set<string>();
   let skippedInvalidSnapshots = 0;
   let midgameUnique = 0;
   let midgameOversampled = 0;
   let teacherAttempted = 0;
   let teacherMatched = 0;
 
-  for (const runDir of replayDirs) {
-    const compactMap = loadTrainingCompactMap(runDir);
+  // Prefer full replay captures (`human-wire-*`, which carry both seats' .replay.json decklists) over live logs.
+  const orderedDirs = [...replayDirs].sort((a, b) => {
+    const aHuman = basename(a).startsWith("human-wire-") ? 0 : 1;
+    const bHuman = basename(b).startsWith("human-wire-") ? 0 : 1;
+    return aHuman !== bHuman ? aHuman - bHuman : a.localeCompare(b);
+  });
+
+  // Share live bot observations/values across dirs so deduplicated human-wire-* captures keep T+1 labels and value drops.
+  const globalCompactMap = new Map<string, TrainingCompactRow>();
+  for (const dir of replayDirs) {
+    for (const [k, v] of loadTrainingCompactMap(dir)) {
+      if (!globalCompactMap.has(k)) globalCompactMap.set(k, v);
+    }
+  }
+
+  for (const runDir of orderedDirs) {
+    const compactMap = globalCompactMap;
     const files = readdirSync(runDir)
       .filter((f) => isReplayLogFile(f))
       .sort();
@@ -917,6 +934,13 @@ function runHarvester(
       const filePath = join(runDir, file);
       const parsed = parseWireLog(filePath);
       if (!parsed) continue;
+      if (parsed.matchId) {
+        if (seenMatchIds.has(parsed.matchId)) {
+          skippedDuplicateMatches += 1;
+          continue;
+        }
+        seenMatchIds.add(parsed.matchId);
+      }
       totalMatches += 1;
 
       const { matchId, observerSeat, winner, frames, decisionValuesByTurn } =
@@ -1277,9 +1301,14 @@ function runHarvester(
             );
           };
 
+          const tcSeat: OplaySeat | null = tc
+            ? tc.seat === "p1"
+              ? 0
+              : 1
+            : null;
           if (
             tc &&
-            activeSeat === observerSeat &&
+            activeSeat === tcSeat &&
             tc.compact.options.length >= 2
           ) {
             emitNextTurn(tc.compact, tc.probs, tc.chosen, tc.outcome, tc.game);
@@ -1417,7 +1446,7 @@ function runHarvester(
 
   process.stderr.write(
     [
-      `Harvest complete (${totalMatches} matches from ${replayDirs.length} dir(s)):`,
+      `Harvest complete (${totalMatches} matches from ${replayDirs.length} dir(s)${skippedDuplicateMatches > 0 ? `, ${skippedDuplicateMatches} duplicate matchId(s) skipped` : ""}):`,
       `  1. human-decklists.json:       ${decklists.length} unique (${decklists.filter((d) => d.curatedCandidate).length} >=32/50 candidates)`,
       `  2. midgame-starts.jsonl:       ${midgameLines.length} rows (${midgameUnique} unique, ${midgameOversampled} oversampled 2x, ${skippedInvalidSnapshots} skipped)`,
       `  3. human-teacher-compact.npz:  ${teacherMatched} matched / ${teacherAttempted} attempted winning-player decisions`,

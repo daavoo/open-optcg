@@ -1,6 +1,8 @@
 import {
   CURATED_BUILDS,
   EVENT_BUILDS,
+  LADDER_BUILDS,
+  META_TOP20_BUILDS,
   deckBuildId,
 } from "@one-piece-sim/decks";
 
@@ -24,6 +26,8 @@ export const POOLED_BUILD_IDS: ReadonlySet<string> = new Set(
 export const DECK_VARIANTS: readonly DeckVariant[] = [
   ...CURATED_BUILDS,
   ...EVENT_BUILDS,
+  ...LADDER_BUILDS,
+  ...META_TOP20_BUILDS,
 ]
   .filter((build) => !POOLED_BUILD_IDS.has(deckBuildId(build)))
   .map(({ base, label, cards, source }) => ({ base, label, cards, source }));

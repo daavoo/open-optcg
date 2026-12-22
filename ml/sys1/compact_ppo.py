@@ -54,29 +54,30 @@ from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION,
                       OPTION_NUMBERS, V2_ZONES, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
                       check_version, collate, globals_of, kinds_of, known_cards, known_globals, known_options, known_zones, load_card_vectors,
                       load_widened, merge_lora, options_of, size_order, zones_of)
-from .evaluate import catalog, deck_leaders, deck_variants, head_to_head, paired_difference, play_vs_rules, read_deck_list
+from .evaluate import (DeckFilter, catalog, deck_leaders, deck_variants, head_to_head,
+                       paired_difference, play_vs_rules, read_deck_list)
 from .ppo import gae, outcome
 from . import timers
 from .timers import timed
 
 
-def learning_rate(schedule: str, iteration: int, iterations: int, peak: float, final: float, start: float, warmup: float) -> float:
+def learning_rate(schedule: str, iteration: int, iterations: int, peak: float, final: float,
+                  warmup: float = 0.0, lr_div: float = 10.0) -> float:
     """The rate for `iteration` (from 1) of `iterations`.
 
-    "onecycle" is Smith's one-cycle as PyTorch's `OneCycleLR` draws it: a
-    cosine rise from `start` to `peak` over the first `warmup` share of the
-    run, then a cosine fall to `final`. The rise is what lets a warm restart
-    reach a peak it could not start at: a trained student's first updates at
-    full rate overshoot the KL guard and spend the run's entropy.
+    With `warmup > 0`, the first `warmup` share of the run ramps linearly from
+    `peak / lr_div` to `peak` so Adam's second moments settle before full steps
+    are taken; after warmup, `constant` holds `peak` and `linear` decays from
+    `peak` to `final`.
     """
     t = (iteration - 1) / max(iterations - 1, 1)
+    if warmup > 0.0 and t < warmup:
+        start = peak / max(lr_div, 1.0)
+        return start + (peak - start) * (t / warmup)
     if schedule == "constant":
         return peak
-    if schedule == "linear":
-        return peak + (final - peak) * t
-    if t < warmup:
-        return start + (peak - start) * (1 - math.cos(math.pi * t / warmup)) / 2
-    return final + (peak - final) * (1 + math.cos(math.pi * (t - warmup) / max(1 - warmup, 1e-9))) / 2
+    decay_t = (t - warmup) / max(1.0 - warmup, 1e-9) if warmup > 0.0 else t
+    return peak + (final - peak) * decay_t
 
 
 class League:
@@ -300,6 +301,39 @@ def human_bc_losses(model, batch, coef):
     return coef * nll, nll
 
 
+def awr_losses(model, batch, coef, value_coef: float = 0.5, target_prob: float = 0.40):
+    """Advantage-weighted log-likelihood + contrastive suppression + rollout Q regression (`--awr-corpus`).
+
+    Positive-weight rows (`awr_weight > 0`) lift dormant actions (`pi ~ 1e-5`) up
+    toward `target_prob` via a smooth softplus ceiling. Negative-weight rows
+    (`awr_weight < 0`) act as matched non-removal contrastive anchors on the same
+    card, penalizing `pi(a)` whenever it rises above `0.005` so context-free card
+    biases cancel out and updates route through opponent-conditioned attention.
+    Post-action rows (`awr_weight == 0`) contribute only to `value_mse`.
+    """
+    logits, values = model(batch)
+    logp_all = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
+    logp = mx.take_along_axis(logp_all, batch["chosen"][:, None].astype(mx.int32), axis=-1).squeeze(-1)
+    weights = batch["awr_weight"]
+    pos_w = mx.maximum(weights, 0.0)
+    neg_w = mx.maximum(-weights, 0.0)
+    if 0.0 < target_prob < 1.0:
+        target_logp = math.log(target_prob)
+        pos_loss_row = nn.softplus((target_logp - logp) * 4.0) * 0.25
+    else:
+        pos_loss_row = -logp
+    neg_floor_logp = math.log(0.005)
+    neg_loss_row = nn.softplus((logp - neg_floor_logp) * 4.0) * 0.25
+    w_sum = pos_w.sum() + neg_w.sum()
+    policy_nll = mx.where(
+        w_sum > 1e-6,
+        (pos_w * pos_loss_row + neg_w * neg_loss_row).sum() / mx.maximum(w_sum, 1e-6),
+        mx.array(0.0),
+    )
+    value_mse = ((values - batch["awr_q"]) ** 2).mean()
+    return coef * (policy_nll + value_coef * value_mse), (policy_nll, value_mse)
+
+
 def load_replay_starts(path: Path) -> list[dict]:
     """Load `TableSnapshot` entries from `midgame-starts.jsonl` (`--replay-starts`)."""
     snapshots: list[dict] = []
@@ -368,6 +402,33 @@ def load_human_bc_corpus(path: Path, leaders: set[str] | None = None) -> tuple[C
     if len(valid) == 0:
         return None
     return corpus, {"chosen": chosen}, valid
+
+
+def load_awr_corpus(path: Path, leaders: set[str] | None = None) -> tuple[CompactCorpus, dict, np.ndarray] | None:
+    """Load `awr-corpus.npz` produced by `sys1.discover_actions` (`--awr-corpus`)."""
+    if not path.exists():
+        return None
+    part = np.load(path)
+    if "glob" not in part or len(part["glob"]) == 0:
+        return None
+    corpus = CompactCorpus.load([path])
+    chosen = np.asarray(part["chosen"], dtype=np.int32)
+    awr_weight = np.asarray(part["awr_weight"], dtype=np.float32)
+    awr_q = np.asarray(part["awr_q"], dtype=np.float32)
+    value_only = (
+        np.asarray(part["awr_value_only"], dtype=np.int32)
+        if "awr_value_only" in part
+        else np.zeros_like(chosen)
+    )
+    usable = (np.abs(awr_weight) > 0) | (value_only > 0)
+    if leaders and "leaders" in part:
+        row_leaders = np.asarray(part["leaders"]).astype(str)
+        valid = np.flatnonzero(np.isin(row_leaders, sorted(leaders)) & usable).astype(np.int64)
+    else:
+        valid = np.flatnonzero(usable).astype(np.int64)
+    if len(valid) == 0:
+        return None
+    return corpus, {"chosen": chosen, "awr_weight": awr_weight, "awr_q": awr_q}, valid
 
 
 class Schedule:
@@ -480,6 +541,7 @@ class Rollouts:
         mirror: float = 0.0, close: float = 0.0, opponent_pilot: list[str] | None = None,
         deck_weights: dict[str, float] | None = None, matchup_power: float = 0.0, deck_power: float = 0.0,
         teachers: dict[str, object] | None = None,
+        specialists: dict[str, object] | None = None, exploiter_share: float = 0.0,
         variants: dict[str, list[str]] | None = None, variant_share: float = 0.0,
         schedule: int = 0, rivals: Rivals | None = None,
         opponent_weights: dict[str, float] | None = None, opponent_temper: float = 0.7, opponent_floor: float = 0.15,
@@ -501,6 +563,9 @@ class Rollouts:
         # Deck -> the specialist whose policy the learner is pulled toward
         # whenever it pilots that deck (`--teacher`).
         self.teachers = teachers or {}
+        # Leader -> the specialist the opponent seat plays when its Leader is
+        # one (`--opponent-adapters`): the opponent is the model we ship.
+        self.specialists = specialists or {}
         # Python draws both decks (rather than the server) whenever the pairing
         # is chosen, so every trajectory knows the deck it piloted.
         # A drawn deck is played as one of its variants (`--variant-share`):
@@ -513,7 +578,7 @@ class Rollouts:
         self.varied: set[int] = set()
         self.replayed: set[int] = set()
         self.draws = bool(pilot or mirror or close or opponent_pilot or deck_weights or deck_power or teachers
-                          or self.variant_share or schedule or opponent_weights)
+                          or self.variant_share or schedule or opponent_weights or self.specialists)
         self.leaders_map = leaders_map or {}
         self.replay_prob = float(replay_prob) if replay_starts else 0.0
         self.replay_pool: list[tuple[dict, tuple[str, ...]]] = []
@@ -563,6 +628,16 @@ class Rollouts:
                 norm_all = raw_all / raw_all.sum()
                 mixed_all = (1.0 - opponent_floor) * norm_all + opponent_floor / len(deck_ids)
                 self.opp_pool_w = {d: float(mixed_all[i]) for i, d in enumerate(deck_ids)}
+        # `--exploiter-share`: a share of games against a specialist on a deck
+        # of its own Leader -- the opponent the adapter was trained to be,
+        # drawn where the meta plays it rather than waiting for the league to
+        # draw that deck (`--opponent-adapters`). The pool is the decks the
+        # specialists cover, weighted like any other opponent.
+        self.exploiter_share = exploiter_share if (self.specialists and deck_ids) else 0.0
+        self.specialist_decks = (
+            [d for d in (deck_ids or []) if self.specialist_for(d) is not None]
+            if self.exploiter_share else []
+        )
         # How often each deck is the learner's: weighted where it is piloted
         # furthest behind (`--deck-weights`), otherwise uniform.
         # With `deck_power` the weights follow training instead: each draw
@@ -603,7 +678,9 @@ class Rollouts:
         # slot -> (seat, member name, policy) of a league game's frozen opponent
         self.opponent: dict[int, tuple[str, str, object]] = {}
         self.results = {"self_games": 0, "rules_games": 0, "rules_won": 0, "league_games": 0, "league_won": 0,
-                        "truncated": 0, "failed": 0, "variant_games": 0, "replay_games": 0}
+                        "truncated": 0, "failed": 0, "variant_games": 0, "replay_games": 0,
+                        "specialist_games": 0, "specialist_won": 0,
+                        "exploiter_games": 0, "exploiter_won": 0}
 
     def group(self, slot: int) -> int:
         # Each worker holds games of both groups, so neither phase idles half of them.
@@ -620,7 +697,8 @@ class Rollouts:
         """
         if slot not in self.upcoming:
             draw = self.rng.random()
-            if draw < self.rules + self.league_share or self.draws:
+            share = self.rules + self.league_share + self.exploiter_share
+            if draw < share or self.draws:
                 seat = "p1" if self.rng.random() < 0.5 else "p2"
             else:
                 seat = "p1"
@@ -631,6 +709,8 @@ class Rollouts:
             elif draw < self.rules + self.league_share:
                 kind, seats, rules = "league", {seat}, "none"
                 opponent = (other, *self.league.pick())
+            elif draw < share:
+                kind, seats, rules = "exploiter", {seat}, "none"
             else:
                 kind, seats, rules = "self", {"p1", "p2"}, "none"
             decks = {"p1": "random", "p2": "random"}
@@ -655,6 +735,13 @@ class Rollouts:
                     # and both seats produce valid training trajectories.
                     mine = str(self.rng.choice(self.pilot_pool, p=self.pilot_probs()))
                     theirs = str(self.rng.choice(self.pilot))
+                elif kind == "exploiter" and self.specialist_decks:
+                    mine = str(self.rng.choice(self.pilot_pool, p=self.pilot_probs()))
+                    pool = self.specialist_decks
+                    pw = np.array([(self.opp_pool_w or {}).get(d, 1e-6) for d in pool], dtype=np.float64)
+                    if self.matchup_power:
+                        pw = pw * np.array([(1 - self.vs_rate(self.base_of.get(d, d))) ** self.matchup_power for d in pool])
+                    theirs = str(self.rng.choice(pool, p=pw / pw.sum()))
                 else:
                     mine = str(self.rng.choice(self.pilot_pool, p=self.pilot_probs()))
                     theirs = self.opponent_deck(mine)
@@ -665,8 +752,13 @@ class Rollouts:
                 decks = {seat: self.vary(deck) for seat, deck in decks.items()}
             if kind == "league" and self.rivals and (rival := self.rivals.pick(decks[other])):
                 opponent = (other, *rival)
+            # The opponent is the model we ship: on a deck whose Leader has a
+            # specialist, the specialist plays that seat (`--opponent-adapters`).
+            if kind in ("league", "exploiter") and (specialist := self.specialist_for(decks[other])):
+                opponent = (other, *specialist)
             spec = {"id": slot, **decks, "rules": rules, "seed": f"{self.seed}-{slot}-{self.generation[slot]}"}
-            if self.replay_pool and self.replay_prob > 0.0 and self.rng.random() < self.replay_prob:
+            if (self.replay_pool and self.replay_prob > 0.0 and kind != "exploiter"
+                    and self.rng.random() < self.replay_prob):
                 snap, matching_seats = self.replay_pool[int(self.rng.integers(len(self.replay_pool)))]
                 r_seat = matching_seats[int(self.rng.integers(len(matching_seats)))]
                 r_other = "p2" if r_seat == "p1" else "p1"
@@ -678,7 +770,7 @@ class Rollouts:
                     # snapshot's own Leader decides which rival sits here.
                     their_leader = snap["players"][r_other]["leader"]["cardNumber"]
                     rival = self.rivals.pick_leader(their_leader) if self.rivals else None
-                    opponent = (r_other, *(rival or self.league.pick()))
+                    opponent = (r_other, *(self.specialist_for(their_leader) or rival or self.league.pick()))
                 else:
                     seats = set(matching_seats) if self.pilot else {"p1", "p2"}
                     rules = "none"
@@ -696,6 +788,13 @@ class Rollouts:
             self.generation[slot] += 1
             self.upcoming[slot] = {"seats": seats, "spec": spec, "kind": kind, "opponent": opponent, "pairing": pairing}
         return self.upcoming[slot]
+
+    def specialist_for(self, key: str) -> tuple[str, object] | None:
+        """The opponent seat's policy when its Leader has a specialist
+        (`--opponent-adapters`), as `(name, policy)`; `key` is a deck or a Leader."""
+        leader = self.leaders_map.get(key) or self.leaders_map.get(key.split(" ~ ", 1)[0], key)
+        policy = self.specialists.get(leader)
+        return (f"specialist:{leader}", policy) if policy is not None else None
 
     def pilot_probs(self) -> np.ndarray | None:
         if not self.deck_power:
@@ -723,6 +822,10 @@ class Rollouts:
 
     def vary(self, deck: str) -> str:
         ids = self.variants.get(deck)
+        if ids is None and "~ OPlayTCG OP18 " in deck:
+            base = self.base_of.get(deck)
+            if base:
+                ids = [v for v in self.variants.get(base, ()) if "~ OPlayTCG OP18 " in v and v != deck]
         if ids and self.rng.random() < self.variant_share:
             return str(self.rng.choice(ids))
         return deck
@@ -774,7 +877,7 @@ class Rollouts:
         self.kind[slot] = upcoming["kind"]
         played = {seat: upcoming["spec"][seat] for seat in ("p1", "p2")}
         self.decks[slot] = {seat: self.base_of.get(deck, deck) for seat, deck in played.items()}
-        if any(deck in self.base_of for deck in played.values()):
+        if self.variant_share and any(deck in self.base_of for deck in played.values()):
             self.varied.add(slot)
         if "snapshot" in upcoming["spec"]:
             self.replayed.add(slot)
@@ -833,6 +936,9 @@ class Rollouts:
                     self.results[f"{kind}_won"] += int(won)
                     if opponent and not truncated:
                         self.league.record(opponent[1], won)
+                        if opponent[1].startswith("specialist:"):
+                            self.results["specialist_games"] += 1
+                            self.results["specialist_won"] += int(won)
                         if decks and opponent[0] in decks:
                             entry = self.vs_deck.setdefault(decks[opponent[0]], [0.0, 0.0])
                             entry[0] = entry[0] * 0.995 + won
@@ -1039,10 +1145,11 @@ MAX_STALENESS = 2
 # `--iterations`, the generation counters are one per `--concurrent` slot, the
 # weights saved have the shape `--lora` and `--aux-hidden` give the model, and
 # the league is restored rather than rebuilt from `--league-seed`.
-RESUME_ARGS = ("init", "out", "iterations", "lr", "lr_final", "lr_schedule", "lr_div", "warmup", "kick", "kick_final",
-               "concurrent", "lora", "lora_alpha", "aux_hidden", "league", "league_seed", "schedule",
-               "text_encoder", "text_layers", "text_heads", "text_max_len", "card_facts_coef", "freeze_encoder",
-               "gamma", "entropy_final")
+RESUME_ARGS = ("init", "out", "iterations", "lr", "lr_final", "lr_schedule", "warmup", "lr_div",
+               "new_layers_lr",
+               "kick", "kick_final", "kick_horizon", "concurrent", "lora", "lora_alpha", "aux_hidden",
+               "league", "league_seed", "schedule", "text_encoder", "text_layers", "text_heads",
+               "text_max_len", "card_facts_coef", "freeze_encoder", "gamma", "entropy_final", "lr_kl")
 
 
 def resume_identity(args: argparse.Namespace, schedule: str, lr_final: float) -> dict:
@@ -1064,6 +1171,13 @@ def resume_identity(args: argparse.Namespace, schedule: str, lr_final: float) ->
         del values["gamma"]
     if args.entropy_final is None:
         del values["entropy_final"]
+    if not args.warmup:
+        del values["warmup"]
+        del values["lr_div"]
+    if args.new_layers_lr == 1.0:
+        del values["new_layers_lr"]
+    if args.kick_horizon == 1.0:
+        del values["kick_horizon"]
     values.update(lr_schedule=schedule, lr_final=lr_final, init=str(Path(args.init).resolve()),
                   out=str(Path(args.out).resolve()), league_seed=[str(Path(p).resolve()) for p in args.league_seed])
     return values
@@ -1075,7 +1189,9 @@ def resume_mismatches(recorded: dict, current: dict) -> list[str]:
             for k in current if recorded.get(k) != current[k]]
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
+    """The command line: `sys1.cycle` reads this parser too, to check that a
+    recipe's keys are real flags and to report the defaults it inherits."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--init", required=True, help="a compact checkpoint (sys1.compact train)")
     parser.add_argument("--out", required=True)
@@ -1086,14 +1202,17 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=3e-5)
     parser.add_argument("--new-columns-lr", type=float, default=1.0,
                         help="step multiplier for the input columns --init lacked (zero-started by load_widened)")
+    parser.add_argument("--new-layers-lr", type=float, default=1.0,
+                        help="step multiplier for block Linear modules that were zero-initialized in --init (grow_model)")
     parser.add_argument("--lr-final", type=float, default=None)
     parser.add_argument(
-        "--lr-schedule", choices=["constant", "linear", "onecycle"], default=None,
-        help="default: linear to --lr-final if given, else constant. onecycle: cosine rise from --lr/--lr-div "
-             "to --lr over --warmup of the run, then cosine fall to --lr-final (default --lr/10)",
+        "--lr-schedule", choices=["constant", "linear"], default=None,
+        help="default: linear to --lr-final if given, else constant",
     )
-    parser.add_argument("--lr-div", type=float, default=10.0, help="onecycle: the starting rate is --lr over this")
-    parser.add_argument("--warmup", type=float, default=0.3, help="onecycle: the share of iterations spent rising")
+    parser.add_argument("--warmup", type=float, default=0.0,
+                        help="share of iterations ramping linearly from --lr / --lr-div to --lr (0: off)")
+    parser.add_argument("--lr-div", type=float, default=10.0,
+                        help="initial rate divisor during --warmup")
     parser.add_argument("--clip", type=float, default=0.2)
     parser.add_argument("--value-coef", type=float, default=0.5)
     parser.add_argument("--entropy-coef", type=float, default=0.01)
@@ -1114,12 +1233,29 @@ def main() -> None:
     parser.add_argument("--human-bc-leaders", nargs="*", default=None, help="optional Leader codes to filter --human-bc-corpus")
     parser.add_argument("--lam", type=float, default=0.95)
     parser.add_argument("--target-kl", type=float, default=0.02)
+    parser.add_argument(
+        "--lr-kl", type=float, default=0.0,
+        help="target KL for the learning rate: after each iteration the rate is scaled toward it "
+             "(the measured KL over the target, gain 0.5, clamped to [0.5, 2] a step and [lr/10, lr*10] overall); "
+             "0: use --lr-schedule. The rate the iteration used is logged as `lr`",
+    )
     parser.add_argument("--rules", type=float, default=0.15, help="share of games against a rules agent")
     parser.add_argument("--concurrent", type=int, default=1024)
     parser.add_argument("--workers", type=int, default=14)
     parser.add_argument("--eval-every", type=int, default=10, help="0: no checks, not even the start's")
     parser.add_argument("--eval-games", type=int, default=1240)
     parser.add_argument("--eval-workers", type=int, default=6)
+    parser.add_argument(
+        "--guard-every", type=int, default=0,
+        help="every N iterations, play the checkpoint head to head against --init; stop the run when it is "
+             "behind by more than --guard-drop (0: off). The one check that sees a policy drifting away from "
+             "its start while KL sits on target",
+    )
+    parser.add_argument("--guard-games", type=int, default=500)
+    parser.add_argument("--guard-drop", type=float, default=0.02,
+                        help="stop when the win rate against --init is below 0.5 minus this")
+    parser.add_argument("--guard-decks", default=None,
+                        help="a deck list: the guard plays only pairings with one of its decks")
     parser.add_argument(
         "--h2h-back", type=int, default=20,
         help="each check also plays the checkpoint this many iterations older head to head (0: off)",
@@ -1130,6 +1266,11 @@ def main() -> None:
         help="dtype of the blocks' activations in rollouts and updates; checks score the saved weights in float32",
     )
     parser.add_argument("--league", type=float, default=0.0, help="share of games against a frozen league member (0: off)")
+    parser.add_argument(
+        "--exploiter-share", type=float, default=0.0,
+        help="share of games against a specialist on a deck of its own Leader (needs --opponent-adapters); "
+             "the opponent the adapter was trained to be, drawn where the meta plays it",
+    )
     parser.add_argument("--league-seed", nargs="*", default=[], help="checkpoints the league starts with, beside --init")
     parser.add_argument("--league-every", type=int, default=10, help="add the learner to the league every this many iterations (0: never)")
     parser.add_argument("--league-size", type=int, default=16, help="members kept; past it the most-beaten one leaves")
@@ -1209,6 +1350,10 @@ def main() -> None:
         help="deck=checkpoint or leader=checkpoint (a Leader card number: every deck of that Leader): whenever the learner pilots that deck, pull it toward that specialist's policy (kickstarting)",
     )
     parser.add_argument(
+        "--opponent-adapters",
+        help="JSON mapping Leader codes to specialist checkpoints: a league opponent plays that specialist when its Leader has one, so the opponent is the model we ship",
+    )
+    parser.add_argument(
         "--train-cards", nargs="*", default=[],
         help="with --lora: also train these cards' card-table rows (cards only the adapter's deck plays)",
     )
@@ -1219,8 +1364,12 @@ def main() -> None:
     parser.add_argument("--kick", type=float, default=1.0, help="weight of the --teacher cross-entropy")
     parser.add_argument(
         "--kick-final", type=float, default=None,
-        help="the --teacher weight at the last iteration, reached linearly from --kick (default: --kick throughout): "
+        help="the --teacher weight at the end of the kick schedule, reached linearly from --kick (default: --kick throughout): "
              "the learner copies the specialist first, then improves on it",
+    )
+    parser.add_argument(
+        "--kick-horizon", type=float, default=1.0,
+        help="fraction of --iterations over which --kick reaches --kick-final (e.g. 0.45 frees the second half for pure self-play)",
     )
     parser.add_argument("--resume-every", type=int, default=1, help="iterations between resume checkpoints in <out>/resume")
     parser.add_argument(
@@ -1241,16 +1390,32 @@ def main() -> None:
              "many to hold in memory at once take their rounds in turn",
     )
     parser.add_argument(
+        "--awr-corpus", default=None,
+        help="path to awr-corpus.npz from sys1.discover_actions for self-play AWR dead-action updates",
+    )
+    parser.add_argument("--awr-coef", type=float, default=0.08, help="initial weight of --awr-corpus loss")
+    parser.add_argument("--awr-final", type=float, default=0.0, help="final weight of --awr-corpus loss")
+    parser.add_argument("--awr-horizon", type=float, default=0.40, help="fraction of iterations over which --awr-coef reaches --awr-final")
+    parser.add_argument("--awr-batch", type=int, default=128, help="samples per optimizer step from --awr-corpus")
+    parser.add_argument("--awr-value-coef", type=float, default=0.5, help="value MSE weight inside --awr-corpus loss")
+    parser.add_argument("--awr-target-prob", type=float, default=0.40,
+                        help="soft ceiling probability where AWR policy push tapers off so PPO sets final equilibrium")
+    parser.add_argument("--awr-leaders", nargs="*", default=None, help="optional Leader filter for --awr-corpus")
+    parser.add_argument(
         "--profile", action="store_true",
         help="the bridge workers time their own stages too (engine, encoding, JSON, idle), in collect_breakdown.worker",
     )
-    args = parser.parse_args()
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
     if args.rivals and not (args.rival and args.lora and args.league and args.opponent_decks):
         raise SystemExit("--rivals needs --rival, --lora, --league and --opponent-decks")
     if args.schedule and (args.close or args.opponent_decks):
         raise SystemExit("--schedule plays every pairing in turn; --close and --opponent-decks choose the deck across instead")
     schedule = args.lr_schedule or ("linear" if args.lr_final is not None else "constant")
-    lr_final = args.lr_final if args.lr_final is not None else (args.lr / 10 if schedule == "onecycle" else args.lr)
+    lr_final = args.lr_final if args.lr_final is not None else args.lr
 
     # A stopped run left `<out>/resume`; this command continues it, and only
     # if it is the same run. `resume.old` is the previous one, kept only
@@ -1352,6 +1517,7 @@ def main() -> None:
         facts_dim=config.get("card_facts_dim", 0),
         kinds=model_kinds,
         card_vectors=card_vectors_np,
+        leader_adaln=bool(config.get("leader_adaln", False)),
     )
     if facts_np is not None:
         object.__setattr__(model, "card_facts", mx.array(facts_np))
@@ -1462,6 +1628,26 @@ def main() -> None:
                 (loss, nll), grads = hbc_grad_fn(model, batch, coef_mx)
                 return loss, nll, grads
 
+    awr_data = None
+    awr_rng = np.random.default_rng(17)
+    awr_last_stats: list[tuple[float, float]] = []
+    awr_grad_fn = None
+    awr_gradient = None
+    if args.awr_corpus:
+        awr_leaders_filter = set(args.awr_leaders) if args.awr_leaders else None
+        awr_data = load_awr_corpus(Path(args.awr_corpus), leaders=awr_leaders_filter)
+        if awr_data is not None:
+            print(f"awr: {len(awr_data[2])} discovered rows from {args.awr_corpus} (coef={args.awr_coef}->{args.awr_final} over {args.awr_horizon:.2f}, batch={args.awr_batch}, value_coef={args.awr_value_coef}, target_p={args.awr_target_prob})", flush=True)
+            awr_grad_fn = nn.value_and_grad(
+                model,
+                partial(awr_losses, value_coef=args.awr_value_coef, target_prob=args.awr_target_prob),
+            )
+
+            @partial(mx.compile, inputs=[model.state], outputs=[model.state])
+            def awr_gradient(batch, coef_mx):
+                (loss, stats), grads = awr_grad_fn(model, batch, coef_mx)
+                return loss, stats, grads
+
     state = [model.state, optimizer.state]
 
     # Columns `load_widened` added start at zero, and Adam moves a weight by
@@ -1475,17 +1661,40 @@ def main() -> None:
         print(f"new input columns at {args.new_columns_lr}x the step: "
               + ", ".join(f"{name}[{start}:{widths[name]}]" for name, start in new_columns.items()), flush=True)
 
+    new_layers: list[tuple[str, object]] = []
+    if args.new_layers_lr != 1.0 and not config.get("lora"):
+        init_tensors = dict(mx.load(str(init / "weights.safetensors")))
+        for mod_name, mod in model.named_modules():
+            # Exclude `.adaln` modulators on pre-trained blocks: `||leader_vec||`
+            # already gives AdaLN ~60x natural gain at 1x LR, whereas zero-init
+            # residual branch projections (`out`, `ff.layers.2`) need the boost.
+            if not mod_name.startswith("blocks.") or mod_name.endswith(".adaln") or not hasattr(mod, "weight"):
+                continue
+            w_init = init_tensors.get(f"{mod_name}.weight")
+            if w_init is None or float(mx.max(mx.abs(w_init)).item()) == 0.0:
+                new_layers.append((mod_name, mod))
+    if new_layers:
+        print(f"new zero-init layers at {args.new_layers_lr}x the step: "
+              + ", ".join(name for name, _ in new_layers), flush=True)
+
     @partial(mx.compile, inputs=state, outputs=state)
     def apply(grads):
         grads, _ = optim.clip_grad_norm(grads, 1.0)
         before = {name: getattr(model, name).layers[0].weight for name in new_columns}
+        before_layers = {name: (mod.weight, mod.bias if "bias" in mod else None) for name, mod in new_layers}
         optimizer.update(model, grads)
         for name, start in new_columns.items():
             layer = getattr(model, name).layers[0]
             boosted = before[name] + args.new_columns_lr * (layer.weight - before[name])
             layer.weight = mx.concatenate([layer.weight[:, :start], boosted[:, start:]], axis=1)
+        for name, mod in new_layers:
+            w_prev, b_prev = before_layers[name]
+            mod.weight = w_prev + args.new_layers_lr * (mod.weight - w_prev)
+            if b_prev is not None:
+                mod.bias = b_prev + args.new_layers_lr * (mod.bias - b_prev)
 
-    def step(indices: np.ndarray, extras: dict, ent_w: mx.array, hbc_coef: mx.array | None = None) -> np.ndarray:
+    def step(indices: np.ndarray, extras: dict, ent_w: mx.array, hbc_coef: mx.array | None = None,
+             awr_coef: mx.array | None = None) -> np.ndarray:
         indices = size_order(corpus, indices)
         total, stats_sum = None, np.zeros(8)
         for c in range(0, len(indices), args.micro):
@@ -1518,6 +1727,15 @@ def main() -> None:
             total = tree_map(mx.add, total, hbc_grads)
             mx.eval(total, hbc_nll)
             hbc_last_stats.append(float(hbc_nll.item()))
+        if awr_data is not None and awr_gradient is not None and awr_coef is not None:
+            awr_corpus, awr_extras, awr_valid = awr_data
+            awr_n = min(len(awr_valid), args.awr_batch)
+            awr_idx = awr_rng.choice(awr_valid, size=awr_n, replace=False) if awr_n < len(awr_valid) else awr_valid
+            awr_batch = collate(awr_corpus, awr_idx, awr_extras, card_ids=None if freeze_encoder else card_ids_np, unknown=model.unknown)
+            _, (awr_nll, awr_vmse), awr_grads = awr_gradient(awr_batch, awr_coef)
+            total = tree_map(mx.add, total, awr_grads)
+            mx.eval(total, awr_nll, awr_vmse)
+            awr_last_stats.append((float(awr_nll.item()), float(awr_vmse.item())))
         if card_rows is not None:
             total["card"]["weight"] = total["card"]["weight"] * card_rows
         apply(total)
@@ -1569,7 +1787,7 @@ def main() -> None:
     # A key is a training deck or a Leader card number, which stands for every
     # training deck of that Leader (and so every build drawn as one of their
     # variants); a checkpoint named twice is loaded once.
-    leaders = deck_leaders(env) if (args.teacher or args.opponent_weights or args.replay_starts) else {}
+    leaders = deck_leaders(env) if (args.teacher or args.opponent_weights or args.replay_starts or args.opponent_adapters) else {}
     opp_weights_map: dict[str, float] | None = None
     if args.opponent_weights:
         raw_ow = json.loads(Path(args.opponent_weights).read_text())
@@ -1594,6 +1812,23 @@ def main() -> None:
             teachers[f"replay:{key}"] = loaded[path]
         elif (ldr := leaders.get(key)) and f"replay:{ldr}" not in teachers:
             teachers[f"replay:{ldr}"] = loaded[path]
+    # `--opponent-adapters`: Leader -> the specialist that plays the opponent
+    # seat on that Leader's decks. Folded and materialised on this thread,
+    # which is where the collector thread's forwards expect them.
+    specialists: dict[str, object] = {}
+    for leader, ckpt in (json.loads(Path(args.opponent_adapters).read_text()) if args.opponent_adapters else {}).items():
+        specialist = CompactPolicy(Path(ckpt))
+        if specialist.config.get("lora"):
+            merge_lora(specialist.model)
+        mx.eval(specialist.model.parameters())
+        specialist.refresh()
+        specialists[leader] = specialist
+    if specialists:
+        # The learner's policy is the model being trained; a specialist is a
+        # frozen opponent. They are never the same object, and the loop above
+        # must not have shadowed `policy` with one of them.
+        assert all(spec is not policy for spec in specialists.values()), "a specialist became the learner"
+        print(f"opponent-adapters: {len(specialists)} Leaders -> {sorted(specialists)}", flush=True)
     replay_starts = load_replay_starts(Path(args.replay_starts)) if args.replay_starts else None
     if replay_starts is not None:
         print(f"replay-starts: {len(replay_starts)} snapshots from {args.replay_starts} (prob={args.replay_prob})", flush=True)
@@ -1603,7 +1838,8 @@ def main() -> None:
                         opponent_pilot=sorted(read_deck_list(Path(args.opponent_decks))) if args.opponent_decks else None,
                         deck_weights=json.loads(Path(args.deck_weights).read_text()) if args.deck_weights else None,
                         matchup_power=args.matchup_power, deck_power=args.deck_power, teachers=teachers,
-                        variants=deck_variants(env) if args.variant_share else None, variant_share=args.variant_share,
+                        specialists=specialists, exploiter_share=args.exploiter_share,
+                        variants=deck_variants(env), variant_share=args.variant_share,
                         schedule=args.schedule,
                         rivals=Rivals(Path(args.rivals), Path(config["lora"]["base"]), np.random.default_rng(3), keep=args.rivals_keep)
                         if args.rivals else None,
@@ -1630,6 +1866,7 @@ def main() -> None:
             "iteration": iteration, "done": done, "run": identity, "history": history,
             "rng": rng.bit_generator.state, "rollouts": rollouts.state(),
             "league": league.state() if league else None,
+            **({"lr_kl": lr_cur} if args.lr_kl > 0 else {}),
         }))
         shutil.rmtree(old, ignore_errors=True)
         if resume_dir.exists():
@@ -1688,6 +1925,12 @@ def main() -> None:
 
     batch: list[list[dict]] = rollouts.start()
     iteration = first - 1
+    # `--lr-kl`: the rate the next iteration uses, moved by the KL the last
+    # one measured: scale by (target / measured) ** gain, one step clamped to
+    # [0.5, 2] and the rate kept within [lr/10, lr*10] of --lr. A resumed run
+    # picks the rate up where its last saved iteration left it.
+    lr_cur = float(resume.get("lr_kl", args.lr)) if resume is not None and args.lr_kl > 0 else args.lr
+    lr_kl_gain, lr_kl_lo, lr_kl_hi = 0.5, args.lr / 3, args.lr * 1.5
     try:
         for iteration in range(first, args.iterations + 1):
             version = iteration - 1
@@ -1722,12 +1965,15 @@ def main() -> None:
             teacher_s = 0.0
             if args.teacher:
                 final_kick = args.kick if args.kick_final is None else args.kick_final
-                kick = args.kick + (final_kick - args.kick) * (iteration - 1) / max(args.iterations - 1, 1)
+                horizon = max(min(args.kick_horizon, 1.0), 1e-6)
+                kick_t = min(1.0, (iteration - 1) / max((args.iterations - 1) * horizon, 1e-9))
+                kick = args.kick + (final_kick - args.kick) * kick_t
                 if kick > 0:
                     t_teach0 = time.perf_counter()
                     by_teacher: dict[int, tuple[object, list[dict]]] = {}
                     for r in records:
-                        teacher = teachers.get(r["deck"])
+                        dk = r["deck"]
+                        teacher = teachers.get(dk) or teachers.get(dk.split(" ~ ", 1)[0])
                         if teacher is not None:
                             by_teacher.setdefault(id(teacher), (teacher, []))[1].append(r)
                     for teacher, group in by_teacher.values():
@@ -1750,9 +1996,20 @@ def main() -> None:
                 **({"aux_target": np.stack([r["hidden"] for r in records])} if args.aux_hidden else {}),
             }
             if args.teacher:
-                extras["kick_w"] = np.full(len(records), kick, dtype=np.float32)
-            optimizer.learning_rate = learning_rate(
-                schedule, iteration, args.iterations, args.lr, lr_final, args.lr / args.lr_div, args.warmup)
+                kw = np.full(len(records), kick, dtype=np.float32)
+                if args.deck_norm and kick and kick > 0:
+                    taught_mask = np.array(["probs" in r for r in records])
+                    if taught_mask.any():
+                        decks_arr = np.array([r.get("deck", "random") for r in records])
+                        taught_decks = [d for d in np.unique(decks_arr[taught_mask]) if d != "random"]
+                        if taught_decks:
+                            target_per_deck = float(taught_mask.sum()) / len(taught_decks)
+                            for d in taught_decks:
+                                m = taught_mask & (decks_arr == d)
+                                kw[m] *= min(4.0, target_per_deck / max(int(m.sum()), 1))
+                extras["kick_w"] = kw
+            optimizer.learning_rate = lr_cur if args.lr_kl > 0 else learning_rate(
+                schedule, iteration, args.iterations, args.lr, lr_final, args.warmup, args.lr_div)
             ent_final = args.entropy_coef if args.entropy_final is None else args.entropy_final
             ent_cur = args.entropy_coef + (ent_final - args.entropy_coef) * (iteration - 1) / max(args.iterations - 1, 1)
             ent_mx = mx.array(ent_cur, dtype=mx.float32)
@@ -1764,12 +2021,20 @@ def main() -> None:
                 prog = (iteration - 1) / max(args.iterations - 1, 1)
                 hbc_cur = c1 + 0.5 * (c0 - c1) * (1.0 + math.cos(math.pi * prog))
                 hbc_mx = mx.array(hbc_cur, dtype=mx.float32)
+            awr_cur = 0.0
+            awr_mx = None
+            if awr_data is not None:
+                awr_h = max(min(args.awr_horizon, 1.0), 1e-6)
+                awr_t = min(1.0, (iteration - 1) / max((args.iterations - 1) * awr_h, 1e-9))
+                awr_cur = args.awr_coef + (args.awr_final - args.awr_coef) * awr_t
+                if awr_cur > 0.0:
+                    awr_mx = mx.array(awr_cur, dtype=mx.float32)
             sums, n, stopped = np.zeros(8), 0, False
             # One pass over the batch: every decision is one gradient step.
             order = rng.permutation(len(records))
             kls = []
             for s in range(0, len(order) - args.minibatch + 1, args.minibatch):
-                values = step(order[s : s + args.minibatch], extras, ent_mx, hbc_mx)
+                values = step(order[s : s + args.minibatch], extras, ent_mx, hbc_mx, awr_mx)
                 sums += values
                 n += 1
                 # The KL is read on minibatches the update has not stepped on
@@ -1779,10 +2044,22 @@ def main() -> None:
                 if len(kls) >= 2 and np.mean(kls) > args.target_kl:
                     stopped = True
                     break
+            if args.lr_kl > 0:
+                measured = float(sums[3] / max(n, 1))
+                if measured > 0:
+                    # The controller trims or nudges the rate; it may not
+                    # wander far from --lr. A rate the learner has to be
+                    # held at by KL alone still moves the policy further per
+                    # update than --lr says (round-2: 0.434 vs its init).
+                    lr_cur = min(lr_kl_hi, max(lr_kl_lo,
+                                               lr_cur * min(1.5, max(0.5, (args.lr_kl / measured) ** lr_kl_gain))))
             rv_mse_mean = float(np.mean(rv_last_stats)) if rv_last_stats else None
             rv_last_stats.clear()
             hbc_nll_mean = float(np.mean(hbc_last_stats)) if hbc_last_stats else None
             hbc_last_stats.clear()
+            awr_nll_mean = float(np.mean([a for a, _ in awr_last_stats])) if awr_last_stats else None
+            awr_vmse_mean = float(np.mean([v for _, v in awr_last_stats])) if awr_last_stats else None
+            awr_last_stats.clear()
             if use_text_encoder:
                 policy.refresh()
             t2 = time.perf_counter()
@@ -1797,11 +2074,16 @@ def main() -> None:
                 "iteration": iteration, "decisions": len(records), "stale_dropped": int((behind > MAX_STALENESS).sum()),
                 **results,
                 "rules_win_rate": results["rules_won"] / max(results["rules_games"], 1),
+                **({"specialist_win_rate": results["specialist_won"] / max(results["specialist_games"], 1),
+                    "specialist_games": results["specialist_games"]} if rollouts.specialists else {}),
+                **({"exploiter_win_rate": results["exploiter_won"] / max(results["exploiter_games"], 1),
+                    "exploiter_games": results["exploiter_games"]} if rollouts.exploiter_share else {}),
                 **({"league_win_rate": results["league_won"] / max(results["league_games"], 1),
                     "league": league.table()} if league else {}),
                 "policy_loss": sums[0] / n, "value_loss": sums[1] / n, "entropy": sums[2] / n,
                 **({"replay_value_mse": round(rv_mse_mean, 5)} if rv_mse_mean is not None else {}),
                 **({"human_bc_nll": round(hbc_nll_mean, 5), "human_bc_coef": round(hbc_cur, 5)} if hbc_nll_mean is not None else {}),
+                **({"awr_nll": round(awr_nll_mean, 5), "awr_vmse": round(awr_vmse_mean, 5), "awr_coef": round(awr_cur, 5)} if awr_nll_mean is not None else {}),
                 "approx_kl": sums[3] / n, "clipped": sums[4] / n, "aux_loss": sums[5] / n,
                 **({"card_facts_loss": sums[7] / n} if args.card_facts_coef > 0 else {}),
                 **({"kick_loss": sums[6] / n, "kick": kick, "taught": sum("probs" in r for r in records),
@@ -1817,6 +2099,7 @@ def main() -> None:
                 "carried": carried, **overlap,
                 "collect_breakdown": collect_breakdown,
                 "lr": float(optimizer.learning_rate.item() if hasattr(optimizer.learning_rate, "item") else optimizer.learning_rate),
+                **({"lr_next": lr_cur} if args.lr_kl > 0 else {}),
             }
             if args.eval_every > 0 and iteration % args.eval_every == 0:
                 # The pool keeps playing on the bridge workers; evaluations use
@@ -1855,6 +2138,27 @@ def main() -> None:
                 member = out / "league" / f"iter-{iteration:04d}"
                 save(member)
                 league.add(member.name, CompactPolicy(member), member)
+            if args.guard_every > 0 and iteration % args.guard_every == 0:
+                # The policy is not drifting away from its start or it is.
+                # KL on target cannot tell the two apart: `round-2` sat at
+                # 0.02 and was 0.434 against its init by iter 30.
+                checked = out / f"iter-{iteration:04d}"
+                save(checked)
+                duel = head_to_head(CompactPolicy(checked), CompactPolicy(init), eval_env,
+                                    args.guard_games, seed=f"cguard-{iteration}",
+                                    deck_filter=DeckFilter.from_files(
+                                        args.guard_decks, None, both=bool(args.guard_decks)))
+                entry.update({"guard_win_rate": duel["win_rate"], "guard_ci95": duel["ci95"]})
+                print(json.dumps({"guard": iteration, "win_rate_vs_init": duel["win_rate"],
+                                  "ci95": duel["ci95"]}), flush=True)
+                # The drop has to be outside the check's own noise: at 500
+                # games the CI is +-0.044, twice the threshold, so the
+                # interval -- not the point -- is what ends a run.
+                if (duel["win_rate"] < 0.5 - args.guard_drop
+                        and duel["win_rate"] + duel["ci95"] < 0.5):
+                    print(json.dumps({"stopped": iteration, "guard_win_rate": duel["win_rate"]}),
+                          flush=True)
+                    break
             history.append(entry)
             print(json.dumps(entry), flush=True)
             (out / "config.json").write_text(json.dumps({**config, "init": args.init, "compact_ppo": history}))

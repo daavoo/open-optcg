@@ -61,6 +61,26 @@ def deck_leaders(env: VectorEnv) -> dict[str, str]:
     return env.workers[0].receive().get("leaders", {})
 
 
+def playable_decks(env: VectorEnv) -> tuple[list[str], dict[str, str]]:
+    """Every deck the engine can play: the catalog and the builds of its decks
+    (`deck_variants`). A build plays in its base's division, so a pairing kind
+    ("featured", "starter", "cross") reads the same for both.
+
+    This is the pool a head-to-head draws from: a Leader's most played list is
+    a build, not a selectable deck, and a read on the meta has to play the
+    lists the ladder plays."""
+    decks, divisions = catalog(env)
+    out = list(decks)
+    by_deck = dict(divisions)
+    for base, builds in deck_variants(env).items():
+        for build in builds:
+            if build in by_deck:
+                continue
+            out.append(build)
+            by_deck[build] = divisions.get(base, "featured")
+    return out, by_deck
+
+
 def kind(p1: str, p2: str, divisions: dict[str, str]) -> str:
     """A pairing's kind: featured vs featured, starter vs starter, or cross."""
     a, b = divisions[p1], divisions[p2]
@@ -76,24 +96,30 @@ def read_deck_list(path: Path) -> frozenset[str]:
 @dataclass(frozen=True)
 class DeckFilter:
     """Which pairings to play: `only` keeps those with at least one of its
-    decks, `exclude` drops those with any of its decks."""
+    decks -- or, with `both`, those where the two decks are both in it, which
+    is what a meta read wants: the ladder is the meta against itself. `exclude`
+    drops those with any of its decks."""
 
     only: frozenset[str] | None = None
     exclude: frozenset[str] = frozenset()
+    both: bool = False
 
     @classmethod
-    def from_files(cls, only: str | None, exclude: str | None) -> "DeckFilter":
-        return cls(read_deck_list(Path(only)) if only else None, read_deck_list(Path(exclude)) if exclude else frozenset())
+    def from_files(cls, only: str | None, exclude: str | None, both: bool = False) -> "DeckFilter":
+        return cls(read_deck_list(Path(only)) if only else None,
+                   read_deck_list(Path(exclude)) if exclude else frozenset(), both)
 
     def check(self, deck_ids: list[str]) -> None:
         unknown = ((self.only or frozenset()) | self.exclude) - set(deck_ids)
         if unknown:
-            raise SystemExit(f"not selectable decks: {sorted(unknown)}")
+            raise SystemExit(f"not decks the engine can play: {sorted(unknown)}")
 
     def keeps(self, p1: str, p2: str) -> bool:
         if p1 in self.exclude or p2 in self.exclude:
             return False
-        return self.only is None or p1 in self.only or p2 in self.only
+        if self.only is None:
+            return True
+        return (p1 in self.only and p2 in self.only) if self.both else (p1 in self.only or p2 in self.only)
 
 
 def pairings(
@@ -105,8 +131,13 @@ def pairings(
     and `deck_filter` narrows the decks further. The pairs are shuffled once
     with a fixed seed, so every checkpoint plays the same ones.
     """
-    deck_ids, divisions = catalog(env)
+    deck_ids, divisions = playable_decks(env)
     deck_filter.check(deck_ids)
+    # `--only-decks --both-decks` is a read inside one pool (the meta against
+    # itself): draw the pairs from that pool alone instead of filtering all
+    # of them, which is both the same set and far smaller to build.
+    if deck_filter.only is not None and deck_filter.both:
+        deck_ids = [deck for deck in deck_ids if deck in deck_filter.only]
     pairs = [pair for pair in itertools.permutations(deck_ids, 2) if deck_filter.keeps(*pair)]
     if decks != "all":
         pairs = [pair for pair in pairs if kind(*pair, divisions) == decks]
@@ -244,7 +275,7 @@ def play_vs_rules(
     with the deck's strength against the opponents it drew, and only the
     difference from the baseline on the same games is the pilot's.
     """
-    _, divisions = catalog(env)
+    _, divisions = playable_decks(env)
     specs = []
     for p1, p2, game_seed in pairings(env, games, seed, decks, deck_filter):
         for learner, rules in (("p1", "p2"), ("p2", "p1")):
@@ -453,6 +484,8 @@ def main() -> None:
     )
     parser.add_argument("--only-decks", help="a deck list file: only pairings with at least one of its decks")
     parser.add_argument("--exclude-decks", help="a deck list file: only pairings with none of its decks")
+    parser.add_argument("--both-decks", action="store_true",
+                        help="with --only-decks: both decks of the pairing have to be in the list")
     parser.add_argument(
         "--no-card-embed", action="store_true",
         help="zero every learned card embedding: the cards are read from their text alone",
@@ -464,7 +497,7 @@ def main() -> None:
         "--baseline", action="store_true", help="the rules agents on both seats of the same games, no checkpoint"
     )
     args = parser.parse_args()
-    deck_filter = DeckFilter.from_files(args.only_decks, args.exclude_decks)
+    deck_filter = DeckFilter.from_files(args.only_decks, args.exclude_decks, args.both_decks)
 
     if args.baseline:
         env = VectorEnv(args.workers)

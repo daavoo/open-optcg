@@ -6,12 +6,16 @@ import {
   assertGameStateInvariants,
   cloneGameData,
   createGame,
+  currentPower,
+  donPowerApplies,
+  effectiveCost,
   nextInt,
   observe,
   rulesStamp,
   seedRng,
   simulateAction,
   toGameAction,
+  type BoardCard,
   type CardInstance,
   type GameState,
   type RngState,
@@ -45,7 +49,13 @@ import {
 import { prunedActions } from "../../packages/agents/src/scorer/dominance.js";
 import { privilegedFeatures } from "./privileged.js";
 import { importPosition } from "../../tools/table-bridge/position.js";
-import type { TableSnapshot } from "../../tools/table-bridge/snapshot.js";
+import {
+  SNAPSHOT_VERSION,
+  type SimFieldCard,
+  type SimKeyword,
+  type SimSide,
+  type TableSnapshot,
+} from "../../tools/table-bridge/snapshot.js";
 import {
   chooseWithCliffLookahead,
   isCliffDecision,
@@ -58,6 +68,7 @@ import type { CompactModel } from "../../packages/agents/src/scorer/compact-mode
 
 const AUDIT = process.env.SYS1_AUDIT === "1";
 const PRIVILEGED = process.env.SYS1_PRIVILEGED === "1";
+const SNAPSHOTS = process.env.SYS1_SNAPSHOTS === "1";
 function loadCardRows(path: string): Map<string, number> {
   const numbers = Object.keys(
     JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>,
@@ -193,6 +204,7 @@ interface Game {
   taken: string[];
   ownDecks?: Record<PlayerId, Record<string, number>>;
   cliffs: { decisions: number; overrides: number };
+  lastSnapshotTurn?: number;
 }
 
 interface RecordedAction {
@@ -268,6 +280,17 @@ async function advance(id: number, game: Game) {
       continue;
     }
     game.pending = offered;
+    const snap =
+      SNAPSHOTS &&
+      game.lastSnapshotTurn !== game.state.turn &&
+      game.state.phase === "main" &&
+      !game.state.pendingEffect &&
+      !game.state.pendingTrigger &&
+      !game.state.activeAttack &&
+      !game.state.startOfTurnSuspended
+        ? exportMainSnapshot(game)
+        : undefined;
+    if (snap) game.lastSnapshotTurn = game.state.turn;
     const [primary, ...others] = RENDERS.map((version) => {
       const rendered = renderDecision(observation, version);
       return {
@@ -316,6 +339,7 @@ async function advance(id: number, game: Game) {
             })),
           }
         : {}),
+      ...(snap ? { snapshot: snap } : {}),
     };
   }
   game.pending = [];
@@ -339,6 +363,213 @@ async function advance(id: number, game: Game) {
         }
       : {}),
   };
+}
+
+function exportSide(game: Game, player: PlayerId): SimSide {
+  const { state } = game;
+  const p = state.players[player];
+  const turn = state.turn;
+  const donActive = donPowerApplies(state, player);
+  const explicitCounts = game.ownDecks?.[player];
+  const list = explicitCounts
+    ? Object.entries(explicitCounts).flatMap(([card, count]) =>
+        Array<string>(count).fill(card),
+      )
+    : [...resolveTrainingDeck(game.spec[player]).cards];
+
+  const leaderKeywords: SimKeyword[] = [];
+  if ((p.leaderBlockerUntilTurn ?? 0) >= turn) leaderKeywords.push("Blocker");
+  if ((p.leaderDoubleAttackUntilTurn ?? 0) >= turn)
+    leaderKeywords.push("Double Attack");
+  if ((p.leaderBanishUntilTurn ?? 0) >= turn) leaderKeywords.push("Banish");
+  if ((p.leaderUnblockableUntilTurn ?? 0) >= turn)
+    leaderKeywords.push("Unblockable");
+
+  const leaderId = `${player}-leader`;
+  const leaderActivated = state.oncePerTurn.some(
+    (k) =>
+      k.startsWith(`${turn}:${player}:${leaderId}:`) ||
+      (p.leaderCardNumber === "OP15-058" && k === `${turn}:${player}:enel-leader`),
+  );
+
+  const leader: SimFieldCard = {
+    id: leaderId,
+    cardNumber: p.leaderCardNumber,
+    rested: p.leaderRested,
+    don: p.leaderAttachedDon.length,
+    power: currentPower(state, player, leaderId, donActive),
+    ...(p.leaderPowerModifiers.some((m) => m.expiresAtTurn >= turn)
+      ? {
+          powerModifiers: p.leaderPowerModifiers
+            .filter((m) => m.expiresAtTurn >= turn)
+            .map((m) => ({
+              amount: m.amount,
+              expiresAtTurn: m.expiresAtTurn,
+              ...(m.battleScoped ? { battleScoped: true } : {}),
+            })),
+        }
+      : {}),
+    ...(p.leaderBasePowers?.some((b) => b.expiresAtTurn >= turn)
+      ? {
+          basePowerOverrides: p.leaderBasePowers
+            .filter((b) => b.expiresAtTurn >= turn)
+            .map((b) => ({ value: b.value, expiresAtTurn: b.expiresAtTurn })),
+        }
+      : {}),
+    ...(leaderKeywords.length > 0 ? { keywords: leaderKeywords } : {}),
+    ...(leaderActivated ? { activatedThisTurn: true } : {}),
+    ...((p.leaderCannotAttackUntilTurn ?? 0) >= turn
+      ? { cannotAttackUntilTurn: p.leaderCannotAttackUntilTurn }
+      : {}),
+    ...((p.leaderCannotRefreshUntilTurn ?? 0) >= turn
+      ? { cannotRefresh: true }
+      : {}),
+    ...((p.leaderAttacksActiveUntilTurn ?? 0) >= turn
+      ? { attacksActive: true }
+      : {}),
+  };
+
+  const characters: SimFieldCard[] = p.board.map((c: BoardCard) => {
+    const kw: SimKeyword[] = [];
+    const kwExp: Partial<Record<SimKeyword, number>> = {};
+    const addKw = (name: SimKeyword, until: number | undefined) => {
+      if ((until ?? 0) >= turn) {
+        kw.push(name);
+        kwExp[name] = until;
+      }
+    };
+    addKw("Blocker", c.blockerUntilTurn);
+    addKw("Rush", c.rushUntilTurn);
+    addKw("Rush: Character", c.rushCharacterUntilTurn);
+    addKw("Double Attack", c.doubleAttackUntilTurn);
+    addKw("Banish", c.banishUntilTurn);
+    addKw("Unblockable", c.unblockableUntilTurn);
+
+    const activated = state.oncePerTurn.some((k) =>
+      k.startsWith(`${turn}:${player}:${c.instanceId}:`),
+    );
+    const negated = (state.negatedEffects ?? []).some(
+      (n) => n.instanceId === c.instanceId && n.expiresAtTurn >= turn,
+    );
+    return {
+      id: c.instanceId,
+      cardNumber: c.cardNumber,
+      rested: c.rested,
+      don: (c.attachedDon ?? []).length,
+      power: currentPower(state, player, c.instanceId, donActive),
+      cost: effectiveCost(state, player, c),
+      ...(c.playedTurn === turn ? { playedThisTurn: true } : {}),
+      ...(activated ? { activatedThisTurn: true } : {}),
+      ...(negated ? { effectsNegated: true } : {}),
+      ...(c.powerModifiers?.some((m) => m.expiresAtTurn >= turn)
+        ? {
+            powerModifiers: c.powerModifiers
+              .filter((m) => m.expiresAtTurn >= turn)
+              .map((m) => ({
+                amount: m.amount,
+                expiresAtTurn: m.expiresAtTurn,
+                ...(m.battleScoped ? { battleScoped: true } : {}),
+              })),
+          }
+        : {}),
+      ...(c.basePowerOverrides?.some((b) => b.expiresAtTurn >= turn)
+        ? {
+            basePowerOverrides: c.basePowerOverrides
+              .filter((b) => b.expiresAtTurn >= turn)
+              .map((b) => ({ value: b.value, expiresAtTurn: b.expiresAtTurn })),
+          }
+        : {}),
+      ...(c.costModifiers?.some((m) => m.expiresAtTurn >= turn)
+        ? {
+            costModifiers: c.costModifiers
+              .filter((m) => m.expiresAtTurn >= turn)
+              .map((m) => ({ amount: m.amount, expiresAtTurn: m.expiresAtTurn })),
+          }
+        : {}),
+      ...(kw.length > 0 ? { keywords: kw, keywordExpiries: kwExp } : {}),
+      ...((c.cannotAttackUntilTurn ?? 0) >= turn
+        ? { cannotAttackUntilTurn: c.cannotAttackUntilTurn }
+        : {}),
+      ...((c.cannotRestUntilTurn ?? 0) >= turn
+        ? { cannotRestUntilTurn: c.cannotRestUntilTurn }
+        : {}),
+      ...((c.cannotRefreshUntilTurn ?? 0) >= turn ? { cannotRefresh: true } : {}),
+      ...((c.blockerDisabledUntilTurn ?? 0) >= turn ? { cannotBlock: true } : {}),
+      ...((c.attacksActiveUntilTurn ?? 0) >= turn ? { attacksActive: true } : {}),
+    };
+  });
+
+  const faceUpLife = p.life.flatMap((c, index) =>
+    c.faceUp ? [{ index, card: { id: c.instanceId, cardNumber: c.cardNumber } }] : [],
+  );
+  const knownTop =
+    p.knownOwnDeckTop && p.deck[0]?.instanceId === p.knownOwnDeckTop.instanceId
+      ? { id: p.deck[0].instanceId, cardNumber: p.deck[0].cardNumber }
+      : undefined;
+
+  const stageActivated = p.stage
+    ? state.oncePerTurn.some((k) =>
+        k.startsWith(`${turn}:${player}:${p.stage!.instanceId}:`),
+      )
+    : false;
+
+  return {
+    deckList: list,
+    leader,
+    hand:
+      player === state.activePlayer
+        ? p.hand.map((c) => ({ id: c.instanceId, cardNumber: c.cardNumber }))
+        : p.hand.length,
+    characters,
+    stage: p.stage
+      ? {
+          id: p.stage.instanceId,
+          cardNumber: p.stage.cardNumber,
+          rested: p.stage.rested,
+          ...(stageActivated ? { activatedThisTurn: true } : {}),
+        }
+      : null,
+    trash: p.trash.map((c) => ({ id: c.instanceId, cardNumber: c.cardNumber })),
+    life: p.life.length,
+    ...(faceUpLife.length > 0 ? { faceUpLife } : {}),
+    ...(knownTop ? { knownDeckTop: knownTop } : {}),
+    deckCount: p.deck.length,
+    don: { active: p.activeDon.length, rested: p.restedDon.length },
+    ...((p.onPlayNegatedUntilTurn ?? 0) >= turn ? { onPlayNegated: true } : {}),
+    ...(state.handTrashedByEffectOnTurn?.[player] === turn
+      ? { handTrashedThisTurn: true }
+      : {}),
+    ...(state.characterKoedOnTurn?.[player] === turn
+      ? { characterKoedThisTurn: true }
+      : {}),
+    ...(state.eventsActivatedOnTurn?.turn === turn &&
+    (state.eventsActivatedOnTurn[player] ?? 0) > 0
+      ? { maxEventCostThisTurn: state.eventsActivatedOnTurn[player] }
+      : {}),
+  };
+}
+
+function exportMainSnapshot(game: Game): TableSnapshot | undefined {
+  const { state } = game;
+  const snap: TableSnapshot = {
+    version: SNAPSHOT_VERSION,
+    turn: state.turn,
+    turnPlayer: state.turnPlayerId,
+    seat: state.activePlayer,
+    step: { kind: "main" },
+    first: game.starting,
+    players: {
+      p1: exportSide(game, "p1"),
+      p2: exportSide(game, "p2"),
+    },
+  };
+  try {
+    const check = importPosition(snap);
+    assertGameStateInvariants(check.state);
+    return snap;
+  } catch {
+    return undefined;
+  }
 }
 
 function collectReferencedStrings(value: unknown, out: Set<string>): void {

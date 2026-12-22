@@ -344,7 +344,7 @@ def mlp(inp: int, out: int) -> nn.Sequential:
 
 
 class Block(nn.Module):
-    def __init__(self, d: int, heads: int):
+    def __init__(self, d: int, heads: int, adaln: bool = False):
         super().__init__()
         self.heads = heads
         self.norm1 = LayerNorm(d)
@@ -352,15 +352,30 @@ class Block(nn.Module):
         self.out = Linear(d, d)
         self.norm2 = LayerNorm(d)
         self.ff = nn.Sequential(Linear(d, 4 * d), nn.GELU(), Linear(4 * d, d))
+        self.adaln = Linear(d, 4 * d) if adaln else None
+        if self.adaln is not None:
+            self.adaln.weight = mx.zeros((4 * d, d))
+            self.adaln.bias = mx.zeros((4 * d,))
 
-    def __call__(self, x, mask):
+    def __call__(self, x, mask, leader_cond=None):
         B, T, d = x.shape
-        q, k, v = mx.split(self.qkv(self.norm1(x)).reshape(B, T, 3, self.heads, d // self.heads).transpose(2, 0, 3, 1, 4), 3)
+        if self.adaln is not None and leader_cond is not None:
+            shift1, scale1, shift2, scale2 = mx.split(
+                self.adaln(leader_cond.astype(x.dtype))[:, None, :], 4, axis=-1
+            )
+            h1 = self.norm1(x) * (1.0 + scale1) + shift1
+        else:
+            shift2 = scale2 = None
+            h1 = self.norm1(x)
+        q, k, v = mx.split(self.qkv(h1).reshape(B, T, 3, self.heads, d // self.heads).transpose(2, 0, 3, 1, 4), 3)
         attended = mx.fast.scaled_dot_product_attention(
             q.squeeze(0), k.squeeze(0), v.squeeze(0), scale=(d // self.heads) ** -0.5, mask=mask
         )
         x = x + self.out(attended.transpose(0, 2, 1, 3).reshape(B, T, d))
-        return x + self.ff(self.norm2(x))
+        h2 = self.norm2(x)
+        if shift2 is not None:
+            h2 = h2 * (1.0 + scale2) + shift2
+        return x + self.ff(h2)
 
 
 class CompactScorer(nn.Module):
@@ -373,9 +388,10 @@ class CompactScorer(nn.Module):
     def __init__(self, cards: int, d: int = 256, layers: int = 4, heads: int = 8, compute=mx.float32, zones: int = ZONES,
                  aux: int = 0, globs: int = GLOBAL_NUMBERS, opts: int = OPTION_NUMBERS, card_nums: int = CARD_NUMBERS,
                  text_encoder: nn.Module | None = None, facts_dim: int = 0, kinds: int = KINDS,
-                 card_vectors: np.ndarray | None = None):
+                 card_vectors: np.ndarray | None = None, leader_adaln: bool = False):
         super().__init__()
         self.compute = compute
+        self.leader_adaln = leader_adaln
         self.text_encoder = text_encoder
         object.__setattr__(self, "detach_value", False)
         object.__setattr__(self, "card_vectors", None if card_vectors is None else mx.array(card_vectors))
@@ -395,7 +411,7 @@ class CompactScorer(nn.Module):
         self.searched_card = Linear(d, d)
         self.ptr1 = Linear(d, d)
         self.ptr2 = Linear(d, d)
-        self.blocks = [Block(d, heads) for _ in range(layers)]
+        self.blocks = [Block(d, heads, adaln=leader_adaln) for _ in range(layers)]
         self.norm = LayerNorm(d)
         self.policy = mlp(d, d)
         self.policy_out = Linear(d, 1)
@@ -454,6 +470,10 @@ class CompactScorer(nn.Module):
             searched_card_vec = self._card(oi[..., 5])
         cards = card_vec + self.zone(mx.maximum(ci[..., 1], 0)) + self.card_num(batch["card_num"])
         B = cards.shape[0]
+        leader_cond = None
+        if self.leader_adaln:
+            is_leader = batch["card_mask"] & (ci[..., 1] == 0)
+            leader_cond = (card_vec * is_leader[..., None]).sum(axis=1)
 
         def pointed(ptr):
             gathered = mx.take_along_axis(cards, mx.maximum(ptr, 0)[..., None].astype(mx.int32), axis=1)
@@ -490,7 +510,7 @@ class CompactScorer(nn.Module):
         keep = mx.concatenate([mx.ones((B, 1), dtype=mx.bool_), card_keep, *pool_keep, batch["option_mask"]], axis=1)
         mask = mx.where(keep, 0.0, -1e9)[:, None, None, :].astype(x.dtype)
         for block in self.blocks:
-            x = block(x, mask)
+            x = block(x, mask, leader_cond)
         return self.norm(x.astype(mx.float32)), 1 + S + len(pools), unique_vecs, card_vec
 
     def __call__(self, batch: dict, with_aux: bool = False, with_card_facts: bool = False):
@@ -804,6 +824,7 @@ class CompactPolicy:
             facts_dim=0 if baked is not None else config.get("card_facts_dim", 0),
             kinds=kinds_of(config),
             card_vectors=load_card_vectors(checkpoint) if config.get("card_vectors") else None,
+            leader_adaln=bool(config.get("leader_adaln", False)),
         )
         if config.get("lora"):
             add_lora(self.model, config["lora"]["rank"], config["lora"]["alpha"])
