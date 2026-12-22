@@ -326,6 +326,16 @@ import {
 import { createOp18KarooMulliganModule } from "./decks/op18-karoo-policy.js";
 import { createOp18FrankyMulliganModule } from "./decks/op18-franky-policy.js";
 import { createOp18LuffyMulliganModule } from "./decks/op18-luffy-policy.js";
+import { createOp10SugarMulliganModule } from "./decks/op10-sugar-policy.js";
+import { createSt14LuffyMulliganModule } from "./decks/st14-luffy-policy.js";
+import { createOp08ChopperMulliganModule } from "./decks/op08-chopper-policy.js";
+import { createOp08KingMulliganModule } from "./decks/op08-king-policy.js";
+import { createSt10LuffyMulliganModule } from "./decks/st10-luffy-policy.js";
+import { createOp11LuffyMulliganModule } from "./decks/op11-luffy-policy.js";
+import { createP163MihawkMulliganModule } from "./decks/p163-mihawk-policy.js";
+import { createOp05BettyMulliganModule } from "./decks/op05-betty-policy.js";
+import { createOp16BuggyMulliganModule } from "./decks/op16-buggy-policy.js";
+import { createSt13SaboMulliganModule } from "./decks/st13-sabo-policy.js";
 import { createOp18AllSundayMulliganModule } from "./decks/op18-all-sunday-policy.js";
 import { createOp18GunkoMulliganModule } from "./decks/op18-gunko-policy.js";
 import { createOp18SpandamMulliganModule } from "./decks/op18-spandam-policy.js";
@@ -447,6 +457,16 @@ export const LEADERS = {
   ALL_SUNDAY: "OP18-041",
   SAINT_GUNKO: "OP18-060",
   SPANDAM: "OP18-079",
+  SUGAR: "OP10-003",
+  ST14_LUFFY: "ST14-001",
+  OP08_CHOPPER: "OP08-001",
+  OP08_KING: "OP08-057",
+  ST10_LUFFY: "ST10-002",
+  OP11_LUFFY: "OP11-040",
+  P163_MIHAWK: "P-163",
+  OP05_BETTY: "OP05-002",
+  OP16_BUGGY: "OP16-041",
+  ST13_SABO: "ST13-001",
 } as const;
 
 const EVERY_DECK = "*" as const;
@@ -1381,6 +1401,56 @@ registerPolicy({
   deck: LEADERS.SPANDAM,
   priority: MULLIGAN_PRIORITY,
   create: createOp18SpandamMulliganModule,
+});
+registerPolicy({
+  deck: LEADERS.SUGAR,
+  priority: MULLIGAN_PRIORITY,
+  create: createOp10SugarMulliganModule,
+});
+registerPolicy({
+  deck: LEADERS.ST14_LUFFY,
+  priority: MULLIGAN_PRIORITY,
+  create: createSt14LuffyMulliganModule,
+});
+registerPolicy({
+  deck: LEADERS.OP08_CHOPPER,
+  priority: MULLIGAN_PRIORITY,
+  create: createOp08ChopperMulliganModule,
+});
+registerPolicy({
+  deck: LEADERS.OP08_KING,
+  priority: MULLIGAN_PRIORITY,
+  create: createOp08KingMulliganModule,
+});
+registerPolicy({
+  deck: LEADERS.ST10_LUFFY,
+  priority: MULLIGAN_PRIORITY,
+  create: createSt10LuffyMulliganModule,
+});
+registerPolicy({
+  deck: LEADERS.OP11_LUFFY,
+  priority: MULLIGAN_PRIORITY,
+  create: createOp11LuffyMulliganModule,
+});
+registerPolicy({
+  deck: LEADERS.P163_MIHAWK,
+  priority: MULLIGAN_PRIORITY,
+  create: createP163MihawkMulliganModule,
+});
+registerPolicy({
+  deck: LEADERS.OP05_BETTY,
+  priority: MULLIGAN_PRIORITY,
+  create: createOp05BettyMulliganModule,
+});
+registerPolicy({
+  deck: LEADERS.OP16_BUGGY,
+  priority: MULLIGAN_PRIORITY,
+  create: createOp16BuggyMulliganModule,
+});
+registerPolicy({
+  deck: LEADERS.ST13_SABO,
+  priority: MULLIGAN_PRIORITY,
+  create: createSt13SaboMulliganModule,
 });
 registerPolicy({
   deck: LEADERS.RED_BLACK_KOBY,

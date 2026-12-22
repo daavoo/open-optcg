@@ -117,6 +117,16 @@ import { op18LuffyChinoizeDossier } from "./op18-luffy-chinoize.js";
 import { op18AllSundayTournamentDossier } from "./op18-all-sunday-tournament.js";
 import { op18GunkoPreviewDossier } from "./op18-gunko-preview.js";
 import { op18SpandamPreviewDossier } from "./op18-spandam-preview.js";
+import { op10SugarLadderDossier } from "./op10-sugar-ladder.js";
+import { st14LuffyLadderDossier } from "./st14-luffy-ladder.js";
+import { op08ChopperLadderDossier } from "./op08-chopper-ladder.js";
+import { op08KingLadderDossier } from "./op08-king-ladder.js";
+import { st10LuffyLadderDossier } from "./st10-luffy-ladder.js";
+import { op11LuffyLadderDossier } from "./op11-luffy-ladder.js";
+import { p163MihawkLadderDossier } from "./p163-mihawk-ladder.js";
+import { op05BettyLadderDossier } from "./op05-betty-ladder.js";
+import { op16BuggyLadderDossier } from "./op16-buggy-ladder.js";
+import { st13SaboLadderDossier } from "./st13-sabo-ladder.js";
 import type { DeckStrategyDossier } from "./types.js";
 
 const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
@@ -264,6 +274,16 @@ const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
     op18GunkoPreviewDossier,
   "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release":
     op18SpandamPreviewDossier,
+  "(Red/Purple) Sugar - OP18 Ladder List": op10SugarLadderDossier,
+  "(Black) Monkey.D.Luffy - OP18 Ladder List": st14LuffyLadderDossier,
+  "(Red/Green) Tony Tony.Chopper - OP18 Ladder List": op08ChopperLadderDossier,
+  "(Purple/Black) King - OP18 Ladder List": op08KingLadderDossier,
+  "(Red/Purple) Monkey.D.Luffy - OP18 Ladder List": st10LuffyLadderDossier,
+  "(Blue/Purple) Monkey.D.Luffy - OP18 Ladder List": op11LuffyLadderDossier,
+  "(Green) Dracule Mihawk - OP18 Ladder List": p163MihawkLadderDossier,
+  "(Red/Yellow) Belo Betty - OP18 Ladder List": op05BettyLadderDossier,
+  "(Blue) Buggy - OP18 Ladder List": op16BuggyLadderDossier,
+  "(Red/Yellow) Sabo - OP18 Ladder List": st13SaboLadderDossier,
 };
 
 export const DOSSIER_DECK_IDS: ReadonlySet<string> = new Set(

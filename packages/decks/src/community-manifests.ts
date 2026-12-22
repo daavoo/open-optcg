@@ -100,6 +100,16 @@ import { st30LuffyAceManifest } from "./st30-luffy-ace-manifest.js";
 import { st30LuffyAceCdmxManifest } from "./st30-luffy-ace-cdmx-manifest.js";
 import { st37LuffyManifest } from "./st37-luffy-manifest.js";
 import { st38CrocodileManifest } from "./st38-crocodile-manifest.js";
+import { op10SugarLadderManifest } from "./op10-sugar-ladder-manifest.js";
+import { st14LuffyLadderManifest } from "./st14-luffy-ladder-manifest.js";
+import { op08ChopperLadderManifest } from "./op08-chopper-ladder-manifest.js";
+import { op08KingLadderManifest } from "./op08-king-ladder-manifest.js";
+import { st10LuffyLadderManifest } from "./st10-luffy-ladder-manifest.js";
+import { op11LuffyLadderManifest } from "./op11-luffy-ladder-manifest.js";
+import { p163MihawkLadderManifest } from "./p163-mihawk-ladder-manifest.js";
+import { op05BettyLadderManifest } from "./op05-betty-ladder-manifest.js";
+import { op16BuggyLadderManifest } from "./op16-buggy-ladder-manifest.js";
+import { st13SaboLadderManifest } from "./st13-sabo-ladder-manifest.js";
 
 export const tournamentDecks = {
   "(Blue/Yellow) Nami - Official Feature Deck": op16NamiManifest,
@@ -232,6 +242,16 @@ export const tournamentDecks = {
     op18GunkoPreviewManifest,
   "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release":
     op18SpandamPreviewManifest,
+  "(Red/Purple) Sugar - OP18 Ladder List": op10SugarLadderManifest,
+  "(Black) Monkey.D.Luffy - OP18 Ladder List": st14LuffyLadderManifest,
+  "(Red/Green) Tony Tony.Chopper - OP18 Ladder List": op08ChopperLadderManifest,
+  "(Purple/Black) King - OP18 Ladder List": op08KingLadderManifest,
+  "(Red/Purple) Monkey.D.Luffy - OP18 Ladder List": st10LuffyLadderManifest,
+  "(Blue/Purple) Monkey.D.Luffy - OP18 Ladder List": op11LuffyLadderManifest,
+  "(Green) Dracule Mihawk - OP18 Ladder List": p163MihawkLadderManifest,
+  "(Red/Yellow) Belo Betty - OP18 Ladder List": op05BettyLadderManifest,
+  "(Blue) Buggy - OP18 Ladder List": op16BuggyLadderManifest,
+  "(Red/Yellow) Sabo - OP18 Ladder List": st13SaboLadderManifest,
 } as const satisfies Record<string, DeckManifest>;
 
 export const starterDecks = {

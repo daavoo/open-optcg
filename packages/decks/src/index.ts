@@ -30,6 +30,8 @@ export {
   CURATED_BUILDS,
   DECK_BUILDS,
   EVENT_BUILDS,
+  LADDER_BUILDS,
+  META_TOP20_BUILDS,
   SCANNED_BUILDS,
   deckBuild,
   deckBuildId,

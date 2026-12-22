@@ -71,6 +71,16 @@ const ARCHETYPE_BY_LEADER: ReadonlyMap<string, Archetype> = new Map([
   ["OP18-079", "control"],
   ["ST37-001", "aggro"],
   ["ST38-001", "midrange"],
+  ["OP10-003", "control"],
+  ["ST14-001", "midrange"],
+  ["OP08-001", "aggro"],
+  ["OP08-057", "control"],
+  ["ST10-002", "midrange"],
+  ["OP11-040", "control"],
+  ["P-163", "midrange"],
+  ["OP05-002", "aggro"],
+  ["OP16-041", "midrange"],
+  ["ST13-001", "midrange"],
 ]);
 
 export function patternOf(leaderCardNumber: string): Archetype {

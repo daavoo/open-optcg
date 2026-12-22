@@ -4,6 +4,8 @@ import type { DeckManifest } from "./index.js";
 import { CURATED_BUILDS } from "./deck-builds-curated.js";
 import { SCANNED_BUILDS } from "./deck-builds-scanned.js";
 import { EVENT_BUILDS } from "./deck-builds-events.js";
+import { LADDER_BUILDS } from "./deck-builds-ladder.js";
+import { META_TOP20_BUILDS } from "./deck-builds-meta-top20.js";
 
 export interface DeckBuildEntry {
   leader: string;
@@ -20,12 +22,20 @@ export interface DeckBuild extends DeckBuildEntry {
 export const deckBuildId = (entry: { base: string; label: string }): string =>
   `${entry.base} ~ ${entry.label}`;
 
-export { CURATED_BUILDS, SCANNED_BUILDS, EVENT_BUILDS };
+export {
+  CURATED_BUILDS,
+  SCANNED_BUILDS,
+  EVENT_BUILDS,
+  LADDER_BUILDS,
+  META_TOP20_BUILDS,
+};
 
 export const DECK_BUILDS: readonly DeckBuild[] = [
   ...CURATED_BUILDS,
   ...SCANNED_BUILDS,
   ...EVENT_BUILDS,
+  ...LADDER_BUILDS,
+  ...META_TOP20_BUILDS,
 ].map((entry) => ({ ...entry, id: deckBuildId(entry) }));
 
 const BY_ID: ReadonlyMap<string, DeckBuild> = new Map(

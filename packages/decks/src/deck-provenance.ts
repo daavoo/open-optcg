@@ -25,7 +25,7 @@ export interface DeckCardRow {
   blocks: readonly BlockIcon[];
 }
 
-export const SECONDARY_SOURCE_ONLY: readonly string[] = [];
+export const SECONDARY_SOURCE_ONLY: readonly string[] = ["P-163"];
 
 function rowsFor(deckId: string, deck: DeckManifest): DeckCardRow[] {
   return [
