@@ -55,6 +55,7 @@ import { st17CardRecords } from "./generated-st17.js";
 import { st19CardRecords } from "./generated-st19.js";
 import { st20CardRecords } from "./generated-st20.js";
 import { sealedPromoCards } from "./sealed-promo.js";
+import { promoSecondaryCards } from "./promo-secondary.js";
 
 export {
   UNIMPLEMENTED_CLAUSES,
@@ -292,6 +293,7 @@ const setRecord = (card: CardRecord): [string, CardDefinition] => [
 export const cardRegistry = new Map<string, CardDefinition>([
   ...fixtureCards.map(setRecord),
   ...sealedPromoCards.map(setRecord),
+  ...promoSecondaryCards.map(setRecord),
   ...communityCardRecords.map(setRecord),
   ...formatCardRecords.map(setRecord),
   // Order matters: set spreads go last so duplicate cardNumbers keep set-level rarity and set-page rules over community/deck records.

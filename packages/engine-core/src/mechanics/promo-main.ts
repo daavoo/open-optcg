@@ -1,4 +1,4 @@
-import { SOURCE_BINDING, type MechanicProgram } from "../mechanics.js";
+import { SOURCE_BINDING, restableCards, type MechanicProgram } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { costDebuff, powerDebuff, restLock } from "./op08-shared.js";
 import { lifeToHandCost, lookAndReplace, payFromHand } from "./shared.js";
@@ -392,6 +392,51 @@ export const promoMainMechanics: SetMechanics = {
                   },
                 },
               ],
+            },
+          },
+        },
+      },
+    ],
+    [
+      "P-163",
+      {
+        oncePerTurn: true,
+        program: {
+          effect: {
+            kind: "optional",
+            effect: {
+              kind: "choose",
+              selector: restableCards("self"),
+              bind: "p163-mihawk-cost",
+              min: 1,
+              max: 1,
+              effect: {
+                kind: "sequence",
+                effects: [
+                  { kind: "rest", binding: "p163-mihawk-cost" },
+                  {
+                    kind: "if",
+                    condition: {
+                      kind: "selector-count",
+                      player: "either",
+                      selector: {
+                        zone: "board",
+                        category: "character",
+                        minCost: 5,
+                      },
+                      operator: "gte",
+                      value: 1,
+                    },
+                    then: {
+                      kind: "attach-don",
+                      player: "self",
+                      from: "rested",
+                      count: 3,
+                      target: "leader",
+                    },
+                  },
+                ],
+              },
             },
           },
         },

@@ -11,7 +11,7 @@ const STARTER_COMPOSITION = { C: 14, SR: 2 };
 const ST13_COMPOSITION = { C: 11, R: 1, SR: 4 };
 const SUPPLEMENT_COMPOSITION = { C: 3, SR: 2 };
 const ST11_COMPOSITION = { C: 2, SR: 2 };
-const PROMO_COMPOSITION = { P: 108, L: 1 };
+const PROMO_COMPOSITION = { P: 113, L: 2 };
 const SET_SIZES: Record<
   string,
   {
@@ -187,8 +187,8 @@ const SET_SIZES: Record<
     composition: SUPPLEMENT_COMPOSITION,
   },
   P: {
-    total: 109,
-    leaders: 4,
+    total: 115,
+    leaders: 5,
     secrets: 0,
     composition: PROMO_COMPOSITION,
   },

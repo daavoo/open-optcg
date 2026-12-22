@@ -746,7 +746,7 @@ const setSeries = [
       "cardlist-other.html",
     ],
     prefix: "P-",
-    expected: 109,
+    expected: 111,
     output: "generated-p.ts",
     binding: "pCardRecords",
   },

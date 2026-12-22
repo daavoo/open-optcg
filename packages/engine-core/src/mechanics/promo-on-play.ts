@@ -2,7 +2,7 @@ import { SOURCE_BINDING } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { buffOwnCardForTurn } from "./op07-shared.js";
 import { powerDebuff } from "./op08-shared.js";
-import { payFromHand, restCostAtMost } from "./shared.js";
+import { lookAndAdd, payFromHand, restCostAtMost } from "./shared.js";
 import { silenceBlockers, sortFiveDeep } from "./promo-shared.js";
 
 export const promoOnPlayMechanics: SetMechanics = {
@@ -535,6 +535,104 @@ export const promoOnPlayMechanics: SetMechanics = {
         },
       },
     ],
+    [
+      "P-157",
+      {
+        effect: {
+          kind: "optional",
+          effect: payFromHand({ player: "self", zone: "hand" }, "p157-cost", 1, {
+            kind: "choose",
+            selector: {
+              player: "self",
+              zone: "trash",
+              category: "character",
+              type: "Elbaph",
+              maxCost: 4,
+            },
+            bind: "p157-play",
+            min: 0,
+            max: 1,
+            effect: { kind: "play", binding: "p157-play" },
+          }),
+        },
+      },
+    ],
+    [
+      "P-162",
+      {
+        effect: {
+          kind: "sequence",
+          effects: [
+            lookAndAdd(5, "p162-look", { type: "Alabasta" }).effect,
+            {
+              kind: "choose",
+              selector: { player: "self", zone: "hand" },
+              bind: "p162-trash",
+              min: 1,
+              max: 1,
+              effect: {
+                kind: "move",
+                binding: "p162-trash",
+                to: { player: "self", zone: "trash" },
+              },
+            },
+          ],
+        },
+      },
+    ],
+    [
+      "P-149",
+      {
+        effect: {
+          kind: "if",
+          condition: {
+            kind: "any-of",
+            conditions: [
+              {
+                kind: "selector-count",
+                player: "either",
+                selector: {
+                  zone: "board",
+                  category: "character",
+                  maxCost: 0,
+                },
+                operator: "gte",
+                value: 1,
+              },
+              {
+                kind: "selector-count",
+                player: "either",
+                selector: {
+                  zone: "board",
+                  category: "character",
+                  minCost: 8,
+                },
+                operator: "gte",
+                value: 1,
+              },
+            ],
+          },
+          then: {
+            kind: "sequence",
+            effects: [
+              { kind: "draw", player: "self", count: 2 },
+              {
+                kind: "choose",
+                selector: { player: "self", zone: "hand" },
+                bind: "p149-discard",
+                min: 1,
+                max: 1,
+                effect: {
+                  kind: "move",
+                  binding: "p149-discard",
+                  to: { player: "self", zone: "trash" },
+                },
+              },
+            ],
+          },
+        },
+      },
+    ],
   ],
   onKo: [
     ["P-072", { effect: restCostAtMost(4, "p072-ko-rest") }],
@@ -570,6 +668,51 @@ export const promoOnPlayMechanics: SetMechanics = {
             binding: SOURCE_BINDING,
             to: { player: "owner", zone: "hand" },
           },
+        },
+      },
+    ],
+    [
+      "P-116",
+      {
+        effect: {
+          kind: "if",
+          condition: {
+            kind: "zone-count",
+            player: "self",
+            zone: "trash",
+            operator: "gte",
+            value: 7,
+          },
+          then: {
+            kind: "sequence",
+            effects: [
+              { kind: "draw", player: "self", count: 1 },
+              {
+                kind: "choose",
+                selector: { player: "self", zone: "hand" },
+                bind: "p116-discard",
+                min: 1,
+                max: 1,
+                effect: {
+                  kind: "move",
+                  binding: "p116-discard",
+                  to: { player: "self", zone: "trash" },
+                },
+              },
+            ],
+          },
+        },
+      },
+    ],
+    [
+      "P-146",
+      {
+        effect: {
+          kind: "sequence",
+          effects: [
+            { kind: "draw", player: "self", count: 1 },
+            restCostAtMost(0, "p146-rest"),
+          ],
         },
       },
     ],

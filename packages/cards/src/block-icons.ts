@@ -36,6 +36,12 @@ export const DEFAULT_FORMAT_REGION: FormatRegion = "en";
 export const UNSTAMPED_BLOCK_PRINTINGS: readonly string[] = [
   "SEALED-LUFFY",
   "OP15-096",
+  // JP block 4/5 promos not yet on Bandai's EN cardlist.
+  "P-116",
+  "P-146",
+  "P-149",
+  // Jan 2027 replacement promo Leader for OP14-020; not yet on Bandai's cardlist.
+  "P-163",
 ];
 
 export function cardBlockIcons(cardNumber: string): readonly BlockIcon[] {
