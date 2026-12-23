@@ -29,12 +29,12 @@
     }
   },
   "dependencies": {
-    "@mozilla-ai/otari": "^0.6.0",
+    "@mozilla-ai/otari": "^0.80.0",
     "@one-piece-sim/cards": "workspace:*",
     "@one-piece-sim/decks": "workspace:*",
     "@one-piece-sim/engine-core": "workspace:*",
     "@one-piece-sim/protocol": "workspace:*",
-    "openai": "^7.47.0"
+    "openai": "^7.80.0"
   },
   "license": "MIT"
 }
