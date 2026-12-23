@@ -114,7 +114,6 @@ const OPENERS: ReadonlySet<string> = new Set([
   "OP14-022",
   "OP14-031",
   "OP13-016",
-  "EB05-001",
 ]);
 
 export function createOp13LuffyMulliganModule(): PolicyModule {
@@ -123,9 +122,9 @@ export function createOp13LuffyMulliganModule(): PolicyModule {
     keep: (observation) =>
       observation.self.hand.some((card) => OPENERS.has(card.cardNumber)),
     keepBecause:
-      "Keep a hand with a search, a DON!! refresher or Bonney: each is a turn this deck can take on curve.",
+      "Keep a hand with a search or a DON!! refresher: each is a turn this deck can take on curve.",
     mulliganBecause:
-      "Mulligan a hand with no search, no refresher and no Bonney: Counter cards and stray 1-costs do nothing on the first turns.",
+      "Mulligan a hand with no search and no refresher: Counter cards and stray bodies do nothing on the first turns.",
   });
 }
 

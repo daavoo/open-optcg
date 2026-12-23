@@ -1274,7 +1274,7 @@ export const LADDER_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "OP18 Ladder #1",
     cards: {
       "EB02-017": 4,
@@ -1297,7 +1297,7 @@ export const LADDER_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "OP18 Ladder #2",
     cards: {
       "EB02-017": 2,
@@ -1322,7 +1322,7 @@ export const LADDER_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "OP18 Ladder #3",
     cards: {
       "EB02-017": 2,
@@ -1345,7 +1345,7 @@ export const LADDER_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "OP18 Ladder #4",
     cards: {
       "EB02-017": 2,
@@ -1371,7 +1371,7 @@ export const LADDER_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "OP18 Ladder #5",
     cards: {
       "EB02-017": 4,
@@ -1394,7 +1394,7 @@ export const LADDER_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "OP18 Ladder #6",
     cards: {
       "EB02-017": 4,
@@ -1417,7 +1417,7 @@ export const LADDER_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "OP18 Ladder #7",
     cards: {
       "EB04-002": 4,

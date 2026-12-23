@@ -2096,98 +2096,6 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "4th of 120 (6-1), [EB05] ChinoizeCup #125, 2026-10-20 (https://play.limitlesstcg.com/tournament/6ad092328a8383117e3ec30c/standings)",
   },
   {
-    leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - Open OPTCG",
-    label: "snorlax1cynda - EB05 ChinoizeCup #125 7th",
-    cards: {
-      "EB04-002": 4,
-      "EB04-007": 4,
-      "EB05-001": 4,
-      "OP05-038": 4,
-      "OP06-033": 4,
-      "OP13-016": 4,
-      "OP13-027": 4,
-      "OP13-029": 3,
-      "OP13-118": 3,
-      "OP14-022": 4,
-      "OP14-031": 4,
-      "OP15-032": 4,
-      "ST31-005": 4,
-    },
-    source:
-      "7th of 120 (6-1), [EB05] ChinoizeCup #125, 2026-10-20 (https://play.limitlesstcg.com/tournament/6ad092328a8383117e3ec30c/standings)",
-  },
-  {
-    leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - Open OPTCG",
-    label: "ricmasterflash - EB05 ChinoizeCup #124 11th",
-    cards: {
-      "EB04-002": 4,
-      "EB04-007": 4,
-      "EB05-001": 4,
-      "EB05-006": 4,
-      "OP01-016": 1,
-      "OP05-038": 4,
-      "OP08-036": 2,
-      "OP13-016": 4,
-      "OP13-027": 4,
-      "OP13-118": 4,
-      "OP14-022": 4,
-      "OP14-031": 4,
-      "OP15-032": 3,
-      "ST31-005": 4,
-    },
-    source:
-      "11th (5-2), [EB05] ChinoizeCup #124, 2026-10-19 (https://onepiecedecklists.com/decklists/rg-luffy/11th-ricmasterflash-eb05-chinoizecup-124-monday.html)",
-  },
-  {
-    leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - Open OPTCG",
-    label: "Solmyr - EB05 ChinoizeCup #125 20th",
-    cards: {
-      "EB02-017": 4,
-      "EB04-007": 4,
-      "EB05-001": 4,
-      "OP01-016": 3,
-      "OP05-038": 4,
-      "OP08-036": 2,
-      "OP13-016": 4,
-      "OP13-027": 4,
-      "OP13-031": 2,
-      "OP13-040": 2,
-      "OP14-022": 4,
-      "OP14-031": 4,
-      "PRB02-003": 4,
-      "ST31-004": 1,
-      "ST31-005": 4,
-    },
-    source:
-      "20th of 120 (5-2), [EB05] ChinoizeCup #125, 2026-10-20 (https://onepiecedecklists.com/decklists/rg-luffy/20th-solmyr-eb05-chinoizecup-125-tuesday.html)",
-  },
-  {
-    leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - Open OPTCG",
-    label: "Miracle Luffy - EB05 Land of Wano",
-    cards: {
-      "EB01-013": 4,
-      "EB05-001": 4,
-      "OP01-055": 3,
-      "OP06-033": 4,
-      "OP07-022": 4,
-      "OP08-036": 2,
-      "OP12-023": 4,
-      "OP13-016": 4,
-      "OP13-031": 4,
-      "OP14-031": 4,
-      "OP17-022": 1,
-      "PRB02-003": 4,
-      "ST30-004": 4,
-      "ST32-002": 4,
-    },
-    source:
-      "OPTCG Web Sim's Miracle Luffy EB05 guide, updated 2026-11-05 (https://optcgwebsim.com/learn/miracle-luffy-eb05-guide/)",
-  },
-  {
     leader: "OP09-042",
     base: "(Blue) Buggy - 12th Place ChinoizeCup #124",
     label: "NikolayBaydanov - EB05 ChinoizeCup #124",
@@ -3211,29 +3119,6 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
     source: "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026)",
   },
   {
-    leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - Open OPTCG",
-    label: "NightingaleTCG - TCGplayer EB-05 upgrades",
-    cards: {
-      "EB01-013": 4,
-      "EB05-001": 4,
-      "OP01-055": 3,
-      "OP06-033": 4,
-      "OP07-022": 4,
-      "OP10-040": 2,
-      "OP12-023": 4,
-      "OP13-016": 4,
-      "OP13-031": 4,
-      "OP14-031": 4,
-      "OP17-022": 1,
-      "PRB02-003": 4,
-      "ST30-004": 4,
-      "ST32-002": 4,
-    },
-    source:
-      "NightingaleTCG's Red/Green Luffy list, embedded in Peter Day, '6 One Piece Decks that Get Way Better with Heroines Edition Vol.2 (EB-05)', TCGplayer, 2026-10-28 (https://www.tcgplayer.com/content/article/6-One-Piece-Decks-that-Get-Way-Better-with-Heroines-Edition-Vol-2-EB-05/43bf2e6d-3dc8-4abd-8930-eb84f43e3c2f/)",
-  },
-  {
     leader: "OP14-001",
     base: "(Red) Trafalgar Law - 9th Place ChinoizeCup #125",
     label: "Kuranoo Narumi - TCGplayer EB-05 upgrades",
@@ -3523,7 +3408,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - Miracle Luffy EB05",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "maintainer's build",
     cards: {
       "EB02-017": 4,
@@ -3548,7 +3433,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - Miracle Luffy EB05",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "maintainer's build 2",
     cards: {
       "EB02-017": 4,
@@ -4749,7 +4634,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "TCGMM OP18 Nov 26",
     cards: {
       "EB04-002": 4,
@@ -5122,7 +5007,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "TCGMM OP18 Dec 03",
     cards: {
       "EB02-017": 4,
@@ -7446,7 +7331,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "OPlayTCG OP18 Average (Dec 2026)",
     cards: {
       "EB02-017": 4,
@@ -7468,7 +7353,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
   },
   {
     leader: "OP13-001",
-    base: "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2",
+    base: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
     label: "OPlayTCG OP18 Popular 1 (Dec 2026)",
     cards: {
       "EB04-002": 4,
@@ -8474,7 +8359,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "ST38-016": 2,
       "OP14-085": 4,
     },
-    source: "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
+    source:
+      "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
   },
   {
     leader: "ST38-001",
@@ -8498,7 +8384,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "ST38-016": 1,
       "OP14-085": 4,
     },
-    source: "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
+    source:
+      "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
   },
   {
     leader: "ST38-001",
@@ -8523,7 +8410,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "ST38-008": 4,
       "OP14-085": 4,
     },
-    source: "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
+    source:
+      "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
   },
   {
     leader: "ST38-001",
@@ -8547,7 +8435,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "OP18-059": 4,
       "ST38-008": 4,
     },
-    source: "OPlayTCG ranked OP18 meta-stats (7d, Dec 20 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
+    source:
+      "OPlayTCG ranked OP18 meta-stats (7d, Dec 20 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
   },
   {
     leader: "ST38-001",
@@ -8570,7 +8459,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "ST38-008": 4,
       "ST38-016": 1,
     },
-    source: "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
+    source:
+      "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
   },
   {
     leader: "OP09-081",

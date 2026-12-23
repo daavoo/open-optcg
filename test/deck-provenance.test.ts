@@ -28,7 +28,7 @@ describe("deck provenance rows", () => {
   });
 
   it("covers every identity of the twenty-one community meta decks", () => {
-    expect(communityDeckCardRows).toHaveLength(1727);
+    expect(communityDeckCardRows).toHaveLength(1728);
     expect(new Set(communityDeckCardRows.map((row) => row.deckId))).toEqual(
       new Set(COMMUNITY_DECK_IDS),
     );

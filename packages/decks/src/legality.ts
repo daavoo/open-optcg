@@ -29,6 +29,8 @@ const BANNED_PAIRS: readonly (readonly [string, string])[] = [
   ["OP07-115", "EB04-058"],
   ["OP11-040", "OP11-067"],
   ["OP11-040", "OP08-069"],
+  ["OP13-001", "EB05-001"],
+  ["OP01-002", "EB05-001"],
 ];
 
 export const isEventRestricted = (card: CardDefinition): boolean =>
@@ -115,8 +117,10 @@ export function validateDeck(deck: EditableDeck): DeckValidation {
       );
     }
   }
+  const hasCard = (cardNumber: string): boolean =>
+    deck.leader === cardNumber || (deck.cards[cardNumber] ?? 0) > 0;
   for (const [first, second] of BANNED_PAIRS) {
-    if (deck.cards[first] && deck.cards[second]) {
+    if (hasCard(first) && hasCard(second)) {
       errors.push(
         `${first} and ${second} cannot be included in the same deck.`,
       );

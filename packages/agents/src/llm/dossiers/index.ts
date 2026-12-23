@@ -103,7 +103,7 @@ import { op11JinbeTournamentDossier } from "./op11-jinbe-tournament.js";
 import { op09LuffyTournamentDossier } from "./op09-luffy-tournament.js";
 import { st21LuffyOpenDossier } from "./st21-luffy-open.js";
 import { op17LinlinTournamentDossier } from "./op17-linlin-tournament.js";
-import { op13LuffyTcgmmDossier } from "./op13-luffy-tcgmm.js";
+import { op13LuffyHiroshimaDossier } from "./op13-luffy-hiroshima.js";
 import { op16LuffyTcgplayerDossier } from "./op16-luffy-tcgplayer.js";
 import { op11KobyRegionalT16Dossier } from "./op11-koby-regional-t16.js";
 import { op17NewgateChinoizeDossier } from "./op17-newgate-chinoize.js";
@@ -251,8 +251,8 @@ const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
     op09LuffyTournamentDossier,
   "(Red) Monkey.D.Luffy - Open OPTCG": st21LuffyOpenDossier,
   "(Yellow) Charlotte Linlin - ChinoizeCup #121": op17LinlinTournamentDossier,
-  "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2":
-    op13LuffyTcgmmDossier,
+  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12":
+    op13LuffyHiroshimaDossier,
   "(Green/Blue) Monkey.D.Luffy - TCGplayer EB-05 Heroines Vol.2":
     op16LuffyTcgplayerDossier,
   "(Red/Black) Koby - Top 16 Wolverhampton Regional 2026-07-19":

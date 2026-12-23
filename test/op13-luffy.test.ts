@@ -9,7 +9,7 @@ import {
 } from "./support/index.js";
 
 const LUFFY =
-  "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2";
+  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12";
 const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
 
 const table = (seed: string) =>

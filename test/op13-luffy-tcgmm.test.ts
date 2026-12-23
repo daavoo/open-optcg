@@ -11,11 +11,12 @@ import {
 } from "@one-piece-sim/decks";
 import { trainingManifest } from "../ml/bridge/decks.js";
 
-const LIST = "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2";
-const REPLACED = "(Red/Green) Monkey.D.Luffy - Miracle Luffy EB05";
+const LIST =
+  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12";
+const REPLACED = "(Red/Green) Monkey.D.Luffy - Open OPTCG";
 const LEADER = "OP13-001";
 
-describe("the TCG Match Making EB05 Red/Green Luffy list", () => {
+describe("the Hiroshima CS S2 Red/Green Luffy list", () => {
   it("is a Standard-legal 50 under OP13-001 on the Community shelf", () => {
     const manifest = deckManifests[LIST]!;
     expect(loadDeck(LIST)).toHaveLength(50);
@@ -40,7 +41,7 @@ describe("the TCG Match Making EB05 Red/Green Luffy list", () => {
     expect(deckDisplayName(LIST)).toBe("Monkey.D.Luffy (Red/Green)");
   });
 
-  it("leaves the Miracle Luffy EB05 list a training list under its id", () => {
+  it("leaves the older Open OPTCG list a training list under its id", () => {
     expect(deckManifests[REPLACED]).toBeUndefined();
     expect(trainingManifest(REPLACED)?.leader).toBe(LEADER);
   });

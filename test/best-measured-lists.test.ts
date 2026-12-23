@@ -111,7 +111,7 @@ const LISTS: ReadonlyArray<readonly [list: string, other: string | null]> = [
     "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
     "(Red/Black) Sabo - Starter Deck 35",
   ],
-  ["(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2", null],
+  ["(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12", null],
   ["(Green/Yellow) Nico Robin - TCG Match Making EB05 2026-11-12 #4", null],
   [
     "(Red/Green) Luffy & Ace - 2nd Place CDMX Regional 2026-09-19",
@@ -213,7 +213,6 @@ describe("the Community lists the new builds replace", () => {
     ["(Purple) Monkey.D.Luffy - 1st Place Store Battle 2025-07-01", "OP05-060"],
     ["(Red/Green) Luffy & Ace - Open OPTCG", "ST30-001"],
     ["(Blue) Rocks.D.Xebec - Open OPTCG", "OP17-039"],
-    ["(Red/Green) Monkey.D.Luffy - Miracle Luffy EB05", "OP13-001"],
     ["(Blue) Buggy - 12th Place ChinoizeCup #124", "OP09-042"],
     ["(Green/Yellow) Nico Robin - TCG Match Making EB05 #6", "EB05-010"],
     ["(Purple) Kaido - Open OPTCG", "OP17-058"],

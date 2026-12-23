@@ -112,6 +112,51 @@ describe("deck editor rules", () => {
       "OP14-020 is currently banned from official decks. Choose another Leader.",
     ]);
   });
+
+  it("enforces banned pairs involving Leaders and leaves legal pairings alone", () => {
+    const green = deckFromBase("(Green) Roronoa Zoro - Starter Deck 32");
+    delete green.cards["ST32-001"];
+    green.cards["EB05-001"] = 1;
+    expect(validateDeck({ ...green, leader: "OP13-001" }).errors).toContain(
+      "OP13-001 and EB05-001 cannot be included in the same deck.",
+    );
+
+    const extraBonney = deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31");
+    extraBonney.cards["ST31-001"] = 1;
+    extraBonney.cards["EB05-001"] = 1;
+    expect(
+      validateDeck({ ...extraBonney, leader: "OP01-002", format: "extra" })
+        .errors,
+    ).toContain("OP01-002 and EB05-001 cannot be included in the same deck.");
+
+    const upLuffy =
+      deckManifests["(Blue/Purple) Monkey.D.Luffy - OP18 Ladder List"]!;
+    const withKatakuri = { ...upLuffy.cards };
+    delete withKatakuri["EB01-061"];
+    withKatakuri["OP11-067"] = 1;
+    expect(
+      validateDeck({
+        leader: "OP11-040",
+        cards: withKatakuri,
+        format: "standard",
+      }).errors,
+    ).toContain("OP11-040 and OP11-067 cannot be included in the same deck.");
+
+    const withLinlin = { ...upLuffy.cards };
+    delete withLinlin["EB01-061"];
+    withLinlin["OP08-069"] = 1;
+    expect(
+      validateDeck({
+        leader: "OP11-040",
+        cards: withLinlin,
+        format: "standard",
+      }).errors,
+    ).toContain("OP11-040 and OP08-069 cannot be included in the same deck.");
+
+    const redLaw =
+      deckManifests["(Red) Trafalgar Law - TCGplayer EB-05 Heroines Vol.2"]!;
+    expect(validateDeck(redLaw).errors).toEqual([]);
+  });
 });
 
 function editableDeck(deckId: string) {

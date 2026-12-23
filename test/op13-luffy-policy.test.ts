@@ -5,7 +5,7 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
 const LUFFY =
-  "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2";
+  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
 const LEADER = "OP13-001";
@@ -121,7 +121,7 @@ describe("the opening hand", () => {
     ).toBe("mulligan");
   });
 
-  it("keeps the Land of Wano build's Garp or Bonney", async () => {
+  it("keeps a hand holding OP13-016 Garp", async () => {
     expect(
       await decisionFor([
         instance("garp", "OP13-016"),
@@ -129,16 +129,9 @@ describe("the opening hand", () => {
         ...copies(2, "OP01-055", "samurai"),
       ]),
     ).toBe("keep");
-    expect(
-      await decisionFor([
-        instance("bonney", "EB05-001"),
-        ...copies(2, "OP17-022", "shanks"),
-        ...copies(2, "OP01-055", "samurai"),
-      ]),
-    ).toBe("keep");
   });
 
-  it("ships a Land of Wano hand with neither Garp nor Bonney", async () => {
+  it("ships a hand with neither search nor refresher", async () => {
     expect(
       await decisionFor([
         ...copies(2, "OP07-022", "otama"),

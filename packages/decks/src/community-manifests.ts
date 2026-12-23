@@ -71,7 +71,7 @@ import { op17NewgateChinoizeManifest } from "./op17-newgate-chinoize-manifest.js
 import { op16AceFlameflameManifest } from "./op16-ace-flameflame-manifest.js";
 import { op15RebeccaTournamentManifest } from "./op15-rebecca-tournament-manifest.js";
 import { op13ImuTournamentManifest } from "./op13-imu-tournament-manifest.js";
-import { op13LuffyTcgmmManifest } from "./op13-luffy-tcgmm-manifest.js";
+import { op13LuffyHiroshimaManifest } from "./op13-luffy-hiroshima-manifest.js";
 import { op09BuggyTcgmmManifest } from "./op09-buggy-tcgmm-manifest.js";
 import { op12RosinanteTcgmmManifest } from "./op12-rosinante-tcgmm-manifest.js";
 import { op14LawTcgplayerManifest } from "./op14-law-tcgplayer-manifest.js";
@@ -217,8 +217,8 @@ export const tournamentDecks = {
     op09LuffyTournamentManifest,
   "(Red) Monkey.D.Luffy - Open OPTCG": st21LuffyOpenManifest,
   "(Yellow) Charlotte Linlin - ChinoizeCup #121": op17LinlinTournamentManifest,
-  "(Red/Green) Monkey.D.Luffy - TCG Match Making EB05 2026-11-12 #2":
-    op13LuffyTcgmmManifest,
+  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12":
+    op13LuffyHiroshimaManifest,
   "(Purple/Yellow) Donquixote Rosinante - TCG Match Making EB05 2026-11-12 #9":
     op12RosinanteTcgmmManifest,
   "(Green/Blue) Monkey.D.Luffy - TCGplayer EB-05 Heroines Vol.2":

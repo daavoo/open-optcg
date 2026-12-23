@@ -14,6 +14,7 @@ import {
   isDeckBuildId,
   loadDeckManifest,
   resolveDeck,
+  validateDeck,
 } from "@one-piece-sim/decks";
 import { trainingManifest } from "../ml/bridge/decks.js";
 
@@ -32,6 +33,9 @@ describe("deck builds", () => {
         if (count > limit) {
           errors.push(`${build.id}: ${count}x ${cardNumber}, limit ${limit}`);
         }
+      }
+      for (const error of validateDeck(manifest).errors) {
+        errors.push(`${build.id}: ${error}`);
       }
       return errors;
     });
