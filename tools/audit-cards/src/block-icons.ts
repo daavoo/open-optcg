@@ -26,7 +26,12 @@ export function parseBlockIcons(html: string): Array<[string, string]> {
       if (!icon || icon === "-") return [];
       if (!BLOCK_ICONS.has(icon))
         throw new Error(`${cardNumber}: unknown block icon ${icon}`);
-      return [[cardNumber, icon]];
+      // Bandai's EN OP-05 cardlist (series=569105) prints "1" in the HTML block
+      // field for 91 base Characters whose physical cards and alt-arts all carry
+      // Block Icon 2. Remove once Bandai corrects series=569105.
+      const normalized =
+        icon === "1" && cardNumber.startsWith("OP05-") ? "2" : icon;
+      return [[cardNumber, normalized]];
     });
 }
 

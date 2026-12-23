@@ -19,6 +19,11 @@ describe("block icons and Standard legality", () => {
 
     expect(cardBlockIcons("OP01-025")).toEqual(["1"]);
     expect(isStandardLegal("OP01-025")).toBe(false);
+
+    expect(cardBlockIcons("OP05-082")).toEqual(["2"]);
+    expect(isStandardLegal("OP05-082")).toBe(true);
+    expect(cardBlockIcons("OP05-073")).toEqual(["2"]);
+    expect(isStandardLegal("OP05-073")).toBe(true);
   });
 
   it("says why a card is out, and lets Extra Regulation have it", () => {

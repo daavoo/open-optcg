@@ -41,6 +41,15 @@ describe("reading block icons off a cardlist page", () => {
       "OP17-001": ["5"],
     });
   });
+
+  it("normalizes Bandai's mislabeled OP-05 block-1 HTML entries to block 2", () => {
+    expect(parseBlockIcons(record("OP05-082", "1"))).toEqual([
+      ["OP05-082", "2"],
+    ]);
+    expect(parseBlockIcons(record("OP04-016", "1"))).toEqual([
+      ["OP04-016", "1"],
+    ]);
+  });
 });
 
 const updateSection = (heading: string, cardNumbers: string[]) =>

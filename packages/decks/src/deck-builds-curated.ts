@@ -814,7 +814,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
     label:
       "Phoenix 1st (4-0) - PRB02 Pudding + Zala + Slow-Slow, no Zeus/Mamaragan",
     cards: {
-      "ST34-002": 2,
+      "OP05-073": 2,
       "OP07-076": 3,
       "OP08-062": 4,
       "OP11-067": 4,
@@ -830,7 +830,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "PRB02-010": 4,
     },
     source:
-      "1st (4-0), SB / LGS, 2026-09-17 (https://onepiecetopdecks.com/deck-list/english-op17-deck-list-the-worlds-strongest-warriors/); OP05-073 Zala rotated out with block 1, so its 2 slots are ST34-002 Charlotte Cracker, a 4-cost purple ramp body under this {Big Mom Pirates} Leader",
+      "1st (4-0), SB / LGS, 2026-09-17 (https://onepiecetopdecks.com/deck-list/english-op17-deck-list-the-worlds-strongest-warriors/)",
   },
   {
     leader: "OP09-062",
@@ -861,7 +861,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
     base: "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1",
     label: "Benjo 1st Place - Zala x3 + Mont-d'or x3",
     cards: {
-      "EB01-061": 3,
+      "OP05-073": 3,
       "OP09-078": 4,
       "OP16-119": 3,
       "OP17-074": 4,
@@ -877,7 +877,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "ST34-003": 2,
     },
     source:
-      "1st Place, Flame-Flame FC / Bandai(Utrecht), 2026-09-05 (https://onepiecetopdecks.com/deck-list/english-op17-deck-list-the-worlds-strongest-warriors/); OP05-073 Zala rotated out with block 1, so its 3 slots are EB01-061 Mr.2, a 4-cost purple ramp body with no Leader gate",
+      "1st Place, Flame-Flame FC / Bandai(Utrecht), 2026-09-05 (https://onepiecetopdecks.com/deck-list/english-op17-deck-list-the-worlds-strongest-warriors/)",
   },
   {
     leader: "OP09-062",
@@ -885,7 +885,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
     label: "Max__711 2nd Place - Zala x4 + It's to Die For, no Daifuku",
     cards: {
       "EB04-058": 3,
-      "EB01-061": 4,
+      "OP05-073": 4,
       "OP08-076": 3,
       "OP09-078": 4,
       "OP12-112": 4,
@@ -899,7 +899,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "OP17-114": 4,
     },
     source:
-      "2nd Place, Flame-Flame FC / Bandai(Utrecht), 2026-09-05 (https://onepiecetopdecks.com/deck-list/english-op17-deck-list-the-worlds-strongest-warriors/); OP05-073 Zala rotated out with block 1, so its 4 slots are EB01-061 Mr.2, a 4-cost purple ramp body with no Leader gate",
+      "2nd Place, Flame-Flame FC / Bandai(Utrecht), 2026-09-05 (https://onepiecetopdecks.com/deck-list/english-op17-deck-list-the-worlds-strongest-warriors/)",
   },
   {
     leader: "OP09-062",
@@ -8344,6 +8344,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
     label: "OPlayTCG OP18 Average (Dec 2026)",
     cards: {
       "EB01-027": 4,
+      "OP05-082": 4,
       "OP14-087": 4,
       "OP14-091": 4,
       "OP14-096": 4,
@@ -8357,10 +8358,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "OP18-059": 4,
       "ST38-008": 4,
       "ST38-016": 2,
-      "OP14-085": 4,
     },
-    source:
-      "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
+    source: "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026)",
   },
   {
     leader: "ST38-001",
@@ -8368,6 +8367,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
     label: "OPlayTCG OP18 Popular 2 (Dec 2026)",
     cards: {
       "EB01-027": 4,
+      "OP05-082": 4,
       "OP09-056": 4,
       "OP14-087": 4,
       "OP14-091": 4,
@@ -8382,10 +8382,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "OP18-059": 4,
       "ST38-008": 4,
       "ST38-016": 1,
-      "OP14-085": 4,
     },
-    source:
-      "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
+    source: "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026)",
   },
   {
     leader: "ST38-001",
@@ -8394,6 +8392,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
     cards: {
       "EB01-027": 4,
       "EB05-028": 1,
+      "OP05-082": 4,
       "OP09-056": 4,
       "OP14-087": 4,
       "OP14-091": 4,
@@ -8408,10 +8407,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "OP18-054": 1,
       "OP18-059": 4,
       "ST38-008": 4,
-      "OP14-085": 4,
     },
-    source:
-      "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
+    source: "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026)",
   },
   {
     leader: "ST38-001",
@@ -8420,8 +8417,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
     cards: {
       "EB01-027": 4,
       "EB05-048": 1,
+      "OP05-082": 4,
       "OP09-056": 2,
-      "OP14-085": 4,
       "OP14-087": 4,
       "OP14-091": 4,
       "OP14-096": 4,
@@ -8435,8 +8432,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "OP18-059": 4,
       "ST38-008": 4,
     },
-    source:
-      "OPlayTCG ranked OP18 meta-stats (7d, Dec 20 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
+    source: "OPlayTCG ranked OP18 meta-stats (7d, Dec 20 2026)",
   },
   {
     leader: "ST38-001",
@@ -8444,8 +8440,8 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
     label: "OPlayTCG OP18 Popular 1 (Dec 2026)",
     cards: {
       "EB01-027": 4,
+      "OP05-082": 4,
       "OP09-056": 4,
-      "OP14-085": 4,
       "OP14-087": 4,
       "OP14-091": 4,
       "OP14-096": 3,
@@ -8459,8 +8455,7 @@ export const CURATED_BUILDS: readonly DeckBuildEntry[] = [
       "ST38-008": 4,
       "ST38-016": 1,
     },
-    source:
-      "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026); OP05-082 Shirahoshi rotated out with block 1, so its slots are OP14-085 Miss.Goldenweek, a 1-cost black {Baroque Works} body with the same 2000 Counter",
+    source: "OPlayTCG ranked OP18 meta-stats (7d, Dec 18 2026)",
   },
   {
     leader: "OP09-081",
