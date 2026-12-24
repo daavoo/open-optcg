@@ -23,6 +23,7 @@ export interface CompactConfig {
   heads: number;
   cards: number;
   leaderAdaln?: boolean;
+  oppLeaderAdaln?: boolean;
   playPayoff?: boolean;
 }
 
@@ -127,6 +128,8 @@ export class CompactModel {
 
   readonly #leaderAdaln: boolean;
 
+  readonly #oppLeaderAdaln: boolean;
+
   readonly #playPayoff: boolean;
 
   constructor(
@@ -143,8 +146,14 @@ export class CompactModel {
     this.#globals = this.#t("glob.layers.0.w").shape[0]!;
     this.#options = this.#t("option_num.layers.0.w").shape[0]!;
     this.#cardNumbers = this.#t("card_num.layers.0.w").shape[0]!;
+    const adalnWeight = this.#tensors.get("blocks.0.adaln.w");
+    this.#oppLeaderAdaln =
+      (config.oppLeaderAdaln ?? false) ||
+      (adalnWeight !== undefined && adalnWeight.shape[0] === config.d * 2);
     this.#leaderAdaln =
-      (config.leaderAdaln ?? false) || this.#tensors.has("blocks.0.adaln.w");
+      (config.leaderAdaln ?? false) ||
+      this.#oppLeaderAdaln ||
+      adalnWeight !== undefined;
     this.#playPayoff = config.playPayoff ?? false;
   }
 
@@ -467,11 +476,19 @@ export class CompactModel {
       });
     const adalnOffset = second.length;
     if (this.#leaderAdaln) {
-      const leader = new Float32Array(B * d);
+      const condWidth = this.#oppLeaderAdaln ? 2 * d : d;
+      const leader = new Float32Array(B * condWidth);
       decisions.forEach((decision, b) => {
         decision.cards.forEach((row) => {
           if (row[1] === 0)
-            this.#embed("card", this.#cardRow(row[0]!), leader, b * d);
+            this.#embed("card", this.#cardRow(row[0]!), leader, b * condWidth);
+          else if (this.#oppLeaderAdaln && row[1] === 4)
+            this.#embed(
+              "card",
+              this.#cardRow(row[0]!),
+              leader,
+              b * condWidth + d,
+            );
         });
       });
       for (let l = 0; l < this.config.layers; l += 1) {

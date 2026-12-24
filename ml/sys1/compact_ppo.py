@@ -1528,6 +1528,7 @@ def main() -> None:
         kinds=model_kinds,
         card_vectors=card_vectors_np,
         leader_adaln=bool(config.get("leader_adaln", False)),
+        opp_leader_adaln=bool(config.get("opp_leader_adaln", False)),
     )
     if facts_np is not None:
         object.__setattr__(model, "card_facts", mx.array(facts_np))

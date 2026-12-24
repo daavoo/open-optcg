@@ -38,9 +38,12 @@ export class DecisionTokenizer {
     for (const match of text.matchAll(PLACEHOLDER)) {
       plain(text.slice(cursor, match.index));
       const row = this.#rows.get(match[1]!);
-      if (row === undefined) throw new Error(`UNKNOWN_CARD_ROW: ${match[1]}`);
-      ids.push(CARD_SLOT);
-      rows.push(row);
+      if (row === undefined) {
+        plain(match[0]);
+      } else {
+        ids.push(CARD_SLOT);
+        rows.push(row);
+      }
       cursor = match.index + match[0].length;
     }
     plain(text.slice(cursor));

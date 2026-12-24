@@ -44,6 +44,8 @@ def main() -> None:
     parser.add_argument("--leader-adaln", action="store_true", default=True,
                         help="attach zero-initialized Leader AdaLN-Zero modulation to every block")
     parser.add_argument("--no-leader-adaln", dest="leader_adaln", action="store_false")
+    parser.add_argument("--opp-leader-adaln", action="store_true", default=False,
+                        help="widen AdaLN-Zero input to concat([my_leader, opp_leader]) with zero-padded opp columns")
     parser.add_argument("--noise", type=float, default=0.02,
                         help="relative std perturbation on inserted blocks' inner projections to break symmetry")
     parser.add_argument("--seed", type=int, default=17)
@@ -83,17 +85,26 @@ def main() -> None:
         "ff.layers.2.weight", "ff.layers.2.bias",
     )
 
+    use_adaln = bool(args.leader_adaln or args.opp_leader_adaln)
+    adaln_in = 2 * d if args.opp_leader_adaln else d
+
     dst_l = 0
     layout: list[str] = []
     for src_l in range(old_layers):
         for suf in block_suffixes:
             new_weights[f"blocks.{dst_l}.{suf}"] = weights[f"blocks.{src_l}.{suf}"].copy()
-        if args.leader_adaln:
+        if use_adaln:
             src_adaln_w = weights.get(f"blocks.{src_l}.adaln.weight")
             src_adaln_b = weights.get(f"blocks.{src_l}.adaln.bias")
-            new_weights[f"blocks.{dst_l}.adaln.weight"] = (
-                src_adaln_w.copy() if src_adaln_w is not None else np.zeros((4 * d, d), dtype=np.float32)
-            )
+            if src_adaln_w is None:
+                dst_adaln_w = np.zeros((4 * d, adaln_in), dtype=np.float32)
+            elif args.opp_leader_adaln and src_adaln_w.shape[1] == d:
+                dst_adaln_w = np.concatenate(
+                    [src_adaln_w, np.zeros((4 * d, d), dtype=np.float32)], axis=1
+                )
+            else:
+                dst_adaln_w = src_adaln_w.copy()
+            new_weights[f"blocks.{dst_l}.adaln.weight"] = dst_adaln_w
             new_weights[f"blocks.{dst_l}.adaln.bias"] = (
                 src_adaln_b.copy() if src_adaln_b is not None else np.zeros((4 * d,), dtype=np.float32)
             )
@@ -112,8 +123,8 @@ def main() -> None:
             new_weights[f"blocks.{dst_l}.out.bias"] = np.zeros((d,), dtype=np.float32)
             new_weights[f"blocks.{dst_l}.ff.layers.2.weight"] = np.zeros((d, 4 * d), dtype=np.float32)
             new_weights[f"blocks.{dst_l}.ff.layers.2.bias"] = np.zeros((d,), dtype=np.float32)
-            if args.leader_adaln:
-                new_weights[f"blocks.{dst_l}.adaln.weight"] = np.zeros((4 * d, d), dtype=np.float32)
+            if use_adaln:
+                new_weights[f"blocks.{dst_l}.adaln.weight"] = np.zeros((4 * d, adaln_in), dtype=np.float32)
                 new_weights[f"blocks.{dst_l}.adaln.bias"] = np.zeros((4 * d,), dtype=np.float32)
             layout.append(f"zero_res({src_l}#{copy_k})")
             dst_l += 1
@@ -126,13 +137,14 @@ def main() -> None:
     new_config = {
         **config,
         "layers": dst_l,
-        "leader_adaln": bool(args.leader_adaln),
+        "leader_adaln": use_adaln,
+        **({"opp_leader_adaln": True} if args.opp_leader_adaln else {}),
         "init": str(src),
         "grown_from": {"source": str(src), "old_layers": old_layers, "new_layers": dst_l, "layout": layout},
     }
     (out / "config.json").write_text(json.dumps(new_config, indent=1) + "\n")
     total_params = sum(v.size for v in new_weights.values())
-    print(f"wrote {out}: {old_layers}L -> {dst_l}L (leader_adaln={args.leader_adaln}), "
+    print(f"wrote {out}: {old_layers}L -> {dst_l}L (leader_adaln={use_adaln}, opp_leader_adaln={args.opp_leader_adaln}), "
           f"{total_params / 1e6:.2f}M parameters, layout={layout}", flush=True)
 
     if args.samples:

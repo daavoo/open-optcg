@@ -1424,6 +1424,103 @@ describe("compact scorer deck adapter", () => {
     );
   });
 
+  it("applies Matchup AdaLN-Zero preserving Leader AdaLN-Zero when opponent columns are zero", async () => {
+    const baseTensors = tinyTensors();
+    const d = TINY_CONFIG.d;
+    const srcW = new Float32Array(d * 4 * d);
+    for (let i = 0; i < srcW.length; i += 1) srcW[i] = ((i % 7) - 3) / 32;
+    const srcB = new Float32Array(4 * d);
+    for (let i = 0; i < srcB.length; i += 1) srcB[i] = ((i % 5) - 2) / 16;
+
+    const leaderTensors = new Map(baseTensors);
+    leaderTensors.set("blocks.0.adaln.w", { data: srcW, shape: [d, 4 * d] });
+    leaderTensors.set("blocks.0.adaln.b", { data: srcB, shape: [4 * d] });
+    const leaderModel = new CompactModel(
+      { ...TINY_CONFIG, leaderAdaln: true },
+      leaderTensors,
+      CARDS,
+    );
+
+    const paddedW = new Float32Array(2 * d * 4 * d);
+    paddedW.set(srcW, 0);
+    const paddedTensors = new Map(baseTensors);
+    paddedTensors.set("blocks.0.adaln.w", {
+      data: paddedW,
+      shape: [2 * d, 4 * d],
+    });
+    paddedTensors.set("blocks.0.adaln.b", { data: srcB, shape: [4 * d] });
+    const paddedModel = new CompactModel(
+      { ...TINY_CONFIG, leaderAdaln: true, oppLeaderAdaln: true },
+      paddedTensors,
+      CARDS,
+    );
+    const autoDetectedModel = new CompactModel(
+      { ...TINY_CONFIG },
+      paddedTensors,
+      CARDS,
+    );
+
+    const leaderScore = leaderModel.score(decision);
+    const paddedScore = paddedModel.score(decision);
+    expect(paddedScore.probs).toEqual(leaderScore.probs);
+    expect(paddedScore.value).toBe(leaderScore.value);
+    expect(autoDetectedModel.score(decision)).toEqual(leaderScore);
+
+    const activeW = new Float32Array(paddedW);
+    for (let i = d * 4 * d; i < activeW.length; i += 1)
+      activeW[i] = ((i % 9) - 4) / 32;
+    const activeTensors = new Map(baseTensors);
+    activeTensors.set("blocks.0.adaln.w", {
+      data: activeW,
+      shape: [2 * d, 4 * d],
+    });
+    activeTensors.set("blocks.0.adaln.b", { data: srcB, shape: [4 * d] });
+    const activeModel = new CompactModel(
+      { ...TINY_CONFIG, leaderAdaln: true, oppLeaderAdaln: true },
+      activeTensors,
+      CARDS,
+    );
+
+    const activeScore = activeModel.score(decision);
+    expect(activeScore.probs).not.toEqual(leaderScore.probs);
+
+    const C = decision.cards.length;
+    const moved = (ptr: number) => (ptr < 0 ? ptr : C - 1 - ptr);
+    const shuffled: CompactDecision = {
+      ...decision,
+      cards: [...decision.cards].reverse(),
+      options: decision.options.map((row) => [
+        row[0]!,
+        row[1]!,
+        moved(row[2]!),
+        moved(row[3]!),
+        ...row.slice(4),
+      ]),
+    };
+    const shuffledScore = activeModel.score(shuffled);
+    shuffledScore.probs.forEach((p, k) => {
+      expect(p).toBeCloseTo(activeScore.probs[k]!, 6);
+    });
+    expect(shuffledScore.value).toBeCloseTo(activeScore.value, 6);
+
+    const otherOppLeader: CompactDecision = {
+      ...decision,
+      cards: decision.cards.map((row) =>
+        row[1] === 4 ? [(row[0]! + 7) % CARDS.length, ...row.slice(1)] : row,
+      ),
+    };
+    expect(decision.cards.some((row) => row[1] === 4)).toBe(true);
+    const otherOppScore = activeModel.score(otherOppLeader);
+    expect(otherOppScore.probs).not.toEqual(activeScore.probs);
+
+    const batched = await activeModel.scoreMany(
+      [decision, otherOppLeader],
+      (stage) => activeModel.runOnCpu(stage),
+    );
+    expect(batched[0]!.value).toBeCloseTo(activeScore.value, 6);
+    expect(batched[1]!.value).toBeCloseTo(otherOppScore.value, 6);
+  });
+
   it("refuses a base pack it was not trained over", () => {
     expect(() => loadCompact(pack, adapter({ base: "other" }))).toThrow(
       "ADAPTER_BASE_MISMATCH",
@@ -1735,8 +1832,14 @@ describe("play-card live combo annotations", () => {
           instance("extra", extra),
         ])
         .build();
-    const liveAct = playActionFor(observe(build("ST01-011").state, "p1"), "nami3");
-    const deadAct = playActionFor(observe(build("ST31-004").state, "p1"), "nami3");
+    const liveAct = playActionFor(
+      observe(build("ST01-011").state, "p1"),
+      "nami3",
+    );
+    const deadAct = playActionFor(
+      observe(build("ST31-004").state, "p1"),
+      "nami3",
+    );
     expect(liveAct.selectsNothing).toBeUndefined();
     expect(liveAct.payoff).toContain("play");
     expect(deadAct.selectsNothing).toBe(true);

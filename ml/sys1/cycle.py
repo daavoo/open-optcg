@@ -70,7 +70,9 @@ TOP_LEADERS = int(RECIPES.get("cycle", {}).get("top_leaders", 20))
 COHORT_SIZE = int(RECIPES.get("cycle", {}).get("cohort_size", 10))
 PILOT_LISTS = int(RECIPES.get("cycle", {}).get("pilot_lists", 1))
 ADAPTER_WAVES = [int(x) for x in RECIPES.get("cycle", {}).get("adapter_waves", [])]
-REBASE_DAMPING = float(RECIPES.get("cycle", {}).get("rebase_damping", 0.85))
+REBASE_DAMPING = float(RECIPES.get("cycle", {}).get("rebase_damping", 0.95))
+REBASED_LR = RECIPES.get("cycle", {}).get("rebased_lr")
+REBASED_LR_FINAL = RECIPES.get("cycle", {}).get("rebased_lr_final")
 ADAPTER_TEACHER_KICK = float(RECIPES.get("cycle", {}).get("adapter_teacher_kick", 0.25))
 ADAPTER_TEACHER_HORIZON = float(RECIPES.get("cycle", {}).get("adapter_teacher_horizon", 0.35))
 _P = RECIPES["paths"]
@@ -289,6 +291,7 @@ def prepare_adapter_plan(leader: str, state: dict, base: Path, out: Path, dry_ru
 
     init_path = base
     extra_flags: list = []
+    rebased = False
     prev_entry = state["adapters"].get(leader) or state.get("archived_adapters", {}).get(leader)
     if prev_entry:
         prev_ckpt = Path(prev_entry["checkpoint"])
@@ -310,6 +313,7 @@ def prepare_adapter_plan(leader: str, state: dict, base: Path, out: Path, dry_ru
                 )
             if can_rebase:
                 init_path = rebased_dir
+                rebased = True
                 if not dry_run:
                     log(f"{leader}: warm-rebased LoRA residual onto {base.name}")
             elif ADAPTER_TEACHER_KICK > 0 and "kick" not in ADAPTER:
@@ -319,7 +323,7 @@ def prepare_adapter_plan(leader: str, state: dict, base: Path, out: Path, dry_ru
                     "--kick-final", "0.0",
                     "--kick-horizon", str(ADAPTER_TEACHER_HORIZON),
                 ]
-    plan = {"init": str(init_path), "extra_flags": extra_flags}
+    plan = {"init": str(init_path), "extra_flags": extra_flags, "rebased": rebased}
     if not dry_run:
         out.mkdir(parents=True, exist_ok=True)
         plan_path.write_text(json.dumps(plan, indent=1) + "\n")
@@ -376,7 +380,13 @@ def run_adapter_wave(leader: str, state: dict, base: Path, opponents_map: dict,
         command += ["--replay-starts", starts]
     if AWR_CORPUS and AWR_CORPUS.exists():
         command += ["--awr-corpus", AWR_CORPUS, "--awr-leaders", leader]
-    command += flags(ADAPTER)
+    adapter_recipe = dict(ADAPTER)
+    is_rebased = plan.get("rebased", Path(plan["init"]).name == "rebased")
+    if is_rebased and REBASED_LR is not None:
+        adapter_recipe["lr"] = float(REBASED_LR)
+    if is_rebased and REBASED_LR_FINAL is not None:
+        adapter_recipe["lr-final"] = float(REBASED_LR_FINAL)
+    command += flags(adapter_recipe)
     if pause_after and pause_after < total_iters:
         command += ["--pause-after", str(pause_after)]
     run(command, dry_run)
@@ -458,11 +468,20 @@ def next_generalist_round(state: dict) -> int:
     return max([state["generation"], *past_rounds]) + 1
 
 
-def train_generalist(state: dict, dry_run: bool) -> bool:
+def train_generalist(
+    state: dict,
+    dry_run: bool,
+    init_override: str | None = None,
+    awr_override: str | None = None,
+) -> bool:
     """Continue the base for one more round, facing the specialists."""
-    init = Path(state["base"]) if state["base"] else None
-    if init is None or not init.exists():
+    prev_base = Path(state["base"]) if state["base"] else None
+    if prev_base is None or not prev_base.exists():
         raise SystemExit("cycle: no base to continue from")
+    init = Path(init_override).resolve() if init_override else prev_base
+    if not init.exists():
+        raise SystemExit(f"cycle: --init checkpoint does not exist: {init}")
+    awr_corpus = Path(awr_override).resolve() if awr_override else AWR_CORPUS
     round_num = next_generalist_round(state)
     out = ROOT / "base" / f"round-{round_num}"
     if not dry_run:
@@ -472,15 +491,15 @@ def train_generalist(state: dict, dry_run: bool) -> bool:
     opponents_file = out / "opponent-adapters.json" if dry_run else write_map(specialists, out / "opponent-adapters.json")
     if not (out / "train.ok").exists():
         command = py("sys1.compact_ppo", "--init", init, "--out", out,
-                     "--league-seed", init, "--deck-weights", DECK_WEIGHTS,
+                     "--league-seed", prev_base, "--deck-weights", DECK_WEIGHTS,
                      "--opponent-weights", META_STATS,
                      "--opponent-adapters", opponents_file,
                      "--replay-starts", REPLAY_STARTS,
                      "--guard-decks", META)
         if specialists:
             command += ["--teacher", *[f"{ldr}={ckpt}" for ldr, ckpt in sorted(specialists.items())]]
-        if AWR_CORPUS and AWR_CORPUS.exists():
-            command += ["--awr-corpus", AWR_CORPUS]
+        if awr_corpus and awr_corpus.exists():
+            command += ["--awr-corpus", awr_corpus]
         command += flags(GENERALIST)
         run(command, dry_run)
         if not dry_run:
@@ -491,14 +510,14 @@ def train_generalist(state: dict, dry_run: bool) -> bool:
     final = out / "final"
     confirm = out / "confirm-vs-prev.json"
     if not confirm.exists():
-        run(py("sys1.evaluate", final, "--against", init, "--games", GENERALIST_CONFIRM_GAMES,
+        run(py("sys1.evaluate", final, "--against", prev_base, "--games", GENERALIST_CONFIRM_GAMES,
                "--workers", 10, "--seed", f"cycle-v{round_num}", "--only-decks", META,
                "--both-decks",
                "--out", confirm))
     piloting_confirm = out / "piloting-vs-prev.json"
     if not piloting_confirm.exists():
         pairs = max(20, GENERALIST_CONFIRM_GAMES // (2 * max(len(meta_decks()), 1)))
-        run(py("sys1.piloting", final, "--baseline", init, "--reference", init,
+        run(py("sys1.piloting", final, "--baseline", prev_base, "--reference", prev_base,
                "--reference-adapters", opponents_file,
                "--decks", META, "--against-decks", META, "--against-weights", META_STATS,
                "--pairs", pairs, "--seed", f"cycle-pilot-v{round_num}",
@@ -737,7 +756,12 @@ def cmd_generalist(args: argparse.Namespace) -> bool:
     state = load_state()
     if not args.dry_run:
         log(f"generalist round {next_generalist_round(state)}")
-    return train_generalist(state, args.dry_run)
+    return train_generalist(
+        state,
+        args.dry_run,
+        init_override=getattr(args, "init", None),
+        awr_override=getattr(args, "awr_corpus", None),
+    )
 
 
 def cmd_loop(args: argparse.Namespace) -> None:
@@ -771,7 +795,11 @@ def main() -> None:
                           help="optional subdirectory under checkpoints/cycle/adapters/ (e.g. round-6b) for clean retries/refreshes")
     adapters.add_argument("leaders", nargs="*",
                           help="Leaders to train (default: every Leader with a ranked deck and no adapter)")
-    sub.add_parser("generalist", parents=[common])
+    generalist = sub.add_parser("generalist", parents=[common])
+    generalist.add_argument("--init", default=None,
+                            help="override starting base checkpoint (state.base remains the league seed and gate baseline)")
+    generalist.add_argument("--awr-corpus", default=None,
+                            help="override AWR corpus .npz path for this generalist round")
     loop = sub.add_parser("loop", parents=[common])
     loop.add_argument("--rounds", type=int, default=1)
     loop.add_argument("--generalist-first", action="store_true",

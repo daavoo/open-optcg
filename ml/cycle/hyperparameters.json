@@ -21,7 +21,9 @@
     "cohort_size": 10,
     "pilot_lists": 1,
     "adapter_waves": [8, 16, 24],
-    "rebase_damping": 0.85,
+    "rebase_damping": 0.95,
+    "rebased_lr": 5e-05,
+    "rebased_lr_final": 1e-05,
     "adapter_teacher_kick": 0.20,
     "adapter_teacher_horizon": 0.35
   },

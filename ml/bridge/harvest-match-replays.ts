@@ -86,6 +86,9 @@ interface ReplayPayload {
   decks?: Partial<Record<"0" | "1", string[] | Record<string, number>>>;
   instances?: Record<string, { code?: string; owner?: number }>;
   players?: Partial<Record<"0" | "1", { deck?: string[] }>>;
+  record?: {
+    decks?: Partial<Record<"0" | "1", { deck?: string[] }>>;
+  };
 }
 
 interface TrainingCompactRow {
@@ -861,7 +864,10 @@ function parseReplayDeck(
 ): Record<string, number> | null {
   if (!replay) return null;
   const key = String(seat) as "0" | "1";
-  const raw = replay.decks?.[key] ?? replay.players?.[key]?.deck;
+  const raw =
+    replay.decks?.[key] ??
+    replay.players?.[key]?.deck ??
+    replay.record?.decks?.[key]?.deck;
   if (!raw) return null;
   const counts: Record<string, number> = {};
   if (Array.isArray(raw)) {
@@ -882,7 +888,7 @@ function parseReplayDeck(
 type SeatsMode = "auto" | "both" | "opponent";
 
 function runHarvester(
-  inDir: string,
+  inDirs: readonly string[],
   rawOutDir: string,
   skipPack: boolean,
   seatsMode: SeatsMode = "auto",
@@ -893,7 +899,9 @@ function runHarvester(
   mkdirSync(outDir, { recursive: true });
   const cardRows = loadCardRows();
   const catalogByLeader = buildLeaderCatalog();
-  const replayDirs = findReplayDirs(inDir, sincePrefix);
+  const replayDirs = [
+    ...new Set(inDirs.flatMap((dir) => findReplayDirs(dir, sincePrefix))),
+  ];
 
   const decklistMap = new Map<string, HarvestedDecklist>();
   const midgameLines: string[] = [];
@@ -1306,11 +1314,7 @@ function runHarvester(
               ? 0
               : 1
             : null;
-          if (
-            tc &&
-            activeSeat === tcSeat &&
-            tc.compact.options.length >= 2
-          ) {
+          if (tc && activeSeat === tcSeat && tc.compact.options.length >= 2) {
             emitNextTurn(tc.compact, tc.probs, tc.chosen, tc.outcome, tc.game);
           } else if (
             observerSeat === null &&
@@ -1458,7 +1462,7 @@ function runHarvester(
 const isMain =
   process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename);
 if (isMain) {
-  let inDir = DEFAULT_IN;
+  const inDirs: string[] = [];
   let outDir = DEFAULT_OUT;
   let skipPack = false;
   let seatsMode: SeatsMode = "auto";
@@ -1467,7 +1471,7 @@ if (isMain) {
   for (let i = 2; i < process.argv.length; i++) {
     const arg = process.argv[i];
     if (arg === "--in" && process.argv[i + 1]) {
-      inDir = process.argv[++i]!;
+      inDirs.push(process.argv[++i]!);
     } else if (arg === "--out" && process.argv[i + 1]) {
       outDir = process.argv[++i]!;
     } else if (arg === "--since" && process.argv[i + 1]) {
@@ -1485,5 +1489,12 @@ if (isMain) {
         midgameTurns = { min: min!, max: max! };
     }
   }
-  runHarvester(inDir, outDir, skipPack, seatsMode, sincePrefix, midgameTurns);
+  runHarvester(
+    inDirs.length > 0 ? inDirs : [DEFAULT_IN],
+    outDir,
+    skipPack,
+    seatsMode,
+    sincePrefix,
+    midgameTurns,
+  );
 }
