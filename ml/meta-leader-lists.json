@@ -6,26 +6,12 @@
   "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
   "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38 ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
- "OP18-060": [
-  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
-  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
-  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
-  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
-  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release ~ OPlayTCG OP18 Average (Dec 2026)"
- ],
  "OP17-039": [
   "(Blue) Rocks.D.Xebec - TCG Match Making EB05 2026-11-12 #1 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
   "(Blue) Rocks.D.Xebec - Open OPTCG ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
   "(Blue) Rocks.D.Xebec - Open OPTCG ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
   "(Blue) Rocks.D.Xebec - Open OPTCG ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
   "(Blue) Rocks.D.Xebec - TCG Match Making EB05 2026-11-12 #1 ~ OPlayTCG OP18 Average (Dec 2026)"
- ],
- "OP18-079": [
-  "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
-  "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
-  "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
-  "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
-  "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
  "OP09-042": [
   "(Blue) Buggy - TCG Match Making EB05 2026-11-12 #3 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
@@ -34,12 +20,19 @@
   "(Blue) Buggy - 12th Place ChinoizeCup #124 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
   "(Blue) Buggy - TCG Match Making EB05 2026-11-12 #3 ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
- "OP18-021": [
-  "(Green/Purple) Franky - Open OPTCG ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
-  "(Green/Purple) Franky - Open OPTCG ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
-  "(Green/Purple) Franky - Open OPTCG ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
-  "(Green/Purple) Franky - Open OPTCG ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
-  "(Green/Purple) Franky - Open OPTCG ~ OPlayTCG OP18 Average (Dec 2026)"
+ "OP18-060": [
+  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
+  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release ~ OPlayTCG OP18 Average (Dec 2026)"
+ ],
+ "OP18-079": [
+  "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+  "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
+  "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
  "EB05-010": [
   "(Green/Yellow) Nico Robin - TCG Match Making EB05 2026-11-12 #4 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
@@ -48,19 +41,19 @@
   "(Green/Yellow) Nico Robin - EB05 Wisdom List ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
   "(Green/Yellow) Nico Robin - TCG Match Making EB05 2026-11-12 #4 ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
+ "OP18-021": [
+  "(Green/Purple) Franky - Open OPTCG ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+  "(Green/Purple) Franky - Open OPTCG ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Green/Purple) Franky - Open OPTCG ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Green/Purple) Franky - Open OPTCG ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
+  "(Green/Purple) Franky - Open OPTCG ~ OPlayTCG OP18 Average (Dec 2026)"
+ ],
  "OP14-001": [
   "(Red) Trafalgar Law - TCGplayer EB-05 Heroines Vol.2 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
   "(Red) Trafalgar Law - 9th Place ChinoizeCup #125 ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
   "(Red) Trafalgar Law - 9th Place ChinoizeCup #125 ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
   "(Red) Trafalgar Law - 9th Place ChinoizeCup #125 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
   "(Red) Trafalgar Law - TCGplayer EB-05 Heroines Vol.2 ~ OPlayTCG OP18 Average (Dec 2026)"
- ],
- "ST10-002": [
-  "tcgmm-st10-luffy-nov26 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
-  "st10-002-list ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
-  "st10-002-list ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
-  "st10-002-list ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
-  "tcgmm-st10-luffy-nov26 ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
  "OP13-004": [
   "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
@@ -69,43 +62,78 @@
   "(Red/Black) Sabo - OP17 Elbaph List ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
   "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10 ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
- "OP13-001": [
-  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
-  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12 ~ OPlayTCG OP18 Average (Dec 2026)"
+ "ST10-002": [
+  "tcgmm-st10-luffy-nov26 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+  "st10-002-list ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "st10-002-list ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "st10-002-list ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
+  "tcgmm-st10-luffy-nov26 ~ OPlayTCG OP18 Average (Dec 2026)"
+ ],
+ "ST37-001": [
+  "(Red/Blue) Monkey.D.Luffy - Starter Deck 37 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+  "(Red/Blue) Monkey.D.Luffy - Starter Deck 37 ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Red/Blue) Monkey.D.Luffy - Starter Deck 37 ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Red/Blue) Monkey.D.Luffy - Starter Deck 37 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
+  "(Red/Blue) Monkey.D.Luffy - Starter Deck 37 ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
  "OP18-022": [
   "(Green) Monkey.D.Luffy - 31st Place ChinoizeCup #136 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
   "(Green) Monkey.D.Luffy - 31st Place ChinoizeCup #136 ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Green) Monkey.D.Luffy - 31st Place ChinoizeCup #136 ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Green) Monkey.D.Luffy - 31st Place ChinoizeCup #136 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
   "(Green) Monkey.D.Luffy - 31st Place ChinoizeCup #136 ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
- "ST37-001": [
-  "(Red/Blue) Monkey.D.Luffy - Starter Deck 37 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
-  "(Red/Blue) Monkey.D.Luffy - Starter Deck 37 ~ OPlayTCG OP18 Average (Dec 2026)"
- ],
- "OP15-058": [
-  "(Purple) Enel - 2nd Place ChinoizeCup 2026-08-25 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
-  "(Purple) Enel - 2nd Place ChinoizeCup 2026-08-25 ~ OPlayTCG OP18 Average (Dec 2026)"
+ "OP13-001": [
+  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12 ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12 ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
+  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12 ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
  "OP18-041": [
   "(Blue) Ms. All Sunday - 4th Place ChinoizeCup #136 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+  "(Blue) Ms. All Sunday - 4th Place ChinoizeCup #136 ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Blue) Ms. All Sunday - 4th Place ChinoizeCup #136 ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Blue) Ms. All Sunday - 4th Place ChinoizeCup #136 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
   "(Blue) Ms. All Sunday - 4th Place ChinoizeCup #136 ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
  "OP18-001": [
   "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
   "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
-  "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release ~ OPlayTCG OP18 Popular 3 (Dec 2026)"
+  "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release ~ OPlayTCG OP18 Popular 4 (Dec 2026)"
+ ],
+ "OP15-058": [
+  "(Purple) Enel - 2nd Place ChinoizeCup 2026-08-25 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+  "(Purple) Enel - 2nd Place ChinoizeCup 2026-08-25 ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Purple) Enel - 2nd Place ChinoizeCup 2026-08-25 ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Purple) Enel - 2nd Place ChinoizeCup 2026-08-25 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
+  "(Purple) Enel - 2nd Place ChinoizeCup 2026-08-25 ~ OPlayTCG OP18 Average (Dec 2026)"
+ ],
+ "OP09-081": [
+  "(Black) Marshall.D.Teach - Starter Deck 27 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+  "(Black) Marshall.D.Teach - Starter Deck 27 ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Black) Marshall.D.Teach - Starter Deck 27 ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Black) Marshall.D.Teach - Starter Deck 27 ~ OPlayTCG OP18 Popular 4 (Dec 2026)"
  ],
  "ST30-001": [
   "(Red/Green) Luffy & Ace - 2nd Place CDMX Regional 2026-09-19 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
   "(Red/Green) Luffy & Ace - 2nd Place CDMX Regional 2026-09-19 ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Red/Green) Luffy & Ace - 2nd Place CDMX Regional 2026-09-19 ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Red/Green) Luffy & Ace - 2nd Place CDMX Regional 2026-09-19 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
   "(Red/Green) Luffy & Ace - 2nd Place CDMX Regional 2026-09-19 ~ OPlayTCG OP18 Average (Dec 2026)"
  ],
- "OP09-081": [
-  "(Black) Marshall.D.Teach - Starter Deck 27 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
-  "(Black) Marshall.D.Teach - Starter Deck 27 ~ OPlayTCG OP18 Popular 2 (Dec 2026)"
+ "OP10-003": [
+  "(Red/Purple) Sugar - OP18 Ladder List ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+  "(Red/Purple) Sugar - OP18 Ladder List ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Red/Purple) Sugar - OP18 Ladder List ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Red/Purple) Sugar - OP18 Ladder List ~ OPlayTCG OP18 Popular 4 (Dec 2026)"
  ],
  "OP05-098": [
   "(Yellow) Enel - TCG Match Making EB05 2026-11-12 #6 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+  "(Yellow) Enel - TCG Match Making EB05 2026-11-12 #6 ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+  "(Yellow) Enel - TCG Match Making EB05 2026-11-12 #6 ~ OPlayTCG OP18 Popular 3 (Dec 2026)",
+  "(Yellow) Enel - TCG Match Making EB05 2026-11-12 #6 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
   "(Yellow) Enel - TCG Match Making EB05 2026-11-12 #6 ~ OPlayTCG OP18 Average (Dec 2026)"
  ]
 }
