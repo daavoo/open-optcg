@@ -168,6 +168,23 @@ describe("leaderBuildOptions", () => {
     const leader = deckManifests[lonely]!.leader;
     expect(leaderBuildOptions(leader, null).map((o) => o.id)).toEqual([lonely]);
   });
+
+  it("defaults ST38-001 to its OP18 Ladder List rather than the Starter Deck 38 precon", () => {
+    const options = leaderBuildOptions("ST38-001", null);
+    expect(defaultDeckFor("ST38-001", null)).toBe(
+      "(Blue/Black) Mr.0(Crocodile) - OP18 Ladder List",
+    );
+    expect(options[0]?.id).toBe(
+      "(Blue/Black) Mr.0(Crocodile) - OP18 Ladder List",
+    );
+    expect(options.map((option) => option.id)).toEqual([
+      "(Blue/Black) Mr.0(Crocodile) - OP18 Ladder List",
+      "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38",
+      "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
+      "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
+      "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38 ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
+    ]);
+  });
 });
 
 describe("buildSummary", () => {

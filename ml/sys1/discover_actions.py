@@ -36,6 +36,8 @@ OPTION_TYPE_PLAY_CARD = 1
 OPTION_TYPE_COUNTER = 5
 OPTION_TYPE_ACTIVATE_MAIN = 7
 OPTION_TYPE_PASS = 10
+OPTION_PAYOFF_START = 36
+OPTION_PAYOFF_END = 52
 
 
 def load_card_names(cards_path: Path) -> list[str]:
@@ -166,6 +168,8 @@ def extract_dormant_candidates(
     turn: int,
     include_activate_main: bool = False,
     target_cards: set[str] | None = None,
+    require_payoff: bool = False,
+    forbid_payoff: bool = False,
 ) -> list[tuple[int, str, str]]:
     """Return `(alt_idx, label, kind_tag)` for dormant candidate actions at this decision."""
     p = np.asarray(probs, dtype=np.float64)
@@ -199,6 +203,10 @@ def extract_dormant_candidates(
             label = card_names[c_row]
             if target_cards is not None and label not in target_cards:
                 continue
+            if require_payoff or forbid_payoff:
+                has_payoff = float(opts_arr[oi, OPTION_PAYOFF_START:OPTION_PAYOFF_END].sum()) > 0.0
+                if (require_payoff and not has_payoff) or (forbid_payoff and has_payoff):
+                    continue
             key = ("play", label)
             if key not in seen_keys:
                 seen_keys.add(key)
@@ -287,7 +295,12 @@ def main() -> None:
                         help="probability ceiling for dormant early mulligan/counter options")
     parser.add_argument("--max-prefix", type=int, default=14,
                         help="max decision prefix length for non-snapshot early defensive probes")
+    parser.add_argument("--min-turn", type=int, default=0, help="only probe turns >= this")
     parser.add_argument("--max-turn", type=int, default=8, help="only probe turns <= this")
+    parser.add_argument("--require-payoff", action="store_true",
+                        help="for play-card probes, require nonzero engine playPayoff vector")
+    parser.add_argument("--forbid-payoff", action="store_true",
+                        help="for play-card probes, require all-zero engine playPayoff vector (contrastive off-condition anchors)")
     parser.add_argument("--max-prob", type=float, default=0.025, help="play-card probability ceiling to consider dormant")
     parser.add_argument("--max-probes", type=int, default=320, help="max total (state, dormant_action) pairs to evaluate")
     parser.add_argument("--max-probes-per-leader", type=int, default=120, help="cap probes per mover Leader")
@@ -444,7 +457,7 @@ def main() -> None:
                         break
                     sp = fresh_specs[f_cursor]
                     f_cursor += 1
-                    f_active[sl] = {**sp, "prefix": []}
+                    f_active[sl] = {**sp, "prefix": [], "last_turn_snapshot": None}
                     batch_specs.append(make_prefix_spec(sl, sp["p1"], sp["p2"], sp["seed"]))
                 return batch_specs
 
@@ -469,6 +482,7 @@ def main() -> None:
                     op_l = st["p2_l"] if seat == "p1" else st["p1_l"]
                     snap = r.get("snapshot")
                     if isinstance(snap, dict) and "players" in snap:
+                        st["last_turn_snapshot"] = snap
                         if (not pilot_set or my_l in pilot_set) and (not opp_set or op_l in opp_set):
                             fp = snapshot_fingerprint(snap)
                             if fp not in seen_fresh_fp:
@@ -493,6 +507,7 @@ def main() -> None:
                         # Check non-snapshot early defensive/mid-turn combo probes via deterministic prefix.
                         if (
                             probe_fresh_prefix
+                            and turn >= args.min_turn
                             and len(st["prefix"]) <= args.max_prefix
                             and (not pilot_set or my_l in pilot_set)
                             and (not opp_set or op_l in opp_set)
@@ -508,6 +523,8 @@ def main() -> None:
                                 turn=turn,
                                 include_activate_main=args.include_activate_main,
                                 target_cards=target_cards_set,
+                                require_payoff=args.require_payoff,
+                                forbid_payoff=args.forbid_payoff,
                             )
                             p_arr = np.asarray(probs, dtype=np.float64)
                             g_idx = int(np.argmax(p_arr))
@@ -529,7 +546,7 @@ def main() -> None:
                                     "greedy_prob": float(p_arr[g_idx]),
                                     "v_init": float(val),
                                     "compact": r["compact"],
-                                    "snapshot": r.get("snapshot") if isinstance(r.get("snapshot"), dict) and "players" in r.get("snapshot") else None,
+                                    "snapshot": r.get("snapshot") if isinstance(r.get("snapshot"), dict) and "players" in r.get("snapshot") else st.get("last_turn_snapshot"),
                                     "prefix_spec": {
                                         "p1": st["p1"],
                                         "p2": st["p2"],
@@ -593,6 +610,9 @@ def main() -> None:
                 probs_list, vals = policies[key].score([r for _, r in items], chunk=args.chunk)
                 for (idx, r), probs, val in zip(items, probs_list, vals):
                     my_ldr, opp_ldr, snap = chunk[idx]
+                    turn = int(r.get("turn", snap.get("turn", 0)))
+                    if turn < args.min_turn:
+                        continue
                     if not can_add_probe(my_ldr):
                         continue
                     cands = extract_dormant_candidates(
@@ -602,9 +622,11 @@ def main() -> None:
                         max_prob=args.max_prob,
                         include_early_defensive=False,
                         max_prob_defensive=0.0,
-                        turn=int(r.get("turn", snap.get("turn", 0))),
+                        turn=turn,
                         include_activate_main=args.include_activate_main,
                         target_cards=target_cards_set,
+                        require_payoff=args.require_payoff,
+                        forbid_payoff=args.forbid_payoff,
                     )
                     p_arr = np.asarray(probs, dtype=np.float64)
                     greedy_idx = int(np.argmax(p_arr))

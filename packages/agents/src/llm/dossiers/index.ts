@@ -127,6 +127,7 @@ import { p163MihawkLadderDossier } from "./p163-mihawk-ladder.js";
 import { op05BettyLadderDossier } from "./op05-betty-ladder.js";
 import { op16BuggyLadderDossier } from "./op16-buggy-ladder.js";
 import { st13SaboLadderDossier } from "./st13-sabo-ladder.js";
+import { st38CrocodileLadderDossier } from "./st38-crocodile-ladder.js";
 import type { DeckStrategyDossier } from "./types.js";
 
 const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
@@ -284,6 +285,7 @@ const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
   "(Red/Yellow) Belo Betty - OP18 Ladder List": op05BettyLadderDossier,
   "(Blue) Buggy - OP18 Ladder List": op16BuggyLadderDossier,
   "(Red/Yellow) Sabo - OP18 Ladder List": st13SaboLadderDossier,
+  "(Blue/Black) Mr.0(Crocodile) - OP18 Ladder List": st38CrocodileLadderDossier,
 };
 
 export const DOSSIER_DECK_IDS: ReadonlySet<string> = new Set(

@@ -28,7 +28,7 @@ describe("deck provenance rows", () => {
   });
 
   it("covers every identity of the twenty-one community meta decks", () => {
-    expect(communityDeckCardRows).toHaveLength(1728);
+    expect(communityDeckCardRows).toHaveLength(1744);
     expect(new Set(communityDeckCardRows.map((row) => row.deckId))).toEqual(
       new Set(COMMUNITY_DECK_IDS),
     );
@@ -96,7 +96,7 @@ describe("deck provenance rows", () => {
 
   it("declares a format for every shipped deck and holds it to that format", () => {
     const reports = deckFormatReport();
-    expect(reports).toHaveLength(117);
+    expect(reports).toHaveLength(118);
     for (const report of reports) {
       expect(report.illegal, report.deckId).toEqual([]);
       expect(report.blocks.length, report.deckId).toBeGreaterThan(0);

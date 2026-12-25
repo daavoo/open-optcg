@@ -110,6 +110,7 @@ import { p163MihawkLadderManifest } from "./p163-mihawk-ladder-manifest.js";
 import { op05BettyLadderManifest } from "./op05-betty-ladder-manifest.js";
 import { op16BuggyLadderManifest } from "./op16-buggy-ladder-manifest.js";
 import { st13SaboLadderManifest } from "./st13-sabo-ladder-manifest.js";
+import { st38CrocodileLadderManifest } from "./st38-crocodile-ladder-manifest.js";
 
 export const tournamentDecks = {
   "(Blue/Yellow) Nami - Official Feature Deck": op16NamiManifest,
@@ -252,6 +253,8 @@ export const tournamentDecks = {
   "(Red/Yellow) Belo Betty - OP18 Ladder List": op05BettyLadderManifest,
   "(Blue) Buggy - OP18 Ladder List": op16BuggyLadderManifest,
   "(Red/Yellow) Sabo - OP18 Ladder List": st13SaboLadderManifest,
+  "(Blue/Black) Mr.0(Crocodile) - OP18 Ladder List":
+    st38CrocodileLadderManifest,
 } as const satisfies Record<string, DeckManifest>;
 
 export const starterDecks = {
