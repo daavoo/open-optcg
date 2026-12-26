@@ -336,6 +336,18 @@ def awr_losses(model, batch, coef, value_coef: float = 0.5, target_prob: float =
     return coef * (policy_nll + value_coef * value_mse), (policy_nll, value_mse)
 
 
+def gumbel_losses(model, batch, coef, value_coef: float = 0.5):
+    """KL distillation toward Gumbel AlphaZero completed-Q improved policies (`--gumbel-corpus`)."""
+    logits, values = model(batch)
+    logp_all = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
+    ce_row = -(batch["probs"] * mx.where(batch["option_mask"], logp_all, 0.0)).sum(axis=-1)
+    w = batch["gumbel_weight"]
+    w_sum = mx.maximum(w.sum(), 1e-6)
+    ce_loss = (w * ce_row).sum() / w_sum
+    value_mse = (w * ((values - batch["gumbel_v"]) ** 2)).sum() / w_sum
+    return coef * (ce_loss + value_coef * value_mse), (ce_loss, value_mse)
+
+
 def load_replay_starts(path: Path) -> list[dict]:
     """Load `TableSnapshot` entries from `midgame-starts.jsonl` (`--replay-starts`)."""
     snapshots: list[dict] = []
@@ -431,6 +443,27 @@ def load_awr_corpus(path: Path, leaders: set[str] | None = None) -> tuple[Compac
     if len(valid) == 0:
         return None
     return corpus, {"chosen": chosen, "awr_weight": awr_weight, "awr_q": awr_q}, valid
+
+
+def load_gumbel_corpus(path: Path, leaders: set[str] | None = None) -> tuple[CompactCorpus, dict, np.ndarray] | None:
+    """Load `gumbel-corpus.npz` produced by `sys1.gumbel_improve` (`--gumbel-corpus`)."""
+    if not path.exists():
+        return None
+    part = np.load(path)
+    if "glob" not in part or len(part["glob"]) == 0:
+        return None
+    corpus = CompactCorpus.load([path])
+    gumbel_v = np.asarray(part["gumbel_v"], dtype=np.float32)
+    gumbel_weight = np.asarray(part["gumbel_weight"], dtype=np.float32)
+    usable = gumbel_weight > 0
+    if leaders and "leaders" in part:
+        row_leaders = np.asarray(part["leaders"]).astype(str)
+        valid = np.flatnonzero(np.isin(row_leaders, sorted(leaders)) & usable).astype(np.int64)
+    else:
+        valid = np.flatnonzero(usable).astype(np.int64)
+    if len(valid) == 0:
+        return None
+    return corpus, {"gumbel_v": gumbel_v, "gumbel_weight": gumbel_weight}, valid
 
 
 class Schedule:
@@ -1410,6 +1443,18 @@ def build_parser() -> argparse.ArgumentParser:
                         help="cap ||awr_grads|| relative to ||ppo_grads|| per minibatch step (0 disables)")
     parser.add_argument("--awr-leaders", nargs="*", default=None, help="optional Leader filter for --awr-corpus")
     parser.add_argument(
+        "--gumbel-corpus", default=None,
+        help="path to gumbel-corpus.npz from sys1.gumbel_improve for KL policy improvement distillation",
+    )
+    parser.add_argument("--gumbel-coef", type=float, default=0.06, help="initial weight of --gumbel-corpus loss")
+    parser.add_argument("--gumbel-final", type=float, default=0.0, help="final weight of --gumbel-corpus loss")
+    parser.add_argument("--gumbel-horizon", type=float, default=0.60, help="fraction of iterations over which --gumbel-coef reaches --gumbel-final")
+    parser.add_argument("--gumbel-batch", type=int, default=128, help="samples per optimizer step from --gumbel-corpus")
+    parser.add_argument("--gumbel-value-coef", type=float, default=0.5, help="value MSE weight inside --gumbel-corpus loss")
+    parser.add_argument("--gumbel-grad-cap", type=float, default=0.30,
+                        help="cap ||gumbel_grads|| relative to ||ppo_grads|| per minibatch step (0 disables)")
+    parser.add_argument("--gumbel-leaders", nargs="*", default=None, help="optional Leader filter for --gumbel-corpus")
+    parser.add_argument(
         "--profile", action="store_true",
         help="the bridge workers time their own stages too (engine, encoding, JSON, idle), in collect_breakdown.worker",
     )
@@ -1663,6 +1708,26 @@ def main() -> None:
                 (loss, stats), grads = awr_grad_fn(model, batch, coef_mx)
                 return loss, stats, grads
 
+    gumbel_data = None
+    gumbel_rng = np.random.default_rng(29)
+    gumbel_last_stats: list[tuple[float, float]] = []
+    gumbel_grad_fn = None
+    gumbel_gradient = None
+    if args.gumbel_corpus:
+        g_filter = set(args.gumbel_leaders) if args.gumbel_leaders else None
+        gumbel_data = load_gumbel_corpus(Path(args.gumbel_corpus), leaders=g_filter)
+        if gumbel_data is not None:
+            print(f"gumbel: {len(gumbel_data[2])} rows from {args.gumbel_corpus} (coef={args.gumbel_coef}->{args.gumbel_final} over {args.gumbel_horizon:.2f}, batch={args.gumbel_batch}, value_coef={args.gumbel_value_coef}, grad_cap={args.gumbel_grad_cap})", flush=True)
+            gumbel_grad_fn = nn.value_and_grad(
+                model,
+                partial(gumbel_losses, value_coef=args.gumbel_value_coef),
+            )
+
+            @partial(mx.compile, inputs=[model.state], outputs=[model.state])
+            def gumbel_gradient(batch, coef_mx):
+                (loss, stats), grads = gumbel_grad_fn(model, batch, coef_mx)
+                return loss, stats, grads
+
     state = [model.state, optimizer.state]
 
     # Columns `load_widened` added start at zero, and Adam moves a weight by
@@ -1709,7 +1774,7 @@ def main() -> None:
                 mod.bias = b_prev + args.new_layers_lr * (mod.bias - b_prev)
 
     def step(indices: np.ndarray, extras: dict, ent_w: mx.array, hbc_coef: mx.array | None = None,
-             awr_coef: mx.array | None = None) -> np.ndarray:
+             awr_coef: mx.array | None = None, gumbel_coef: mx.array | None = None) -> np.ndarray:
         indices = size_order(corpus, indices)
         total, stats_sum = None, np.zeros(8)
         for c in range(0, len(indices), args.micro):
@@ -1757,6 +1822,21 @@ def main() -> None:
             total = tree_map(mx.add, total, awr_grads)
             mx.eval(total, awr_nll, awr_vmse)
             awr_last_stats.append((float(awr_nll.item()), float(awr_vmse.item())))
+        if gumbel_data is not None and gumbel_gradient is not None and gumbel_coef is not None:
+            g_corpus, g_extras, g_valid = gumbel_data
+            g_n = min(len(g_valid), args.gumbel_batch)
+            g_idx = gumbel_rng.choice(g_valid, size=g_n, replace=False) if g_n < len(g_valid) else g_valid
+            g_batch = collate(g_corpus, g_idx, g_extras, card_ids=None if freeze_encoder else card_ids_np, unknown=model.unknown)
+            _, (g_ce, g_vmse), g_grads = gumbel_gradient(g_batch, gumbel_coef)
+            if args.gumbel_grad_cap > 0.0 and total is not None:
+                ppo_sq = sum((mx.sum(g.astype(mx.float32) * g.astype(mx.float32)) for _, g in tree_flatten(total)), mx.array(0.0))
+                g_sq = sum((mx.sum(g.astype(mx.float32) * g.astype(mx.float32)) for _, g in tree_flatten(g_grads)), mx.array(0.0))
+                max_g_norm = args.gumbel_grad_cap * mx.maximum(mx.sqrt(ppo_sq), 1e-4)
+                g_scale = mx.minimum(1.0, max_g_norm / mx.maximum(mx.sqrt(g_sq), 1e-8))
+                g_grads = tree_map(lambda g: (g * g_scale).astype(g.dtype), g_grads)
+            total = tree_map(mx.add, total, g_grads)
+            mx.eval(total, g_ce, g_vmse)
+            gumbel_last_stats.append((float(g_ce.item()), float(g_vmse.item())))
         if card_rows is not None:
             total["card"]["weight"] = total["card"]["weight"] * card_rows
         apply(total)
@@ -2050,12 +2130,20 @@ def main() -> None:
                 awr_cur = args.awr_coef + (args.awr_final - args.awr_coef) * awr_t
                 if awr_cur > 0.0:
                     awr_mx = mx.array(awr_cur, dtype=mx.float32)
+            gumbel_cur = 0.0
+            gumbel_mx = None
+            if gumbel_data is not None:
+                g_h = max(min(args.gumbel_horizon, 1.0), 1e-6)
+                g_t = min(1.0, (iteration - 1) / max((args.iterations - 1) * g_h, 1e-9))
+                gumbel_cur = args.gumbel_coef + (args.gumbel_final - args.gumbel_coef) * g_t
+                if gumbel_cur > 0.0:
+                    gumbel_mx = mx.array(gumbel_cur, dtype=mx.float32)
             sums, n, stopped = np.zeros(8), 0, False
             # One pass over the batch: every decision is one gradient step.
             order = rng.permutation(len(records))
             kls = []
             for s in range(0, len(order) - args.minibatch + 1, args.minibatch):
-                values = step(order[s : s + args.minibatch], extras, ent_mx, hbc_mx, awr_mx)
+                values = step(order[s : s + args.minibatch], extras, ent_mx, hbc_mx, awr_mx, gumbel_mx)
                 sums += values
                 n += 1
                 # The KL is read on minibatches the update has not stepped on
@@ -2081,6 +2169,9 @@ def main() -> None:
             awr_nll_mean = float(np.mean([a for a, _ in awr_last_stats])) if awr_last_stats else None
             awr_vmse_mean = float(np.mean([v for _, v in awr_last_stats])) if awr_last_stats else None
             awr_last_stats.clear()
+            gumbel_ce_mean = float(np.mean([a for a, _ in gumbel_last_stats])) if gumbel_last_stats else None
+            gumbel_vmse_mean = float(np.mean([v for _, v in gumbel_last_stats])) if gumbel_last_stats else None
+            gumbel_last_stats.clear()
             if use_text_encoder:
                 policy.refresh()
             t2 = time.perf_counter()
@@ -2105,6 +2196,7 @@ def main() -> None:
                 **({"replay_value_mse": round(rv_mse_mean, 5)} if rv_mse_mean is not None else {}),
                 **({"human_bc_nll": round(hbc_nll_mean, 5), "human_bc_coef": round(hbc_cur, 5)} if hbc_nll_mean is not None else {}),
                 **({"awr_nll": round(awr_nll_mean, 5), "awr_vmse": round(awr_vmse_mean, 5), "awr_coef": round(awr_cur, 5)} if awr_nll_mean is not None else {}),
+                **({"gumbel_ce": round(gumbel_ce_mean, 5), "gumbel_vmse": round(gumbel_vmse_mean, 5), "gumbel_coef": round(gumbel_cur, 5)} if gumbel_ce_mean is not None else {}),
                 "approx_kl": sums[3] / n, "clipped": sums[4] / n, "aux_loss": sums[5] / n,
                 **({"card_facts_loss": sums[7] / n} if args.card_facts_coef > 0 else {}),
                 **({"kick_loss": sums[6] / n, "kick": kick, "taught": sum("probs" in r for r in records),
