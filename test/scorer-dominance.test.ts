@@ -9,6 +9,7 @@ import {
   isDoomedAttack,
   isLethalCounterPass,
   isNoOpActivation,
+  isRedundantModalKeywordGrant,
   isSpentLeaderOverride,
   isWastedCounter,
   prunedActions,
@@ -747,5 +748,86 @@ describe("scorer dominance pruning: 0-Life lethal Counter pass", () => {
     expect(
       isLethalCounterPass(negatedProtector.pass, negatedProtector.observation),
     ).toBe(true);
+  });
+});
+
+describe("isRedundantModalKeywordGrant", () => {
+  it("prunes duplicate modal keyword choices when target already holds those keywords and another choice adds a new one", () => {
+    const game = scenario()
+      .decks(
+        "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release",
+        "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+      )
+      .seed("scorer-dominance-modal-kw")
+      .atTurn(9, { active: "p1" })
+      .bareTable()
+      .withBoard("p1", [character("shamrock", "OP18-119", { playedTurn: 7 })])
+      .withHand("p1", [instance("cerb", "OP18-085")])
+      .build();
+
+    const selectShamrockIfPrompted = () => {
+      if (
+        observe(game.state, "p1").legalActions.some(
+          (a) => a.type === "resolve-effect" && a.optionId === "shamrock",
+        )
+      ) {
+        game.play({ type: "resolve-effect", optionId: "shamrock" });
+      }
+    };
+
+    // First Cerberus play: grant [Banish] to non-sick Shamrock ([Rush] is already redundant).
+    game.play({ type: "play-card", cardInstanceId: "cerb" });
+    game.play({ type: "activate-main", optionId: "mechanic-main:cerb" });
+    selectShamrockIfPrompted();
+    const firstModal = observe(game.state, "p1");
+    const firstPruned = prunedActions(firstModal);
+    const rushIdx1 = firstModal.legalActions.findIndex(
+      (a) => a.type === "resolve-effect" && a.optionId === "rush",
+    );
+    const banishIdx1 = firstModal.legalActions.findIndex(
+      (a) => a.type === "resolve-effect" && a.optionId === "banish",
+    );
+    const unblockIdx1 = firstModal.legalActions.findIndex(
+      (a) => a.type === "resolve-effect" && a.optionId === "unblockable",
+    );
+    expect(
+      isRedundantModalKeywordGrant(
+        firstModal.legalActions[rushIdx1]!,
+        firstModal,
+      ),
+    ).toBe(true);
+    expect(firstPruned.has(rushIdx1)).toBe(true);
+    expect(firstPruned.has(banishIdx1)).toBe(false);
+    expect(firstPruned.has(unblockIdx1)).toBe(false);
+
+    game.play({ type: "resolve-effect", optionId: "banish" });
+
+    // Second Cerberus play: Shamrock now already holds [Banish] and is not sick, so only [Unblockable] adds a new keyword.
+    game.play({ type: "play-card", cardInstanceId: "cerb" });
+    game.play({ type: "activate-main", optionId: "mechanic-main:cerb" });
+    selectShamrockIfPrompted();
+    const secondModal = observe(game.state, "p1");
+    const secondPruned = prunedActions(secondModal);
+    const rushIdx2 = secondModal.legalActions.findIndex(
+      (a) => a.type === "resolve-effect" && a.optionId === "rush",
+    );
+    const banishIdx2 = secondModal.legalActions.findIndex(
+      (a) => a.type === "resolve-effect" && a.optionId === "banish",
+    );
+    const unblockIdx2 = secondModal.legalActions.findIndex(
+      (a) => a.type === "resolve-effect" && a.optionId === "unblockable",
+    );
+    expect(secondPruned.has(rushIdx2)).toBe(true);
+    expect(secondPruned.has(banishIdx2)).toBe(true);
+    expect(secondPruned.has(unblockIdx2)).toBe(false);
+
+    game.play({ type: "resolve-effect", optionId: "unblockable" });
+
+    // Third Cerberus play: all 3 keywords are already active, so prunedActions' all-pruned safety guard leaves options legal to resolve.
+    game.play({ type: "play-card", cardInstanceId: "cerb" });
+    game.play({ type: "activate-main", optionId: "mechanic-main:cerb" });
+    selectShamrockIfPrompted();
+    const thirdModal = observe(game.state, "p1");
+    expect(prunedActions(thirdModal).size).toBe(0);
   });
 });

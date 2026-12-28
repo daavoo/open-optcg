@@ -86,14 +86,13 @@ LEADER_LISTS = ML / _P.get("leader_lists", "meta-leader-lists.json")
 REPLAY_STARTS = ML / _P["replay_starts"]
 LATE_STARTS = ML / _P["late_starts"]
 PARITY_SAMPLES = ML / _P["parity_samples"]
-AWR_CORPUS = (ML / _P["awr_corpus"]) if _P.get("awr_corpus") else None
 
 # Flags the cycle splices itself, so a recipe that names them would be a
 # collision rather than a setting.
 SPLICED = {
     "init", "out", "pilot-decks", "opponent-decks", "opponent-weights",
     "opponent-adapters", "league-seed", "replay-starts", "deck-weights",
-    "guard-decks", "teacher", "pause-after", "awr-corpus", "awr-leaders",
+    "guard-decks", "teacher", "pause-after",
 }
 
 
@@ -346,8 +345,7 @@ def freeze_wave_snapshot(out: Path, wave_end: int) -> Path:
 
 
 def run_adapter_wave(leader: str, state: dict, base: Path, opponents_map: dict,
-                     pause_after: int | None, dry_run: bool, subdir: str | None = None,
-                     awr_override: str | None = None) -> None:
+                     pause_after: int | None, dry_run: bool, subdir: str | None = None) -> None:
     """Advance one Leader's adapter up to `pause_after` (or `iterations` if None)."""
     out = adapter_dir(leader, state, subdir=subdir)
     if not dry_run:
@@ -379,9 +377,6 @@ def run_adapter_wave(leader: str, state: dict, base: Path, opponents_map: dict,
     starts = LATE_STARTS / f"{leader}-train.jsonl"
     if starts.exists() and sum(1 for line in starts.read_text().splitlines() if line.strip()) >= 20:
         command += ["--replay-starts", starts]
-    awr_corpus = Path(awr_override).resolve() if awr_override else AWR_CORPUS
-    if awr_corpus and awr_corpus.exists():
-        command += ["--awr-corpus", awr_corpus, "--awr-leaders", leader]
     adapter_recipe = dict(ADAPTER)
     is_rebased = plan.get("rebased", Path(plan["init"]).name == "rebased")
     if is_rebased and REBASED_LR is not None:
@@ -474,7 +469,6 @@ def train_generalist(
     state: dict,
     dry_run: bool,
     init_override: str | None = None,
-    awr_override: str | None = None,
 ) -> bool:
     """Continue the base for one more round, facing the specialists."""
     prev_base = Path(state["base"]) if state["base"] else None
@@ -483,7 +477,6 @@ def train_generalist(
     init = Path(init_override).resolve() if init_override else prev_base
     if not init.exists():
         raise SystemExit(f"cycle: --init checkpoint does not exist: {init}")
-    awr_corpus = Path(awr_override).resolve() if awr_override else AWR_CORPUS
     round_num = next_generalist_round(state)
     out = ROOT / "base" / f"round-{round_num}"
     if not dry_run:
@@ -500,8 +493,6 @@ def train_generalist(
                      "--guard-decks", META)
         if specialists:
             command += ["--teacher", *[f"{ldr}={ckpt}" for ldr, ckpt in sorted(specialists.items())]]
-        if awr_corpus and awr_corpus.exists():
-            command += ["--awr-corpus", awr_corpus]
         command += flags(GENERALIST)
         run(command, dry_run)
         if not dry_run:
@@ -631,7 +622,7 @@ def cmd_flags(_: argparse.Namespace) -> None:
 
 
 def run_adapter_cohort(cohort: list, state: dict, base: Path, dry_run: bool,
-                       subdir: str | None = None, awr_override: str | None = None) -> None:
+                       subdir: str | None = None) -> None:
     """Co-evolve one cohort of Leaders across `ADAPTER_WAVES`, then gate, confirm,
     and export every winner in order-independent two-stage fashion."""
     total_iters = int(ADAPTER.get("iterations", 24))
@@ -663,7 +654,7 @@ def run_adapter_cohort(cohort: list, state: dict, base: Path, dry_run: bool,
             try:
                 run_adapter_wave(leader, state, base, opponents_map,
                                  wave_end if wave_end < total_iters else None, dry_run,
-                                 subdir=subdir, awr_override=awr_override)
+                                 subdir=subdir)
             except subprocess.CalledProcessError as error:
                 log(f"{leader}: FAILED ({error})")
                 failed.add(leader)
@@ -735,13 +726,12 @@ def cmd_adapters(args: argparse.Namespace) -> None:
         return
 
     subdir = getattr(args, "subdir", None)
-    awr_override = getattr(args, "awr_corpus", None)
     size = COHORT_SIZE if (COHORT_SIZE > 0 and not args.leaders) else len(candidates)
     cohorts = [candidates[i : i + size] for i in range(0, len(candidates), size)]
     for idx, cohort in enumerate(cohorts, 1):
         if len(cohorts) > 1 and not args.dry_run:
             log(f"adapter cohort {idx}/{len(cohorts)} ({len(cohort)} Leaders): {' '.join(cohort)}")
-        run_adapter_cohort(cohort, state, base, args.dry_run, subdir=subdir, awr_override=awr_override)
+        run_adapter_cohort(cohort, state, base, args.dry_run, subdir=subdir)
 
     if args.dry_run:
         return
@@ -765,7 +755,6 @@ def cmd_generalist(args: argparse.Namespace) -> bool:
         state,
         args.dry_run,
         init_override=getattr(args, "init", None),
-        awr_override=getattr(args, "awr_corpus", None),
     )
 
 
@@ -798,15 +787,11 @@ def main() -> None:
     adapters = sub.add_parser("adapters", parents=[common])
     adapters.add_argument("--subdir", default=None,
                           help="optional subdirectory under checkpoints/cycle/adapters/ (e.g. round-6b) for clean retries/refreshes")
-    adapters.add_argument("--awr-corpus", default=None,
-                          help="override AWR corpus .npz path for this adapter cohort")
     adapters.add_argument("leaders", nargs="*",
                           help="Leaders to train (default: every Leader with a ranked deck and no adapter)")
     generalist = sub.add_parser("generalist", parents=[common])
     generalist.add_argument("--init", default=None,
                             help="override starting base checkpoint (state.base remains the league seed and gate baseline)")
-    generalist.add_argument("--awr-corpus", default=None,
-                            help="override AWR corpus .npz path for this generalist round")
     loop = sub.add_parser("loop", parents=[common])
     loop.add_argument("--rounds", type=int, default=1)
     loop.add_argument("--generalist-first", action="store_true",

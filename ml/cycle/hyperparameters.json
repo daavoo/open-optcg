@@ -8,8 +8,7 @@
     "deck_weights": "meta-deck-weights.json",
     "replay_starts": "data/ranked-harvest-all/high-regret-starts.jsonl",
     "late_starts": "data/late-adapters",
-    "parity_samples": "data/distill-v60-parity",
-    "awr_corpus": "data/discovered/contrastive-playcard-awr.npz"
+    "parity_samples": "data/distill-v60-parity"
   },
   "gates": {
     "gate_pairs": 500,
@@ -52,12 +51,6 @@
     "opponent-floor": 0.15,
     "aux-hidden": 0.1,
     "replay-prob": 0.35,
-    "awr-coef": 0.012,
-    "awr-final": 0.0,
-    "awr-horizon": 0.5,
-    "awr-value-coef": 0.5,
-    "awr-target-prob": 0.28,
-    "awr-grad-cap": 0.25,
     "save-every": 8,
     "eval-every": 0,
     "h2h-back": 0
@@ -94,12 +87,9 @@
     "aux-hidden": 0.1,
     "variant-share": 0.6,
     "replay-prob": 0.18,
-    "awr-coef": 0.015,
-    "awr-final": 0.0,
-    "awr-horizon": 0.4,
-    "awr-value-coef": 0.5,
-    "awr-target-prob": 0.3,
-    "awr-grad-cap": 0.25,
+    "explore-eps": 0.25,
+    "explore-final": 0.0,
+    "explore-horizon": 0.5,
     "opponent-temper": 0.7,
     "opponent-floor": 0.15,
     "guard-every": 10,

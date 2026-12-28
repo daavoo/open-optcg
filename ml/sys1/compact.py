@@ -339,28 +339,19 @@ def mask_play_payoff(decisions: list[dict]) -> list[dict]:
     return decisions if out is None else out
 
 
-def lora_target(name: str, include_inputs: bool = False) -> bool:
-    """The layers a deck adapter changes: every block and the two heads, plus
-    (when `include_inputs=True`) the option/card input projections so a
-    specialist can separate deck-local combo cards from vanilla peers."""
-    if name.startswith(("blocks.", "policy", "value")):
-        return True
-    if include_inputs and name.startswith((
-        "option_num", "ptr1", "ptr2", "v10_ptr1", "v10_ptr2", "v10_searched",
-        "searched_card", "option_card", "card_num",
-    )):
-        return True
-    return False
+def lora_target(name: str) -> bool:
+    """The layers a deck adapter changes: every transformer block and the two heads."""
+    return name.startswith(("blocks.", "policy", "value"))
 
 
-def add_lora(model: nn.Module, rank: int, alpha: float, include_inputs: bool = False) -> list[str]:
+def add_lora(model: nn.Module, rank: int, alpha: float) -> list[str]:
     """Gives each target `Linear` a low-rank update, weight + (alpha / rank) *
     B @ A, B zero so the model starts as it was; freezes everything else. Returns
     the adapted layers' names."""
     model.freeze()
     names = []
     for name, module in model.named_modules():
-        if isinstance(module, Linear) and lora_target(name, include_inputs=include_inputs):
+        if isinstance(module, Linear) and lora_target(name):
             out, inp = module.weight.shape
             module.lora_a = mx.random.normal((rank, inp), key=mx.random.key(len(names))) * inp**-0.5
             module.lora_b = mx.zeros((out, rank))
@@ -972,7 +963,6 @@ class CompactPolicy:
                 self.model,
                 config["lora"]["rank"],
                 config["lora"]["alpha"],
-                include_inputs=bool(config["lora"].get("inputs", False)),
             )
         weights = dict(mx.load(str(checkpoint / "weights.safetensors")))
         for mod_name in ("v10_ptr1", "v10_ptr2", "v10_searched"):

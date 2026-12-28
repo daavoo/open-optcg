@@ -260,35 +260,49 @@ function isKeywordGrantRedundant(
   expiresAfterTurns: number | undefined,
   db: CardDatabase,
 ): boolean {
+  const thisTurnExpiry = (expiresAfterTurns ?? 0) <= 0;
   for (const pid of ["p1", "p2"] as const) {
+    const isOwnTurnExpiry = thisTurnExpiry && pid === state.turnPlayerId;
     if (instanceId === `${pid}-leader`) {
       if (keyword === "Rush" || keyword === "Rush: Character") return true;
-      return hasKeyword(state, pid, instanceId, keyword, db);
+      if (hasKeyword(state, pid, instanceId, keyword, db)) return true;
+      if (isOwnTurnExpiry) {
+        if (keyword === "Blocker") return true;
+        const pl = state.players[pid];
+        if (
+          pl.leaderRested ||
+          (pl.leaderCannotAttackUntilTurn ?? -1) >= state.turn
+        ) {
+          return true;
+        }
+      }
+      return false;
     }
     const card = state.players[pid].board.find(
       (candidate) => candidate.instanceId === instanceId,
     );
     if (!card) continue;
     if (hasKeyword(state, pid, instanceId, keyword, db)) return true;
+    const lockedOrRestedThisTurn =
+      isOwnTurnExpiry &&
+      (card.rested || (card.cannotAttackUntilTurn ?? -1) >= state.turn);
     if (keyword === "Rush") {
-      return (card.playedTurn ?? 0) < state.turn;
+      return (card.playedTurn ?? 0) < state.turn || lockedOrRestedThisTurn;
     }
     if (keyword === "Rush: Character") {
       return (
         (card.playedTurn ?? 0) < state.turn ||
-        hasKeyword(state, pid, instanceId, "Rush", db)
+        hasKeyword(state, pid, instanceId, "Rush", db) ||
+        lockedOrRestedThisTurn
       );
     }
-    // A [This Turn] attack-modifier keyword on a Character that cannot attack this turn
-    // (hard cannot-attack lock, or summoning-sick with 0 active DON!! left to grant Rush) has no effect.
-    if (
-      (expiresAfterTurns ?? 0) <= 0 &&
-      pid === state.turnPlayerId &&
-      (keyword === "Banish" ||
-        keyword === "Unblockable" ||
-        keyword === "Double Attack")
-    ) {
-      if ((card.cannotAttackUntilTurn ?? -1) >= state.turn) return true;
+    if (isOwnTurnExpiry && keyword === "Blocker") {
+      return true;
+    }
+    // Remaining keywords are [Banish], [Unblockable], and [Double Attack]: a [This Turn]
+    // grant on a Character that cannot currently attack is inert.
+    if (isOwnTurnExpiry) {
+      if (lockedOrRestedThisTurn) return true;
       const sick =
         (card.playedTurn ?? 0) >= state.turn &&
         !hasKeyword(state, pid, instanceId, "Rush", db) &&

@@ -521,4 +521,48 @@ describe("rules-complete v10 option semantics & encoding", () => {
     expect(choiceNodeCount).toBeGreaterThanOrEqual(60);
     expect(branchCount).toBeGreaterThanOrEqual(120);
   });
+
+  it("marks [This Turn] combat-keyword grants as inert when target is already rested", () => {
+    const game = scenario()
+      .decks(GUNKO_DECK, SPANDAM_DECK)
+      .seed("cerberus-rested-inert")
+      .atTurn(9, { active: "p1" })
+      .bareTable()
+      .withBoard("p1", [
+        character("shamrock-rested", "OP18-119", {
+          playedTurn: 7,
+          rested: true,
+        }),
+      ])
+      .withHand("p1", [instance("cerb", "OP18-085")])
+      .build();
+
+    // Even before modal selection, playing OP18-085 when the sole eligible target on board is rested is flagged inert.
+    const playObs = observe(game.state, "p1");
+    const playCerb = playObs.legalActions.find(
+      (a) => a.type === "play-card" && a.cardInstanceId === "cerb",
+    );
+    expect(playCerb?.type === "play-card" && playCerb.semantics?.inert).toBe(
+      true,
+    );
+
+    game.play({ type: "play-card", cardInstanceId: "cerb" });
+    game.play({ type: "activate-main", optionId: "mechanic-main:cerb" });
+    if (
+      observe(game.state, "p1").legalActions.some(
+        (a) => a.type === "resolve-effect" && a.optionId === "shamrock-rested",
+      )
+    ) {
+      game.play({ type: "resolve-effect", optionId: "shamrock-rested" });
+    }
+    const modeObs = observe(game.state, "p1");
+    for (const modeId of ["rush", "banish", "unblockable"]) {
+      const modeAct = modeObs.legalActions.find(
+        (a) => a.type === "resolve-effect" && a.optionId === modeId,
+      );
+      expect(
+        modeAct?.type === "resolve-effect" && modeAct.semantics?.inert,
+      ).toBe(true);
+    }
+  });
 });

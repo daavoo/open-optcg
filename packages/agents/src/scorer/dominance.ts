@@ -243,6 +243,74 @@ export function isNoOpActivation(action: LegalAction): boolean {
   );
 }
 
+/**
+ * A modal choice whose sole effect is granting non-stacking keyword(s) for at
+ * most the current turn/battle to an already-bound target that already holds
+ * every one of those keywords changes zero game-state bits under Bandai CR 10-1.
+ */
+export function isRedundantModalKeywordGrant(
+  action: LegalAction,
+  observation: GameObservation,
+): boolean {
+  if (action.type !== "resolve-effect" || action.option.kind !== "mode") {
+    return false;
+  }
+  const sem = action.semantics;
+  if (
+    !sem?.keywords?.length ||
+    !sem.targetInstanceId ||
+    (sem.duration !== undefined &&
+      sem.duration !== "turn" &&
+      sem.duration !== "battle")
+  ) {
+    return false;
+  }
+  if (
+    sem.powerDelta !== undefined ||
+    sem.setsBasePower ||
+    sem.costDelta !== undefined ||
+    sem.ramps !== undefined ||
+    sem.donGift !== undefined ||
+    sem.cost !== undefined ||
+    sem.deniesOpponentDon !== undefined ||
+    sem.dealsLifeDamage !== undefined ||
+    sem.destination !== undefined ||
+    (sem.restrictions !== undefined && sem.restrictions.length > 0) ||
+    sem.replacementPolarity !== undefined ||
+    sem.counterProtectsTarget !== undefined ||
+    sem.extraTurn ||
+    sem.redirectsAttack ||
+    sem.grantsAttackActive ||
+    sem.playsRested ||
+    (sem.payoff !== undefined && sem.payoff.some((p) => p !== "keyword"))
+  ) {
+    return false;
+  }
+
+  const isOwnLeader = sem.targetInstanceId === `${observation.viewer}-leader`;
+  const boardCard = isOwnLeader
+    ? undefined
+    : observation.self.board.find((c) => c.instanceId === sem.targetInstanceId);
+  if (!isOwnLeader && !boardCard) return false;
+
+  const effective = isOwnLeader
+    ? observation.self.leader.effectiveKeywords
+    : boardCard!.effectiveKeywords;
+  const notSick = isOwnLeader || boardCard!.playedTurn < observation.turn;
+
+  return sem.keywords.every((kw) => {
+    if (kw === "Rush") return notSick || effective.includes("Rush");
+    if (kw === "Rush: Character") {
+      return (
+        notSick ||
+        effective.includes("Rush") ||
+        effective.includes("Rush: Character")
+      );
+    }
+    return effective.includes(kw);
+  });
+}
+
 export function prunedActions(observation: GameObservation): Set<number> {
   const pruned = new Set<number>();
   observation.legalActions.forEach((action, index) => {
@@ -253,7 +321,8 @@ export function prunedActions(observation: GameObservation): Set<number> {
       isLethalCounterPass(action, observation) ||
       isSpentLeaderOverride(action, observation) ||
       isDebuffForADecidedBattle(action, observation) ||
-      isNoOpActivation(action)
+      isNoOpActivation(action) ||
+      isRedundantModalKeywordGrant(action, observation)
     ) {
       pruned.add(index);
     }

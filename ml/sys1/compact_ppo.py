@@ -256,7 +256,12 @@ def losses(model, batch, ent_w, clip: float, value_coef: float, aux_coef: float 
     else:
         card_facts_loss = mx.array(0.0)
     logp_all = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
-    logp = mx.take_along_axis(logp_all, batch["chosen"][:, None].astype(mx.int32), axis=-1).squeeze(-1)
+    if "temp_power" in batch:
+        scaled_logits = mx.where(batch["option_mask"], logits * batch["temp_power"][:, None], logits)
+        logp_beh_all = scaled_logits - mx.logsumexp(scaled_logits, axis=-1, keepdims=True)
+        logp = mx.take_along_axis(logp_beh_all, batch["chosen"][:, None].astype(mx.int32), axis=-1).squeeze(-1)
+    else:
+        logp = mx.take_along_axis(logp_all, batch["chosen"][:, None].astype(mx.int32), axis=-1).squeeze(-1)
     log_ratio = logp - batch["old_logp"]
     ratio = mx.exp(log_ratio)
     advantage = batch["advantage"]
@@ -301,51 +306,6 @@ def human_bc_losses(model, batch, coef):
     logp_all = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
     nll = -mx.take_along_axis(logp_all, batch["chosen"][:, None].astype(mx.int32), axis=-1).squeeze(-1).mean()
     return coef * nll, nll
-
-
-def awr_losses(model, batch, coef, value_coef: float = 0.5, target_prob: float = 0.40):
-    """Advantage-weighted log-likelihood + contrastive suppression + rollout Q regression (`--awr-corpus`).
-
-    Positive-weight rows (`awr_weight > 0`) lift dormant actions (`pi ~ 1e-5`) up
-    toward `target_prob` via a smooth softplus ceiling. Negative-weight rows
-    (`awr_weight < 0`) act as matched non-removal contrastive anchors on the same
-    card, penalizing `pi(a)` whenever it rises above `0.005` so context-free card
-    biases cancel out and updates route through opponent-conditioned attention.
-    Post-action rows (`awr_weight == 0`) contribute only to `value_mse`.
-    """
-    logits, values = model(batch)
-    logp_all = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
-    logp = mx.take_along_axis(logp_all, batch["chosen"][:, None].astype(mx.int32), axis=-1).squeeze(-1)
-    weights = batch["awr_weight"]
-    pos_w = mx.maximum(weights, 0.0)
-    neg_w = mx.maximum(-weights, 0.0)
-    if 0.0 < target_prob < 1.0:
-        target_logp = math.log(target_prob)
-        pos_loss_row = nn.softplus((target_logp - logp) * 4.0) * 0.25
-    else:
-        pos_loss_row = -logp
-    neg_floor_logp = math.log(0.005)
-    neg_loss_row = nn.softplus((logp - neg_floor_logp) * 4.0) * 0.25
-    w_sum = pos_w.sum() + neg_w.sum()
-    policy_nll = mx.where(
-        w_sum > 1e-6,
-        (pos_w * pos_loss_row + neg_w * neg_loss_row).sum() / mx.maximum(w_sum, 1e-6),
-        mx.array(0.0),
-    )
-    value_mse = ((values - batch["awr_q"]) ** 2).mean()
-    return coef * (policy_nll + value_coef * value_mse), (policy_nll, value_mse)
-
-
-def gumbel_losses(model, batch, coef, value_coef: float = 0.5):
-    """KL distillation toward Gumbel AlphaZero completed-Q improved policies (`--gumbel-corpus`)."""
-    logits, values = model(batch)
-    logp_all = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
-    ce_row = -(batch["probs"] * mx.where(batch["option_mask"], logp_all, 0.0)).sum(axis=-1)
-    w = batch["gumbel_weight"]
-    w_sum = mx.maximum(w.sum(), 1e-6)
-    ce_loss = (w * ce_row).sum() / w_sum
-    value_mse = (w * ((values - batch["gumbel_v"]) ** 2)).sum() / w_sum
-    return coef * (ce_loss + value_coef * value_mse), (ce_loss, value_mse)
 
 
 def load_replay_starts(path: Path) -> list[dict]:
@@ -416,80 +376,6 @@ def load_human_bc_corpus(path: Path, leaders: set[str] | None = None) -> tuple[C
     if len(valid) == 0:
         return None
     return corpus, {"chosen": chosen}, valid
-
-
-def load_awr_corpus(path: Path, leaders: set[str] | None = None) -> tuple[CompactCorpus, dict, np.ndarray] | None:
-    """Load `awr-corpus.npz` produced by `sys1.discover_actions` (`--awr-corpus`)."""
-    if not path.exists():
-        return None
-    part = np.load(path)
-    if "glob" not in part or len(part["glob"]) == 0:
-        return None
-    corpus = CompactCorpus.load([path])
-    chosen = np.asarray(part["chosen"], dtype=np.int32)
-    awr_weight = np.asarray(part["awr_weight"], dtype=np.float32)
-    awr_q = np.asarray(part["awr_q"], dtype=np.float32)
-    value_only = (
-        np.asarray(part["awr_value_only"], dtype=np.int32)
-        if "awr_value_only" in part
-        else np.zeros_like(chosen)
-    )
-    usable = (np.abs(awr_weight) > 0) | (value_only > 0)
-    if leaders and "leaders" in part:
-        row_leaders = np.asarray(part["leaders"]).astype(str)
-        valid = np.flatnonzero(np.isin(row_leaders, sorted(leaders)) & usable).astype(np.int64)
-    else:
-        valid = np.flatnonzero(usable).astype(np.int64)
-    if len(valid) == 0:
-        return None
-    return corpus, {"chosen": chosen, "awr_weight": awr_weight, "awr_q": awr_q}, valid
-
-
-def _align_array_width(arr: np.ndarray, width: int | None) -> np.ndarray:
-    if width is None or arr.shape[1] == width:
-        return arr
-    if arr.shape[1] > width:
-        return arr[:, :width]
-    return np.pad(arr, ((0, 0), (0, width - arr.shape[1])))
-
-
-def _align_corpus_widths(
-    corpus: CompactCorpus,
-    globs: int | None = None,
-    opts: int | None = None,
-    card_nums: int | None = None,
-) -> CompactCorpus:
-    corpus.glob = _align_array_width(corpus.glob, globs)
-    corpus.option_num = _align_array_width(corpus.option_num, opts)
-    corpus.card_num = _align_array_width(corpus.card_num, card_nums)
-    return corpus
-
-
-def load_gumbel_corpus(
-    path: Path,
-    leaders: set[str] | None = None,
-    globs: int | None = None,
-    opts: int | None = None,
-    card_nums: int | None = None,
-) -> tuple[CompactCorpus, dict, np.ndarray] | None:
-    """Load `gumbel-corpus.npz` produced by `sys1.gumbel_improve` (`--gumbel-corpus`)."""
-    if not path.exists():
-        return None
-    part = np.load(path)
-    if "glob" not in part or len(part["glob"]) == 0:
-        return None
-    corpus = _align_corpus_widths(CompactCorpus.load([path]), globs=globs, opts=opts, card_nums=card_nums)
-    gumbel_v = np.asarray(part["gumbel_v"], dtype=np.float32)
-    gumbel_weight = np.asarray(part["gumbel_weight"], dtype=np.float32)
-    usable = gumbel_weight > 0
-    if leaders and "leaders" in part:
-        row_leaders = np.asarray(part["leaders"]).astype(str)
-        valid = np.flatnonzero(np.isin(row_leaders, sorted(leaders)) & usable).astype(np.int64)
-    else:
-        valid = np.flatnonzero(usable).astype(np.int64)
-    if len(valid) == 0:
-        return None
-    return corpus, {"gumbel_v": gumbel_v, "gumbel_weight": gumbel_weight}, valid
 
 
 class Schedule:
@@ -608,8 +494,10 @@ class Rollouts:
         opponent_weights: dict[str, float] | None = None, opponent_temper: float = 0.7, opponent_floor: float = 0.15,
         leaders_map: dict[str, str] | None = None,
         replay_starts: list[dict] | None = None, replay_prob: float = 0.0,
+        explore_eps: float = 0.0,
     ):
         self.env, self.concurrent, self.workers, self.rules, self.rng, self.seed = env, concurrent, workers, rules, rng, seed
+        self.explore_eps = float(explore_eps)
         self.rivals = rivals
         self.league, self.league_share = league, league_share if league else 0.0
         self.pilot, self.deck_ids = pilot, deck_ids
@@ -1041,19 +929,30 @@ class Rollouts:
             mx.eval([scoring["arrays"] for *_, scoring in choosing])
         for chooser, decisions, scoring in choosing:
             probs, values = chooser.finish(scoring)
+            eps = self.explore_eps if chooser is policy else 0.0
             with timed("sample"):
                 # One uniform draw per decision, read against its cumulative
                 # probabilities: `rng.choice` per decision costs more than the rest of this loop.
                 draws = self.rng.random(len(decisions))
                 for r, p, v, u in zip(decisions, probs, values, draws):
-                    cumulative = np.cumsum(p, dtype=np.float64)
-                    action = min(int(np.searchsorted(cumulative, u * cumulative[-1], side="right")), len(p) - 1)
+                    is_learner = chooser is policy and r["seat"] in self.learner[r["id"]]
+                    power = max(1.0 - eps, 0.1) if (is_learner and eps > 0.0 and len(p) > 1) else 1.0
+                    if power < 1.0:
+                        p64 = np.maximum(np.asarray(p, dtype=np.float64), 1e-12) ** power
+                        cumulative = np.cumsum(p64, dtype=np.float64)
+                        action = min(int(np.searchsorted(cumulative, u * cumulative[-1], side="right")), len(p64) - 1)
+                        chosen_prob = float(p64[action] / max(cumulative[-1], 1e-12))
+                    else:
+                        cumulative = np.cumsum(p, dtype=np.float64)
+                        action = min(int(np.searchsorted(cumulative, u * cumulative[-1], side="right")), len(p) - 1)
+                        chosen_prob = float(p[action] / max(cumulative[-1], 1e-12))
                     actions[r["id"]] = action
                     nexts[r["id"]] = self.next_spec(r["id"])["spec"]
-                    if chooser is policy and r["seat"] in self.learner[r["id"]]:
+                    if is_learner:
                         hidden = {"hidden": np.asarray(r["privileged"], dtype=np.float32)[list(HIDDEN_INDICES)]} if "privileged" in r else {}
                         self.steps[(r["id"], r["seat"])].append({**hidden,
-                            "compact": r["compact"], "seat": r["seat"], "game_seed": self.game[r["id"]], "deck": self.decks[r["id"]][r["seat"]], "chosen": action, "old_logp": float(np.log(max(p[action] / cumulative[-1], 1e-12))),
+                            "compact": r["compact"], "seat": r["seat"], "game_seed": self.game[r["id"]], "deck": self.decks[r["id"]][r["seat"]], "chosen": action, "old_logp": float(np.log(max(chosen_prob, 1e-12))),
+                            "temp_power": float(power),
                             "value": float(v), "reward": 0.0, "version": version,
                         })
         return self.env.send_step(actions, nexts)
@@ -1379,10 +1278,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--lora-alpha", type=float, default=32.0, help="the update's scale is this over --lora")
     parser.add_argument(
-        "--lora-inputs", action="store_true",
-        help="with --lora: also adapt option_num, card_num, ptr1, ptr2, and option_card projections",
-    )
-    parser.add_argument(
         "--deck-weights",
         help="a JSON {deck: weight}: how often each deck is the learner's (default 1); the decks it pilots worst",
     )
@@ -1455,31 +1350,17 @@ def build_parser() -> argparse.ArgumentParser:
              "many to hold in memory at once take their rounds in turn",
     )
     parser.add_argument(
-        "--awr-corpus", default=None,
-        help="path to awr-corpus.npz from sys1.discover_actions for self-play AWR dead-action updates",
+        "--explore-eps", type=float, default=0.0,
+        help="initial logit-tempering exploration (samples from softmax((1 - eps) * logits), 0: pure policy)",
     )
-    parser.add_argument("--awr-coef", type=float, default=0.08, help="initial weight of --awr-corpus loss")
-    parser.add_argument("--awr-final", type=float, default=0.0, help="final weight of --awr-corpus loss")
-    parser.add_argument("--awr-horizon", type=float, default=0.40, help="fraction of iterations over which --awr-coef reaches --awr-final")
-    parser.add_argument("--awr-batch", type=int, default=128, help="samples per optimizer step from --awr-corpus")
-    parser.add_argument("--awr-value-coef", type=float, default=0.5, help="value MSE weight inside --awr-corpus loss")
-    parser.add_argument("--awr-target-prob", type=float, default=0.40,
-                        help="soft ceiling probability where AWR policy push tapers off so PPO sets final equilibrium")
-    parser.add_argument("--awr-grad-cap", type=float, default=0.25,
-                        help="cap ||awr_grads|| relative to ||ppo_grads|| per minibatch step (0 disables)")
-    parser.add_argument("--awr-leaders", nargs="*", default=None, help="optional Leader filter for --awr-corpus")
     parser.add_argument(
-        "--gumbel-corpus", default=None,
-        help="path to gumbel-corpus.npz from sys1.gumbel_improve for KL policy improvement distillation",
+        "--explore-final", type=float, default=0.0,
+        help="final uniform action exploration floor at --explore-horizon",
     )
-    parser.add_argument("--gumbel-coef", type=float, default=0.06, help="initial weight of --gumbel-corpus loss")
-    parser.add_argument("--gumbel-final", type=float, default=0.0, help="final weight of --gumbel-corpus loss")
-    parser.add_argument("--gumbel-horizon", type=float, default=0.60, help="fraction of iterations over which --gumbel-coef reaches --gumbel-final")
-    parser.add_argument("--gumbel-batch", type=int, default=128, help="samples per optimizer step from --gumbel-corpus")
-    parser.add_argument("--gumbel-value-coef", type=float, default=0.5, help="value MSE weight inside --gumbel-corpus loss")
-    parser.add_argument("--gumbel-grad-cap", type=float, default=0.30,
-                        help="cap ||gumbel_grads|| relative to ||ppo_grads|| per minibatch step (0 disables)")
-    parser.add_argument("--gumbel-leaders", nargs="*", default=None, help="optional Leader filter for --gumbel-corpus")
+    parser.add_argument(
+        "--explore-horizon", type=float, default=0.50,
+        help="fraction of --iterations over which --explore-eps anneals linearly to --explore-final",
+    )
     parser.add_argument(
         "--profile", action="store_true",
         help="the bridge workers time their own stages too (engine, encoding, JSON, idle), in collect_breakdown.worker",
@@ -1610,7 +1491,7 @@ def main() -> None:
         # over (export_adapter), which is no longer this run's start.
         if args.lora and args.lora != resumed["rank"]:
             raise SystemExit(f"{init} carries a rank-{resumed['rank']} adapter, not rank {args.lora}")
-        add_lora(model, resumed["rank"], resumed["alpha"], include_inputs=bool(resumed.get("inputs", False)))
+        add_lora(model, resumed["rank"], resumed["alpha"])
         config = {**config, "lora": {**resumed, "base": resumed.get("base", config["init"])}}
     # A start without the auxiliary head, text encoder, or card-facts head loads
     # everything else; the new modules start fresh.
@@ -1622,12 +1503,10 @@ def main() -> None:
     if args.lora and not resumed:
         # A deck adapter: the start's weights frozen, only the low-rank updates train.
         lora_cfg = {"rank": args.lora, "alpha": args.lora_alpha, "base": args.init}
-        if args.lora_inputs:
-            lora_cfg["inputs"] = True
         config = {**config, "lora": lora_cfg}
-        adapted = add_lora(model, args.lora, args.lora_alpha, include_inputs=bool(args.lora_inputs))
+        adapted = add_lora(model, args.lora, args.lora_alpha)
         trainable = sum(v.size for _, v in tree_flatten(model.trainable_parameters()))
-        print(f"lora rank {args.lora} (inputs={bool(args.lora_inputs)}) on {len(adapted)} layers: {trainable / 1e3:.0f}k trainable parameters", flush=True)
+        print(f"lora rank {args.lora} on {len(adapted)} layers: {trainable / 1e3:.0f}k trainable parameters", flush=True)
     # A deck adapter may also train the card-table rows of cards only its deck
     # plays: LoRA leaves the table frozen, and the general run, where the deck is
     # a few percent of games, barely moves a card no other list carries. Every
@@ -1714,52 +1593,6 @@ def main() -> None:
                 (loss, nll), grads = hbc_grad_fn(model, batch, coef_mx)
                 return loss, nll, grads
 
-    awr_data = None
-    awr_rng = np.random.default_rng(17)
-    awr_last_stats: list[tuple[float, float]] = []
-    awr_grad_fn = None
-    awr_gradient = None
-    if args.awr_corpus:
-        awr_leaders_filter = set(args.awr_leaders) if args.awr_leaders else None
-        awr_data = load_awr_corpus(Path(args.awr_corpus), leaders=awr_leaders_filter)
-        if awr_data is not None:
-            print(f"awr: {len(awr_data[2])} discovered rows from {args.awr_corpus} (coef={args.awr_coef}->{args.awr_final} over {args.awr_horizon:.2f}, batch={args.awr_batch}, value_coef={args.awr_value_coef}, target_p={args.awr_target_prob})", flush=True)
-            awr_grad_fn = nn.value_and_grad(
-                model,
-                partial(awr_losses, value_coef=args.awr_value_coef, target_prob=args.awr_target_prob),
-            )
-
-            @partial(mx.compile, inputs=[model.state], outputs=[model.state])
-            def awr_gradient(batch, coef_mx):
-                (loss, stats), grads = awr_grad_fn(model, batch, coef_mx)
-                return loss, stats, grads
-
-    gumbel_data = None
-    gumbel_rng = np.random.default_rng(29)
-    gumbel_last_stats: list[tuple[float, float]] = []
-    gumbel_grad_fn = None
-    gumbel_gradient = None
-    if args.gumbel_corpus:
-        g_filter = set(args.gumbel_leaders) if args.gumbel_leaders else None
-        gumbel_data = load_gumbel_corpus(
-            Path(args.gumbel_corpus),
-            leaders=g_filter,
-            globs=model_globs,
-            opts=model_opts,
-            card_nums=model_card_nums,
-        )
-        if gumbel_data is not None:
-            print(f"gumbel: {len(gumbel_data[2])} rows from {args.gumbel_corpus} (coef={args.gumbel_coef}->{args.gumbel_final} over {args.gumbel_horizon:.2f}, batch={args.gumbel_batch}, value_coef={args.gumbel_value_coef}, grad_cap={args.gumbel_grad_cap})", flush=True)
-            gumbel_grad_fn = nn.value_and_grad(
-                model,
-                partial(gumbel_losses, value_coef=args.gumbel_value_coef),
-            )
-
-            @partial(mx.compile, inputs=[model.state], outputs=[model.state])
-            def gumbel_gradient(batch, coef_mx):
-                (loss, stats), grads = gumbel_grad_fn(model, batch, coef_mx)
-                return loss, stats, grads
-
     state = [model.state, optimizer.state]
 
     # Columns `load_widened` added start at zero, and Adam moves a weight by
@@ -1806,8 +1639,7 @@ def main() -> None:
             if b_prev is not None:
                 mod.bias = b_prev + mult * (mod.bias - b_prev)
 
-    def step(indices: np.ndarray, extras: dict, ent_w: mx.array, hbc_coef: mx.array | None = None,
-             awr_coef: mx.array | None = None, gumbel_coef: mx.array | None = None) -> np.ndarray:
+    def step(indices: np.ndarray, extras: dict, ent_w: mx.array, hbc_coef: mx.array | None = None) -> np.ndarray:
         indices = size_order(corpus, indices)
         total, stats_sum = None, np.zeros(8)
         for c in range(0, len(indices), args.micro):
@@ -1840,36 +1672,6 @@ def main() -> None:
             total = tree_map(mx.add, total, hbc_grads)
             mx.eval(total, hbc_nll)
             hbc_last_stats.append(float(hbc_nll.item()))
-        if awr_data is not None and awr_gradient is not None and awr_coef is not None:
-            awr_corpus, awr_extras, awr_valid = awr_data
-            awr_n = min(len(awr_valid), args.awr_batch)
-            awr_idx = awr_rng.choice(awr_valid, size=awr_n, replace=False) if awr_n < len(awr_valid) else awr_valid
-            awr_batch = collate(awr_corpus, awr_idx, awr_extras, card_ids=None if freeze_encoder else card_ids_np, unknown=model.unknown)
-            _, (awr_nll, awr_vmse), awr_grads = awr_gradient(awr_batch, awr_coef)
-            if args.awr_grad_cap > 0.0 and total is not None:
-                ppo_sq = sum((mx.sum(g.astype(mx.float32) * g.astype(mx.float32)) for _, g in tree_flatten(total)), mx.array(0.0))
-                awr_sq = sum((mx.sum(g.astype(mx.float32) * g.astype(mx.float32)) for _, g in tree_flatten(awr_grads)), mx.array(0.0))
-                max_awr_norm = args.awr_grad_cap * mx.maximum(mx.sqrt(ppo_sq), 1e-4)
-                awr_scale = mx.minimum(1.0, max_awr_norm / mx.maximum(mx.sqrt(awr_sq), 1e-8))
-                awr_grads = tree_map(lambda g: (g * awr_scale).astype(g.dtype), awr_grads)
-            total = tree_map(mx.add, total, awr_grads)
-            mx.eval(total, awr_nll, awr_vmse)
-            awr_last_stats.append((float(awr_nll.item()), float(awr_vmse.item())))
-        if gumbel_data is not None and gumbel_gradient is not None and gumbel_coef is not None:
-            g_corpus, g_extras, g_valid = gumbel_data
-            g_n = min(len(g_valid), args.gumbel_batch)
-            g_idx = gumbel_rng.choice(g_valid, size=g_n, replace=False) if g_n < len(g_valid) else g_valid
-            g_batch = collate(g_corpus, g_idx, g_extras, card_ids=None if freeze_encoder else card_ids_np, unknown=model.unknown)
-            _, (g_ce, g_vmse), g_grads = gumbel_gradient(g_batch, gumbel_coef)
-            if args.gumbel_grad_cap > 0.0 and total is not None:
-                ppo_sq = sum((mx.sum(g.astype(mx.float32) * g.astype(mx.float32)) for _, g in tree_flatten(total)), mx.array(0.0))
-                g_sq = sum((mx.sum(g.astype(mx.float32) * g.astype(mx.float32)) for _, g in tree_flatten(g_grads)), mx.array(0.0))
-                max_g_norm = args.gumbel_grad_cap * mx.maximum(mx.sqrt(ppo_sq), 1e-4)
-                g_scale = mx.minimum(1.0, max_g_norm / mx.maximum(mx.sqrt(g_sq), 1e-8))
-                g_grads = tree_map(lambda g: (g * g_scale).astype(g.dtype), g_grads)
-            total = tree_map(mx.add, total, g_grads)
-            mx.eval(total, g_ce, g_vmse)
-            gumbel_last_stats.append((float(g_ce.item()), float(g_vmse.item())))
         if card_rows is not None:
             total["card"]["weight"] = total["card"]["weight"] * card_rows
         apply(total)
@@ -1984,7 +1786,8 @@ def main() -> None:
                         rivals=Rivals(Path(args.rivals), Path(config["lora"]["base"]), np.random.default_rng(3), keep=args.rivals_keep)
                         if args.rivals else None,
                         opponent_weights=opp_weights_map, opponent_temper=args.opponent_temper, opponent_floor=args.opponent_floor,
-                        leaders_map=leaders, replay_starts=replay_starts, replay_prob=args.replay_prob)
+                        leaders_map=leaders, replay_starts=replay_starts, replay_prob=args.replay_prob,
+                        explore_eps=args.explore_eps)
 
     # Everything that carries from one iteration to the next, so a run that
     # stops and resumes is the run that did not: the weights, the optimizer's
@@ -2074,6 +1877,12 @@ def main() -> None:
     try:
         for iteration in range(first, args.iterations + 1):
             version = iteration - 1
+            if args.explore_eps > 0.0 or args.explore_final > 0.0:
+                exp_h = max(min(args.explore_horizon, 1.0), 1e-6)
+                exp_t = min(1.0, (iteration - 1) / max((args.iterations - 1) * exp_h, 1e-9))
+                rollouts.explore_eps = args.explore_eps + (args.explore_final - args.explore_eps) * exp_t
+            else:
+                rollouts.explore_eps = 0.0
             if rollouts.rivals:
                 rollouts.rivals.advance(iteration)
             timers.take()
@@ -2094,6 +1903,10 @@ def main() -> None:
             # the next batch.
             behaviour.model.update(model.parameters())
             behaviour.refresh()
+            if args.explore_eps > 0.0 or args.explore_final > 0.0:
+                exp_h = max(min(args.explore_horizon, 1.0), 1e-6)
+                exp_t_next = min(1.0, iteration / max((args.iterations - 1) * exp_h, 1e-9))
+                rollouts.explore_eps = args.explore_eps + (args.explore_final - args.explore_eps) * exp_t_next
             until = threading.Event()
             collector.submit(lambda: rollouts.collect(behaviour, version, args.decisions, [], until))
             adv, returns = gae(records, args.lam, args.gamma)
@@ -2133,15 +1946,15 @@ def main() -> None:
                 "old_logp": np.array([r["old_logp"] for r in records], dtype=np.float32),
                 "advantage": normalised(adv, records, args.deck_norm),
                 "returns": returns.astype(np.float32),
+                **({"temp_power": np.array([r.get("temp_power", 1.0) for r in records], dtype=np.float32)}
+                   if any(r.get("temp_power", 1.0) != 1.0 for r in records) else {}),
                 **({"aux_target": np.stack([r["hidden"] for r in records])} if args.aux_hidden else {}),
             }
             if args.teacher:
                 kw = np.full(len(records), kick, dtype=np.float32)
                 if model_opts > V9_OPTION_NUMBERS and kick and kick > 0:
                     # A teacher whose v10 option columns are absent or zero-widened carries no
-                    # modal keyword semantics; release its KL anchor on modal/target resolution
-                    # and, when distilling a Gumbel search corpus, on late-board multi-keyword
-                    # enablement and active Banish attack sequencing.
+                    # modal keyword semantics; release its KL anchor on modal/target resolution.
                     for r_i, rec in enumerate(records):
                         if "probs" not in rec:
                             continue
@@ -2155,24 +1968,6 @@ def main() -> None:
                         if any(int(row[0]) == 8 and int(row[1]) in (7, 8) for row in opts_rec):
                             kw[r_i] = 0.0
                             continue
-                        if args.gumbel_corpus:
-                            crds_rec = rec["compact"]["cards"]
-                            has_active_banish = any(
-                                int(c[1]) == 2 and float(c[5]) < 0.5 and float(c[6]) < 0.5 and float(c[19]) > 0.5
-                                for c in crds_rec
-                            )
-                            if has_active_banish:
-                                kw[r_i] = 0.0
-                                continue
-                            has_big_active = any(
-                                int(c[1]) == 2 and float(c[2]) >= 7.0 and float(c[5]) < 0.5
-                                for c in crds_rec
-                            )
-                            if has_big_active and any(
-                                int(row[0]) in (1, 7) and sum(1 for k in range(77, 83) if float(row[k]) > 0.5) >= 2
-                                for row in opts_rec
-                            ):
-                                kw[r_i] = 0.0
                 if args.deck_norm and kick and kick > 0:
                     taught_mask = np.array(["probs" in r for r in records])
                     if taught_mask.any():
@@ -2197,28 +1992,12 @@ def main() -> None:
                 prog = (iteration - 1) / max(args.iterations - 1, 1)
                 hbc_cur = c1 + 0.5 * (c0 - c1) * (1.0 + math.cos(math.pi * prog))
                 hbc_mx = mx.array(hbc_cur, dtype=mx.float32)
-            awr_cur = 0.0
-            awr_mx = None
-            if awr_data is not None:
-                awr_h = max(min(args.awr_horizon, 1.0), 1e-6)
-                awr_t = min(1.0, (iteration - 1) / max((args.iterations - 1) * awr_h, 1e-9))
-                awr_cur = args.awr_coef + (args.awr_final - args.awr_coef) * awr_t
-                if awr_cur > 0.0:
-                    awr_mx = mx.array(awr_cur, dtype=mx.float32)
-            gumbel_cur = 0.0
-            gumbel_mx = None
-            if gumbel_data is not None:
-                g_h = max(min(args.gumbel_horizon, 1.0), 1e-6)
-                g_t = min(1.0, (iteration - 1) / max((args.iterations - 1) * g_h, 1e-9))
-                gumbel_cur = args.gumbel_coef + (args.gumbel_final - args.gumbel_coef) * g_t
-                if gumbel_cur > 0.0:
-                    gumbel_mx = mx.array(gumbel_cur, dtype=mx.float32)
             sums, n, stopped = np.zeros(8), 0, False
             # One pass over the batch: every decision is one gradient step.
             order = rng.permutation(len(records))
             kls = []
             for s in range(0, len(order) - args.minibatch + 1, args.minibatch):
-                values = step(order[s : s + args.minibatch], extras, ent_mx, hbc_mx, awr_mx, gumbel_mx)
+                values = step(order[s : s + args.minibatch], extras, ent_mx, hbc_mx)
                 sums += values
                 n += 1
                 # The KL is read on minibatches the update has not stepped on
@@ -2241,12 +2020,6 @@ def main() -> None:
             rv_last_stats.clear()
             hbc_nll_mean = float(np.mean(hbc_last_stats)) if hbc_last_stats else None
             hbc_last_stats.clear()
-            awr_nll_mean = float(np.mean([a for a, _ in awr_last_stats])) if awr_last_stats else None
-            awr_vmse_mean = float(np.mean([v for _, v in awr_last_stats])) if awr_last_stats else None
-            awr_last_stats.clear()
-            gumbel_ce_mean = float(np.mean([a for a, _ in gumbel_last_stats])) if gumbel_last_stats else None
-            gumbel_vmse_mean = float(np.mean([v for _, v in gumbel_last_stats])) if gumbel_last_stats else None
-            gumbel_last_stats.clear()
             if use_text_encoder:
                 policy.refresh()
             t2 = time.perf_counter()
@@ -2270,8 +2043,7 @@ def main() -> None:
                 "policy_loss": sums[0] / n, "value_loss": sums[1] / n, "entropy": sums[2] / n,
                 **({"replay_value_mse": round(rv_mse_mean, 5)} if rv_mse_mean is not None else {}),
                 **({"human_bc_nll": round(hbc_nll_mean, 5), "human_bc_coef": round(hbc_cur, 5)} if hbc_nll_mean is not None else {}),
-                **({"awr_nll": round(awr_nll_mean, 5), "awr_vmse": round(awr_vmse_mean, 5), "awr_coef": round(awr_cur, 5)} if awr_nll_mean is not None else {}),
-                **({"gumbel_ce": round(gumbel_ce_mean, 5), "gumbel_vmse": round(gumbel_vmse_mean, 5), "gumbel_coef": round(gumbel_cur, 5)} if gumbel_ce_mean is not None else {}),
+                **({"explore_eps": round(float(rollouts.explore_eps), 5)} if (args.explore_eps > 0.0 or args.explore_final > 0.0) else {}),
                 "approx_kl": sums[3] / n, "clipped": sums[4] / n, "aux_loss": sums[5] / n,
                 **({"card_facts_loss": sums[7] / n} if args.card_facts_coef > 0 else {}),
                 **({"kick_loss": sums[6] / n, "kick": kick, "taught": sum("probs" in r for r in records),

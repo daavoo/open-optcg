@@ -17,6 +17,7 @@ export {
   isDoomedAttack,
   isLethalCounterPass,
   isNoOpActivation,
+  isRedundantModalKeywordGrant,
   isSpentLeaderOverride,
   isWastedCounter,
   prunedActions,
