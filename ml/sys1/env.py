@@ -17,9 +17,6 @@ from pathlib import Path
 
 import numpy as np
 
-from huggingface_hub import hf_hub_download
-
-from .data import SUPPORTED_RENDERS
 from .timers import WORKER_TIMES, timed
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,15 +71,11 @@ def record_failures(results: list[dict]) -> list[dict]:
 
 
 class Worker:
-    def __init__(self, tokens: bool = True):
+    def __init__(self):
         env = dict(os.environ)
         if env.get("SYS1_LAST_STEP"):
             env["SYS1_LAST_STEP"] = str(Path(env["SYS1_LAST_STEP"]).resolve())
-        env.setdefault("SYS1_RENDERS", ",".join(map(str, SUPPORTED_RENDERS)))
-        env.setdefault("SYS1_COMPACT", "1")
-        if tokens:
-            env["SYS1_TOKENIZER"] = hf_hub_download("jhu-clsp/ettin-encoder-68m", "tokenizer.json")
-            env["SYS1_CARDS"] = str(ROOT / "data" / "cards.json")
+        env["SYS1_CARDS"] = str(ROOT / "data" / "cards.json")
         self.process = subprocess.Popen(
             ["pnpm", "exec", "tsx", SERVER],
             cwd=REPO,
@@ -122,9 +115,8 @@ class Worker:
 class VectorEnv:
     """Game `i` lives on worker `i % workers`."""
 
-    def __init__(self, workers: int, tokens: bool = True):
-        """`tokens` has the workers send token ids rather than text."""
-        self.workers = [Worker(tokens) for _ in range(workers)]
+    def __init__(self, workers: int):
+        self.workers = [Worker() for _ in range(workers)]
 
     def _fan(self, per_worker: dict[int, dict]) -> list[dict]:
         for index, request in per_worker.items():

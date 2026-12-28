@@ -52,6 +52,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .compact import CompactPolicy
 from .env import VectorEnv
 from .evaluate import (
     catalog,
@@ -61,7 +62,6 @@ from .evaluate import (
     read_deck_list,
     selectable_decks,
 )
-from .policy import load_policy
 
 
 def plan(base_decks: list[str], variants: dict[str, list[str]], field: dict[str, list[str]], games: int,
@@ -243,7 +243,7 @@ def main() -> None:
     print(f"{len(specs)} games planned: {len(base_decks)} base decks, {builds} builds, "
           f"{len(pool)}-deck field, {args.games} per pairing", flush=True)
 
-    policy = load_policy(Path(args.checkpoint))
+    policy = CompactPolicy(Path(args.checkpoint))
     stop = {"asked": False}
 
     def ask_stop(signum, frame) -> None:

@@ -29,8 +29,8 @@ from pathlib import Path
 import mlx.core as mx
 import numpy as np
 
+from .compact import CompactPolicy
 from .env import VectorEnv
-from .policy import Policy, load_policy
 from .traces import rank, write_trace
 
 
@@ -148,7 +148,7 @@ def pairings(
 def play(
     env: VectorEnv,
     specs: list[dict],
-    policies: dict[str, Policy],
+    policies: dict[str, CompactPolicy],
     sample: bool = False,
     concurrent: int = 240,
     on_decision=None,
@@ -245,7 +245,7 @@ def play(
 
 
 def play_vs_rules(
-    policy: Policy | None,
+    policy: CompactPolicy | None,
     env: VectorEnv,
     games: int = 620,
     seed: str = "eval",
@@ -388,8 +388,8 @@ def paired_difference(a: dict[str, int], b: dict[str, int]) -> tuple[float, floa
 
 
 def head_to_head(
-    a: Policy,
-    b: Policy,
+    a: CompactPolicy,
+    b: CompactPolicy,
     env: VectorEnv,
     games: int = 620,
     seed: str = "h2h",
@@ -486,10 +486,6 @@ def main() -> None:
     parser.add_argument("--exclude-decks", help="a deck list file: only pairings with none of its decks")
     parser.add_argument("--both-decks", action="store_true",
                         help="with --only-decks: both decks of the pairing have to be in the list")
-    parser.add_argument(
-        "--no-card-embed", action="store_true",
-        help="zero every learned card embedding: the cards are read from their text alone",
-    )
     parser.add_argument("--out", help="write the full result as JSON")
     parser.add_argument("--traces", help="a directory: write the games lost as traces the app replays")
     parser.add_argument("--trace-games", choices=["losses", "all"], default="losses")
@@ -508,12 +504,12 @@ def main() -> None:
             Path(args.out).write_text(json.dumps({"checkpoint": "rules", **result}, indent=1))
         print(f"rules agents on both seats: {result['games']} games")
         return
-    policy = load_policy(Path(args.checkpoint) if args.checkpoint else None)
-    if args.no_card_embed:
-        policy.model.card_embed.weight = mx.zeros_like(policy.model.card_embed.weight)
+    if not args.checkpoint:
+        raise SystemExit("checkpoint is required unless --baseline is given")
+    policy = CompactPolicy(Path(args.checkpoint))
     env = VectorEnv(args.workers)
     if args.against:
-        other = load_policy(Path(args.against))
+        other = CompactPolicy(Path(args.against))
         result = head_to_head(policy, other, env, args.games, args.seed, args.concurrent, decks=args.decks,
                               deck_filter=deck_filter)
         env.close()

@@ -27,19 +27,18 @@ import numpy as np
 from .compact import CompactPolicy, merge_lora
 from .env import VectorEnv
 from .evaluate import DeckFilter, deck_leaders, pairings, play, playable_decks, read_deck_list
-from .policy import Policy, load_policy
 
 
-def _load_merged(path: Path) -> Policy:
-    pol = load_policy(path)
-    if isinstance(pol, CompactPolicy) and pol.config.get("lora"):
+def _load_merged(path: Path) -> CompactPolicy:
+    pol = CompactPolicy(path)
+    if pol.config.get("lora"):
         merge_lora(pol.model)
         pol.refresh()
     return pol
 
 
-def _load_bundle(tag: str, base_path: Path, adapters_json: Path | None) -> tuple[dict[str, Policy], dict[str, str]]:
-    policies: dict[str, Policy] = {f"{tag}:base": _load_merged(base_path)}
+def _load_bundle(tag: str, base_path: Path, adapters_json: Path | None) -> tuple[dict[str, CompactPolicy], dict[str, str]]:
+    policies: dict[str, CompactPolicy] = {f"{tag}:base": _load_merged(base_path)}
     by_key: dict[str, str] = {}
     if adapters_json and adapters_json.exists():
         mapping = json.loads(adapters_json.read_text())

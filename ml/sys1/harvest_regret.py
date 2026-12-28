@@ -192,8 +192,6 @@ def main() -> None:
               flush=True)
     else:
         mx.set_cache_limit(8 << 30)
-        os.environ["SYS1_RENDERS"] = "none"
-        os.environ["SYS1_COMPACT"] = "1"
         os.environ["SYS1_CARDS"] = str(ML / "data" / "cards.json")
         os.environ["SYS1_SNAPSHOTS"] = "1"
 
@@ -249,7 +247,7 @@ def main() -> None:
 
         from .env import VectorEnv
 
-        env = VectorEnv(args.workers, tokens=False)
+        env = VectorEnv(args.workers)
         finished_games = 0
         cursor = 0
         active_meta: dict[int, dict] = {}

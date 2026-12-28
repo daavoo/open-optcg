@@ -31,8 +31,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .compact import CompactPolicy, merge_lora
 from .evaluate import catalog, deck_leaders, play, read_deck_list
-from .policy import load_policy
 
 
 def main() -> None:
@@ -73,21 +73,20 @@ def main() -> None:
             else:
                 opp_weights = {k: float(v) for k, v in raw_w.items()}
         policies = {
-            "cand": load_policy(Path(args.candidate)),
-            "base": load_policy(Path(args.baseline)),
-            "ref": load_policy(Path(args.reference or args.baseline)),
+            "cand": CompactPolicy(Path(args.candidate)),
+            "base": CompactPolicy(Path(args.baseline)),
+            "ref": CompactPolicy(Path(args.reference or args.baseline)),
         }
         def _leader_of(d: str) -> str:
             return leaders.get(d) or leaders.get(d.split(" ~ ", 1)[0], "")
 
         ref_map: dict[str, str] = {}
         if args.reference_adapters:
-            from .compact import CompactPolicy, merge_lora
             raw_adapters = json.loads(Path(args.reference_adapters).read_text())
             for key, ckpt_str in raw_adapters.items():
                 pol_key = f"ref:{key}"
-                pol = load_policy(Path(ckpt_str))
-                if isinstance(pol, CompactPolicy) and pol.config.get("lora"):
+                pol = CompactPolicy(Path(ckpt_str))
+                if pol.config.get("lora"):
                     merge_lora(pol.model)
                     pol.refresh()
                 policies[pol_key] = pol

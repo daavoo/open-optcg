@@ -39,9 +39,9 @@ import signal
 import time
 from pathlib import Path
 
+from .compact import CompactPolicy
 from .env import VectorEnv
 from .evaluate import play, read_deck_list, selectable_decks
-from .policy import load_policy
 
 
 def plan(decks: list[str], games: int, seed: str) -> list[dict]:
@@ -117,7 +117,7 @@ def measure(checkpoint: str, games: int = 10, model: str | None = None, seed: st
     print(f"{len(specs)} games planned: {len(decks)} decks, {len(decks) * (len(decks) - 1)} ordered pairings, "
           f"{games} per pairing", flush=True)
 
-    policy = load_policy(Path(checkpoint))
+    policy = CompactPolicy(Path(checkpoint))
     stop = {"asked": False}
 
     def ask_stop(signum, frame) -> None:

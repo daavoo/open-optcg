@@ -1,7 +1,7 @@
 """The small scorer's in-browser pack, and the samples that check it.
 
     .venv/bin/python -m sys1.export_compact checkpoints/compact-ppo/iter-0080 \\
-        checkpoints/compact-scorer-model.json --samples data/distill-compact --parity checkpoints/compact-parity.json
+        checkpoints/compact-scorer-model.json --samples data/distill-v60-parity --parity checkpoints/compact-parity.json
 
 Weights travel as one base64 blob of little-endian float16; Linear weights
 are transposed to (in, out) and named `<module>.w`/`<module>.b`, embeddings
@@ -61,18 +61,13 @@ def tensors_of(policy: CompactPolicy) -> dict[str, np.ndarray]:
     }
     out: dict[str, np.ndarray] = {}
     for name, value in params.items():
-        if name.startswith(("aux_", "card_facts_head.", "text_encoder.", "card_vec_proj.")):
+        if name.startswith(("aux_", "card_vec_proj.")):
             continue
         module, _, leaf = name.rpartition(".")
         if module in linear:
             out[f"{module}.{'w' if leaf == 'weight' else 'b'}"] = value.T if leaf == "weight" else value
         else:
             out[name] = value
-    if policy.model.text_encoder is not None:
-        if policy.card_ids is None:
-            raise RuntimeError("CompactPolicy with text_encoder is missing card_ids for export")
-        baked = policy.model.text_encoder.encode_all(policy.card_ids)
-        out["card.weight"] = np.array(baked.astype(mx.float32))
     if policy.model.card_vec_proj is not None:
         out["card.weight"] = np.array(policy.model.card_table().astype(mx.float32))
     return out
@@ -165,7 +160,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("checkpoint")
     parser.add_argument("out")
-    parser.add_argument("--samples", help="a compact corpus directory (sys1.distill --compact) to draw parity samples from")
+    parser.add_argument("--samples", help="a compact corpus directory to draw parity samples from")
     parser.add_argument("--parity", help="where to write the parity samples")
     parser.add_argument("--count", type=int, default=64)
     parser.add_argument("--standings-games", type=int, default=10,

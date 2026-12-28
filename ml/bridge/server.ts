@@ -36,17 +36,11 @@ import {
   TRAINING_DECK_VARIANTS,
 } from "./decks.js";
 import {
-  RENDER_VERSION,
-  historyFacts,
-  renderDecision,
-} from "../../packages/agents/src/scorer/render.js";
-import { attackAudit } from "./attack-audit.js";
-import { DecisionTokenizer } from "./decision-tokens.js";
-import {
   compactDecision,
   type CompactDecision,
 } from "../../packages/agents/src/scorer/compact.js";
 import { prunedActions } from "../../packages/agents/src/scorer/dominance.js";
+import { historyFacts } from "../../packages/agents/src/scorer/render.js";
 import { privilegedFeatures } from "./privileged.js";
 import { importPosition } from "../../tools/table-bridge/position.js";
 import {
@@ -56,17 +50,7 @@ import {
   type SimSide,
   type TableSnapshot,
 } from "../../tools/table-bridge/snapshot.js";
-import {
-  chooseWithCliffLookahead,
-  isCliffDecision,
-} from "../../tools/table-bridge/cliff-lookahead.js";
-import {
-  loadCompact,
-  type CompactPack,
-} from "../../packages/agents/src/scorer/pack.js";
-import type { CompactModel } from "../../packages/agents/src/scorer/compact-model.js";
 
-const AUDIT = process.env.SYS1_AUDIT === "1";
 const PRIVILEGED = process.env.SYS1_PRIVILEGED === "1";
 const SNAPSHOTS = process.env.SYS1_SNAPSHOTS === "1";
 function loadCardRows(path: string): Map<string, number> {
@@ -79,33 +63,6 @@ function loadCardRows(path: string): Map<string, number> {
 const CARD_ROWS = process.env.SYS1_CARDS
   ? loadCardRows(process.env.SYS1_CARDS)
   : undefined;
-
-const TOKENS =
-  process.env.SYS1_TOKENIZER &&
-  process.env.SYS1_CARDS &&
-  process.env.SYS1_RENDERS !== "none"
-    ? new DecisionTokenizer(process.env.SYS1_TOKENIZER, process.env.SYS1_CARDS)
-    : undefined;
-
-const RENDERS =
-  process.env.SYS1_RENDERS === "none"
-    ? []
-    : (process.env.SYS1_RENDERS ?? String(RENDER_VERSION))
-        .split(",")
-        .map(Number);
-
-const COMPACT = process.env.SYS1_COMPACT === "1";
-
-const LOOKAHEAD_PACK = process.env.SYS1_LOOKAHEAD_PACK;
-let lookaheadModel: CompactModel | undefined;
-function lookaheadPilot(): CompactModel {
-  if (!LOOKAHEAD_PACK)
-    throw new Error("a lookahead seat needs SYS1_LOOKAHEAD_PACK");
-  lookaheadModel ??= loadCompact(
-    JSON.parse(readFileSync(LOOKAHEAD_PACK, "utf8")) as CompactPack,
-  );
-  return lookaheadModel;
-}
 
 const PROFILE = process.env.SYS1_PROFILE === "1";
 let spent: Record<string, number> = {};
@@ -203,7 +160,6 @@ interface Game {
   };
   taken: string[];
   ownDecks?: Record<PlayerId, Record<string, number>>;
-  cliffs: { decisions: number; overrides: number };
   lastSnapshotTurn?: number;
 }
 
@@ -224,7 +180,6 @@ interface ResetSpec {
   startingPlayer?: PlayerId | "random";
   record?: boolean;
   snapshot?: TableSnapshot;
-  lookahead?: PlayerId;
 }
 
 const games = new Map<number, Game>();
@@ -291,34 +246,12 @@ async function advance(id: number, game: Game) {
         ? exportMainSnapshot(game)
         : undefined;
     if (snap) game.lastSnapshotTurn = game.state.turn;
-    const [primary, ...others] = RENDERS.map((version) => {
-      const rendered = renderDecision(observation, version);
-      return {
-        version,
-        state: rendered.state,
-        actions: rendered.actions.filter((_, i) => !pruned.has(i)),
-      };
-    });
     return {
       id,
       seat,
       turn: observation.turn,
-      ...(primary
-        ? {
-            render: primary.version,
-            ...(TOKENS
-              ? { tokens: TOKENS.decision(primary.state, primary.actions) }
-              : { state: primary.state, actions: primary.actions }),
-          }
-        : {}),
-      ...Object.fromEntries(
-        others.map((other) => [
-          `tokens_v${other.version}`,
-          TOKENS!.decision(other.state, other.actions),
-        ]),
-      ),
       done: false,
-      ...(COMPACT && CARD_ROWS
+      ...(CARD_ROWS
         ? {
             compact: ((rows) => timed("pack", () => pack(rows)))(
               timed("compact", () =>
@@ -328,9 +261,6 @@ async function advance(id: number, game: Game) {
               ),
             ),
           }
-        : {}),
-      ...(AUDIT
-        ? { audit: attackAudit(game.state, observation, offered) }
         : {}),
       ...(PRIVILEGED
         ? {
@@ -351,7 +281,6 @@ async function advance(id: number, game: Game) {
     starting: game.starting,
     truncated,
     ...(truncated ? { capped: game.state.turnPlayerId } : {}),
-    ...(game.spec.lookahead ? { cliffs: game.cliffs } : {}),
     turn: game.state.turn,
     ...(game.log
       ? {
@@ -797,7 +726,6 @@ async function reset(spec: ResetSpec) {
     ...(ownDecks ? { ownDecks } : {}),
     spec: { ...spec, p1, p2, timeLimit: TRAINING_TIME_LIMIT },
     taken: [],
-    cliffs: { decisions: 0, overrides: 0 },
   };
   games.set(spec.id, game);
   return { ...(await advance(spec.id, game)), p1, p2 };
@@ -852,31 +780,8 @@ async function guarded(
 async function step(id: number, action: number) {
   const game = games.get(id);
   if (!game) throw new Error(`Unknown game ${id}`);
-  let chosen = game.pending[action];
+  const chosen = game.pending[action];
   if (!chosen) throw new Error(`game ${id}: no pending action ${action}`);
-  const seat = game.state.activePlayer;
-  if (game.spec.lookahead === seat) {
-    const observation = observe(game.state, seat);
-    if (isCliffDecision(observation)) {
-      game.cliffs.decisions += 1;
-      const model = lookaheadPilot();
-      const picked = await chooseWithCliffLookahead(
-        game.state,
-        seat,
-        observation,
-        model,
-        model,
-        game.ownDecks?.[seat] ?? deckList(game.spec[seat]),
-      );
-      const override = picked.overridden
-        ? game.pending.find((a) => a.actionId === picked.action.actionId)
-        : undefined;
-      if (override && override.actionId !== chosen.actionId) {
-        game.cliffs.overrides += 1;
-        chosen = override;
-      }
-    }
-  }
   markStep(game, `applying ${chosen.actionId}`);
   act(game, chosen, game.pending);
   return advance(id, game);

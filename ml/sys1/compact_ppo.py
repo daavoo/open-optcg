@@ -13,7 +13,7 @@ Games are split into two groups that alternate: the GPU scores one group's
 decisions while the bridge workers play the other's forward. Each decision
 keeps the probability and value of the weights that chose it, so a game can
 span an update; decisions more than `MAX_STALENESS` versions old are not
-trained on. Rewards are the result alone, +1 or -1: see `ppo.outcome`.
+trained on. Rewards are the result alone, +1 or -1: see `outcome`.
 
 Three game kinds share the slots: self-play, `--rules` against a rules agent,
 and `--league` against a frozen checkpoint (`League`), the learner's seat
@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import glob as globlib
 import json
 import math
 import os
@@ -49,16 +48,46 @@ import mlx.optimizers as optim
 import numpy as np
 from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
-from .card_text_encoder import CardTextEncoder, DEFAULT_MAX_LEN, encode_card_facts, encode_card_table
-from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION, DATA, FEATURES, GLOBAL_NUMBERS, HIDDEN_INDICES, KINDS,
+from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION, FEATURES, GLOBAL_NUMBERS, HIDDEN_INDICES, KINDS,
                       OPTION_NUMBERS, V2_ZONES, V9_OPTION_NUMBERS, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
                       check_version, collate, globals_of, kinds_of, known_cards, known_globals, known_options, known_zones, load_card_vectors,
                       load_widened, merge_lora, options_of, size_order, zones_of)
 from .evaluate import (DeckFilter, catalog, deck_leaders, deck_variants, head_to_head,
                        paired_difference, play_vs_rules, read_deck_list)
-from .ppo import gae, outcome
 from . import timers
 from .timers import timed
+
+
+def outcome(result: dict, seat: str) -> float:
+    """The reward a finished bridge game pays `seat`: +1 for a win, -1 for a loss.
+
+    A game cut off at the bridge's action cap has no winner; `capped` names the
+    seat whose turn it was, which loses the stall. 0 is left for a result with
+    neither field, which only a game the engine threw on produces.
+    """
+    if result.get("winner") is not None and not result.get("truncated"):
+        return 1.0 if result["winner"] == seat else -1.0
+    capped = result.get("capped")
+    if capped is None:
+        return 0.0
+    return -1.0 if capped == seat else 1.0
+
+
+def gae(records: list[dict], lam: float, gamma: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
+    """GAE over each game's scorer decisions, in play order."""
+    games: dict[int, list[int]] = {}
+    for index, record in enumerate(records):
+        games.setdefault(record["traj"], []).append(index)
+    adv = np.zeros(len(records), dtype=np.float32)
+    for members in games.values():
+        running, next_value = 0.0, 0.0
+        for i in reversed(members):
+            delta = records[i]["reward"] + gamma * next_value - records[i]["value"]
+            running = delta + gamma * lam * running
+            adv[i] = running
+            next_value = records[i]["value"]
+    values = np.array([r["value"] for r in records], dtype=np.float32)
+    return adv, adv + values
 
 
 def learning_rate(schedule: str, iteration: int, iterations: int, peak: float, final: float,
@@ -137,78 +166,10 @@ class League:
                         for name, path, wins, games in state["members"]}
 
 
-class Rivals:
-    """Deck adapters trained side by side as one another's opponents (`--rivals`).
-
-    `root/<name>/builds.txt` holds each adapter's decks, and every run writes
-    its adapter to `root/<name>/iter-NNNN` after each iteration. A frozen
-    opponent on a rival's deck is that rival: its latest round with
-    probability `latest`, otherwise one of the `keep` rounds before it or the
-    base, so no adapter tunes itself to one version of a matchup. Round k
-    waits for every rival's round k - 1, so which versions meet is fixed by
-    the round rather than by which process ran faster.
-    """
-
-    def __init__(self, root: Path, base: Path, rng, latest: float = 0.5, keep: int = 4):
-        self.root, self.rng, self.latest, self.keep = root, rng, latest, keep
-        self.names = sorted(p.name for p in root.iterdir() if (p / "builds.txt").exists())
-        self.of = {deck: name for name in self.names for deck in read_deck_list(root / name / "builds.txt")}
-        base_policy = CompactPolicy(base)
-        self.pool: dict[str, list[tuple[str, object]]] = {name: [("base", base_policy)] for name in self.names}
-        # Games started against each rival version since the last log line.
-        self.games: dict[str, int] = {}
-
-    def advance(self, iteration: int) -> None:
-        """The versions iteration `iteration` plays: every rival's up to round
-        `iteration - 1`, read from disk, so a run resumed between rounds plays
-        the pool it would have."""
-        for name in self.names:
-            paths = [self.root / name / f"iter-{k:04d}" for k in range(max(iteration - 1 - self.keep, 1), iteration)]
-            for path in paths:
-                while not (path / "done").exists():
-                    if (self.root / name / "FAILED").exists():
-                        raise SystemExit(f"rival {name} failed")
-                    time.sleep(10)
-            loaded = {version: policy for version, policy in self.pool[name]}
-            def load_rival(p: Path) -> CompactPolicy:
-                pol = CompactPolicy(p)
-                merge_lora(pol.model)
-                # Folding the update leaves a lazy expression per layer; MLX
-                # refuses to evaluate an array built on another thread's stream,
-                # and the rival is scored in the collector thread. Materialise
-                # the merged weights here, on the thread that built them.
-                mx.eval(pol.model.parameters())
-                pol.refresh()
-                return pol
-
-            self.pool[name] = [self.pool[name][0]] + [
-                (path.name, loaded.get(path.name) or load_rival(path)) for path in paths]
-
-    def pick(self, deck: str) -> tuple[str, object] | None:
-        name = self.of.get(deck)
-        if name is None:
-            return None
-        return self.pick_named(name)
-
-    def pick_leader(self, leader: str) -> tuple[str, object] | None:
-        """A replay start knows only each seat's Leader; rivals are named by theirs."""
-        return self.pick_named(leader) if leader in self.pool else None
-
-    def pick_named(self, name: str) -> tuple[str, object]:
-        pool = self.pool[name]
-        version, policy = pool[-1] if self.rng.random() < self.latest else pool[int(self.rng.integers(max(len(pool) - 1, 1)))]
-        self.games[f"{name}/{version}"] = self.games.get(f"{name}/{version}", 0) + 1
-        return f"{name}/{version}", policy
-
-    def take(self) -> dict[str, int]:
-        games, self.games = dict(sorted(self.games.items())), {}
-        return games
-
-
 class LivePolicy(CompactPolicy):
     """`CompactPolicy` over a model being trained, rather than one loaded from disk."""
 
-    def __init__(self, model: CompactScorer, card_ids: mx.array | None = None,
+    def __init__(self, model: CompactScorer,
                  zones: int = ZONES, globs: int = GLOBAL_NUMBERS, opts: int = OPTION_NUMBERS, card_nums: int = CARD_NUMBERS,
                  play_payoff: bool = False):
         self.model = model
@@ -218,43 +179,19 @@ class LivePolicy(CompactPolicy):
         self.card_nums = card_nums
         self.play_payoff = play_payoff
         self.render = None
-        self.card_ids = card_ids
         self.refresh()
 
     def refresh(self) -> None:
-        if self.model.text_encoder is not None and self.card_ids is not None:
-            self.model.refresh_card_cache(self.card_ids)
         self._forward = mx.compile(lambda b: self.model(b), inputs=[self.model.state])
 
 
-def losses(model, batch, ent_w, clip: float, value_coef: float, aux_coef: float = 0.0, kick_coef: float = 0.0,
-           card_facts_coef: float = 0.0):
-    use_facts = bool(card_facts_coef and model.card_facts_head is not None and model.card_facts is not None)
-    if aux_coef and use_facts:
-        logits, values, aux, facts_pred = model(batch, with_aux=True, with_card_facts=True)
-        aux_loss = ((aux - batch["aux_target"]) ** 2).mean()
-    elif aux_coef:
+def losses(model, batch, ent_w, clip: float, value_coef: float, aux_coef: float = 0.0, kick_coef: float = 0.0):
+    if aux_coef:
         logits, values, aux = model(batch, with_aux=True)
         aux_loss = ((aux - batch["aux_target"]) ** 2).mean()
-        facts_pred = None
-    elif use_facts:
-        logits, values, facts_pred = model(batch, with_card_facts=True)
-        aux_loss = mx.array(0.0)
     else:
         logits, values = model(batch)
         aux_loss = mx.array(0.0)
-        facts_pred = None
-    if facts_pred is not None:
-        if "unique_card_rows" in batch:
-            target = model.card_facts[batch["unique_card_rows"]]
-            mask = batch["unique_card_mask"]
-        else:
-            rows = mx.where(batch["card_idx"][..., 0] < 0, model.unknown, batch["card_idx"][..., 0])
-            target = model.card_facts[rows]
-            mask = batch["card_mask"]
-        card_facts_loss = (mask * ((facts_pred - target) ** 2).mean(axis=-1)).sum() / mx.maximum(mask.sum(), 1)
-    else:
-        card_facts_loss = mx.array(0.0)
     logp_all = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
     if "temp_power" in batch:
         scaled_logits = mx.where(batch["option_mask"], logits * batch["temp_power"][:, None], logits)
@@ -284,28 +221,9 @@ def losses(model, batch, ent_w, clip: float, value_coef: float, aux_coef: float 
         + value_coef * value_loss
         - ent_w * entropy
         + aux_coef * aux_loss
-        + card_facts_coef * card_facts_loss
         + kick_term
     )
-    return loss, (policy_loss, value_loss, entropy, approx_kl, clipped, aux_loss, kick_loss, card_facts_loss)
-
-
-def replay_value_losses(model, batch, coef: float, trunk_grad_scale: float):
-    """Value-only calibration MSE on recorded match corpora (`--replay-value-corpus`).
-
-    Uses `model.value_only` so policy weights are never touched.
-    """
-    values = model.value_only(batch, trunk_grad_scale=trunk_grad_scale)
-    mse = ((values - batch["outcome"]) ** 2).mean()
-    return coef * mse, mse
-
-
-def human_bc_losses(model, batch, coef):
-    """Small auxiliary cross-entropy anchor on winning-player replay decisions (`--human-bc-corpus`)."""
-    logits, _ = model(batch)
-    logp_all = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
-    nll = -mx.take_along_axis(logp_all, batch["chosen"][:, None].astype(mx.int32), axis=-1).squeeze(-1).mean()
-    return coef * nll, nll
+    return loss, (policy_loss, value_loss, entropy, approx_kl, clipped, aux_loss, kick_loss)
 
 
 def load_replay_starts(path: Path) -> list[dict]:
@@ -320,62 +238,6 @@ def load_replay_starts(path: Path) -> list[dict]:
         if isinstance(snap, dict) and "players" in snap:
             snapshots.append(snap)
     return snapshots
-
-
-def load_replay_value_corpus(pattern: str, split: float = 1.0) -> tuple[CompactCorpus, dict] | None:
-    """Load recorded match compact corpora from a file path or glob (`--replay-value-corpus`).
-
-    Files are sorted chronologically by path; when `split < 1.0` (e.g. `0.8` for
-    chronological held-out gating), only the earliest `split` fraction of matched
-    files is loaded.
-    """
-    candidates = sorted(globlib.glob(pattern))
-    if not candidates:
-        repo_root = Path(__file__).resolve().parent.parent.parent
-        candidates = sorted(globlib.glob(str(repo_root / pattern)))
-    paths = [Path(p) for p in candidates if Path(p).is_file()]
-    if not paths:
-        return None
-    if 0.0 < split < 1.0 and len(paths) > 1:
-        keep_n = max(1, int(len(paths) * split))
-        paths = paths[:keep_n]
-    npz_paths = [p for p in paths if p.suffix == ".npz"]
-    jsonl_paths = [p for p in paths if p.suffix == ".jsonl"]
-    if npz_paths and not jsonl_paths:
-        corpus = CompactCorpus.load(npz_paths)
-    else:
-        records: list[dict] = []
-        for p in jsonl_paths:
-            for line in p.read_text().splitlines():
-                if line.strip():
-                    row = json.loads(line)
-                    if "compact" in row and "outcome" in row:
-                        records.append(row)
-        if not records:
-            return None
-        corpus = CompactCorpus.from_records(records)
-    if len(corpus) == 0:
-        return None
-    return corpus, {"outcome": corpus.outcome.astype(np.float32)}
-
-
-def load_human_bc_corpus(path: Path, leaders: set[str] | None = None) -> tuple[CompactCorpus, dict, np.ndarray] | None:
-    """Load `human-teacher-compact.npz` (`--human-bc-corpus`), optionally filtered by Leader."""
-    if not path.exists():
-        return None
-    part = np.load(path)
-    if "glob" not in part or len(part["glob"]) == 0:
-        return None
-    corpus = CompactCorpus.load([path])
-    chosen = np.asarray(part["chosen"], dtype=np.int32)
-    if leaders and "leaders" in part:
-        row_leaders = np.asarray(part["leaders"]).astype(str)
-        valid = np.flatnonzero(np.isin(row_leaders, sorted(leaders))).astype(np.int64)
-    else:
-        valid = np.arange(len(corpus), dtype=np.int64)
-    if len(valid) == 0:
-        return None
-    return corpus, {"chosen": chosen}, valid
 
 
 class Schedule:
@@ -490,7 +352,7 @@ class Rollouts:
         teachers: dict[str, object] | None = None,
         specialists: dict[str, object] | None = None, exploiter_share: float = 0.0,
         variants: dict[str, list[str]] | None = None, variant_share: float = 0.0,
-        schedule: int = 0, rivals: Rivals | None = None,
+        schedule: int = 0,
         opponent_weights: dict[str, float] | None = None, opponent_temper: float = 0.7, opponent_floor: float = 0.15,
         leaders_map: dict[str, str] | None = None,
         replay_starts: list[dict] | None = None, replay_prob: float = 0.0,
@@ -498,7 +360,6 @@ class Rollouts:
     ):
         self.env, self.concurrent, self.workers, self.rules, self.rng, self.seed = env, concurrent, workers, rules, rng, seed
         self.explore_eps = float(explore_eps)
-        self.rivals = rivals
         self.league, self.league_share = league, league_share if league else 0.0
         self.pilot, self.deck_ids = pilot, deck_ids
         self.mirror, self.close = mirror, close
@@ -699,8 +560,6 @@ class Rollouts:
                     seats = {seat}
             if self.variant_share:
                 decks = {seat: self.vary(deck) for seat, deck in decks.items()}
-            if kind == "league" and self.rivals and (rival := self.rivals.pick(decks[other])):
-                opponent = (other, *rival)
             # The opponent is the model we ship: on a deck whose Leader has a
             # specialist, the specialist plays that seat (`--opponent-adapters`).
             if kind in ("league", "exploiter") and (specialist := self.specialist_for(decks[other])):
@@ -715,11 +574,8 @@ class Rollouts:
                     kind, seats, rules = "rules", {r_seat}, r_other
                 elif kind == "league" or (kind == "self" and self.pilot and len(matching_seats) < 2 and self.league):
                     kind, seats, rules = "league", {r_seat}, "none"
-                    # The rival drawn above pilots the deck drawn above; the
-                    # snapshot's own Leader decides which rival sits here.
                     their_leader = snap["players"][r_other]["leader"]["cardNumber"]
-                    rival = self.rivals.pick_leader(their_leader) if self.rivals else None
-                    opponent = (r_other, *(self.specialist_for(their_leader) or rival or self.league.pick()))
+                    opponent = (r_other, *(self.specialist_for(their_leader) or self.league.pick()))
                 else:
                     seats = set(matching_seats) if self.pilot else {"p1", "p2"}
                     rules = "none"
@@ -1108,8 +964,7 @@ MAX_STALENESS = 2
 RESUME_ARGS = ("init", "out", "iterations", "lr", "lr_final", "lr_schedule", "warmup", "lr_div",
                "new_layers_lr",
                "kick", "kick_final", "kick_horizon", "concurrent", "lora", "lora_alpha", "aux_hidden",
-               "league", "league_seed", "schedule", "text_encoder", "text_layers", "text_heads",
-               "text_max_len", "card_facts_coef", "freeze_encoder", "gamma", "entropy_final", "lr_kl")
+               "league", "league_seed", "schedule", "gamma", "entropy_final", "lr_kl")
 
 
 def resume_identity(args: argparse.Namespace, schedule: str, lr_final: float) -> dict:
@@ -1120,13 +975,6 @@ def resume_identity(args: argparse.Namespace, schedule: str, lr_final: float) ->
         # Recorded only for a scheduled run: a run from before the flag
         # existed resumes as it would have.
         del values["schedule"]
-    if not args.text_encoder:
-        for k in ("text_encoder", "text_layers", "text_heads", "text_max_len"):
-            del values[k]
-    if not args.card_facts_coef:
-        del values["card_facts_coef"]
-    if not args.freeze_encoder:
-        del values["freeze_encoder"]
     if args.gamma == 1.0:
         del values["gamma"]
     if args.entropy_final is None:
@@ -1181,16 +1029,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--save-every", type=int, default=0, help="save iter-NNNN snapshot every N iterations without adding to league (0: off)")
     parser.add_argument("--replay-starts", help="midgame-starts.jsonl of verified TableSnapshots for branching self-play")
     parser.add_argument("--replay-prob", type=float, default=0.0, help="probability of resetting a slot from --replay-starts")
-    parser.add_argument("--replay-value-corpus", help="glob or path to recorded match training-compact.jsonl / .npz for value-only calibration")
-    parser.add_argument("--replay-value-coef", type=float, default=0.10, help="weight of the --replay-value-corpus MSE loss")
-    parser.add_argument("--replay-value-batch", type=int, default=64, help="recorded match rows sampled per PPO minibatch step")
-    parser.add_argument("--replay-value-trunk-scale", type=float, default=0.0, help="gradient scale into shared trunk for value calibration (0.0: head only)")
-    parser.add_argument("--replay-value-split", type=float, default=1.0, help="chronological fraction of matched corpus files to train on (e.g. 0.8)")
-    parser.add_argument("--human-bc-corpus", help="human-teacher-compact.npz of winning-player replay decisions for auxiliary BC anchoring")
-    parser.add_argument("--human-bc-coef", type=float, default=0.05, help="initial cosine weight of --human-bc-corpus (capped at 0.05)")
-    parser.add_argument("--human-bc-final", type=float, default=0.01, help="final cosine weight of --human-bc-corpus (capped at 0.05)")
-    parser.add_argument("--human-bc-batch", type=int, default=32, help="winning-player replay rows sampled per PPO minibatch step")
-    parser.add_argument("--human-bc-leaders", nargs="*", default=None, help="optional Leader codes to filter --human-bc-corpus")
     parser.add_argument("--lam", type=float, default=0.95)
     parser.add_argument("--target-kl", type=float, default=0.02)
     parser.add_argument(
@@ -1252,22 +1090,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--deck-norm", action="store_true", help="normalise advantages within each pilot deck")
     parser.add_argument(
-        "--text-encoder", action="store_true",
-        help="replace the per-card ID embedding table with a CardTextEncoder trained end-to-end via batch deduplication",
-    )
-    parser.add_argument("--text-layers", type=int, default=2, help="transformer layers in CardTextEncoder")
-    parser.add_argument("--text-heads", type=int, default=4, help="attention heads in CardTextEncoder")
-    parser.add_argument("--text-max-len", type=int, default=DEFAULT_MAX_LEN, help="max token length per card for CardTextEncoder")
-    parser.add_argument(
-        "--freeze-encoder", action="store_true",
-        help="freeze CardTextEncoder for the whole run: every forward pass, training included, reads the cached card "
-             "matrix, so the policy learns against a stationary card representation and no encoder backward is computed",
-    )
-    parser.add_argument(
-        "--card-facts-coef", type=float, default=0.0,
-        help="weight of the dense card-facts auxiliary loss regularising CardTextEncoder (0: off)",
-    )
-    parser.add_argument(
         "--aux-hidden", type=float, default=0.0,
         help="weight of an auxiliary loss predicting what the seat cannot see (the opponent's hand and Life, its own "
              "Life and deck top) from the global token; dense targets for every decision, unused in play",
@@ -1314,10 +1136,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="JSON mapping Leader codes to specialist checkpoints: a league opponent plays that specialist when its Leader has one, so the opponent is the model we ship",
     )
     parser.add_argument(
-        "--train-cards", nargs="*", default=[],
-        help="with --lora: also train these cards' card-table rows (cards only the adapter's deck plays)",
-    )
-    parser.add_argument(
         "--variant-share", type=float, default=0.0,
         help="share of drawn decks played as one of their variants (bridge/deck-variants.ts), where a deck has any",
     )
@@ -1338,16 +1156,8 @@ def build_parser() -> argparse.ArgumentParser:
              "drawing each game's decks; --deck-weights and --deck-power add repeats, --mirror adds mirrors (0: draw)",
     )
     parser.add_argument(
-        "--rivals", metavar="DIR",
-        help="with --lora and --league: adapters trained side by side, DIR/<name>/builds.txt each; a league "
-             "opponent on a rival's deck is that rival's adapter, and this run's goes to DIR/<--rival>/iter-NNNN",
-    )
-    parser.add_argument("--rival", help="this run's name under --rivals")
-    parser.add_argument("--rivals-keep", type=int, default=2, help="past rival rounds kept beside latest and base")
-    parser.add_argument(
         "--pause-after", type=int, default=None, metavar="K",
-        help="stop after iteration K, resumable, without changing the schedules --iterations sets: rivals too "
-             "many to hold in memory at once take their rounds in turn",
+        help="stop after iteration K, resumable, without changing the schedules --iterations sets",
     )
     parser.add_argument(
         "--explore-eps", type=float, default=0.0,
@@ -1370,8 +1180,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
-    if args.rivals and not (args.rival and args.lora and args.league and args.opponent_decks):
-        raise SystemExit("--rivals needs --rival, --lora, --league and --opponent-decks")
     if args.schedule and (args.close or args.opponent_decks):
         raise SystemExit("--schedule plays every pairing in turn; --close and --opponent-decks choose the deck across instead")
     schedule = args.lr_schedule or ("linear" if args.lr_final is not None else "constant")
@@ -1399,8 +1207,6 @@ def main() -> None:
 
     # An uncapped buffer cache beside the bridge workers pushes the machine into swap.
     mx.set_cache_limit(8 << 30)
-    os.environ["SYS1_RENDERS"] = "none"
-    os.environ["SYS1_COMPACT"] = "1"
     if args.profile:
         os.environ["SYS1_PROFILE"] = "1"
     if args.aux_hidden:
@@ -1432,36 +1238,6 @@ def main() -> None:
         config = {**config, "aux": AUX_DIM}
     if "v8-inputs" not in FEATURES:
         config = {**config, "play_payoff": True}
-    use_text_encoder = bool(args.text_encoder or config.get("text_encoder"))
-    text_encoder = None
-    card_ids_np: np.ndarray | None = None
-    card_ids_mx: mx.array | None = None
-    facts_np: np.ndarray | None = None
-    if use_text_encoder:
-        existing_meta = config.get("text_encoder") or {}
-        max_len = int(existing_meta.get("max_len", args.text_max_len))
-        card_ids_np, vocab_size = encode_card_table(DATA / "cards.json", max_len=max_len)
-        meta = {
-            "vocab": int(existing_meta.get("vocab", vocab_size)),
-            "d": config["d"],
-            "layers": int(existing_meta.get("layers", args.text_layers)),
-            "heads": int(existing_meta.get("heads", args.text_heads)),
-            "max_len": max_len,
-        }
-        config = {**config, "cards": card_ids_np.shape[0] - 1, "text_encoder": meta}
-        mx.random.seed(0)
-        text_encoder = CardTextEncoder(
-            vocab=meta["vocab"],
-            d=meta["d"],
-            layers=meta["layers"],
-            heads=meta["heads"],
-            max_len=meta["max_len"],
-            compute=getattr(mx, args.compute),
-        )
-        card_ids_mx = mx.array(card_ids_np)
-    if args.card_facts_coef > 0:
-        facts_np = encode_card_facts(DATA / "cards.json", DATA / "card-features.json")
-        config = {**config, "card_facts_dim": int(facts_np.shape[1])}
     # A start that reads frozen card vectors keeps reading the same ones.
     card_vectors_np = load_card_vectors(init) if config.get("card_vectors") else None
     model = CompactScorer(
@@ -1475,15 +1251,11 @@ def main() -> None:
         globs=model_globs,
         opts=model_opts,
         card_nums=model_card_nums,
-        text_encoder=text_encoder,
-        facts_dim=config.get("card_facts_dim", 0),
         kinds=model_kinds,
         card_vectors=card_vectors_np,
         leader_adaln=bool(config.get("leader_adaln", False)),
         opp_leader_adaln=bool(config.get("opp_leader_adaln", False)),
     )
-    if facts_np is not None:
-        object.__setattr__(model, "card_facts", mx.array(facts_np))
     resumed = config.get("lora")
     if resumed:
         # Continuing a deck adapter: its factors load with its base's weights
@@ -1493,13 +1265,8 @@ def main() -> None:
             raise SystemExit(f"{init} carries a rank-{resumed['rank']} adapter, not rank {args.lora}")
         add_lora(model, resumed["rank"], resumed["alpha"])
         config = {**config, "lora": {**resumed, "base": resumed.get("base", config["init"])}}
-    # A start without the auxiliary head, text encoder, or card-facts head loads
-    # everything else; the new modules start fresh.
-    load_widened(
-        model,
-        init / "weights.safetensors",
-        strict=not args.aux_hidden and not use_text_encoder and not (args.card_facts_coef > 0),
-    )
+    # A start without the auxiliary head loads everything else; the new modules start fresh.
+    load_widened(model, init / "weights.safetensors", strict=not args.aux_hidden)
     if args.lora and not resumed:
         # A deck adapter: the start's weights frozen, only the low-rank updates train.
         lora_cfg = {"rank": args.lora, "alpha": args.lora_alpha, "base": args.init}
@@ -1507,41 +1274,12 @@ def main() -> None:
         adapted = add_lora(model, args.lora, args.lora_alpha)
         trainable = sum(v.size for _, v in tree_flatten(model.trainable_parameters()))
         print(f"lora rank {args.lora} on {len(adapted)} layers: {trainable / 1e3:.0f}k trainable parameters", flush=True)
-    # A deck adapter may also train the card-table rows of cards only its deck
-    # plays: LoRA leaves the table frozen, and the general run, where the deck is
-    # a few percent of games, barely moves a card no other list carries. Every
-    # other row's gradient is zeroed, so no other deck's cards change.
-    card_rows = None
-    if args.train_cards:
-        if not config.get("lora"):
-            raise SystemExit("--train-cards trains rows beside a deck adapter (--lora)")
-        if model.card is None:
-            raise SystemExit("--train-cards requires a per-card ID table (incompatible with --text-encoder)")
-        names = sorted(json.loads((DATA / "cards.json").read_text()))
-        unknown = [c for c in args.train_cards if c not in names]
-        if unknown:
-            raise SystemExit(f"--train-cards: unknown cards {unknown}")
-        model.card.unfreeze(keys=["weight"])
-        mask = np.zeros((model.card.weight.shape[0], 1), dtype=np.float32)
-        mask[[names.index(c) for c in args.train_cards]] = 1.0
-        card_rows = mx.array(mask)
-        config = {**config, "trained_cards": sorted(set(config.get("trained_cards", [])) | set(args.train_cards))}
     if resume is not None:
         # The model is built as the run built it (widened, adapter, aux head),
         # then takes the weights it had reached, adapter factors included.
         model.load_weights(str(resume_from / "weights.safetensors"))
     mx.eval(model.parameters())
-    freeze_encoder = bool(args.freeze_encoder)
-    if freeze_encoder:
-        if model.text_encoder is None:
-            raise SystemExit("--freeze-encoder needs --text-encoder, or an --init that carries one")
-        model.text_encoder.freeze()
-        if args.card_facts_coef:
-            # The card-facts loss regularises the encoder's representation;
-            # with the encoder frozen it would only train the probe head.
-            print("frozen encoder: card-facts loss off", flush=True)
-            args.card_facts_coef = 0.0
-    policy = LivePolicy(model, card_ids=card_ids_mx, zones=model_zones, globs=model_globs, opts=model_opts, card_nums=model_card_nums,
+    policy = LivePolicy(model, zones=model_zones, globs=model_globs, opts=model_opts, card_nums=model_card_nums,
                         play_payoff=bool(config.get("play_payoff", False)))
     optimizer = optim.AdamW(learning_rate=args.lr, weight_decay=0.0)
     if resume is not None:
@@ -1551,8 +1289,7 @@ def main() -> None:
         mx.eval(optimizer.state)
     grad_fn = nn.value_and_grad(model, partial(losses, clip=args.clip, value_coef=args.value_coef,
                                                aux_coef=args.aux_hidden,
-                                               kick_coef=1.0 if args.teacher else 0.0,
-                                               card_facts_coef=args.card_facts_coef))
+                                               kick_coef=1.0 if args.teacher else 0.0))
     # One optimizer step averages `--minibatch` decisions, taken in chunks of
     # `--micro` in size order: a chunk pads only to its neighbours, where one
     # random minibatch would pad every row to its largest decision.
@@ -1560,38 +1297,6 @@ def main() -> None:
     def gradient(batch, ent_w):
         (loss, stats), grads = grad_fn(model, batch, ent_w)
         return loss, stats, grads
-
-    rv_data = load_replay_value_corpus(args.replay_value_corpus, split=args.replay_value_split) if args.replay_value_corpus else None
-    rv_rng = np.random.default_rng(11)
-    rv_last_stats: list[float] = []
-    if rv_data is not None:
-        print(f"replay-value: {len(rv_data[0])} decisions from {args.replay_value_corpus} (coef={args.replay_value_coef}, batch={args.replay_value_batch}, trunk_scale={args.replay_value_trunk_scale}, split={args.replay_value_split})", flush=True)
-        rv_grad_fn = nn.value_and_grad(
-            model,
-            partial(replay_value_losses, coef=args.replay_value_coef, trunk_grad_scale=args.replay_value_trunk_scale),
-        )
-
-        @partial(mx.compile, inputs=[model.state], outputs=[model.state])
-        def rv_gradient(batch):
-            (loss, mse), grads = rv_grad_fn(model, batch)
-            return loss, mse, grads
-
-    hbc_data = None
-    hbc_rng = np.random.default_rng(13)
-    hbc_last_stats: list[float] = []
-    hbc_grad_fn = None
-    hbc_gradient = None
-    if args.human_bc_corpus:
-        hbc_leaders_filter = set(args.human_bc_leaders) if args.human_bc_leaders else None
-        hbc_data = load_human_bc_corpus(Path(args.human_bc_corpus), leaders=hbc_leaders_filter)
-        if hbc_data is not None:
-            print(f"human-bc: {len(hbc_data[2])} winning-player decisions from {args.human_bc_corpus} (coef={min(args.human_bc_coef, 0.05)}->{min(args.human_bc_final, 0.05)}, batch={args.human_bc_batch})", flush=True)
-            hbc_grad_fn = nn.value_and_grad(model, human_bc_losses)
-
-            @partial(mx.compile, inputs=[model.state], outputs=[model.state])
-            def hbc_gradient(batch, coef_mx):
-                (loss, nll), grads = hbc_grad_fn(model, batch, coef_mx)
-                return loss, nll, grads
 
     state = [model.state, optimizer.state]
 
@@ -1639,41 +1344,18 @@ def main() -> None:
             if b_prev is not None:
                 mod.bias = b_prev + mult * (mod.bias - b_prev)
 
-    def step(indices: np.ndarray, extras: dict, ent_w: mx.array, hbc_coef: mx.array | None = None) -> np.ndarray:
+    def step(indices: np.ndarray, extras: dict, ent_w: mx.array) -> np.ndarray:
         indices = size_order(corpus, indices)
-        total, stats_sum = None, np.zeros(8)
+        total, stats_sum = None, np.zeros(7)
         for c in range(0, len(indices), args.micro):
             chunk = indices[c : c + args.micro]
             share = len(chunk) / len(indices)
-            # A frozen encoder is not in the training graph at all: the batch
-            # reads the cached matrix, which is the same forward pass without
-            # the encoder's forward and backward.
-            batch = collate(corpus, chunk, extras, card_ids=None if freeze_encoder else card_ids_np, unknown=model.unknown)
+            batch = collate(corpus, chunk, extras)
             _, stats, grads = gradient(batch, ent_w)
             scaled = tree_map(lambda g: g * share, grads)
             total = scaled if total is None else tree_map(mx.add, total, scaled)
             mx.eval(total, stats)
             stats_sum += np.array([x.item() for x in stats]) * share
-        if rv_data is not None:
-            rv_corpus, rv_extras = rv_data
-            rv_n = min(len(rv_corpus), args.replay_value_batch)
-            rv_idx = rv_rng.choice(len(rv_corpus), size=rv_n, replace=False) if rv_n < len(rv_corpus) else np.arange(len(rv_corpus))
-            rv_batch = collate(rv_corpus, rv_idx, rv_extras, card_ids=None if freeze_encoder else card_ids_np, unknown=model.unknown)
-            _, rv_mse, rv_grads = rv_gradient(rv_batch)
-            total = tree_map(mx.add, total, rv_grads)
-            mx.eval(total, rv_mse)
-            rv_last_stats.append(float(rv_mse.item()))
-        if hbc_data is not None and hbc_gradient is not None and hbc_coef is not None:
-            hbc_corpus, hbc_extras, hbc_valid = hbc_data
-            hbc_n = min(len(hbc_valid), args.human_bc_batch)
-            hbc_idx = hbc_rng.choice(hbc_valid, size=hbc_n, replace=False) if hbc_n < len(hbc_valid) else hbc_valid
-            hbc_batch = collate(hbc_corpus, hbc_idx, hbc_extras, card_ids=None if freeze_encoder else card_ids_np, unknown=model.unknown)
-            _, hbc_nll, hbc_grads = hbc_gradient(hbc_batch, hbc_coef)
-            total = tree_map(mx.add, total, hbc_grads)
-            mx.eval(total, hbc_nll)
-            hbc_last_stats.append(float(hbc_nll.item()))
-        if card_rows is not None:
-            total["card"]["weight"] = total["card"]["weight"] * card_rows
         apply(total)
         mx.eval(model.parameters(), optimizer.state)
         return stats_sum
@@ -1684,8 +1366,6 @@ def main() -> None:
     def save(directory: Path) -> None:
         directory.mkdir(parents=True, exist_ok=True)
         model.save_weights(str(directory / "weights.safetensors"))
-        if card_ids_np is not None:
-            np.save(directory / "card_text_ids.npy", card_ids_np)
         if card_vectors_np is not None:
             np.save(directory / CARD_VECTORS_FILE, card_vectors_np)
         (directory / "config.json").write_text(json.dumps({**config, "init": args.init, "compact_ppo": history}))
@@ -1783,8 +1463,6 @@ def main() -> None:
                         specialists=specialists, exploiter_share=args.exploiter_share,
                         variants=deck_variants(env), variant_share=args.variant_share,
                         schedule=args.schedule,
-                        rivals=Rivals(Path(args.rivals), Path(config["lora"]["base"]), np.random.default_rng(3), keep=args.rivals_keep)
-                        if args.rivals else None,
                         opponent_weights=opp_weights_map, opponent_temper=args.opponent_temper, opponent_floor=args.opponent_floor,
                         leaders_map=leaders, replay_starts=replay_starts, replay_prob=args.replay_prob,
                         explore_eps=args.explore_eps)
@@ -1855,11 +1533,11 @@ def main() -> None:
     # (`compute`, an MLX dtype, does not deep-copy; it is shared as it is.)
     behaviour = LivePolicy(
         copy.deepcopy(model, {id(model.compute): model.compute}),
-        card_ids=card_ids_mx,
         zones=model_zones,
         globs=model_globs,
         opts=model_opts,
         card_nums=model_card_nums,
+        play_payoff=bool(config.get("play_payoff", False)),
     )
 
     def collect(policy, version: int, batch: list[list[dict]], until: threading.Event | None = None) -> list[list[dict]]:
@@ -1883,8 +1561,6 @@ def main() -> None:
                 rollouts.explore_eps = args.explore_eps + (args.explore_final - args.explore_eps) * exp_t
             else:
                 rollouts.explore_eps = 0.0
-            if rollouts.rivals:
-                rollouts.rivals.advance(iteration)
             timers.take()
             t0 = time.perf_counter()
             carried = sum(map(len, batch))
@@ -1984,20 +1660,12 @@ def main() -> None:
             ent_final = args.entropy_coef if args.entropy_final is None else args.entropy_final
             ent_cur = args.entropy_coef + (ent_final - args.entropy_coef) * (iteration - 1) / max(args.iterations - 1, 1)
             ent_mx = mx.array(ent_cur, dtype=mx.float32)
-            hbc_cur = 0.0
-            hbc_mx = None
-            if hbc_data is not None:
-                c0 = min(args.human_bc_coef, 0.05)
-                c1 = min(args.human_bc_final, 0.05)
-                prog = (iteration - 1) / max(args.iterations - 1, 1)
-                hbc_cur = c1 + 0.5 * (c0 - c1) * (1.0 + math.cos(math.pi * prog))
-                hbc_mx = mx.array(hbc_cur, dtype=mx.float32)
-            sums, n, stopped = np.zeros(8), 0, False
+            sums, n, stopped = np.zeros(7), 0, False
             # One pass over the batch: every decision is one gradient step.
             order = rng.permutation(len(records))
             kls = []
             for s in range(0, len(order) - args.minibatch + 1, args.minibatch):
-                values = step(order[s : s + args.minibatch], extras, ent_mx, hbc_mx)
+                values = step(order[s : s + args.minibatch], extras, ent_mx)
                 sums += values
                 n += 1
                 # The KL is read on minibatches the update has not stepped on
@@ -2016,12 +1684,6 @@ def main() -> None:
                     # update than --lr says (round-2: 0.434 vs its init).
                     lr_cur = min(lr_kl_hi, max(lr_kl_lo,
                                                lr_cur * min(1.5, max(0.5, (args.lr_kl / measured) ** lr_kl_gain))))
-            rv_mse_mean = float(np.mean(rv_last_stats)) if rv_last_stats else None
-            rv_last_stats.clear()
-            hbc_nll_mean = float(np.mean(hbc_last_stats)) if hbc_last_stats else None
-            hbc_last_stats.clear()
-            if use_text_encoder:
-                policy.refresh()
             t2 = time.perf_counter()
             until.set()
             batch = collector.result()
@@ -2041,15 +1703,11 @@ def main() -> None:
                 **({"league_win_rate": results["league_won"] / max(results["league_games"], 1),
                     "league": league.table()} if league else {}),
                 "policy_loss": sums[0] / n, "value_loss": sums[1] / n, "entropy": sums[2] / n,
-                **({"replay_value_mse": round(rv_mse_mean, 5)} if rv_mse_mean is not None else {}),
-                **({"human_bc_nll": round(hbc_nll_mean, 5), "human_bc_coef": round(hbc_cur, 5)} if hbc_nll_mean is not None else {}),
                 **({"explore_eps": round(float(rollouts.explore_eps), 5)} if (args.explore_eps > 0.0 or args.explore_final > 0.0) else {}),
                 "approx_kl": sums[3] / n, "clipped": sums[4] / n, "aux_loss": sums[5] / n,
-                **({"card_facts_loss": sums[7] / n} if args.card_facts_coef > 0 else {}),
                 **({"kick_loss": sums[6] / n, "kick": kick, "taught": sum("probs" in r for r in records),
                     "teacher_s": round(teacher_s, 1)} if args.teacher else {}),
                 **({"vs_deck": rollouts.vs_table()} if args.matchup_power else {}),
-                **({"rivals": rollouts.rivals.take()} if rollouts.rivals else {}),
                 **({"pilot_deck": rollouts.pilot_table()} if args.deck_power else {}),
                 **({"schedule": rollouts.schedule.log()} if rollouts.schedule else {}),
                 "steps": n, "stopped_early": stopped,
@@ -2090,10 +1748,6 @@ def main() -> None:
                     entry.update({"h2h_back": older.name, "h2h_back_win_rate": duel["win_rate"], "h2h_back_ci95": duel["ci95"]})
             if args.save_every > 0 and iteration % args.save_every == 0:
                 save(out / f"iter-{iteration:04d}")
-            if args.rivals:
-                snapshot = Path(args.rivals) / args.rival / f"iter-{iteration:04d}"
-                save(snapshot)
-                (snapshot / "done").touch()
             if league and args.league_every > 0 and iteration % args.league_every == 0:
                 member = out / "league" / f"iter-{iteration:04d}"
                 save(member)

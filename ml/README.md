@@ -13,14 +13,14 @@ simulator bridge (`tools/table-bridge/`).
 ## Architecture
 
 ```
-engine (Node or browser)                      CompactScorer (~4.6M params)
+engine (Node or browser)                      CompactScorer (~9.5M params)
   observe() ──► scorer/compact.ts             1 global token + visible card tokens
-  legalActions    numeric tokens (v9)  ──►    4-layer transformer (d=256, 8 heads)
+  legalActions    numeric tokens (v10)  ──►   6-layer Matchup AdaLN transformer
   − dominated     + option pointers           ──► 1 logit per move + win estimate
     (dominance.ts)
 ```
 
-- **Numeric encoding (`packages/agents/src/scorer/compact.ts`, `COMPACT_VERSION = 9`)**:
+- **Numeric encoding (`packages/agents/src/scorer/compact.ts`, `COMPACT_VERSION = 10`)**:
   Every decision is turned directly into fixed-width numeric vectors:
   - 1 global token (turn, phase, life, DON!!, leader info, battle state).
   - 1 token per visible card (zone, power, cost, rested/active, attached DON!!,
@@ -63,29 +63,26 @@ LoRA adapters, then distill those adapters into the next generalist base model.
 
 ### 1. Adding new cards (when sets are added)
 
-Rebuild card facts and vectors, then extend the base checkpoint's card table so
-new cards get initialized rows while existing weights stay intact:
+Rebuild card facts and frozen card vectors:
 
 ```sh
 pnpm exec tsx ml/bridge/cards.ts
 cd ml
 .venv/bin/python -m sys1.card_vectors data/card_vectors.npy
-# Note: grow_cards only applies to legacy card.weight checkpoints; card_vectors
-# checkpoints rebuild embeddings directly from data/card_vectors.npy.
 ```
 
 ### 2. Deck adapters (LoRA)
 
-Freeze the base model and train small LoRA adapters (~303k params each) on
-specific Leaders (`--lora 16 --lora-alpha 32`). Adapters can train solo
-(`--pilot-decks <deck>`) or co-train as a group (`--rivals`):
+Freeze the base model and train small LoRA adapters (~582k params each, blocks and heads only) on
+specific Leaders (`--lora 16 --lora-alpha 32`) via `sys1.cycle adapters`, or solo with `--pilot-decks`:
 
 ```sh
 .venv/bin/python -m sys1.compact_ppo \
-  --init checkpoints/<base> --out checkpoints/<adapters> \
-  --lora 16 --lora-alpha 32 --rivals <deck1> <deck2> ... \
-  --iterations 40 --lr 4e-4 --lr-final 4e-5 \
-  --rules 0.1 --league 0.7 --variant-share 0.5
+  --init checkpoints/<base> --out checkpoints/<adapter> \
+  --lora 16 --lora-alpha 32 --pilot-decks <list.txt> \
+  --opponent-decks ranked-meta-decks.txt \
+  --iterations 24 --lr 4e-4 --lr-final 2e-5 \
+  --league 0.8 --matchup-power 1
 ```
 
 Export an adapter for the app (~812 KB each):
@@ -182,8 +179,8 @@ Before shipping a new generalist checkpoint:
 | Command                    | Purpose                                                           |
 | -------------------------- | ----------------------------------------------------------------- |
 | `sys1.compact_ppo`         | Train generalist models and LoRA deck adapters                    |
+| `sys1.cycle`               | Orchestrate adapter waves, generalist rounds, gates, and exports  |
 | `sys1.card_vectors`        | Compute frozen Ettin-68M card vectors (`card_vectors.npy`)        |
-| `sys1.grow_cards`          | Extend a checkpoint's card table after adding new sets            |
 | `sys1.evaluate`            | Paired win rate vs rules agents or `--against` another checkpoint |
 | `sys1.piloting`            | Paired piloting comparison across meta or untaught decks          |
 | `sys1.export_compact`      | Export float16 model pack (`scorer-model.json`) + standings       |

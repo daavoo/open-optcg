@@ -1,63 +1,18 @@
-"""Tokenising rendered decisions, and each card's own input text.
+"""Each card's input text for building frozen card vectors (`card_vectors.py`).
 
-A rendered state or action writes every card as a `[[CARD-NUMBER]]`
-placeholder. Here each placeholder becomes one CARD_SLOT token whose embedding
-the model replaces with that card's vector, so a board of ten cards costs ten
-tokens rather than ten paragraphs of printed text. The card vectors come from
-encoding each card's own text -- stats from `cards.json` plus printed words
-from `printed-text.json`.
+The text lists a card's functional facts from `cards.json`, followed by its
+printed effect and Trigger when `printed-text.json` is present.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import re
-from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
-
-from huggingface_hub import hf_hub_download
-from tokenizers import Tokenizer
-
-PLACEHOLDER = re.compile(r"\[\[([^\]]+)\]\]")
-
-CARD_SLOT = 50300
-CLS = 50281
-SEP = 50282
-PAD = 50283
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
 DEFAULT_PACK = Path(os.environ.get("SYS1_TEXT_PACK") or DATA / "printed-text.json")
-
-
-@lru_cache(maxsize=None)
-def tokenizer(repo: str = "jhu-clsp/ettin-encoder-68m") -> Tokenizer:
-    return Tokenizer.from_file(hf_hub_download(repo, "tokenizer.json"))
-
-
-@dataclass
-class Encoded:
-    ids: list[int]
-    cards: list[str]
-
-
-def encode(text: str, tok: Tokenizer | None = None) -> Encoded:
-    """Word-piece ids for `text` with each placeholder as one CARD_SLOT."""
-    tok = tok or tokenizer()
-    ids: list[int] = []
-    cards: list[str] = []
-    cursor = 0
-    for match in PLACEHOLDER.finditer(text):
-        if match.start() > cursor:
-            ids.extend(tok.encode(text[cursor : match.start()], add_special_tokens=False).ids)
-        ids.append(CARD_SLOT)
-        cards.append(match.group(1))
-        cursor = match.end()
-    if cursor < len(text):
-        ids.extend(tok.encode(text[cursor:], add_special_tokens=False).ids)
-    return Encoded(ids, cards)
 
 
 def load_card_table(path: Path) -> dict[str, dict]:

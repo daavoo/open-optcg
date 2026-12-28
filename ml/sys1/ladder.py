@@ -24,9 +24,9 @@ from pathlib import Path
 
 import numpy as np
 
+from .compact import CompactPolicy
 from .env import VectorEnv
 from .evaluate import head_to_head, play_vs_rules
-from .policy import load_policy
 
 RULES = "rules"
 
@@ -90,7 +90,7 @@ def main() -> None:
         if cache_key(keys[i], keys[j]) not in results and cache_key(keys[j], keys[i]) not in results
     ]
     if todo:
-        policies = {i: load_policy(Path(names[i])) for i in range(len(names)) if names[i] != RULES}
+        policies = {i: CompactPolicy(Path(names[i])) for i in range(len(names)) if names[i] != RULES}
         env = VectorEnv(args.workers)
         try:
             for i, j in todo:

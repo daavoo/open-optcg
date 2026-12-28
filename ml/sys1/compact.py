@@ -221,8 +221,6 @@ def collate(
     corpus: CompactCorpus,
     indices: np.ndarray,
     extras: dict[str, np.ndarray] | None = None,
-    card_ids: np.ndarray | None = None,
-    unknown: int | None = None,
 ) -> dict[str, mx.array]:
     """Padded tensors for `indices`: cards to a bucket of C, options to one of K.
 
@@ -230,13 +228,6 @@ def collate(
     are tokens of their own, padded with -1 to a bucket of S: the blocks see
     only those, where padding the sequence to C would carry every pooled
     card as a masked token.
-
-    When `card_ids` (N, L) is supplied (text-encoder training), deduplicates
-    every card row referenced by `card_idx[..., 0]`, `option_idx[..., 4]`, and
-    `option_idx[..., 5]` into a compact `(U, L)` batch (`unique_card_ids`) and
-    local index tensors (`card_local`, `option_card_local`,
-    `searched_card_local`) so `CardTextEncoder` runs once per unique card in
-    the micro-batch instead of once per card slot.
     """
     B = len(indices)
     cs, os_ = corpus.card_start, corpus.option_start
@@ -274,26 +265,6 @@ def collate(
         "probs": mx.array(probs),
         "outcome": mx.array(corpus.outcome[indices]),
     }
-    if card_ids is not None:
-        unk = (card_ids.shape[0] - 1) if unknown is None else unknown
-        c_rows = np.where(card_idx[..., 0] < 0, unk, card_idx[..., 0])
-        o_rows = np.where(option_idx[..., 4] < 0, unk, option_idx[..., 4])
-        s_rows = np.where(option_idx[..., 5] < 0, unk, option_idx[..., 5])
-        all_rows = np.concatenate([c_rows.ravel(), o_rows.ravel(), s_rows.ravel()])
-        uniq, inv = np.unique(all_rows, return_inverse=True)
-        # Bucket U to a multiple of 64 so MLX compiled training avoids recompiling on every micro-batch shape.
-        U_real = len(uniq)
-        U_pad = ((U_real + 63) // 64) * 64
-        uniq_padded = np.full(U_pad, unk, dtype=np.int32)
-        uniq_padded[:U_real] = uniq
-        n_c = c_rows.size
-        n_o = o_rows.size
-        batch["unique_card_ids"] = mx.array(card_ids[uniq_padded])
-        batch["unique_card_rows"] = mx.array(uniq_padded)
-        batch["unique_card_mask"] = mx.array(np.arange(U_pad) < U_real)
-        batch["card_local"] = mx.array(inv[:n_c].reshape(c_rows.shape).astype(np.int32))
-        batch["option_card_local"] = mx.array(inv[n_c : n_c + n_o].reshape(o_rows.shape).astype(np.int32))
-        batch["searched_card_local"] = mx.array(inv[n_c + n_o :].reshape(s_rows.shape).astype(np.int32))
     for name, values in (extras or {}).items():
         batch[name] = mx.array(values[indices])
     return batch
@@ -430,22 +401,16 @@ class CompactScorer(nn.Module):
 
     def __init__(self, cards: int, d: int = 256, layers: int = 4, heads: int = 8, compute=mx.float32, zones: int = ZONES,
                  aux: int = 0, globs: int = GLOBAL_NUMBERS, opts: int = OPTION_NUMBERS, card_nums: int = CARD_NUMBERS,
-                 text_encoder: nn.Module | None = None, facts_dim: int = 0, kinds: int = KINDS,
-                 card_vectors: np.ndarray | None = None, leader_adaln: bool = False,
+                 kinds: int = KINDS, card_vectors: np.ndarray | None = None, leader_adaln: bool = False,
                  opp_leader_adaln: bool = False):
         super().__init__()
         self.compute = compute
         self.opp_leader_adaln = bool(opp_leader_adaln)
         self.leader_adaln = bool(leader_adaln) or self.opp_leader_adaln
-        self.text_encoder = text_encoder
         object.__setattr__(self, "detach_value", False)
         object.__setattr__(self, "card_vectors", None if card_vectors is None else mx.array(card_vectors))
         self.card_vec_proj = Linear(card_vectors.shape[1], d) if card_vectors is not None else None
-        self.card = None if text_encoder is not None or card_vectors is not None else nn.Embedding(cards + 1, d)
-        object.__setattr__(self, "_card_cache", None)
-        object.__setattr__(self, "card_facts", None)
-        self.facts_dim = facts_dim
-        self.card_facts_head = Linear(d, facts_dim) if facts_dim else None
+        self.card = None if card_vectors is not None else nn.Embedding(cards + 1, d)
         self.zone = nn.Embedding(zones, d)
         self.card_num = mlp(card_nums, d)
         self.glob = mlp(globs, d)
@@ -476,48 +441,23 @@ class CompactScorer(nn.Module):
         if self.pooled:
             self.pool = Linear(d, d)
 
-    def refresh_card_cache(self, card_ids: mx.array, chunk: int = 256) -> mx.array:
-        """Compute and cache the full `(cards + 1, d)` card matrix from
-        `text_encoder` for fast rollout and evaluation scoring."""
-        if self.text_encoder is None:
-            raise RuntimeError("refresh_card_cache requires a text_encoder")
-        table = self.text_encoder.encode_all(card_ids, chunk=chunk)
-        mx.eval(table)
-        object.__setattr__(self, "_card_cache", table)
-        return table
-
     def card_table(self) -> mx.array:
         """Every card's embedding, unknown row last: what export bakes."""
         if self.card_vec_proj is not None:
             return self.card_vec_proj(self.card_vectors)
-        if self.text_encoder is not None:
-            if self._card_cache is None:
-                raise RuntimeError("CompactScorer with text_encoder needs refresh_card_cache() first")
-            return self._card_cache
         return self.card.weight
 
     def _card(self, rows):
         r = mx.where((rows < 0) | (rows >= self.unknown), self.unknown, rows)
         if self.card_vec_proj is not None:
             return self.card_vec_proj(self.card_vectors[r])
-        if self.text_encoder is not None:
-            if self._card_cache is None:
-                raise RuntimeError("CompactScorer with text_encoder needs refresh_card_cache() before cached scoring")
-            return self._card_cache[r]
         return self.card(r)
 
     def _encode(self, batch: dict):
         ci, oi = batch["card_idx"], batch["option_idx"]
-        unique_vecs = None
-        if self.text_encoder is not None and "unique_card_ids" in batch:
-            unique_vecs = self.text_encoder(batch["unique_card_ids"])
-            card_vec = unique_vecs[batch["card_local"]]
-            opt_card_vec = unique_vecs[batch["option_card_local"]]
-            searched_card_vec = unique_vecs[batch["searched_card_local"]]
-        else:
-            card_vec = self._card(ci[..., 0])
-            opt_card_vec = self._card(oi[..., 4])
-            searched_card_vec = self._card(oi[..., 5])
+        card_vec = self._card(ci[..., 0])
+        opt_card_vec = self._card(oi[..., 4])
+        searched_card_vec = self._card(oi[..., 5])
         cards = card_vec + self.zone(mx.maximum(ci[..., 1], 0)) + self.card_num(batch["card_num"])
         B = cards.shape[0]
         leader_cond = None
@@ -602,59 +542,17 @@ class CompactScorer(nn.Module):
         mask = mx.where(keep, 0.0, -1e9)[:, None, None, :].astype(x.dtype)
         for block in self.blocks:
             x = block(x, mask, leader_cond)
-        return self.norm(x.astype(mx.float32)), 1 + S + len(pools), unique_vecs, card_vec
+        return self.norm(x.astype(mx.float32)), 1 + S + len(pools)
 
-    def __call__(self, batch: dict, with_aux: bool = False, with_card_facts: bool = False):
-        x, opt_start, unique_vecs, card_vec = self._encode(batch)
+    def __call__(self, batch: dict, with_aux: bool = False):
+        x, opt_start = self._encode(batch)
         logits = self.policy_out(self.policy(x[:, opt_start:])).squeeze(-1)
         logits = mx.where(batch["option_mask"], logits, -1e9)
         head = mx.stop_gradient(x[:, 0]) if self.detach_value else x[:, 0]
         values = mx.tanh(self.value_out(self.value(head)).squeeze(-1))
-        extra: list[mx.array] = []
         if with_aux:
-            extra.append(self.aux_out(self.aux_head(x[:, 0])))
-        if with_card_facts:
-            vecs = unique_vecs if unique_vecs is not None else card_vec
-            extra.append(self.card_facts_head(vecs))
-        if extra:
-            return (logits, values, *extra)
+            return logits, values, self.aux_out(self.aux_head(x[:, 0]))
         return logits, values
-
-    def value_only(self, batch: dict, trunk_grad_scale: float = 0.0) -> mx.array:
-        """Compute only the win-value estimate `tanh(v_raw)` without touching
-        `policy` or `policy_out` (`--ranked-value-corpus` calibration)."""
-        x, opt_start, _, _ = self._encode(batch)
-        raw_head = x[:, 0]
-        if trunk_grad_scale <= 0.0:
-            head = mx.stop_gradient(raw_head)
-        elif trunk_grad_scale >= 1.0:
-            head = raw_head
-        else:
-            head = trunk_grad_scale * raw_head + (1.0 - trunk_grad_scale) * mx.stop_gradient(raw_head)
-        v_raw = self.value_out(self.value(head))
-        if getattr(self, "opp_pred", False):
-            x_opt = mx.stop_gradient(x[:, opt_start:])
-            base_logits = mx.stop_gradient(self.policy_out(self.policy(x_opt)))
-            t_prob = mx.stop_gradient(mx.sigmoid(self.opp_threat_out(self.opp_threat(x_opt))))
-            logits = (base_logits + mx.stop_gradient(self.opp_threat_policy(t_prob))).squeeze(-1)
-            logits = mx.where(batch["option_mask"], logits, -1e9)
-            pi = mx.softmax(logits, axis=-1)[..., None]
-            expected_threat = (pi * t_prob).sum(axis=1)
-            v_raw = v_raw + self.opp_threat_value(expected_threat)
-        return mx.tanh(v_raw.squeeze(-1))
-
-
-def teacher_card_vectors(teacher: Path) -> np.ndarray:
-    """Each card's input vector in the text scorer, (cards, hidden)."""
-    from .policy import Policy
-
-    policy = Policy(teacher)
-    model = policy.model
-    vectors = model.card_proj(policy.card_text) + model.card_embed.weight
-    shared = model.shared_cards()
-    if shared is not None:
-        vectors = vectors + shared
-    return np.array(vectors.astype(mx.float32))
 
 
 def zones_of(config: dict) -> int:
@@ -871,45 +769,8 @@ def known_zones(decisions: list[dict], zones: int) -> list[dict]:
     return out
 
 
-def legacy_card_table(checkpoint: Path, config: dict) -> np.ndarray | None:
-    """The per-card table a v37-v41 checkpoint played with, as one matrix.
-
-    Those runs kept a learned row per card and added a projection of the
-    frozen text encoder's vector to it. Both halves are a function of the card
-    alone, so the model is exactly a table lookup: summing them here lets such
-    a checkpoint be read by the current scorer, which carries the encoder's
-    vectors and no ID table. `None` when the checkpoint has no such table.
-    """
-    path = checkpoint / "weights.safetensors"
-    names = set(dict(mx.load(str(path))))
-    if "card.weight" not in names:
-        return None
-    from .card_text_encoder import CardTextEncoder, encode_card_table
-
-    weights = dict(mx.load(str(path)))
-    table = np.array(weights["card.weight"], dtype=np.float32)
-    if "card_proj.weight" not in names:
-        return table
-    meta = config["text_encoder"]
-    ids_path = checkpoint / "card_text_ids.npy"
-    ids = np.load(ids_path).astype(np.int32) if ids_path.exists() else None
-    max_len = int(meta.get("max_len") or (ids.shape[1] if ids is not None else 64))
-    if ids is None:
-        ids, _ = encode_card_table(DATA / "cards.json", max_len=max_len)
-    matrix = checkpoint / "card_text.npy"
-    if matrix.exists():
-        vectors = np.load(matrix).astype(np.float32)
-    else:
-        encoder = CardTextEncoder(vocab=meta["vocab"], d=meta["d"], layers=meta["layers"], heads=meta["heads"],
-                                  max_len=max_len)
-        encoder.load_weights([(k[len("text_encoder."):], v) for k, v in weights.items() if k.startswith("text_encoder.")])
-        vectors = np.array(encoder(mx.array(ids)).astype(mx.float32))
-    projection = np.array(weights["card_proj.weight"], dtype=np.float32)
-    return table + vectors @ projection.T
-
-
 class CompactPolicy:
-    """`Policy`'s interface (`score`) over bridge decisions' `compact` field."""
+    """CompactScorer policy over bridge decisions' `compact` field."""
 
     def __init__(self, checkpoint: Path):
         config = json.loads((checkpoint / "config.json").read_text())
@@ -921,26 +782,6 @@ class CompactPolicy:
         self.opts = options_of(config)
         self.card_nums = cards_of(config)
         self.play_payoff = bool(config.get("play_payoff", False))
-        text_encoder = None
-        self.card_ids: mx.array | None = None
-        baked = legacy_card_table(checkpoint, config) if config.get("text_encoder") else None
-        if config.get("text_encoder") and baked is None:
-            from .card_text_encoder import CardTextEncoder, encode_card_table
-
-            meta = config["text_encoder"]
-            ids_path = checkpoint / "card_text_ids.npy"
-            ids = np.load(ids_path).astype(np.int32) if ids_path.exists() else None
-            max_len = int(meta.get("max_len") or (ids.shape[1] if ids is not None else 64))
-            text_encoder = CardTextEncoder(
-                vocab=meta["vocab"],
-                d=meta["d"],
-                layers=meta["layers"],
-                heads=meta["heads"],
-                max_len=max_len,
-            )
-            if ids is None:
-                ids, _ = encode_card_table(DATA / "cards.json", max_len=max_len)
-            self.card_ids = mx.array(ids)
         self.model = CompactScorer(
             config["cards"],
             config["d"],
@@ -951,8 +792,6 @@ class CompactPolicy:
             globs=self.globs,
             opts=self.opts,
             card_nums=self.card_nums,
-            text_encoder=text_encoder,
-            facts_dim=0 if baked is not None else config.get("card_facts_dim", 0),
             kinds=kinds_of(config),
             card_vectors=load_card_vectors(checkpoint) if config.get("card_vectors") else None,
             leader_adaln=bool(config.get("leader_adaln", False)),
@@ -973,19 +812,11 @@ class CompactPolicy:
                 if "lora_a" in mod and f"{mod_name}.lora_a" not in weights:
                     weights[f"{mod_name}.lora_a"] = mod.lora_a
                     weights[f"{mod_name}.lora_b"] = mx.zeros_like(mod.lora_b)
-        if baked is not None:
-            for name in [k for k in weights if k.split(".")[0] in ("card_proj", "card_aux", "text_encoder")]:
-                weights.pop(name)
-            weights["card.weight"] = mx.array(baked)
         self.model.load_weights(list(weights.items()))
         mx.eval(self.model.parameters())
-        if text_encoder is not None:
-            self.model.refresh_card_cache(self.card_ids)
         self._forward = mx.compile(lambda b: self.model(b), inputs=[self.model.state])
 
     def refresh(self) -> None:
-        if self.model.text_encoder is not None and self.card_ids is not None:
-            self.model.refresh_card_cache(self.card_ids)
         self._forward = mx.compile(lambda b: self.model(b), inputs=[self.model.state])
 
     def score(self, decisions: list[dict], chunk: int = 128) -> tuple[list[np.ndarray], np.ndarray]:
@@ -1070,27 +901,14 @@ def is_compact(checkpoint: Path) -> bool:
     return path.exists() and json.loads(path.read_text()).get("model") == "compact"
 
 
-def distill_loss(model, batch, value_coef: float, card_facts_coef: float = 0.0):
-    use_facts = bool(card_facts_coef and model.card_facts_head is not None and model.card_facts is not None)
-    if use_facts:
-        logits, values, facts_pred = model(batch, with_card_facts=True)
-        if "unique_card_rows" in batch:
-            target = model.card_facts[batch["unique_card_rows"]]
-            mask_f = batch["unique_card_mask"]
-        else:
-            rows = mx.where(batch["card_idx"][..., 0] < 0, model.unknown, batch["card_idx"][..., 0])
-            target = model.card_facts[rows]
-            mask_f = batch["card_mask"]
-        facts_loss = (mask_f * ((facts_pred - target) ** 2).mean(axis=-1)).sum() / mx.maximum(mask_f.sum(), 1)
-    else:
-        logits, values = model(batch)
-        facts_loss = mx.array(0.0)
+def distill_loss(model, batch, value_coef: float):
+    logits, values = model(batch)
     logp = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
     mask = batch["option_mask"]
     ce = -(batch["probs"] * mx.where(mask, logp, 0.0)).sum(axis=-1).mean()
     value = ((values - batch["outcome"]) ** 2).mean()
     agree = (mx.argmax(logits, axis=-1) == mx.argmax(batch["probs"], axis=-1)).mean()
-    return ce + value_coef * value + card_facts_coef * facts_loss, (ce, value, agree, facts_loss)
+    return ce + value_coef * value, (ce, value, agree)
 
 
 def train(args) -> None:
@@ -1108,36 +926,9 @@ def train(args) -> None:
     cards = len(json.loads((DATA / "cards.json").read_text()))
     compute = getattr(mx, args.compute)
     mx.random.seed(0)
-    text_encoder = None
-    text_meta = None
-    card_ids_np: np.ndarray | None = None
-    facts_np: np.ndarray | None = None
-    if args.text_encoder:
-        from .card_text_encoder import CardTextEncoder, encode_card_facts, encode_card_table
-
-        card_ids_np, vocab_size = encode_card_table(DATA / "cards.json", max_len=args.text_max_len)
-        text_meta = {
-            "vocab": vocab_size,
-            "d": args.d,
-            "layers": args.text_layers,
-            "heads": args.text_heads,
-            "max_len": args.text_max_len,
-        }
-        text_encoder = CardTextEncoder(
-            vocab=vocab_size,
-            d=args.d,
-            layers=args.text_layers,
-            heads=args.text_heads,
-            max_len=args.text_max_len,
-            compute=compute,
-        )
-        if args.card_facts_coef > 0:
-            facts_np = encode_card_facts(DATA / "cards.json", DATA / "card-features.json")
     vectors_np: np.ndarray | None = None
     vectors_meta: dict | None = None
     if args.card_vectors:
-        if args.text_encoder:
-            raise SystemExit("--card-vectors replaces the text encoder; pass one or the other")
         vectors_np = np.load(args.card_vectors).astype(np.float32)
         vectors_meta = json.loads(Path(args.card_vectors).with_suffix(".json").read_text())
         if vectors_np.shape[0] != cards + 1:
@@ -1148,13 +939,9 @@ def train(args) -> None:
         args.layers,
         args.heads,
         compute=compute,
-        text_encoder=text_encoder,
-        facts_dim=int(facts_np.shape[1]) if facts_np is not None else 0,
         card_vectors=vectors_np,
     )
     object.__setattr__(model, "detach_value", bool(args.value_detach))
-    if facts_np is not None:
-        object.__setattr__(model, "card_facts", mx.array(facts_np))
     if args.init_weights:
         load_widened(model, Path(args.init_weights) / "weights.safetensors", strict=False)
     if args.card_vectors_fit:
@@ -1163,8 +950,6 @@ def train(args) -> None:
         fit = fit_card_projection(model, Path(args.card_vectors_fit))
         print(f"card projection fitted to {args.card_vectors_fit}'s table: centred cosine {fit:.3f}", flush=True)
     if args.card_init:
-        if model.card is None:
-            raise SystemExit("--card-init is incompatible with --text-encoder")
         source = dict(mx.load(str(Path(args.card_init) / "weights.safetensors")))["card.weight"]
         target = model.card.weight.shape
         if source.shape[0] != target[0] or source.shape[1] > target[1]:
@@ -1173,15 +958,6 @@ def train(args) -> None:
             rest = model.card.weight[:, source.shape[1] :] * 0.1
             source = mx.concatenate([source.astype(rest.dtype), rest], axis=1)
         model.card.weight = source
-    if args.teacher:
-        if model.card is None:
-            raise SystemExit("--teacher card-vector init is incompatible with --text-encoder")
-        vectors = teacher_card_vectors(Path(args.teacher))
-        if vectors.shape[1] != args.d:
-            raise SystemExit(f"teacher card vectors are {vectors.shape[1]}-d; use --d {vectors.shape[1]}")
-        weight = np.zeros((cards + 1, args.d), dtype=np.float32)
-        weight[:cards] = vectors / max(np.linalg.norm(vectors, axis=1).mean(), 1e-6)
-        model.card.weight = mx.array(weight)
     mx.eval(model.parameters())
     params = sum(v.size for _, v in tree_flatten(model.parameters()))
     print(f"{params / 1e6:.2f}M parameters", flush=True)
@@ -1204,7 +980,7 @@ def train(args) -> None:
         mx.eval(model.parameters(), optimizer.state)
         rng.bit_generator.state = resumed["rng"]
         order, cursor, start = np.load(resume_dir / "order.npy"), resumed["cursor"], resumed["step"] + 1
-    grad_fn = nn.value_and_grad(model, lambda m, b: distill_loss(m, b, args.value_coef, args.card_facts_coef))
+    grad_fn = nn.value_and_grad(model, lambda m, b: distill_loss(m, b, args.value_coef))
     state = [model.state, optimizer.state]
 
     from functools import partial
@@ -1217,21 +993,17 @@ def train(args) -> None:
         return loss, stats
 
     def evaluate() -> dict:
-        if text_encoder is not None and card_ids_np is not None:
-            model.refresh_card_cache(mx.array(card_ids_np))
-        sums, n = np.zeros(4), 0
+        sums, n = np.zeros(3), 0
         for s_i in range(0, len(val_idx), 1024):
             group = val_idx[s_i : s_i + 1024]
-            _, stats = distill_loss(model, collate(corpus, group), args.value_coef, 0.0)
+            _, stats = distill_loss(model, collate(corpus, group), args.value_coef)
             sums += np.array([s.item() for s in stats]) * len(group)
             n += len(group)
-        return dict(zip(["ce", "value_mse", "agreement"], (sums[:3] / n).tolist()))
+        return dict(zip(["ce", "value_mse", "agreement"], (sums / n).tolist()))
 
     def save(out: Path) -> None:
         out.mkdir(parents=True, exist_ok=True)
         model.save_weights(str(out / "weights.safetensors"))
-        if card_ids_np is not None:
-            np.save(out / "card_text_ids.npy", card_ids_np)
         if vectors_np is not None:
             np.save(out / CARD_VECTORS_FILE, vectors_np)
         cfg = {
@@ -1239,12 +1011,8 @@ def train(args) -> None:
             "options": OPTION_NUMBERS, "card_numbers": CARD_NUMBERS, "kinds": KINDS,
             "cards": cards,
             "card_init": args.card_init,
-            "d": args.d, "layers": args.layers, "heads": args.heads, "teacher": args.teacher, "data": args.data,
+            "d": args.d, "layers": args.layers, "heads": args.heads, "data": args.data,
         }
-        if text_meta is not None:
-            cfg["text_encoder"] = text_meta
-        if facts_np is not None:
-            cfg["card_facts_dim"] = int(facts_np.shape[1])
         if vectors_meta is not None:
             cfg["card_vectors"] = vectors_meta
         (out / "config.json").write_text(json.dumps(cfg))
@@ -1278,12 +1046,11 @@ def train(args) -> None:
             order, cursor = rng.permutation(train_idx), 0
         group = order[cursor : cursor + args.batch]
         cursor += args.batch
-        loss, stats = step(collate(corpus, group, card_ids=card_ids_np, unknown=model.unknown))
+        loss, stats = step(collate(corpus, group))
         mx.eval(loss, stats)
         if i % 500 == 0:
             rate = (i - start + 1) * args.batch / (time.perf_counter() - t0)
-            extra = f" facts {stats[3].item():.4f}" if args.card_facts_coef > 0 else ""
-            print(f"step {i}/{steps} loss {loss.item():.4f} agree {stats[2].item():.3f}{extra} {rate:.0f} decisions/s", flush=True)
+            print(f"step {i}/{steps} loss {loss.item():.4f} agree {stats[2].item():.3f} {rate:.0f} decisions/s", flush=True)
         if i % args.eval_every == 0:
             print("val", {**evaluate(), "step": i}, flush=True)
             save(Path(args.out) / f"step-{i:06d}")
@@ -1294,13 +1061,12 @@ def train(args) -> None:
                 return
     print("val", {**evaluate(), "step": steps}, flush=True)
     if args.value_refit:
-        refit_value(model, corpus, train_idx, val_idx, args, card_ids_np)
+        refit_value(model, corpus, train_idx, val_idx, args)
     save(Path(args.out))
     print(f"saved {args.out}", flush=True)
 
 
-def refit_value(model: "CompactScorer", corpus: "CompactCorpus", train_idx: np.ndarray, val_idx: np.ndarray, args,
-                card_ids: np.ndarray | None) -> None:
+def refit_value(model: "CompactScorer", corpus: "CompactCorpus", train_idx: np.ndarray, val_idx: np.ndarray, args) -> None:
     """Fits the "who is winning" head alone on the finished blocks, and keeps
     it at its best point on held-out games.
 
@@ -1310,8 +1076,6 @@ def refit_value(model: "CompactScorer", corpus: "CompactCorpus", train_idx: np.n
     The head is two small layers, so refitting it on frozen features is
     cheap, and it reads the blocks the policy finished with rather than ones
     from an earlier step."""
-    if card_ids is not None:
-        model.refresh_card_cache(mx.array(card_ids))
     rng = np.random.default_rng(1)
     val = rng.choice(val_idx, size=min(len(val_idx), 20000), replace=False)
     names = ("value", "value_out")
@@ -1340,7 +1104,7 @@ def refit_value(model: "CompactScorer", corpus: "CompactCorpus", train_idx: np.n
     print(f"value refit: held-out value_mse {best:.4f} at start", flush=True)
     for i in range(1, args.value_refit + 1):
         group = rng.choice(train_idx, size=args.batch, replace=False)
-        loss, grads = grad_fn(model, collate(corpus, group, card_ids=None, unknown=model.unknown))
+        loss, grads = grad_fn(model, collate(corpus, group))
         opt.update(model, grads)
         mx.eval(model.parameters(), opt.state)
         if i % 250 == 0:
@@ -1361,17 +1125,11 @@ def refit_value(model: "CompactScorer", corpus: "CompactCorpus", train_idx: np.n
 def main() -> None:
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
-    t = sub.add_parser("train", help="distil a teacher's recorded games (sys1.distill --compact)")
+    t = sub.add_parser("train", help="train CompactScorer on a compact corpus")
     t.add_argument("data")
     t.add_argument("--out", required=True)
-    t.add_argument("--teacher", help="a text-scorer checkpoint whose card vectors start the card table")
     t.add_argument("--card-init", help="a compact checkpoint whose card table starts this one's")
     t.add_argument("--init-weights", help="warm-start non-card weights from a compact checkpoint")
-    t.add_argument("--text-encoder", action="store_true", help="use CardTextEncoder instead of a per-card ID table")
-    t.add_argument("--text-layers", type=int, default=2)
-    t.add_argument("--text-heads", type=int, default=4)
-    t.add_argument("--text-max-len", type=int, default=112)
-    t.add_argument("--card-facts-coef", type=float, default=0.0)
     t.add_argument("--card-vectors", help="frozen per-card vectors (sys1.card_vectors), read through a trained projection")
     t.add_argument("--card-vectors-fit", help="a checkpoint whose card table the projection starts fitted to")
     t.add_argument("--value-detach", action=argparse.BooleanOptionalAction, default=True,
