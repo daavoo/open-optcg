@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 # Must match `ml/sys1/compact.py` (`CompactCorpus.from_records`).
-COMPACT_VERSION = 9
+COMPACT_VERSION = 10
 CARD_INDEX = 2
 OPTION_INDEX = 5
 OPTION_ROW_COLUMN = 22

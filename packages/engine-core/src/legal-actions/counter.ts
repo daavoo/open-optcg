@@ -11,6 +11,7 @@ import { type GameState } from "../model.js";
 import { battleAttackPower, currentPower, effectiveCost } from "../queries.js";
 import { handCounterPower } from "../static-abilities.js";
 import { eventActivationCost } from "../hand-price.js";
+import { counterEventSemantics, counterSemantics } from "./effect-semantics.js";
 import {
   counterClauseParts,
   cards as defaultCardDatabase,
@@ -156,14 +157,23 @@ export function counterActions(
     .flatMap((card) => {
       const definition = db.require(card.cardNumber);
       const counter = counterValue(card);
-      return asideTargets.map((target) => ({
-        actionId: `r${state.revision}:counter:${card.instanceId}:${target.instanceId}`,
-        type: "counter" as const,
-        cardInstanceId: card.instanceId,
-        counterPower: counter,
-        targetInstanceId: target.instanceId,
-        summary: `Counter with ${definition.name} [${definition.cardNumber}] onto ${target.label}, not the card being attacked (+${counter} to it for this battle; ${counterOutcome(0)})`,
-      }));
+      return asideTargets.map((target) => {
+        const semantics = counterSemantics(
+          state,
+          playerId,
+          counter,
+          target.instanceId,
+        );
+        return {
+          actionId: `r${state.revision}:counter:${card.instanceId}:${target.instanceId}`,
+          type: "counter" as const,
+          cardInstanceId: card.instanceId,
+          counterPower: counter,
+          targetInstanceId: target.instanceId,
+          ...(semantics ? { semantics } : {}),
+          summary: `Counter with ${definition.name} [${definition.cardNumber}] onto ${target.label}, not the card being attacked (+${counter} to it for this battle; ${counterOutcome(0)})`,
+        };
+      });
     });
   return [
     ...counterCards.map((card) => {
@@ -171,11 +181,13 @@ export function counterActions(
       const counter =
         (definition.counter ?? 0) +
         handCounterPower(state, playerId, card.cardNumber, db);
+      const semantics = counterSemantics(state, playerId, counter);
       return {
         actionId: `r${state.revision}:counter:${card.instanceId}`,
         type: "counter" as const,
         cardInstanceId: card.instanceId,
         counterPower: counter,
+        ...(semantics ? { semantics } : {}),
         summary: `Counter with ${definition.name} [${definition.cardNumber}] (+${counter}; ${counterOutcome(counter)})`,
       };
     }),
@@ -184,6 +196,13 @@ export function counterActions(
         state,
         playerId,
         eventCard.cardNumber,
+        db,
+      );
+      const semantics = counterEventSemantics(
+        state,
+        playerId,
+        eventCard,
+        power,
         db,
       );
       const arithmetic =
@@ -198,6 +217,7 @@ export function counterActions(
         eventInstanceId: eventCard.instanceId,
         sourceCardNumber: eventCard.cardNumber,
         ...(power === undefined ? {} : { counterPower: power }),
+        ...(semantics ? { semantics } : {}),
         summary: `${activationSummary(eventCard.cardNumber, "[Counter]")} (${arithmetic})`,
       };
     }),

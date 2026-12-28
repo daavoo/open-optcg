@@ -130,6 +130,78 @@ export const PAYOFF_KINDS: readonly PayoffKind[] = [
   "other",
 ];
 
+/** Canonical encoding order for {@link GrantableKeyword}. */
+export const GRANTABLE_KEYWORDS: readonly GrantableKeyword[] = [
+  "Blocker",
+  "Rush",
+  "Rush: Character",
+  "Banish",
+  "Unblockable",
+  "Double Attack",
+];
+
+export type EffectDuration = "battle" | "turn" | "multi-turn" | "permanent";
+
+export type RestrictionTag =
+  | "cannot-attack"
+  | "cannot-rest"
+  | "cannot-refresh"
+  | "cannot-block"
+  | "negate"
+  | "ko-immune"
+  | "player-lock";
+
+/** Canonical encoding order for {@link RestrictionTag}. */
+export const RESTRICTION_TAGS: readonly RestrictionTag[] = [
+  "cannot-attack",
+  "cannot-rest",
+  "cannot-refresh",
+  "cannot-block",
+  "negate",
+  "ko-immune",
+  "player-lock",
+];
+
+export interface ExtendedActionCost extends ActionCost {
+  restsCards?: number;
+  bouncesOwn?: number;
+  takesOrTrashesLife?: number;
+  millsDeck?: number;
+}
+
+export interface SemanticDestination {
+  zone: CardZoneName;
+  player: "self" | "opponent" | "owner";
+  position?: "top" | "bottom";
+  faceUp?: boolean;
+}
+
+export interface ActionSemantics {
+  sourceInstanceId?: string;
+  targetInstanceId?: string;
+  incomingCardNumber?: string;
+  payoff?: readonly PayoffKind[];
+  keywords?: readonly GrantableKeyword[];
+  grantsAttackActive?: true;
+  powerDelta?: number;
+  setsBasePower?: true;
+  costDelta?: number;
+  duration?: EffectDuration;
+  ramps?: { active: number; rested: number };
+  donGift?: { count: number; active?: true };
+  cost?: ExtendedActionCost;
+  deniesOpponentDon?: number;
+  dealsLifeDamage?: number;
+  destination?: SemanticDestination;
+  restrictions?: readonly RestrictionTag[];
+  replacementPolarity?: 1 | -1;
+  counterProtectsTarget?: 1 | -1;
+  extraTurn?: true;
+  redirectsAttack?: true;
+  playsRested?: true;
+  inert?: true;
+}
+
 export type EffectOption =
   | { kind: "skip" }
   | { kind: "confirm"; choice: "apply" | "done" | "activate" }
@@ -194,6 +266,7 @@ export type LegalAction =
       cost?: ActionCost;
       ramps?: { active: number; rested: number };
       payoff?: readonly PayoffKind[];
+      semantics?: ActionSemantics;
       summary: string;
     }
   | {
@@ -214,6 +287,7 @@ export type LegalAction =
       cost?: ActionCost;
       payoff?: readonly PayoffKind[];
       ramps?: { active: number; rested: number };
+      semantics?: ActionSemantics;
       summary: string;
     }
   | {
@@ -242,6 +316,7 @@ export type LegalAction =
       grants?: { keyword: string; expiresThisTurn: boolean };
       cost?: ActionCost;
       ramps?: { active: number; rested: number };
+      semantics?: ActionSemantics;
       summary: string;
     }
   | {
@@ -265,6 +340,7 @@ export type LegalAction =
       actionId: string;
       type: "block";
       blockerInstanceId: string;
+      semantics?: ActionSemantics;
       summary: string;
     }
   | {
@@ -274,6 +350,7 @@ export type LegalAction =
       counterPower?: number;
       // Absent targets the defender; per Bandai Q&A (Keywords 4), Counter may boost any friendly Leader/Character, ordered last.
       targetInstanceId?: string;
+      semantics?: ActionSemantics;
       summary: string;
     }
   | {
@@ -282,6 +359,7 @@ export type LegalAction =
       eventInstanceId: string;
       sourceCardNumber: string;
       counterPower?: number;
+      semantics?: ActionSemantics;
       summary: string;
     }
   | {
@@ -293,6 +371,7 @@ export type LegalAction =
       selectsNothing?: true;
       selfPowerForTheTurn?: true;
       ramps?: { active: number; rested: number };
+      semantics?: ActionSemantics;
       summary: string;
     }
   | {

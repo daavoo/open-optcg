@@ -389,7 +389,8 @@ function exportSide(game: Game, player: PlayerId): SimSide {
   const leaderActivated = state.oncePerTurn.some(
     (k) =>
       k.startsWith(`${turn}:${player}:${leaderId}:`) ||
-      (p.leaderCardNumber === "OP15-058" && k === `${turn}:${player}:enel-leader`),
+      (p.leaderCardNumber === "OP15-058" &&
+        k === `${turn}:${player}:enel-leader`),
   );
 
   const leader: SimFieldCard = {
@@ -433,7 +434,7 @@ function exportSide(game: Game, player: PlayerId): SimSide {
     const kw: SimKeyword[] = [];
     const kwExp: Partial<Record<SimKeyword, number>> = {};
     const addKw = (name: SimKeyword, until: number | undefined) => {
-      if ((until ?? 0) >= turn) {
+      if (until !== undefined && until >= turn) {
         kw.push(name);
         kwExp[name] = until;
       }
@@ -483,7 +484,10 @@ function exportSide(game: Game, player: PlayerId): SimSide {
         ? {
             costModifiers: c.costModifiers
               .filter((m) => m.expiresAtTurn >= turn)
-              .map((m) => ({ amount: m.amount, expiresAtTurn: m.expiresAtTurn })),
+              .map((m) => ({
+                amount: m.amount,
+                expiresAtTurn: m.expiresAtTurn,
+              })),
           }
         : {}),
       ...(kw.length > 0 ? { keywords: kw, keywordExpiries: kwExp } : {}),
@@ -493,14 +497,22 @@ function exportSide(game: Game, player: PlayerId): SimSide {
       ...((c.cannotRestUntilTurn ?? 0) >= turn
         ? { cannotRestUntilTurn: c.cannotRestUntilTurn }
         : {}),
-      ...((c.cannotRefreshUntilTurn ?? 0) >= turn ? { cannotRefresh: true } : {}),
-      ...((c.blockerDisabledUntilTurn ?? 0) >= turn ? { cannotBlock: true } : {}),
-      ...((c.attacksActiveUntilTurn ?? 0) >= turn ? { attacksActive: true } : {}),
+      ...((c.cannotRefreshUntilTurn ?? 0) >= turn
+        ? { cannotRefresh: true }
+        : {}),
+      ...((c.blockerDisabledUntilTurn ?? 0) >= turn
+        ? { cannotBlock: true }
+        : {}),
+      ...((c.attacksActiveUntilTurn ?? 0) >= turn
+        ? { attacksActive: true }
+        : {}),
     };
   });
 
   const faceUpLife = p.life.flatMap((c, index) =>
-    c.faceUp ? [{ index, card: { id: c.instanceId, cardNumber: c.cardNumber } }] : [],
+    c.faceUp
+      ? [{ index, card: { id: c.instanceId, cardNumber: c.cardNumber } }]
+      : [],
   );
   const knownTop =
     p.knownOwnDeckTop && p.deck[0]?.instanceId === p.knownOwnDeckTop.instanceId

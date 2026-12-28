@@ -51,7 +51,7 @@ from mlx.utils import tree_flatten, tree_map, tree_unflatten
 
 from .card_text_encoder import CardTextEncoder, DEFAULT_MAX_LEN, encode_card_facts, encode_card_table
 from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION, DATA, FEATURES, GLOBAL_NUMBERS, HIDDEN_INDICES, KINDS,
-                      OPTION_NUMBERS, V2_ZONES, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
+                      OPTION_NUMBERS, V2_ZONES, V9_OPTION_NUMBERS, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
                       check_version, collate, globals_of, kinds_of, known_cards, known_globals, known_options, known_zones, load_card_vectors,
                       load_widened, merge_lora, options_of, size_order, zones_of)
 from .evaluate import (DeckFilter, catalog, deck_leaders, deck_variants, head_to_head,
@@ -445,14 +445,40 @@ def load_awr_corpus(path: Path, leaders: set[str] | None = None) -> tuple[Compac
     return corpus, {"chosen": chosen, "awr_weight": awr_weight, "awr_q": awr_q}, valid
 
 
-def load_gumbel_corpus(path: Path, leaders: set[str] | None = None) -> tuple[CompactCorpus, dict, np.ndarray] | None:
+def _align_array_width(arr: np.ndarray, width: int | None) -> np.ndarray:
+    if width is None or arr.shape[1] == width:
+        return arr
+    if arr.shape[1] > width:
+        return arr[:, :width]
+    return np.pad(arr, ((0, 0), (0, width - arr.shape[1])))
+
+
+def _align_corpus_widths(
+    corpus: CompactCorpus,
+    globs: int | None = None,
+    opts: int | None = None,
+    card_nums: int | None = None,
+) -> CompactCorpus:
+    corpus.glob = _align_array_width(corpus.glob, globs)
+    corpus.option_num = _align_array_width(corpus.option_num, opts)
+    corpus.card_num = _align_array_width(corpus.card_num, card_nums)
+    return corpus
+
+
+def load_gumbel_corpus(
+    path: Path,
+    leaders: set[str] | None = None,
+    globs: int | None = None,
+    opts: int | None = None,
+    card_nums: int | None = None,
+) -> tuple[CompactCorpus, dict, np.ndarray] | None:
     """Load `gumbel-corpus.npz` produced by `sys1.gumbel_improve` (`--gumbel-corpus`)."""
     if not path.exists():
         return None
     part = np.load(path)
     if "glob" not in part or len(part["glob"]) == 0:
         return None
-    corpus = CompactCorpus.load([path])
+    corpus = _align_corpus_widths(CompactCorpus.load([path]), globs=globs, opts=opts, card_nums=card_nums)
     gumbel_v = np.asarray(part["gumbel_v"], dtype=np.float32)
     gumbel_weight = np.asarray(part["gumbel_weight"], dtype=np.float32)
     usable = gumbel_weight > 0
@@ -1715,7 +1741,13 @@ def main() -> None:
     gumbel_gradient = None
     if args.gumbel_corpus:
         g_filter = set(args.gumbel_leaders) if args.gumbel_leaders else None
-        gumbel_data = load_gumbel_corpus(Path(args.gumbel_corpus), leaders=g_filter)
+        gumbel_data = load_gumbel_corpus(
+            Path(args.gumbel_corpus),
+            leaders=g_filter,
+            globs=model_globs,
+            opts=model_opts,
+            card_nums=model_card_nums,
+        )
         if gumbel_data is not None:
             print(f"gumbel: {len(gumbel_data[2])} rows from {args.gumbel_corpus} (coef={args.gumbel_coef}->{args.gumbel_final} over {args.gumbel_horizon:.2f}, batch={args.gumbel_batch}, value_coef={args.gumbel_value_coef}, grad_cap={args.gumbel_grad_cap})", flush=True)
             gumbel_grad_fn = nn.value_and_grad(
@@ -1741,37 +1773,38 @@ def main() -> None:
         print(f"new input columns at {args.new_columns_lr}x the step: "
               + ", ".join(f"{name}[{start}:{widths[name]}]" for name, start in new_columns.items()), flush=True)
 
-    new_layers: list[tuple[str, object]] = []
-    if args.new_layers_lr != 1.0 and not config.get("lora"):
+    new_layers: list[tuple[str, object, float]] = []
+    if not config.get("lora") and args.new_layers_lr != 1.0:
         init_tensors = dict(mx.load(str(init / "weights.safetensors")))
         for mod_name, mod in model.named_modules():
-            # Exclude `.adaln` modulators on pre-trained blocks: `||leader_vec||`
-            # already gives AdaLN ~60x natural gain at 1x LR, whereas zero-init
-            # residual branch projections (`out`, `ff.layers.2`) need the boost.
+            # Exclude `.adaln` and `v10_ptr*`: full-norm 256d card embeddings
+            # (`||card_vec|| ~ 8.5`) already give dense 256x256 projections ~16-60x
+            # natural gain at 1x LR; only zero-init residual outputs (`out`, `ff.layers.2`)
+            # on newly inserted blocks get `--new-layers-lr`.
             if not mod_name.startswith("blocks.") or mod_name.endswith(".adaln") or not hasattr(mod, "weight"):
                 continue
             w_init = init_tensors.get(f"{mod_name}.weight")
             if w_init is None or float(mx.max(mx.abs(w_init)).item()) == 0.0:
-                new_layers.append((mod_name, mod))
+                new_layers.append((mod_name, mod, float(args.new_layers_lr)))
     if new_layers:
-        print(f"new zero-init layers at {args.new_layers_lr}x the step: "
-              + ", ".join(name for name, _ in new_layers), flush=True)
+        print("new zero-init layers: "
+              + ", ".join(f"{name}@{mult:g}x" for name, _, mult in new_layers), flush=True)
 
     @partial(mx.compile, inputs=state, outputs=state)
     def apply(grads):
         grads, _ = optim.clip_grad_norm(grads, 1.0)
         before = {name: getattr(model, name).layers[0].weight for name in new_columns}
-        before_layers = {name: (mod.weight, mod.bias if "bias" in mod else None) for name, mod in new_layers}
+        before_layers = {name: (mod.weight, mod.bias if "bias" in mod else None) for name, mod, _ in new_layers}
         optimizer.update(model, grads)
         for name, start in new_columns.items():
             layer = getattr(model, name).layers[0]
             boosted = before[name] + args.new_columns_lr * (layer.weight - before[name])
             layer.weight = mx.concatenate([layer.weight[:, :start], boosted[:, start:]], axis=1)
-        for name, mod in new_layers:
+        for name, mod, mult in new_layers:
             w_prev, b_prev = before_layers[name]
-            mod.weight = w_prev + args.new_layers_lr * (mod.weight - w_prev)
+            mod.weight = w_prev + mult * (mod.weight - w_prev)
             if b_prev is not None:
-                mod.bias = b_prev + args.new_layers_lr * (mod.bias - b_prev)
+                mod.bias = b_prev + mult * (mod.bias - b_prev)
 
     def step(indices: np.ndarray, extras: dict, ent_w: mx.array, hbc_coef: mx.array | None = None,
              awr_coef: mx.array | None = None, gumbel_coef: mx.array | None = None) -> np.ndarray:
@@ -1905,6 +1938,12 @@ def main() -> None:
         if path not in loaded:
             teacher_policy = CompactPolicy(Path(path))
             merge_lora(teacher_policy.model)
+            mx.eval(teacher_policy.model.parameters())
+            opt_w = teacher_policy.model.option_num.layers[0].weight
+            teacher_policy.lacks_v10 = (
+                getattr(teacher_policy, "opts", 0) <= V9_OPTION_NUMBERS
+                or float(mx.max(mx.abs(opt_w[:, V9_OPTION_NUMBERS:])).item()) < 1e-7
+            )
             teacher_policy.refresh()
             loaded[path] = teacher_policy
         for deck in decks:
@@ -2098,6 +2137,42 @@ def main() -> None:
             }
             if args.teacher:
                 kw = np.full(len(records), kick, dtype=np.float32)
+                if model_opts > V9_OPTION_NUMBERS and kick and kick > 0:
+                    # A teacher whose v10 option columns are absent or zero-widened carries no
+                    # modal keyword semantics; release its KL anchor on modal/target resolution
+                    # and, when distilling a Gumbel search corpus, on late-board multi-keyword
+                    # enablement and active Banish attack sequencing.
+                    for r_i, rec in enumerate(records):
+                        if "probs" not in rec:
+                            continue
+                        dk = rec.get("deck", "")
+                        t_pol = teachers.get(dk) or teachers.get(dk.split(" ~ ", 1)[0])
+                        if t_pol is None or not getattr(t_pol, "lacks_v10", False):
+                            continue
+                        opts_rec = rec["compact"]["options"]
+                        if len(opts_rec) == 0:
+                            continue
+                        if any(int(row[0]) == 8 and int(row[1]) in (7, 8) for row in opts_rec):
+                            kw[r_i] = 0.0
+                            continue
+                        if args.gumbel_corpus:
+                            crds_rec = rec["compact"]["cards"]
+                            has_active_banish = any(
+                                int(c[1]) == 2 and float(c[5]) < 0.5 and float(c[6]) < 0.5 and float(c[19]) > 0.5
+                                for c in crds_rec
+                            )
+                            if has_active_banish:
+                                kw[r_i] = 0.0
+                                continue
+                            has_big_active = any(
+                                int(c[1]) == 2 and float(c[2]) >= 7.0 and float(c[5]) < 0.5
+                                for c in crds_rec
+                            )
+                            if has_big_active and any(
+                                int(row[0]) in (1, 7) and sum(1 for k in range(77, 83) if float(row[k]) > 0.5) >= 2
+                                for row in opts_rec
+                            ):
+                                kw[r_i] = 0.0
                 if args.deck_norm and kick and kick > 0:
                     taught_mask = np.array(["probs" in r for r in records])
                     if taught_mask.any():

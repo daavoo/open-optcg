@@ -1,9 +1,13 @@
 import { cardRegistry } from "@one-piece-sim/cards";
 import { deckManifests } from "@one-piece-sim/decks";
 import {
+  GRANTABLE_KEYWORDS,
   PAYOFF_KINDS,
+  RESTRICTION_TAGS,
   TIME_LIMIT_ADDITIONAL_TURNS,
   type ActionCost,
+  type CardZoneName,
+  type EffectDuration,
   type GameObservation,
   type LegalAction,
   type PayoffKind,
@@ -25,7 +29,7 @@ export const COMPACT_FEATURES = {
   // Control flag only (zeroes v9 inputs for v8-widened checkpoints); never include in "all".
   v8Inputs: requestedFeatures.split(",").includes("v8-inputs"),
 } as const;
-export const COMPACT_VERSION = 9;
+export const COMPACT_VERSION = 10;
 
 export const ZONES = [
   "my-leader",
@@ -103,7 +107,11 @@ export const KINDS = [
   "face-down",
 ];
 export const V7_KINDS = 12;
+export const KIND_CONFIRM = KINDS.indexOf("confirm");
+export const KIND_POSITION = KINDS.indexOf("position");
 export const KIND_MODE = KINDS.indexOf("mode");
+export const KIND_CARD = KINDS.indexOf("card");
+export const KIND_ORDER = KINDS.indexOf("order");
 export const KIND_OTHER = KINDS.indexOf("other");
 export const KIND_FACE_DOWN = KINDS.indexOf("face-down");
 const CARD_ZONES = [
@@ -116,6 +124,17 @@ const CARD_ZONES = [
   "leader",
   "don",
 ];
+export const SEMANTIC_ZONES: readonly CardZoneName[] = [
+  "hand",
+  "board",
+  "trash",
+  "deck",
+  "life",
+  "stage",
+  "leader",
+  "revealed",
+];
+const DURATIONS: readonly EffectDuration[] = ["battle", "turn", "multi-turn"];
 
 export const V4_CARD_NUMBERS = 14 + KEYWORDS.length;
 export const CARD_CONDITIONAL_COLUMN = V4_CARD_NUMBERS;
@@ -130,7 +149,7 @@ export const CARD_REST_LOCK_COLUMN =
 export const CARD_REFRESH_LOCK_COLUMN = CARD_REST_LOCK_COLUMN + 1;
 export const V8_CARD_NUMBERS = CARD_REFRESH_LOCK_COLUMN + 1;
 export const CARD_ON_KO_COLUMN = V8_CARD_NUMBERS;
-const V9_CARD_NUMBERS = CARD_ON_KO_COLUMN + 1;
+export const V9_CARD_NUMBERS = CARD_ON_KO_COLUMN + 1;
 export const BOARD_FIELD_COLUMNS: readonly number[] = [5, 6, 7];
 export const SICK_COLUMN = 4;
 
@@ -144,6 +163,11 @@ export const V3_OPTION_NUMBERS = 28;
 export const OPTION_COST_COLUMN = V3_OPTION_NUMBERS;
 export const OPTION_PAYOFF_COLUMN = OPTION_COST_COLUMN + 3;
 export const PLAY_CARD_TYPE = TYPES.indexOf("play-card");
+export const BLOCK_TYPE = TYPES.indexOf("block");
+export const COUNTER_TYPE = TYPES.indexOf("counter");
+export const COUNTER_EVENT_TYPE = TYPES.indexOf("activate-counter-event");
+export const RESOLVE_EFFECT_TYPE = TYPES.indexOf("resolve-effect");
+export const RESOLVE_TRIGGER_TYPE = TYPES.indexOf("resolve-trigger");
 export const PLAY_PAYOFF_COLUMNS: readonly number[] = [
   10,
   11,
@@ -160,12 +184,30 @@ export const OPTION_MODE_COLUMN = V4_OPTION_NUMBERS;
 const MODE_BITS = 8;
 export const V8_OPTION_NUMBERS = OPTION_MODE_COLUMN + MODE_BITS;
 export const OPTION_TRIGGER_COLUMN = V8_OPTION_NUMBERS;
-const V9_OPTION_NUMBERS = OPTION_TRIGGER_COLUMN + 1;
-export const OPTION_NUMBERS = V9_OPTION_NUMBERS;
+export const V9_OPTION_NUMBERS = OPTION_TRIGGER_COLUMN + 1;
+export const OPTION_V10_PAYOFF_COLUMN = V9_OPTION_NUMBERS;
+export const OPTION_V10_KEYWORD_COLUMN =
+  OPTION_V10_PAYOFF_COLUMN + PAYOFF_KINDS.length;
+export const OPTION_V10_ATTACK_ACTIVE_COLUMN =
+  OPTION_V10_KEYWORD_COLUMN + GRANTABLE_KEYWORDS.length;
+export const OPTION_V10_DURATION_COLUMN = OPTION_V10_ATTACK_ACTIVE_COLUMN + 1;
+export const OPTION_V10_POWER_COLUMN = OPTION_V10_DURATION_COLUMN + 3;
+export const OPTION_V10_DON_COLUMN = OPTION_V10_POWER_COLUMN + 3;
+export const OPTION_V10_COST_COLUMN = OPTION_V10_DON_COLUMN + 4;
+export const OPTION_V10_DEST_ZONE_COLUMN = OPTION_V10_COST_COLUMN + 7;
+export const OPTION_V10_DEST_META_COLUMN =
+  OPTION_V10_DEST_ZONE_COLUMN + SEMANTIC_ZONES.length;
+export const OPTION_V10_SOURCE_ZONE_COLUMN = OPTION_V10_DEST_META_COLUMN + 3;
+export const OPTION_V10_RESTRICTION_COLUMN =
+  OPTION_V10_SOURCE_ZONE_COLUMN + SEMANTIC_ZONES.length;
+export const OPTION_V10_SIGNALS_COLUMN =
+  OPTION_V10_RESTRICTION_COLUMN + RESTRICTION_TAGS.length;
+export const V10_OPTION_NUMBERS = OPTION_V10_SIGNALS_COLUMN + 8;
+export const OPTION_NUMBERS = V10_OPTION_NUMBERS;
 export const V2_GLOBAL_NUMBERS = 26 + PHASES.length;
 export const V4_GLOBAL_NUMBERS = 30 + PHASES.length;
 export const V8_GLOBAL_NUMBERS = V4_GLOBAL_NUMBERS + 10;
-const V9_GLOBAL_NUMBERS = V8_GLOBAL_NUMBERS + 2;
+export const V9_GLOBAL_NUMBERS = V8_GLOBAL_NUMBERS + 2;
 export const GLOBAL_NUMBERS =
   V9_GLOBAL_NUMBERS +
   (COMPACT_FEATURES.nextDon ? 2 : 0) +
@@ -918,6 +960,113 @@ export function compactDecision(
         break;
     }
     n[27] = 1;
+    if (!COMPACT_FEATURES.v8Inputs) {
+      if (
+        action.type === "resolve-effect" &&
+        (action.option.kind === "card" || action.option.kind === "face-down")
+      ) {
+        const zIdx = SEMANTIC_ZONES.indexOf(action.option.zone);
+        if (zIdx >= 0) n[OPTION_V10_SOURCE_ZONE_COLUMN + zIdx] = 1;
+      }
+      const sem = "semantics" in action ? action.semantics : undefined;
+      if (sem) {
+        if (
+          p1 < 0 &&
+          (action.type === "resolve-trigger" ||
+            (action.type === "resolve-effect" &&
+              (kind === "confirm" || kind === "position" || kind === "order")))
+        ) {
+          p1 = ptr(sem.sourceInstanceId);
+        }
+        if (
+          p2 < 0 &&
+          (action.type === "block" ||
+            action.type === "counter" ||
+            action.type === "activate-counter-event" ||
+            (action.type === "resolve-effect" && kind !== "card"))
+        ) {
+          p2 = ptr(sem.targetInstanceId);
+        }
+        if (
+          n[OPTION_ROW_COLUMN] < 0 &&
+          sem.incomingCardNumber &&
+          (action.type !== "resolve-effect" || kind !== "card" || p1 >= 0)
+        ) {
+          n[OPTION_ROW_COLUMN] = row(sem.incomingCardNumber);
+        }
+        for (const pk of sem.payoff ?? []) {
+          const at = PAYOFF_KINDS.indexOf(pk);
+          if (at >= 0) n[OPTION_V10_PAYOFF_COLUMN + at] = 1;
+        }
+        for (const kw of sem.keywords ?? []) {
+          const at = GRANTABLE_KEYWORDS.indexOf(kw);
+          if (at >= 0) n[OPTION_V10_KEYWORD_COLUMN + at] = 1;
+        }
+        if (sem.grantsAttackActive) n[OPTION_V10_ATTACK_ACTIVE_COLUMN] = 1;
+        if (sem.duration) {
+          const dAt = DURATIONS.indexOf(sem.duration);
+          if (dAt >= 0) n[OPTION_V10_DURATION_COLUMN + dAt] = 1;
+        }
+        if (sem.powerDelta !== undefined) {
+          n[OPTION_V10_POWER_COLUMN] = k(sem.powerDelta);
+        }
+        if (sem.setsBasePower) n[OPTION_V10_POWER_COLUMN + 1] = 1;
+        if (sem.costDelta !== undefined) {
+          n[OPTION_V10_POWER_COLUMN + 2] = sem.costDelta / 10;
+        }
+        if (sem.ramps) {
+          n[OPTION_V10_DON_COLUMN] = sem.ramps.active;
+          n[OPTION_V10_DON_COLUMN + 1] = sem.ramps.rested;
+        }
+        if (sem.donGift) {
+          n[OPTION_V10_DON_COLUMN + 2] = sem.donGift.count;
+          n[OPTION_V10_DON_COLUMN + 3] = sem.donGift.active ? 1 : 0;
+        }
+        if (sem.cost) {
+          n[OPTION_V10_COST_COLUMN] = sem.cost.returnsDon ?? 0;
+          n[OPTION_V10_COST_COLUMN + 1] = sem.cost.restsDon ?? 0;
+          n[OPTION_V10_COST_COLUMN + 2] = sem.cost.trashesFromHand ?? 0;
+          n[OPTION_V10_COST_COLUMN + 3] = sem.cost.restsCards ?? 0;
+          n[OPTION_V10_COST_COLUMN + 4] = sem.cost.bouncesOwn ?? 0;
+          n[OPTION_V10_COST_COLUMN + 5] = sem.cost.takesOrTrashesLife ?? 0;
+          n[OPTION_V10_COST_COLUMN + 6] = sem.cost.millsDeck ?? 0;
+        }
+        if (sem.destination) {
+          const dz = SEMANTIC_ZONES.indexOf(sem.destination.zone);
+          if (dz >= 0) n[OPTION_V10_DEST_ZONE_COLUMN + dz] = 1;
+          n[OPTION_V10_DEST_META_COLUMN] =
+            sem.destination.player === "self"
+              ? 1
+              : sem.destination.player === "opponent"
+                ? -1
+                : 0;
+          n[OPTION_V10_DEST_META_COLUMN + 1] =
+            sem.destination.position === "top"
+              ? 1
+              : sem.destination.position === "bottom"
+                ? -1
+                : 0;
+          n[OPTION_V10_DEST_META_COLUMN + 2] =
+            sem.destination.faceUp === true
+              ? 1
+              : sem.destination.faceUp === false
+                ? -1
+                : 0;
+        }
+        for (const rTag of sem.restrictions ?? []) {
+          const at = RESTRICTION_TAGS.indexOf(rTag);
+          if (at >= 0) n[OPTION_V10_RESTRICTION_COLUMN + at] = 1;
+        }
+        n[OPTION_V10_SIGNALS_COLUMN] = sem.dealsLifeDamage ?? 0;
+        n[OPTION_V10_SIGNALS_COLUMN + 1] = sem.deniesOpponentDon ?? 0;
+        n[OPTION_V10_SIGNALS_COLUMN + 2] = sem.replacementPolarity ?? 0;
+        n[OPTION_V10_SIGNALS_COLUMN + 3] = sem.counterProtectsTarget ?? 0;
+        n[OPTION_V10_SIGNALS_COLUMN + 4] = sem.extraTurn ? 1 : 0;
+        n[OPTION_V10_SIGNALS_COLUMN + 5] = sem.redirectsAttack ? 1 : 0;
+        n[OPTION_V10_SIGNALS_COLUMN + 6] = sem.playsRested ? 1 : 0;
+        n[OPTION_V10_SIGNALS_COLUMN + 7] = sem.inert ? 1 : 0;
+      }
+    }
     return [
       TYPES.indexOf(action.type),
       KINDS.indexOf(kind),

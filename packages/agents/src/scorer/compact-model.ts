@@ -1,17 +1,27 @@
 import {
+  BLOCK_TYPE,
   BOARD_FIELD_COLUMNS,
   CARD_NUMBERS,
+  COUNTER_EVENT_TYPE,
+  COUNTER_TYPE,
+  KIND_CARD,
+  KIND_CONFIRM,
   KIND_FACE_DOWN,
   KIND_MODE,
+  KIND_ORDER,
   KIND_OTHER,
+  KIND_POSITION,
   PLAY_CARD_TYPE,
   PLAY_PAYOFF_COLUMNS,
   POOLED_ZONES,
+  RESOLVE_EFFECT_TYPE,
+  RESOLVE_TRIGGER_TYPE,
   SICK_COLUMN,
   STAGE_COLUMNS,
   V4_OPTION_NUMBERS,
   V5_CARD_NUMBERS,
   V8_CARD_NUMBERS,
+  V9_OPTION_NUMBERS,
   ZONES,
   type CompactDecision,
 } from "./compact.js";
@@ -132,6 +142,8 @@ export class CompactModel {
 
   readonly #playPayoff: boolean;
 
+  readonly #hasV10Ptrs: boolean;
+
   constructor(
     config: CompactConfig,
     tensors: Map<string, Tensor>,
@@ -146,6 +158,7 @@ export class CompactModel {
     this.#globals = this.#t("glob.layers.0.w").shape[0]!;
     this.#options = this.#t("option_num.layers.0.w").shape[0]!;
     this.#cardNumbers = this.#t("card_num.layers.0.w").shape[0]!;
+    this.#hasV10Ptrs = this.#tensors.has("v10_ptr1.w");
     const adalnWeight = this.#tensors.get("blocks.0.adaln.w");
     this.#oppLeaderAdaln =
       (config.oppLeaderAdaln ?? false) ||
@@ -280,6 +293,36 @@ export class CompactModel {
             : row,
         ),
       };
+    if (this.#options <= V9_OPTION_NUMBERS)
+      input = {
+        ...input,
+        options: input.options.map((row) => {
+          const t = row[0]!;
+          const knd = row[1]!;
+          const clearP1 =
+            t === RESOLVE_TRIGGER_TYPE ||
+            (t === RESOLVE_EFFECT_TYPE &&
+              (knd === KIND_CONFIRM ||
+                knd === KIND_POSITION ||
+                knd === KIND_ORDER));
+          const clearP2 =
+            t === BLOCK_TYPE ||
+            t === COUNTER_TYPE ||
+            t === COUNTER_EVENT_TYPE ||
+            (t === RESOLVE_EFFECT_TYPE && knd !== KIND_CARD);
+          const clearSearched =
+            (t !== RESOLVE_EFFECT_TYPE || knd !== KIND_CARD || row[2]! >= 0) &&
+            (row[OPTION_INDEX + OPTION_ROW_COLUMN] ?? -1) >= 0;
+          if (!clearP1 && !clearP2 && !clearSearched) return row;
+          const copy = row.slice();
+          if (clearP1) copy[2] = -1;
+          if (clearP2) copy[3] = -1;
+          if (clearSearched && copy.length > OPTION_INDEX + OPTION_ROW_COLUMN) {
+            copy[OPTION_INDEX + OPTION_ROW_COLUMN] = -1;
+          }
+          return copy;
+        }),
+      };
     if (this.#options <= V4_OPTION_NUMBERS)
       input = {
         ...input,
@@ -410,10 +453,39 @@ export class CompactModel {
       });
     });
 
-    const pointed = (column: number) => {
+    const isV10P1 = (row: number[]) => {
+      const t = row[0]!;
+      const knd = row[1]!;
+      return (
+        t === RESOLVE_TRIGGER_TYPE ||
+        (t === RESOLVE_EFFECT_TYPE &&
+          (knd === KIND_CONFIRM || knd === KIND_POSITION || knd === KIND_ORDER))
+      );
+    };
+    const isV10P2 = (row: number[]) => {
+      const t = row[0]!;
+      const knd = row[1]!;
+      return (
+        t === BLOCK_TYPE ||
+        t === COUNTER_TYPE ||
+        t === COUNTER_EVENT_TYPE ||
+        (t === RESOLVE_EFFECT_TYPE && knd !== KIND_CARD)
+      );
+    };
+    const isV10Searched = (row: number[]) => {
+      const t = row[0]!;
+      const knd = row[1]!;
+      return (
+        (t !== RESOLVE_EFFECT_TYPE || knd !== KIND_CARD || row[2]! >= 0) &&
+        (row[OPTION_INDEX + OPTION_ROW_COLUMN] ?? -1) >= 0
+      );
+    };
+
+    const pointed = (column: number, keep?: (row: number[]) => boolean) => {
       const gathered = new Float32Array(K * d);
       decisions.forEach((decision, b) => {
         decision.options.forEach((row, k) => {
+          if (keep && !keep(row)) return;
           const ptr = row[column]!;
           if (ptr < 0) return;
           const from = (cardStart[b]! + ptr) * d;
@@ -458,16 +530,44 @@ export class CompactModel {
         sums.push(...sum);
       }
     });
+    const splitV10 = this.#hasV10Ptrs;
     const second: CompactRequest[] = [
-      { x: pointed(2), rows: K, ops: [{ linear: "ptr1" }] },
-      { x: pointed(3), rows: K, ops: [{ linear: "ptr2" }] },
+      {
+        x: pointed(2, splitV10 ? (row) => !isV10P1(row) : undefined),
+        rows: K,
+        ops: [{ linear: "ptr1" }],
+      },
+      {
+        x: pointed(3, splitV10 ? (row) => !isV10P2(row) : undefined),
+        rows: K,
+        ops: [{ linear: "ptr2" }],
+      },
       { x: named((row) => row[4]!), rows: K, ops: [{ linear: "option_card" }] },
       {
-        x: named((row) => row[OPTION_INDEX + OPTION_ROW_COLUMN]!),
+        x: named((row) =>
+          splitV10 && isV10Searched(row)
+            ? -1
+            : row[OPTION_INDEX + OPTION_ROW_COLUMN]!,
+        ),
         rows: K,
         ops: [{ linear: "searched_card" }],
       },
     ];
+    const v10PtrOffset = splitV10 ? second.length : -1;
+    if (splitV10) {
+      second.push(
+        { x: pointed(2, isV10P1), rows: K, ops: [{ linear: "v10_ptr1" }] },
+        { x: pointed(3, isV10P2), rows: K, ops: [{ linear: "v10_ptr2" }] },
+        {
+          x: named((row) =>
+            isV10Searched(row) ? row[OPTION_INDEX + OPTION_ROW_COLUMN]! : -1,
+          ),
+          rows: K,
+          ops: [{ linear: "v10_searched" }],
+        },
+      );
+    }
+    const poolOffset = pools.length > 0 ? second.length : -1;
     if (pools.length > 0)
       second.push({
         x: Float32Array.from(sums),
@@ -501,7 +601,11 @@ export class CompactModel {
     }
     const secondOut = yield second;
     const [p1, p2, optionCard, searched] = secondOut;
-    const poolOut = pools.length > 0 ? secondOut[4] : undefined;
+    const v10P1 = v10PtrOffset >= 0 ? secondOut[v10PtrOffset] : undefined;
+    const v10P2 = v10PtrOffset >= 0 ? secondOut[v10PtrOffset + 1] : undefined;
+    const v10Searched =
+      v10PtrOffset >= 0 ? secondOut[v10PtrOffset + 2] : undefined;
+    const poolOut = poolOffset >= 0 ? secondOut[poolOffset] : undefined;
     const adalnOut = this.#leaderAdaln
       ? secondOut.slice(adalnOffset)
       : undefined;
@@ -551,14 +655,21 @@ export class CompactModel {
         this.#embed("type", Math.max(row[0]!, 0), x, to);
         this.#embed("kind", Math.max(row[1]!, 0), x, to);
         const hasCard = row[4]! >= 0;
-        const hasSearched = row[OPTION_INDEX + OPTION_ROW_COLUMN]! >= 0;
+        const v10SearchedActive = splitV10 && isV10Searched(row);
+        const hasV9Searched =
+          !v10SearchedActive && row[OPTION_INDEX + OPTION_ROW_COLUMN]! >= 0;
+        const v10P1Active = splitV10 && isV10P1(row) && row[2]! >= 0;
+        const v10P2Active = splitV10 && isV10P2(row) && row[3]! >= 0;
         for (let i = 0; i < d; i += 1)
           x[to + i]! +=
             options![from + i]! +
             p1![from + i]! +
             p2![from + i]! +
             (hasCard ? optionCard![from + i]! : 0) +
-            (hasSearched ? searched![from + i]! : 0);
+            (hasV9Searched ? searched![from + i]! : 0) +
+            (v10P1Active ? v10P1![from + i]! : 0) +
+            (v10P2Active ? v10P2![from + i]! : 0) +
+            (v10SearchedActive ? v10Searched![from + i]! : 0);
         t += 1;
       });
       at += length[b]!;

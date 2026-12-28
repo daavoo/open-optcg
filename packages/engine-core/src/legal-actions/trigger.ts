@@ -14,6 +14,7 @@ import {
   programSelectsNothing,
 } from "../mechanics.js";
 import { donAddedByOptionalPayoff } from "./action-costs.js";
+import { triggerSemantics } from "./effect-semantics.js";
 import { type CardInstance, type GameState } from "../model.js";
 import { hasCardType } from "@one-piece-sim/cards";
 import { type LegalAction, type PlayerId } from "@one-piece-sim/protocol";
@@ -137,21 +138,58 @@ export function triggerActions(state: GameState): LegalAction[] {
     (triggerProgram !== undefined &&
       programBuffsOwnPowerForTheTurn(triggerProgram));
   const ramps = donAddedByTrigger(sourceCardNumber);
-  return [
-    ...[...triggerTargets, ...st36Targets].map((target) => ({
-      actionId: `r${state.revision}:trigger:${target}`,
-      type: "resolve-trigger" as const,
-      optionId: target,
-      sourceCardNumber,
-      targetInstanceId: target,
-      ...(selfPowerForTheTurn ? { selfPowerForTheTurn: true as const } : {}),
-      summary: triggerTargetSummary(
+  const untargetedActivateSemantics = canActivateWithoutTarget
+    ? triggerSemantics(
         state,
         trigger.playerId,
-        sourceCardNumber,
+        trigger.card,
+        "activate",
+        undefined,
+        selectsNothing,
+      )
+    : undefined;
+  const plainActivateSemantics = triggerSemantics(
+    state,
+    trigger.playerId,
+    trigger.card,
+    "activate",
+    undefined,
+    false,
+  );
+  const skipSemantics = triggerSemantics(
+    state,
+    trigger.playerId,
+    trigger.card,
+    "skip",
+    undefined,
+    false,
+  );
+  return [
+    ...[...triggerTargets, ...st36Targets].map((target) => {
+      const semantics = triggerSemantics(
+        state,
+        trigger.playerId,
+        trigger.card,
         target,
-      ),
-    })),
+        target,
+        false,
+      );
+      return {
+        actionId: `r${state.revision}:trigger:${target}`,
+        type: "resolve-trigger" as const,
+        optionId: target,
+        sourceCardNumber,
+        targetInstanceId: target,
+        ...(selfPowerForTheTurn ? { selfPowerForTheTurn: true as const } : {}),
+        ...(semantics ? { semantics } : {}),
+        summary: triggerTargetSummary(
+          state,
+          trigger.playerId,
+          sourceCardNumber,
+          target,
+        ),
+      };
+    }),
     ...(trigger.card.cardNumber === "OP12-113"
       ? [
           {
@@ -159,6 +197,9 @@ export function triggerActions(state: GameState): LegalAction[] {
             type: "resolve-trigger" as const,
             optionId: "activate",
             sourceCardNumber,
+            ...(plainActivateSemantics
+              ? { semantics: plainActivateSemantics }
+              : {}),
             summary: "Activate Trigger without K.O.ing a Character",
           },
         ]
@@ -175,6 +216,9 @@ export function triggerActions(state: GameState): LegalAction[] {
               ? { selfPowerForTheTurn: true as const }
               : {}),
             ...(ramps ? { ramps } : {}),
+            ...(untargetedActivateSemantics
+              ? { semantics: untargetedActivateSemantics }
+              : {}),
             summary: "Activate Trigger",
           },
         ]
@@ -184,6 +228,7 @@ export function triggerActions(state: GameState): LegalAction[] {
       type: "resolve-trigger",
       optionId: "skip",
       sourceCardNumber,
+      ...(skipSemantics ? { semantics: skipSemantics } : {}),
       summary: "Add Life card to hand",
     },
   ];

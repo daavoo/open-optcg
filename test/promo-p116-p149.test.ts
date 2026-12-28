@@ -186,7 +186,8 @@ describe("P-149 Mr.5(Gem)", () => {
     settle(game);
 
     const attacks = getLegalActions(game.state, "p1").filter(
-      (a) => a.type === "attack" && a.attackerInstanceId === "mr5",
+      (a): a is Extract<typeof a, { type: "attack" }> =>
+        a.type === "attack" && a.attackerInstanceId === "mr5",
     );
     expect(attacks.some((a) => a.targetInstanceId === "opp-rested")).toBe(true);
     expect(attacks.some((a) => a.targetInstanceId === "p2-leader")).toBe(false);

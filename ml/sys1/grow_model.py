@@ -25,7 +25,18 @@ from pathlib import Path
 import mlx.core as mx
 import numpy as np
 
-from .compact import CARD_VECTORS_FILE, CompactCorpus, CompactPolicy
+from .compact import (
+    CARD_NUMBERS,
+    CARD_VECTORS_FILE,
+    COMPACT_VERSION,
+    GLOBAL_NUMBERS,
+    KINDS,
+    OPTION_NUMBERS,
+    V9_OPTION_NUMBERS,
+    ZONES,
+    CompactCorpus,
+    CompactPolicy,
+)
 from .export_compact import samples
 
 
@@ -46,6 +57,9 @@ def main() -> None:
     parser.add_argument("--no-leader-adaln", dest="leader_adaln", action="store_false")
     parser.add_argument("--opp-leader-adaln", action="store_true", default=False,
                         help="widen AdaLN-Zero input to concat([my_leader, opp_leader]) with zero-padded opp columns")
+    parser.add_argument("--widen-inputs", action="store_true", default=True,
+                        help="zero-pad input projections (glob, option_num, card_num) to current COMPACT_VERSION")
+    parser.add_argument("--no-widen-inputs", dest="widen_inputs", action="store_false")
     parser.add_argument("--noise", type=float, default=0.02,
                         help="relative std perturbation on inserted blocks' inner projections to break symmetry")
     parser.add_argument("--seed", type=int, default=17)
@@ -71,6 +85,21 @@ def main() -> None:
     new_weights: dict[str, np.ndarray] = {
         k: v for k, v in weights.items() if not k.startswith("blocks.")
     }
+    if args.widen_inputs:
+        for key, target_in in (
+            ("glob.layers.0.weight", GLOBAL_NUMBERS),
+            ("option_num.layers.0.weight", OPTION_NUMBERS),
+            ("card_num.layers.0.weight", CARD_NUMBERS),
+        ):
+            have = new_weights[key]
+            if have.shape[1] < target_in:
+                pad = np.zeros((have.shape[0], target_in - have.shape[1]), dtype=np.float32)
+                new_weights[key] = np.concatenate([have, pad], axis=1)
+        if OPTION_NUMBERS > V9_OPTION_NUMBERS:
+            for mod_name in ("v10_ptr1", "v10_ptr2", "v10_searched"):
+                if f"{mod_name}.weight" not in new_weights:
+                    new_weights[f"{mod_name}.weight"] = np.zeros((d, d), dtype=np.float32)
+                    new_weights[f"{mod_name}.bias"] = np.zeros((d,), dtype=np.float32)
 
     inserts_by_idx: dict[int, int] = {}
     for idx in args.insert_after:
@@ -136,6 +165,18 @@ def main() -> None:
 
     new_config = {
         **config,
+        **(
+            {}
+            if not args.widen_inputs
+            else {
+                "compact_version": COMPACT_VERSION,
+                "globals": GLOBAL_NUMBERS,
+                "options": OPTION_NUMBERS,
+                "card_numbers": CARD_NUMBERS,
+                "zones": ZONES,
+                "kinds": KINDS,
+            }
+        ),
         "layers": dst_l,
         "leader_adaln": use_adaln,
         **({"opp_leader_adaln": True} if args.opp_leader_adaln else {}),

@@ -6,6 +6,7 @@ import {
   leaderInstanceId,
 } from "../board.js";
 import { type GameState } from "../model.js";
+import { blockSemantics } from "./effect-semantics.js";
 import {
   cards as defaultCardDatabase,
   type CardDatabase,
@@ -26,6 +27,7 @@ export function blockActions(
       },
     ];
   }
+  const semantics = blockSemantics(state, playerId);
   return [
     ...(canLeaderBlock(state, playerId, db)
       ? [
@@ -33,6 +35,7 @@ export function blockActions(
             actionId: `r${state.revision}:block:${leaderInstanceId(playerId)}`,
             type: "block" as const,
             blockerInstanceId: leaderInstanceId(playerId),
+            ...(semantics ? { semantics } : {}),
             summary: `Block with ${actionCardLabel(state, playerId, leaderInstanceId(playerId), true, db)}`,
           },
         ]
@@ -43,6 +46,7 @@ export function blockActions(
         actionId: `r${state.revision}:block:${card.instanceId}`,
         type: "block" as const,
         blockerInstanceId: card.instanceId,
+        ...(semantics ? { semantics } : {}),
         summary: `Block with ${actionCardLabel(state, playerId, card.instanceId, false, db)}`,
       })),
     {

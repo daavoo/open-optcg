@@ -1,4 +1,5 @@
 import { formatMechanics } from "./format.js";
+import type { ActionSemantics } from "@one-piece-sim/protocol";
 import { op07BattleMechanics } from "./op07-battle.js";
 import { op07MainMechanics } from "./op07-main.js";
 import { op07OnPlayMechanics } from "./op07-on-play.js";
@@ -550,3 +551,43 @@ registerRemovalImmunities([
   ...promoRemovalImmunities,
   ...st14RemovalImmunities,
 ]);
+
+export function legacyTriggerSemantics(
+  cardNumber: string,
+  optionId: string,
+): ActionSemantics | undefined {
+  switch (cardNumber) {
+    case "OP04-016":
+    case "OP13-021":
+      return { payoff: ["power"], powerDelta: -3000, duration: "turn" };
+    case "OP12-039":
+      return { payoff: ["power"], powerDelta: 3000, duration: "turn" };
+    case "EB04-028":
+    case "OP11-061":
+      return {
+        payoff: ["to-hand"],
+        destination: { zone: "hand", player: "owner" },
+      };
+    case "OP02-068":
+      return {
+        payoff: ["to-deck"],
+        destination: { zone: "deck", player: "owner", position: "bottom" },
+      };
+    case "OP12-113":
+      return {
+        payoff: optionId !== "activate" ? ["play", "knock-out"] : ["play"],
+      };
+    case "OP10-109":
+    case "OP13-116":
+    case "ST36-002":
+    case "P-088":
+      return { payoff: ["draw"] };
+    case "OP12-057":
+      return { payoff: ["draw"], cost: { trashesFromHand: 1 } };
+    case "OP11-079":
+    case "OP11-081":
+      return { payoff: ["don"], ramps: { active: 0, rested: 1 } };
+    default:
+      return undefined;
+  }
+}

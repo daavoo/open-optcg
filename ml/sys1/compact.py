@@ -40,7 +40,7 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 
 # Feature flags, COMPACT_VERSION, and zone counts must stay in sync with packages/agents/src/scorer/compact.ts.
 FEATURES = frozenset(filter(None, os.environ.get("SYS1_COMPACT_FEATURES", "").split(",")))
-COMPACT_VERSION = 9
+COMPACT_VERSION = 10
 V6_ZONES = 28
 ZONES = V6_ZONES + (2 if "life-order" in FEATURES else 0)
 V1_ZONES = 16
@@ -52,9 +52,10 @@ POOLED_ZONES = (16, 17)
 HIDDEN_INDICES = (*range(35, 49), *range(9, 23))
 AUX_DIM = len(HIDDEN_INDICES)
 TYPES = 11
+BLOCK_TYPE, COUNTER_TYPE, COUNTER_EVENT_TYPE, RESOLVE_EFFECT_TYPE, RESOLVE_TRIGGER_TYPE = 4, 5, 6, 8, 9
 KINDS = 13
 V7_KINDS = 12
-KIND_MODE, KIND_OTHER, KIND_FACE_DOWN = 7, 11, 12
+KIND_CONFIRM, KIND_POSITION, KIND_MODE, KIND_CARD, KIND_ORDER, KIND_OTHER, KIND_FACE_DOWN = 2, 4, 7, 8, 10, 11, 12
 CARD_INDEX = 2
 V4_CARD_NUMBERS = 20
 V5_CARD_NUMBERS = V4_CARD_NUMBERS + 6 + 1
@@ -75,7 +76,23 @@ V4_OPTION_NUMBERS = V3_OPTION_NUMBERS + 3 + PAYOFF_KINDS
 V8_OPTION_NUMBERS = V4_OPTION_NUMBERS + 8
 OPTION_TRIGGER_COLUMN = V8_OPTION_NUMBERS
 V9_OPTION_NUMBERS = OPTION_TRIGGER_COLUMN + 1
-OPTION_NUMBERS = V9_OPTION_NUMBERS
+GRANTABLE_KEYWORDS = 6
+SEMANTIC_ZONES = 8
+RESTRICTION_TAGS = 7
+OPTION_V10_PAYOFF_COLUMN = V9_OPTION_NUMBERS
+OPTION_V10_KEYWORD_COLUMN = OPTION_V10_PAYOFF_COLUMN + PAYOFF_KINDS
+OPTION_V10_ATTACK_ACTIVE_COLUMN = OPTION_V10_KEYWORD_COLUMN + GRANTABLE_KEYWORDS
+OPTION_V10_DURATION_COLUMN = OPTION_V10_ATTACK_ACTIVE_COLUMN + 1
+OPTION_V10_POWER_COLUMN = OPTION_V10_DURATION_COLUMN + 3
+OPTION_V10_DON_COLUMN = OPTION_V10_POWER_COLUMN + 3
+OPTION_V10_COST_COLUMN = OPTION_V10_DON_COLUMN + 4
+OPTION_V10_DEST_ZONE_COLUMN = OPTION_V10_COST_COLUMN + 7
+OPTION_V10_DEST_META_COLUMN = OPTION_V10_DEST_ZONE_COLUMN + SEMANTIC_ZONES
+OPTION_V10_SOURCE_ZONE_COLUMN = OPTION_V10_DEST_META_COLUMN + 3
+OPTION_V10_RESTRICTION_COLUMN = OPTION_V10_SOURCE_ZONE_COLUMN + SEMANTIC_ZONES
+OPTION_V10_SIGNALS_COLUMN = OPTION_V10_RESTRICTION_COLUMN + RESTRICTION_TAGS
+V10_OPTION_NUMBERS = OPTION_V10_SIGNALS_COLUMN + 8
+OPTION_NUMBERS = V10_OPTION_NUMBERS
 OPTION_ROW_COLUMN = 22
 V6_GLOBAL_NUMBERS = 45
 V9_GLOBAL_NUMBERS = V6_GLOBAL_NUMBERS + 2
@@ -159,7 +176,7 @@ class CompactCorpus:
     def load(cls, paths: list[Path]) -> "CompactCorpus":
         parts = [np.load(p) for p in paths]
         for p, part in zip(paths, parts):
-            if int(part["version"]) not in (8, COMPACT_VERSION):
+            if int(part["version"]) not in (8, 9, COMPACT_VERSION):
                 raise SystemExit(f"{p} is compact version {int(part['version'])}, not {COMPACT_VERSION}")
         fields = [f for f in cls.__dataclass_fields__]
         widths = {"glob": GLOBAL_NUMBERS, "card_num": CARD_NUMBERS, "option_num": OPTION_NUMBERS}
@@ -328,7 +345,10 @@ def lora_target(name: str, include_inputs: bool = False) -> bool:
     specialist can separate deck-local combo cards from vanilla peers."""
     if name.startswith(("blocks.", "policy", "value")):
         return True
-    if include_inputs and name.startswith(("option_num", "ptr1", "ptr2", "option_card", "card_num")):
+    if include_inputs and name.startswith((
+        "option_num", "ptr1", "ptr2", "v10_ptr1", "v10_ptr2", "v10_searched",
+        "searched_card", "option_card", "card_num",
+    )):
         return True
     return False
 
@@ -445,6 +465,10 @@ class CompactScorer(nn.Module):
         self.searched_card = Linear(d, d)
         self.ptr1 = Linear(d, d)
         self.ptr2 = Linear(d, d)
+        self.has_v10_ptrs = opts > V9_OPTION_NUMBERS
+        self.v10_ptr1 = Linear(d, d) if self.has_v10_ptrs else None
+        self.v10_ptr2 = Linear(d, d) if self.has_v10_ptrs else None
+        self.v10_searched = Linear(d, d) if self.has_v10_ptrs else None
         adaln_dim = 2 * d if self.opp_leader_adaln else d
         self.blocks = [Block(d, heads, adaln=self.leader_adaln, adaln_dim=adaln_dim) for _ in range(layers)]
         self.norm = LayerNorm(d)
@@ -521,16 +545,51 @@ class CompactScorer(nn.Module):
             return gathered * (ptr >= 0)[..., None]
 
         has_row = (oi[..., 4] >= 0)[..., None]
-        has_searched = (oi[..., 5] >= 0)[..., None]
-        options = (
-            self.type(mx.maximum(oi[..., 0], 0))
-            + self.kind(mx.maximum(oi[..., 1], 0))
-            + self.option_num(batch["option_num"])
-            + self.ptr1(pointed(oi[..., 2]))
-            + self.ptr2(pointed(oi[..., 3]))
-            + self.option_card(opt_card_vec) * has_row
-            + self.searched_card(searched_card_vec) * has_searched
-        )
+        if self.has_v10_ptrs:
+            t = oi[..., 0]
+            knd = oi[..., 1]
+            is_v10_p1 = (t == RESOLVE_TRIGGER_TYPE) | (
+                (t == RESOLVE_EFFECT_TYPE)
+                & ((knd == KIND_CONFIRM) | (knd == KIND_POSITION) | (knd == KIND_ORDER))
+            )
+            is_v10_p2 = (
+                (t == BLOCK_TYPE)
+                | (t == COUNTER_TYPE)
+                | (t == COUNTER_EVENT_TYPE)
+                | ((t == RESOLVE_EFFECT_TYPE) & (knd != KIND_CARD))
+            )
+            is_v10_searched = (
+                (t != RESOLVE_EFFECT_TYPE) | (knd != KIND_CARD) | (oi[..., 2] >= 0)
+            ) & (oi[..., 5] >= 0)
+            p1_v9 = mx.where(is_v10_p1, -1, oi[..., 2])
+            p1_v10 = mx.where(is_v10_p1, oi[..., 2], -1)
+            p2_v9 = mx.where(is_v10_p2, -1, oi[..., 3])
+            p2_v10 = mx.where(is_v10_p2, oi[..., 3], -1)
+            has_v9_searched = ((oi[..., 5] >= 0) & (~is_v10_searched))[..., None]
+            has_v10_searched = is_v10_searched[..., None]
+            options = (
+                self.type(mx.maximum(t, 0))
+                + self.kind(mx.maximum(knd, 0))
+                + self.option_num(batch["option_num"])
+                + self.ptr1(pointed(p1_v9))
+                + self.ptr2(pointed(p2_v9))
+                + self.option_card(opt_card_vec) * has_row
+                + self.searched_card(searched_card_vec) * has_v9_searched
+                + self.v10_ptr1(pointed(p1_v10)) * (p1_v10 >= 0)[..., None]
+                + self.v10_ptr2(pointed(p2_v10)) * (p2_v10 >= 0)[..., None]
+                + self.v10_searched(searched_card_vec) * has_v10_searched
+            )
+        else:
+            has_searched = (oi[..., 5] >= 0)[..., None]
+            options = (
+                self.type(mx.maximum(oi[..., 0], 0))
+                + self.kind(mx.maximum(oi[..., 1], 0))
+                + self.option_num(batch["option_num"])
+                + self.ptr1(pointed(oi[..., 2]))
+                + self.ptr2(pointed(oi[..., 3]))
+                + self.option_card(opt_card_vec) * has_row
+                + self.searched_card(searched_card_vec) * has_searched
+            )
         glob = self.glob(batch["glob"])[:, None]
         card_keep = batch["card_mask"]
         pools, pool_keep = [], []
@@ -625,11 +684,21 @@ def globals_of(config: dict) -> int:
 
 def options_of(config: dict) -> int:
     """The option numbers a checkpoint was trained with: 28 before version 4,
-    47 before version 8, 55 in version 8."""
+    47 before version 8, 55 in version 8, 56 in version 9."""
     version = config.get("compact_version", 1)
     return config.get(
         "options",
-        V3_OPTION_NUMBERS if version < 4 else V4_OPTION_NUMBERS if version < 8 else V8_OPTION_NUMBERS if version < 9 else OPTION_NUMBERS,
+        (
+            V3_OPTION_NUMBERS
+            if version < 4
+            else V4_OPTION_NUMBERS
+            if version < 8
+            else V8_OPTION_NUMBERS
+            if version < 9
+            else V9_OPTION_NUMBERS
+            if version < 10
+            else OPTION_NUMBERS
+        ),
     )
 
 
@@ -697,7 +766,7 @@ def known_options(decisions: list[dict], opts: int) -> list[dict]:
     """`decisions` with option numbers past `opts` dropped (or older shorter
     records zero-padded up to `opts`); trailing columns default to 0."""
     target = OPTION_INDEX + opts
-    if all(
+    if opts > V9_OPTION_NUMBERS and all(
         (len(d["compact"]["options"]) == 0 or len(d["compact"]["options"][0]) == target)
         for d in decisions
     ):
@@ -711,6 +780,23 @@ def known_options(decisions: list[dict], opts: int) -> list[dict]:
             options = raw[:, :target].copy()
         else:
             options = np.pad(raw, ((0, 0), (0, target - raw.shape[1])))
+        if opts <= V9_OPTION_NUMBERS and len(options):
+            t = options[:, 0]
+            knd = options[:, 1]
+            clear_p1 = (t == RESOLVE_TRIGGER_TYPE) | (
+                (t == RESOLVE_EFFECT_TYPE)
+                & np.isin(knd, (KIND_CONFIRM, KIND_POSITION, KIND_ORDER))
+            )
+            clear_p2 = np.isin(t, (BLOCK_TYPE, COUNTER_TYPE, COUNTER_EVENT_TYPE)) | (
+                (t == RESOLVE_EFFECT_TYPE) & (knd != KIND_CARD)
+            )
+            options[clear_p1, 2] = -1
+            options[clear_p2, 3] = -1
+            if options.shape[1] > OPTION_INDEX + OPTION_ROW_COLUMN:
+                clear_searched = (
+                    (t != RESOLVE_EFFECT_TYPE) | (knd != KIND_CARD) | (options[:, 2] >= 0)
+                )
+                options[clear_searched, OPTION_INDEX + OPTION_ROW_COLUMN] = -1
         if opts <= V4_OPTION_NUMBERS and len(options):
             options[options[:, 1] == KIND_MODE, 2] = -1
             face_down = options[:, 1] == KIND_FACE_DOWN
@@ -751,6 +837,18 @@ def load_widened(model: "CompactScorer", path: Path, strict: bool = True) -> Non
         have, want = weights[key], layer.weight.shape
         if have.shape[1] < want[1]:
             weights[key] = mx.concatenate([have, mx.zeros((have.shape[0], want[1] - have.shape[1]), dtype=have.dtype)], axis=1)
+        lora_a_key = key[: -len(".weight")] + ".lora_a"
+        if lora_a_key in weights and weights[lora_a_key].shape[1] < want[1]:
+            ha = weights[lora_a_key]
+            weights[lora_a_key] = mx.concatenate([ha, mx.zeros((ha.shape[0], want[1] - ha.shape[1]), dtype=ha.dtype)], axis=1)
+    for mod_name in ("v10_ptr1", "v10_ptr2", "v10_searched"):
+        mod = getattr(model, mod_name, None)
+        if mod is not None and f"{mod_name}.weight" not in weights:
+            weights[f"{mod_name}.weight"] = mx.zeros_like(mod.weight)
+            weights[f"{mod_name}.bias"] = mx.zeros_like(mod.bias)
+            if "lora_a" in mod and f"{mod_name}.lora_a" not in weights:
+                weights[f"{mod_name}.lora_a"] = mod.lora_a
+                weights[f"{mod_name}.lora_b"] = mx.zeros_like(mod.lora_b)
     kinds, want_kinds = weights["kind.weight"], model.kind.weight.shape[0]
     if kinds.shape[0] < want_kinds:
         weights["kind.weight"] = mx.concatenate([kinds, mx.repeat(kinds[KIND_OTHER : KIND_OTHER + 1], want_kinds - kinds.shape[0], axis=0)])
@@ -877,6 +975,14 @@ class CompactPolicy:
                 include_inputs=bool(config["lora"].get("inputs", False)),
             )
         weights = dict(mx.load(str(checkpoint / "weights.safetensors")))
+        for mod_name in ("v10_ptr1", "v10_ptr2", "v10_searched"):
+            mod = getattr(self.model, mod_name, None)
+            if mod is not None and f"{mod_name}.weight" not in weights:
+                weights[f"{mod_name}.weight"] = mx.zeros_like(mod.weight)
+                weights[f"{mod_name}.bias"] = mx.zeros_like(mod.bias)
+                if "lora_a" in mod and f"{mod_name}.lora_a" not in weights:
+                    weights[f"{mod_name}.lora_a"] = mod.lora_a
+                    weights[f"{mod_name}.lora_b"] = mx.zeros_like(mod.lora_b)
         if baked is not None:
             for name in [k for k in weights if k.split(".")[0] in ("card_proj", "card_aux", "text_encoder")]:
                 weights.pop(name)

@@ -48,6 +48,12 @@ OPTION_TYPES = (
 # Intra-turn main-phase / immediate modal decision types eligible for 2-ply expansion
 TWO_PLY_ROOT_TYPES = frozenset({1, 7, 8})
 INTRA_TURN_TYPES = frozenset({1, 2, 3, 7, 8})
+NON_MAIN_BINARY_TYPES = frozenset({4, 5, 6, 8, 9})
+KW_SHORT_NAMES = ("Blk", "Rush", "RushC", "Banish", "Unblk", "DblAtk")
+OPTION_V10_KW_COL = 5 + 72
+OPTION_V10_INERT_COL = 5 + 129
+KIND_SKIP = 3
+KIND_MODE = 7
 
 
 def load_card_names(cards_path: Path) -> list[str]:
@@ -67,8 +73,11 @@ def snapshot_fingerprint(snap: dict) -> str:
 
 def option_tag(opts_arr: np.ndarray, cards_arr: np.ndarray, oi: int, card_names: list[str]) -> tuple[int, str, str]:
     otype = int(round(float(opts_arr[oi, 0])))
+    knd = int(round(float(opts_arr[oi, 1])))
     tname = OPTION_TYPES[otype] if 0 <= otype < len(OPTION_TYPES) else f"t{otype}"
     p1_ptr = int(round(float(opts_arr[oi, 2])))
+    p2_ptr = int(round(float(opts_arr[oi, 3])))
+    src_row = int(round(float(opts_arr[oi, 4])))
     opt_row = int(round(float(opts_arr[oi, OPTION_INDEX + OPTION_ROW_COLUMN])))
     code = ""
     if 0 <= opt_row < len(card_names):
@@ -77,8 +86,45 @@ def option_tag(opts_arr: np.ndarray, cards_arr: np.ndarray, oi: int, card_names:
         cr = int(round(float(cards_arr[p1_ptr, 0])))
         if 0 <= cr < len(card_names):
             code = card_names[cr]
+    elif 0 <= src_row < len(card_names):
+        code = card_names[src_row]
+    extras: list[str] = []
+    if otype == 8:
+        if knd == KIND_SKIP:
+            extras.append("skip")
+        elif 0 <= p2_ptr < len(cards_arr):
+            cr2 = int(round(float(cards_arr[p2_ptr, 0])))
+            if 0 <= cr2 < len(card_names) and card_names[cr2] != code:
+                extras.append(f"->{card_names[cr2]}")
+    if opts_arr.shape[1] > OPTION_V10_INERT_COL:
+        if otype == 8:
+            kws = [
+                KW_SHORT_NAMES[k]
+                for k in range(len(KW_SHORT_NAMES))
+                if float(opts_arr[oi, OPTION_V10_KW_COL + k]) > 0.5
+            ]
+            if kws:
+                extras.append("[" + "+".join(kws) + "]")
+        if float(opts_arr[oi, OPTION_V10_INERT_COL]) > 0.5:
+            extras.append("inert")
+    if extras:
+        code = f"{code}{''.join(extras)}" if code else "".join(extras)
     label = f"{tname}:{code}" if code else tname
     return otype, code, label
+
+
+def non_inert_effect_indices(opts_arr: np.ndarray, include_skip: bool = False) -> list[int]:
+    """Indices of options in a `resolve-effect` prompt that actually execute a non-inert effect."""
+    has_inert_col = opts_arr.shape[1] > OPTION_V10_INERT_COL
+    out: list[int] = []
+    for j in range(len(opts_arr)):
+        knd = int(round(float(opts_arr[j, 1])))
+        if not include_skip and knd == KIND_SKIP:
+            continue
+        if has_inert_col and float(opts_arr[j, OPTION_V10_INERT_COL]) > 0.5:
+            continue
+        out.append(j)
+    return out
 
 
 def load_snapshots(
@@ -257,13 +303,25 @@ def completed_q_improved_policy(
     c_visit: float = 24.0,
     c_scale: float = 0.25,
 ) -> tuple[np.ndarray, float]:
-    """Danihelka et al. (ICLR 2022) completed-Q Gumbel policy improvement."""
+    """Danihelka et al. (ICLR 2022) completed-Q Gumbel policy improvement.
+
+    Floors the prior ONLY for visited actions that strictly beat greedy (`qa > q_grd`)
+    so confirmed dead-action discoveries (`p ~ 1e-9`) can overtake greedy without
+    leaking uniform probability mass onto unvisited or losing moves."""
     p = np.maximum(np.asarray(probs, dtype=np.float64), 1e-12)
     p = p / p.sum()
-    logits = np.log(p)
     if not visited_q:
         return p.astype(np.float32), 0.0
-    total_n = sum(visited_n.get(a, 1) for a in visited_q)
+    K = max(len(p), 1)
+    greedy = int(np.argmax(p))
+    q_grd = visited_q.get(greedy, float(np.mean(list(visited_q.values()))))
+    p_prior = p.copy()
+    floor_val = 0.20 / K
+    for a, qa in visited_q.items():
+        if qa > q_grd + 1e-6 and p_prior[a] < floor_val:
+            p_prior[a] = floor_val
+    p_prior = p_prior / p_prior.sum()
+    logits = np.log(np.maximum(p_prior, 1e-12))
     max_n = max(visited_n.get(a, 1) for a in visited_q)
     # Probability-weighted mixed value for unvisited actions (fallback to simple mean if weight tiny)
     w_sum = sum(p[a] for a in visited_q)
@@ -295,8 +353,18 @@ def main() -> None:
     ap.add_argument("--max-roots", type=int, default=110)
     ap.add_argument("--top-actions", type=int, default=4)
     ap.add_argument("--tail-actions", type=int, default=5)
-    ap.add_argument("--two-ply-roots", type=int, default=3, help="max non-greedy root actions expanded to ply 2")
-    ap.add_argument("--two-ply-actions", type=int, default=4, help="follow-up actions expanded per ply-2 child")
+    ap.add_argument("--two-ply-roots", type=int, default=3, help="max non-greedy root actions expanded to ply 2+")
+    ap.add_argument("--two-ply-actions", type=int, default=4, help="follow-up actions expanded per child state")
+    ap.add_argument("--macro-depth", type=int, default=5,
+                    help="max intra-turn macro-chain plies (play/activate -> resolve-effect* -> follow-up)")
+    ap.add_argument("--macro-beam", type=int, default=2,
+                    help="top beams retained per (root, action) at each macro depth >= 3")
+    ap.add_argument("--max-main-anchors", type=int, default=24,
+                    help="max contrastive main-phase anchor roots retained when greedy decisively wins")
+    ap.add_argument("--effect-chain-depth", type=int, default=4,
+                    help="max forced single-branch resolve-effect steps traversed to reach real modal/target choices")
+    ap.add_argument("--opponent-weights", default="oplay-meta-stats.json",
+                    help="optional meta stats JSON to weight fresh-game opponent matchups by ladder playRate")
     ap.add_argument("--screen-rollouts", type=int, default=6)
     ap.add_argument("--rollouts", type=int, default=20)
     ap.add_argument("--survivors", type=int, default=4)
@@ -375,13 +443,26 @@ def main() -> None:
         if len(roots) >= args.max_roots:
             return False
         p_arr = np.asarray(probs, dtype=np.float64)
-        if len(p_arr) < 3:
+        opts_arr = np.asarray(comp["options"])
+        cards_arr = np.asarray(comp["cards"])
+        otypes = {int(round(float(opts_arr[j, 0]))) for j in range(len(opts_arr))}
+        min_opts = 2 if (otypes & NON_MAIN_BINARY_TYPES) else 3
+        if len(p_arr) < min_opts:
             return False
-        if snap is not None:
-            fp = snapshot_fingerprint(snap)
-            if fp in seen_root_fp:
+        # Skip fizzled resolve-effect decisions where <=1 non-inert option exists (e.g. targetless modal prompt).
+        if otypes == {8} and opts_arr.shape[1] > OPTION_V10_INERT_COL:
+            live_eff = non_inert_effect_indices(opts_arr, include_skip=True)
+            if len(live_eff) < 2 or len(non_inert_effect_indices(opts_arr, include_skip=False)) == 0:
                 return False
-            seen_root_fp.add(fp)
+        has_prefix = prefix_spec is not None and len(prefix_spec.get("prefix", ())) > 0
+        if snap is not None and not has_prefix:
+            fp = snapshot_fingerprint(snap)
+        else:
+            tags_sig = "|".join(option_tag(opts_arr, cards_arr, j, card_names)[2] for j in range(min(len(opts_arr), 8)))
+            fp = hashlib.sha1(f"ns:{turn}:{seat}:{opp_ldr}:{len(opts_arr)}:{tags_sig}".encode()).hexdigest()[:16]
+        if fp in seen_root_fp:
+            return False
+        seen_root_fp.add(fp)
         cands, gumbel = gumbel_select(p_arr, comp, card_names, args.top_actions, args.tail_actions, rng)
         if len(cands) < 2:
             return False
@@ -415,24 +496,43 @@ def main() -> None:
                     leader_decks[args.pilot_leader] = custom
             pilot_decks = leader_decks.get(args.pilot_leader, [])
             opp_ldrs = sorted(opp_set) if opp_set else sorted(l for l in leader_decks if l != args.pilot_leader)
+            opp_play_rates: dict[str, float] = {}
+            if args.opponent_weights:
+                ow_p = Path(args.opponent_weights)
+                if not ow_p.is_absolute():
+                    ow_p = (ML / ow_p).resolve()
+                if ow_p.exists():
+                    raw_ow = json.loads(ow_p.read_text())
+                    if isinstance(raw_ow, dict) and "leaders" in raw_ow:
+                        opp_play_rates = {row["code"]: float(row["playRate"]) for row in raw_ow["leaders"]}
             f_specs = []
-            for ol in opp_ldrs:
-                odecks = leader_decks.get(ol, [])
-                if not odecks or not pilot_decks:
-                    continue
-                for g in range(args.fresh_games):
-                    pd = pilot_decks[g % len(pilot_decks)]
-                    od = odecks[g % len(odecks)]
-                    if g % 2 == 0:
-                        f_specs.append({"p1": pd, "p2": od, "p1_l": args.pilot_leader, "p2_l": ol, "seed": f"{args.seed}-f-{ol}-{g}"})
-                    else:
-                        f_specs.append({"p1": od, "p2": pd, "p1_l": ol, "p2_l": args.pilot_leader, "seed": f"{args.seed}-f-{ol}-{g}"})
+            valid_opps = [ol for ol in opp_ldrs if leader_decks.get(ol) and pilot_decks]
+            if valid_opps:
+                total_games = args.fresh_games * len(valid_opps)
+                weights = np.array([max(opp_play_rates.get(ol, 0.005), 0.002) ** 0.7 for ol in valid_opps], dtype=np.float64)
+                weights = weights / weights.sum()
+                per_opp = np.maximum(2, np.round(weights * total_games).astype(int))
+                for ol, n_g in zip(valid_opps, per_opp):
+                    odecks = leader_decks[ol]
+                    for g in range(int(n_g)):
+                        pd = pilot_decks[g % len(pilot_decks)]
+                        od = odecks[g % len(odecks)]
+                        if g % 2 == 0:
+                            f_specs.append({"p1": pd, "p2": od, "p1_l": args.pilot_leader, "p2_l": ol, "seed": f"{args.seed}-f-{ol}-{g}"})
+                        else:
+                            f_specs.append({"p1": od, "p2": pd, "p1_l": ol, "p2_l": args.pilot_leader, "seed": f"{args.seed}-f-{ol}-{g}"})
             rng.shuffle(f_specs)
-            fresh_slots = min(args.concurrent // 2, len(f_specs), 64)
+            fresh_slots = min(args.concurrent // 2, len(f_specs), 32)
             f_cur = 0
             f_act: dict[int, dict] = {}
             f_open: dict[int, dict] = {}
-            fresh_budget = max(0, args.max_roots // 2)
+            mode_reserved = max(6, args.max_roots // 4)
+            fresh_budget = max(0, (args.max_roots - mode_reserved) // 2)
+            main_early_cap = max(2, fresh_budget // 4)
+            main_mid_cap = max(4, (fresh_budget * 3) // 5)
+            n_early_main = 0
+            n_total_main = 0
+            n_mode_roots = 0
 
             def enq_fresh(slots: list[int]) -> list[dict]:
                 nonlocal f_cur
@@ -452,7 +552,7 @@ def main() -> None:
                         f_act.pop(int(r["id"]), None)
                     else:
                         f_open[int(r["id"])] = r
-                while f_open and len(roots) < fresh_budget:
+                while f_open and (len(roots) < fresh_budget or n_mode_roots < mode_reserved):
                     actions: dict[int, int] = {}
                     by_pol: dict[str, list[tuple[int, dict]]] = collections.defaultdict(list)
                     for sl, r in f_open.items():
@@ -468,19 +568,52 @@ def main() -> None:
                             op_l = st["p2_l"] if seat == "p1" else st["p1_l"]
                             turn = int(r.get("turn", 0))
                             snap = r.get("snapshot") if isinstance(r.get("snapshot"), dict) and "players" in r.get("snapshot") else None
+                            opts_r = np.asarray(r["compact"]["options"])
+                            otypes_r = {int(round(float(opts_r[j, 0]))) for j in range(len(opts_r))}
+                            has_mode = any(int(round(float(opts_r[j, 0]))) == 8 and int(round(float(opts_r[j, 1]))) == KIND_MODE for j in range(len(opts_r)))
+                            is_non_main = bool(otypes_r & NON_MAIN_BINARY_TYPES)
+                            non_mode_count = len(roots) - n_mode_roots
+                            if has_mode:
+                                harvest_p = 1.0 if n_mode_roots < mode_reserved else (0.5 if non_mode_count < fresh_budget else 0.0)
+                            elif non_mode_count >= fresh_budget:
+                                harvest_p = 0.0
+                            elif 8 in otypes_r:
+                                harvest_p = 0.35
+                            elif is_non_main:
+                                harvest_p = 0.20 if turn >= 5 else 0.06
+                            elif turn >= 7:
+                                harvest_p = 0.14 if n_total_main < main_mid_cap else 0.0
+                            else:
+                                harvest_p = 0.04 if (n_early_main < main_early_cap and n_total_main < main_mid_cap) else 0.0
+                            min_len = 2 if is_non_main else 3
                             if (
-                                len(roots) < fresh_budget
+                                len(roots) < (fresh_budget + mode_reserved)
                                 and my_l == args.pilot_leader
                                 and args.min_turn <= turn <= args.max_turn
-                                and len(probs) >= 3
-                                and rng.random() < (0.35 if snap is not None else 0.14)
+                                and len(probs) >= min_len
+                                and harvest_p > 0.0
+                                and rng.random() < harvest_p
                             ):
                                 pspec = None if snap is not None else {
                                     "p1": st["p1"], "p2": st["p2"], "seed": st["seed"], "prefix": list(st["prefix"])
                                 }
-                                try_add_root(my_l, op_l, seat, turn, r["compact"], probs, val, snap, pspec)
-                            u = rng.random()
-                            act = sample_with_u(probs, u)
+                                if try_add_root(my_l, op_l, seat, turn, r["compact"], probs, val, snap, pspec):
+                                    if has_mode:
+                                        n_mode_roots += 1
+                                    elif not is_non_main:
+                                        n_total_main += 1
+                                        if turn < 7:
+                                            n_early_main += 1
+                            # 20% exploratory play/activate/effect sampling for the pilot seat so fresh games visit multi-card combo states
+                            exp_cands = [
+                                j for j in range(len(opts_r))
+                                if int(round(float(opts_r[j, 0]))) in TWO_PLY_ROOT_TYPES
+                                and (opts_r.shape[1] <= OPTION_V10_INERT_COL or float(opts_r[j, OPTION_V10_INERT_COL]) < 0.5)
+                            ] if my_l == args.pilot_leader else []
+                            if exp_cands and rng.random() < 0.20:
+                                act = int(exp_cands[int(rng.integers(0, len(exp_cands)))])
+                            else:
+                                act = sample_with_u(probs, rng.random())
                             st["prefix"].append(act)
                             actions[sl] = act
                     replies = env.step(actions)
@@ -493,13 +626,72 @@ def main() -> None:
                             freed.append(sl)
                         else:
                             f_open[sl] = r
-                    if freed and f_cur < len(f_specs) and len(roots) < fresh_budget:
+                    if freed and f_cur < len(f_specs) and (len(roots) < fresh_budget or n_mode_roots < mode_reserved):
                         for r in env.reset(enq_fresh(freed)):
                             if r.get("done"):
                                 f_act.pop(int(r["id"]), None)
                             else:
                                 f_open[int(r["id"])] = r
-            print(f"harvested {len(roots)} fresh roots (incl. non-snapshot counters/attacks) in {time.perf_counter()-t0:.1f}s", flush=True)
+            print(f"harvested {len(roots)} fresh roots ({n_mode_roots} KIND_MODE modal roots) in {time.perf_counter()-t0:.1f}s", flush=True)
+
+        # Stage 0b: step mid/late-game snapshots (`turn >= 6`) forward up to 12 micro-steps with
+        # exploratory play/activate sampling to harvest live Turn 6..14 `resolve-effect` modal & target roots!
+        modal_budget = min(args.max_roots - len(roots), max(6, args.max_roots // 4))
+        late_snaps = [(ml, ol, s) for (ml, ol, s) in raw_snaps if int(s.get("turn", 0)) >= 6][:64]
+        if modal_budget > 0 and late_snaps:
+            before_modal = len(roots)
+            m_specs = []
+            m_act: dict[int, dict] = {}
+            for sl, (ml, ol, s) in enumerate(late_snaps):
+                sd = f"{args.seed}-msnap-{sl}"
+                m_act[sl] = {"my_l": ml, "op_l": ol, "snap": s, "seed": sd, "prefix": []}
+                m_specs.append(make_snapshot_spec(sl, s, sd))
+            m_open = {int(r["id"]): r for r in env.reset(m_specs) if not r.get("done")}
+            for _step_m in range(14):
+                if not m_open or (len(roots) - before_modal) >= modal_budget:
+                    break
+                m_actions: dict[int, int] = {}
+                by_pol_m: dict[str, list[tuple[int, dict]]] = collections.defaultdict(list)
+                for sl, r in m_open.items():
+                    st = m_act[sl]
+                    seat = r["seat"]
+                    p_seat_l = st["snap"]["players"][seat]["leader"]["cardNumber"]
+                    by_pol_m[p_seat_l if p_seat_l in policies else "base"].append((sl, r))
+                for key, items in by_pol_m.items():
+                    ps, vs = policies[key].score([r for _, r in items], chunk=args.chunk)
+                    for (sl, r), probs, val in zip(items, ps, vs):
+                        st = m_act[sl]
+                        seat = r["seat"]
+                        p_seat_l = st["snap"]["players"][seat]["leader"]["cardNumber"]
+                        opts_r = np.asarray(r["compact"]["options"])
+                        has_eff = any(int(round(float(opts_r[j, 0]))) == 8 for j in range(len(opts_r)))
+                        has_mode = any(int(round(float(opts_r[j, 0]))) == 8 and int(round(float(opts_r[j, 1]))) == KIND_MODE for j in range(len(opts_r)))
+                        if (
+                            (len(roots) - before_modal) < modal_budget
+                            and p_seat_l == args.pilot_leader
+                            and len(st["prefix"]) > 0
+                            and has_eff
+                            and len(probs) >= 2
+                            and rng.random() < (1.0 if has_mode else 0.45)
+                        ):
+                            try_add_root(
+                                st["my_l"], st["op_l"], seat, int(r.get("turn", st["snap"].get("turn", 0))),
+                                r["compact"], probs, val, st["snap"],
+                                {"seed": st["seed"], "prefix": list(st["prefix"])},
+                            )
+                        exp_c = [
+                            j for j in range(len(opts_r))
+                            if int(round(float(opts_r[j, 0]))) in TWO_PLY_ROOT_TYPES
+                            and (opts_r.shape[1] <= OPTION_V10_INERT_COL or float(opts_r[j, OPTION_V10_INERT_COL]) < 0.5)
+                        ] if p_seat_l == args.pilot_leader else []
+                        if exp_c and rng.random() < 0.40:
+                            act = int(exp_c[int(rng.integers(0, len(exp_c)))])
+                        else:
+                            act = sample_with_u(probs, rng.random())
+                        st["prefix"].append(act)
+                        m_actions[sl] = act
+                m_open = {int(r["id"]): r for r in env.step(m_actions) if not r.get("done") and int(r["id"]) in m_act}
+            print(f"harvested {len(roots) - before_modal} mid/late pending-effect roots from snapshots in {time.perf_counter()-t0:.1f}s", flush=True)
 
         # Fill remaining root slots from snapshot pool
         snap_cursor = 0
@@ -572,9 +764,14 @@ def main() -> None:
                         actions[sl] = int(prefix[job["p_pos"]])
                         job["p_pos"] += 1
                     elif job["f_pos"] < len(job["forced"]):
-                        idx = int(job["forced"][job["f_pos"]])
-                        job["f_pos"] += 1
-                        actions[sl] = min(idx, max(len(r["compact"]["options"]) - 1, 0))
+                        if r["seat"] != rt["seat"]:
+                            job["f_pos"] = len(job["forced"])
+                            ldr = rt["opp_leader"]
+                            by_pol[ldr if ldr in policies else "base"].append((sl, r))
+                        else:
+                            idx = int(job["forced"][job["f_pos"]])
+                            job["f_pos"] += 1
+                            actions[sl] = min(idx, max(len(r["compact"]["options"]) - 1, 0))
                     else:
                         ldr = rt["leader"] if r["seat"] == rt["seat"] else rt["opp_leader"]
                         by_pol[ldr if ldr in policies else "base"].append((sl, r))
@@ -649,11 +846,12 @@ def main() -> None:
                 for _, a in c_eligible[: args.two_ply_roots]:
                     probe_pairs.append((rid, a))
 
-            # Capture exact child decision s_1 deterministically using k=0 seed
-            active_c: dict[int, tuple[int, int, str, int]] = {}
+            # Capture exact child decision s_1 (and fast-forward through single-branch resolve-effect links
+            # up to --effect-chain-depth so `activate -> confirm -> single-target -> mode` lands directly on `mode`!)
+            active_c: dict[int, dict] = {}
             open_c: dict[int, dict] = {}
             c_cur = 0
-            raw_children: list[tuple[int, int, str, dict]] = []
+            raw_children: list[tuple[int, int, str, list[int], list[tuple[dict, int]], dict]] = []
             while c_cur < len(probe_pairs):
                 chunk_p = probe_pairs[c_cur : c_cur + args.concurrent]
                 c_cur += len(chunk_p)
@@ -661,7 +859,7 @@ def main() -> None:
                 for sl, (rid, a) in enumerate(chunk_p):
                     rt = roots[rid]
                     sd = rt["prefix_spec"]["seed"] if rt["prefix_spec"] is not None else f"{args.seed}-rt{rid}-k0"
-                    active_c[sl] = (rid, a, sd, 0)
+                    active_c[sl] = {"rid": rid, "a": a, "sd": sd, "pos": 0, "chain": [int(a)], "links": []}
                     if rt["snapshot"] is not None:
                         specs.append(make_snapshot_spec(sl, rt["snapshot"], sd))
                     else:
@@ -672,62 +870,319 @@ def main() -> None:
                     acts = {}
                     nxt_active = {}
                     for sl, r in open_c.items():
-                        rid, a, sd, pos = active_c[sl]
+                        st_c = active_c[sl]
+                        rid, a, sd, pos = st_c["rid"], st_c["a"], st_c["sd"], st_c["pos"]
                         rt = roots[rid]
                         pref = rt["prefix_spec"]["prefix"] if rt["prefix_spec"] is not None else ()
                         if pos < len(pref):
                             acts[sl] = int(pref[pos])
-                            nxt_active[sl] = (rid, a, sd, pos + 1)
+                            nxt_active[sl] = {**st_c, "pos": pos + 1}
                         elif pos == len(pref):
                             acts[sl] = int(a)
-                            nxt_active[sl] = (rid, a, sd, pos + 1)
+                            nxt_active[sl] = {**st_c, "pos": pos + 1}
                         else:
-                            # We are at s_1 right after action `a`!
-                            if r["seat"] == rt["seat"] and len(r["compact"]["options"]) >= 2:
-                                opts1 = np.asarray(r["compact"]["options"])
-                                ot1 = {int(round(float(opts1[j, 0]))) for j in range(len(opts1))}
-                                if ot1 & INTRA_TURN_TYPES:
-                                    raw_children.append((rid, a, sd, r))
+                            opts1 = np.asarray(r["compact"]["options"])
+                            ot1 = {int(round(float(opts1[j, 0]))) for j in range(len(opts1))}
+                            # If we are inside an intra-turn resolve-effect step with exactly 1 non-skip/non-inert
+                            # continuation, step through it automatically toward the real modal/target choice!
+                            if (
+                                r["seat"] == rt["seat"]
+                                and ot1 == {8}
+                                and len(st_c["chain"]) < max(1, args.effect_chain_depth)
+                            ):
+                                live_links = non_inert_effect_indices(opts1, include_skip=False)
+                                if len(live_links) == 1:
+                                    only_idx = int(live_links[0])
+                                    acts[sl] = only_idx
+                                    nxt_active[sl] = {
+                                        **st_c,
+                                        "pos": pos + 1,
+                                        "chain": [*st_c["chain"], only_idx],
+                                        "links": [*st_c["links"], (r["compact"], only_idx)],
+                                    }
+                                    continue
+                            if r["seat"] == rt["seat"] and len(opts1) >= 2 and (ot1 & INTRA_TURN_TYPES):
+                                if ot1 == {8} and opts1.shape[1] > OPTION_V10_INERT_COL:
+                                    if len(non_inert_effect_indices(opts1, include_skip=False)) == 0:
+                                        continue
+                                raw_children.append((rid, a, sd, st_c["chain"], st_c["links"], r))
                     if not acts:
                         break
                     active_c = nxt_active
                     open_c = {int(r["id"]): r for r in env.step(acts) if not r.get("done") and int(r["id"]) in active_c}
 
-            print(f"ply-2 expansion: {len(raw_children)}/{len(probe_pairs)} intra-turn child states found", flush=True)
-            # Score children and pick follow-up actions b (top-2 + 2 diverse tail favoring play/activate)
+            print(f"ply-2+ chain expansion: {len(raw_children)}/{len(probe_pairs)} intra-turn/modal child states found", flush=True)
+            # Score children and pick follow-up actions b (covering all non-inert modal branches when <= two_ply_actions)
             s2_jobs = []
             s2_meta = []
-            child_by_pol: dict[str, list[tuple[int, int, str, dict]]] = collections.defaultdict(list)
+            child_by_pol: dict[str, list[tuple[int, int, str, list[int], list[tuple[dict, int]], dict]]] = collections.defaultdict(list)
             for item in raw_children:
                 rid = item[0]
                 ldr = roots[rid]["leader"]
                 child_by_pol[ldr if ldr in policies else "base"].append(item)
             for key, items in child_by_pol.items():
-                ps, vs = policies[key].score([it[3] for it in items], chunk=args.chunk)
-                for (rid, a, sd, r1), probs1, val1 in zip(items, ps, vs):
+                ps, vs = policies[key].score([it[5] for it in items], chunk=args.chunk)
+                for (rid, a, sd, chain_pref, chain_links, r1), probs1, val1 in zip(items, ps, vs):
                     p1 = np.asarray(probs1, dtype=np.float64)
-                    b_cands, _ = gumbel_select(
-                        p1, r1["compact"], card_names, 2, max(0, args.two_ply_actions - 2), rng, prefer_types=TWO_PLY_ROOT_TYPES
-                    )
+                    opts1 = np.asarray(r1["compact"]["options"])
+                    ot1 = {int(round(float(opts1[j, 0]))) for j in range(len(opts1))}
+                    if ot1 == {8}:
+                        live_b = non_inert_effect_indices(opts1, include_skip=True)
+                        if 2 <= len(live_b) <= args.two_ply_actions:
+                            b_cands = live_b
+                        else:
+                            b_cands, _ = gumbel_select(
+                                p1, r1["compact"], card_names, 2, max(0, args.two_ply_actions - 2), rng, prefer_types=TWO_PLY_ROOT_TYPES
+                            )
+                    else:
+                        b_cands, _ = gumbel_select(
+                            p1, r1["compact"], card_names, 2, max(0, args.two_ply_actions - 2), rng, prefer_types=TWO_PLY_ROOT_TYPES
+                        )
+                    greedy_b = int(np.argmax(p1))
+                    if greedy_b not in b_cands:
+                        b_cands = [greedy_b, *b_cands[: max(1, args.two_ply_actions - 1)]]
                     children[(rid, a)] = {
                         "compact": r1["compact"],
                         "probs": p1.astype(np.float32),
                         "v_init": float(val1),
-                        "greedy_b": int(np.argmax(p1)),
+                        "greedy_b": greedy_b,
                         "b_cands": b_cands,
+                        "chain_prefix": chain_pref,
+                        "chain_links": chain_links,
                         "seed": sd,
                         "wins": collections.defaultdict(list),
                     }
                     for b in b_cands:
                         for k in range(args.screen_rollouts):
                             jid = len(s2_jobs)
-                            s2_jobs.append({"job_id": jid, "root_id": rid, "forced": [a, b], "k": k, "seed": sd})
+                            s2_jobs.append({"job_id": jid, "root_id": rid, "forced": [*chain_pref, b], "k": k, "seed": sd})
                             s2_meta.append((rid, a, b, k))
 
             s2_res = run_jobs(s2_jobs, f"stage-1b 2-ply ({args.screen_rollouts}r)")
             for jid, (rid, a, b, _k) in enumerate(s2_meta):
                 if jid in s2_res:
                     children[(rid, a)]["wins"][b].append(s2_res[jid])
+
+        # Stage 1c: Deeper intra-turn macro-chain beam expansion (plies 3..macro_depth)
+        best_macro: dict[tuple[int, int], dict] = {}
+        active_beams: list[dict] = []
+        for (rid, a), ch in children.items():
+            if not ch["wins"]:
+                continue
+            opts1 = np.asarray(ch["compact"]["options"])
+            cards1 = np.asarray(ch["compact"]["cards"])
+            ot1_is_eff = all(int(round(float(opts1[j, 0]))) == 8 for j in range(len(opts1)))
+            base_links = [
+                (lc, li, np.full(len(lc["options"]), 1.0 / max(len(lc["options"]), 1), dtype=np.float32))
+                for lc, li in ch.get("chain_links", ())
+            ]
+            b_scored = sorted(
+                [(float(np.mean(ws)), b) for b, ws in ch["wins"].items() if ws],
+                reverse=True,
+            )
+            if not b_scored:
+                continue
+            top_wr, top_b = b_scored[0]
+            _, _, tb0 = option_tag(opts1, cards1, top_b, card_names)
+            best_macro[(rid, a)] = {
+                "forced": [*ch["chain_prefix"], top_b],
+                "links": [*base_links, (ch["compact"], top_b, ch["probs"])],
+                "q": 2.0 * top_wr - 1.0,
+                "seed": ch["seed"],
+                "tags": [tb0],
+                "b0": top_b,
+            }
+            if args.macro_depth >= 3:
+                for wr_b, b in b_scored[: max(1, args.macro_beam)]:
+                    b_otype = int(round(float(opts1[b, 0])))
+                    # Stop expanding once an attack (3) or pass (10) was chosen in main phase
+                    if b_otype in (3, 10):
+                        continue
+                    _, _, tb = option_tag(opts1, cards1, b, card_names)
+                    active_beams.append({
+                        "rid": rid,
+                        "a": a,
+                        "seed": ch["seed"],
+                        "forced": [*ch["chain_prefix"], b],
+                        "links": [*base_links, (ch["compact"], b, ch["probs"])],
+                        "q": 2.0 * wr_b - 1.0,
+                        "in_effect": ot1_is_eff,
+                        "tags": [tb],
+                        "b0": b,
+                    })
+
+        for depth in range(3, args.macro_depth + 1):
+            if not active_beams:
+                break
+            # Advance active beams to their next intra-turn pilot decision state
+            raw_d: list[tuple[dict, list[int], list[tuple[dict, int, np.ndarray]], dict]] = []
+            b_cur = 0
+            while b_cur < len(active_beams):
+                chunk_b = active_beams[b_cur : b_cur + args.concurrent]
+                b_cur += len(chunk_b)
+                act_map: dict[int, dict] = {}
+                specs = []
+                for sl, bm in enumerate(chunk_b):
+                    rt = roots[bm["rid"]]
+                    act_map[sl] = {
+                        "bm": bm,
+                        "pos": 0,
+                        "chain": list(bm["forced"]),
+                        "links": list(bm["links"]),
+                        "auto_steps": 0,
+                    }
+                    if rt["snapshot"] is not None:
+                        specs.append(make_snapshot_spec(sl, rt["snapshot"], bm["seed"]))
+                    else:
+                        ps = rt["prefix_spec"]
+                        specs.append(make_prefix_spec(sl, ps["p1"], ps["p2"], ps["seed"]))
+                open_d = {int(r["id"]): r for r in env.reset(specs) if not r.get("done")}
+                while open_d:
+                    acts = {}
+                    nxt_map = {}
+                    for sl, r in open_d.items():
+                        st_d = act_map[sl]
+                        bm = st_d["bm"]
+                        rt = roots[bm["rid"]]
+                        pref = rt["prefix_spec"]["prefix"] if rt["prefix_spec"] is not None else ()
+                        pos = st_d["pos"]
+                        total_pre = len(pref) + len(st_d["chain"])
+                        if pos < len(pref):
+                            acts[sl] = int(pref[pos])
+                            nxt_map[sl] = {**st_d, "pos": pos + 1}
+                        elif pos < total_pre:
+                            if r["seat"] != rt["seat"]:
+                                continue
+                            f_idx = int(st_d["chain"][pos - len(pref)])
+                            acts[sl] = min(f_idx, max(len(r["compact"]["options"]) - 1, 0))
+                            nxt_map[sl] = {**st_d, "pos": pos + 1}
+                        else:
+                            if r["seat"] != rt["seat"]:
+                                continue
+                            opts_d = np.asarray(r["compact"]["options"])
+                            ot_d = {int(round(float(opts_d[j, 0]))) for j in range(len(opts_d))}
+                            if ot_d == {8} and st_d["auto_steps"] < max(1, args.effect_chain_depth):
+                                live_links = non_inert_effect_indices(opts_d, include_skip=False)
+                                if len(live_links) == 1:
+                                    only_i = int(live_links[0])
+                                    p_uni = np.full(len(opts_d), 1.0 / max(len(opts_d), 1), dtype=np.float32)
+                                    acts[sl] = only_i
+                                    nxt_map[sl] = {
+                                        **st_d,
+                                        "pos": pos + 1,
+                                        "auto_steps": st_d["auto_steps"] + 1,
+                                        "chain": [*st_d["chain"], only_i],
+                                        "links": [*st_d["links"], (r["compact"], only_i, p_uni)],
+                                    }
+                                    continue
+                            if len(opts_d) >= 2 and (ot_d & INTRA_TURN_TYPES):
+                                if ot_d == {8} and opts_d.shape[1] > OPTION_V10_INERT_COL:
+                                    if len(non_inert_effect_indices(opts_d, include_skip=False)) == 0:
+                                        continue
+                                raw_d.append((bm, st_d["chain"], st_d["links"], r))
+                    if not acts:
+                        break
+                    act_map = nxt_map
+                    open_d = {int(r["id"]): r for r in env.step(acts) if not r.get("done") and int(r["id"]) in act_map}
+
+            if not raw_d:
+                break
+            d_jobs = []
+            d_meta: list[tuple[dict, list[int], list[tuple[dict, int, np.ndarray]], dict, np.ndarray, int, bool]] = []
+            by_pol_d: dict[str, list[tuple[dict, list[int], list[tuple[dict, int, np.ndarray]], dict]]] = collections.defaultdict(list)
+            for tup in raw_d:
+                ldr = roots[tup[0]["rid"]]["leader"]
+                by_pol_d[ldr if ldr in policies else "base"].append(tup)
+
+            for key, items in by_pol_d.items():
+                ps_d, _ = policies[key].score([it[3] for it in items], chunk=args.chunk)
+                for (bm, ch_pref, ch_links, r_d), pr_d in zip(items, ps_d):
+                    pd = np.asarray(pr_d, dtype=np.float64)
+                    opts_d = np.asarray(r_d["compact"]["options"])
+                    crds_d = np.asarray(r_d["compact"]["cards"])
+                    ot_d = {int(round(float(opts_d[j, 0]))) for j in range(len(opts_d))}
+                    is_eff_d = (ot_d == {8})
+                    if is_eff_d:
+                        live_c = non_inert_effect_indices(opts_d, include_skip=True)
+                        if 2 <= len(live_c) <= args.two_ply_actions:
+                            c_cands = live_c
+                        else:
+                            # Prioritize highest-power active my-board targets + Gumbel
+                            scored_t = []
+                            for j in live_c:
+                                t_ptr = int(round(float(opts_d[j, 2])))
+                                pwr_t = float(crds_d[t_ptr, 2]) if (0 <= t_ptr < len(crds_d) and int(crds_d[t_ptr, 1]) == 2) else 0.0
+                                scored_t.append((pwr_t, float(pd[j]), j))
+                            scored_t.sort(reverse=True)
+                            c_cands = [j for _, _, j in scored_t[: args.two_ply_actions]]
+                    else:
+                        # Main-phase follow-up: prioritize keyword-buffed leader swings + play/activate + greedy
+                        c_cands, _ = gumbel_select(
+                            pd, r_d["compact"], card_names, 2, max(0, args.two_ply_actions - 2), rng,
+                            prefer_types=frozenset({1, 3, 7}),
+                        )
+                        opp_ldr_slot = next((idx for idx, c in enumerate(crds_d) if int(c[1]) == 4), -1)
+                        if opp_ldr_slot >= 0 and crds_d.shape[1] >= 22:
+                            kw_atks = [
+                                j for j in range(len(opts_d))
+                                if int(round(float(opts_d[j, 0]))) == 3
+                                and int(round(float(opts_d[j, 3]))) == opp_ldr_slot
+                                and 0 <= int(round(float(opts_d[j, 2]))) < len(crds_d)
+                                and any(float(crds_d[int(round(float(opts_d[j, 2]))), kw_c]) > 0.5 for kw_c in (17, 19, 20, 21))
+                            ]
+                            for ka in kw_atks:
+                                if ka not in c_cands:
+                                    c_cands = [ka, *c_cands[: max(1, args.two_ply_actions - 1)]]
+                    grd_c = int(np.argmax(pd))
+                    if grd_c not in c_cands:
+                        c_cands = [grd_c, *c_cands[: max(1, args.two_ply_actions - 1)]]
+                    for c_act in c_cands:
+                        midx = len(d_meta)
+                        d_meta.append((bm, ch_pref, ch_links, r_d["compact"], pd.astype(np.float32), c_act, is_eff_d))
+                        for k in range(args.screen_rollouts):
+                            jid = len(d_jobs)
+                            d_jobs.append({"job_id": jid, "root_id": bm["rid"], "forced": [*ch_pref, c_act], "k": k, "seed": bm["seed"]})
+
+            if not d_jobs:
+                break
+            d_res = run_jobs(d_jobs, f"stage-1c {depth}-ply ({args.screen_rollouts}r)")
+            d_wins: dict[int, list[float]] = collections.defaultdict(list)
+            for jid in range(len(d_jobs)):
+                if jid in d_res:
+                    d_wins[jid // args.screen_rollouts].append(d_res[jid])
+
+            by_ra_next: dict[tuple[int, int], list[tuple[float, dict]]] = collections.defaultdict(list)
+            for midx, (bm, ch_pref, ch_links, comp_d, probs_d, c_act, is_eff_d) in enumerate(d_meta):
+                ws = d_wins.get(midx, [])
+                if not ws:
+                    continue
+                qd = 2.0 * float(np.mean(ws)) - 1.0
+                opts_d = np.asarray(comp_d["options"])
+                crds_d = np.asarray(comp_d["cards"])
+                _, _, tc = option_tag(opts_d, crds_d, c_act, card_names)
+                c_otype = int(round(float(opts_d[c_act, 0])))
+                new_bm = {
+                    "rid": bm["rid"],
+                    "a": bm["a"],
+                    "seed": bm["seed"],
+                    "forced": [*ch_pref, c_act],
+                    "links": [*ch_links, (comp_d, c_act, probs_d)],
+                    "q": qd,
+                    "in_effect": is_eff_d,
+                    "tags": [*bm["tags"], tc],
+                    "b0": bm["b0"],
+                }
+                cur_best = best_macro.get((bm["rid"], bm["a"]))
+                if cur_best is None or qd > cur_best["q"] + (0.0 if bm["in_effect"] else 0.02):
+                    best_macro[(bm["rid"], bm["a"])] = new_bm
+                if c_otype not in (3, 10) and (is_eff_d or qd >= bm["q"] - 0.05):
+                    by_ra_next[(bm["rid"], bm["a"])].append((qd, new_bm))
+
+            active_beams = []
+            for _ra, cands_bm in by_ra_next.items():
+                cands_bm.sort(key=lambda x: x[0], reverse=True)
+                for _, nbm in cands_bm[: max(1, args.macro_beam)]:
+                    active_beams.append(nbm)
 
         # Stage 2: Sequential Halving confirmation (`args.rollouts` total CRN rollouts on top `args.survivors` root actions)
         survivors: dict[int, list[tuple[int, int | None]]] = {}
@@ -741,15 +1196,10 @@ def main() -> None:
                 q1 = (2.0 * float(np.mean(w1)) - 1.0) if w1 else 0.0
                 best_b = None
                 q_use = q1
-                ch = children.get((rid, a))
-                if ch and ch["wins"]:
-                    b_means = [(float(np.mean(ws)), b) for b, ws in ch["wins"].items() if ws]
-                    if b_means:
-                        best_wr2, best_b2 = max(b_means)
-                        q2 = 2.0 * best_wr2 - 1.0
-                        if q2 > q1 + 0.04:
-                            q_use = q2
-                            best_b = best_b2
+                mc = best_macro.get((rid, a))
+                if mc is not None and mc["q"] > q1 + 0.04:
+                    q_use = mc["q"]
+                    best_b = int(mc["b0"])
                 sh_score = float(rt["gumbel"][a]) + float(logits[a]) + (args.c_visit + args.screen_rollouts) * args.c_scale * q_use
                 scored.append((sh_score, a, best_b))
             scored.sort(reverse=True)
@@ -764,16 +1214,17 @@ def main() -> None:
         for rt in roots:
             rid = rt["root_id"]
             for a, b_opt in survivors[rid]:
-                ch = children.get((rid, a))
-                if b_opt is not None and ch is not None and rid not in combo_seeds:
-                    combo_seeds[rid] = ch["seed"]
+                mc = best_macro.get((rid, a))
+                if b_opt is not None and mc is not None and rid not in combo_seeds:
+                    combo_seeds[rid] = mc["seed"]
         for rt in roots:
             rid = rt["root_id"]
             shared_combo_sd = combo_seeds.get(rid)
             for a, b_opt in survivors[rid]:
-                forced = [a] if b_opt is None else [a, b_opt]
-                # Pair survivors on the exact same deck shuffle seed when a 2-ply combo is present
-                # so (a, b*) and greedy share identical hidden cards (strict CRN).
+                mc_a = best_macro.get((rid, a))
+                forced = [a] if (b_opt is None or mc_a is None) else list(mc_a["forced"])
+                # Pair survivors on the exact same deck shuffle seed when a multi-ply combo is present
+                # so the macro-chain and greedy share identical hidden cards (strict CRN).
                 for k in range(args.screen_rollouts, args.rollouts):
                     jid = len(s2c_jobs)
                     sh_seed = (
@@ -812,6 +1263,18 @@ def main() -> None:
     tag_stats: dict[str, list[float]] = collections.defaultdict(list)
     n_roots_kept = 0
     n_ply2_kept = 0
+    n_main_anchors = 0
+
+    def sharpen_link_probs(prior: np.ndarray, target_idx: int, mass: float = 0.88) -> np.ndarray:
+        n_l = len(prior)
+        if n_l <= 1:
+            return np.ones(n_l, dtype=np.float32)
+        rem = np.maximum(np.asarray(prior, dtype=np.float64).copy(), 0.0)
+        rem[target_idx] = 0.0
+        rs = float(rem.sum())
+        out = (rem / rs * (1.0 - mass)) if rs > 1e-9 else np.full(n_l, (1.0 - mass) / (n_l - 1), dtype=np.float64)
+        out[target_idx] = mass
+        return out.astype(np.float32)
 
     for rt in roots:
         rid = rt["root_id"]
@@ -827,26 +1290,72 @@ def main() -> None:
         q_grd = visited_q.get(rt["greedy"], float(np.mean(list(visited_q.values()))))
         best_a = max(visited_q, key=lambda x: visited_q[x])
         gap_wr = 0.5 * (visited_q[best_a] - q_grd)  # in win-rate [0, 1]
-        if gap_wr < args.min_gap:
-            continue
-        pi_imp, v_mix = completed_q_improved_policy(rt["probs"], visited_q, visited_n, args.c_visit, args.c_scale)
         opts_arr = np.asarray(rt["compact"]["options"])
         cards_arr = np.asarray(rt["compact"]["cards"])
+        is_mode_root = any(
+            int(round(float(opts_arr[j, 0]))) == 8 and int(round(float(opts_arr[j, 1]))) == KIND_MODE
+            for j in range(len(opts_arr))
+        )
+        tested_non_greedy_play_act = any(
+            a != rt["greedy"] and int(round(float(opts_arr[a, 0]))) in (1, 7)
+            for a in visited_q
+        )
+        is_contrastive_anchor = False
+        if gap_wr < args.min_gap:
+            # Keep contrastive KIND_MODE anchors and bounded main-phase non-spam anchors
+            # where greedy decisively beats tested play/activate alternatives!
+            other_qs = [qa for a, qa in visited_q.items() if a != rt["greedy"]]
+            if other_qs:
+                anchor_margin = 0.5 * (q_grd - max(other_qs))
+                if anchor_margin >= args.min_gap:
+                    if is_mode_root:
+                        is_contrastive_anchor = True
+                        gap_wr = anchor_margin
+                    elif tested_non_greedy_play_act and n_main_anchors < args.max_main_anchors:
+                        is_contrastive_anchor = True
+                        gap_wr = anchor_margin
+                        n_main_anchors += 1
+            if not is_contrastive_anchor:
+                continue
+        pi_imp, v_mix = completed_q_improved_policy(rt["probs"], visited_q, visited_n, args.c_visit, args.c_scale)
         _, _, tag_best = option_tag(opts_arr, cards_arr, best_a, card_names)
         _, _, tag_grd = option_tag(opts_arr, cards_arr, rt["greedy"], card_names)
         b_follow = best_b_map.get((rid, best_a))
-        full_tag = f"{tag_best}->{option_tag(np.asarray(children[(rid, best_a)]['compact']['options']), np.asarray(children[(rid, best_a)]['compact']['cards']), b_follow, card_names)[2]}" if b_follow is not None and (rid, best_a) in children else tag_best
+        mc_best = best_macro.get((rid, best_a)) if b_follow is not None else None
+        if is_contrastive_anchor:
+            full_tag = f"anchor:{tag_grd}"
+        elif mc_best is not None and mc_best.get("tags"):
+            full_tag = "->".join([tag_best, *mc_best["tags"]])
+        else:
+            full_tag = f"{tag_best}->{option_tag(np.asarray(children[(rid, best_a)]['compact']['options']), np.asarray(children[(rid, best_a)]['compact']['cards']), b_follow, card_names)[2]}" if b_follow is not None and (rid, best_a) in children else tag_best
         tag_stats[full_tag].append(gap_wr)
 
         kept_records.append({"compact": rt["compact"], "probs": pi_imp})
         kept_v.append(float(max(q_grd, v_mix)))
-        kept_w.append(float(np.clip(gap_wr * 2.0, 0.15, 1.0)))
+        w_val = float(np.clip(gap_wr * (1.2 if is_contrastive_anchor else 2.0), 0.15, 0.55 if is_contrastive_anchor else 1.0))
+        kept_w.append(w_val)
         kept_leaders.append(rt["leader"])
         kept_opps.append(rt["opp_leader"])
         kept_tags.append(full_tag)
         n_roots_kept += 1
 
-        if rt["snapshot"] is not None:
+        # Emit every intermediate state along a confirmed winning multi-ply macro-chain!
+        if not is_contrastive_anchor and mc_best is not None:
+            v_best_confirmed = float(visited_q[best_a])
+            for link_comp, link_idx, link_prior in mc_best.get("links", ()):
+                n_l = len(link_comp["options"])
+                if n_l >= 2 and 0 <= link_idx < n_l:
+                    pi_link = sharpen_link_probs(link_prior, link_idx, mass=0.88)
+                    _, _, t_lnk = option_tag(np.asarray(link_comp["options"]), np.asarray(link_comp["cards"]), link_idx, card_names)
+                    kept_records.append({"compact": link_comp, "probs": pi_link})
+                    kept_v.append(max(q_grd, v_best_confirmed))
+                    kept_w.append(float(np.clip(gap_wr * 1.75, 0.15, 0.85)))
+                    kept_leaders.append(rt["leader"])
+                    kept_opps.append(rt["opp_leader"])
+                    kept_tags.append(f"macro:{t_lnk}")
+                    n_ply2_kept += 1
+
+        if rt["snapshot"] is not None and (rt["prefix_spec"] is None or len(rt["prefix_spec"].get("prefix", ())) == 0):
             pre_s = rt["snapshot"]
             search_starts.append({
                 "snapshot": pre_s,
@@ -887,6 +1396,20 @@ def main() -> None:
                 kept_opps.append(rt["opp_leader"])
                 kept_tags.append(t1)
                 n_ply2_kept += 1
+                # Also emit intermediate single-choice effect links (`confirm -> accept`, `choose -> target`)
+                # so the policy executes the full resolved chain without dropping out mid-effect.
+                for link_comp, link_idx in ch.get("chain_links", ()):
+                    n_l = len(link_comp["options"])
+                    if n_l >= 2 and 0 <= link_idx < n_l:
+                        pi_link = np.full(n_l, 0.08 / max(n_l - 1, 1), dtype=np.float32)
+                        pi_link[link_idx] = 0.92
+                        kept_records.append({"compact": link_comp, "probs": pi_link})
+                        kept_v.append(float(max(qg1, v1)))
+                        kept_w.append(float(np.clip(g1 * 1.5, 0.15, 0.75)))
+                        kept_leaders.append(rt["leader"])
+                        kept_opps.append(rt["opp_leader"])
+                        kept_tags.append(f"chain:{tb}")
+                        n_ply2_kept += 1
 
     if kept_records:
         corpus = CompactCorpus.from_records(kept_records)

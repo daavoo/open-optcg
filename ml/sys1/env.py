@@ -32,7 +32,7 @@ FAILED = ROOT / "checkpoints" / "failed-games.jsonl"
 FEATURES = frozenset(filter(None, os.environ.get("SYS1_COMPACT_FEATURES", "").split(",")))
 GLOBAL_NUMBERS = 47 + 2 * sum(name in FEATURES for name in ("next-don", "replacements"))
 CARD_WIDTH = 2 + 38 + ("life-order" in FEATURES)
-OPTION_WIDTH = 5 + 56
+OPTION_WIDTH = 5 + 130
 
 
 def unpack(results: list[dict]) -> list[dict]:
@@ -47,10 +47,12 @@ def unpack(results: list[dict]) -> list[dict]:
         if packed is not None and "deflated" in packed:
             values = np.frombuffer(zlib.decompress(base64.b64decode(packed["deflated"]), -15), dtype=np.float32)
             cards_end = GLOBAL_NUMBERS + packed["cards"] * CARD_WIDTH
+            opt_count = int(packed["options"])
+            opt_width = (len(values) - cards_end) // opt_count if opt_count > 0 else OPTION_WIDTH
             r["compact"] = {
                 "global": values[:GLOBAL_NUMBERS],
                 "cards": values[GLOBAL_NUMBERS:cards_end].reshape(packed["cards"], CARD_WIDTH),
-                "options": values[cards_end:].reshape(packed["options"], OPTION_WIDTH),
+                "options": values[cards_end:].reshape(opt_count, opt_width),
             }
         if "next" in r:
             unpack([r["next"]])

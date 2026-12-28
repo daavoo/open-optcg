@@ -51,6 +51,7 @@ def rebase_lora(
     rank: int | None = None,
     alpha: float | None = None,
     damping: float = 0.95,
+    lora_inputs: bool | None = None,
 ) -> bool:
     """Write a warm-rebased LoRA checkpoint to `out` if `old_adapter`'s base and
     `new_base` share architecture; return False when architectures differ so the
@@ -93,17 +94,27 @@ def rebase_lora(
     rebased_layers = 0
     absorbed_vals: list[float] = []
 
+    include_inputs = bool(lora_meta.get("inputs", False)) if lora_inputs is None else bool(lora_inputs)
+
     for key, w_new in list(new_w.items()):
         if not (key.endswith(".weight") and w_new.ndim == 2):
             continue
         module = key[: -len(".weight")]
-        if module in ("card", "zone", "type", "kind") or not lora_target(module):
+        if module in ("card", "zone", "type", "kind") or not lora_target(module, include_inputs=include_inputs):
             continue
         out_dim, in_dim = w_new.shape
         a_key, b_key = f"{module}.lora_a", f"{module}.lora_b"
         w_old = adapter_w.get(key)
         a_old = adapter_w.get(a_key)
         b_old = adapter_w.get(b_key)
+        if w_old is not None and w_old.shape[0] == out_dim and w_old.shape[1] < in_dim:
+            w_old = np.concatenate(
+                [w_old, np.zeros((out_dim, in_dim - w_old.shape[1]), dtype=np.float32)], axis=1
+            )
+        if a_old is not None and a_old.shape[1] < in_dim:
+            a_old = np.concatenate(
+                [a_old, np.zeros((a_old.shape[0], in_dim - a_old.shape[1]), dtype=np.float32)], axis=1
+            )
         if (w_old is not None and a_old is not None and b_old is not None
                 and w_old.shape == w_new.shape):
             d_spec = old_scale * (b_old @ a_old)
@@ -144,7 +155,12 @@ def rebase_lora(
     out_cfg = {
         **new_cfg,
         "init": str(new_base),
-        "lora": {"rank": r, "alpha": a_val, "base": str(new_base)},
+        "lora": {
+            "rank": r,
+            "alpha": a_val,
+            "base": str(new_base),
+            **({"inputs": True} if include_inputs else {}),
+        },
         "rebased_from": {
             "adapter": str(old_adapter),
             "damping": damping,
@@ -164,6 +180,8 @@ def main() -> None:
     parser.add_argument("--rank", type=int, default=None)
     parser.add_argument("--alpha", type=float, default=None)
     parser.add_argument("--damping", type=float, default=0.95)
+    parser.add_argument("--lora-inputs", action="store_true", default=None,
+                        help="force include_inputs=True when rebasing onto new base")
     args = parser.parse_args()
 
     ok = rebase_lora(
@@ -173,6 +191,7 @@ def main() -> None:
         rank=args.rank,
         alpha=args.alpha,
         damping=args.damping,
+        lora_inputs=args.lora_inputs,
     )
     if not ok:
         raise SystemExit("incompatible architectures between old adapter base and --new-base")

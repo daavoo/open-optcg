@@ -9,6 +9,7 @@ import {
   donAddedByProgram,
   payoffOfEffect,
 } from "../action-costs.js";
+import { activationSemantics, playCardSemantics } from "../effect-semantics.js";
 import { fieldDonCount } from "../../don.js";
 import { eventActivationCost, playCostFromHand } from "../../hand-price.js";
 import { activationSummary } from "../../board.js";
@@ -42,7 +43,13 @@ function playCardAnnotations(
   db: CardDatabase,
 ): Pick<
   PlayCardOffer,
-  "selectsNothing" | "grants" | "donGift" | "cost" | "ramps" | "payoff"
+  | "selectsNothing"
+  | "grants"
+  | "donGift"
+  | "cost"
+  | "ramps"
+  | "payoff"
+  | "semantics"
 > {
   const player = state.players[playerId];
   const syntheticBoardCard: BoardCard = {
@@ -99,7 +106,22 @@ function playCardAnnotations(
   const live = candidates.filter(
     (program) => !programSelectsNothing(postPlayState, ctx, program, db),
   );
-  if (live.length === 0) return { selectsNothing: true as const };
+  if (live.length === 0) {
+    // Playing a Character or Stage still puts a permanent card onto the field (unlike fizzling an Event),
+    // so `selectsNothing` records that its ability has no current target while `semantics.inert` stays false.
+    const semantics = playCardSemantics(
+      postPlayState,
+      playerId,
+      instance,
+      [],
+      false,
+      db,
+    );
+    return {
+      selectsNothing: true as const,
+      ...(semantics ? { semantics } : {}),
+    };
+  }
 
   let grants: PlayCardOffer["grants"];
   let donGift: PlayCardOffer["donGift"];
@@ -122,12 +144,21 @@ function playCardAnnotations(
     }
   }
   const orderedPayoffs = PAYOFF_KINDS.filter((kind) => payoffs.has(kind));
+  const semantics = playCardSemantics(
+    postPlayState,
+    playerId,
+    instance,
+    live,
+    false,
+    db,
+  );
   return {
     ...(grants ? { grants } : {}),
     ...(donGift ? { donGift } : {}),
     ...(actionCost ? { cost: actionCost } : {}),
     ...(ramps ? { ramps } : {}),
     ...(orderedPayoffs.length > 0 ? { payoff: orderedPayoffs } : {}),
+    ...(semantics ? { semantics } : {}),
   };
 }
 
@@ -225,6 +256,24 @@ export function handOffers(
           : {}),
       };
       const eventRamps = donAddedByProgram(eventProgram.program);
+      const eventSelectsNothing = programSelectsNothing(
+        state,
+        { sourcePlayerId: playerId, source: instance },
+        eventProgram.program,
+        db,
+      );
+      const eventSemantics = activationSemantics(
+        state,
+        playerId,
+        instance,
+        eventProgram.program,
+        {
+          inert: eventSelectsNothing,
+          cost: eventCost,
+          ...(eventRamps ? { ramps: eventRamps } : {}),
+        },
+        db,
+      );
       const optionId = `mechanic-event:${instance.instanceId}`;
       actions.push({
         actionId: `r${state.revision}:activate:${optionId}`,
@@ -232,17 +281,11 @@ export function handOffers(
         optionId,
         sourceCardNumber: instance.cardNumber,
         sourceInstanceId: instance.instanceId,
-        ...(programSelectsNothing(
-          state,
-          { sourcePlayerId: playerId, source: instance },
-          eventProgram.program,
-          db,
-        )
-          ? { selectsNothing: true as const }
-          : {}),
+        ...(eventSelectsNothing ? { selectsNothing: true as const } : {}),
         ...(eventGrant ? { grants: eventGrant } : {}),
         ...(Object.keys(eventCost).length > 0 ? { cost: eventCost } : {}),
         ...(eventRamps ? { ramps: eventRamps } : {}),
+        ...(eventSemantics ? { semantics: eventSemantics } : {}),
         summary: activationSummary(
           definition.cardNumber,
           "[Main]",

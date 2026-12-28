@@ -11,6 +11,7 @@ import {
   donAddedByOptionalPayoff,
   payoffOfEffect,
 } from "./action-costs.js";
+import { pendingOptionSemantics } from "./effect-semantics.js";
 import {
   type ActionCost,
   type CardZoneName,
@@ -174,6 +175,14 @@ export function pendingEffectActions(
   return getEffectOptions(state, db).map(
     ({ optionId, summary, ...optionMetadata }) => {
       const option = describeEffectOption(state, playerId, optionId, db);
+      const semantics = pendingOptionSemantics(
+        state,
+        playerId,
+        pendingEffect,
+        optionId,
+        option,
+        db,
+      );
       return {
         actionId: `r${state.revision}:effect:${optionId}`,
         type: "resolve-effect",
@@ -196,6 +205,7 @@ export function pendingEffectActions(
         ...(cost && option.kind === "confirm" ? { cost } : {}),
         ...(payoff && option.kind === "confirm" ? { payoff } : {}),
         ...(ramps && option.kind === "confirm" ? { ramps } : {}),
+        ...(semantics ? { semantics } : {}),
         summary,
       };
     },

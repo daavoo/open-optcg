@@ -39,6 +39,9 @@ import {
   V8_CARD_NUMBERS,
   V8_GLOBAL_NUMBERS,
   V8_OPTION_NUMBERS,
+  V9_CARD_NUMBERS,
+  V9_GLOBAL_NUMBERS,
+  V9_OPTION_NUMBERS,
   BOARD_FIELD_COLUMNS,
   CARD_PRINTED_COLUMN,
   KINDS,
@@ -497,6 +500,9 @@ describe("compact scorer encoding, version 3", () => {
       loadCompact(pack(6, GLOBAL_NUMBERS, OPTION_NUMBERS, CARD_NUMBERS)),
       loadCompact(
         pack(8, V8_GLOBAL_NUMBERS, V8_OPTION_NUMBERS, V8_CARD_NUMBERS),
+      ),
+      loadCompact(
+        pack(9, V9_GLOBAL_NUMBERS, V9_OPTION_NUMBERS, V9_CARD_NUMBERS),
       ),
     ])
       expect(model.score(decision).probs).toHaveLength(decision.options.length);
@@ -1715,6 +1721,56 @@ describe("compact scorer encoding, version 9", () => {
       ),
     };
     expect(model.score(decision)).toEqual(model.score(v8Decision));
+  });
+
+  it("reads version-10 modal, counter, and replacement decisions identically on a version-9 pack", () => {
+    const game = scenario()
+      .decks(
+        "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release",
+        "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+      )
+      .seed("compact-v10-v9-backcompat")
+      .atTurn(9, { active: "p1" })
+      .bareTable()
+      .withBoard("p1", [
+        character("shamrock", "OP18-119", { playedTurn: 7 }),
+        character("cerb", "OP18-085", { playedTurn: 9 }),
+      ])
+      .build();
+    game.play({ type: "activate-main", optionId: "mechanic-main:cerb" });
+    const observation = observe(game.state, "p1");
+    const decision = compactDecision(
+      observation,
+      observation.legalActions,
+      ROWS,
+    );
+    const v9Pack: CompactPack = {
+      kind: "compact",
+      version: 1,
+      compactVersion: 9,
+      source: "base",
+      config: { ...TINY_CONFIG, playPayoff: true },
+      cards: CARDS,
+      ...packed(
+        tinyTensors(
+          ZONES.length,
+          V9_GLOBAL_NUMBERS,
+          V9_OPTION_NUMBERS,
+          V9_CARD_NUMBERS,
+        ),
+      ),
+    };
+    const model = loadCompact(v9Pack);
+    const v9Sliced = {
+      global: decision.global.slice(0, V9_GLOBAL_NUMBERS),
+      cards: decision.cards.map((row) => row.slice(0, 2 + V9_CARD_NUMBERS)),
+      options: decision.options.map((row) => {
+        const sliced = row.slice(0, 5 + V9_OPTION_NUMBERS);
+        sliced[3] = -1;
+        return sliced;
+      }),
+    };
+    expect(model.score(decision)).toEqual(model.score(v9Sliced));
   });
 });
 

@@ -760,6 +760,9 @@ function visibleCardNumbers(
     if (action.type === "resolve-effect") {
       numbers.add(action.sourceCardNumber);
       if (action.optionCardNumber) numbers.add(action.optionCardNumber);
+      if (action.semantics?.incomingCardNumber) {
+        numbers.add(action.semantics.incomingCardNumber);
+      }
       if (action.option.kind === "card") {
         numbers.add(action.option.card.cardNumber);
         if (action.option.via) numbers.add(action.option.via.cardNumber);
