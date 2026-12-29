@@ -54,30 +54,6 @@
     0 12px 24px rgba(34, 29, 22, 0.22);
 }
 
-.tournament-shell .board-skin-picker {
-  border-color: var(--tournament-line);
-  background: rgba(34, 29, 22, 0.05);
-  backdrop-filter: none;
-}
-
-.tournament-shell .board-skin-picker-label {
-  color: var(--tournament-muted);
-}
-
-.tournament-shell .board-skin-option {
-  color: var(--tournament-ink);
-}
-
-.tournament-shell .board-skin-option:hover,
-.tournament-shell .board-skin-option:focus-visible {
-  background: rgba(34, 29, 22, 0.08);
-}
-
-.tournament-shell .board-skin-option.is-active {
-  background: var(--ember);
-  color: #241109;
-}
-
 .tournament-shell .home-footer {
   border-top-color: rgba(34, 29, 22, 0.1);
   background: var(--tournament-bg);

@@ -336,11 +336,6 @@
     display: none;
   }
 
-  html[data-self-mat] .self-board::after,
-  html[data-opp-mat] .opponent-board::after {
-    display: none;
-  }
-
   .character-row::before {
     inset: 2% 0;
   }

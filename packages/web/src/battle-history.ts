@@ -138,24 +138,7 @@ function entryActor(lead: PublicEvent, band: HistoryBand): PlayerId | null {
   return band.kind === "turn" ? band.player : null;
 }
 
-export interface HistoryRenderOptions {
-  chronological?: boolean;
-  expandSteps?: boolean;
-}
-
-function formatArenaLogText(raw: string): string {
-  return escapeHtml(raw).replace(
-    /\[([A-Z0-9]{2,5}-\d{3})\]/g,
-    `<code class="arena-log-code">$1</code>`,
-  );
-}
-
-export function renderHistoryList(
-  model: HistoryModel,
-  options?: HistoryRenderOptions,
-): string {
-  const chronological = Boolean(options?.chronological);
-  const expandSteps = Boolean(options?.expandSteps);
+export function renderHistoryList(model: HistoryModel): string {
   const { steps, viewer, names, rewindVerb = "Reset" } = model;
   const attached = new Map<number, LlmDebugRecord[]>();
   const unattached: LlmDebugRecord[] = [];
@@ -180,15 +163,13 @@ export function renderHistoryList(
   );
   const rows: string[] = [];
   const ordered = groupHistory(steps);
-  const entries = chronological ? ordered : [...ordered].reverse();
+  const entries = [...ordered].reverse();
   const lastOfAction = new Map<number, number>();
   ordered.forEach((entry, index) => lastOfAction.set(entry.actionCount, index));
-  if (!chronological) {
-    for (const actionCount of [...calls.keys()]
-      .filter((actionCount) => actionCount > lastStepAction)
-      .sort((left, right) => right - left)) {
-      rows.push(calls.get(actionCount)!);
-    }
+  for (const actionCount of [...calls.keys()]
+    .filter((actionCount) => actionCount > lastStepAction)
+    .sort((left, right) => right - left)) {
+    rows.push(calls.get(actionCount)!);
   }
 
   let section: string[] = [];
@@ -212,10 +193,8 @@ export function renderHistoryList(
         entry,
         viewer,
         names,
-        !chronological && leadsAction && discards > 0 ? discards : null,
+        leadsAction && discards > 0 ? discards : null,
         rewindVerb,
-        expandSteps,
-        chronological,
       ),
     );
     if (entries[index + 1]?.actionCount !== entry.actionCount) {
@@ -224,13 +203,6 @@ export function renderHistoryList(
     }
   });
   closeSection();
-  if (chronological) {
-    for (const actionCount of [...calls.keys()]
-      .filter((actionCount) => actionCount > lastStepAction)
-      .sort((left, right) => left - right)) {
-      rows.push(calls.get(actionCount)!);
-    }
-  }
 
   if (unattached.length > 0) {
     rows.push(
@@ -271,30 +243,22 @@ function renderHistoryEntry(
   names: CardInstanceNames | undefined,
   discards: number | null,
   verb: string,
-  expandSteps = false,
-  highlightCodes = false,
 ): string {
-  const renderText = (raw: string) =>
-    highlightCodes ? formatArenaLogText(raw) : escapeHtml(raw);
   const text = eventText(entry.lead, viewer, names);
   const detail =
     entry.rest.length === 0
       ? ""
-      : expandSteps
-        ? `<ol class="history-steps-open">${entry.rest
-            .map((event) => `<li>${renderText(eventText(event, viewer, names))}</li>`)
-            .join("")}</ol>`
-        : `<details class="history-steps"><summary>${entry.rest.length} more step${entry.rest.length === 1 ? "" : "s"}</summary><ol>${entry.rest
-            .map(
-              (event) =>
-                `<li>${renderText(eventText(event, viewer, names))}</li>`,
-            )
-            .join("")}</ol></details>`;
+      : `<details class="history-steps"><summary>${entry.rest.length} more step${entry.rest.length === 1 ? "" : "s"}</summary><ol>${entry.rest
+          .map(
+            (event) =>
+              `<li>${escapeHtml(eventText(event, viewer, names))}</li>`,
+          )
+          .join("")}</ol></details>`;
   const reset =
     discards === null
       ? ""
       : `<button class="history-reset" type="button" data-history-action="${entry.actionCount}" data-history-discards="${discards}" data-history-label="${escapeHtml(text)}" title="${escapeHtml(verb)} the match to just after this" aria-label="${escapeHtml(verb)} the match to just after: ${escapeHtml(text)}">${icon("rotate-ccw", "")}<b>${escapeHtml(verb)}</b></button>`;
-  return `<article class="history-group ${seatClass(entry.actor, viewer)}" data-history-group="${entry.actionCount}"><div class="history-entry"><span class="history-ordinal">${entry.ordinal}</span><p>${renderText(text)}</p>${reset}</div>${detail}</article>`;
+  return `<article class="history-group ${seatClass(entry.actor, viewer)}" data-history-group="${entry.actionCount}"><div class="history-entry"><span class="history-ordinal">${entry.ordinal}</span><p>${escapeHtml(text)}</p>${reset}</div>${detail}</article>`;
 }
 
 function renderLlmCallsBlock(records: readonly LlmDebugRecord[]): string {

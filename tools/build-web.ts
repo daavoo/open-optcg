@@ -57,9 +57,6 @@ const cardArtRoots = artPackPath
 const ART_ANCHORS: Readonly<Record<string, string>> = {
   "mat-self": "--art-mat-self",
   "mat-opponent": "--art-mat-opponent",
-  "sprite-st31": "--art-sprite-st31",
-  "sprite-xebec": "--art-sprite-xebec",
-  "sprite-mihawk": "--art-sprite-mihawk",
   table: "--art-table",
   chart: "--art-chart",
   "card-back": "--art-card-back",

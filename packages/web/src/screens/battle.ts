@@ -18,29 +18,6 @@ import type {
   PublicEvent,
 } from "@one-piece-sim/protocol";
 import type { BrowserGameController, ControllerKind } from "../controller.js";
-import {
-  bindBoardSkinPicker,
-  renderBoardSkinPicker,
-  type ArenaAnimTier,
-  type ArenaDonAssign,
-  type ArenaTheme,
-  type BoardSkin,
-} from "../board-skin.js";
-import {
-  captureArenaSnapshot,
-  playArenaTransitions,
-  type ArenaMotionSnapshot,
-} from "../arena-motion.js";
-import {
-  battleStepIndex,
-  computeAttackArrowPath,
-  computeHandArc,
-  computeRestedMargins,
-  handSortLabel,
-  isDockableDecision,
-  nextHandSort,
-  sortHandCards,
-} from "../arena-ui.js";
 import { buildDiagnosticsJsonl } from "../diagnostics.js";
 import { assetUrl } from "../assets.js";
 import {
@@ -122,14 +99,6 @@ export interface BattleContext {
   /** The shared card-detail popup's state (see ../dialogs.ts). */
   cardDetail: CardDetailState;
   applyTheme(): void;
-  boardSkin(): BoardSkin;
-  setBoardSkin(skin: BoardSkin): void;
-  arenaTheme(): ArenaTheme;
-  setArenaTheme(theme: ArenaTheme): void;
-  arenaDonAssign(): ArenaDonAssign;
-  setArenaDonAssign(mode: ArenaDonAssign): void;
-  arenaAnimTier(): ArenaAnimTier;
-  setArenaAnimTier(tier: ArenaAnimTier): void;
   goHome(): void;
   exitLabel?: () => string;
   /**
@@ -185,31 +154,6 @@ export function createBattleScreen(
 ): BattleScreen {
   /** The pending beat of a playing replay; see {@link scheduleReplay}. */
   let replayTimer: number | null = null;
-  /** Arena-mode listener/observer cleanups torn down before every re-render. */
-  let arenaCleanup: (() => void) | null = null;
-  let prevArenaSnap: ArenaMotionSnapshot | null = null;
-  let prevArenaGame: BrowserGameController | null = null;
-  let arenaHintTimer: number | null = null;
-  let justDragged = false;
-
-  function showArenaHint(text: string): void {
-    state.arenaHint = text;
-    if (arenaHintTimer !== null) window.clearTimeout(arenaHintTimer);
-    arenaHintTimer = window.setTimeout(() => {
-      arenaHintTimer = null;
-      if (state.arenaHint === text) {
-        state.arenaHint = null;
-        renderGame();
-      }
-    }, 2200);
-  }
-
-  function teardownArenaBindings(): void {
-    if (arenaCleanup) {
-      arenaCleanup();
-      arenaCleanup = null;
-    }
-  }
 
   /**
    * The spectator's half of the board, whichever mode put it there: a trace
@@ -231,13 +175,10 @@ export function createBattleScreen(
   }
 
   function renderGame(): void {
-    teardownArenaBindings();
     if (!ctx.match.game) {
       ctx.goHome();
       return;
     }
-    const skin = ctx.boardSkin();
-    const isArena = skin === "arena";
     let active = ctx.match.game.activeObservation;
     // A Block step with nothing to block is not a decision, so it is taken for
     // the player rather than shown as a one-button modal.
@@ -260,11 +201,6 @@ export function createBattleScreen(
       }
     }
     const viewer = viewerFor(ctx.match.game);
-    const sameGame = prevArenaGame === ctx.match.game;
-    if (!isArena || !sameGame) {
-      prevArenaSnap = null;
-      prevArenaGame = isArena ? ctx.match.game : null;
-    }
     // A payment the player has already composed answers its own pool prompts.
     // Returning here rather than falling through: `performAction` re-renders,
     // and the next prompt comes back through this same check until the plan
@@ -322,75 +258,21 @@ export function createBattleScreen(
       spectating() && state.spectatorNotice
         ? renderSpectatorNotice(state.spectatorNotice, viewer, observation)
         : "";
-    const isDonReturnPrompt = donReturnComposition(actions, active) !== null;
-    const isOrderingPrompt = actions.some(
-      (action) =>
-        action.type === "resolve-effect" && action.option.kind === "order",
-    );
-    const boardEffectTargets = isArena
-      ? arenaBoardEffectTargets(observation)
-      : new Map<string, LegalAction>();
-    const dockKey = decisionMode
-      ? `${active.phase}:${active.turn}:${active.activeBattle?.attackerInstanceId ?? ""}:${actions.length}`
-      : boardTargeting()
-        ? `target:${boardTargeting()}`
-        : null;
-    if (state.dockPhaseKey !== dockKey) {
-      state.dockPhaseKey = dockKey;
-      state.dockOffset = { x: 0, y: 0 };
-    }
-    const dockActive =
-      isArena &&
-      !spectating() &&
-      playerIsActive &&
-      (active.phase === "block" ||
-        active.phase === "counter" ||
-        boardEffectTargets.size > 0 ||
-        isDockableDecision(
-          active.phase,
-          actions,
-          isDonReturnPrompt,
-          isOrderingPrompt,
-        ));
-    const dockStyle =
-      dockActive || (isArena && boardTargeting())
-        ? ` style="--dock-x:${state.dockOffset.x}px;--dock-y:${state.dockOffset.y}px"`
-        : "";
-    const dockGrip =
-      dockActive || (isArena && boardTargeting())
-        ? `<div class="arena-dock-grip" title="Drag dock" aria-hidden="true">${icon("grip-vertical", "")}</div>`
-        : "";
-    const nonBoardActivateModal =
-      isArena && state.mainSelection?.kind === "card" && state.targetMode === "activate-main";
-    const isArenaPicker =
-      isArena &&
-      !spectating() &&
-      playerIsActive &&
-      decisionMode &&
-      active.phase !== "mulligan" &&
-      active.phase !== "finished" &&
-      !dockActive;
     const commandSurface = spectating()
       ? active.phase === "finished"
         ? `<aside class="command-surface decision-modal">${renderActions(actions, playerIsActive, active)}</aside>`
         : renderReplayReview()
-      : !isArena && state.opponentNotice
+      : state.opponentNotice
         ? `<aside class="command-surface decision-modal opponent-action-modal" role="dialog" aria-modal="true" aria-labelledby="opponent-action-title">${renderOpponentNotice(state.opponentNotice, viewer, observation, "Opponent action")}</aside>`
-        : !isArena && state.automaticNotice
+        : state.automaticNotice
           ? `<aside class="command-surface decision-modal opponent-action-modal" role="dialog" aria-modal="true" aria-labelledby="opponent-action-title">${renderOpponentNotice(state.automaticNotice, viewer, observation, state.automaticNoticeTitle ?? "Fired on its own")}</aside>`
           : state.choiceModalHidden
             ? ""
             : decisionMode
-              ? isArena && !playerIsActive && active.phase !== "finished"
-                ? ""
-                : isArenaPicker
-                  ? `<aside class="command-surface decision-modal dismissable-choice-modal arena-picker" role="dialog" aria-modal="true">${renderActions(actions, playerIsActive, active)}</aside>`
-                  : `<aside class="command-surface decision-modal dismissable-choice-modal ${isArena && active.phase === "mulligan" ? "arena-mulligan" : ""} ${playerIsActive ? "" : "waiting-modal"} ${dockActive ? "arena-dock" : ""}"${dockStyle}>${dockGrip}${minimizeChoice}${isArena ? "" : lookStrip}${renderActions(actions, playerIsActive, active)}</aside>`
-              : nonBoardActivateModal
-                ? `<aside class="command-surface decision-modal dismissable-choice-modal card-action-modal target-picker arena-dock"${dockStyle}>${dockGrip}${renderMainSelection(active)}</aside>`
-                : !isArena && state.mainSelection
-                  ? `<aside class="command-surface decision-modal dismissable-choice-modal card-action-modal ${boardTargeting() ? "targeting-bar" : state.targetMode === "activate-main" ? "target-picker" : ""}">${renderMainSelection(active)}</aside>`
-                  : "";
+              ? `<aside class="command-surface decision-modal dismissable-choice-modal ${playerIsActive ? "" : "waiting-modal"}">${minimizeChoice}${lookStrip}${renderActions(actions, playerIsActive, active)}</aside>`
+              : state.mainSelection
+                ? `<aside class="command-surface decision-modal dismissable-choice-modal card-action-modal ${boardTargeting() ? "targeting-bar" : state.targetMode === "activate-main" ? "target-picker" : ""}">${renderMainSelection(active)}</aside>`
+                : "";
     // History must not show the private side of an opponent's search: the raw
     // controller stream carries `card-revealed` events with a `visibleTo`, which
     // only the searcher is entitled to see (OP15-118 Enel's look-and-add).
@@ -417,22 +299,19 @@ export function createBattleScreen(
       rewindVerb: state.replay ? "Jump" : "Reset",
     };
     ctx.app.innerHTML = `
-    <div class="game-shell phase-${active.phase}" data-board-skin="${skin}">
+    <div class="game-shell phase-${active.phase}">
       <main class="table ${boardTargeting() ? "targeting" : ""}" aria-label="Game board">
         ${renderOpponent(observation, active, viewer, revealedOpponentHand())}
         ${renderSelf(observation, active, viewer)}
       </main>
-      ${isArena && !spectating() && !state.replay ? `<button type="button" class="arena-fullscreen-btn" data-arena-fullscreen title="Toggle fullscreen" aria-label="Toggle fullscreen">${icon(document.fullscreenElement ? "minimize" : "maximize", "Toggle fullscreen")}</button>` : ""}
-      ${isArena ? renderArenaArrowLayer() : ""}
-      ${isArena ? `<aside class="arena-hover-preview" id="arena-hover-preview" data-side="left" hidden aria-hidden="true"></aside>` : ""}
-      ${isArena ? renderArenaSidePanel(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive, history) : `${renderBoardHub(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive)}<div class="classic-board-skin-bar">${renderBoardSkinPicker(skin, { compact: true })}</div>`}
+      ${renderBoardHub(active, observation, viewer, endTurnAction, hasOtherActions, playerIsActive)}
       ${boardTargeting() ? "" : renderHandToggle(observation, active)}
       ${renderTopbar()}
       ${state.battleNotice ? renderBattleNotice(state.battleNotice, viewer, active) : ""}
-      ${state.historyOpen ? renderHistoryModal(history, active, viewer, skin) : ""}
+      ${state.historyOpen ? renderHistoryModal(history) : ""}
       ${watchedNotice}
       ${commandSurface}
-      ${lookStrip && commandSurface === "" && !state.choiceModalHidden ? (isArena && state.lookNotice ? renderArenaLookOnlyModal(state.lookNotice) : `<aside class="command-surface decision-modal look-notice-modal" role="dialog" aria-modal="true" aria-labelledby="look-notice-title">${lookStrip}<button class="action-button secondary" id="dismiss-look" type="button"><b>Continue</b></button></aside>`) : ""}
+      ${lookStrip && commandSurface === "" && !state.choiceModalHidden ? `<aside class="command-surface decision-modal look-notice-modal" role="dialog" aria-modal="true" aria-labelledby="look-notice-title">${lookStrip}<button class="action-button secondary" id="dismiss-look" type="button"><b>Continue</b></button></aside>` : ""}
       ${state.choiceModalHidden && hasChoiceSurface && !noticeOnScreen() ? `<button class="review-choice-button" id="review-choice" type="button">${icon("maximize-2", "Review choice")}<span>Review choice</span></button>` : ""}
       ${renderTrashInspector(observation)}
       ${state.handOpen ? renderHandSheet(state.handOpen, observation, active) : ""}
@@ -440,15 +319,9 @@ export function createBattleScreen(
       ${renderRewindConfirmDialog()}
     </div>`;
     bindGameEvents();
-    if (isArena) bindArenaInteractions(observation, active);
     ctx.applyTheme();
     hydrateIcons();
     restoreHistoryScroll();
-    if (isArena) {
-      const nextSnap = captureArenaSnapshot(observation, active, viewer);
-      playArenaTransitions(prevArenaSnap, nextSnap, ctx.arenaAnimTier());
-      prevArenaSnap = nextSnap;
-    }
     ctx.onBoardPainted();
     scheduleAi();
     scheduleReplay();
@@ -515,18 +388,6 @@ export function createBattleScreen(
           `<option value="${start.actionCount}" ${start === current ? "selected" : ""}>Turn ${start.turn} — ${escapeHtml(seat(start.player, replay.viewer))}</option>`,
       )
       .join("");
-    if (ctx.boardSkin() === "arena") {
-      return `<div class="spectator-bar replay-bar arena-replay-bar" aria-label="Replay controls">
-        <button class="text-button replay-play" type="button" id="replay-play" ${atEnd ? "disabled" : ""} aria-pressed="${String(replay.playing)}" title="${replay.playing ? "Pause" : "Play"}">${replay.playing ? icon("pause", "Pause") : icon("play", "Play")}</button>
-        <button class="text-button" type="button" id="replay-back" ${applied === 0 ? "disabled" : ""} title="Back one action">${icon("skip-back", "Back one action")}</button>
-        <input type="range" class="arena-replay-scrubber" id="replay-scrubber" min="0" max="${total}" value="${applied}" aria-label="Replay step" />
-        <button class="text-button" type="button" id="replay-forward" ${atEnd ? "disabled" : ""} title="Forward one action">${icon("skip-forward", "Forward one action")}</button>
-        <span class="replay-position">${applied} / ${total}</span>
-        <select class="replay-turn" id="replay-turn" aria-label="Jump to a turn">${options}</select>
-        <button class="text-button arena-replay-swap" type="button" id="replay-swap" title="Watch from the other seat">${icon("arrow-left-right", "Swap sides")}<span>Swap sides</span></button>
-        <button class="text-button spectator-takeover" type="button" id="replay-takeover" title="Take this seat and play on from here">${icon("hand", "Pilot from here")}<span class="spectator-takeover-label">Pilot</span></button>
-      </div>`;
-    }
     return `<div class="spectator-bar replay-bar" aria-label="Replay controls">
       <span class="spectator-tag">Replay</span>
       <button class="text-button" type="button" id="replay-back" ${applied === 0 ? "disabled" : ""} title="Back one action">${icon("skip-back", "Back one action")}</button>
@@ -552,9 +413,6 @@ export function createBattleScreen(
     const replay = state.replay;
     const game = ctx.match.game;
     if (!replay || !game) return "";
-    if (ctx.boardSkin() === "arena" && replay.review === null && replay.flagging === null) {
-      return "";
-    }
     const index = appliedActionCount();
     const actionId = replay.actions[index];
     if (!actionId) return "";
@@ -896,300 +754,6 @@ export function createBattleScreen(
     return game.observe(watched.viewer === "p1" ? "p2" : "p1").self.hand;
   }
 
-  function attachedDonTotal(
-    leader: GameObservation["self"]["leader"],
-    board: GameObservation["self"]["board"],
-  ): number {
-    let total = leader.attachedDon;
-    for (const card of board) total += card.attachedDon;
-    return total;
-  }
-
-  function renderArenaArrowLayer(): string {
-    return `<svg class="arena-arrow-layer" id="arena-arrow-layer" aria-hidden="true" hidden>
-      <defs>
-        <linearGradient id="arena-atk-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100">
-          <stop offset="0%" stop-color="#ef4444" id="arena-atk-stop-from"></stop>
-          <stop offset="100%" stop-color="#f97316" id="arena-atk-stop-to"></stop>
-        </linearGradient>
-        <marker id="arena-arrowhead-attack" markerWidth="12" markerHeight="12" refX="8" refY="6" orient="auto">
-          <path id="arena-arrowhead-attack-path" d="M1,1 L10,6 L1,11 L3.2,6 Z" fill="#f97316"></path>
-        </marker>
-        <marker id="arena-arrowhead-don" markerWidth="12" markerHeight="12" refX="8" refY="6" orient="auto">
-          <path d="M1,1 L10,6 L1,11 L3.2,6 Z" fill="#38bdf8"></path>
-        </marker>
-      </defs>
-      <path class="arena-arrow-glow" id="arena-arrow-glow" d=""></path>
-      <path class="arena-arrow-path" id="arena-arrow-path" d=""></path>
-    </svg>`;
-  }
-
-  function renderArenaBattleStepPill(
-    active: GameObservation,
-    side: "self" | "opponent",
-    viewer: PlayerId,
-  ): string {
-    const battle = active.activeBattle;
-    if (!battle) return "";
-    const step = battleStepIndex(active.phase);
-    if (step === null) return "";
-    const defenderIsSelf =
-      battle.targetInstanceId === `${viewer}-leader` ||
-      active.self.board.some((card) => card.instanceId === battle.targetInstanceId);
-    if ((side === "self") !== defenderIsSelf) return "";
-    const label = step === 0 ? "Block" : step === 1 ? "Counter" : "Trigger";
-    return `<span class="arena-battle-step-pill" aria-hidden="true">${icon("zap", "")}<span>${label}</span><span class="arena-step-dots">•••</span></span>`;
-  }
-
-  function renderArenaInFocus(active: GameObservation): string {
-    const battle = active.activeBattle;
-    if (!battle) return "";
-    const totalDefense = battle.targetPower + battle.counterPower;
-    const holds = battle.counterShortfall <= 0;
-    const atkName = observationCardName(active, battle.attackerInstanceId);
-    const tgtName = observationCardName(active, battle.targetInstanceId);
-    const findCode = (instanceId: string): string => {
-      if (instanceId === `${active.viewer}-leader`) return active.self.leader.cardNumber;
-      const selfCard = active.self.board.find((c) => c.instanceId === instanceId);
-      if (selfCard) return selfCard.cardNumber;
-      if (instanceId.endsWith("-leader")) return active.opponent.leader.cardNumber;
-      const oppCard = active.opponent.board.find((c) => c.instanceId === instanceId);
-      return oppCard?.cardNumber ?? "";
-    };
-    const atkCode = findCode(battle.attackerInstanceId);
-    const tgtCode = findCode(battle.targetInstanceId);
-    return `<div class="arena-in-focus" role="status" aria-live="polite">
-      <div class="arena-focus-row">
-        <span class="arena-focus-label">In focus</span>
-        <span class="arena-focus-chip"${atkCode ? ` data-card="${escapeHtml(atkCode)}"` : ""}><b>${escapeHtml(atkName)}</b><em>${battle.attackPower}</em></span>
-      </div>
-      <div class="arena-focus-row">
-        <span class="arena-focus-label">Target</span>
-        <span class="arena-focus-chip"${tgtCode ? ` data-card="${escapeHtml(tgtCode)}"` : ""}><b>${escapeHtml(tgtName)}</b><em>${totalDefense}</em></span>
-        <span class="arena-focus-outcome ${holds ? "holds" : "hits"}">${holds ? "Holds" : `Need +${battle.counterShortfall}`}</span>
-      </div>
-    </div>`;
-  }
-
-  function arenaDonGivingActive(observation: GameObservation): boolean {
-    if (ctx.boardSkin() !== "arena") return false;
-    if (activeController() !== "human") return false;
-    if (observation.phase !== "main") return false;
-    if (observation.self.activeDon <= 0) return false;
-    if (!observation.legalActions.some((action) => action.type === "attach-don")) {
-      return false;
-    }
-    return ctx.arenaDonAssign() === "cards"
-      ? state.arenaDonPickCount > 0
-      : state.arenaGiveDonMode;
-  }
-
-  function arenaDonGivingCount(observation: GameObservation): number {
-    const raw =
-      ctx.arenaDonAssign() === "cards"
-        ? state.arenaDonPickCount
-        : state.donAttachCount;
-    return Math.max(1, Math.min(raw, Math.max(observation.self.activeDon, 1)));
-  }
-
-  function arenaVisibleInstanceIds(observation: GameObservation): Set<string> {
-    const viewer = observation.viewer;
-    const oppId: PlayerId = viewer === "p1" ? "p2" : "p1";
-    const ids = new Set<string>([`${viewer}-leader`, `${oppId}-leader`]);
-    for (const card of observation.self.hand) ids.add(card.instanceId);
-    for (const card of observation.self.board) ids.add(card.instanceId);
-    if (observation.self.stage) ids.add(observation.self.stage.instanceId);
-    for (const card of observation.opponent.board) ids.add(card.instanceId);
-    if (observation.opponent.stage) ids.add(observation.opponent.stage.instanceId);
-    return ids;
-  }
-
-  function arenaBoardEffectTargets(
-    observation: GameObservation,
-  ): Map<string, LegalAction> {
-    const map = new Map<string, LegalAction>();
-    if (ctx.boardSkin() !== "arena" || activeController() !== "human") {
-      return map;
-    }
-    const resolveActions = observation.legalActions.filter(
-      (action) => action.type === "resolve-effect",
-    );
-    if (!resolveActions.length) return map;
-    if (
-      resolveActions.some(
-        (action) =>
-          action.option.kind === "order" ||
-          action.option.kind === "don-return" ||
-          action.option.kind === "don-return-count",
-      )
-    ) {
-      return map;
-    }
-    const visibleIds = arenaVisibleInstanceIds(observation);
-    for (const action of resolveActions) {
-      if (action.optionId === "skip" || action.optionId.endsWith(":skip")) {
-        continue;
-      }
-      const instanceId = action.optionId.split(":").at(-1) ?? action.optionId;
-      if (!visibleIds.has(instanceId) || map.has(instanceId)) {
-        return new Map<string, LegalAction>();
-      }
-      map.set(instanceId, action);
-    }
-    return map;
-  }
-
-  function arenaActivateTargets(
-    observation: GameObservation,
-    sourceInstanceId: string,
-  ): Map<string, LegalAction> {
-    const map = new Map<string, LegalAction>();
-    const visibleIds = arenaVisibleInstanceIds(observation);
-    for (const action of observation.legalActions) {
-      if (
-        action.type !== "activate-main" ||
-        action.sourceInstanceId !== sourceInstanceId ||
-        !action.targetInstanceId
-      ) {
-        continue;
-      }
-      if (!visibleIds.has(action.targetInstanceId) || map.has(action.targetInstanceId)) {
-        return new Map<string, LegalAction>();
-      }
-      map.set(action.targetInstanceId, action);
-    }
-    return map;
-  }
-
-  function renderArenaSidePanel(
-    active: GameObservation,
-    observation: GameObservation,
-    viewer: PlayerId,
-    endTurnAction: LegalAction | undefined,
-    hasOtherActions: boolean,
-    playerIsActive: boolean,
-    history: HistoryModel,
-  ): string {
-    const theme = ctx.arenaTheme();
-    const isDark = theme === "dark";
-    const donAssign = ctx.arenaDonAssign();
-    const animTier = ctx.arenaAnimTier();
-    const givingDon = arenaDonGivingActive(active);
-    const givingCount = givingDon ? arenaDonGivingCount(active) : 0;
-    const attackingName = state.arenaAttackerId
-      ? observationCardName(active, state.arenaAttackerId)
-      : null;
-    const activatingName = state.arenaActivateSourceId
-      ? observationCardName(active, state.arenaActivateSourceId)
-      : null;
-    const turnChip =
-      active.phase === "mulligan"
-        ? active.viewer === active.turnPlayer
-          ? "You play first"
-          : "Opponent plays first"
-        : active.phase === "finished"
-          ? "Match complete"
-          : active.turnPlayer === viewer
-            ? "Your turn"
-            : "Opponent turn";
-    const promptText = state.arenaHint
-      ? state.arenaHint
-      : givingDon
-        ? donAssign === "cards"
-          ? `${givingCount} DON!! ready: tap your Leader or a Character.`
-          : `Give DON!!: tap your Leader or Character (${active.self.activeDon} available).`
-        : attackingName
-          ? `Attacking with ${attackingName}: tap a target.`
-          : activatingName
-            ? `Choose a target for ${activatingName}.`
-            : active.phase === "mulligan"
-              ? "Mulligan: keep the hand or redraw."
-              : active.phase === "block"
-                ? playerIsActive
-                  ? "Tap a glowing Blocker or pass."
-                  : "Waiting for Blocker step..."
-                : active.phase === "counter"
-                  ? playerIsActive
-                    ? "Tap Counter cards in hand or finish."
-                    : "Waiting for Counter step..."
-                  : active.phase === "trigger"
-                    ? "Resolve Trigger effect."
-                    : active.phase === "finished"
-                      ? "Game over."
-                      : playerIsActive
-                        ? hasOtherActions
-                          ? "Play cards, give DON!!, or attack."
-                          : "No actions left — end your turn."
-                        : "Opponent is thinking...";
-    const settingsPopover = state.arenaSettingsOpen
-      ? `<div class="arena-settings-popover" role="region" aria-label="Settings">
-          <div class="arena-settings-label">${icon("layers", "")}<span>Board UI</span></div>
-          <div class="arena-settings-seg" role="group" aria-label="Board UI">
-            <button type="button" class="arena-settings-seg-btn" data-switch-board-skin="classic" aria-pressed="false">Default</button>
-            <button type="button" class="arena-settings-seg-btn is-active" data-switch-board-skin="arena" aria-pressed="true">OPlayTCG</button>
-          </div>
-          <p class="arena-settings-hint">switch between Default and OPlayTCG layouts.</p>
-          <div class="arena-settings-label">${icon("zap", "")}<span>Give DON!!</span></div>
-          <div class="arena-settings-seg" role="group" aria-label="Give DON!! mode">
-            <button type="button" class="arena-settings-seg-btn ${donAssign === "cards" ? "is-active" : ""}" data-arena-don-assign="cards" aria-pressed="${donAssign === "cards"}">Cards</button>
-            <button type="button" class="arena-settings-seg-btn ${donAssign === "panel" ? "is-active" : ""}" data-arena-don-assign="panel" aria-pressed="${donAssign === "panel"}">Panel</button>
-          </div>
-          <p class="arena-settings-hint">${donAssign === "cards" ? "tap your DON!! cards, then the target." : "floating \u201cGive DON!!\u201d button on the table."}</p>
-          <div class="arena-settings-label">${icon("sparkles", "")}<span>Animations</span></div>
-          <div class="arena-settings-seg" role="group" aria-label="Animations">
-            <button type="button" class="arena-settings-seg-btn ${animTier === "immersive" ? "is-active" : ""}" data-arena-anim-tier="immersive" aria-pressed="${animTier === "immersive"}">Immersive</button>
-            <button type="button" class="arena-settings-seg-btn ${animTier === "reduced" ? "is-active" : ""}" data-arena-anim-tier="reduced" aria-pressed="${animTier === "reduced"}">Reduced</button>
-            <button type="button" class="arena-settings-seg-btn ${animTier === "competitive" ? "is-active" : ""}" data-arena-anim-tier="competitive" aria-pressed="${animTier === "competitive"}">Fast</button>
-          </div>
-          <p class="arena-settings-hint">${animTier === "immersive" ? "full flights, ribbons, and impact juice." : animTier === "reduced" ? "short, calm transitions." : "instant snap with zero flights."}</p>
-        </div>`
-      : "";
-    const donCancelBtn = givingDon
-      ? `<button type="button" class="arena-don-cancel-btn" data-arena-don-cancel>Stop giving DON!!</button>`
-      : attackingName
-        ? `<button type="button" class="arena-don-cancel-btn" data-arena-attack-cancel>Cancel attack</button>`
-        : activatingName
-          ? `<button type="button" class="arena-don-cancel-btn" data-arena-activate-cancel>Cancel activation</button>`
-          : "";
-    const endTurnFloat =
-      endTurnAction && !spectating()
-        ? `<button class="hub-face end-turn-button arena-end-turn-float ${hasOtherActions ? "end-turn-available" : "end-turn-ready"}" data-action="${escapeHtml(endTurnAction.actionId)}" title="End turn"><span>End turn</span>${icon("play", "")}</button>`
-        : "";
-    const minimized = state.arenaPanelMinimized;
-    return `<div class="arena-side-rail ${minimized ? "minimized" : ""}" aria-label="Match panel">
-      <div class="arena-panel-restore">
-        <span class="arena-panel-status-chip">${escapeHtml(`Turn ${active.turn} · ${turnChip}`)}</span>
-        <button type="button" class="arena-ms-key" data-arena-panel-toggle title="Expand panel" aria-label="Expand panel">+</button>
-      </div>
-      <aside class="arena-side-panel">
-        <div class="arena-panel-head">
-          <span class="arena-panel-status-chip">${escapeHtml(turnChip)}</span>
-          <button type="button" class="arena-ms-key arena-panel-min-btn" data-arena-panel-toggle title="Minimize panel" aria-label="Minimize panel">─</button>
-        </div>
-        <div class="arena-panel-toolbar board-hub">
-          <button type="button" class="arena-ms-key arena-tool-btn" data-arena-theme-toggle title="${isDark ? "Switch to day theme" : "Switch to night theme"}" aria-label="${isDark ? "Theme: night. Click to change." : "Theme: day. Click to change."}">${icon(isDark ? "moon" : "sun", isDark ? "Night theme" : "Day theme")}</button>
-          <button type="button" class="arena-ms-key arena-tool-btn ${state.arenaSettingsOpen ? "is-active" : ""}" data-arena-settings-toggle title="Settings" aria-label="Settings" aria-pressed="${state.arenaSettingsOpen}">${icon("settings", "Settings")}</button>
-          <button class="hub-face hub-history arena-ms-key arena-tool-btn" id="history-toggle" type="button" title="Match history" aria-pressed="${state.historyOpen}">${icon("history", "Match history")}</button>
-          <button class="hub-face hub-trace arena-ms-key arena-tool-btn" id="trace" type="button" title="Export trace">${icon("download", "Export trace")}</button>
-          <button class="hub-brand arena-ms-key arena-tool-btn" id="new-game" type="button" title="New match" aria-label="New match"><svg class="brand-mark small"><use href="#brand-hex" /></svg></button>
-        </div>
-        ${settingsPopover}
-        <div class="arena-panel-prompt">
-          <span class="arena-prompt-dot" aria-hidden="true"></span>
-          <p>${escapeHtml(promptText)}</p>
-        </div>
-        ${renderArenaInFocus(active)}
-        ${donCancelBtn}
-        <div class="arena-panel-turn-bar">
-          <p class="turn-status"><span>Turn ${active.turn}</span><b>${active.turnPlayer === viewer ? "Your turn" : "Opponent turn"}</b>${timeLimitLine(active)}</p>
-          <span class="arena-phase-pill">${escapeHtml(phaseLabel(active.phase))}</span>
-        </div>
-        <div class="arena-live-log">${renderHistoryList(history, { chronological: true, expandSteps: true })}</div>
-      </aside>
-      ${endTurnFloat}
-    </div>`;
-  }
-
   function renderOpponent(
     observation: GameObservation,
     active: GameObservation,
@@ -1197,23 +761,16 @@ export function createBattleScreen(
     revealedHand: GameObservation["self"]["hand"] | null = null,
   ): string {
     const side = observation.opponent;
-    const attachedDon = attachedDonTotal(side.leader, side.board);
-    const opponentIsHuman =
-      ctx.match.game?.config[viewer === "p1" ? "p2Controller" : "p1Controller"] ===
-      "human";
-    const oppLabel = opponentIsHuman ? "Opponent" : "AI · Expert";
     const oppTurn = active.turnPlayer !== viewer;
     return `<section class="player-board opponent-board ${oppTurn ? "active-side" : ""}">
     <div class="mat-frame">
-      <div class="arena-player-chip opp-chip ${oppTurn ? "is-turn" : ""}" aria-hidden="true"><span class="arena-chip-dot"></span><span>${oppLabel}</span>${oppTurn ? `<span class="arena-turn-badge">Turn</span>` : ""}</div>
-      <div class="player-mat ${oppTurn ? "sim-active-mat" : ""}">
-        <div class="arena-mat-watermark" aria-hidden="true"><span>OPEN OPTCG</span></div>
+      <div class="player-mat">
         <div class="life-zone">${renderLife(side.life)}</div>
-        <div class="character-row">${renderBoard(side.board, active)}${ctx.boardSkin() === "arena" ? renderArenaBattleStepPill(active, "opponent", viewer) : ""}</div>
+        <div class="character-row">${renderBoard(side.board, active)}</div>
         <div class="mat-leader">${renderLeader(side.leader, viewer === "p1" ? "p2" : "p1", active, side.onPlayNegated)}</div>
         <div class="mat-stage">${renderStage(side.stage)}</div>
         ${renderDeckPile(side.deckCount)}${renderTrashButton("opponent", side.trash)}${renderDonDeck(side.donDeckCount)}
-        <div class="cost-area" aria-label="${side.activeDon} active, ${side.restedDon} rested, ${side.donDeckCount} in DON!! deck">${renderCostArea(side.activeDon, side.restedDon, attachedDon, { skin: ctx.boardSkin() })}</div>
+        <div class="cost-area" aria-label="${side.activeDon} active, ${side.restedDon} rested, ${side.donDeckCount} in DON!! deck">${renderCostArea(side.activeDon, side.restedDon)}</div>
       </div>
     </div>
     <div class="hand-zone opponent-hand-zone">${revealedHand ? renderRevealedHand(revealedHand) : renderHiddenHand(side.handCount)}</div>
@@ -1235,56 +792,20 @@ export function createBattleScreen(
     viewer: PlayerId,
   ): string {
     const side = observation.self;
-    const attachedDon = attachedDonTotal(side.leader, side.board);
     const canAttachDon =
       active.phase === "main" &&
       activeController() === "human" &&
       active.legalActions.some((action) => action.type === "attach-don");
-    if (!canAttachDon || side.activeDon <= 0) {
-      state.arenaDonPickCount = 0;
-      state.arenaGiveDonMode = false;
-    } else if (state.arenaDonPickCount > side.activeDon) {
-      state.arenaDonPickCount = side.activeDon;
-    }
-    const clampedDonCount = Math.max(
-      1,
-      Math.min(state.donAttachCount, Math.max(side.activeDon, 1)),
-    );
-    const skin = ctx.boardSkin();
-    const donAssign = ctx.arenaDonAssign();
-    const pickedActiveCount =
-      skin === "arena" && canAttachDon && donAssign === "cards"
-        ? Math.min(state.arenaDonPickCount, side.activeDon)
-        : 0;
-    const panelDonControls =
-      skin === "arena" &&
-      canAttachDon &&
-      side.activeDon > 0 &&
-      donAssign === "panel"
-        ? `<div class="arena-don-panel" role="group" aria-label="Give DON!!">
-            <button type="button" class="arena-don-give-btn ${state.arenaGiveDonMode ? "is-choosing" : ""}" data-arena-don-toggle>${state.arenaGiveDonMode ? "Choose…" : "Give DON!!"}</button>
-            <div class="arena-don-stepper">
-              <button type="button" class="arena-don-step" data-inline-don-dec ${clampedDonCount <= 1 ? "disabled" : ""} aria-label="Fewer DON!!" title="Fewer DON!!">−</button>
-              <span class="arena-don-qty">×${clampedDonCount}<span class="arena-don-max">/${side.activeDon}</span></span>
-              <button type="button" class="arena-don-step" data-inline-don-inc ${clampedDonCount >= side.activeDon ? "disabled" : ""} aria-label="More DON!!" title="More DON!!">+</button>
-            </div>
-          </div>`
-        : "";
     const selfTurn = active.turnPlayer === viewer;
     return `<section class="player-board self-board ${selfTurn ? "active-side" : ""}">
     <div class="mat-frame">
-      <div class="arena-player-chip self-chip ${selfTurn ? "is-turn" : ""}" aria-hidden="true"><span class="arena-chip-dot"></span><span>You</span>${selfTurn ? `<span class="arena-turn-badge">Turn</span>` : ""}</div>
-      <div class="player-mat ${selfTurn ? "sim-active-mat" : ""}">
-        <div class="arena-mat-watermark" aria-hidden="true"><span>OPEN OPTCG</span></div>
+      <div class="player-mat">
         <div class="life-zone">${renderLife(side.life)}</div>
-        <div class="character-row">${renderBoard(side.board, active, true)}${skin === "arena" ? renderArenaBattleStepPill(active, "self", viewer) : ""}</div>
+        <div class="character-row">${renderBoard(side.board, active, true)}</div>
         <div class="mat-leader">${renderLeader(side.leader, viewer, active, side.onPlayNegated)}</div>
         <div class="mat-stage">${renderStage(side.stage)}</div>
         ${renderDeckPile(side.deckCount)}${renderTrashButton("self", side.trash)}${renderDonDeck(side.donDeckCount)}
-        <div class="arena-cost-wrap">
-          <button class="cost-area ${canAttachDon ? "actionable-source" : ""} ${state.mainSelection?.kind === "don" ? "selected-source" : ""}" id="active-don" type="button" aria-label="${side.activeDon} active, ${side.restedDon} rested, ${side.donDeckCount} in DON!! deck">${renderCostArea(side.activeDon, side.restedDon, attachedDon, { interactive: skin === "arena" && canAttachDon, pickedCount: pickedActiveCount, skin })}</button>
-          ${panelDonControls}
-        </div>
+        <button class="cost-area ${canAttachDon ? "actionable-source" : ""} ${state.mainSelection?.kind === "don" ? "selected-source" : ""}" id="active-don" type="button" aria-label="${side.activeDon} active, ${side.restedDon} rested, ${side.donDeckCount} in DON!! deck">${renderCostArea(side.activeDon, side.restedDon)}</button>
       </div>
     </div>
     <div class="hand-zone">${renderHand(side.hand, active)}</div>
@@ -1331,72 +852,27 @@ export function createBattleScreen(
    * the board. The figures live on in the zone's accessible name, which is the
    * one reader that cannot see which way a card is lying.
    */
-  function renderCostArea(
-    activeDon: number,
-    restedDon: number,
-    attachedDon = 0,
-    opts?: { interactive?: boolean; pickedCount?: number; skin?: BoardSkin },
-  ): string {
-    const skin = opts?.skin ?? "classic";
-    const interactive = Boolean(opts?.interactive);
-    const pickedCount = opts?.pickedCount ?? 0;
-    const restedSlot = (): string =>
-      `<span class="don-slot rested"><span class="don-card"></span></span>`;
-    const activeSlot = (index: number): string => {
-      const picked = skin === "arena" && index <= pickedCount;
-      const badge =
-        skin === "arena" && index === pickedCount && pickedCount > 0
-          ? `<span class="arena-don-pick-badge" aria-hidden="true">${pickedCount}</span>`
-          : "";
-      const attrs =
-        skin === "arena" ? ` data-don-active-index="${index}"` : "";
-      const classes = [
-        "don-slot",
-        "active",
-        interactive ? "arena-don-interactive" : "",
-        picked ? "arena-don-picked" : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-      return `<span class="${classes}"${attrs}><span class="don-card"></span>${badge}</span>`;
-    };
-    const activeSlots = Array.from({ length: activeDon }, (_, i) =>
-      activeSlot(i + 1),
-    ).join("");
-    const restedSlots = Array.from({ length: restedDon }, () =>
-      restedSlot(),
-    ).join("");
-    const gap =
-      activeDon > 0 && restedDon > 0
-        ? `<span class="cost-don-gap" aria-hidden="true"></span>`
-        : "";
-    // OPlayTCG places rested DON!! on the left and active DON!! on the right.
-    const cards =
-      skin === "arena"
-        ? `${restedSlots}${gap}${activeSlots}`
-        : `${activeSlots}${gap}${restedSlots}`;
-    const empty = `<span class="don-slot active arena-empty-don-slot"><span class="don-card pile-empty"></span></span><span class="arena-no-don" aria-hidden="true">no DON!!</span>`;
-    const stats = `<span class="arena-don-stats" title="Active / Rested / Attached DON!!">Active: <b>${activeDon}</b> · Rested: <b>${restedDon}</b> · Given: <b>${attachedDon}</b></span>`;
-    const costTitle = `<span class="arena-cost-title" aria-hidden="true">Cost area</span>`;
+  function renderCostArea(activeDon: number, restedDon: number): string {
+    const slots = [
+      ...Array.from(
+        { length: activeDon },
+        () => `<span class="don-slot active"><span class="don-card"></span></span>`,
+      ),
+      ...Array.from(
+        { length: restedDon },
+        () => `<span class="don-slot rested"><span class="don-card"></span></span>`,
+      ),
+    ].join("");
+    const empty = `<span class="don-slot active"><span class="don-card pile-empty"></span></span>`;
     /* How many cards the row holds, which is the one thing its CSS cannot work
        out for itself: from it the row divides the width it has between them, so
        a full cost area closes up into a pile instead of the cards shrinking. */
-    return `<span class="cost-area-label">Cost area</span><span class="cost-dons" style="--don-count:${Math.max(activeDon + restedDon, 1)}">${cards || empty}</span>${stats}${costTitle}`;
-  }
-
-  function renderPileEdges(count: number): string {
-    const layers = Math.min(4, Math.max(0, Math.floor((count - 1) / 12)));
-    if (layers <= 0) return "";
-    return Array.from(
-      { length: layers },
-      (_, i) =>
-        `<span class="arena-pile-edge" aria-hidden="true" style="--edge-i:${layers - i}"></span>`,
-    ).join("");
+    return `<span class="cost-area-label">Cost area</span><span class="cost-dons" style="--don-count:${Math.max(activeDon + restedDon, 1)}">${slots || empty}</span>`;
   }
 
   /** The DON!! deck: its own face-down pile at the outer edge of the cost row. */
   function renderDonDeck(count: number): string {
-    return `<div class="don-deck-zone" title="${count} cards in the DON!! deck" aria-label="${count} cards in DON!! deck">${renderPileEdges(count)}<span class="don-deck-pile don-slot"><span class="don-card ${count ? "" : "pile-empty"}"></span></span><small>DON!! deck</small><b>${count}</b></div>`;
+    return `<div class="don-deck-zone" title="${count} cards in the DON!! deck" aria-label="${count} cards in DON!! deck"><span class="don-deck-pile don-slot"><span class="don-card ${count ? "" : "pile-empty"}"></span></span><small>DON!! deck</small><b>${count}</b></div>`;
   }
 
   /**
@@ -1433,18 +909,6 @@ export function createBattleScreen(
     hand: GameObservation["self"]["hand"],
     active: GameObservation,
   ): string {
-    if (ctx.boardSkin() === "arena") {
-      const sorted = sortHandCards(hand, state.handSort, requireKnownCard);
-      const sortBtn = `<button class="arena-hand-sort arena-ms-key" id="arena-hand-sort" type="button" title="Sort view (key: S)" aria-label="Sort hand: ${handSortLabel(state.handSort)}">${icon("arrow-up-down", "")}<span>${handSortLabel(state.handSort)}</span></button>`;
-      const header = `<div class="arena-hand-header"><span class="arena-hand-count-pill">${sorted.length}</span>${sortBtn}</div>`;
-      const cardsHtml = sorted
-        .map((card, index) => {
-          const arc = computeHandArc(sorted.length, index, false);
-          return `<span class="arena-fan-slot" style="--arc-rot:${arc.rotateDeg.toFixed(2)}deg;--arc-drop:${arc.dropPx.toFixed(1)}px;--arc-z:${arc.zIndex}">${handCard(card, active)}</span>`;
-        })
-        .join("");
-      return `<div class="hand-cards arena-hand-fan" data-count="${sorted.length}">${header}<div class="hand-row">${cardsHtml}</div></div>`;
-    }
     const rows = hand.length > 5 ? [hand.slice(0, 5), hand.slice(5)] : [hand];
     return `<div class="hand-cards ${rows.length > 1 ? "hand-two-rows" : ""}">${rows
       .map(
@@ -1461,15 +925,6 @@ export function createBattleScreen(
    * for.
    */
   function renderRevealedHand(hand: GameObservation["self"]["hand"]): string {
-    if (ctx.boardSkin() === "arena") {
-      const cardsHtml = hand
-        .map((card, index) => {
-          const arc = computeHandArc(hand.length, index, true);
-          return `<span class="arena-fan-slot" style="--arc-rot:${arc.rotateDeg.toFixed(2)}deg;--arc-drop:${arc.dropPx.toFixed(1)}px;--arc-z:${arc.zIndex}">${renderCard(card, null, "normal")}</span>`;
-        })
-        .join("");
-      return `<div class="opponent-hand-fan revealed-hand arena-hand-fan" aria-label="Opponent hand, face up: ${hand.length} card${hand.length === 1 ? "" : "s"}"><div class="hand-row">${cardsHtml}</div><span class="arena-hand-count-pill opp-count">${hand.length}</span></div>`;
-    }
     const shown = hand.length > 5 ? [hand.slice(0, 5), hand.slice(5)] : [hand];
     return `<div class="opponent-hand-fan revealed-hand ${shown.length > 1 ? "hand-two-rows" : ""}" aria-label="Opponent hand, face up: ${hand.length} card${hand.length === 1 ? "" : "s"}">${shown
       .map(
@@ -1485,13 +940,6 @@ export function createBattleScreen(
   /** Their hand: the same rows of five, face down. */
   function renderHiddenHand(count: number): string {
     const shown = Math.min(count, 10);
-    if (ctx.boardSkin() === "arena") {
-      const backsHtml = Array.from({ length: shown }, (_, index) => {
-        const arc = computeHandArc(shown, index, true);
-        return `<span class="arena-fan-slot" style="--arc-rot:${arc.rotateDeg.toFixed(2)}deg;--arc-drop:${arc.dropPx.toFixed(1)}px;--arc-z:${arc.zIndex}"><span class="physical-card-back"></span></span>`;
-      }).join("");
-      return `<div class="opponent-hand-fan arena-hand-fan" aria-label="Opponent hand: ${count} cards"><div class="hand-row">${backsHtml}</div><span class="arena-hand-count-pill opp-count">${count}</span></div>`;
-    }
     const rows = shown > 5 ? [5, shown - 5] : [shown];
     return `<div class="opponent-hand-fan ${rows.length > 1 ? "hand-two-rows" : ""}" aria-label="Opponent hand: ${count} cards">${rows
       .map(
@@ -1592,7 +1040,7 @@ export function createBattleScreen(
   }
 
   function renderDeckPile(count: number): string {
-    return `<div class="deck-pile" title="${count} cards in deck">${renderPileEdges(count)}<span class="physical-card-back"></span><small>Deck</small><b>${count}</b></div>`;
+    return `<div class="deck-pile" title="${count} cards in deck"><span class="physical-card-back"></span><small>Deck</small><b>${count}</b></div>`;
   }
 
   /**
@@ -1631,7 +1079,7 @@ export function createBattleScreen(
           : `<span class="life-slot" style="--stack:${index}" title="Face-down Life card (${depth})"><span class="physical-card-back"></span></span>`;
       })
       .join("");
-    return `<div class="life-stack ${faceUpCount ? "has-face-up" : ""} ${life.length === 1 ? "life-danger" : life.length === 0 ? "life-empty" : ""}" aria-label="${label}"><span class="arena-life-title" aria-hidden="true">Life · ${life.length}</span><span class="life-slots">${slots}</span><b>${life.length}</b></div>`;
+    return `<div class="life-stack ${faceUpCount ? "has-face-up" : ""} ${life.length === 1 ? "life-danger" : life.length === 0 ? "life-empty" : ""}" aria-label="${label}"><span class="life-slots">${slots}</span><b>${life.length}</b></div>`;
   }
 
   function renderLeader(
@@ -1802,22 +1250,11 @@ export function createBattleScreen(
     // highlight.
     const targetOffer =
       interactive && active ? targetAction(active, card.instanceId) : undefined;
-    const arenaDonTarget =
-      interactive &&
-      active !== null &&
-      arenaDonGivingActive(active) &&
-      active.legalActions.some(
-        (action) =>
-          action.type === "attach-don" &&
-          action.targetInstanceId === card.instanceId,
-      );
     const targetLabel = targetOffer
       ? targetOffer.type === "attack"
         ? ", legal attack target"
         : ", legal DON!! recipient"
-      : arenaDonTarget
-        ? ", legal DON!! recipient"
-        : "";
+      : "";
     const color = definition.colors?.[0]?.toLowerCase() ?? "neutral";
     const battleRole =
       active?.activeBattle?.attackerInstanceId === card.instanceId
@@ -1917,9 +1354,7 @@ export function createBattleScreen(
       ? targetOffer.type === "attack"
         ? `Attack ${card.name}`
         : `Attach ${state.donAttachCount} DON!! to ${card.name}`
-      : arenaDonTarget
-        ? `Give ${arenaDonGivingCount(active)} DON!! to ${card.name}`
-        : `Select ${card.name}`;
+      : `Select ${card.name}`;
     const attributes = interactive
       ? `data-card="${escapeHtml(card.cardNumber)}" data-instance="${escapeHtml(card.instanceId)}" title="${escapeHtml(clickTitle)}"`
       : card.instanceId
@@ -1956,152 +1391,7 @@ export function createBattleScreen(
         ? `<span class="granted-keyword-badge" title="Can attack the opponent's active Characters, not only rested ones, through turn ${card.attacksActiveUntilTurn}">Hits active</span>`
         : "",
     ].filter(Boolean);
-    const powerDelta = powerModified ? power - basePower : 0;
-    const donPeekFan = attachedDon
-      ? `<span class="don-peek-fan" aria-hidden="true">${Array.from(
-          { length: Math.min(attachedDon, 6) },
-          (_, index) =>
-            `<span class="don-peek-card" style="--peek-i:${index}"></span>`,
-        ).join("")}</span>`
-      : "";
-    const lockon =
-      battleRole === "attack-target"
-        ? `<span class="sim-lockon" aria-hidden="true"></span>`
-        : "";
-    const arenaKwSet = new Set<string>();
-    const addArenaKw = (kw: string) => {
-      if (
-        kw === "Blocker" ||
-        kw === "Rush" ||
-        kw === "Rush: Character" ||
-        kw === "Double Attack" ||
-        kw === "Banish" ||
-        kw === "Unblockable"
-      ) {
-        arenaKwSet.add(kw === "Rush: Character" ? "Rush" : kw);
-      }
-    };
-    if (size === "normal" || size === "leader") {
-      if (card.blocker) arenaKwSet.add("Blocker");
-      for (const kw of definition.rules.keywords) addArenaKw(kw);
-      for (const kw of card.effectiveKeywords ?? []) addArenaKw(kw);
-      for (const grant of granted) addArenaKw(grant.keyword);
-    }
-    const arenaKwLabel = (kw: string): string => {
-      if (kw === "Double Attack") return "Double Atk";
-      if (kw === "Unblockable") return "Unblock";
-      return kw;
-    };
-    const arenaKwBadges = arenaKwSet.size
-      ? `<span class="arena-kw-badges" aria-hidden="true">${[...arenaKwSet]
-          .map(
-            (kw) =>
-              `<span class="arena-kw-pill" data-arena-kw="${escapeHtml(kw)}">${escapeHtml(arenaKwLabel(kw))}</span>`,
-          )
-          .join("")}</span>`
-      : "";
-    const isArenaCard = ctx.boardSkin() === "arena";
-    const blockOffer =
-      interactive &&
-      active?.phase === "block" &&
-      activeController() === "human"
-        ? active.legalActions.find(
-            (candidate) =>
-              candidate.type === "block" &&
-              candidate.blockerInstanceId === card.instanceId,
-          )
-        : undefined;
-    const isArenaAttacker =
-      isArenaCard && state.arenaAttackerId === card.instanceId;
-    const isArenaAttackTarget =
-      isArenaCard &&
-      active !== null &&
-      state.arenaAttackerId !== null &&
-      active.legalActions.some(
-        (candidate) =>
-          candidate.type === "attack" &&
-          candidate.attackerInstanceId === state.arenaAttackerId &&
-          candidate.targetInstanceId === card.instanceId,
-      );
-    const boardEffectMap =
-      isArenaCard && active !== null
-        ? arenaBoardEffectTargets(active)
-        : new Map<string, LegalAction>();
-    const activateTargetMap =
-      isArenaCard && active !== null && state.arenaActivateSourceId !== null
-        ? arenaActivateTargets(active, state.arenaActivateSourceId)
-        : new Map<string, LegalAction>();
-    const isArenaEffectTarget =
-      boardEffectMap.has(card.instanceId) ||
-      activateTargetMap.has(card.instanceId);
-    const hasCounterOffer =
-      isArenaCard &&
-      interactive &&
-      active?.phase === "counter" &&
-      activeController() === "human" &&
-      active.legalActions.some(
-        (candidate) =>
-          (candidate.type === "counter" &&
-            candidate.cardInstanceId === card.instanceId) ||
-          (candidate.type === "activate-counter-event" &&
-            candidate.eventInstanceId === card.instanceId),
-      );
-    const inSelfHand =
-      active !== null &&
-      active.self.hand.some(
-        (candidate) => candidate.instanceId === card.instanceId,
-      );
-    const isArenaPlayable =
-      isArenaCard &&
-      interactive &&
-      active !== null &&
-      activeController() === "human" &&
-      !arenaDonGivingActive(active) &&
-      !state.arenaAttackerId &&
-      !state.arenaActivateSourceId &&
-      boardEffectMap.size === 0 &&
-      (blockOffer !== undefined ||
-        hasCounterOffer ||
-        (active.phase === "main" &&
-          ((inSelfHand &&
-            actions.some(
-              (candidate) =>
-                candidate.type === "play-card" ||
-                candidate.type === "activate-main",
-            )) ||
-            (!inSelfHand &&
-              (size === "normal" || size === "leader") &&
-              actions.some((candidate) => candidate.type === "attack")))));
-    const hasActivateOffer =
-      isArenaCard &&
-      interactive &&
-      active?.phase === "main" &&
-      activeController() === "human" &&
-      !arenaDonGivingActive(active) &&
-      !state.arenaAttackerId &&
-      !state.arenaActivateSourceId &&
-      boardEffectMap.size === 0 &&
-      !inSelfHand &&
-      (size === "normal" || size === "leader" || size === "stage") &&
-      actions.some((candidate) => candidate.type === "activate-main");
-    const quickActionHtml =
-      interactive &&
-      active &&
-      activeController() === "human" &&
-      !boardTargeting() &&
-      !arenaDonTarget
-        ? blockOffer
-          ? `<span class="arena-card-actions is-always-visible"><span class="arena-quick-pill tone-block" data-arena-quick-action="${escapeHtml(blockOffer.actionId)}">Block</span></span>`
-          : hasActivateOffer
-            ? `<span class="arena-card-actions is-always-visible"><span class="arena-quick-pill" data-arena-quick-activate="${escapeHtml(card.instanceId)}">Activate</span></span>`
-            : ""
-        : "";
-    return `<${element} class="game-card ${size} ${card.rested ? "rested" : ""} ${attackLocked ? "attack-locked" : ""} ${restLocked ? "rest-locked" : ""} ${refreshLocked ? "refresh-locked" : ""} ${attachedDon ? "has-don" : ""} ${actions.length && !boardTargeting() && !arenaDonTarget ? "actionable-source" : ""} ${targetOffer ? "valid-target" : ""} ${arenaDonTarget ? "arena-don-target" : ""} ${isArenaPlayable ? "arena-playable" : ""} ${isArenaAttacker ? "arena-attacker" : ""} ${isArenaAttackTarget ? "arena-attack-target" : ""} ${isArenaEffectTarget ? "arena-effect-target" : ""} ${isSelected ? "selected-source" : ""} ${battleRole} ${art ? "has-art" : ""}" ${attributes} style="--card-color:var(--${color})${art ? `;--card-art:url('${art}')` : ""}" aria-label="${escapeHtml(card.name)}${battleLabel}${blockerLabel}${attackLockLabel}${restLockLabel}${refreshLockLabel}${summoningSickLabel}${negatedLabel}${onPlayNegatedLabel}${grantedLabel}${attacksActiveLabel}${donLabel}${targetLabel}${costLabel}">
-    <span class="arena-card-foil" aria-hidden="true"></span>
-    ${lockon}
-    ${donPeekFan}
-    ${arenaKwBadges}
-    ${quickActionHtml}
+    return `<${element} class="game-card ${size} ${card.rested ? "rested" : ""} ${attackLocked ? "attack-locked" : ""} ${restLocked ? "rest-locked" : ""} ${refreshLocked ? "refresh-locked" : ""} ${attachedDon ? "has-don" : ""} ${actions.length && !boardTargeting() ? "actionable-source" : ""} ${targetOffer ? "valid-target" : ""} ${isSelected ? "selected-source" : ""} ${battleRole} ${art ? "has-art" : ""}" ${attributes} style="--card-color:var(--${color})${art ? `;--card-art:url('${art}')` : ""}" aria-label="${escapeHtml(card.name)}${battleLabel}${blockerLabel}${attackLockLabel}${restLockLabel}${refreshLockLabel}${summoningSickLabel}${negatedLabel}${onPlayNegatedLabel}${grantedLabel}${attacksActiveLabel}${donLabel}${targetLabel}${costLabel}">
     <span class="card-top"><b>${card.cost ?? "L"}</b><small>${escapeHtml(card.cardNumber)}</small></span>
     ${cost ? `<span class="cost-overlay ${cost.direction}" title="${escapeHtml(cost.title)}"><small>C</small><b>${cost.cost}</b></span>` : ""}
     ${card.blocker ? `<span class="blocker-badge" title="Blocker ready">${icon("shield", "Blocker ready")}</span>` : ""}
@@ -2110,388 +1400,10 @@ export function createBattleScreen(
     <strong>${escapeHtml(card.name)}</strong>
     ${
       powerModified
-        ? isArenaCard
-          ? `<span class="power-overlay ${powerDirection}" data-power-delta="${powerDelta}" title="Power ${powerDirection} from ${basePower} to ${power}"><small>P</small><b>${power}</b><em class="power-delta">(${powerDelta > 0 ? `+${powerDelta}` : powerDelta})</em></span>`
-          : `<span class="power-overlay ${powerDirection}" data-power-delta="${powerDelta}" title="Power ${powerDirection} from ${formatCompactStat(basePower)} to ${formatCompactStat(power)}"><small>P</small><b>${formatCompactStat(power)}</b><em class="power-delta">(${powerDelta > 0 ? `+${formatCompactStat(powerDelta)}` : formatCompactStat(powerDelta)})</em></span>`
+        ? `<span class="power-overlay ${powerDirection}" title="Power ${powerDirection} from ${formatCompactStat(basePower)} to ${formatCompactStat(power)}"><small>P</small><b>${formatCompactStat(power)}</b></span>`
         : ""
     }
   </${element}>`;
-  }
-
-  function renderArenaSourceChip(cardNumber: string): string {
-    const def = requireKnownCard(cardNumber);
-    const art = assetUrl(cardNumber);
-    return `<span class="pk-source" data-card="${escapeHtml(cardNumber)}" title="From ${escapeHtml(def.name)}"><span class="pk-source-art"${art ? ` style="background-image:url('${art}')"` : ""} aria-hidden="true"></span><span>${escapeHtml(def.name)} · ${escapeHtml(cardNumber)}</span></span>`;
-  }
-
-  function renderArenaPickerTile(opts: {
-    cardNumber: string;
-    name: string;
-    actionId?: string;
-    disabled?: boolean;
-    badge?: string | undefined;
-    mark?: string;
-    extraClass?: string;
-    inspectTrash?: boolean;
-  }): string {
-    const {
-      cardNumber,
-      name,
-      actionId,
-      disabled = false,
-      badge,
-      mark,
-      extraClass = "",
-      inspectTrash = false,
-    } = opts;
-    const art = assetUrl(cardNumber);
-    const artInner = art
-      ? `<span class="arena-pk-img" style="background-image:url('${art}')" role="img" aria-label="${escapeHtml(name)}"></span>`
-      : renderCard({ instanceId: "", cardNumber, name }, null, "effect-preview", false);
-    const inner = `<span class="arena-pk-art">${artInner}</span>${badge ? `<span class="arena-pk-badge">${escapeHtml(badge)}</span>` : ""}${mark ? `<span class="pk-mark" aria-hidden="true">${escapeHtml(mark)}</span>` : ""}`;
-    if (disabled || (!actionId && !inspectTrash)) {
-      return `<div class="arena-pk-tile is-dim ${extraClass}" data-card="${escapeHtml(cardNumber)}" title="${escapeHtml(name)}">${inner}</div>`;
-    }
-    if (inspectTrash) {
-      return `<button type="button" class="arena-pk-tile ${extraClass}" data-card="${escapeHtml(cardNumber)}" data-inspect-trash-card="${escapeHtml(cardNumber)}" title="${escapeHtml(name)}" aria-label="View ${escapeHtml(name)} details">${inner}</button>`;
-    }
-    return `<button type="button" class="arena-pk-tile action-button ${extraClass}" data-action="${escapeHtml(actionId!)}" data-card="${escapeHtml(cardNumber)}" title="${escapeHtml(name)}" aria-label="${escapeHtml(badge ? `${badge}: ${name}` : name)}">${inner}</button>`;
-  }
-
-  function renderArenaPickerShell(opts: {
-    tone: string;
-    iconName: string;
-    title: string;
-    titleId?: string;
-    line?: string;
-    sourceCardNumber?: string | null;
-    bodyHtml: string;
-    footerHtml: string;
-    compact?: boolean;
-    closable?: boolean;
-  }): string {
-    const {
-      tone,
-      iconName,
-      title,
-      titleId,
-      line,
-      sourceCardNumber,
-      bodyHtml,
-      footerHtml,
-      compact = false,
-      closable = true,
-    } = opts;
-    const closeBtn = closable
-      ? `<button class="arena-pk-close" id="hide-choice-modal" type="button" title="Peek at board" aria-label="Peek at board">${icon("x", "Peek at board")}</button>`
-      : "";
-    return `<div class="arena-pk-shell ${compact ? "arena-pk-shell--compact" : ""}" style="--pk-tone:${tone}">
-      <header class="arena-pk-head">
-        <div class="arena-pk-head-row">
-          <span class="pk-medal" aria-hidden="true">${icon(iconName, "")}</span>
-          <div class="arena-pk-heading">
-            <h2 class="arena-pk-title"${titleId ? ` id="${escapeHtml(titleId)}"` : ""}>${escapeHtml(title)}</h2>
-            ${line ? `<p class="arena-pk-line">${escapeHtml(line)}</p>` : ""}
-          </div>
-          ${closeBtn}
-        </div>
-        ${sourceCardNumber ? `<div class="arena-pk-source-row">${renderArenaSourceChip(sourceCardNumber)}</div>` : ""}
-      </header>
-      <div class="arena-pk-body">${bodyHtml}</div>
-      <footer class="arena-pk-footer">${footerHtml}</footer>
-    </div>`;
-  }
-
-  function renderArenaLookOnlyModal(look: LookNotice): string {
-    const tiles = look.cardNumbers
-      .map((cardNumber) =>
-        renderArenaPickerTile({
-          cardNumber,
-          name: requireKnownCard(cardNumber).name,
-          disabled: true,
-        }),
-      )
-      .join("");
-    const inner = renderArenaPickerShell({
-      tone: "var(--arena-m-menta)",
-      iconName: "eye",
-      title: "Look at top cards",
-      titleId: "look-notice-title",
-      line: `Looked at ${look.cardNumbers.length} card${look.cardNumbers.length === 1 ? "" : "s"}. No matching cards found.`,
-      sourceCardNumber: look.sourceCardNumber,
-      bodyHtml: `<div class="arena-pk-grid">${tiles}</div>`,
-      footerHtml: `<button class="arena-pk-btn is-primary" id="dismiss-look" type="button">Continue</button>`,
-      closable: false,
-    });
-    return `<aside class="command-surface decision-modal arena-picker" role="dialog" aria-modal="true" aria-labelledby="look-notice-title">${inner}</aside>`;
-  }
-
-  function renderArenaBottomOrder(
-    action: Extract<LegalAction, { type: "resolve-effect" }>,
-  ): string {
-    if (action.option.kind !== "order") return "";
-    const { cards, destination, alternate } = action.option;
-    const order = bottomOrderFor(action.actionId, cards.length);
-    const slots = order
-      .map((cardIndex, position) => {
-        const card = cards[cardIndex]!;
-        const move = (delta: number, label: string, glyph: string) =>
-          `<button class="bottom-order-move arena-order-btn" type="button" data-order-move="${position},${delta}" ${position + delta < 0 || position + delta >= order.length ? "disabled" : ""} aria-label="Move ${escapeHtml(card.name)} ${label}">${glyph}</button>`;
-        const tile = renderArenaPickerTile({
-          cardNumber: card.cardNumber,
-          name: card.name,
-          mark: String(position + 1),
-          extraClass: "is-order-tile",
-        });
-        return `<li class="arena-order-slot">${tile}<div class="arena-order-controls">${move(-1, "earlier", "&#8592;")}<span>${position + 1}</span>${move(1, "later", "&#8594;")}</div></li>`;
-      })
-      .join("");
-    const confirmBtn = (chosen: LegalAction, label: string, primary: boolean) =>
-      `<button class="arena-pk-btn ${primary ? "is-primary" : "is-ghost"} resolve-effect" type="button" data-action="${escapeHtml(chosen.actionId)}">${escapeHtml(label)}</button>`;
-    const footerHtml =
-      alternate === undefined
-        ? confirmBtn(reorderAction(action, order), "Confirm order", true)
-        : (
-            [
-              [destination ?? "the bottom of your deck", cards.length, true],
-              [alternate, 0, false],
-            ] as const
-          )
-            .map(([end, atPrimary, primary]) =>
-              confirmBtn(
-                reorderAction(action, order, atPrimary),
-                `Place at ${end}`,
-                primary,
-              ),
-            )
-            .join("");
-    return renderArenaPickerShell({
-      tone: "var(--arena-m-azur)",
-      iconName: "layers",
-      title:
-        alternate === undefined
-          ? "Order cards to deck bottom"
-          : "Choose order and placement",
-      line: "Placed left to right (rightmost card ends up outermost).",
-      sourceCardNumber: action.sourceCardNumber,
-      bodyHtml: `<ol class="arena-pk-grid arena-order-grid">${slots}</ol>`,
-      footerHtml,
-    });
-  }
-
-  function renderArenaCardPicker(
-    listedActions: readonly LegalAction[],
-    active: GameObservation,
-    effectAction: Extract<LegalAction, { type: "resolve-effect" }> | undefined,
-  ): string {
-    const cardActions = listedActions.filter(
-      (action) => actionChoiceCard(action, active) !== null,
-    );
-    const footerActions = listedActions.filter(
-      (action) => actionChoiceCard(action, active) === null,
-    );
-    const isLookMatch =
-      state.lookNotice !== null &&
-      effectAction !== undefined &&
-      state.lookNotice.sourceCardNumber === effectAction.sourceCardNumber;
-    const isLookSearch =
-      isLookMatch ||
-      effectAction?.effectKind === "search-top-five" ||
-      effectAction?.effectKind === "navy-search" ||
-      (effectAction?.option.kind === "card" &&
-        effectAction.option.zone === "revealed");
-    const hasSkip = footerActions.some(
-      (action) =>
-        action.type === "pass" ||
-        (action.type === "resolve-effect" && action.option.kind === "skip"),
-    );
-
-    let tone = "var(--arena-m-menta)";
-    let iconName = "sparkles";
-    let title = "Choose a card";
-    let line = "Select a card below.";
-
-    if (isLookSearch) {
-      tone = "var(--arena-m-menta)";
-      iconName = "eye";
-      title = "Look at top cards";
-      const toHand = cardActions.some(
-        (action) =>
-          action.type === "resolve-effect" &&
-          action.destination?.zone === "hand",
-      );
-      line = toHand
-        ? hasSkip
-          ? "Choose a matching card to add to your hand, or None."
-          : "Choose a matching card to add to your hand."
-        : hasSkip
-          ? "Choose a matching card, or None."
-          : "Choose a matching card.";
-    } else if (effectAction?.optionId.startsWith("reaction:")) {
-      tone = "var(--arena-m-azur)";
-      iconName = "layers";
-      title = "Choose effect order";
-      line = "Pick which ability resolves first.";
-    } else if (effectAction?.option.kind === "card") {
-      const zone = effectAction.option.zone;
-      if (zone === "trash") {
-        tone = "var(--arena-m-lavanda)";
-        iconName = "trash-2";
-        title = "Choose from Trash";
-        line = hasSkip ? "Select a card, or None." : "Select a card.";
-      } else if (zone === "deck") {
-        tone = "var(--arena-m-lavanda)";
-        iconName = "search";
-        title = "Search deck";
-        line = hasSkip ? "Select a matching card, or None." : "Select a matching card.";
-      } else if (zone === "hand") {
-        const trashes = cardActions.some(
-          (action) =>
-            action.type === "resolve-effect" &&
-            action.destination?.zone === "trash",
-        );
-        tone = "var(--arena-m-arena)";
-        iconName = "hand";
-        title = trashes ? "Trash from hand" : "Choose from hand";
-        line = trashes
-          ? hasSkip
-            ? "Select a card to trash, or None."
-            : "Select a card to trash."
-          : hasSkip
-            ? "Select a card, or None."
-            : "Select a card.";
-      } else {
-        line = hasSkip ? "Select a card, or None." : "Select a card.";
-      }
-    }
-
-    const shortVerbs = cardActions.map((action) => {
-      const card = actionChoiceCard(action, active);
-      if (!card) return "";
-      return action.type === "resolve-effect"
-        ? action.destination
-          ? (destinationVerb(action.destination) ?? "")
-          : action.optionId.startsWith("reaction:")
-            ? "First"
-            : ""
-        : "";
-    });
-    const showBadges = new Set(shortVerbs.filter(Boolean)).size > 1;
-
-    let tilesHtml: string;
-    if (isLookMatch && state.lookNotice) {
-      const unused = cardActions.map((action, index) => ({
-        action,
-        card: actionChoiceCard(action, active)!,
-        badge: showBadges ? shortVerbs[index] : undefined,
-        used: false,
-      }));
-      const ordered: string[] = [];
-      for (const cardNumber of state.lookNotice.cardNumbers) {
-        const match = unused.find(
-          (entry) => !entry.used && entry.card.cardNumber === cardNumber,
-        );
-        if (match) {
-          match.used = true;
-          ordered.push(
-            renderArenaPickerTile({
-              cardNumber: match.card.cardNumber,
-              name: match.card.name,
-              actionId: match.action.actionId,
-              badge: match.badge,
-            }),
-          );
-        } else {
-          ordered.push(
-            renderArenaPickerTile({
-              cardNumber,
-              name: requireKnownCard(cardNumber).name,
-              disabled: true,
-            }),
-          );
-        }
-      }
-      for (const entry of unused) {
-        if (entry.used) continue;
-        ordered.push(
-          renderArenaPickerTile({
-            cardNumber: entry.card.cardNumber,
-            name: entry.card.name,
-            actionId: entry.action.actionId,
-            badge: entry.badge,
-          }),
-        );
-      }
-      tilesHtml = ordered.join("");
-    } else {
-      tilesHtml = cardActions
-        .map((action, index) => {
-          const card = actionChoiceCard(action, active)!;
-          return renderArenaPickerTile({
-            cardNumber: card.cardNumber,
-            name: card.name,
-            actionId: action.actionId,
-            badge: showBadges ? shortVerbs[index] : undefined,
-          });
-        })
-        .join("");
-    }
-
-    const footerHtml = footerActions.length
-      ? footerActions
-          .map((action) => {
-            const isSkip =
-              action.type === "pass" ||
-              (action.type === "resolve-effect" &&
-                action.option.kind === "skip");
-            const label =
-              isSkip && isLookSearch
-                ? "None"
-                : action.type === "resolve-effect"
-                  ? optionalEffectSummary(
-                      actionSummary(action, active),
-                      action.sourceCardNumber,
-                    )
-                  : actionSummary(action, active);
-            return `<button class="arena-pk-btn ${isSkip ? "is-ghost" : "is-primary"} action-button ${action.type} ${actionStateClass(action, active)}" type="button" data-action="${escapeHtml(action.actionId)}">${escapeHtml(label)}</button>`;
-          })
-          .join("")
-      : `<span class="arena-pk-foot-hint">Click a card to select · Hover to zoom</span>`;
-
-    return renderArenaPickerShell({
-      tone,
-      iconName,
-      title,
-      line,
-      sourceCardNumber: effectAction?.sourceCardNumber ?? null,
-      bodyHtml: `<div class="arena-pk-grid">${tilesHtml}</div>`,
-      footerHtml,
-    });
-  }
-
-  function renderArenaTriggerModal(
-    listedActions: readonly LegalAction[],
-    active: GameObservation,
-  ): string {
-    const triggerCardNumber = active.pendingTriggerCardNumber;
-    const footerHtml = listedActions
-      .map((action) => {
-        const isSkip =
-          action.type === "pass" ||
-          (action.type === "resolve-trigger" && action.optionId === "skip");
-        return `<button class="arena-pk-btn ${isSkip ? "is-ghost" : "is-primary"} action-button ${action.type} ${actionStateClass(action, active)}" type="button" data-action="${escapeHtml(action.actionId)}">${escapeHtml(actionSummary(action, active))}</button>`;
-      })
-      .join("");
-    return renderArenaPickerShell({
-      tone: "var(--arena-m-arena)",
-      iconName: "zap",
-      title: "Life Trigger",
-      line: "Revealed from your Life.",
-      sourceCardNumber: triggerCardNumber ?? null,
-      bodyHtml: renderTriggerContext(active),
-      footerHtml,
-      compact: true,
-    });
   }
 
   function renderActions(
@@ -2507,17 +1419,11 @@ export function createBattleScreen(
       (action) => action.type === "resolve-effect",
     );
     const composing = donReturnComposition(actions, active);
-    const isArenaView = ctx.boardSkin() === "arena";
-    const isArenaMulligan = isArenaView && active.phase === "mulligan";
     const title =
       active.phase === "mulligan"
-        ? isArenaMulligan
-          ? active.viewer === active.turnPlayer
-            ? "You play first"
-            : "You play second"
-          : active.viewer === active.turnPlayer
-            ? "Keep this opening hand? (You go first)"
-            : "Keep this opening hand? (You go second)"
+        ? active.viewer === active.turnPlayer
+          ? "Keep this opening hand? (You go first)"
+          : "Keep this opening hand? (You go second)"
         : composing
           ? "Return DON!! to your DON!! deck"
           : effectAction?.optionId.startsWith("reaction:")
@@ -2539,19 +1445,6 @@ export function createBattleScreen(
             .join("")}</div>`
         : "";
     if (composing) {
-      if (isArenaView) {
-        const parts = renderDonReturnParts(composing, active);
-        return renderArenaPickerShell({
-          tone: "var(--arena-m-arena)",
-          iconName: "coins",
-          title: "Return DON!!",
-          line: "Choose which DON!! return to your DON!! deck.",
-          sourceCardNumber: composing.sourceCardNumber,
-          bodyHtml: parts.body,
-          footerHtml: parts.footer,
-          compact: true,
-        });
-      }
       return `<div class="actions-heading"><div><h2>${escapeHtml(title)}</h2></div></div>${renderDonReturnComposer(composing, active)}`;
     }
     const ordering = listedActions.find(
@@ -2559,106 +1452,14 @@ export function createBattleScreen(
         action.type === "resolve-effect" && action.option.kind === "order",
     );
     if (ordering) {
-      if (isArenaView) return renderArenaBottomOrder(ordering);
       return `<div class="actions-heading"><div><h2>${escapeHtml(title)}</h2></div></div>${renderBottomOrder(ordering)}`;
     }
     const clause = effectAction ? renderEffectClause(effectAction, active) : "";
-    if (isArenaView && active.phase === "block") {
-      const passActions = listedActions.filter(
-        (action) => action.type !== "block",
-      );
-      return `<div class="arena-dock-head"><span class="pk-medal" style="--pk-tone:var(--arena-m-azur)" aria-hidden="true">${icon("shield", "")}</span><div><h2>Block step</h2><p class="arena-dock-hint">Tap a glowing Blocker on the board, or pass.</p></div></div><div class="action-list arena-dock-actions">${passActions.map((action) => renderArenaDockButton(action, active)).join("")}</div>`;
-    }
-    if (isArenaView && active.phase === "counter") {
-      const passActions = listedActions.filter(
-        (action) =>
-          action.type !== "counter" &&
-          action.type !== "activate-counter-event",
-      );
-      return `<div class="arena-dock-head"><span class="pk-medal" style="--pk-tone:var(--arena-m-azur)" aria-hidden="true">${icon("sparkles", "")}</span><div><h2>Counter step</h2><p class="arena-dock-hint">Tap Counter cards in your hand, or finish.</p></div></div><div class="action-list arena-dock-actions">${passActions.map((action) => renderArenaDockButton(action, active)).join("")}</div>`;
-    }
-    if (isArenaView && active.phase === "trigger") {
-      return renderArenaTriggerModal(listedActions, active);
-    }
-    const effectTargetMap = isArenaView
-      ? arenaBoardEffectTargets(active)
-      : new Map<string, LegalAction>();
-    if (isArenaView && effectTargetMap.size > 0) {
-      const nonBoardActions = listedActions.filter(
-        (action) =>
-          action.type !== "resolve-effect" ||
-          action.optionId === "skip" ||
-          action.optionId.endsWith(":skip"),
-      );
-      const sourceName = effectAction
-        ? requireKnownCard(effectAction.sourceCardNumber).name
-        : "Effect";
-      return `<div class="arena-dock-head"><span class="pk-medal" style="--pk-tone:var(--arena-m-arena)" aria-hidden="true">${icon("zap", "")}</span><div><h2>${escapeHtml(sourceName)}</h2><p class="arena-dock-hint">Tap a highlighted card on the board.</p></div></div>${clause}${nonBoardActions.length ? `<div class="action-list arena-dock-actions">${nonBoardActions.map((action) => renderArenaDockButton(action, active)).join("")}</div>` : ""}`;
-    }
     const hasCardChoices = listedActions.some(
       (action) => actionChoiceCard(action, active) !== null,
     );
-    if (isArenaView && hasCardChoices) {
-      return renderArenaCardPicker(listedActions, active, effectAction);
-    }
-    if (isArenaView && effectAction) {
-      const isFaceDown = effectAction.option.kind === "face-down";
-      const sourceName = requireKnownCard(effectAction.sourceCardNumber).name;
-      if (isFaceDown) {
-        const bodyHtml = `<div class="arena-pk-grid">${listedActions
-          .filter(
-            (action) =>
-              action.type === "resolve-effect" &&
-              action.option.kind === "face-down",
-          )
-          .map(
-            (action) =>
-              `<button class="arena-pk-btn is-ghost action-button" type="button" data-action="${escapeHtml(action.actionId)}">${escapeHtml(actionSummary(action, active))}</button>`,
-          )
-          .join("")}</div>`;
-        const footerHtml = listedActions
-          .filter(
-            (action) =>
-              action.type !== "resolve-effect" ||
-              action.option.kind !== "face-down",
-          )
-          .map((action) => renderArenaDockButton(action, active))
-          .join("");
-        return renderArenaPickerShell({
-          tone: "var(--arena-m-arena)",
-          iconName: "hand",
-          title: "Choose a card",
-          line: "Pick a face-down card.",
-          sourceCardNumber: effectAction.sourceCardNumber,
-          bodyHtml,
-          footerHtml,
-          compact: true,
-        });
-      }
-      return `<div class="arena-dock-head"><span class="pk-medal" style="--pk-tone:var(--arena-accent)" aria-hidden="true">${icon("sparkles", "")}</span><div><h2>${escapeHtml(sourceName)}</h2></div>${renderArenaSourceChip(effectAction.sourceCardNumber)}</div>${clause}<div class="action-list arena-dock-actions">${listedActions.map((action) => renderArenaDockButton(action, active)).join("")}</div>`;
-    }
     const decisionContext = renderEffectDecisionContext(listedActions);
-    const arenaMulliganHint = isArenaMulligan
-      ? `<p class="arena-mulligan-hint">Mulligan: shuffle your hand back and draw 5 new cards (once).</p>`
-      : "";
-    return `<div class="actions-heading"><div><h2>${escapeHtml(title)}</h2>${arenaMulliganHint}${clause}</div></div>${decisionContext}${mulliganHand}${renderTriggerContext(active)}${renderBattleContext(active)}<div class="action-list ${hasCardChoices ? "card-choice-list" : ""}">${listedActions.map((action) => renderActionButton(action, active)).join("") || `<p class="muted">No other legal actions.</p>`}</div>`;
-  }
-
-  function renderArenaDockButton(
-    action: LegalAction,
-    observation: GameObservation,
-  ): string {
-    const isSkip =
-      action.type === "pass" ||
-      (action.type === "resolve-effect" && action.option.kind === "skip");
-    const summary =
-      action.type === "resolve-effect"
-        ? optionalEffectSummary(
-            actionSummary(action, observation),
-            action.sourceCardNumber,
-          )
-        : actionSummary(action, observation);
-    return `<button class="arena-pk-btn ${isSkip ? "is-ghost" : "is-primary"} action-button ${action.type} ${actionStateClass(action, observation)}" type="button" data-action="${escapeHtml(action.actionId)}">${escapeHtml(summary)}</button>`;
+    return `<div class="actions-heading"><div><h2>${escapeHtml(title)}</h2>${clause}</div></div>${decisionContext}${mulliganHand}${renderTriggerContext(active)}${renderBattleContext(active)}<div class="action-list ${hasCardChoices ? "card-choice-list" : ""}">${listedActions.map((action) => renderActionButton(action, active)).join("") || `<p class="muted">No other legal actions.</p>`}</div>`;
   }
 
   /**
@@ -2960,7 +1761,7 @@ export function createBattleScreen(
     return {
       body: `<ul class="don-pool-list">${poolList}</ul>
     <p class="don-return-summary">Afterwards: <b>${left("active")}</b> active · <b>${left("rested")}</b> rested · <b>${donDeck}</b> in your DON!! deck</p>`,
-      footer: `<button class="arena-pk-btn is-primary action-button don-return-confirm" id="don-return-confirm" type="button" ${payable ? "" : "disabled"}><b>${payable ? `Return ${total} DON!!` : short}</b></button>`,
+      footer: `<button class="action-button don-return-confirm" id="don-return-confirm" type="button" ${payable ? "" : "disabled"}><b>${payable ? `Return ${total} DON!!` : short}</b></button>`,
     };
   }
 
@@ -3149,8 +1950,7 @@ export function createBattleScreen(
     if (action.type === "mulligan-decision") {
       const keep = action.decision === "keep";
       const label = keep ? "Keep these cards" : "Draw a new hand";
-      const short = keep ? "Keep" : "Mulligan";
-      return `<button class="action-button mulligan-decision mulligan-${keep ? "keep" : "redraw"}" data-action="${escapeHtml(action.actionId)}" aria-label="${label}"><b class="mulligan-label-full">${label}</b><b class="mulligan-label-arena" aria-hidden="true">${short}</b></button>`;
+      return `<button class="action-button mulligan-decision mulligan-${keep ? "keep" : "redraw"}" data-action="${escapeHtml(action.actionId)}"><b>${label}</b></button>`;
     }
     const effectCard = effectOptionCard(action, observation);
     const classes = `${action.type} ${action.type === "pass" ? "secondary" : ""} ${actionStateClass(action, observation)}`;
@@ -3852,18 +2652,7 @@ export function createBattleScreen(
       : trigger
         ? renderCardText(trigger)
         : "This card has a Trigger; its text is not in the loaded asset pack.";
-    const art =
-      ctx.boardSkin() === "arena" ? assetUrl(card.cardNumber) : null;
-    const triggerStage =
-      ctx.boardSkin() === "arena"
-        ? `<div class="arena-trigger-stage">
-            <div class="arena-trigger-card ${card.rules.hasTrigger ? "sim-trigger-card" : ""}" data-card="${escapeHtml(card.cardNumber)}"${art ? ` style="background-image:url('${art}')"` : ""}>
-              ${card.rules.hasTrigger ? `<div class="sim-trigger-shine" aria-hidden="true"></div><span class="arena-trigger-ribbon" data-trigger-ribbon aria-hidden="true">TRIGGER!</span>` : ""}
-              ${art ? "" : `<span>${escapeHtml(card.name)}</span>`}
-            </div>
-          </div>`
-        : "";
-    return `${triggerStage}<section class="trigger-context"><p class="eyebrow">Revealed from Life</p><div><strong>${escapeHtml(card.name)}</strong><span>${escapeHtml(card.cardNumber)}</span></div><p class="card-text">${triggerText}</p></section>`;
+    return `<section class="trigger-context"><p class="eyebrow">Revealed from Life</p><div><strong>${escapeHtml(card.name)}</strong><span>${escapeHtml(card.cardNumber)}</span></div><p class="card-text">${triggerText}</p></section>`;
   }
 
   function renderBattleContext(observation: GameObservation): string {
@@ -3951,54 +2740,6 @@ export function createBattleScreen(
     const cards = observation[state.trashInspector].trash;
     const isSelf = state.trashInspector === "self";
     const title = isSelf ? "Your trash" : "Opponent's trash";
-    if (ctx.boardSkin() === "arena") {
-      const counterCounts = { c2k: 0, c1k: 0, c0: 0 };
-      const typeCounts = new Map<string, number>();
-      for (const card of cards) {
-        const def = requireKnownCard(card.cardNumber);
-        const typeLabel =
-          def.category.charAt(0).toUpperCase() + def.category.slice(1);
-        typeCounts.set(typeLabel, (typeCounts.get(typeLabel) ?? 0) + 1);
-        if (def.counter === 2000) counterCounts.c2k += 1;
-        else if (def.counter === 1000) counterCounts.c1k += 1;
-        else counterCounts.c0 += 1;
-      }
-      const chips = [
-        ...Array.from(typeCounts.entries()).map(
-          ([label, count]) => `<span class="arena-trash-chip">${escapeHtml(label)}: ${count}</span>`,
-        ),
-        `<span class="arena-trash-chip">+2000: ${counterCounts.c2k}</span>`,
-        `<span class="arena-trash-chip">+1000: ${counterCounts.c1k}</span>`,
-        `<span class="arena-trash-chip">No counter: ${counterCounts.c0}</span>`,
-      ].join("");
-      const tiles = [...cards]
-        .reverse()
-        .map((card) =>
-          renderArenaPickerTile({
-            cardNumber: card.cardNumber,
-            name: card.name,
-            inspectTrash: true,
-          }),
-        )
-        .join("");
-      return `<div class="card-detail-backdrop trash-inspector-backdrop arena-trash-backdrop" data-close-trash-inspector>
-        <aside class="trash-inspector-dialog arena-trash-modal" role="dialog" aria-modal="true" aria-label="${title}" style="--pk-tone:var(--arena-m-azur)">
-          <header class="arena-pk-head arena-trash-head">
-            <div class="arena-pk-head-row">
-              <span class="pk-medal" aria-hidden="true">${icon("trash-2", "")}</span>
-              <div class="arena-pk-heading">
-                <h2 class="arena-pk-title">${title} · ${cards.length}</h2>
-              </div>
-              <button class="arena-pk-btn is-ghost" type="button" data-close-trash-inspector>Close</button>
-            </div>
-            <div class="arena-trash-chips">${chips}</div>
-          </header>
-          <div class="arena-pk-body">
-            ${cards.length ? `<div class="arena-pk-grid">${tiles}</div>` : `<p class="trash-empty">No cards in trash.</p>`}
-          </div>
-        </aside>
-      </div>`;
-    }
     return `<div class="card-detail-backdrop trash-inspector-backdrop" data-close-trash-inspector><aside class="trash-inspector-dialog" role="dialog" aria-modal="true" aria-label="${title}"><button class="card-detail-close" data-close-trash-inspector title="Close">${icon("x", "Close")}</button><header><p class="eyebrow">Public zone</p><h2>${title}</h2><span>${cards.length} card${cards.length === 1 ? "" : "s"}</span></header>${
       cards.length
         ? `<div class="trash-card-list">${cards
@@ -4031,18 +2772,8 @@ export function createBattleScreen(
    * it now has to hold a provider payload as well as a one-line step, and the
    * old 22rem column could show neither well.
    */
-  function renderHistoryModal(
-    history: HistoryModel,
-    active: GameObservation,
-    viewer: PlayerId,
-    skin: BoardSkin,
-  ): string {
-    if (skin === "arena") {
-      const turnText = `Turn ${active.turn} · ${active.activePlayer === viewer ? "Your turn" : "Opponent"}`;
-      const phaseText = phaseLabel(active.phase);
-      return `<div class="card-detail-backdrop history-modal-backdrop arena-sidebar-backdrop" data-close-history><aside class="history-modal arena-sidebar" role="dialog" aria-modal="true" aria-labelledby="history-modal-title"><div class="arena-sidebar-top"><div class="arena-sidebar-chips"><span class="arena-phase-chip">${escapeHtml(turnText)}</span><span class="arena-phase-chip subtle">${escapeHtml(phaseText)}</span></div><button class="card-detail-close" data-close-history title="Close">${icon("panel-right-close", "Close")}</button></div><section class="history">${renderHistoryHeader(history, "history-modal-title")}${renderHistoryList(history)}</section></aside></div>`;
-    }
-    return `<div class="card-detail-backdrop history-modal-backdrop" data-close-history><aside class="history-modal" role="dialog" aria-modal="true" aria-labelledby="history-modal-title"><button class="card-detail-close" data-close-history title="Close">${icon("x", "Close")}</button><section class="history"><div class="classic-skin-row">${renderBoardSkinPicker(skin)}</div>${renderHistoryHeader(history, "history-modal-title")}${renderHistoryList(history)}</section></aside></div>`;
+  function renderHistoryModal(history: HistoryModel): string {
+    return `<div class="card-detail-backdrop history-modal-backdrop" data-close-history><aside class="history-modal" role="dialog" aria-modal="true" aria-labelledby="history-modal-title"><button class="card-detail-close" data-close-history title="Close">${icon("x", "Close")}</button><section class="history">${renderHistoryHeader(history, "history-modal-title")}${renderHistoryList(history)}</section></aside></div>`;
   }
 
   /**
@@ -4078,15 +2809,6 @@ export function createBattleScreen(
 
   function bindGameEvents(): void {
     ctx.bindCardDetailDialog(renderGame);
-    bindBoardSkinPicker((nextSkin) => {
-      state.arenaSettingsOpen = false;
-      state.arenaAttackerId = null;
-      state.arenaActivateSourceId = null;
-      state.arenaDonPickCount = 0;
-      state.arenaGiveDonMode = false;
-      state.arenaHint = null;
-      ctx.setBoardSkin(nextSkin);
-    });
     document.querySelector("#new-game")?.addEventListener("click", () => {
       ctx.goHome();
     });
@@ -4224,13 +2946,6 @@ export function createBattleScreen(
         if (!state.replay) return;
         state.replay.playing = false;
         replayJumpTo(Number((event.target as HTMLSelectElement).value));
-      });
-    document
-      .querySelector<HTMLInputElement>("#replay-scrubber")
-      ?.addEventListener("input", (event) => {
-        if (!state.replay) return;
-        state.replay.playing = false;
-        replayJumpTo(Number((event.target as HTMLInputElement).value));
       });
     onPress("#replay-takeover", () => {
       if (!state.replay) return;
@@ -4607,47 +3322,16 @@ export function createBattleScreen(
         });
       });
     document.querySelectorAll<HTMLElement>("[data-card]").forEach((card) => {
-      card.addEventListener("click", (event) => {
-        if (justDragged) {
-          justDragged = false;
-          event.preventDefault();
-          event.stopPropagation();
-          return;
-        }
+      card.addEventListener("click", () => {
         selectCard(card.dataset.card!, card.dataset.instance!);
       });
     });
-    document.querySelector("#active-don")?.addEventListener("click", (event) => {
-      if (justDragged) {
-        justDragged = false;
-        event.preventDefault();
-        event.stopPropagation();
-        return;
-      }
+    document.querySelector("#active-don")?.addEventListener("click", () => {
       if (!ctx.match.game || activeController() !== "human") return;
       const obs = ctx.match.game.activeObservation;
       const canAttach =
         obs.phase === "main" &&
         obs.legalActions.some((action) => action.type === "attach-don");
-      if (ctx.boardSkin() === "arena") {
-        if (ctx.arenaDonAssign() !== "cards") return;
-        const slot = (event.target as HTMLElement).closest<HTMLElement>(
-          "[data-don-active-index]",
-        );
-        if (slot && canAttach) {
-          const idx = Number(slot.dataset.donActiveIndex);
-          state.mainSelection = null;
-          state.targetMode = null;
-          state.arenaGiveDonMode = false;
-          state.arenaDonPickCount = state.arenaDonPickCount === idx ? 0 : idx;
-          state.historyOpen = false;
-          renderGame();
-        } else if (state.arenaDonPickCount > 0) {
-          state.arenaDonPickCount = 0;
-          renderGame();
-        }
-        return;
-      }
       if (canAttach) {
         state.mainSelection = { kind: "don" };
         state.donAttachCount = 1;
@@ -4658,22 +3342,7 @@ export function createBattleScreen(
     });
     document.querySelector(".table")?.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
-      if (
-        target.closest("[data-card], #active-don, .arena-don-panel, .arena-side-rail")
-      ) {
-        return;
-      }
-      if (
-        state.arenaDonPickCount > 0 ||
-        state.arenaGiveDonMode ||
-        state.arenaAttackerId !== null ||
-        state.arenaActivateSourceId !== null
-      ) {
-        state.arenaDonPickCount = 0;
-        state.arenaGiveDonMode = false;
-        state.arenaAttackerId = null;
-        state.arenaActivateSourceId = null;
-        renderGame();
+      if (target.closest("[data-card], #active-don")) {
         return;
       }
       // While the board is being aimed at, the table itself is the way out:
@@ -4690,898 +3359,6 @@ export function createBattleScreen(
         renderGame();
       }
     });
-  }
-
-  function cardToneHex(el: HTMLElement | null, fallback: string): string {
-    const colorMap: Record<string, string> = {
-      red: "#ef4444",
-      green: "#22c55e",
-      blue: "#3b82f6",
-      purple: "#a855f7",
-      black: "#9ca3af",
-      yellow: "#eab308",
-    };
-    const code = el?.dataset.card;
-    if (!code) return fallback;
-    try {
-      const first = requireKnownCard(code).colors?.[0]?.toLowerCase();
-      return (first && colorMap[first]) || fallback;
-    } catch {
-      return fallback;
-    }
-  }
-
-  function updateArenaArrow(
-    fromRect: DOMRect | { left: number; top: number; width: number; height: number },
-    toRect: DOMRect | { left: number; top: number; width: number; height: number },
-    tone: "attack" | "don",
-    colors?: { from: string; to: string },
-  ): void {
-    const svg = document.querySelector<SVGSVGElement>("#arena-arrow-layer");
-    const mainPath = document.querySelector<SVGPathElement>("#arena-arrow-path");
-    const glowPath = document.querySelector<SVGPathElement>("#arena-arrow-glow");
-    if (!svg || !mainPath || !glowPath) return;
-    svg.setAttribute("viewBox", `0 0 ${window.innerWidth} ${window.innerHeight}`);
-    svg.dataset.tone = tone;
-    const { d } = computeAttackArrowPath(fromRect, toRect);
-    mainPath.setAttribute("d", d);
-    glowPath.setAttribute("d", d);
-    if (tone === "attack") {
-      const grad = document.querySelector<SVGLinearGradientElement>("#arena-atk-grad");
-      const stopFrom = document.querySelector<SVGStopElement>("#arena-atk-stop-from");
-      const stopTo = document.querySelector<SVGStopElement>("#arena-atk-stop-to");
-      const headPath = document.querySelector<SVGPathElement>("#arena-arrowhead-attack-path");
-      const fromHex = colors?.from ?? "#ef4444";
-      const toHex = colors?.to ?? "#f97316";
-      if (grad) {
-        grad.setAttribute("x1", String(fromRect.left + fromRect.width / 2));
-        grad.setAttribute("y1", String(fromRect.top + fromRect.height / 2));
-        grad.setAttribute("x2", String(toRect.left + toRect.width / 2));
-        grad.setAttribute("y2", String(toRect.top + toRect.height / 2));
-      }
-      stopFrom?.setAttribute("stop-color", fromHex);
-      stopTo?.setAttribute("stop-color", toHex);
-      headPath?.setAttribute("fill", toHex);
-    }
-    mainPath.setAttribute(
-      "marker-end",
-      `url(#arena-arrowhead-${tone === "don" ? "don" : "attack"})`,
-    );
-    svg.removeAttribute("hidden");
-  }
-
-  function clearArenaArrow(): void {
-    const svg = document.querySelector<SVGSVGElement>("#arena-arrow-layer");
-    if (svg) svg.setAttribute("hidden", "");
-  }
-
-  function syncBattleArrow(active: GameObservation): void {
-    const battle = active.activeBattle;
-    if (!battle) {
-      clearArenaArrow();
-      return;
-    }
-    const fromEl = document.querySelector<HTMLElement>(
-      `[data-instance="${CSS.escape(battle.attackerInstanceId)}"]`,
-    );
-    const toEl = document.querySelector<HTMLElement>(
-      `[data-instance="${CSS.escape(battle.targetInstanceId)}"]`,
-    );
-    if (!fromEl || !toEl) {
-      clearArenaArrow();
-      return;
-    }
-    updateArenaArrow(
-      fromEl.getBoundingClientRect(),
-      toEl.getBoundingClientRect(),
-      "attack",
-      {
-        from: cardToneHex(fromEl, "#ef4444"),
-        to: cardToneHex(toEl, "#f97316"),
-      },
-    );
-  }
-
-  function renderArenaHoverContent(
-    cardNumber: string,
-    instanceId: string | null,
-    observation: GameObservation,
-  ): string {
-    const def = requireKnownCard(cardNumber);
-    const art = assetUrl(cardNumber);
-    if (art) {
-      return `<div class="arena-preview-art-only" style="background-image:url('${art}')" role="img" aria-label="${escapeHtml(def.name)}"></div>`;
-    }
-    const details = instanceId
-      ? observedPowerDetails(observation, instanceId)
-      : null;
-    const powerValue = details?.currentPower ?? def.power;
-    const costValue = details?.currentCost ?? def.cost;
-    const statsParts: string[] = [];
-    if (costValue !== null) {
-      statsParts.push(`Cost ${costValue}`);
-    }
-    if (powerValue !== null) {
-      statsParts.push(`Power ${formatCompactStat(powerValue)}`);
-    }
-    if (def.counter) {
-      statsParts.push(`Counter +${formatCompactStat(def.counter)}`);
-    }
-    const deltaHtml =
-      details &&
-      def.power !== null &&
-      typeof details.currentPower === "number" &&
-      details.currentPower !== def.power
-        ? `<span class="arena-preview-delta">${details.currentPower > def.power ? `+${formatCompactStat(details.currentPower - def.power)}` : formatCompactStat(details.currentPower - def.power)}</span>`
-        : "";
-    return `<div class="arena-preview-card">
-      <div class="arena-preview-art"${art ? ` style="background-image:url('${art}')"` : ""}>
-        ${art ? "" : `<span>${escapeHtml(def.name)}</span>`}
-      </div>
-      <div class="arena-preview-meta">
-        <div class="arena-preview-head">
-          <strong>${escapeHtml(def.name)}</strong>
-          <small>${escapeHtml(def.cardNumber)}</small>
-        </div>
-        <div class="arena-preview-stats">${statsParts.map((part) => `<span>${escapeHtml(part)}</span>`).join("")}${deltaHtml}</div>
-        <div class="arena-preview-text">${renderRuleText(cardNumber)}</div>
-      </div>
-    </div>`;
-  }
-
-  function bindArenaInteractions(
-    observation: GameObservation,
-    active: GameObservation,
-  ): void {
-    const cleanups: Array<() => void> = [];
-    const register = (fn: () => void) => {
-      cleanups.push(fn);
-    };
-
-    // Day / Night theme toggle inside the Arena side panel.
-    document
-      .querySelectorAll<HTMLElement>("[data-arena-theme-toggle]")
-      .forEach((button) => {
-        button.addEventListener("click", () => {
-          const next: ArenaTheme =
-            ctx.arenaTheme() === "dark" ? "light" : "dark";
-          ctx.setArenaTheme(next);
-          renderGame();
-        });
-      });
-
-    // Minimize / expand the floating right Arena side panel.
-    document
-      .querySelectorAll<HTMLElement>("[data-arena-panel-toggle]")
-      .forEach((button) => {
-        button.addEventListener("click", () => {
-          state.arenaPanelMinimized = !state.arenaPanelMinimized;
-          renderGame();
-        });
-      });
-
-    // Top-left fullscreen toggle matching OPlayTCG.
-    const fullscreenBtn = document.querySelector<HTMLButtonElement>(
-      "[data-arena-fullscreen]",
-    );
-    if (fullscreenBtn) {
-      const syncFullscreenIcon = () => {
-        fullscreenBtn.innerHTML = icon(
-          document.fullscreenElement ? "minimize" : "maximize",
-          "Toggle fullscreen",
-        );
-        hydrateIcons();
-      };
-      fullscreenBtn.addEventListener("click", () => {
-        if (document.fullscreenElement) {
-          void document.exitFullscreen();
-        } else {
-          document.documentElement.requestFullscreen().catch(() => {
-            // Fullscreen may be blocked outside user-initiated contexts.
-          });
-        }
-      });
-      document.addEventListener("fullscreenchange", syncFullscreenIcon);
-      register(() => {
-        document.removeEventListener("fullscreenchange", syncFullscreenIcon);
-      });
-    }
-
-    // Dynamic right side-panel positioning directly beneath Opponent's floating hand.
-    const syncSidePanelLayout = () => {
-      const rail = document.querySelector<HTMLElement>(".arena-side-rail");
-      const oppHand = document.querySelector<HTMLElement>(
-        ".opponent-board .hand-zone",
-      );
-      if (!rail) return;
-      const handRect = oppHand?.getBoundingClientRect();
-      const topPx =
-        Math.max(
-          Math.round(handRect && handRect.height > 0 ? handRect.bottom : 0),
-          12,
-        ) + 8;
-      const maxBottom = Math.floor(window.innerHeight * 0.82) - 64;
-      const heightPx = Math.min(640, Math.max(260, maxBottom - topPx));
-      rail.style.setProperty("--arena-panel-top", `${topPx}px`);
-      rail.style.setProperty("--arena-panel-h", `${heightPx}px`);
-    };
-    syncSidePanelLayout();
-    window.addEventListener("resize", syncSidePanelLayout);
-    register(() => {
-      window.removeEventListener("resize", syncSidePanelLayout);
-    });
-
-    // Settings popover toggle & Give DON!! mode switch inside the Arena side panel.
-    document
-      .querySelectorAll<HTMLElement>("[data-arena-settings-toggle]")
-      .forEach((button) => {
-        button.addEventListener("click", () => {
-          state.arenaSettingsOpen = !state.arenaSettingsOpen;
-          renderGame();
-        });
-      });
-    document
-      .querySelectorAll<HTMLElement>("[data-arena-don-assign]")
-      .forEach((button) => {
-        button.addEventListener("click", () => {
-          const mode = button.dataset.arenaDonAssign;
-          if (mode !== "cards" && mode !== "panel") return;
-          ctx.setArenaDonAssign(mode);
-          state.arenaDonPickCount = 0;
-          state.arenaGiveDonMode = false;
-          renderGame();
-        });
-      });
-    document
-      .querySelectorAll<HTMLElement>("[data-arena-anim-tier]")
-      .forEach((button) => {
-        button.addEventListener("click", () => {
-          const tier = button.dataset.arenaAnimTier;
-          if (
-            tier !== "immersive" &&
-            tier !== "reduced" &&
-            tier !== "competitive"
-          ) {
-            return;
-          }
-          ctx.setArenaAnimTier(tier);
-          renderGame();
-        });
-      });
-    // Floating on-card quick-action pills (Block / Play / Attack).
-    document
-      .querySelectorAll<HTMLElement>("[data-arena-quick-action]")
-      .forEach((pill) => {
-        pill.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          const actionId = pill.dataset.arenaQuickAction;
-          if (actionId) performAction(actionId);
-        });
-      });
-    document
-      .querySelectorAll<HTMLElement>("[data-arena-quick-activate]")
-      .forEach((pill) => {
-        pill.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          const instanceId = pill.dataset.arenaQuickActivate;
-          if (!instanceId || !ctx.match.game) return;
-          const obs = ctx.match.game.activeObservation;
-          const activateActions = obs.legalActions.filter(
-            (action) =>
-              action.type === "activate-main" &&
-              action.sourceInstanceId === instanceId,
-          );
-          if (activateActions.length === 1 && activateActions[0]) {
-            performAction(activateActions[0].actionId);
-            return;
-          }
-          const boardMap = arenaActivateTargets(obs, instanceId);
-          if (boardMap.size > 0) {
-            state.arenaAttackerId = null;
-            state.arenaDonPickCount = 0;
-            state.arenaGiveDonMode = false;
-            state.arenaActivateSourceId = instanceId;
-            renderGame();
-            return;
-          }
-          if (activateActions.length > 1) {
-            const cardEl = pill.closest<HTMLElement>("[data-card]");
-            const cardNumber = cardEl?.dataset.card;
-            if (!cardNumber) return;
-            state.mainSelection = { kind: "card", instanceId, cardNumber };
-            state.targetMode = "activate-main";
-            state.historyOpen = false;
-            renderGame();
-          }
-        });
-      });
-
-    // Visual-only hand sort button + 'S' hotkey (and Escape cancels DON!! / settings).
-    const cycleHandSort = () => {
-      state.handSort = nextHandSort(state.handSort);
-      renderGame();
-    };
-    document
-      .querySelector("#arena-hand-sort")
-      ?.addEventListener("click", cycleHandSort);
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        if (
-          state.arenaDonPickCount > 0 ||
-          state.arenaGiveDonMode ||
-          state.arenaAttackerId !== null ||
-          state.arenaActivateSourceId !== null ||
-          state.arenaSettingsOpen
-        ) {
-          state.arenaDonPickCount = 0;
-          state.arenaGiveDonMode = false;
-          state.arenaAttackerId = null;
-          state.arenaActivateSourceId = null;
-          state.arenaSettingsOpen = false;
-          renderGame();
-        }
-        return;
-      }
-      if (
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        (event.key !== "s" && event.key !== "S")
-      ) {
-        return;
-      }
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      cycleHandSort();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    register(() => {
-      document.removeEventListener("keydown", onKeyDown);
-    });
-
-    // OPlayTCG "panel" mode Give DON!! widget + cancel action.
-    document
-      .querySelector("[data-inline-don-dec]")
-      ?.addEventListener("click", () => {
-        state.donAttachCount = Math.max(1, state.donAttachCount - 1);
-        renderGame();
-      });
-    document
-      .querySelector("[data-inline-don-inc]")
-      ?.addEventListener("click", () => {
-        state.donAttachCount = Math.min(
-          Math.max(1, observation.self.activeDon),
-          state.donAttachCount + 1,
-        );
-        renderGame();
-      });
-    document
-      .querySelector("[data-arena-don-toggle]")
-      ?.addEventListener("click", () => {
-        if (!ctx.match.game || activeController() !== "human") return;
-        state.mainSelection = null;
-        state.targetMode = null;
-        state.arenaDonPickCount = 0;
-        state.arenaGiveDonMode = !state.arenaGiveDonMode;
-        state.donAttachCount = Math.max(
-          1,
-          Math.min(state.donAttachCount, observation.self.activeDon),
-        );
-        state.historyOpen = false;
-        renderGame();
-      });
-    document
-      .querySelector("[data-arena-don-cancel]")
-      ?.addEventListener("click", () => {
-        state.arenaDonPickCount = 0;
-        state.arenaGiveDonMode = false;
-        renderGame();
-      });
-    document
-      .querySelector("[data-arena-attack-cancel]")
-      ?.addEventListener("click", () => {
-        state.arenaAttackerId = null;
-        renderGame();
-      });
-    document
-      .querySelector("[data-arena-activate-cancel]")
-      ?.addEventListener("click", () => {
-        state.arenaActivateSourceId = null;
-        renderGame();
-      });
-
-    // Dynamic rested-card spacing on Character rows.
-    const applyCharacterRowMargins = () => {
-      document
-        .querySelectorAll<HTMLElement>(".character-row")
-        .forEach((row) => {
-          const children = [...row.children] as HTMLElement[];
-          if (!children.length) return;
-          const containerW = row.getBoundingClientRect().width;
-          const sampleCard = children.find(
-            (el) => el.getBoundingClientRect().height > 0,
-          );
-          if (!sampleCard || containerW <= 0) return;
-          const cardH = sampleCard.offsetHeight;
-          const cardW = sampleCard.offsetWidth || cardH * 0.71;
-          const margins = computeRestedMargins(
-            children.map((el) => ({ rested: el.classList.contains("rested") })),
-            cardW,
-            cardH,
-            containerW,
-          );
-          children.forEach((el, idx) => {
-            const extra = margins[idx] ?? 0;
-            el.style.marginLeft = extra > 0.5 ? `${extra.toFixed(1)}px` : "";
-            el.style.marginRight = extra > 0.5 ? `${extra.toFixed(1)}px` : "";
-          });
-        });
-    };
-    applyCharacterRowMargins();
-    if (typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(() => {
-        applyCharacterRowMargins();
-        syncBattleArrow(active);
-      });
-      document
-        .querySelectorAll<HTMLElement>(".character-row")
-        .forEach((row) => {
-          observer.observe(row);
-        });
-      register(() => {
-        observer.disconnect();
-      });
-    }
-
-    // Active battle Bezier arrow (and keep synced on resize).
-    const onResize = () => {
-      syncBattleArrow(active);
-    };
-    window.addEventListener("resize", onResize);
-    register(() => {
-      window.removeEventListener("resize", onResize);
-    });
-
-    // Live SVG Bezier arrow during board targeting mode (or direct Arena attack).
-    const targetingMode = boardTargeting();
-    const directAttackerId = state.arenaAttackerId;
-    if (targetingMode || directAttackerId) {
-      const sourceEl = directAttackerId
-        ? document.querySelector<HTMLElement>(
-            `[data-instance="${CSS.escape(directAttackerId)}"]`,
-          )
-        : targetingMode === "attach-don"
-          ? document.querySelector<HTMLElement>("#active-don")
-          : state.mainSelection?.kind === "card"
-            ? document.querySelector<HTMLElement>(
-                `[data-instance="${CSS.escape(state.mainSelection.instanceId)}"]`,
-              )
-            : null;
-      const onTargetMove = (event: PointerEvent) => {
-        if (!sourceEl) return;
-        const hoveredTarget = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-          directAttackerId ? ".arena-attack-target" : ".valid-target",
-        );
-        const toRect = hoveredTarget
-          ? hoveredTarget.getBoundingClientRect()
-          : { left: event.clientX, top: event.clientY, width: 0, height: 0 };
-        const arrowTone =
-          directAttackerId || targetingMode !== "attach-don" ? "attack" : "don";
-        updateArenaArrow(
-          sourceEl.getBoundingClientRect(),
-          toRect,
-          arrowTone,
-          arrowTone === "attack"
-            ? {
-                from: cardToneHex(sourceEl, "#ef4444"),
-                to: hoveredTarget
-                  ? cardToneHex(hoveredTarget, "#f97316")
-                  : "#f97316",
-              }
-            : undefined,
-        );
-      };
-      document.addEventListener("pointermove", onTargetMove);
-      register(() => {
-        document.removeEventListener("pointermove", onTargetMove);
-      });
-    } else {
-      syncBattleArrow(active);
-      requestAnimationFrame(() => {
-        syncBattleArrow(active);
-      });
-    }
-
-    // Auto-scroll chronological live log to the latest entry.
-    const liveLog = document.querySelector<HTMLElement>(".arena-live-log");
-    if (liveLog) {
-      liveLog.scrollTop = liveLog.scrollHeight;
-    }
-
-    // Opposite-corner hover zoom preview & per-card 3D tilt (hover devices only).
-    const preview = document.querySelector<HTMLElement>("#arena-hover-preview");
-    const shell = document.querySelector<HTMLElement>(".game-shell");
-    const table = document.querySelector<HTMLElement>(".table");
-    const canHover =
-      typeof window.matchMedia === "function"
-        ? window.matchMedia("(hover: hover)").matches
-        : false;
-    let isDragging = false;
-    if (preview && shell && canHover) {
-      let currentCardKey = "";
-      const hidePreview = () => {
-        currentCardKey = "";
-        preview.hidden = true;
-      };
-      const onPointerOver = (event: PointerEvent) => {
-        if (isDragging) return;
-        const cardEl = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-          "[data-card], [data-inspect-card]",
-        );
-        if (!cardEl) return;
-        const cardNumber = cardEl.dataset.card ?? cardEl.dataset.inspectCard;
-        if (!cardNumber) return;
-        const instanceId = cardEl.dataset.instance ?? null;
-        const key = `${cardNumber}:${instanceId ?? ""}`;
-        preview.dataset.side = "left";
-        if (key !== currentCardKey) {
-          currentCardKey = key;
-          preview.innerHTML = renderArenaHoverContent(
-            cardNumber,
-            instanceId,
-            observation,
-          );
-        }
-        preview.hidden = false;
-      };
-      const onPointerOut = (event: PointerEvent) => {
-        const cardEl = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-          "[data-card], [data-inspect-card]",
-        );
-        if (!cardEl) return;
-        const related = event.relatedTarget as HTMLElement | null;
-        if (related && cardEl.contains(related)) return;
-        hidePreview();
-      };
-      const onCardMove = (event: PointerEvent) => {
-        if (isDragging) return;
-        const cardEl = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-          ".game-card",
-        );
-        if (!cardEl) return;
-        const rect = cardEl.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const rx = ((event.clientY - rect.top) / rect.height - 0.5) * -18;
-        const ry = ((event.clientX - rect.left) / rect.width - 0.5) * 18;
-        cardEl.style.setProperty("--tilt-x", `${rx.toFixed(1)}deg`);
-        cardEl.style.setProperty("--tilt-y", `${ry.toFixed(1)}deg`);
-      };
-      const onCardLeave = (event: PointerEvent) => {
-        const cardEl = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-          ".game-card",
-        );
-        if (!cardEl) return;
-        const related = event.relatedTarget as HTMLElement | null;
-        if (related && cardEl.contains(related)) return;
-        cardEl.style.removeProperty("--tilt-x");
-        cardEl.style.removeProperty("--tilt-y");
-      };
-      shell.addEventListener("pointerover", onPointerOver);
-      shell.addEventListener("pointerout", onPointerOut);
-      if (table) {
-        table.addEventListener("pointermove", onCardMove);
-        table.addEventListener("pointerout", onCardLeave);
-      }
-      register(() => {
-        shell.removeEventListener("pointerover", onPointerOver);
-        shell.removeEventListener("pointerout", onPointerOut);
-        if (table) {
-          table.removeEventListener("pointermove", onCardMove);
-          table.removeEventListener("pointerout", onCardLeave);
-        }
-      });
-    }
-
-    // Draggable bottom-center Decision Dock.
-    const dockGrip = document.querySelector<HTMLElement>(".arena-dock-grip");
-    const dockPanel = dockGrip?.closest<HTMLElement>(".decision-modal.arena-dock");
-    if (dockGrip && dockPanel) {
-      const onGripDown = (event: PointerEvent) => {
-        event.preventDefault();
-        const startX = event.clientX;
-        const startY = event.clientY;
-        const baseX = state.dockOffset.x;
-        const baseY = state.dockOffset.y;
-        dockPanel.classList.add("arena-dock-dragging");
-        const onMove = (moveEvent: PointerEvent) => {
-          const nextX = baseX + (moveEvent.clientX - startX);
-          const nextY = baseY + (moveEvent.clientY - startY);
-          state.dockOffset = { x: nextX, y: nextY };
-          dockPanel.style.setProperty("--dock-x", `${nextX}px`);
-          dockPanel.style.setProperty("--dock-y", `${nextY}px`);
-        };
-        const onUp = () => {
-          dockPanel.classList.remove("arena-dock-dragging");
-          window.removeEventListener("pointermove", onMove);
-          window.removeEventListener("pointerup", onUp);
-          window.removeEventListener("pointercancel", onUp);
-        };
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-        window.addEventListener("pointercancel", onUp);
-      };
-      dockGrip.addEventListener("pointerdown", onGripDown);
-      register(() => {
-        dockGrip.removeEventListener("pointerdown", onGripDown);
-      });
-    }
-
-    // Phase 4: Pointer drag-and-drop over LegalAction[] (human turn only).
-    if (activeController() === "human" && !spectating() && table) {
-      type DragKind = "play" | "attach-don" | "attack" | "counter";
-      interface ActiveDrag {
-        kind: DragKind;
-        sourceEl: HTMLElement;
-        sourceInstanceId: string;
-        startX: number;
-        startY: number;
-        started: boolean;
-        playActionId?: string;
-        counterActionId?: string;
-        donDragCount?: number;
-        targetMap?: Map<string, LegalAction>;
-      }
-      let activeDrag: ActiveDrag | null = null;
-      const clearDropHighlights = () => {
-        document
-          .querySelectorAll(".arena-drop-target, .arena-drag-source, .arena-drop-hover")
-          .forEach((el) => {
-            el.classList.remove(
-              "arena-drop-target",
-              "arena-drag-source",
-              "arena-drop-hover",
-            );
-          });
-      };
-
-      const startDragCandidate = (event: PointerEvent) => {
-        if (event.button !== 0 || boardTargeting()) return;
-        const target = event.target as HTMLElement | null;
-        if (!target) return;
-
-        // 1) Cost area -> attach-don drag (allowed while cards are picked too).
-        const costEl = target.closest<HTMLElement>("#active-don");
-        if (
-          costEl &&
-          active.phase === "main" &&
-          active.legalActions.some((a) => a.type === "attach-don")
-        ) {
-          const slotEl = target.closest<HTMLElement>("[data-don-active-index]");
-          const slotIdx = slotEl ? Number(slotEl.dataset.donActiveIndex) : 0;
-          const donDragCount =
-            ctx.arenaDonAssign() === "cards" &&
-            state.arenaDonPickCount > 1 &&
-            slotIdx > 0 &&
-            slotIdx <= state.arenaDonPickCount
-              ? state.arenaDonPickCount
-              : 1;
-          const targetMap = new Map<string, LegalAction>();
-          for (const action of active.legalActions) {
-            if (action.type === "attach-don") {
-              targetMap.set(action.targetInstanceId, action);
-            }
-          }
-          activeDrag = {
-            kind: "attach-don",
-            sourceEl: slotEl ?? costEl,
-            sourceInstanceId: "don",
-            startX: event.clientX,
-            startY: event.clientY,
-            started: false,
-            donDragCount,
-            targetMap,
-          };
-        } else {
-          const cardEl = target.closest<HTMLElement>("[data-card][data-instance]");
-          if (!cardEl) return;
-          const instanceId = cardEl.dataset.instance!;
-          const inHand = Boolean(cardEl.closest(".self-board .hand-zone"));
-
-          // 2) Counter phase hand drag -> counter / activate-counter-event.
-          if (inHand && active.phase === "counter") {
-            const counterAction = active.legalActions.find(
-              (a) =>
-                (a.type === "counter" && a.cardInstanceId === instanceId) ||
-                (a.type === "activate-counter-event" &&
-                  a.eventInstanceId === instanceId),
-            );
-            if (!counterAction) return;
-            activeDrag = {
-              kind: "counter",
-              sourceEl: cardEl,
-              sourceInstanceId: instanceId,
-              startX: event.clientX,
-              startY: event.clientY,
-              started: false,
-              counterActionId: counterAction.actionId,
-            };
-          } else if (inHand && active.phase === "main") {
-            // 3) Main phase hand drag -> play-card.
-            const playAction = active.legalActions.find(
-              (a) => a.type === "play-card" && a.cardInstanceId === instanceId,
-            );
-            if (!playAction) return;
-            activeDrag = {
-              kind: "play",
-              sourceEl: cardEl,
-              sourceInstanceId: instanceId,
-              startX: event.clientX,
-              startY: event.clientY,
-              started: false,
-              playActionId: playAction.actionId,
-            };
-          } else if (!inHand && active.phase === "main") {
-            // 4) Board attacker drag -> attack.
-            const attackActions = active.legalActions.filter(
-              (a) => a.type === "attack" && a.attackerInstanceId === instanceId,
-            );
-            if (!attackActions.length) return;
-            const targetMap = new Map<string, LegalAction>();
-            for (const action of attackActions) {
-              if (action.type === "attack") {
-                targetMap.set(action.targetInstanceId, action);
-              }
-            }
-            activeDrag = {
-              kind: "attack",
-              sourceEl: cardEl,
-              sourceInstanceId: instanceId,
-              startX: event.clientX,
-              startY: event.clientY,
-              started: false,
-              targetMap,
-            };
-          }
-        }
-
-        if (!activeDrag) return;
-        const drag = activeDrag;
-
-        const onMove = (moveEvent: PointerEvent) => {
-          const dist = Math.hypot(
-            moveEvent.clientX - drag.startX,
-            moveEvent.clientY - drag.startY,
-          );
-          if (!drag.started && dist < 10) return;
-          if (!drag.started) {
-            drag.started = true;
-            isDragging = true;
-            if (preview) preview.hidden = true;
-            drag.sourceEl.classList.add("arena-drag-source");
-            if (drag.kind === "play") {
-              document
-                .querySelector(".self-board .player-mat")
-                ?.classList.add("arena-drop-target");
-            } else if (drag.kind === "counter") {
-              document
-                .querySelector(".self-board .player-mat")
-                ?.classList.add("arena-drop-target");
-              const defenderId = active.activeBattle?.targetInstanceId;
-              if (defenderId) {
-                document
-                  .querySelector(`[data-instance="${CSS.escape(defenderId)}"]`)
-                  ?.classList.add("arena-drop-target");
-              }
-            } else if (drag.targetMap) {
-              for (const tid of drag.targetMap.keys()) {
-                document
-                  .querySelector(`[data-instance="${CSS.escape(tid)}"]`)
-                  ?.classList.add("arena-drop-target");
-              }
-            }
-          }
-          const under = document.elementFromPoint(
-            moveEvent.clientX,
-            moveEvent.clientY,
-          ) as HTMLElement | null;
-          document
-            .querySelectorAll(".arena-drop-hover")
-            .forEach((el) => {
-              el.classList.remove("arena-drop-hover");
-            });
-          const hoveredDrop = under?.closest<HTMLElement>(".arena-drop-target");
-          hoveredDrop?.classList.add("arena-drop-hover");
-          const toRect = hoveredDrop
-            ? hoveredDrop.getBoundingClientRect()
-            : {
-                left: moveEvent.clientX,
-                top: moveEvent.clientY,
-                width: 0,
-                height: 0,
-              };
-          updateArenaArrow(
-            drag.sourceEl.getBoundingClientRect(),
-            toRect,
-            drag.kind === "attach-don" ? "don" : "attack",
-          );
-        };
-
-        const finish = (upEvent?: PointerEvent) => {
-          window.removeEventListener("pointermove", onMove);
-          window.removeEventListener("pointerup", finish);
-          window.removeEventListener("pointercancel", finish);
-          const wasStarted = drag.started;
-          activeDrag = null;
-          isDragging = false;
-          clearDropHighlights();
-          if (!wasStarted) return;
-          justDragged = true;
-          setTimeout(() => {
-            justDragged = false;
-          }, 0);
-          syncBattleArrow(active);
-          if (!upEvent) return;
-          const under = document.elementFromPoint(
-            upEvent.clientX,
-            upEvent.clientY,
-          ) as HTMLElement | null;
-          if (!under) return;
-
-          if (drag.kind === "play" && drag.playActionId) {
-            if (under.closest(".self-board .player-mat")) {
-              performAction(drag.playActionId);
-            }
-          } else if (drag.kind === "counter" && drag.counterActionId) {
-            const defenderId = active.activeBattle?.targetInstanceId;
-            const onDefender = defenderId
-              ? Boolean(
-                  under.closest(`[data-instance="${CSS.escape(defenderId)}"]`),
-                )
-              : false;
-            if (onDefender || under.closest(".self-board .player-mat")) {
-              performAction(drag.counterActionId);
-            }
-          } else if (drag.kind === "attach-don" && drag.targetMap) {
-            const dropCard = under.closest<HTMLElement>("[data-instance]");
-            const tid = dropCard?.dataset.instance;
-            if (tid && drag.targetMap.has(tid)) {
-              performDonAttachments(tid, drag.donDragCount ?? 1);
-            }
-          } else if (drag.kind === "attack" && drag.targetMap) {
-            const dropCard = under.closest<HTMLElement>("[data-instance]");
-            const tid = dropCard?.dataset.instance;
-            const action = tid ? drag.targetMap.get(tid) : undefined;
-            if (action) performAction(action.actionId);
-          }
-        };
-
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", finish);
-        window.addEventListener("pointercancel", finish);
-      };
-
-      table.addEventListener("pointerdown", startDragCandidate);
-      register(() => {
-        table.removeEventListener("pointerdown", startDragCandidate);
-        clearDropHighlights();
-      });
-    }
-
-    arenaCleanup = () => {
-      for (const fn of cleanups) fn();
-    };
   }
 
   function selectCard(cardNumber: string, instanceId: string): void {
@@ -5604,181 +3381,6 @@ export function createBattleScreen(
       ctx.cardDetail.cardDetailCard = cardNumber;
       ctx.cardDetail.cardDetailInstance = instanceId;
       renderGame();
-      return;
-    }
-    if (arenaDonGivingActive(observation)) {
-      const donAction = observation.legalActions.find(
-        (candidate) =>
-          candidate.type === "attach-don" &&
-          candidate.targetInstanceId === instanceId,
-      );
-      if (donAction) {
-        performDonAttachments(instanceId, arenaDonGivingCount(observation));
-      } else {
-        state.arenaDonPickCount = 0;
-        state.arenaGiveDonMode = false;
-        renderGame();
-      }
-      return;
-    }
-    if (ctx.boardSkin() === "arena") {
-      if (activeController() !== "human") return;
-      const inHand = observation.self.hand.some(
-        (card) => card.instanceId === instanceId,
-      );
-      // 1) Board-target resolve-effect (e.g. pick a card on board or in hand).
-      const effectMap = arenaBoardEffectTargets(observation);
-      const effectAction = effectMap.get(instanceId);
-      if (effectAction) {
-        performAction(effectAction.actionId);
-        return;
-      }
-      // 2) Block phase: clicking a legal Blocker blocks immediately.
-      if (observation.phase === "block") {
-        const blockAction = observation.legalActions.find(
-          (candidate) =>
-            candidate.type === "block" &&
-            candidate.blockerInstanceId === instanceId,
-        );
-        if (blockAction) performAction(blockAction.actionId);
-        return;
-      }
-      // 3) Counter phase: clicking a legal Counter card in hand uses it immediately.
-      if (observation.phase === "counter") {
-        const counterAction = observation.legalActions.find(
-          (candidate) =>
-            (candidate.type === "counter" &&
-              candidate.cardInstanceId === instanceId) ||
-            (candidate.type === "activate-counter-event" &&
-              candidate.eventInstanceId === instanceId),
-        );
-        if (counterAction) performAction(counterAction.actionId);
-        return;
-      }
-      // 4) Main phase direct interaction — zero card-action-modal popups!
-      if (observation.phase === "main") {
-        if (state.arenaActivateSourceId !== null) {
-          const actMap = arenaActivateTargets(
-            observation,
-            state.arenaActivateSourceId,
-          );
-          const actAction = actMap.get(instanceId);
-          if (actAction) {
-            performAction(actAction.actionId);
-          } else {
-            state.arenaActivateSourceId = null;
-            renderGame();
-          }
-          return;
-        }
-        if (state.arenaAttackerId !== null) {
-          if (instanceId === state.arenaAttackerId) {
-            state.arenaAttackerId = null;
-            renderGame();
-            return;
-          }
-          const attackAction = observation.legalActions.find(
-            (candidate) =>
-              candidate.type === "attack" &&
-              candidate.attackerInstanceId === state.arenaAttackerId &&
-              candidate.targetInstanceId === instanceId,
-          );
-          if (attackAction) {
-            performAction(attackAction.actionId);
-            return;
-          }
-          const switchAttack = observation.legalActions.some(
-            (candidate) =>
-              candidate.type === "attack" &&
-              candidate.attackerInstanceId === instanceId,
-          );
-          if (switchAttack) {
-            state.arenaAttackerId = instanceId;
-            renderGame();
-            return;
-          }
-          state.arenaAttackerId = null;
-          renderGame();
-          return;
-        }
-        if (inHand) {
-          const playAction = observation.legalActions.find(
-            (candidate) =>
-              candidate.type === "play-card" &&
-              candidate.cardInstanceId === instanceId,
-          );
-          if (playAction) {
-            performAction(playAction.actionId);
-            return;
-          }
-          const handActivate = observation.legalActions.filter(
-            (candidate) =>
-              candidate.type === "activate-main" &&
-              candidate.sourceInstanceId === instanceId,
-          );
-          if (handActivate.length === 1 && handActivate[0]) {
-            performAction(handActivate[0].actionId);
-            return;
-          }
-          if (arenaActivateTargets(observation, instanceId).size > 0) {
-            state.arenaActivateSourceId = instanceId;
-            state.arenaHint = null;
-            renderGame();
-            return;
-          }
-          if (handActivate.length > 1) {
-            state.mainSelection = { kind: "card", instanceId, cardNumber };
-            state.targetMode = "activate-main";
-            state.historyOpen = false;
-            renderGame();
-            return;
-          }
-          showArenaHint("Can't play this card right now.");
-          renderGame();
-          const freshEl = document.querySelector<HTMLElement>(
-            `[data-instance="${CSS.escape(instanceId)}"]`,
-          );
-          if (freshEl) {
-            freshEl.classList.remove("ms-shake");
-            freshEl.getBoundingClientRect();
-            freshEl.classList.add("ms-shake");
-          }
-          return;
-        }
-        const canAttack = observation.legalActions.some(
-          (candidate) =>
-            candidate.type === "attack" &&
-            candidate.attackerInstanceId === instanceId,
-        );
-        if (canAttack) {
-          state.arenaAttackerId = instanceId;
-          state.arenaHint = null;
-          renderGame();
-          return;
-        }
-        const activateActions = observation.legalActions.filter(
-          (candidate) =>
-            candidate.type === "activate-main" &&
-            candidate.sourceInstanceId === instanceId,
-        );
-        if (activateActions.length === 1 && activateActions[0]) {
-          performAction(activateActions[0].actionId);
-          return;
-        }
-        const actBoardMap = arenaActivateTargets(observation, instanceId);
-        if (actBoardMap.size > 0) {
-          state.arenaActivateSourceId = instanceId;
-          state.arenaHint = null;
-          renderGame();
-          return;
-        }
-        if (activateActions.length > 1) {
-          state.mainSelection = { kind: "card", instanceId, cardNumber };
-          state.targetMode = "activate-main";
-          state.historyOpen = false;
-          renderGame();
-        }
-      }
       return;
     }
     // While the board is the question, a click on it answers it: a lit card
@@ -5807,11 +3409,6 @@ export function createBattleScreen(
     state.mainSelection = null;
     state.targetMode = null;
     state.donAttachCount = 1;
-    state.arenaDonPickCount = 0;
-    state.arenaGiveDonMode = false;
-    state.arenaAttackerId = null;
-    state.arenaActivateSourceId = null;
-    state.arenaHint = null;
   }
 
   /**
@@ -5897,18 +3494,15 @@ export function createBattleScreen(
     // steps gathered into one sheet is the wall this is drawn small to avoid.
     // Nothing is held back either, because nothing here is waiting to be read
     // before the game may go on.
-    if (spectating() || ctx.boardSkin() === "arena") {
-      if (spectating() && newEvents.length > 0)
+    if (spectating()) {
+      if (newEvents.length > 0)
         state.spectatorNotice = { actor, events: newEvents };
       state.opponentNotice = null;
       state.automaticNotice = null;
       state.automaticNoticeTitle = null;
       state.heldAutomaticNotice = null;
       state.heldAutomaticNoticeTitle = null;
-      state.lookNotice =
-        ctx.boardSkin() === "arena" && actor === viewer
-          ? lookedAtCards(newEvents, viewer)
-          : null;
+      state.lookNotice = null;
       state.battleNotice = null;
       return;
     }
@@ -6040,15 +3634,7 @@ export function createBattleScreen(
     // unacknowledged modal is already that pause, so ask right away instead --
     // and a watched simulation sets its own beat, which is the whole of what
     // its pace control does.
-    const arenaPace =
-      ctx.boardSkin() === "arena"
-        ? ctx.arenaAnimTier() === "competitive"
-          ? 120
-          : ctx.arenaAnimTier() === "reduced"
-            ? 300
-            : 540
-        : 420;
-    const delay = noticeOnScreen() ? 0 : (simulation?.paceMs ?? arenaPace);
+    const delay = noticeOnScreen() ? 0 : (simulation?.paceMs ?? 420);
     window.setTimeout(() => {
       if (id !== state.workerSequence) return;
       // A worker that failed to load never answers, and a new match clears the

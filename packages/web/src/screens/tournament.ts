@@ -6,11 +6,6 @@ import {
   type ControllerKind,
   type MatchConfig,
 } from "../controller.js";
-import {
-  bindBoardSkinPicker,
-  renderBoardSkinPicker,
-  type BoardSkin,
-} from "../board-skin.js";
 import { bindDeckBuilds, renderDeckBuilds } from "../deck-builds-view.js";
 import {
   deckLeaderName,
@@ -83,8 +78,6 @@ export interface TournamentContext {
   scorerAvailable(): boolean;
   randomSeed(): string;
   applyTheme(): void;
-  boardSkin(): BoardSkin;
-  setBoardSkin(skin: BoardSkin): void;
   beginMatch(config: MatchConfig): void;
   editDeck(
     target: { kind: "self" } | { kind: "opponent"; index: number },
@@ -225,7 +218,7 @@ function renderDeckStep(
       : "";
 
   return `<main class="setup-shell tournament-shell">
-    ${renderTopbar(renderBrand(), renderStepper(1), renderBoardSkinPicker(ctx.boardSkin()))}
+    ${renderTopbar(renderBrand(), renderStepper(1))}
     <div class="tournament-main tournament-deck-stage">
       ${resumeBanner}
       <section class="tournament-hero" aria-label="Selected deck">
@@ -250,10 +243,7 @@ function renderDeckStep(
   </main>`;
 }
 
-function renderSizeStep(
-  state: TournamentState,
-  ctx: TournamentContext,
-): string {
+function renderSizeStep(state: TournamentState): string {
   const cards = TOURNAMENT_OPPONENT_COUNTS.map((count) => {
     const rounds = tournamentRoundCount(count + 1);
     const active = state.opponentCount === count;
@@ -273,7 +263,6 @@ function renderSizeStep(
     ${renderTopbar(
       renderBrand(),
       renderStepper(2),
-      renderBoardSkinPicker(ctx.boardSkin()),
     )}
     <div class="tournament-main tournament-main-centered tournament-size-stage">
       <section class="tournament-size-grid" aria-label="AI opponents">${cards}</section>
@@ -313,7 +302,6 @@ function renderOpponentsStep(
     ${renderTopbar(
       renderBrand(),
       renderStepper(3),
-      renderBoardSkinPicker(ctx.boardSkin()),
     )}
     <div class="tournament-main tournament-field-stage">
       <div class="tournament-field-actions">
@@ -495,7 +483,6 @@ function renderActiveStep(
     ${renderTopbar(
       renderBrand(),
       `<button class="text-button tournament-nav-back" type="button" id="tournament-leave">${icon("arrow-left", leaveLabel)}${leaveLabel}</button>`,
-      renderBoardSkinPicker(ctx.boardSkin()),
     )}
     <div class="tournament-main">
       ${heroHtml}
@@ -543,7 +530,7 @@ export function render(state: TournamentState, ctx: TournamentContext): string {
     case "deck":
       return renderDeckStep(state, ctx);
     case "size":
-      return renderSizeStep(state, ctx);
+      return renderSizeStep(state);
     case "opponents":
       return renderOpponentsStep(state, ctx);
     case "active":
@@ -1048,9 +1035,6 @@ function bindStepper(state: TournamentState, ctx: TournamentContext): void {
 export function bind(state: TournamentState, ctx: TournamentContext): void {
   footer.bind();
   bindAppDialogDismissal();
-  bindBoardSkinPicker((skin) => {
-    ctx.setBoardSkin(skin);
-  });
   switch (state.stage) {
     case "deck":
       bindStepper(state, ctx);

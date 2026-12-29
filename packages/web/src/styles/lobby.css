@@ -31,8 +31,7 @@
   padding: var(--shell-pad-y) var(--shell-pad-x);
   overflow: auto;
   background:
-    /* Scrim first, so it sits over the drawing: the shipped art is bright ink
-       and everything above it -- chrome, cards, type -- is dark. */
+    /* Scrim first, so it sits over any backdrop image provided via anchor. */
     var(--shell-scrim),
     var(--art-home) center / cover no-repeat,
     var(--art-lobby) center / cover no-repeat,
@@ -58,8 +57,7 @@
    over the same dark base. */
 .sealed-shell {
   background:
-    /* Scrim first, so it sits over the drawing: the shipped art is bright ink
-       and everything above it -- chrome, cards, type -- is dark. */
+    /* Scrim first, so it sits over any backdrop image provided via anchor. */
     var(--shell-scrim),
     var(--art-home) center / cover no-repeat,
     var(--art-lobby) center / cover no-repeat,
@@ -527,9 +525,7 @@
   outline-offset: 3px;
 }
 /* No paper to stand on -- an anchor left at `none`, or cleared by hand -- and
-   the form goes back to being the flat menu card every other panel is. Stated
-   as the exception rather than the default because the shipped build inlines
-   the image, so the paper is what a reader actually sees. */
+   the form falls back to the flat menu card every other panel uses. */
 @container style(--art-menu-card: none) {
   .setup-form {
     border-radius: 16px;
@@ -733,11 +729,11 @@
      outline there, the same thing the wordmark's does for type. */
   filter: drop-shadow(0 3px 10px rgba(10, 10, 11, 0.6));
 }
-/* No image behind the anchor -- an art-free build, or one cleared by hand --
-   and the seam says the same thing in type. Stated as the exception because
-   the shipped build inlines the mark, which is what a reader actually sees. */
+/* No image behind the anchor, so the seam renders the two letters in type. */
 @container style(--art-vs: none) {
   .lobby-vs {
+    display: grid;
+    place-items: center;
     filter: none;
   }
   .lobby-vs::after {
@@ -839,52 +835,4 @@
 }
 .agents-choice-note {
   font-size: 0.78rem;
-}
-
-.board-skin-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.22rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(10, 10, 11, 0.62);
-  backdrop-filter: blur(8px);
-}
-.board-skin-picker-label {
-  padding: 0 0.45rem 0 0.55rem;
-  color: var(--mist);
-  font: 600 0.7rem/1 var(--font-display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.board-skin-option {
-  padding: 0.3rem 0.65rem;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--parchment);
-  font: 700 0.72rem/1 var(--font-display);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background 140ms ease,
-    color 140ms ease;
-}
-.board-skin-option:hover,
-.board-skin-option:focus-visible {
-  background: rgba(255, 255, 255, 0.12);
-}
-.board-skin-option.is-active {
-  background: var(--ember);
-  color: #241109;
-}
-.board-skin-picker.is-compact .board-skin-option {
-  padding: 0.26rem 0.55rem;
-  font-size: 0.68rem;
-}
-.lobby-skin-bar {
-  display: flex;
-  justify-content: center;
 }

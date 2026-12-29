@@ -52,45 +52,6 @@
   gap: clamp(0.4rem, 1.6vw, 1.6rem);
   padding: 0.7rem clamp(1rem, 4vw, 3.5rem);
 }
-html[data-self-mat] .self-board::after,
-html[data-opp-mat] .opponent-board::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-  opacity: var(--mat-sprite-opacity);
-}
-html[data-self-mat] .self-board::after {
-  background: var(--mat-self-sprites);
-}
-html[data-opp-mat] .opponent-board::after {
-  background: var(--mat-opp-sprites);
-  transform: scaleY(-1);
-}
-
-html[data-self-mat] .self-board::before {
-  background:
-    var(--mat-rule-horizontal), var(--mat-rule-vertical),
-    var(--mat-self-secondary-layer),
-    linear-gradient(
-      0deg,
-      var(--mat-self-deep) 0%,
-      var(--mat-self-tint) 74%,
-      var(--mat-self-tint) 100%
-    );
-}
-html[data-opp-mat] .opponent-board::before {
-  background:
-    var(--mat-rule-horizontal), var(--mat-rule-vertical),
-    var(--mat-opp-secondary-layer),
-    linear-gradient(
-      180deg,
-      var(--mat-opp-deep) 0%,
-      var(--mat-opp-tint) 74%,
-      var(--mat-opp-tint) 100%
-    );
-}
 
 /* Size container lets .mat use cqw/cqh min(); aspect-ratio keeps definite height under max-width and squares off on mobile. */
 .mat-frame {

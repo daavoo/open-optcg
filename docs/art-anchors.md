@@ -56,14 +56,13 @@ prints each one it inlines. Only the project's own artwork goes here.
 ## The chart
 
 `--art-chart` is one image spanning the whole table, over both mats and under
-every piece, centred so the middle of the image lands on the seam. The one that
-ships, `chart.webp`, is a black line drawing on transparency shown at a fifth of
-full strength: ink as alpha, no ground of its own. A painting with its own
-background belongs in `--art-mat-self` and `--art-mat-opponent` instead.
+every piece, centred so the middle of the image lands on the seam. When set, it
+expects a black line drawing on transparency (ink as alpha, no ground of its
+own), shown at low opacity. A painting with its own background belongs in
+`--art-mat-self` and `--art-mat-opponent` instead.
 
-A replacement wants the same treatment. The shipped file was made by reading a
-line drawing's greys back out as alpha, resizing to 1600px wide, padding with
-transparency until the point that should sit at screen centre was the image's
-centre, and encoding lossless (151 KB for a mostly empty drawing). Pad after
-resizing in a separate pass: sharp applies a resize before an extend whichever
-order they are called in.
+Prepare a chart image by reading a line drawing's greys back out as alpha,
+resizing to 1600px wide, and padding with transparency until the point that
+should sit at screen centre is the image's centre. Pad after resizing in a
+separate pass: sharp applies a resize before an extend whichever order they are
+called in.

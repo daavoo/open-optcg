@@ -30,20 +30,6 @@ import {
 import { inspectExportedMatch, type RawLlmRecord } from "./diagnostics.js";
 import { parseScorerReview, type ScorerReview } from "./scorer-review.js";
 import { forgetMatch, rememberMatch, resumableMatch } from "./match-resume.js";
-import {
-  rememberArenaAnimTier,
-  rememberArenaDonAssign,
-  rememberArenaTheme,
-  rememberBoardSkin,
-  resolveArenaAnimTier,
-  resolveArenaDonAssign,
-  resolveArenaTheme,
-  resolveBoardSkin,
-  type ArenaAnimTier,
-  type ArenaDonAssign,
-  type ArenaTheme,
-  type BoardSkin,
-} from "./board-skin.js";
 import { rememberedSetupDecks, rememberSetupDecks } from "./setup-decks.js";
 import { replayTurnStarts, replayViewer, takeoverConfig } from "./replay.js";
 import { beginSimulation } from "./simulate.js";
@@ -219,14 +205,6 @@ interface Store {
   /** Who plays each seat in a local match. Two agents is a match to watch;
       two people is one screen passed between them. */
   seatPilots: Record<PlayerId, SeatPilot>;
-  /** Active 1v1 tabletop UI (`arena` default, `classic` legacy sea-chart). */
-  boardSkin: BoardSkin;
-  /** Arena tabletop lighting (`light` day default, `dark` night). */
-  arenaTheme: ArenaTheme;
-  /** Arena Give DON!! interaction (`cards` default, `panel` floating button). */
-  arenaDonAssign: ArenaDonAssign;
-  /** Arena animation intensity (`immersive` default, `reduced`, `competitive`). */
-  arenaAnimTier: ArenaAnimTier;
   /** The card shown in the "Card details" popup — shared by the deck
       editor's catalog and any in-game card that's clickable but not
       actionable, like a mulligan preview. The two screens never render at
@@ -285,10 +263,6 @@ const store: Store = {
   savedDecks: initialSavedDecks,
   setupDecks: initialSetupDecks,
   seatPilots: { p1: "you", p2: "ai" },
-  boardSkin: resolveBoardSkin(window.location.search, localStorage),
-  arenaTheme: resolveArenaTheme(localStorage),
-  arenaDonAssign: resolveArenaDonAssign(localStorage),
-  arenaAnimTier: resolveArenaAnimTier(localStorage),
   cardDetailCard: null,
   cardDetailInstance: null,
   importDialogOpen: false,
@@ -369,66 +343,7 @@ function matDecks(): { self: DeckManifest; opponent: DeckManifest } {
   };
 }
 
-/**
- * A Leader may bring its own mat art rather than take the colour recipe. This
- * is the pairing: a Leader's card number to the key its art is filed under, in
- * packages/web/src/assets/sprite-<key>.webp and in styles/mat-skins.css. A
- * Leader that names no art keeps the colour mat, which is most of them.
- *
- * Keyed on the Leader rather than the deck list because the mat belongs to the
- * Leader: a custom or sealed deck built around one sits on the same mat as the
- * shipped list does, which is what a player picking that Leader expects.
- */
-const LEADER_MATS: Readonly<Record<string, string>> = {
-  "ST21-001": "ST31",
-  "OP17-039": "XEBEC",
-  "OP14-020": "MIHAWK",
-};
-
-function setMat(
-  attribute: "data-self-mat" | "data-opp-mat",
-  mat?: string,
-): void {
-  const root = document.documentElement;
-  if (mat === undefined) root.removeAttribute(attribute);
-  else root.setAttribute(attribute, mat);
-}
-
-function setBoardSkin(skin: BoardSkin): void {
-  if (store.boardSkin === skin) return;
-  store.boardSkin = skin;
-  rememberBoardSkin(localStorage, skin);
-  document.documentElement.dataset.boardSkin = skin;
-  if (store.game) {
-    battle.render();
-    return;
-  }
-  if (store.activeView === "tournament") renderTournament();
-  else if (store.activeView === "setup") renderSetup();
-  else if (store.activeView === "modes") showHome();
-}
-
-function setArenaTheme(theme: ArenaTheme): void {
-  store.arenaTheme = theme;
-  rememberArenaTheme(localStorage, theme);
-  document.documentElement.dataset.arenaTheme = theme;
-}
-
-function setArenaDonAssign(mode: ArenaDonAssign): void {
-  store.arenaDonAssign = mode;
-  rememberArenaDonAssign(localStorage, mode);
-}
-
-function setArenaAnimTier(tier: ArenaAnimTier): void {
-  store.arenaAnimTier = tier;
-  rememberArenaAnimTier(localStorage, tier);
-  document.documentElement.dataset.anim = tier;
-}
-
 function applyTheme(): void {
-  document.documentElement.dataset.boardSkin = store.boardSkin;
-  document.documentElement.dataset.arenaTheme = store.arenaTheme;
-  document.documentElement.dataset.anim = store.arenaAnimTier;
   const decks = matDecks();
   const [self, selfSecondary] = leaderColors(decks.self);
   const [opponent, opponentSecondary] = leaderColors(decks.opponent);
@@ -440,10 +355,6 @@ function applyTheme(): void {
   document.documentElement.dataset.oppThemeDual = String(
     opponent !== opponentSecondary,
   );
-  // Absent, not empty: the wash in mat-skins.css keys off the attribute being
-  // there at all, so a deck with no painting must not leave one behind.
-  setMat("data-self-mat", LEADER_MATS[decks.self.leader]);
-  setMat("data-opp-mat", LEADER_MATS[decks.opponent.leader]);
   // The Sealed Leader answers to every colour, so its mat and card back get a
   // genuine six-colour treatment instead of the two leader colours other
   // decks pick a mat theme from.
@@ -505,14 +416,6 @@ const battleDeps: BattleContext = {
   worker: store.worker,
   cardDetail: store,
   applyTheme,
-  boardSkin: () => store.boardSkin,
-  setBoardSkin,
-  arenaTheme: () => store.arenaTheme,
-  setArenaTheme,
-  arenaDonAssign: () => store.arenaDonAssign,
-  setArenaDonAssign,
-  arenaAnimTier: () => store.arenaAnimTier,
-  setArenaAnimTier,
   goHome,
   exitLabel: () =>
     tournamentScreen.playingTournamentRound(store.tournament)
@@ -593,7 +496,6 @@ const homeDeps: HomeContext = {
       icon: "swords",
       title: "1v1 match",
       blurb: "Pick two decks, choose an opponent, and play a full match.",
-      art: true,
       open: () => {
         showSetup();
       },
@@ -604,7 +506,6 @@ const homeDeps: HomeContext = {
       title: "Sealed",
       blurb:
         "Open boosters from any supported set, build a 40-card deck, and play a seeded match.",
-      art: true,
       open: () => {
         showSealedLobby();
       },
@@ -677,8 +578,6 @@ const tournamentDeps: TournamentContext = {
   scorerAvailable: learnedModelAvailable,
   randomSeed,
   applyTheme,
-  boardSkin: () => store.boardSkin,
-  setBoardSkin,
   beginMatch,
   editDeck: (target, basedOn) => {
     if (target.kind === "self") {
@@ -724,8 +623,6 @@ const setupDeps: SetupContext = {
   scorerAvailable: learnedModelAvailable,
   randomSeed,
   applyTheme,
-  boardSkin: () => store.boardSkin,
-  setBoardSkin,
   beginMatch,
   bindTraceImport: bindImport,
   landing: {

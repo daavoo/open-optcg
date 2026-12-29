@@ -138,22 +138,3 @@ html[data-opp-theme-dual="true"] {
     var(--mat-opp-secondary-tint) 100%
   );
 }
-
-html[data-self-mat="ST31"] {
-  --mat-self-sprites: var(--art-sprite-st31) left bottom / 18rem no-repeat;
-}
-html[data-opp-mat="ST31"] {
-  --mat-opp-sprites: var(--art-sprite-st31) left bottom / 18rem no-repeat;
-}
-html[data-self-mat="XEBEC"] {
-  --mat-self-sprites: var(--art-sprite-xebec) left bottom / 18rem no-repeat;
-}
-html[data-opp-mat="XEBEC"] {
-  --mat-opp-sprites: var(--art-sprite-xebec) left bottom / 18rem no-repeat;
-}
-html[data-self-mat="MIHAWK"] {
-  --mat-self-sprites: var(--art-sprite-mihawk) left bottom / 18rem no-repeat;
-}
-html[data-opp-mat="MIHAWK"] {
-  --mat-opp-sprites: var(--art-sprite-mihawk) left bottom / 18rem no-repeat;
-}
