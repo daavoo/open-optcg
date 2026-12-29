@@ -747,6 +747,7 @@ pub fn resolve_effect(state: &mut GameState, option_id: &str, db: &CardDb) -> Ve
                 true,
                 SOURCE_BINDING,
             );
+            let prot_snap = crate::card_mechanics::source_snapshot_for(state, player_id, &protector.instance_id);
             let inv = MechanicInvocation {
                 context: MechanicContext {
                     source_player_id: player_id,
@@ -756,7 +757,7 @@ pub fn resolve_effect(state: &mut GameState, option_id: &str, db: &CardDb) -> Ve
                         face_up: None,
                     },
                     via_trigger: None,
-            source_snapshot: None,
+                    source_snapshot: prot_snap,
                 },
                 program: MechanicProgram {
                     effect: cost_eff,
@@ -839,6 +840,7 @@ pub fn resolve_effect(state: &mut GameState, option_id: &str, db: &CardDb) -> Ve
                 true,
                 SOURCE_BINDING,
             );
+            let prot_snap = crate::card_mechanics::source_snapshot_for(state, player_id, &protector.instance_id);
             let inv = MechanicInvocation {
                 context: MechanicContext {
                     source_player_id: player_id,
@@ -848,7 +850,7 @@ pub fn resolve_effect(state: &mut GameState, option_id: &str, db: &CardDb) -> Ve
                         face_up: None,
                     },
                     via_trigger: None,
-            source_snapshot: None,
+                    source_snapshot: prot_snap,
                 },
                 program: MechanicProgram {
                     effect: cost_eff,
@@ -909,6 +911,7 @@ pub fn resolve_effect(state: &mut GameState, option_id: &str, db: &CardDb) -> Ve
                 .find(|c| c.instance_id == prot_id)
                 .cloned()
                 .unwrap_or_else(|| panic!("INVALID_EFFECT_OPTION: {option_id}"));
+            let prot_snap = crate::card_mechanics::source_snapshot_for(state, player_id, &protector.instance_id);
             let inv = MechanicInvocation {
                 context: MechanicContext {
                     source_player_id: player_id,
@@ -918,7 +921,7 @@ pub fn resolve_effect(state: &mut GameState, option_id: &str, db: &CardDb) -> Ve
                         face_up: None,
                     },
                     via_trigger: None,
-            source_snapshot: None,
+                    source_snapshot: prot_snap,
                 },
                 program: MechanicProgram {
                     effect: MechanicEffect::Move {

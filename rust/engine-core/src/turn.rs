@@ -494,13 +494,12 @@ pub fn end_turn(state: &mut GameState, events: &mut Vec<Value>, db: &CardDb) {
             .iter()
             .map(|card| {
                 let prog = db.on_end_of_your_turn.get(&card.card_number).unwrap();
-                let snap = crate::card_mechanics::source_snapshot_for(state, player_id, &card.instance_id);
                 MechanicInvocation {
                     context: MechanicContext {
                         source_player_id: player_id,
                         source: card.clone(),
                         via_trigger: None,
-                        source_snapshot: snap,
+                        source_snapshot: None,
                     },
                     program: MechanicProgram {
                         effect: MechanicEffect::Sequence {

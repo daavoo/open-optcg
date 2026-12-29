@@ -16,7 +16,18 @@ import {
 } from "../packages/decks/src/index.js";
 import { CompactScorerAgent } from "../packages/agents/src/scorer/compact-agent.js";
 import { loadCompact, type CompactPack } from "../packages/agents/src/scorer/pack.js";
+import { RegistryRulesAgent } from "../packages/agents/src/rules/local.js";
 import type { LegalAction } from "../packages/protocol/src/index.js";
+
+function makeRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 function toGameAction(legal: LegalAction, revision: number): GameAction {
   const base = { type: legal.type, actionId: legal.actionId, revision };
@@ -218,6 +229,10 @@ async function main(): Promise<void> {
     "--bundle",
     path.resolve(process.cwd(), "dist/mechanics-bundle.json"),
   );
+  const policy = parseArg("--policy", "model");
+  if (policy !== "model" && policy !== "rules" && policy !== "random") {
+    throw new Error(`Invalid --policy ${policy}; expected model, rules, or random`);
+  }
   const gameCount = Number(parseArg("--games", "32"));
   const startIdx = Number(parseArg("--start", "0"));
   const endIdx = Math.min(gameCount, startIdx + Number(parseArg("--count", String(gameCount - startIdx))));
@@ -239,7 +254,7 @@ async function main(): Promise<void> {
     if (fixtureOnly) return;
 
     let baseAgent: CompactScorerAgent | null = null;
-    if (!replayOnly) {
+    if (!replayOnly && policy === "model") {
       console.log(`Loading learned model from ${modelPath} ...`);
       const pack = JSON.parse(fs.readFileSync(modelPath, "utf8")) as CompactPack;
       const model = loadCompact(pack);
@@ -290,7 +305,7 @@ async function main(): Promise<void> {
       const p2Manifest = deckManifests[p2Id]!;
       const p1 = cached ? cached.create.p1 : resolveDeck(p1Id);
       const p2 = cached ? cached.create.p2 : resolveDeck(p2Id);
-      const seed = cached ? cached.create.seed : `diff-model-${g + 1}`;
+      const seed = cached ? cached.create.seed : `diff-${policy}-${g + 1}`;
       const createPayload = cached
         ? cached.create
         : {
@@ -299,12 +314,19 @@ async function main(): Promise<void> {
             p1: { leader: p1.leader, cards: p1.cards, seedKey: p1.seedKey },
             p2: { leader: p2.leader, cards: p2.cards, seedKey: p2.seedKey },
           };
-      const agents = cached
-        ? null
-        : {
-            p1: baseAgent!.withDeck(p1Manifest.cards),
-            p2: baseAgent!.withDeck(p2Manifest.cards),
-          };
+      const agents =
+        cached || policy === "random"
+          ? null
+          : policy === "rules"
+            ? {
+                p1: new RegistryRulesAgent(p1.leader),
+                p2: new RegistryRulesAgent(p2.leader),
+              }
+            : {
+                p1: baseAgent!.withDeck(p1Manifest.cards),
+                p2: baseAgent!.withDeck(p2Manifest.cards),
+              };
+      const rng = makeRng((g + 1) * 2654435761);
 
       let state = createGame({ gameId: seed, p1, p2, seed });
       let r = await rust.send({ cmd: "create", ...createPayload });
@@ -362,8 +384,14 @@ async function main(): Promise<void> {
         }
       } else if (!gameFailed) {
         for (let step = 0; step < 1500 && state.phase !== "finished"; step += 1) {
-          const obs = observe(state, state.activePlayer);
-          const chosen = await agents![state.activePlayer].chooseAction(obs);
+          let chosen: LegalAction;
+          if (policy === "random") {
+            const legal = getLegalActions(state, state.activePlayer);
+            chosen = legal[Math.floor(rng() * legal.length)]!;
+          } else {
+            const obs = observe(state, state.activePlayer);
+            chosen = await agents![state.activePlayer].chooseAction(obs);
+          }
           actions.push(chosen.actionId);
           state = applyAction(state, toGameAction(chosen, state.revision)).state;
           totalDecisions += 1;
@@ -394,7 +422,7 @@ async function main(): Promise<void> {
     }
 
     console.log(
-      `\nALL ${recorded.length} LEARNED-MODEL GAMES PASSED (${totalDecisions} decisions, 0 mismatches)!`,
+      `\nALL ${recorded.length} ${policy.toUpperCase()} GAMES PASSED (${totalDecisions} decisions, 0 mismatches)!`,
     );
 
     if (skipBench || recorded.length === 0) return;

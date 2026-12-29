@@ -210,7 +210,7 @@ pub fn last_turn(state: &GameState, viewer: PlayerId) -> Vec<(String, String, La
                 key.1,
                 LastTurnEntry {
                     count,
-                    power,
+                    power: power.max(0),
                     at_leader,
                 },
             ));

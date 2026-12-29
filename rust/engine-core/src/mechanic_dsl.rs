@@ -27,6 +27,7 @@ impl PlayerId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PlayerRef {
+    #[serde(rename = "self")]
     Self_,
     Opponent,
 }

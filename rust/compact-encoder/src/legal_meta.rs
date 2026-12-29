@@ -34,6 +34,21 @@ use open_optcg_engine::static_eval::{
 };
 use std::collections::BTreeMap;
 
+fn payoff_names_binding_val(node: &serde_json::Value, bind: &str) -> bool {
+    match node {
+        serde_json::Value::String(s) => s == bind,
+        serde_json::Value::Array(arr) => arr.iter().any(|e| payoff_names_binding_val(e, bind)),
+        serde_json::Value::Object(map) => map.iter().any(|(k, v)| {
+            k != "perCard" && k != "perCards" && payoff_names_binding_val(v, bind)
+        }),
+        _ => false,
+    }
+}
+
+fn payoff_names_binding_eff(eff: &MechanicEffect, bind: &str) -> bool {
+    serde_json::to_value(eff).is_ok_and(|v| payoff_names_binding_val(&v, bind))
+}
+
 fn counter_shortfall(attack_power: i64, defense_power: i64) -> i64 {
     (attack_power - defense_power + 1).max(0)
 }
@@ -168,6 +183,11 @@ fn pending_defense_boost(
             }
             if let Some(ld) = req.leader_don {
                 if (def_p.leader_attached_don.len() as i64) < ld {
+                    continue;
+                }
+            }
+            if let Some(ad) = req.active_don {
+                if (def_p.active_don.len() as i64) < ad {
                     continue;
                 }
             }
@@ -1137,12 +1157,15 @@ pub fn rich_legal_actions(
                                 let dest_eff = match effect.as_ref() {
                                     MechanicEffect::Sequence { effects } => {
                                         match effects.first() {
-                                            Some(MechanicEffect::Move { binding, .. })
-                                                if binding == bind =>
+                                            Some(first @ MechanicEffect::Move { binding, .. })
+                                                if binding == bind
+                                                    && !effects[1..]
+                                                        .iter()
+                                                        .any(|s| payoff_names_binding_eff(s, bind)) =>
                                             {
-                                                Some(&effects[0])
+                                                Some(first)
                                             }
-                                            _ => Some(effect.as_ref()),
+                                            _ => None,
                                         }
                                     }
                                     other => Some(other),
