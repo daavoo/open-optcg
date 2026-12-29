@@ -430,6 +430,11 @@ pub fn handle_zones(
                 let card_snapshot = [PlayerId::P1, PlayerId::P2]
                     .into_iter()
                     .find_map(|p| crate::card_mechanics::source_snapshot_for(ctx.state, p, id));
+                if ctx.execution.context.source_snapshot.is_some()
+                    && ctx.execution.context.source.instance_id == *id
+                {
+                    ctx.execution.context.source_snapshot = card_snapshot.clone();
+                }
                 let (card, owner_id, from) = remove_card(ctx.state, id);
                 let banked = from == CardZone::Life
                     && to.zone == CardZone::Hand

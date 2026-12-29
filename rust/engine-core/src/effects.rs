@@ -244,17 +244,17 @@ pub fn run_end_of_turn_program(
     state: &mut GameState,
     player_id: PlayerId,
     source: CardInstance,
+    source_snapshot: Option<crate::mechanic_dsl::SourceSnapshot>,
     program: &MechanicProgram,
     db: &CardDb,
     bindings: BTreeMap<String, Vec<String>>,
 ) -> OnPlayResult {
-    let snap = crate::card_mechanics::source_snapshot_for(state, player_id, &source.instance_id);
     let invocation = MechanicInvocation {
         context: MechanicContext {
             source_player_id: player_id,
             source,
             via_trigger: None,
-            source_snapshot: snap,
+            source_snapshot,
         },
         program: program.clone(),
         bindings: None,
@@ -307,7 +307,8 @@ pub fn create_on_end_of_your_turn_result(
             events: Vec::new(),
         };
     };
-    run_end_of_turn_program(state, player_id, source, &prog, db, BTreeMap::new())
+    let snap = crate::card_mechanics::source_snapshot_for(state, player_id, &source.instance_id);
+    run_end_of_turn_program(state, player_id, source, snap, &prog, db, BTreeMap::new())
 }
 
 pub fn create_on_start_of_your_turn_result(

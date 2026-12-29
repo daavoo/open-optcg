@@ -132,13 +132,269 @@ fn snapshot(state: &GameState, db: &CardDb, events_count: usize) -> Value {
     })
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ShadowRecord {
+    label: String,
+    state_before: Value,
+    action_id: String,
+    expected_after_hash: String,
+    expected_legal_before: Vec<String>,
+    expected_legal_after: Vec<String>,
+    expected_winner: Option<PlayerId>,
+    expected_result_reason: Option<GameResultReason>,
+}
+
+struct ShadowOutcome {
+    passed: usize,
+    failed: usize,
+    deser_errors: usize,
+    panics: usize,
+    failures: Vec<String>,
+}
+
+fn collect_jsonl_files(path: &std::path::Path) -> Vec<std::path::PathBuf> {
+    if path.is_file() {
+        return vec![path.to_path_buf()];
+    }
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(path)
+        .unwrap_or_else(|e| panic!("failed to read dir {}: {e}", path.display()))
+        .filter_map(|e| e.ok().map(|entry| entry.path()))
+        .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("jsonl"))
+        .collect();
+    files.sort();
+    files
+}
+
+fn verify_shadow_record(db: &CardDb, rec: &ShadowRecord) -> Result<(), (&'static str, String)> {
+    let mut sb = rec.state_before.clone();
+    if let Some(obj) = sb.as_object_mut() {
+        obj.entry("events").or_insert_with(|| json!([]));
+    }
+    let mut state: GameState = match serde_json::from_value(sb) {
+        Ok(s) => s,
+        Err(e) => {
+            return Err((
+                "deser",
+                format!("{} | action={} | deser: {e}", rec.label, rec.action_id),
+            ));
+        }
+    };
+
+    let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let rust_before = legal_action_ids(&state, db, state.active_player);
+        if rust_before != rec.expected_legal_before {
+            return Err((
+                "mismatch",
+                format!(
+                    "{} | action={} | legalBefore mismatch: ts={} rust={} | ts_only={:?} rust_only={:?}",
+                    rec.label,
+                    rec.action_id,
+                    rec.expected_legal_before.len(),
+                    rust_before.len(),
+                    rec.expected_legal_before
+                        .iter()
+                        .filter(|id| !rust_before.contains(id))
+                        .take(5)
+                        .collect::<Vec<_>>(),
+                    rust_before
+                        .iter()
+                        .filter(|id| !rec.expected_legal_before.contains(id))
+                        .take(5)
+                        .collect::<Vec<_>>(),
+                ),
+            ));
+        }
+        if let Err(e) = apply_action_id(&mut state, db, &rec.action_id) {
+            return Err((
+                "mismatch",
+                format!("{} | action={} | apply error: {e:?}", rec.label, rec.action_id),
+            ));
+        }
+        let rust_hash = state_hash(&state);
+        if rust_hash != rec.expected_after_hash {
+            return Err((
+                "mismatch",
+                format!(
+                    "{} | action={} | afterHash mismatch: ts={} rust={}",
+                    rec.label, rec.action_id, rec.expected_after_hash, rust_hash
+                ),
+            ));
+        }
+        if state.winner != rec.expected_winner || state.result_reason != rec.expected_result_reason {
+            return Err((
+                "mismatch",
+                format!(
+                    "{} | action={} | result mismatch: ts=({:?}, {:?}) rust=({:?}, {:?})",
+                    rec.label,
+                    rec.action_id,
+                    rec.expected_winner,
+                    rec.expected_result_reason,
+                    state.winner,
+                    state.result_reason
+                ),
+            ));
+        }
+        let rust_after = legal_action_ids(&state, db, state.active_player);
+        if rust_after != rec.expected_legal_after {
+            return Err((
+                "mismatch",
+                format!(
+                    "{} | action={} | legalAfter mismatch: ts={} rust={} | ts_only={:?} rust_only={:?}",
+                    rec.label,
+                    rec.action_id,
+                    rec.expected_legal_after.len(),
+                    rust_after.len(),
+                    rec.expected_legal_after
+                        .iter()
+                        .filter(|id| !rust_after.contains(id))
+                        .take(5)
+                        .collect::<Vec<_>>(),
+                    rust_after
+                        .iter()
+                        .filter(|id| !rec.expected_legal_after.contains(id))
+                        .take(5)
+                        .collect::<Vec<_>>(),
+                ),
+            ));
+        }
+        Ok(())
+    }));
+
+    match res {
+        Ok(inner) => inner,
+        Err(payload) => {
+            let msg = payload
+                .downcast_ref::<&str>()
+                .map(|s| (*s).to_string())
+                .or_else(|| payload.downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "unknown panic".to_string());
+            Err((
+                "panic",
+                format!("{} | action={} | panic: {msg}", rec.label, rec.action_id),
+            ))
+        }
+    }
+}
+
+fn run_shadow_replay(db: &CardDb, target: &str) {
+    let start = Instant::now();
+    let files = collect_jsonl_files(std::path::Path::new(target));
+    let mut records: Vec<ShadowRecord> = Vec::new();
+    let mut bad_lines: usize = 0;
+    for f in &files {
+        let content = std::fs::read_to_string(f)
+            .unwrap_or_else(|e| panic!("failed to read {}: {e}", f.display()));
+        for (i, line) in content.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            match serde_json::from_str::<ShadowRecord>(line) {
+                Ok(rec) => records.push(rec),
+                Err(e) => {
+                    bad_lines += 1;
+                    if bad_lines <= 10 {
+                        eprintln!("bad JSONL {}:{} -> {e}", f.display(), i + 1);
+                    }
+                }
+            }
+        }
+    }
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .min(records.len().max(1));
+    let chunk = records.len().div_ceil(threads).max(1);
+    let mut total = ShadowOutcome {
+        passed: 0,
+        failed: 0,
+        deser_errors: 0,
+        panics: 0,
+        failures: Vec::new(),
+    };
+    let outcomes: Vec<ShadowOutcome> = std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for slice in records.chunks(chunk) {
+            handles.push(scope.spawn(move || {
+                let mut out = ShadowOutcome {
+                    passed: 0,
+                    failed: 0,
+                    deser_errors: 0,
+                    panics: 0,
+                    failures: Vec::new(),
+                };
+                for rec in slice {
+                    match verify_shadow_record(db, rec) {
+                        Ok(()) => out.passed += 1,
+                        Err((kind, msg)) => {
+                            out.failed += 1;
+                            if kind == "deser" {
+                                out.deser_errors += 1;
+                            } else if kind == "panic" {
+                                out.panics += 1;
+                            }
+                            if out.failures.len() < 200 {
+                                out.failures.push(msg);
+                            }
+                        }
+                    }
+                }
+                out
+            }));
+        }
+        handles.into_iter().map(|h| h.join().expect("thread join")).collect()
+    });
+    for o in outcomes {
+        total.passed += o.passed;
+        total.failed += o.failed;
+        total.deser_errors += o.deser_errors;
+        total.panics += o.panics;
+        total.failures.extend(o.failures);
+    }
+    let elapsed = start.elapsed().as_secs_f64();
+    println!(
+        "SHADOW REPLAY: files={} records={} bad_lines={} passed={} failed={} (deser={} panic={}) elapsed={elapsed:.2}s",
+        files.len(),
+        records.len(),
+        bad_lines,
+        total.passed,
+        total.failed,
+        total.deser_errors,
+        total.panics,
+    );
+    let mut seen_keys: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut printed = 0usize;
+    for msg in &total.failures {
+        let key = msg.split(" | ").nth(2).unwrap_or(msg).chars().take(120).collect::<String>();
+        if seen_keys.insert(key) {
+            println!("  FAIL: {msg}");
+            printed += 1;
+            if printed >= 40 {
+                println!("  ... (truncated, {} total failure messages captured)", total.failures.len());
+                break;
+            }
+        }
+    }
+    if total.failed > 0 || bad_lines > 0 {
+        std::process::exit(1);
+    }
+}
+
 fn main() {
-    let bundle_path = std::env::args()
-        .nth(1)
+    let args: Vec<String> = std::env::args().collect();
+    let bundle_path = args
+        .get(1)
+        .cloned()
         .unwrap_or_else(|| "dist/mechanics-bundle.json".to_string());
     let raw = std::fs::read_to_string(&bundle_path)
         .unwrap_or_else(|e| panic!("failed to read bundle {bundle_path}: {e}"));
     let db = CardDb::from_bundle_json(&raw).expect("failed to parse mechanics bundle");
+
+    if args.get(2).map(String::as_str) == Some("--shadow-replay") {
+        let target = args.get(3).expect("--shadow-replay requires a path");
+        run_shadow_replay(&db, target);
+        return;
+    }
 
     let stdin = io::stdin();
     let stdout = io::stdout();

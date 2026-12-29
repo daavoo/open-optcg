@@ -173,41 +173,16 @@ fn pending_defense_boost(
             continue;
         }
         if let Some(ref req) = prog.requires {
-            if let Some(hc) = req.hand_cards {
-                if (def_p.hand.len() as i64) < hc {
-                    continue;
-                }
-            }
-            if req.source_active.unwrap_or(false) && !is_active {
+            if !open_optcg_engine::battle::attack_requires_met(
+                state,
+                defender_id,
+                &src,
+                req,
+                is_active,
+                true,
+                db,
+            ) {
                 continue;
-            }
-            if let Some(ld) = req.leader_don {
-                if (def_p.leader_attached_don.len() as i64) < ld {
-                    continue;
-                }
-            }
-            if let Some(ad) = req.active_don {
-                if (def_p.active_don.len() as i64) < ad {
-                    continue;
-                }
-            }
-            if let Some(dc) = req.field_don {
-                if (open_optcg_engine::don::field_don_count(state, defender_id) as i64) < dc {
-                    continue;
-                }
-            }
-            if let Some(ref hoc) = req.hand_cards_of_category {
-                let have = def_p
-                    .hand
-                    .iter()
-                    .filter(|h| {
-                        let cat = CardDb::category_str(db.require(&h.card_number).category);
-                        hoc.categories.iter().any(|want| want == cat)
-                    })
-                    .count() as i64;
-                if have < hoc.count {
-                    continue;
-                }
             }
         }
         let self_bp = program_battle_power(

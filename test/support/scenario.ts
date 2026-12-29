@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import {
   type ActiveAttack,
   applyAction,
@@ -5,10 +7,49 @@ import {
   createGame,
   currentPower,
   getLegalActions,
+  observe,
   type BoardCard,
   type CardInstance,
   type GameState,
 } from "@one-piece-sim/engine-core";
+
+function shadowLabel(): string {
+  const stack = new Error().stack ?? "";
+  for (const line of stack.split("\n")) {
+    const match = /[/\\](test[/\\][^():]+\.test\.ts:\d+)/.exec(line);
+    if (match?.[1]) return match[1].replaceAll("\\", "/");
+  }
+  return "unknown";
+}
+
+function recordShadowStep(
+  before: GameState,
+  actionId: string,
+  after: GameState,
+): void {
+  const dir = process.env.RUST_SHADOW_DIR;
+  if (!dir) return;
+  const expectedLegalBefore = getLegalActions(before, before.activePlayer).map(
+    (action) => action.actionId,
+  );
+  const expectedLegalAfter = getLegalActions(after, after.activePlayer).map(
+    (action) => action.actionId,
+  );
+  const expectedAfterHash = observe(after, after.activePlayer).stateHash;
+  const stateBefore = { ...before } as Record<string, unknown>;
+  delete stateBefore.events;
+  const line = JSON.stringify({
+    label: shadowLabel(),
+    stateBefore,
+    actionId,
+    expectedAfterHash,
+    expectedLegalBefore,
+    expectedLegalAfter,
+    expectedWinner: after.winner,
+    expectedResultReason: after.resultReason,
+  });
+  fs.appendFileSync(path.join(dir, `shadow-${process.pid}.jsonl`), `${line}\n`);
+}
 import type {
   LegalAction,
   PlayerId,
@@ -382,10 +423,12 @@ export class Game {
   }
 
   submit(action: LegalAction): GameState {
-    const applied = applyAction(this.#state, {
+    const before = this.#state;
+    const applied = applyAction(before, {
       ...action,
-      revision: this.#state.revision,
+      revision: before.revision,
     });
+    recordShadowStep(before, action.actionId, applied.state);
     this.#state = applied.state;
     this.#events = applied.events;
     return this.#state;
@@ -410,7 +453,9 @@ export function setTurnPlayer(state: GameState, playerId: PlayerId): void {
 }
 
 export function submit(state: GameState, action: LegalAction): GameState {
-  return applyAction(state, { ...action, revision: state.revision }).state;
+  const next = applyAction(state, { ...action, revision: state.revision }).state;
+  recordShadowStep(state, action.actionId, next);
+  return next;
 }
 
 export function requireAction(

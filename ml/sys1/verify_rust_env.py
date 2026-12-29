@@ -136,7 +136,11 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--policy", choices=("model", "random", "first"), default="random")
     parser.add_argument("--checkpoint", type=str, default="")
-    parser.add_argument("--pool", choices=("selectable", "training", "random"), default="training")
+    parser.add_argument(
+        "--pool",
+        choices=("selectable", "training", "all-decks", "random"),
+        default="training",
+    )
     parser.add_argument("--starting-player", choices=("p1", "random"), default="random")
     parser.add_argument("--privileged", dest="privileged", action="store_true", default=True)
     parser.add_argument("--no-privileged", dest="privileged", action="store_false")
@@ -168,6 +172,8 @@ def main() -> None:
         deck_pool = selectable_ids
     elif args.pool == "training":
         deck_pool = _order_training_decks_by_leader(training_ids, decks)
+    elif args.pool == "all-decks":
+        deck_pool = sorted(decks.keys())
     else:
         deck_pool = []
 
@@ -175,6 +181,9 @@ def main() -> None:
     for i in range(args.games):
         if args.pool == "random":
             p1, p2 = "random", "random"
+        elif args.pool == "all-decks":
+            p1 = deck_pool[(2 * i) % len(deck_pool)]
+            p2 = deck_pool[(2 * i + 1) % len(deck_pool)]
         else:
             p1 = deck_pool[i % len(deck_pool)]
             p2 = deck_pool[(i * 7 + 1) % len(deck_pool)]

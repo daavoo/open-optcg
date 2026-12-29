@@ -100,7 +100,7 @@ fn hand_has_category(
     found >= count
 }
 
-fn attack_requires_met(
+pub fn attack_requires_met(
     state: &GameState,
     player_id: PlayerId,
     source: &CardInstance,

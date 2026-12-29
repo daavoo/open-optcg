@@ -440,7 +440,7 @@ pub fn end_turn(state: &mut GameState, events: &mut Vec<Value>, db: &CardDb) {
             effect: booked.effect,
             runs_on_play: None,
         };
-        let result = run_end_of_turn_program(state, player_id, booked.source, &prog, db, bindings);
+        let result = run_end_of_turn_program(state, player_id, booked.source, None, &prog, db, bindings);
         events.extend(result.events);
         if let Some(pending) = result.pending {
             let pid = pending.player_id();
