@@ -133,7 +133,6 @@ const ALLOWLIST: ReadonlyMap<string, string> = new Map([
   ["P-027", "rules alias [Franky] stored in card metadata"],
   ["P-117", "deckbuilding rule for {East Blue} handled in cards/decks"],
   ["P-162", "rules alias [Sanji] stored in card metadata"],
-  ["ST15-003", "pre-existing [On K.O.] uses opponentEffectOnly without opponent-turn check"],
   ["ST37-001", "deckbuilding rule for {Alabasta} handled in cards/decks"],
 ]);
 

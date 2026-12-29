@@ -368,6 +368,7 @@ export function getOnKoMechanicProgram(
   const entry = onKoPrograms.get(cardNumber);
   if (!entry) return undefined;
   if (!("opponentEffectOnly" in entry)) return entry;
+  if (entry.effectOnly && cause === "battle") return undefined;
   return entry.opponentEffectOnly && (cause === "battle" || byOwnEffect)
     ? undefined
     : entry.program;

@@ -648,6 +648,46 @@ describe("ST15-003 Kingdew", () => {
 
     expect(currentPower(game.state, "p2", "p2-leader")).toBe(before + 2_000);
   });
+
+  it("does not trigger when K.O.'d by an effect during its controller's own turn", () => {
+    const game = table("st15-003-own-turn-effect")
+      .withBoard("p1", [character("kingdew", "ST15-003")])
+      .withLife("p2", [instance("ko-life", "OP11-018")])
+      .build();
+
+    const before = currentPower(game.state, "p1", "p1-leader");
+    game.play({
+      type: "attack",
+      attackerInstanceId: "p1-leader",
+      targetInstanceId: "p2-leader",
+    });
+    declineDefence(game);
+    game.play({ type: "resolve-trigger", optionId: "activate" });
+    game.play({ type: "resolve-effect", optionId: "kingdew" });
+    settle(game);
+
+    expect(boardCard(game, "p1", "kingdew")).toBeUndefined();
+    expect(currentPower(game.state, "p1", "p1-leader")).toBe(before);
+  });
+
+  it("does not trigger when K.O.'d in battle on the opponent's turn", () => {
+    const game = defending("st15-003-battle-ko")
+      .withBoard("p1", [character("kingdew", "ST15-003", { rested: true })])
+      .withBoard("p2", [character("attacker", "ST15-002")])
+      .build();
+
+    const before = currentPower(game.state, "p1", "p1-leader");
+    game.play({
+      type: "attack",
+      attackerInstanceId: "attacker",
+      targetInstanceId: "kingdew",
+    });
+    declineDefence(game);
+    settle(game);
+
+    expect(boardCard(game, "p1", "kingdew")).toBeUndefined();
+    expect(currentPower(game.state, "p1", "p1-leader")).toBe(before);
+  });
 });
 
 describe("ST15-004 Thatch", () => {

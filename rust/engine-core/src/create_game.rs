@@ -1,0 +1,270 @@
+use crate::bundle::{CardDefinition, MechanicsBundle};
+use crate::mechanic_dsl::PlayerId;
+use crate::model::{
+    CardInstance, GameState, MulliganDecision, Phase, PlayerState, PlayersPair, StageCard,
+};
+use crate::rng::{next_int, seed_rng, shuffle, RngState};
+use crate::static_dsl::CardCategory;
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+pub const PROTOCOL_VERSION: &str = "1";
+
+#[derive(Debug, Clone)]
+pub struct ResolvedDeck {
+    pub leader: String,
+    pub cards: Vec<String>,
+    pub seed_key: Option<String>,
+}
+
+impl ResolvedDeck {
+    fn effective_seed_key(&self) -> String {
+        self.seed_key
+            .clone()
+            .unwrap_or_else(|| format!("{}:{}", self.leader, self.cards.join(",")))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SeedMode {
+    Seat,
+    Matchup,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartingPlayer {
+    Fixed(PlayerId),
+    Random,
+}
+
+pub struct CreateGameInput<'a> {
+    pub game_id: &'a str,
+    pub p1: &'a ResolvedDeck,
+    pub p2: &'a ResolvedDeck,
+    pub seed: &'a str,
+    pub seed_mode: SeedMode,
+    pub starting_player: StartingPlayer,
+}
+
+fn opening_stage_of<'a>(
+    leader: &str,
+    instances: &'a [CardInstance],
+    cards: &BTreeMap<&str, &CardDefinition>,
+) -> Option<&'a CardInstance> {
+    let leader_def = cards.get(leader)?;
+    let opening_type = leader_def.rules.opening_stage_type.as_str();
+    if opening_type.is_empty() {
+        return None;
+    }
+    let mut best: Option<(&CardInstance, i64)> = None;
+    for card in instances {
+        let Some(def) = cards.get(card.card_number.as_str()) else {
+            continue;
+        };
+        if def.category != CardCategory::Stage || !def.types.iter().any(|t| t == opening_type) {
+            continue;
+        }
+        let cost = def.cost.unwrap_or(0);
+        if best.map(|(_, best_cost)| cost > best_cost).unwrap_or(true) {
+            best = Some((card, cost));
+        }
+    }
+    best.map(|(card, _)| card)
+}
+
+fn make_player(
+    deck: &ResolvedDeck,
+    player_id: PlayerId,
+    seed: &str,
+    seed_slot: PlayerId,
+    cards: &BTreeMap<&str, &CardDefinition>,
+) -> (PlayerState, u32) {
+    let instances: Vec<CardInstance> = deck
+        .cards
+        .iter()
+        .enumerate()
+        .map(|(index, card_number)| CardInstance {
+            instance_id: format!("{}-card-{}", player_id.as_str(), index + 1),
+            card_number: card_number.clone(),
+            face_up: None,
+        })
+        .collect();
+    let opening_stage = opening_stage_of(&deck.leader, &instances, cards).cloned();
+    let deck_candidates: Vec<CardInstance> = instances
+        .into_iter()
+        .filter(|card| opening_stage.as_ref().map(|s| s.instance_id != card.instance_id).unwrap_or(true))
+        .collect();
+    let (shuffled, rng_state) = shuffle(
+        &deck_candidates,
+        seed_rng(&format!("{seed}:{}", seed_slot.as_str())),
+    );
+    let hand = shuffled[..shuffled.len().min(5)].to_vec();
+    let remaining_deck = if shuffled.len() > 5 {
+        shuffled[5..].to_vec()
+    } else {
+        Vec::new()
+    };
+    let don_deck_size = cards
+        .get(deck.leader.as_str())
+        .map(|def| def.rules.don_deck_size)
+        .unwrap_or(10);
+    let extra_don = (don_deck_size - 1).max(0) as usize;
+    let don_deck: Vec<String> = (0..extra_don)
+        .map(|index| format!("{}-don-{}", player_id.as_str(), index + 2))
+        .collect();
+    let stage = opening_stage.map(|card| StageCard {
+        instance_id: card.instance_id,
+        card_number: card.card_number,
+        face_up: card.face_up,
+        rested: false,
+    });
+
+    (
+        PlayerState {
+            leader_card_number: deck.leader.clone(),
+            deck: remaining_deck,
+            hand,
+            life: Vec::new(),
+            board: Vec::new(),
+            stage,
+            trash: Vec::new(),
+            don_deck,
+            active_don: vec![format!("{}-don-1", player_id.as_str())],
+            rested_don: Vec::new(),
+            leader_attached_don: Vec::new(),
+            leader_power_modifiers: Vec::new(),
+            leader_rested: false,
+            activate_don_at_end_of_turn: 0,
+            play_discount: None,
+            leader_base_powers: None,
+            leader_unblockable_until_turn: None,
+            leader_double_attack_until_turn: None,
+            leader_blocker_until_turn: None,
+            leader_banish_until_turn: None,
+            leader_attacks_active_until_turn: None,
+            end_of_turn_card_actions: None,
+            end_of_turn_programs: None,
+            end_of_turn_don_equalize: None,
+            end_of_turn_life_from_deck: None,
+            cannot_activate_don_by_character_until_turn: None,
+            don_held_from_refresh: None,
+            don_rested_at_next_main: None,
+            leader_cannot_refresh_until_turn: None,
+            deck_emptied_on_turn: None,
+            leader_cannot_attack_until_turn: None,
+            cannot_attack_leaders_until_turn: None,
+            cannot_life_to_hand_until_turn: None,
+            mulligan_decision: MulliganDecision::Pending,
+            known_own_deck_top: None,
+            known_opponent_deck_top: None,
+            cannot_play_characters_until_turn: None,
+            installed_replacements: None,
+            cannot_play_characters_min_cost: None,
+            leader_cannot_attack_characters_until_turn: None,
+            leader_cannot_attack_characters_max_base_cost: None,
+            cannot_draw_by_effect_until_turn: None,
+            on_play_negated_until_turn: None,
+            cannot_play_from_hand_until_turn: None,
+            add_don_at_end_of_turn: None,
+            extra_turns: None,
+        },
+        rng_state.value,
+    )
+}
+
+fn push_opening_stage_event(events: &mut Vec<Value>, player: &PlayerState, player_id: PlayerId) {
+    if let Some(stage) = &player.stage {
+        events.push(json!({
+            "type": "stage-played",
+            "playerId": player_id.as_str(),
+            "cardInstanceId": stage.instance_id,
+            "cardNumber": stage.card_number,
+        }));
+    }
+}
+
+pub fn create_game(bundle: &MechanicsBundle, input: &CreateGameInput<'_>) -> GameState {
+    let cards = bundle.card_map();
+    let swap_seed_slots = input.seed_mode == SeedMode::Matchup
+        && input.p1.effective_seed_key() > input.p2.effective_seed_key();
+    let p1_seed_slot = if swap_seed_slots {
+        PlayerId::P2
+    } else {
+        PlayerId::P1
+    };
+    let p2_seed_slot = if swap_seed_slots {
+        PlayerId::P1
+    } else {
+        PlayerId::P2
+    };
+
+    let (p1_state, p1_rng) = make_player(input.p1, PlayerId::P1, input.seed, p1_seed_slot, &cards);
+    let (p2_state, p2_rng) = make_player(input.p2, PlayerId::P2, input.seed, p2_seed_slot, &cards);
+
+    let (_, pick) = next_int(seed_rng(&format!("{}:starting-player", input.seed)), 2);
+    let random_starting_slot = if pick == 0 { PlayerId::P1 } else { PlayerId::P2 };
+    let starting_player = match input.starting_player {
+        StartingPlayer::Random => {
+            if input.seed_mode == SeedMode::Matchup {
+                if p1_seed_slot == random_starting_slot {
+                    PlayerId::P1
+                } else {
+                    PlayerId::P2
+                }
+            } else {
+                random_starting_slot
+            }
+        }
+        StartingPlayer::Fixed(id) => id,
+    };
+
+    let mut events = vec![json!({
+        "type": "game-created",
+        "activePlayer": starting_player.as_str(),
+    })];
+    let second_player = starting_player.opponent();
+    let players = PlayersPair {
+        p1: p1_state,
+        p2: p2_state,
+    };
+    push_opening_stage_event(&mut events, players.get(starting_player), starting_player);
+    push_opening_stage_event(&mut events, players.get(second_player), second_player);
+    let event_sequence = events.len() as u32;
+
+    GameState {
+        pending_battle_damage: None,
+        character_koed_on_turn: None,
+        events_activated_on_turn: None,
+        protocol_version: PROTOCOL_VERSION.to_string(),
+        rules_version: bundle.rules.rules_version.clone(),
+        game_id: input.game_id.to_string(),
+        revision: 0,
+        seed: input.seed.to_string(),
+        rng_state: RngState {
+            value: p1_rng ^ p2_rng,
+        },
+        turn: 1,
+        active_player: starting_player,
+        turn_player_id: starting_player,
+        phase: Phase::Mulligan,
+        players,
+        winner: None,
+        result_reason: None,
+        time_limit: None,
+        recorded_shuffles: None,
+        pending_effect: None,
+        pending_continuations: None,
+        pending_damage_reactions: None,
+        start_of_turn_suspended: None,
+        don_return: None,
+        pending_effect_resume: None,
+        active_attack: None,
+        pending_trigger: None,
+        negated_effects: None,
+        hand_trashed_by_effect_on_turn: None,
+        end_of_turn_don_activation: None,
+        once_per_turn: Vec::new(),
+        event_sequence,
+        events,
+    }
+}

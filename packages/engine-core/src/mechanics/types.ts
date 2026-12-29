@@ -71,9 +71,10 @@ export interface LeaderWatcherProgram {
   program: MechanicProgram;
 }
 
-// opponentEffectOnly gates on effect-vs-battle cause only; createOnKoResult does not know which player's effect ran it.
+// opponentEffectOnly gates on opponent effect K.O.; effectOnly gates on effect-vs-battle regardless of source player.
 export interface OnKoProgram {
   opponentEffectOnly: boolean;
+  effectOnly?: boolean;
   program: MechanicProgram;
 }
 
