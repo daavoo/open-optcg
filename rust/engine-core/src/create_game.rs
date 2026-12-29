@@ -175,11 +175,104 @@ fn make_player(
 fn push_opening_stage_event(events: &mut Vec<Value>, player: &PlayerState, player_id: PlayerId) {
     if let Some(stage) = &player.stage {
         events.push(json!({
-            "type": "stage-played",
+            "type": "card-played",
             "playerId": player_id.as_str(),
             "cardInstanceId": stage.instance_id,
             "cardNumber": stage.card_number,
         }));
+    }
+}
+
+pub fn create_game_with_db(
+    db: &crate::card_db::CardDb,
+    input: &CreateGameInput<'_>,
+) -> GameState {
+    let cards: BTreeMap<&str, &CardDefinition> = db
+        .cards
+        .iter()
+        .map(|(k, v)| (k.as_str(), v))
+        .collect();
+    let swap_seed_slots = input.seed_mode == SeedMode::Matchup
+        && input.p1.effective_seed_key() > input.p2.effective_seed_key();
+    let p1_seed_slot = if swap_seed_slots {
+        PlayerId::P2
+    } else {
+        PlayerId::P1
+    };
+    let p2_seed_slot = if swap_seed_slots {
+        PlayerId::P1
+    } else {
+        PlayerId::P2
+    };
+
+    let (p1_state, p1_rng) = make_player(input.p1, PlayerId::P1, input.seed, p1_seed_slot, &cards);
+    let (p2_state, p2_rng) = make_player(input.p2, PlayerId::P2, input.seed, p2_seed_slot, &cards);
+
+    let (_, pick) = next_int(seed_rng(&format!("{}:starting-player", input.seed)), 2);
+    let random_starting_slot = if pick == 0 { PlayerId::P1 } else { PlayerId::P2 };
+    let starting_player = match input.starting_player {
+        StartingPlayer::Random => {
+            if input.seed_mode == SeedMode::Matchup {
+                if p1_seed_slot == random_starting_slot {
+                    PlayerId::P1
+                } else {
+                    PlayerId::P2
+                }
+            } else {
+                random_starting_slot
+            }
+        }
+        StartingPlayer::Fixed(id) => id,
+    };
+
+    let mut events = vec![json!({
+        "type": "game-created",
+        "activePlayer": starting_player.as_str(),
+    })];
+    let second_player = starting_player.opponent();
+    let players = PlayersPair {
+        p1: p1_state,
+        p2: p2_state,
+    };
+    push_opening_stage_event(&mut events, players.get(starting_player), starting_player);
+    push_opening_stage_event(&mut events, players.get(second_player), second_player);
+    let event_sequence = events.len() as u32;
+
+    GameState {
+        pending_battle_damage: None,
+        character_koed_on_turn: None,
+        events_activated_on_turn: None,
+        protocol_version: PROTOCOL_VERSION.to_string(),
+        rules_version: db.rules_version.clone(),
+        game_id: input.game_id.to_string(),
+        revision: 0,
+        seed: input.seed.to_string(),
+        rng_state: RngState {
+            value: p1_rng ^ p2_rng,
+        },
+        turn: 1,
+        active_player: starting_player,
+        turn_player_id: starting_player,
+        phase: Phase::Mulligan,
+        players,
+        winner: None,
+        result_reason: None,
+        time_limit: None,
+        recorded_shuffles: None,
+        pending_effect: None,
+        pending_continuations: None,
+        pending_damage_reactions: None,
+        start_of_turn_suspended: None,
+        don_return: None,
+        pending_effect_resume: None,
+        active_attack: None,
+        pending_trigger: None,
+        negated_effects: None,
+        hand_trashed_by_effect_on_turn: None,
+        end_of_turn_don_activation: None,
+        once_per_turn: Vec::new(),
+        event_sequence,
+        events,
     }
 }
 

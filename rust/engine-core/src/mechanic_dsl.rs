@@ -940,13 +940,84 @@ pub struct MechanicProgram {
     pub runs_on_play: Option<bool>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MechanicContext {
     pub source_player_id: PlayerId,
     pub source: super::model::CardInstance,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_snapshot: Option<serde_json::Value>,
     pub via_trigger: Option<bool>,
+}
+
+impl MechanicContext {
+    pub fn with_snapshot(mut self, snap: Option<serde_json::Value>) -> Self {
+        self.source_snapshot = snap;
+        self
+    }
+
+    pub fn from_card(source_player_id: PlayerId, source: super::model::CardInstance) -> Self {
+        Self {
+            source_player_id,
+            source,
+            source_snapshot: None,
+            via_trigger: None,
+        }
+    }
+}
+
+impl Serialize for MechanicContext {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let count = 2 + usize::from(self.via_trigger.is_some());
+        let mut map = serializer.serialize_map(Some(count))?;
+        map.serialize_entry("sourcePlayerId", &self.source_player_id)?;
+        if let Some(ref snap) = self.source_snapshot {
+            map.serialize_entry("source", snap)?;
+        } else {
+            map.serialize_entry("source", &self.source)?;
+        }
+        if let Some(vt) = self.via_trigger {
+            map.serialize_entry("viaTrigger", &vt)?;
+        }
+        map.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for MechanicContext {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        struct Raw {
+            source_player_id: PlayerId,
+            source: serde_json::Value,
+            via_trigger: Option<bool>,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        let inst = super::model::CardInstance {
+            instance_id: raw
+                .source
+                .get("instanceId")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| serde::de::Error::missing_field("instanceId"))?
+                .to_string(),
+            card_number: raw
+                .source
+                .get("cardNumber")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| serde::de::Error::missing_field("cardNumber"))?
+                .to_string(),
+            face_up: raw.source.get("faceUp").and_then(serde_json::Value::as_bool),
+        };
+        let is_plain = raw
+            .source
+            .as_object()
+            .is_some_and(|o| o.keys().all(|k| matches!(k.as_str(), "instanceId" | "cardNumber" | "faceUp")));
+        Ok(MechanicContext {
+            source_player_id: raw.source_player_id,
+            source: inst,
+            source_snapshot: if is_plain { None } else { Some(raw.source) },
+            via_trigger: raw.via_trigger,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -968,4 +1039,196 @@ pub struct MechanicInvocation {
     pub during_effect: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answers_own_exit: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MechanicExecution {
+    pub context: MechanicContext,
+    pub bindings: BTreeMap<String, Vec<String>>,
+    pub queue: Vec<MechanicEffect>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MechanicChoiceBranch {
+    pub id: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effect: Option<MechanicEffect>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum MechanicPendingChoice {
+    Optional {
+        execution: Box<MechanicExecution>,
+        effect: Box<MechanicEffect>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "chooserPlayerId")]
+        chooser_player_id: Option<PlayerId>,
+    },
+    Choice {
+        execution: Box<MechanicExecution>,
+        branches: Vec<MechanicChoiceBranch>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "chooserPlayerId")]
+        chooser_player_id: Option<PlayerId>,
+    },
+    ReturnDonChoice {
+        execution: Box<MechanicExecution>,
+        player: PlayerRef,
+        min: i64,
+        effect: Box<MechanicEffect>,
+    },
+    AreaReplacement {
+        execution: Box<MechanicExecution>,
+        #[serde(rename = "playerId")]
+        player_id: PlayerId,
+        card: super::model::CardInstance,
+        rested: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "ownTrigger")]
+        own_trigger: Option<bool>,
+    },
+    Cards {
+        execution: Box<MechanicExecution>,
+        selector: Box<CardSelector>,
+        bind: String,
+        min: i64,
+        max: i64,
+        selected: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "chooserPlayerId")]
+        chooser_player_id: Option<PlayerId>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "maxTotalCost")]
+        max_total_cost: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "maxTotalPower")]
+        max_total_power: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "distinctNames")]
+        distinct_names: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        exhaustive: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        already: Option<String>,
+        effect: Box<MechanicEffect>,
+    },
+    OrderToBottom {
+        execution: Box<MechanicExecution>,
+        binding: String,
+        to: MoveDestination,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        alternate: Option<MoveDestination>,
+        #[serde(rename = "instanceIds")]
+        instance_ids: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "chooserPlayerId")]
+        chooser_player_id: Option<PlayerId>,
+    },
+    BlindHandPick {
+        execution: Box<MechanicExecution>,
+        #[serde(rename = "targetPlayerId")]
+        target_player_id: PlayerId,
+        bind: String,
+        #[serde(rename = "instanceIds")]
+        instance_ids: Vec<String>,
+        effect: Box<MechanicEffect>,
+    },
+    OrderReactions {
+        execution: Box<MechanicExecution>,
+        reactions: Vec<MechanicInvocation>,
+    },
+    RestOpponentCards {
+        execution: Box<MechanicExecution>,
+        #[serde(rename = "targetPlayerId")]
+        target_player_id: PlayerId,
+        #[serde(rename = "eligibleInstanceIds")]
+        eligible_instance_ids: Vec<String>,
+        remaining: i64,
+    },
+    GiveRestedDon {
+        execution: Box<MechanicExecution>,
+        #[serde(rename = "playerId")]
+        player_id: PlayerId,
+        #[serde(rename = "eligibleInstanceIds")]
+        eligible_instance_ids: Vec<String>,
+        count: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "type")]
+        card_type: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "eitherOwner")]
+        either_owner: Option<bool>,
+    },
+}
+
+impl MechanicPendingChoice {
+    pub fn execution(&self) -> &MechanicExecution {
+        match self {
+            Self::Optional { execution, .. }
+            | Self::Choice { execution, .. }
+            | Self::ReturnDonChoice { execution, .. }
+            | Self::AreaReplacement { execution, .. }
+            | Self::Cards { execution, .. }
+            | Self::OrderToBottom { execution, .. }
+            | Self::BlindHandPick { execution, .. }
+            | Self::OrderReactions { execution, .. }
+            | Self::RestOpponentCards { execution, .. }
+            | Self::GiveRestedDon { execution, .. } => execution,
+        }
+    }
+
+    pub fn chooser_player_id(&self) -> Option<PlayerId> {
+        match self {
+            Self::Cards { chooser_player_id, .. }
+            | Self::Choice { chooser_player_id, .. }
+            | Self::Optional { chooser_player_id, .. }
+            | Self::OrderToBottom { chooser_player_id, .. } => *chooser_player_id,
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MechanicSignal {
+    CardMoved {
+        card: super::model::CardInstance,
+        owner_id: PlayerId,
+        from: CardZone,
+        to: CardZone,
+        source_card_number: Option<String>,
+        source_player_id: Option<PlayerId>,
+        by_leader_attack: bool,
+        ko: bool,
+    },
+    CardPlayed {
+        card: super::model::CardInstance,
+        player_id: PlayerId,
+        by_source_category: Option<String>,
+    },
+    CardRested {
+        card: super::model::CardInstance,
+        owner_id: PlayerId,
+        source_player_id: PlayerId,
+        source_is_character: bool,
+    },
+    DonReturned {
+        player_id: PlayerId,
+        count: i64,
+    },
+    TriggerActivated {
+        player_id: PlayerId,
+    },
+    EventActivated {
+        player_id: PlayerId,
+    },
+    BlockerActivated {
+        player_id: PlayerId,
+    },
+    CardDrawn {
+        player_id: PlayerId,
+        count: i64,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub struct MechanicResult {
+    pub pending: Option<MechanicPendingChoice>,
+    pub events: Vec<serde_json::Value>,
+    pub signals: Vec<MechanicSignal>,
 }

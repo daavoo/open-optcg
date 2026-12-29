@@ -481,3 +481,46 @@ fn static_eval_matches_typescript_vectors() {
         &db
     ));
 }
+
+#[test]
+fn replay_browser_parity_v1_full_150_actions_matches_typescript() {
+    use open_optcg_engine::model::{GameResultReason, Phase};
+
+    let bundle = load_bundle();
+    let db = CardDb::from_bundle(bundle.clone());
+    let fixture: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string("../../fixtures/replay/browser-parity-v1.json")
+            .expect("fixture"),
+    )
+    .expect("fixture json");
+
+    let p1 = st31_deck();
+    let p2 = st32_deck();
+    let mut state = create_game(
+        &bundle,
+        &CreateGameInput {
+            game_id: "parity-v1",
+            p1: &p1,
+            p2: &p2,
+            seed: fixture["seed"].as_str().unwrap(),
+            seed_mode: SeedMode::Seat,
+            starting_player: StartingPlayer::Fixed(PlayerId::P1),
+        },
+    );
+
+    let actions = fixture["actions"].as_array().expect("actions array");
+    assert_eq!(actions.len(), 150);
+    for (i, action_val) in actions.iter().enumerate() {
+        let action_id = action_val.as_str().expect("action id");
+        apply_action_id(&mut state, &db, action_id)
+            .unwrap_or_else(|e| panic!("step {i} ({action_id}) failed: {e:?}"));
+    }
+
+    assert_eq!(state.phase, Phase::Finished);
+    assert_eq!(state.winner, Some(PlayerId::P2));
+    assert_eq!(state.result_reason, Some(GameResultReason::Life));
+    assert_eq!(
+        state_hash(&state),
+        "2d6d3a6202073f31372194101bd3922b083166e02576eb90f96e5e9f94a7de6a"
+    );
+}

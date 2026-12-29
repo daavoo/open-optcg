@@ -1,4 +1,4 @@
-use crate::mechanic_dsl::{MechanicEffect, MechanicInvocation, PlayerId};
+use crate::mechanic_dsl::{MechanicEffect, MechanicInvocation, MechanicPendingChoice, PlayerId};
 use crate::rng::RngState;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -389,6 +389,13 @@ impl<T> PlayersPair<T> {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AttackPendingOpt {
+    pub source_instance_id: String,
+    pub once_per_turn_key: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ActiveAttack {
     pub attacker_player_id: PlayerId,
     pub defender_player_id: PlayerId,
@@ -407,7 +414,152 @@ pub struct ActiveAttack {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on_opponent_attack_offered: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_opponent_attack_pending: Option<AttackPendingOpt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub leader_watcher_offered: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leader_watcher_pending: Option<AttackPendingOpt>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DonReturnRecord {
+    pub player_id: PlayerId,
+    pub source_card_number: String,
+    pub source_instance_id: String,
+    pub origins: Vec<String>,
+    pub on_field_at_payment: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ReplacementOption {
+    pub option_id: String,
+    pub summary: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mandatory: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum PendingEffect {
+    ReturnDon {
+        #[serde(rename = "playerId")]
+        player_id: PlayerId,
+        #[serde(rename = "sourceCardNumber")]
+        source_card_number: String,
+        #[serde(rename = "sourceInstanceId")]
+        source_instance_id: String,
+        origins: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "onFieldAtPayment")]
+        on_field_at_payment: Option<Vec<String>>,
+        #[serde(rename = "resumePhase")]
+        resume_phase: Phase,
+        #[serde(rename = "resumePlayerId")]
+        resume_player_id: PlayerId,
+        displaced: Option<Box<PendingEffect>>,
+    },
+    MechanicChoice {
+        #[serde(rename = "playerId")]
+        player_id: PlayerId,
+        #[serde(rename = "sourceCardNumber")]
+        source_card_number: String,
+        #[serde(rename = "sourceInstanceId")]
+        source_instance_id: String,
+        choice: Box<MechanicPendingChoice>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        continuations: Option<Vec<MechanicInvocation>>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "endOfTurn")]
+        end_of_turn: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "activatedBy")]
+        activated_by: Option<PlayerId>,
+    },
+    CharacterAreaReplacement {
+        #[serde(rename = "playerId")]
+        player_id: PlayerId,
+        #[serde(rename = "sourceCardNumber")]
+        source_card_number: String,
+        #[serde(rename = "sourceInstanceId")]
+        source_instance_id: String,
+        #[serde(rename = "eligibleInstanceIds")]
+        eligible_instance_ids: Vec<String>,
+        card: CardInstance,
+        rested: bool,
+    },
+    ReplacementChoice {
+        #[serde(rename = "playerId")]
+        player_id: PlayerId,
+        #[serde(rename = "sourcePlayerId")]
+        source_player_id: PlayerId,
+        #[serde(rename = "targetInstanceId")]
+        target_instance_id: String,
+        #[serde(rename = "sourceCardNumber")]
+        source_card_number: String,
+        #[serde(rename = "sourceInstanceId")]
+        source_instance_id: String,
+        options: Vec<ReplacementOption>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "resumePhase")]
+        resume_phase: Option<Phase>,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "resumePlayerId")]
+        resume_player_id: Option<PlayerId>,
+    },
+    BattleKoReplacement {
+        #[serde(rename = "playerId")]
+        player_id: PlayerId,
+        #[serde(rename = "targetInstanceId")]
+        target_instance_id: String,
+        #[serde(rename = "sourceCardNumber")]
+        source_card_number: String,
+        #[serde(rename = "sourceInstanceId")]
+        source_instance_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none", rename = "mechanicOptions")]
+        mechanic_options: Option<Vec<ReplacementOption>>,
+    },
+    DamageReplacement {
+        #[serde(rename = "playerId")]
+        player_id: PlayerId,
+        #[serde(rename = "protectorInstanceIds")]
+        protector_instance_ids: Vec<String>,
+        #[serde(rename = "sourceCardNumber")]
+        source_card_number: String,
+        #[serde(rename = "sourceInstanceId")]
+        source_instance_id: String,
+    },
+}
+
+impl PendingEffect {
+    pub fn player_id(&self) -> PlayerId {
+        match self {
+            Self::ReturnDon { player_id, .. }
+            | Self::MechanicChoice { player_id, .. }
+            | Self::CharacterAreaReplacement { player_id, .. }
+            | Self::ReplacementChoice { player_id, .. }
+            | Self::BattleKoReplacement { player_id, .. }
+            | Self::DamageReplacement { player_id, .. } => *player_id,
+        }
+    }
+
+    pub fn source_card_number(&self) -> &str {
+        match self {
+            Self::ReturnDon { source_card_number, .. }
+            | Self::MechanicChoice { source_card_number, .. }
+            | Self::CharacterAreaReplacement { source_card_number, .. }
+            | Self::ReplacementChoice { source_card_number, .. }
+            | Self::BattleKoReplacement { source_card_number, .. }
+            | Self::DamageReplacement { source_card_number, .. } => source_card_number,
+        }
+    }
+}
+
+pub fn forget_once_per_turn_uses(state: &mut GameState, instance_id: &str) {
+    state
+        .once_per_turn
+        .retain(|key| !key.split(':').any(|part| part == instance_id));
+}
+
+pub fn retarget_attack(attack: &mut ActiveAttack, target_instance_id: String) {
+    attack.target_instance_id = target_instance_id;
+    attack.counter_power = 0;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -447,14 +599,14 @@ pub struct GameState {
     pub time_limit: Option<TimeLimitState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recorded_shuffles: Option<RecordedShufflesState>,
-    pub pending_effect: Option<Value>,
+    pub pending_effect: Option<PendingEffect>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pending_continuations: Option<Vec<MechanicInvocation>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pending_damage_reactions: Option<Vec<MechanicInvocation>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_of_turn_suspended: Option<bool>,
-    pub don_return: Option<Value>,
+    pub don_return: Option<DonReturnRecord>,
     pub pending_effect_resume: Option<PendingEffectResume>,
     pub active_attack: Option<ActiveAttack>,
     pub pending_trigger: Option<PendingTrigger>,

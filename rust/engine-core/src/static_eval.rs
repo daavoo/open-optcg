@@ -1497,6 +1497,371 @@ pub fn play_cost_from_hand(
     (printed_cost - static_discount).max(0)
 }
 
+pub fn spend_play_cost_from_hand(
+    state: &mut GameState,
+    player_id: PlayerId,
+    card_number: &str,
+    printed_cost: i64,
+    db: &CardDb,
+) -> i64 {
+    let cost = play_cost_from_hand(state, player_id, card_number, printed_cost, db);
+    let matches_discount = state
+        .players
+        .get(player_id)
+        .play_discount
+        .as_ref()
+        .is_some_and(|d| {
+            d.turn == state.turn
+                && printed_cost >= d.min_cost
+                && db.has_card_name(card_number, &d.name)
+        });
+    if matches_discount {
+        state.players.get_mut(player_id).play_discount = None;
+    }
+    cost
+}
+
+pub fn event_activation_cost(
+    state: &GameState,
+    player_id: PlayerId,
+    card_number: &str,
+    program_cost: i64,
+    db: &CardDb,
+) -> i64 {
+    let static_discount = -static_hand_cost_delta(state, player_id, card_number, db)
+        + static_hand_play_discount(state, player_id, card_number, db);
+    (program_cost - static_discount).max(0)
+}
+
+pub fn negate_effects(state: &mut GameState, instance_id: &str, expires_at_turn: u32, db: &CardDb) {
+    if effects_negated(state, instance_id, db) {
+        return;
+    }
+    state
+        .negated_effects
+        .get_or_insert_with(Vec::new)
+        .push(crate::model::NegatedEffectEntry {
+            instance_id: instance_id.to_string(),
+            expires_at_turn,
+        });
+}
+
+pub fn clear_expired_negations(state: &mut GameState) {
+    let turn = state.turn;
+    if let Some(neg) = state.negated_effects.take() {
+        let kept: Vec<_> = neg.into_iter().filter(|e| e.expires_at_turn > turn).collect();
+        if !kept.is_empty() {
+            state.negated_effects = Some(kept);
+        }
+    }
+}
+
+pub fn character_effects_switched_off(
+    state: &GameState,
+    player_id: PlayerId,
+    card: &BoardCard,
+    db: &CardDb,
+) -> bool {
+    if effects_negated(state, &card.instance_id, db) {
+        return true;
+    }
+    let inst = CardInstance {
+        instance_id: card.instance_id.clone(),
+        card_number: card.card_number.clone(),
+        face_up: card.face_up,
+    };
+    let ctx = StaticEvalContext {
+        state,
+        player_id,
+        card: &inst,
+        board_card: Some(card),
+        is_leader: false,
+        db,
+        source_owner_id: None,
+        attacker: None,
+        target_card_number: None,
+    };
+    db.static_for_card(&card.card_number).any(|ab| {
+        ab.scope == StaticScope::Self_
+            && ab
+                .self_negated_when
+                .as_ref()
+                .is_some_and(|c| eval_static_condition(c, &ctx))
+    })
+}
+
+pub fn attacks_active_characters(
+    state: &GameState,
+    player_id: PlayerId,
+    card: &BoardCard,
+    db: &CardDb,
+) -> bool {
+    if effects_negated(state, &card.instance_id, db) {
+        return false;
+    }
+    let inst = CardInstance {
+        instance_id: card.instance_id.clone(),
+        card_number: card.card_number.clone(),
+        face_up: card.face_up,
+    };
+    let ctx = StaticEvalContext {
+        state,
+        player_id,
+        card: &inst,
+        board_card: Some(card),
+        is_leader: false,
+        db,
+        source_owner_id: None,
+        attacker: None,
+        target_card_number: None,
+    };
+    abilities_for(&ctx).into_iter().any(|ab| {
+        ab.attacks_active.as_ref().is_some_and(|c| {
+            let owner = source_owner_for(ab, ctx.player_id);
+            eval_static_condition(c, &ctx.with_source_owner(owner))
+        })
+    })
+}
+
+pub fn wins_on_opponent_block(state: &GameState, player_id: PlayerId, db: &CardDb) -> bool {
+    state.players.get(player_id).board.iter().any(|card| {
+        let inst = CardInstance {
+            instance_id: card.instance_id.clone(),
+            card_number: card.card_number.clone(),
+            face_up: card.face_up,
+        };
+        let ctx = StaticEvalContext {
+            state,
+            player_id,
+            card: &inst,
+            board_card: Some(card),
+            is_leader: false,
+            db,
+            source_owner_id: None,
+            attacker: None,
+            target_card_number: None,
+        };
+        abilities_for(&ctx).into_iter().any(|ab| {
+            ab.wins_on_opponent_block.as_ref().is_some_and(|c| {
+                let owner = source_owner_for(ab, ctx.player_id);
+                eval_static_condition(c, &ctx.with_source_owner(owner))
+            })
+        })
+    })
+}
+
+pub fn trash_play_grants_rush(
+    state: &GameState,
+    player_id: PlayerId,
+    card_number: &str,
+    db: &CardDb,
+) -> bool {
+    let leader_inst = CardInstance {
+        instance_id: format!("{}-leader", player_id.as_str()),
+        card_number: state.players.get(player_id).leader_card_number.clone(),
+        face_up: None,
+    };
+    let ctx = StaticEvalContext {
+        state,
+        player_id,
+        card: &leader_inst,
+        board_card: None,
+        is_leader: true,
+        db,
+        source_owner_id: None,
+        attacker: None,
+        target_card_number: Some(card_number),
+    };
+    abilities_for(&ctx).into_iter().any(|ab| {
+        ab.trash_play_rush.as_ref().is_some_and(|c| {
+            let owner = source_owner_for(ab, ctx.player_id);
+            eval_static_condition(c, &ctx.with_source_owner(owner))
+        })
+    })
+}
+
+pub fn effect_play_barred(
+    state: &GameState,
+    player_id: PlayerId,
+    card_number: &str,
+    db: &CardDb,
+) -> bool {
+    let inst = CardInstance {
+        instance_id: format!("{}-hand-play", player_id.as_str()),
+        card_number: card_number.to_string(),
+        face_up: None,
+    };
+    let ctx = StaticEvalContext {
+        state,
+        player_id,
+        card: &inst,
+        board_card: None,
+        is_leader: false,
+        db,
+        source_owner_id: None,
+        attacker: None,
+        target_card_number: None,
+    };
+    abilities_for(&ctx).into_iter().any(|ab| {
+        ab.effect_play_from_hand_barred.as_ref().is_some_and(|c| {
+            let owner = source_owner_for(ab, ctx.player_id);
+            eval_static_condition(c, &ctx.with_source_owner(owner))
+        })
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn is_removal_immune(
+    state: &GameState,
+    owner_id: PlayerId,
+    card: &BoardCard,
+    source_player_id: PlayerId,
+    source_card_number: Option<&str>,
+    db: &CardDb,
+    removal_kind: &str,
+    source_instance_id: Option<&str>,
+) -> bool {
+    let source_def = source_card_number.and_then(|cn| db.get(cn));
+    if source_player_id != owner_id {
+        let source_leader_cn = state.players.get(source_player_id).leader_card_number.clone();
+        if !leader_effects_negated(state, source_player_id, db) {
+            let leader_inst = CardInstance {
+                instance_id: format!("{}-leader", source_player_id.as_str()),
+                card_number: source_leader_cn.clone(),
+                face_up: None,
+            };
+            let ctx = leader_ctx(state, source_player_id, &leader_inst, db);
+            if db.static_for_card(&source_leader_cn).any(|ab| {
+                ab.scope == StaticScope::Self_
+                    && ab
+                        .blocks_own_removal_of_opponent
+                        .as_ref()
+                        .is_some_and(|c| eval_static_condition(c, &ctx))
+            }) {
+                return true;
+            }
+        }
+    }
+    let inst = CardInstance {
+        instance_id: card.instance_id.clone(),
+        card_number: card.card_number.clone(),
+        face_up: card.face_up,
+    };
+    let card_ctx = StaticEvalContext {
+        state,
+        player_id: owner_id,
+        card: &inst,
+        board_card: Some(card),
+        is_leader: false,
+        db,
+        source_owner_id: None,
+        attacker: None,
+        target_card_number: None,
+    };
+    let source_base_power = source_def.and_then(|def| {
+        if let Some(sid) = source_instance_id {
+            if let Some(bc) = state
+                .players
+                .get(source_player_id)
+                .board
+                .iter()
+                .find(|c| c.instance_id == sid)
+            {
+                let bc_inst = CardInstance {
+                    instance_id: bc.instance_id.clone(),
+                    card_number: bc.card_number.clone(),
+                    face_up: bc.face_up,
+                };
+                return card_base_power(state, source_player_id, &bc_inst, Some(bc), db);
+            }
+        }
+        def.power
+    });
+    let imm_holds = |imm: &RemovalImmunity, ctx: &StaticEvalContext<'_>| -> bool {
+        if imm.ko_only.unwrap_or(false) && removal_kind != "ko" {
+            return false;
+        }
+        if let Some(ref by_source) = imm.by_source {
+            let Some(def) = source_def else { return false };
+            if !matches_def_filter(db, def, by_source, source_base_power) {
+                return false;
+            }
+        }
+        let Some(ref when) = imm.when else {
+            return true;
+        };
+        eval_static_condition(when, ctx)
+    };
+    if !effects_negated(state, &card.instance_id, db)
+        && db.removal_immunities.iter().any(|imm| {
+            imm.from == crate::bundle::ImmunityFrom::Any
+                && imm.protects.is_none()
+                && imm.card_number == card.card_number
+                && imm_holds(imm, &card_ctx)
+        })
+    {
+        return true;
+    }
+    if removal_kind == "ko"
+        && card
+            .ko_immune_to_effects_until_turn
+            .is_some_and(|t| t >= state.turn)
+    {
+        return true;
+    }
+    if source_player_id == owner_id {
+        return false;
+    }
+    if removal_kind == "ko"
+        && card
+            .ko_immune_to_opponent_effects_until_turn
+            .is_some_and(|t| t >= state.turn)
+    {
+        return true;
+    }
+    let def = db.require(&card.card_number);
+    if db.removal_immunities.iter().any(|aura| {
+        aura.protects
+            .as_ref()
+            .is_some_and(|p| matches_def_filter(db, def, p, None))
+            && state.players.get(owner_id).board.iter().any(|candidate| {
+                if candidate.card_number != aura.card_number
+                    || effects_negated(state, &candidate.instance_id, db)
+                {
+                    return false;
+                }
+                let c_inst = CardInstance {
+                    instance_id: candidate.instance_id.clone(),
+                    card_number: candidate.card_number.clone(),
+                    face_up: candidate.face_up,
+                };
+                let c_ctx = StaticEvalContext {
+                    state,
+                    player_id: owner_id,
+                    card: &c_inst,
+                    board_card: Some(candidate),
+                    is_leader: false,
+                    db,
+                    source_owner_id: None,
+                    attacker: None,
+                    target_card_number: None,
+                };
+                imm_holds(aura, &c_ctx)
+            })
+    }) {
+        return true;
+    }
+    if effects_negated(state, &card.instance_id, db) {
+        return false;
+    }
+    db.removal_immunities.iter().any(|imm| {
+        imm.from == crate::bundle::ImmunityFrom::Opponent
+            && imm.protects.is_none()
+            && imm.card_number == card.card_number
+            && imm_holds(imm, &card_ctx)
+    })
+}
+
 fn leader_ctx<'a>(state: &'a GameState, player_id: PlayerId, leader_inst: &'a CardInstance, db: &'a CardDb) -> StaticEvalContext<'a> {
     StaticEvalContext {
         state,
@@ -1844,14 +2209,42 @@ pub fn don_reader_cards(db: &CardDb, kind: DonCountRead) -> HashSet<&str> {
     out
 }
 
+pub fn has_leader_keyword(
+    state: &GameState,
+    player_id: PlayerId,
+    keyword: Keyword,
+    db: &CardDb,
+) -> bool {
+    let player = state.players.get(player_id);
+    match keyword {
+        Keyword::Unblockable if player.leader_unblockable_until_turn.is_some_and(|t| t >= state.turn) => {
+            return true;
+        }
+        Keyword::DoubleAttack if player.leader_double_attack_until_turn.is_some_and(|t| t >= state.turn) => {
+            return true;
+        }
+        Keyword::Blocker if player.leader_blocker_until_turn.is_some_and(|t| t >= state.turn) => {
+            return true;
+        }
+        Keyword::Banish if player.leader_banish_until_turn.is_some_and(|t| t >= state.turn) => {
+            return true;
+        }
+        _ => {}
+    }
+    let leader_inst = CardInstance {
+        instance_id: format!("{}-leader", player_id.as_str()),
+        card_number: player.leader_card_number.clone(),
+        face_up: None,
+    };
+    has_static_keyword(state, player_id, &leader_inst, None, keyword, db, true)
+}
+
 pub fn survives_empty_deck(state: &GameState, player_id: PlayerId, db: &CardDb) -> bool {
     let leader = &state.players.get(player_id).leader_card_number;
     db.require(leader).rules.survives_empty_deck
-        && !leader_effects_negated(state, player_id, db)
 }
 
 pub fn wins_on_empty_deck(state: &GameState, player_id: PlayerId, db: &CardDb) -> bool {
     let leader = &state.players.get(player_id).leader_card_number;
     db.require(leader).rules.wins_on_empty_deck
-        && !leader_effects_negated(state, player_id, db)
 }

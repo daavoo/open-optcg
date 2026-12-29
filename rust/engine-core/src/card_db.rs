@@ -163,6 +163,25 @@ impl CardDb {
         }
     }
 
+    pub fn card_names<'a>(&'a self, card_number: &str) -> Vec<&'a str> {
+        let def = self.require(card_number);
+        let mut names = Vec::with_capacity(1 + def.rules.name_aliases.len());
+        names.push(def.name.as_str());
+        for alias in &def.rules.name_aliases {
+            names.push(alias.as_str());
+        }
+        names
+    }
+
+    pub fn category_str(category: crate::static_dsl::CardCategory) -> &'static str {
+        match category {
+            crate::static_dsl::CardCategory::Leader => "leader",
+            crate::static_dsl::CardCategory::Character => "character",
+            crate::static_dsl::CardCategory::Event => "event",
+            crate::static_dsl::CardCategory::Stage => "stage",
+        }
+    }
+
     pub fn has_printed_keyword(&self, card_number: &str, keyword: Keyword) -> bool {
         self.require(card_number).rules.keywords.contains(&keyword)
     }
