@@ -388,6 +388,40 @@ impl<T> PlayersPair<T> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ActiveAttack {
+    pub attacker_player_id: PlayerId,
+    pub defender_player_id: PlayerId,
+    pub attacker_instance_id: String,
+    pub target_instance_id: String,
+    pub battle_attack_bonus: i64,
+    pub counter_power: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blockers_disabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub defender_leader_don_at_declaration: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ko_replacement_offered: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damage_replacement_offered: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_opponent_attack_offered: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leader_watcher_offered: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PendingTrigger {
+    pub player_id: PlayerId,
+    pub card: CardInstance,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume: Option<PendingEffectResume>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_effect: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -422,8 +456,8 @@ pub struct GameState {
     pub start_of_turn_suspended: Option<bool>,
     pub don_return: Option<Value>,
     pub pending_effect_resume: Option<PendingEffectResume>,
-    pub active_attack: Option<Value>,
-    pub pending_trigger: Option<Value>,
+    pub active_attack: Option<ActiveAttack>,
+    pub pending_trigger: Option<PendingTrigger>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub negated_effects: Option<Vec<NegatedEffectEntry>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
