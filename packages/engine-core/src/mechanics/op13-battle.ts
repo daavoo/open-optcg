@@ -6,7 +6,7 @@ import {
 import { type SetMechanics } from "./registry.js";
 import { trashAtLeast } from "./op13-shared.js";
 import { turnLifeFaceUp } from "./op11-shared.js";
-import { payFromHand } from "./shared.js";
+import { payFromHand, trashForBattlePower } from "./shared.js";
 
 // Only the attacked card's power matters in battle, so the target filter gates on the defender to avoid no-op payments.
 const LUFFY_LEADER_TARGET: BattleTargetFilter = {
@@ -328,6 +328,15 @@ export const op13BattleMechanics: SetMechanics = {
     ],
   ],
   counterEvent: [
+    [
+      "OP13-076",
+      {
+        cost: 0,
+        trashFromHand: 1,
+        power: 0,
+        program: trashForBattlePower(3_000, "op13-076-counter-cost"),
+      },
+    ],
     ["OP13-039", { cost: 2, power: 0, program: { effect: snakeShotEffect } }],
     ["OP13-019", { cost: 1, power: 3_000, target: { isLeader: true } }],
     ["OP13-040", { cost: 1, power: 3_000, target: { isLeader: true } }],

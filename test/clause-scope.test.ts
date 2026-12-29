@@ -86,6 +86,7 @@ describe("[Once Per Turn] is per copy, not per card number", () => {
       ["kick-2", "fodder-2"],
     ]) {
       game.play({ type: "activate-counter-event", eventInstanceId: event });
+      game.play({ type: "resolve-effect", optionId: "apply" });
       game.play({ type: "resolve-effect", optionId: fodder });
       while (game.state.pendingEffect) {
         game.play({ type: "resolve-effect" });

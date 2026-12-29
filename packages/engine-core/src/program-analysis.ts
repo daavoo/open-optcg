@@ -372,3 +372,41 @@ export function programBattlePower(
   };
   return visit(program.effect);
 }
+
+export function programTurnPower(
+  program: MechanicProgram,
+  target: BattleParticipant,
+  sourceInstanceId: string,
+): number {
+  const visit = (effect: MechanicEffect): number => {
+    switch (effect.kind) {
+      case "modify-power":
+        return effect.expiresAfterTurns === 0 &&
+          effect.binding === SOURCE_BINDING &&
+          target.instanceId === sourceInstanceId
+          ? effect.amount
+          : 0;
+      case "sequence":
+        return effect.effects.reduce((total, child) => total + visit(child), 0);
+      case "optional":
+      case "select":
+      case "choose":
+        return visit(effect.effect);
+      case "if":
+        return Math.max(
+          visit(effect.then),
+          effect.else ? visit(effect.else) : 0,
+        );
+      case "choice":
+        return Math.max(
+          0,
+          ...effect.branches.map((branch) =>
+            branch.effect ? visit(branch.effect) : 0,
+          ),
+        );
+      default:
+        return 0;
+    }
+  };
+  return visit(program.effect);
+}

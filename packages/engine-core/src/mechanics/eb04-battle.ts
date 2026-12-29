@@ -1,6 +1,6 @@
 import { type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
-import { payFromHand, rayleighOrCharacter, donMinus } from "./shared.js";
+import { drawAndDiscard, payFromHand, rayleighOrCharacter, donMinus } from "./shared.js";
 import { restOpponentCharacterUpToCost } from "./eb04-on-play.js";
 
 const setFishManActive: MechanicEffect = {
@@ -72,6 +72,13 @@ export const eb04BattleMechanics: SetMechanics = {
     ["EB04-050", { cost: 1, power: 3_000, target: { isLeader: true } }],
   ],
   whenAttacking: [
+    [
+      "EB04-026",
+      {
+        oncePerTurn: false,
+        program: { effect: drawAndDiscard(1, 1, "eb04-026-trash") },
+      },
+    ],
     [
       "EB04-004",
       {

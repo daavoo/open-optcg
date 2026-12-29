@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
-  createOnKoEffect,
+  createOnKoResult,
+  createOnPlayEffect,
   getLegalActions,
   observe,
   type GameState,
@@ -114,6 +115,14 @@ describe("ST33 rules", () => {
       requireAction(
         state,
         (action) =>
+          action.type === "resolve-effect" && action.optionId === "apply",
+      ),
+    );
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
           action.type === "resolve-effect" && action.optionId === "cost",
       ),
     );
@@ -139,6 +148,14 @@ describe("ST33 rules", () => {
     state = submit(
       state,
       requireAction(state, (action) => action.type === "play-card"),
+    );
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "apply",
+      ),
     );
     state = submit(
       state,
@@ -231,13 +248,18 @@ describe("ST33 rules", () => {
   it("offers Sakazuki's Navy free-play when it is K.O.'d", () => {
     const state = scenario();
     state.players.p1.hand = [card("koby", "ST33-001")];
-    expect(
-      createOnKoEffect(state, "p1", card("sakazuki", "ST33-002"), "p2"),
-    ).toMatchObject({
-      kind: "free-play",
-      eligibleInstanceIds: ["koby"],
-      resumePlayerId: "p2",
+    const ko = createOnKoResult(state, "p1", card("sakazuki", "ST33-002"), "p2");
+    expect(ko.pending).toMatchObject({
+      kind: "mechanic-choice",
+      sourceCardNumber: "ST33-002",
     });
+    state.pendingEffect = ko.pending;
+    state.activePlayer = ko.pending!.playerId;
+    expect(
+      getLegalActions(state, "p1").flatMap((action) =>
+        action.type === "resolve-effect" ? [action.optionId] : [],
+      ),
+    ).toContain("koby");
   });
 
   covers("ST33-002", "[When Attacking]");
@@ -256,7 +278,15 @@ describe("ST33 rules", () => {
           action.type === "attack" && action.attackerInstanceId === "sakazuki",
       ),
     );
-    expect(state.pendingEffect?.kind).toBe("navy-discard");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "apply",
+      ),
+    );
     state = submit(
       state,
       requireAction(
@@ -265,7 +295,7 @@ describe("ST33 rules", () => {
           action.type === "resolve-effect" && action.optionId === "cost",
       ),
     );
-    expect(state.pendingEffect?.kind).toBe("opponent-discard");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
     expect(state.activePlayer).toBe("p2");
     state = submit(
       state,
@@ -406,6 +436,14 @@ describe("ST33 rules", () => {
       requireAction(
         state,
         (action) =>
+          action.type === "resolve-effect" && action.optionId === "apply",
+      ),
+    );
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
           action.type === "resolve-effect" && action.optionId === "cost",
       ),
     );
@@ -425,6 +463,13 @@ describe("ST33 rules", () => {
           action.type === "resolve-effect" && action.optionId === "navy-b",
       ),
     );
+    const orderRest = getLegalActions(state, "p1").find(
+      (action) =>
+        action.type === "resolve-effect" && action.option.kind === "order",
+    );
+    if (orderRest) {
+      state = submit(state, orderRest);
+    }
     expect(state.players.p1.hand.map((item) => item.instanceId)).toEqual([
       "navy-a",
       "navy-b",
@@ -675,6 +720,15 @@ describe("ST33 rules", () => {
       ),
     );
 
+    const accept = await new St33RulesAgent().chooseAction(
+      observe(state, "p1"),
+    );
+    expect(accept).toMatchObject({
+      type: "resolve-effect",
+      optionId: "apply",
+    });
+    state = submit(state, accept);
+
     const action = await new St33RulesAgent().chooseAction(
       observe(state, "p1"),
     );
@@ -686,7 +740,7 @@ describe("ST33 rules", () => {
   });
 
   it("locks the most important attacker rather than the first one offered", async () => {
-    const state = scenario();
+    let state = scenario();
     state.players.p1.hand = [
       card("kuzan", "OP12-043"),
       card("cost", "OP12-045"),
@@ -697,16 +751,24 @@ describe("ST33 rules", () => {
       character("cheap", "OP12-052"),
       character("threat", "ST31-001"),
     ];
-    state.pendingEffect = {
-      kind: "prevent-attack",
-      playerId: "p1",
-      targetPlayerId: "p2",
-      sourceCardNumber: "OP12-043",
-      sourceInstanceId: "kuzan",
-      eligibleInstanceIds: ["cheap", "threat"],
-      remaining: 1,
-      expiresAtTurn: state.turn + 1,
-    };
+    state.players.p1.board = [character("kuzan", "OP12-043")];
+    state.pendingEffect = createOnPlayEffect(state, "p1", {
+      instanceId: "kuzan",
+      cardNumber: "OP12-043",
+    }).pending;
+    const accept = getLegalActions(state, "p1").find(
+      (action) =>
+        action.type === "resolve-effect" && action.optionId === "apply",
+    );
+    if (accept) {
+      state = submit(state, accept);
+    }
+    const payCost = getLegalActions(state, "p1").find(
+      (action) => action.type === "resolve-effect" && action.optionId === "cost",
+    );
+    if (payCost) {
+      state = submit(state, payCost);
+    }
 
     const action = await new St33RulesAgent().chooseAction(
       observe(state, "p1"),

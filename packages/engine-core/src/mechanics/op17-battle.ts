@@ -70,16 +70,51 @@ export const op17BattleMechanics: SetMechanics = {
       { cost: 0, power: 2_000, target: { typeIncluding: "Rocks Pirates" } },
     ],
     [
-      // Condition and power are computed in counterEventPower (engine.ts); power here is unused.
       "OP17-096",
-      { cost: 1, power: 4_000 },
+      {
+        cost: 1,
+        power: 4_000,
+        powerWhen: {
+          kind: "selector-count",
+          player: "either",
+          selector: { zone: "board", category: "character", minCost: 12 },
+          operator: "gte",
+          value: 1,
+        },
+      },
     ],
     [
-      // Condition and power are computed in counterEventPower (engine.ts); power here is unused.
       "OP17-018",
-      { cost: 1, power: 4_000 },
+      {
+        cost: 1,
+        power: 4_000,
+        powerWhen: {
+          kind: "selector-count",
+          player: "self",
+          selector: { zone: "board", category: "character", minPower: 8_000 },
+          operator: "gte",
+          value: 2,
+        },
+      },
     ],
-    ["OP17-116", { cost: 1, power: 4_000 }],
+    [
+      "OP17-116",
+      {
+        cost: 1,
+        power: 4_000,
+        powerWhen: {
+          kind: "selector-count",
+          player: "self",
+          selector: {
+            zone: "board",
+            category: "character",
+            hasTrigger: true,
+          },
+          operator: "gte",
+          value: 2,
+        },
+      },
+    ],
     [
       "OP17-037",
       {
@@ -170,20 +205,9 @@ export const op17BattleMechanics: SetMechanics = {
       "OP17-077",
       {
         cost: 1,
-        // power is unused; counterEventPower (engine.ts) computes and adds +4000, so program must only pay DON!! -1 to avoid doubling.
-        power: 0,
-        program: {
-          effect: {
-            kind: "if",
-            condition: {
-              kind: "active-don",
-              player: "self",
-              operator: "gte",
-              value: 1,
-            },
-            then: { kind: "return-don", player: "self", count: 1 },
-          },
-        },
+        donMinus: 1,
+        power: 4_000,
+        target: { isLeader: true },
       },
     ],
   ],

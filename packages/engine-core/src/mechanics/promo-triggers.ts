@@ -3,11 +3,58 @@ import { type SetMechanics } from "./registry.js";
 import { buffOwnCardForTurn } from "./op07-shared.js";
 import { koCostAtMost } from "./op08-shared.js";
 import { handRefresh, utaRestLock } from "./promo-main.js";
+import { donMinus } from "./shared.js";
 
 export const promoTriggerMechanics: SetMechanics = {
+  onKo: [
+    [
+      "P-090",
+      {
+        effect: {
+          kind: "if",
+          condition: { kind: "turn-player", player: "opponent" },
+          then: donMinus(1, {
+            kind: "choose",
+            selector: {
+              player: "self",
+              zone: "hand",
+              category: "character",
+              type: "Big Mom Pirates",
+              excludeName: "Charlotte Smoothie",
+              maxCostFromFieldDon: "opponent",
+            },
+            bind: "p090-ko-play",
+            min: 0,
+            max: 1,
+            effect: { kind: "play", binding: "p090-ko-play" },
+          }),
+        },
+      },
+    ],
+  ],
   trigger: [
     ["P-002", handRefresh],
     ["P-014", { effect: { kind: "play", binding: SOURCE_BINDING } }],
+    [
+      "P-088",
+      {
+        effect: {
+          kind: "if",
+          condition: {
+            kind: "all-of",
+            conditions: [
+              {
+                kind: "leader-has-type",
+                player: "self",
+                type: "Supernovas",
+              },
+              { kind: "combined-life", operator: "lte", value: 5 },
+            ],
+          },
+          then: { kind: "play", binding: SOURCE_BINDING },
+        },
+      },
+    ],
     ["P-024", { effect: buffOwnCardForTurn(1_000, "p024-trigger-buff") }],
     ["P-042", { effect: koCostAtMost(4, "p042-ko") }],
     ["P-057", utaRestLock],

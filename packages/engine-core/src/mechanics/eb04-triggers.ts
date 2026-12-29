@@ -1,4 +1,5 @@
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
+import { bounceEitherCostAtMost } from "./op05-shared.js";
 import { type SetMechanics } from "./registry.js";
 import { eb04FingerPistolKo, restOwnCardCost } from "./eb04-main.js";
 import {
@@ -89,6 +90,7 @@ export const eb04TriggerMechanics: SetMechanics = {
         },
       },
     ],
+    ["EB04-028", { effect: bounceEitherCostAtMost(5, "eb04-028-trigger") }],
     [
       "EB04-055",
       {
@@ -141,6 +143,7 @@ export const eb04TriggerMechanics: SetMechanics = {
         }),
       },
     ],
+    ["EB04-028", { effect: bounceEitherCostAtMost(5, "eb04-028-trigger") }],
     [
       "EB04-055",
       {

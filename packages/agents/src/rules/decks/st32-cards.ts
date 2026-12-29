@@ -85,6 +85,9 @@ export function chooseSt32Effect(
 ): PolicyDecision {
   const nonSkip = nonSkipEffects(effects);
   const kind = effects[0]?.effectKind;
+  const source = effects[0]?.sourceCardNumber;
+  const destination = effects[0]?.destination;
+  const payoffs = effects[0]?.semantics?.payoff;
 
   const protectedKo = nonSkip.find(
     (action) =>
@@ -93,29 +96,44 @@ export function chooseSt32Effect(
   if (protectedKo)
     return decision(protectedKo, "Use the available ST32 K.O. protection.");
 
-  if (kind === "kinemon-cost") {
-    const donCost = nonSkip.find((action) => action.optionId === "don");
+  if (
+    source === "ST32-001" &&
+    nonSkip.some(
+      (action) =>
+        (action.option.kind === "resource" &&
+          action.option.resource === "don") ||
+        (action.option.kind === "card" && action.option.zone === "leader"),
+    )
+  ) {
+    const donCost = nonSkip.find(
+      (action) =>
+        action.option.kind === "resource" && action.option.resource === "don",
+    );
     if (donCost) {
       return decision(
         donCost,
         "Pay Kin'emon with DON!! and preserve the active Leader's attack.",
       );
     }
-    const leaderCost = nonSkip.find((action) => action.optionId === "leader");
+    const leaderCost = nonSkip.find(
+      (action) => action.option.kind === "card" && action.option.zone === "leader",
+    );
     if (leaderCost && observation.self.leader.rested) {
       return decision(
         leaderCost,
         "The Leader is already rested, so the optional cost removes no attack.",
       );
     }
-    const skip = effects.find((action) => action.optionId === "skip");
+    const skip = effects.find(
+      (action) => action.optionId === "skip" || action.optionId === "done",
+    );
     return decision(
       skip ?? effects[0]!,
       "Skip Kin'emon rather than exchange an active Leader attack for filtering.",
     );
   }
 
-  if (kind === "draw-trash" || kind === "bad-manners-counter") {
+  if (destination?.zone === "trash" && destination.player === "self") {
     const trash = nonSkip
       .map((action) => ({ action, card: effectCard(observation, action) }))
       .filter((entry) => entry.card)
@@ -129,7 +147,7 @@ export function chooseSt32Effect(
       return decision(trash.action, "Trash the lowest strategic-value card.");
   }
 
-  if (kind === "free-play") {
+  if (payoffs?.includes("play")) {
     const freePlay = nonSkip
       .map((action) => ({ action, card: effectCard(observation, action) }))
       .filter((entry) => entry.card)

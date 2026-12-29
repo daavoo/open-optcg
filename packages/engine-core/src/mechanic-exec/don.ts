@@ -182,7 +182,8 @@ export const donHandlers: {
       .flatMap((ownerId) => {
         const owner = state.players[ownerId];
         return [
-          ...(typeMatches(owner.leaderCardNumber, () =>
+          ...(effect.recipient !== "character" &&
+          typeMatches(owner.leaderCardNumber, () =>
             cardAttributes(db.require(owner.leaderCardNumber)),
           )
             ? [`${ownerId}-leader`]
@@ -196,7 +197,12 @@ export const donHandlers: {
             .map((card) => card.instanceId),
         ];
       });
-    if (owners.every((ownerId) => available(ownerId) === 0)) return null;
+    if (
+      eligibleInstanceIds.length === 0 ||
+      owners.every((ownerId) => available(ownerId) === 0)
+    ) {
+      return null;
+    }
     return {
       kind: "give-rested-don",
       execution,
@@ -393,6 +399,10 @@ export const donHandlers: {
     const { state, execution } = ctx;
 
     const playerId = resolvePlayer(execution.context, effect.player);
+    if (effect.afterEndOfTurnEffects) {
+      state.players[playerId].activateDonAtEndOfTurn += effect.count;
+      return null;
+    }
     state.endOfTurnDonActivation = [
       ...(state.endOfTurnDonActivation ?? []),
       { playerId, turn: state.turn, count: effect.count },

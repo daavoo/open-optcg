@@ -299,6 +299,12 @@ export type MechanicCondition =
       value: number;
     }
   | {
+      kind: "don-deck";
+      player: PlayerRef;
+      operator: "lte" | "gte";
+      value: number;
+    }
+  | {
       kind: "leader-power";
       player: PlayerRef;
       operator: "lte" | "gte";
@@ -446,6 +452,7 @@ export type MechanicEffect =
       amount: number;
       target?: BattleTargetFilter;
       perCard?: string;
+      binding?: string;
     }
   | {
       kind: "modify-cost";
@@ -483,7 +490,7 @@ export type MechanicEffect =
       player: PlayerRef;
       count: number;
       type?: string;
-      recipient?: "leader";
+      recipient?: "leader" | "character";
       name?: string;
       anyOfTypes?: readonly string[];
       anyOfAttributes?: readonly string[];
@@ -573,6 +580,7 @@ export type MechanicEffect =
       kind: "activate-don-at-end-of-turn";
       player: PlayerRef;
       count: number;
+      afterEndOfTurnEffects?: true;
     }
   | { kind: "add-don-at-end-of-turn"; player: PlayerRef; count: number }
   | { kind: "equalize-don-at-end-of-turn"; player: PlayerRef }
@@ -675,16 +683,7 @@ export interface MechanicProgramInvocation {
   answersOwnExit?: true;
 }
 
-export interface OnPlayHandlerInvocation {
-  context: MechanicContext;
-  onPlayHandler: true;
-  orderGroup?: string;
-  onField?: true;
-  duringEffect?: true;
-}
-
-export type MechanicInvocation =
-  MechanicProgramInvocation | OnPlayHandlerInvocation;
+export type MechanicInvocation = MechanicProgramInvocation;
 
 export interface MechanicExecution {
   context: MechanicContext;

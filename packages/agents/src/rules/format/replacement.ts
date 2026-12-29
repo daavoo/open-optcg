@@ -16,8 +16,7 @@ export function createOwnBoardRemovalModule(): PolicyModule {
       "Bottoming your own Character is a permanent loss the effect never has to take.",
     ).effect(
       (action) =>
-        (action.effectKind === "bottom-deck-character" ||
-          BOTH_BOARDS_BOTTOM_CARDS.has(action.sourceCardNumber)) &&
+        BOTH_BOARDS_BOTTOM_CARDS.has(action.sourceCardNumber) &&
         optionCard(action)?.owner === "self",
     ),
   ]);

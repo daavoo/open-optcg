@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
+  createOnPlayEffect,
   GameService,
   getLegalActions,
   observe,
@@ -109,20 +110,21 @@ describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
 
   it("skips Kin'emon instead of resting an active Leader", async () => {
     const state = matchupState("p2");
-    state.pendingEffect = {
-      kind: "kinemon-cost",
-      playerId: "p2",
-      sourceCardNumber: "ST32-001",
-      sourceInstanceId: "kinemon",
-    };
+    state.players.p2.board = [character("kinemon", "ST32-001")];
+    state.players.p2.deck = [card("draw-1", "ST32-005")];
+    const launched = createOnPlayEffect(state, "p2", {
+      instanceId: "kinemon",
+      cardNumber: "ST32-001",
+    });
+    state.pendingEffect = launched.pending;
     const agent = new St32RulesAgent();
 
     const action = await agent.chooseAction(observe(state, "p2"));
 
     expect(action).toMatchObject({
       type: "resolve-effect",
-      effectKind: "kinemon-cost",
-      optionId: "skip",
+      sourceCardNumber: "ST32-001",
+      optionId: "done",
     });
   });
 
@@ -348,24 +350,25 @@ describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
 
   it("distinguishes search cards that share the same name", async () => {
     const state = matchupState("p1");
-    state.pendingEffect = {
-      kind: "search-top-five",
-      playerId: "p1",
-      sourceCardNumber: "OP01-016",
-      sourceInstanceId: "nami",
-      revealed: [
-        card("cheap-luffy", "ST23-004"),
-        card("rush-luffy", "ST31-004"),
-      ],
-      eligibleInstanceIds: ["cheap-luffy", "rush-luffy"],
-    };
+    state.players.p1.deck = [
+      card("cheap-luffy", "ST23-004"),
+      card("rush-luffy", "ST31-004"),
+      card("other-1", "OP01-016"),
+      card("other-2", "OP01-016"),
+      card("other-3", "OP01-016"),
+    ];
+    state.players.p1.board = [character("nami", "OP01-016")];
+    state.pendingEffect = createOnPlayEffect(state, "p1", {
+      instanceId: "nami",
+      cardNumber: "OP01-016",
+    }).pending;
     const agent = new St31RulesAgent();
 
     const action = await agent.chooseAction(observe(state, "p1"));
 
     expect(action).toMatchObject({
       type: "resolve-effect",
-      optionId: "search-select:rush-luffy",
+      optionId: "rush-luffy",
       optionCardNumber: "ST31-004",
     });
   });
@@ -376,13 +379,12 @@ describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
     state.players.p2.trash = [card("opponent-trash", "OP12-028")];
     state.players.p1.hand = [card("trash-choice", "ST23-004")];
     state.players.p2.hand = [card("hidden", "OP15-036")];
-    state.pendingEffect = {
-      kind: "draw-trash",
-      playerId: "p1",
-      sourceCardNumber: "ST31-001",
-      sourceInstanceId: "sanji",
-      trashCount: 1,
-    };
+    state.players.p1.board = [character("sanji", "ST31-001")];
+    state.players.p1.deck = [card("draw-1", "ST23-004")];
+    state.pendingEffect = createOnPlayEffect(state, "p1", {
+      instanceId: "sanji",
+      cardNumber: "ST31-001",
+    }).pending;
 
     const observation = observe(state, "p1");
     const effect = observation.legalActions[0];
@@ -395,7 +397,7 @@ describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
     ]);
     expect(effect).toMatchObject({
       type: "resolve-effect",
-      effectKind: "draw-trash",
+      effectKind: "mechanic-choice",
       sourceCardNumber: "ST31-001",
     });
     expect(JSON.stringify(observation.opponent)).not.toContain("OP15-036");

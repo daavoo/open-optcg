@@ -1,7 +1,6 @@
 import {
   cards as defaultCardDatabase,
   clauseText,
-  hasCardName,
   type CardDatabase,
   type ClauseMarker,
 } from "@one-piece-sim/cards";
@@ -105,53 +104,6 @@ export function counterEventPower(
   cardNumber: string,
   db: CardDatabase = defaultCardDatabase,
 ): number | undefined {
-  if (["OP15-074", "OP15-075", "OP15-076"].includes(cardNumber)) {
-    return battleTargetName(state, db) === "Enel" ? 2_000 : 0;
-  }
-  if (cardNumber === "OP15-078") return 1_000;
-  if (cardNumber === "OP12-098") {
-    return state.players[playerId].board.some(
-      (card) =>
-        db.require(card.cardNumber).types.includes("Revolutionary Army") &&
-        effectiveCost(state, playerId, card) >= 8,
-    )
-      ? 4_000
-      : 2_000;
-  }
-  if (cardNumber === "OP12-057" || cardNumber === "OP07-056") return 4_000;
-  if (cardNumber === "OP11-079") return undefined;
-  if (cardNumber === "OP17-096") {
-    const giantOut = (["p1", "p2"] as const).some((pid) =>
-      state.players[pid].board.some(
-        (card) => effectiveCost(state, pid, card) >= 12,
-      ),
-    );
-    return giantOut ? 4_000 : 0;
-  }
-  if (cardNumber === "OP17-018") {
-    const qualifying = state.players[playerId].board.filter(
-      (card) => (db.require(card.cardNumber).power ?? 0) >= 8_000,
-    ).length;
-    return qualifying >= 2 ? 4_000 : 0;
-  }
-  if (cardNumber === "OP17-116") {
-    const qualifying = state.players[playerId].board.filter(
-      (card) => db.require(card.cardNumber).rules.hasTrigger,
-    ).length;
-    return qualifying >= 2 ? 4_000 : 0;
-  }
-  if (["OP17-037", "OP17-038", "OP17-076"].includes(cardNumber)) {
-    return undefined;
-  }
-  if (cardNumber === "OP17-077") {
-    const program = getCounterEventProgram(cardNumber);
-    const remaining =
-      state.players[playerId].activeDon.length - (program?.cost ?? 0);
-    if (remaining < 1) return 0;
-    const participant = battleParticipant(state, playerId);
-    if (!participant) return 0;
-    return battleTargetMatches({ isLeader: true }, participant) ? 4_000 : 0;
-  }
   const program = getCounterEventProgram(cardNumber);
   if (!program) {
     return 3_000;
@@ -174,7 +126,9 @@ export function counterEventPower(
     if (program.power === 0 && program.program) {
       let effect: MechanicEffect = program.program.effect;
       while (effect.kind === "if") effect = effect.then;
-      if (effect.kind === "optional") return undefined;
+      if (effect.kind === "optional" || effect.kind === "choice") {
+        return undefined;
+      }
     }
     return program.power;
   }
@@ -534,22 +488,6 @@ export function hasKeyword(
   return hasStaticKeyword(state, playerId, card, keyword, db);
 }
 
-function battleTargetName(
-  state: GameState,
-  db: CardDatabase = defaultCardDatabase,
-): string | undefined {
-  const attack = state.activeAttack;
-  if (!attack) return undefined;
-  const defender = state.players[attack.defenderPlayerId];
-  if (attack.targetInstanceId === leaderInstanceId(attack.defenderPlayerId)) {
-    return db.require(defender.leaderCardNumber).name;
-  }
-  const card = defender.board.find(
-    (candidate) => candidate.instanceId === attack.targetInstanceId,
-  );
-  return card ? db.require(card.cardNumber).name : undefined;
-}
-
 export function isUnblockableAttack(
   state: GameState,
   db: CardDatabase = defaultCardDatabase,
@@ -563,50 +501,6 @@ export function isUnblockableAttack(
     "Unblockable",
     db,
   );
-}
-
-const PRISONER_NAME = "Prisoner of Impel Down";
-
-export function offerBuggyBlockerEffect(state: GameState): boolean {
-  const attack = state.activeAttack;
-  if (!attack) return false;
-  const defender = state.players[attack.defenderPlayerId];
-  const buggy = defender.board.find((card) => {
-    const activatedKey = `${state.turn}:${attack.defenderPlayerId}:${card.instanceId}:buggy-blocker`;
-    const offeredKey = `${activatedKey}:offered:${attack.attackerInstanceId}`;
-    return (
-      card.cardNumber === "OP16-048" &&
-      !state.oncePerTurn.includes(activatedKey) &&
-      !state.oncePerTurn.includes(offeredKey)
-    );
-  });
-  // OP16 Q&A + CR 10-1-4-1 allow a matching-name Leader to gain [Blocker]; exclude rested cards so once-per-turn isn't wasted.
-  const eligibleInstanceIds = [
-    ...(hasCardName(defender.leaderCardNumber, PRISONER_NAME) &&
-    !defender.leaderRested
-      ? [leaderInstanceId(attack.defenderPlayerId)]
-      : []),
-    ...defender.board
-      .filter(
-        (card) => hasCardName(card.cardNumber, PRISONER_NAME) && !card.rested,
-      )
-      .map((card) => card.instanceId),
-  ];
-  if (!buggy || eligibleInstanceIds.length === 0) return false;
-  state.pendingEffect = {
-    kind: "grant-prisoner-blocker",
-    playerId: attack.defenderPlayerId,
-    sourceCardNumber: "OP16-048",
-    sourceInstanceId: buggy.instanceId,
-    eligibleInstanceIds,
-    resumePlayerId: attack.defenderPlayerId,
-  };
-  state.oncePerTurn.push(
-    `${state.turn}:${attack.defenderPlayerId}:${buggy.instanceId}:buggy-blocker:offered:${attack.attackerInstanceId}`,
-  );
-  state.phase = "block";
-  state.activePlayer = attack.defenderPlayerId;
-  return true;
 }
 
 export function survivesEmptyDeck(

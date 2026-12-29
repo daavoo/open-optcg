@@ -23,11 +23,7 @@ import {
   type MechanicSignal,
 } from "./mechanics.js";
 import { donReturnedReactionCards, fieldDonCount } from "./don.js";
-import {
-  hasOnPlayHandler,
-  opponentOf,
-  queuePendingContinuations,
-} from "./effects.js";
+import { opponentOf, queuePendingContinuations } from "./effects.js";
 import type { CardInstance, GameState } from "./model.js";
 import {
   STATIC_OPPONENT_DON_READERS,
@@ -426,6 +422,7 @@ export function triggerProgramCanAct(
 ): boolean {
   const program = getTriggerMechanicProgram(card.cardNumber);
   if (!program) return false;
+  if (program.effect.kind === "draw") return true;
   if (program.effect.kind === "choose" && program.effect.min === 0) return true;
   return programCanAct(
     state,
@@ -511,12 +508,6 @@ export function getMechanicSignalInvocations(
         invocations.push({
           context: { sourcePlayerId: signal.playerId, source: signal.card },
           program,
-          onField: true,
-        });
-      } else if (runsOnPlay && hasOnPlayHandler(signal.card.cardNumber)) {
-        invocations.push({
-          context: { sourcePlayerId: signal.playerId, source: signal.card },
-          onPlayHandler: true,
           onField: true,
         });
       }
@@ -935,11 +926,6 @@ export function dispatchMechanicInvocations(
       };
     }
     const invocation = continuations.shift()!;
-    if (!("program" in invocation)) {
-      // Park imperative handlers and tail for drainPendingContinuations so callers assigning state.pendingEffect don't overwrite it with null.
-      queuePendingContinuations(state, [invocation, ...continuations]);
-      return { pending: null, invocation: null, continuations: [], events };
-    }
     // Declinable [Once Per Turn] no-ops aren't offered and keep their use (OP12-081#3); mandatory no-ops still spend it (ST34-001#1).
     const onceKey = invocation.declinable
       ? onceKeyOf(

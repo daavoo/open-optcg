@@ -317,7 +317,34 @@ export const op11TriggerMechanics: SetMechanics = {
       },
     ],
     ["OP11-060", op11EventPrograms["OP11-060"]!],
+    [
+      "OP11-061",
+      {
+        effect: {
+          kind: "choose",
+          selector: {
+            player: "either",
+            zone: "board",
+            category: "character",
+            maxCost: 1,
+          },
+          bind: "op11-061-trigger",
+          min: 0,
+          max: 1,
+          effect: {
+            kind: "move",
+            binding: "op11-061-trigger",
+            to: { player: "owner", zone: "deck", position: "bottom" },
+          },
+        },
+      },
+    ],
     ["OP11-075", asOnPlayTrigger(saulOnPlay)],
+    ["OP11-079", { effect: { kind: "draw", player: "self", count: 1 } }],
+    [
+      "OP11-081",
+      { effect: { kind: "add-don", player: "self", count: 1, rested: false } },
+    ],
     [
       "OP11-098",
       { effect: ownLeaderOrCharacterBuff("op11-blue-hole-trigger") },

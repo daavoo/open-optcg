@@ -629,9 +629,6 @@ function carryActivations(
       `${state.turn}:${player}:${instanceId}:on-opponent-attack`,
       `${state.turn}:${player}:${instanceId}:leader-watcher`,
     );
-    if (card === side.leader && side.leader.cardNumber === "OP15-058") {
-      state.oncePerTurn.push(`${state.turn}:${player}:enel-leader`);
-    }
   }
 }
 

@@ -1,5 +1,5 @@
-import { leaderHasType } from "./static-shared.js";
 import type { StaticAbility } from "../static-abilities.js";
+import { leaderHasType } from "./static-shared.js";
 
 export const st15StaticAbilities: readonly StaticAbility[] = [
   {
@@ -7,7 +7,7 @@ export const st15StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Rush",
-      when: (context) => leaderHasType(context, "Whitebeard Pirates"),
+      when: leaderHasType("Whitebeard Pirates"),
     },
   },
 ];

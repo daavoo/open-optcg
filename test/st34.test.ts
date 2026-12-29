@@ -3,7 +3,7 @@ import {
   applyAction,
   battleAttackPower,
   createGame,
-  createOnKoEffect,
+  createOnKoResult,
   getLegalActions,
   observe,
   type GameState,
@@ -119,8 +119,7 @@ describe("implemented ST34 rules", () => {
       requireAction(
         state,
         (action) =>
-          action.type === "resolve-effect" &&
-          action.optionId === "search-select:linlin",
+          action.type === "resolve-effect" && action.optionId === "linlin",
       ),
     );
 
@@ -176,6 +175,14 @@ describe("implemented ST34 rules", () => {
         state,
         (action) =>
           action.type === "play-card" && action.cardInstanceId === "linlin",
+      ),
+    );
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "apply",
       ),
     );
     state = submit(
@@ -405,7 +412,7 @@ describe("implemented ST34 rules", () => {
       requireAction(
         state,
         (action) =>
-          action.type === "resolve-effect" && action.optionId === "target",
+          action.type === "resolve-effect" && action.optionId === "apply",
       ),
     );
     state = submit(
@@ -450,7 +457,7 @@ describe("implemented ST34 rules", () => {
       requireAction(
         state,
         (action) =>
-          action.type === "resolve-effect" && action.optionId === "cost:7",
+          action.type === "resolve-effect" && action.optionId === "cost-7",
       ),
     );
 
@@ -488,16 +495,23 @@ describe("implemented ST34 rules", () => {
 
     state = scenario();
     state.players.p1.hand = [card("daifuku", "OP11-068")];
-    const katakuriEffect = createOnKoEffect(
+    const katakuriEffect = createOnKoResult(
       state,
       "p1",
       card("katakuri", "ST34-001"),
       "p2",
-    );
+    ).pending;
     expect(katakuriEffect).toMatchObject({
-      kind: "free-play",
-      eligibleInstanceIds: ["daifuku"],
+      kind: "mechanic-choice",
+      sourceCardNumber: "ST34-001",
     });
+    state.pendingEffect = katakuriEffect;
+    state.activePlayer = "p1";
+    expect(
+      getLegalActions(state, "p1").flatMap((action) =>
+        action.type === "resolve-effect" ? [action.optionId] : [],
+      ),
+    ).toContain("daifuku");
 
     state.players.p1.hand = [card("cracker", "ST34-002")];
     state.players.p1.restedDon = ["cost"];
@@ -516,16 +530,15 @@ describe("implemented ST34 rules", () => {
       attackPower: 5000,
       counterPower: 0,
     });
-    const smoothieEffect = createOnKoEffect(
+    const smoothieEffect = createOnKoResult(
       state,
       "p1",
       card("smoothie", "P-090"),
       "p2",
-    );
+    ).pending;
     expect(smoothieEffect).toMatchObject({
-      kind: "free-play",
-      eligibleInstanceIds: ["cracker"],
-      returnDon: 1,
+      kind: "mechanic-choice",
+      sourceCardNumber: "P-090",
     });
   });
 
@@ -646,7 +659,7 @@ describe("implemented ST34 rules", () => {
           action.targetInstanceId === "p1-leader",
       ),
     );
-    expect(state.pendingEffect?.kind).toBe("st34-don-minus-ko");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
     state = submit(
       state,
       requireAction(
@@ -658,8 +671,9 @@ describe("implemented ST34 rules", () => {
 
     expect(state.activePlayer).toBe("p1");
     expect(state.pendingEffect).toMatchObject({
-      kind: "katakuri-leader",
+      kind: "mechanic-choice",
       playerId: "p1",
+      sourceCardNumber: "OP11-062",
     });
   });
 
@@ -678,7 +692,8 @@ describe("implemented ST34 rules", () => {
           action.targetInstanceId === "mine",
       ),
     );
-    expect(state.pendingEffect?.kind).toBe("katakuri-leader");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(state.pendingEffect?.sourceCardNumber).toBe("OP11-062");
     state = submit(
       state,
       requireAction(
@@ -726,7 +741,8 @@ describe("implemented ST34 rules", () => {
           action.type === "attack" && action.attackerInstanceId === "tamago",
       ),
     );
-    expect(state.pendingEffect?.kind).toBe("st34-don-minus-ko");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(state.pendingEffect?.sourceCardNumber).toBe("ST34-005");
 
     const action = await new St34RulesAgent().chooseAction(
       observe(state, "p1"),
@@ -739,18 +755,18 @@ describe("implemented ST34 rules", () => {
   });
 
   it("guesses ST31's modal cost 1", async () => {
-    const state = scenario();
+    let state = scenario();
     state.players.p2.leaderCardNumber = "ST21-001";
-    state.pendingEffect = {
-      kind: "st34-guess-cost",
-      playerId: "p1",
-      targetPlayerId: "p2",
-      sourceCardNumber: "OP11-066",
-      sourceInstanceId: "oven",
-      outcome: "oven",
-      resumePhase: "main",
-      resumePlayerId: "p1",
-    };
+    state.players.p1.board = [character("oven", "OP11-066")];
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "activate-main" &&
+          action.optionId === "mechanic-main:oven",
+      ),
+    );
 
     const action = await new St34RulesAgent().chooseAction(
       observe(state, "p1"),
@@ -758,7 +774,7 @@ describe("implemented ST34 rules", () => {
 
     expect(action).toMatchObject({
       type: "resolve-effect",
-      optionId: "cost:1",
+      optionId: "cost-1",
     });
   });
 

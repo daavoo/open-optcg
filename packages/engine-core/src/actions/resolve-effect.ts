@@ -1,7 +1,7 @@
 import { resolveEffect } from "../effects.js";
 import { offerAttackReactions, resolveBattle } from "../battle.js";
 import { handOverPendingEffect } from "../pending.js";
-import { endTurn, kidLeaderEndOfTurnKey } from "../turn.js";
+import { endTurn } from "../turn.js";
 import { type ActionContext } from "./context.js";
 
 export function applyResolveEffect({
@@ -13,16 +13,9 @@ export function applyResolveEffect({
   const onOpponentAttackOffer = state.activeAttack?.onOpponentAttackPending;
   const leaderWatcherOffer = state.activeAttack?.leaderWatcherPending;
   // End-of-turn effect answers re-enter endTurn rather than completing it so remaining end-of-turn clauses can trigger.
-  if (resolvedEffect?.kind === "kid-leader-end-turn") {
-    state.oncePerTurn.push(
-      kidLeaderEndOfTurnKey(state, resolvedEffect.playerId),
-    );
-  }
   const continuesEndTurn =
-    resolvedEffect?.kind === "kid-leader-end-turn" ||
-    resolvedEffect?.kind === "borsalino-end-turn" ||
-    (resolvedEffect?.kind === "mechanic-choice" &&
-      resolvedEffect.endOfTurn === true);
+    resolvedEffect?.kind === "mechanic-choice" &&
+    resolvedEffect.endOfTurn === true;
   events.push(...resolveEffect(state, offered.optionId));
   if (onOpponentAttackOffer) {
     if (offered.optionId !== "skip") {
@@ -75,7 +68,7 @@ export function applyResolveEffect({
   }
   if (!state.pendingEffect && state.phase === "block" && state.activeAttack) {
     // Reset activePlayer to defenderPlayerId after attack reactions finish; attacker reactions leave activePlayer on the attacker.
-    if (!offerAttackReactions(state, events, resolvedEffect)) {
+    if (!offerAttackReactions(state, events)) {
       state.phase = "block";
       state.activePlayer = state.activeAttack.defenderPlayerId;
     }

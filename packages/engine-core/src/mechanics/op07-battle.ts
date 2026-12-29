@@ -86,6 +86,64 @@ export const op07BattleMechanics: SetMechanics = {
       },
     ],
     [
+      "OP07-056",
+      {
+        cost: 1,
+        requires: {
+          kind: "selector-count",
+          player: "self",
+          selector: { zone: "board", category: "character", minCost: 2 },
+          operator: "gte",
+          value: 1,
+        },
+        power: 0,
+        program: {
+          effect: {
+            kind: "optional",
+            effect: {
+              kind: "sequence",
+              effects: [
+                {
+                  kind: "choose",
+                  selector: {
+                    player: "self",
+                    zone: "board",
+                    category: "character",
+                    minCost: 2,
+                  },
+                  bind: "op07-056-return",
+                  min: 1,
+                  max: 1,
+                  effect: {
+                    kind: "move",
+                    binding: "op07-056-return",
+                    to: { player: "owner", zone: "hand" },
+                  },
+                },
+                {
+                  kind: "choose",
+                  selector: {
+                    player: "self",
+                    zone: "board",
+                    includeLeader: true,
+                  },
+                  bind: "op07-056-target",
+                  min: 1,
+                  max: 1,
+                  effect: {
+                    kind: "battle-power",
+                    player: "self",
+                    binding: "op07-056-target",
+                    amount: 4_000,
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    ],
+    [
       "OP07-075",
       {
         cost: 1,

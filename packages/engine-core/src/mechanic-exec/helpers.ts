@@ -297,11 +297,25 @@ export function effectPlayableCandidates<T extends CardInstance>(
 
 export function choiceCandidates<T extends { instanceId: string }>(
   state: GameState,
-  effect: { already?: "negated" },
+  effect: { already?: "negated"; effect?: MechanicEffect },
   candidates: T[],
 ): T[] {
-  if (effect.already !== "negated") return candidates;
-  return candidates.filter((card) => !effectsNegated(state, card.instanceId));
+  const filtered =
+    effect.already !== "negated"
+      ? candidates
+      : candidates.filter((card) => !effectsNegated(state, card.instanceId));
+  const attacked = state.activeAttack?.targetInstanceId;
+  if (
+    effect.effect?.kind === "battle-power" &&
+    attacked !== undefined &&
+    filtered.some((card) => card.instanceId === attacked)
+  ) {
+    return [
+      ...filtered.filter((card) => card.instanceId === attacked),
+      ...filtered.filter((card) => card.instanceId !== attacked),
+    ];
+  }
+  return filtered;
 }
 
 export function effectPlayBarredFromHand(

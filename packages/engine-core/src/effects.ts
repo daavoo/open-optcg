@@ -28,34 +28,16 @@ import {
   onPlayEffectsNegated,
 } from "./static-abilities.js";
 
-import { noOnPlay, runOnPlayHandler } from "./on-play-handlers.js";
-
 import {
   EFFECT_RESOLVERS,
   type EffectResolver,
 } from "./resolve-effect/index.js";
 export {
-  onPlayHandlerCards,
-  hasOnPlayHandler,
-  runOnPlayHandler,
-} from "./on-play-handlers.js";
-export {
-  applyAfterRest,
-  createEnelSearch,
   createOnEndOfYourTurnResult,
-  createOnKoEffect,
   createOnKoResult,
   createOnStartOfYourTurnResult,
-  createPuddingSearch,
-  createSupernovaSearch,
   createTriggerResult,
-  fieldStrawHatCount,
-  restEffect,
   runEndOfTurnProgram,
-  searchBigMomTopThree,
-  searchImpelDownTopThree,
-  searchTopFive,
-  triggerPerona,
 } from "./effect-factories.js";
 export { getEffectOptions, hiddenPickPosition } from "./effect-option-list.js";
 
@@ -253,43 +235,32 @@ export function drainPendingContinuations(
     !state.pendingTrigger
   ) {
     const next = state.pendingContinuations.shift()!;
-    if ("program" in next || next.orderGroup !== undefined) {
-      const batch = [next];
-      while (
-        next.orderGroup !== undefined &&
-        state.pendingContinuations[0] !== undefined &&
-        state.pendingContinuations[0].orderGroup === next.orderGroup
-      ) {
-        batch.push(state.pendingContinuations.shift()!);
-      }
-      const queued = state.pendingContinuations.length;
-      const dispatched = dispatchMechanicInvocations(state, batch, db);
-      events.push(...dispatched.events);
-      // Move continuations parked during dispatch from the tail to the head so they resolve before already-queued outer continuations.
-      const parked = state.pendingContinuations.splice(queued);
-      if (dispatched.continuations.length > 0 || parked.length > 0) {
-        state.pendingContinuations.unshift(
-          ...parked,
-          ...dispatched.continuations,
-        );
-      }
-      if (dispatched.pending && dispatched.invocation) {
-        state.pendingEffect = mechanicPendingEffect(
-          dispatched.invocation,
-          dispatched.pending,
-          [],
-        );
-      }
-      continue;
+    const batch = [next];
+    while (
+      next.orderGroup !== undefined &&
+      state.pendingContinuations[0] !== undefined &&
+      state.pendingContinuations[0].orderGroup === next.orderGroup
+    ) {
+      batch.push(state.pendingContinuations.shift()!);
     }
-    const result = runOnPlayHandler(
-      state,
-      next.context.sourcePlayerId,
-      next.context.source,
-      db,
-    );
-    events.push(...result.events);
-    state.pendingEffect = result.pending;
+    const queued = state.pendingContinuations.length;
+    const dispatched = dispatchMechanicInvocations(state, batch, db);
+    events.push(...dispatched.events);
+    // Move continuations parked during dispatch from the tail to the head so they resolve before already-queued outer continuations.
+    const parked = state.pendingContinuations.splice(queued);
+    if (dispatched.continuations.length > 0 || parked.length > 0) {
+      state.pendingContinuations.unshift(
+        ...parked,
+        ...dispatched.continuations,
+      );
+    }
+    if (dispatched.pending && dispatched.invocation) {
+      state.pendingEffect = mechanicPendingEffect(
+        dispatched.invocation,
+        dispatched.pending,
+        [],
+      );
+    }
   }
   if (state.pendingContinuations?.length === 0) {
     delete state.pendingContinuations;
@@ -304,7 +275,7 @@ export function createOnPlayEffect(
   db: CardDatabase = defaultCardDatabase,
 ): OnPlayResult {
   if (effectsNegated(state, source.instanceId)) {
-    return noOnPlay();
+    return { pending: null, events: [] };
   }
   const onPlayNegated = onPlayEffectsNegated(state, playerId, db);
   const watchers = getMechanicSignalInvocations(
@@ -317,39 +288,17 @@ export function createOnPlayEffect(
   const mechanicProgram = onPlayNegated
     ? undefined
     : getOnPlayMechanicProgram(source.cardNumber);
-  if (mechanicProgram) {
-    const dispatched = dispatchMechanicInvocations(
-      state,
-      orderSimultaneous(state, [
+  const queued = mechanicProgram
+    ? orderSimultaneous(state, [
         {
           context: { sourcePlayerId: playerId, source },
           program: mechanicProgram,
         },
         ...watchers,
-      ]),
-      db,
-    );
-    return {
-      pending:
-        dispatched.pending && dispatched.invocation
-          ? mechanicPendingEffect(
-              dispatched.invocation,
-              dispatched.pending,
-              dispatched.continuations,
-            )
-          : null,
-      events: dispatched.events,
-    };
-  }
-  const own = onPlayNegated
-    ? noOnPlay()
-    : runOnPlayHandler(state, playerId, source, db);
-  if (own.pending) {
-    queuePendingContinuations(state, watchers);
-    return own;
-  }
-  if (watchers.length === 0) return own;
-  const dispatched = dispatchMechanicInvocations(state, watchers, db);
+      ])
+    : watchers;
+  if (queued.length === 0) return { pending: null, events: [] };
+  const dispatched = dispatchMechanicInvocations(state, queued, db);
   return {
     pending:
       dispatched.pending && dispatched.invocation
@@ -359,20 +308,14 @@ export function createOnPlayEffect(
             dispatched.continuations,
           )
         : null,
-    events: [...own.events, ...dispatched.events],
+    events: dispatched.events,
   };
 }
 
 const KEEPS_EFFECT_PENDING: ReadonlySet<PendingEffect["kind"]> = new Set([
   "character-area-replacement",
-  "p105-life-cost",
-  "st35-attack-cost",
-  "reduce-cost",
   "replacement-choice",
   "mechanic-choice",
-  "return-own-for-free-play",
-  "slave-arrow-cost",
-  "grant-prisoner-blocker",
 ]);
 
 export function resolveEffect(

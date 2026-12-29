@@ -132,14 +132,20 @@ describe("ST31 rules", () => {
     const search = requireAction(
       state,
       (action) =>
-        action.type === "resolve-effect" &&
-        action.optionId === "search-select:usopp",
+        action.type === "resolve-effect" && action.optionId === "usopp",
     );
     const result = applyAction(state, {
       ...search,
       revision: state.revision,
     });
     state = result.state;
+    const orderRest = getLegalActions(state, "p1").find(
+      (action) =>
+        action.type === "resolve-effect" && action.option.kind === "order",
+    );
+    if (orderRest) {
+      state = submit(state, orderRest);
+    }
     expect(result.state.players.p1.hand).toContainEqual(
       card("usopp", "OP11-003"),
     );
@@ -269,7 +275,7 @@ describe("ST31 rules", () => {
       getLegalActions(state, "p1")
         .filter((action) => action.type === "resolve-effect")
         .map((action) => action.optionId),
-    ).toEqual(["sunny", "small-luffy", "skip"]);
+    ).toEqual(["sunny", "small-luffy", "done"]);
     state = submit(
       state,
       requireAction(
@@ -368,7 +374,7 @@ describe("ST31 rules", () => {
           action.type === "resolve-effect" && action.optionId === "jinbe",
       ),
     );
-    expect(state.pendingEffect?.kind).toBe("character-area-replacement");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
 
     state = submit(
       state,
@@ -385,11 +391,12 @@ describe("ST31 rules", () => {
       card("small-luffy", "ST23-004"),
     );
     const jinbeEffect = state.pendingEffect;
-    expect(jinbeEffect?.kind).toBe("free-play");
-    if (jinbeEffect?.kind !== "free-play") {
-      throw new Error("Expected Jinbe's free-play effect");
-    }
-    expect(jinbeEffect.eligibleInstanceIds).toContain("small-luffy");
+    expect(jinbeEffect?.kind).toBe("mechanic-choice");
+    expect(jinbeEffect?.sourceCardNumber).toBe("ST31-002");
+    const options = getLegalActions(state, "p1").flatMap((action) =>
+      action.type === "resolve-effect" ? [action.optionId] : [],
+    );
+    expect(options).toContain("small-luffy");
   });
 
   covers("ST21-001", "[Activate: Main]");
@@ -632,7 +639,7 @@ describe("ST31 rules", () => {
     );
     expect(
       getLegalActions(state, "p1").map((action) => action.summary),
-    ).toEqual(["Give Fixture Captain -4000 power", "Stop reducing power"]);
+    ).toEqual(["Choose Fixture Captain", "Choose no more cards"]);
     state = submit(
       state,
       requireAction(
@@ -877,12 +884,25 @@ describe("ST31 rules", () => {
           action.eventInstanceId === "bad-manners",
       ),
     );
-    expect(state.pendingEffect?.kind).toBe("bad-manners-counter");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
     expect(
       getLegalActions(state, state.activePlayer)
         .filter((action) => action.type === "resolve-effect")
         .map((action) => ("optionId" in action ? action.optionId : "")),
-    ).toEqual(["discard", "skip"]);
+    ).toEqual(["apply", "skip"]);
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "apply",
+      ),
+    );
+    expect(
+      getLegalActions(state, state.activePlayer)
+        .filter((action) => action.type === "resolve-effect")
+        .map((action) => ("optionId" in action ? action.optionId : "")),
+    ).toEqual(["discard", "duplicate-discard"]);
     const resolve = requireAction(
       state,
       (action) =>
@@ -946,7 +966,15 @@ describe("ST31 rules", () => {
         requireAction(
           state,
           (action) =>
-            action.type === "resolve-trigger" && action.optionId === "attacker",
+            action.type === "resolve-trigger" && action.optionId === "activate",
+        ),
+      );
+      state = submit(
+        state,
+        requireAction(
+          state,
+          (action) =>
+            action.type === "resolve-effect" && action.optionId === "attacker",
         ),
       );
       expect(state.players.p1.board[0]?.powerModifiers).toContainEqual({

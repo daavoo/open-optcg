@@ -1,13 +1,20 @@
-import { hasCardType } from "@one-piece-sim/cards";
+import type { RemovalImmunity, StaticAbility } from "../static-abilities.js";
 import {
-  fieldDon,
+  and,
+  cmp,
+  constVal,
+  fieldDonNum,
+  isLeader,
+  isOwnTurn,
   leaderHasType,
+  lifeCount,
+  notLeader,
   saboAura,
-  totalGivenDon,
-  trashAtLeastCount,
-  turnPlayer,
+  totalGivenDonNum,
+  trashAtLeast,
+  whenBase,
+  whenVal,
 } from "./static-shared.js";
-import type { StaticAbility, RemovalImmunity } from "../static-abilities.js";
 
 export const op13StaticAbilities: readonly StaticAbility[] = [
   {
@@ -15,12 +22,11 @@ export const op13StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Double Attack",
-      when: (context) =>
-        context.state.players[context.playerId].board.some(
-          (card) =>
-            card.instanceId !== context.card.instanceId &&
-            hasCardType(card.cardNumber, "Mountain Bandits"),
-        ),
+      when: {
+        kind: "board-some",
+        player: "self",
+        filter: { excludeSelf: true, typesAny: ["Mountain Bandits"] },
+      },
     },
   },
   {
@@ -28,26 +34,20 @@ export const op13StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        context.isLeader &&
-        context.state.players[context.playerId].life.length >= 4
-          ? -1000
-          : 0,
+      value: whenVal(and(isLeader, cmp(lifeCount(), "gte", 4)), -1000),
     },
   },
   {
     cardNumber: "OP13-004",
     scope: "controller-aura",
-    power: { kind: "add", value: (context) => (saboAura(context) ? 1000 : 0) },
+    power: { kind: "add", value: whenVal(saboAura, 1000) },
   },
   {
     cardNumber: "OP13-031",
     scope: "self",
     keyword: {
       keyword: "Blocker",
-      when: (context) =>
-        !context.isLeader &&
-        context.state.players[context.playerId].life.length <= 1,
+      when: and(notLeader, cmp(lifeCount(), "lte", 1)),
     },
   },
   {
@@ -55,9 +55,7 @@ export const op13StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Blocker",
-      when: (context) =>
-        !context.isLeader &&
-        totalGivenDon(context.state, context.playerId) >= 2,
+      when: and(notLeader, cmp(totalGivenDonNum(), "gte", 2)),
     },
   },
   {
@@ -66,83 +64,70 @@ export const op13StaticAbilities: readonly StaticAbility[] = [
     readsDon: ["own-ceiling"],
     power: {
       kind: "add",
-      value: (context) => (fieldDon(context) <= 9 ? -2000 : 0),
+      value: whenVal(cmp(fieldDonNum(), "lte", 9), -2000),
     },
-    donPhaseDonToLeader: (context) => context.isLeader,
+    donPhaseDonToLeader: isLeader,
+  },
+  {
+    cardNumber: "OP13-064",
+    scope: "board-aura",
+    negatesOwnExceptTypeIncluding: "Roger Pirates",
   },
   {
     cardNumber: "OP13-068",
     scope: "self",
     power: {
       kind: "add",
-      value: (context) => (fieldDon(context) >= 8 ? 2000 : 0),
+      value: whenVal(cmp(fieldDonNum(), "gte", 8), 2000),
     },
   },
   {
     cardNumber: "OP13-080",
     scope: "self",
-    keyword: {
-      keyword: "Rush",
-      when: (context) => trashAtLeastCount(context, 7),
-    },
+    keyword: { keyword: "Rush", when: trashAtLeast(7) },
   },
   {
     cardNumber: "OP13-084",
     scope: "board-aura",
     power: {
       kind: "set-base",
-      value: (context) =>
-        turnPlayer(context) === context.playerId &&
-        trashAtLeastCount(context, 10) &&
-        !context.isLeader &&
-        hasCardType(context.card.cardNumber, "Five Elders")
-          ? 7000
-          : undefined,
+      value: whenBase(
+        and(isOwnTurn, trashAtLeast(10), notLeader, {
+          kind: "card-matches",
+          filter: { typesAny: ["Five Elders"] },
+        }),
+        7000,
+      ),
     },
   },
   {
     cardNumber: "OP13-089",
     scope: "self",
-    keyword: {
-      keyword: "Blocker",
-      when: (context) => trashAtLeastCount(context, 7),
-    },
+    keyword: { keyword: "Blocker", when: trashAtLeast(7) },
   },
   {
     cardNumber: "OP13-091",
     scope: "self",
-    keyword: {
-      keyword: "Blocker",
-      when: (context) => trashAtLeastCount(context, 7),
-    },
+    keyword: { keyword: "Blocker", when: trashAtLeast(7) },
   },
   {
     cardNumber: "OP13-099",
     scope: "stage-aura",
     power: {
       kind: "add",
-      value: (context) =>
-        context.isLeader &&
-        turnPlayer(context) === context.playerId &&
-        trashAtLeastCount(context, 19)
-          ? 1000
-          : 0,
+      value: whenVal(and(isLeader, isOwnTurn, trashAtLeast(19)), 1000),
     },
   },
   {
     cardNumber: "OP13-119",
     scope: "self",
-    keyword: {
-      keyword: "Rush",
-      when: (context) =>
-        context.state.players[context.playerId].life.length <= 3,
-    },
+    keyword: { keyword: "Rush", when: cmp(lifeCount(), "lte", 3) },
   },
-  { cardNumber: "ST35-005", scope: "self", cost: () => 3 },
+  { cardNumber: "ST35-005", scope: "self", cost: constVal(3) },
   {
     cardNumber: "OP13-081",
     scope: "self",
-    cost: (context) => (leaderHasType(context, "Revolutionary Army") ? 3 : 0),
+    cost: whenVal(leaderHasType("Revolutionary Army"), 3),
   },
 ];
 
@@ -151,7 +136,7 @@ export const op13RemovalImmunities: readonly RemovalImmunity[] = [
     (cardNumber): RemovalImmunity => ({
       cardNumber,
       from: "opponent",
-      when: (state, ownerId) => state.players[ownerId].trash.length >= 7,
+      when: trashAtLeast(7),
     }),
   ),
 ];

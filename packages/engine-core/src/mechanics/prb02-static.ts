@@ -1,40 +1,42 @@
-import { leaderHasType, turnPlayer } from "./static-shared.js";
 import type { StaticAbility } from "../static-abilities.js";
+import {
+  and,
+  isOpponentTurn,
+  leaderHasType,
+  notLeader,
+  trashAtLeast,
+  whenVal,
+} from "./static-shared.js";
 
 export const prb02StaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "PRB02-014",
     scope: "self",
     costZone: "hand",
-    cost: (context) =>
-      context.state.players[context.playerId].trash.length >= 15 ? -3 : 0,
+    cost: whenVal(trashAtLeast(15), -3),
   },
   {
     cardNumber: "PRB02-001",
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        !context.isLeader &&
-        turnPlayer(context) !== context.playerId &&
-        leaderHasType(context, "Navy")
-          ? 1000
-          : 0,
+      value: whenVal(
+        and(notLeader, isOpponentTurn, leaderHasType("Navy")),
+        1000,
+      ),
     },
   },
   {
     cardNumber: "PRB02-015",
     scope: "self",
-    cost: (context) =>
-      !context.isLeader && leaderHasType(context, "Blackbeard Pirates") ? 4 : 0,
+    cost: whenVal(and(notLeader, leaderHasType("Blackbeard Pirates")), 4),
   },
   {
     cardNumber: "PRB02-015",
     scope: "self",
     keyword: {
       keyword: "Blocker",
-      when: (context) =>
-        !context.isLeader && leaderHasType(context, "Blackbeard Pirates"),
+      when: and(notLeader, leaderHasType("Blackbeard Pirates")),
     },
   },
 ];

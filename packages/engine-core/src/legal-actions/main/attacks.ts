@@ -20,8 +20,9 @@ import { currentPower } from "../../queries.js";
 import {
   attacksActiveCharacters,
   effectsNegated,
+  tauntTargetIds,
 } from "../../static-abilities.js";
-import { hasCardType, type CardDatabase } from "@one-piece-sim/cards";
+import { type CardDatabase } from "@one-piece-sim/cards";
 import type { LegalAction, PlayerId } from "@one-piece-sim/protocol";
 
 function donNeededToReach(
@@ -194,15 +195,7 @@ export function attackOffers(
         (player.leaderCannotAttackCharactersUntilTurn ?? -1) >= state.turn
           ? (player.leaderCannotAttackCharactersMaxBaseCost ?? 0)
           : undefined;
-      // Bandai OP-17 Q&A: OP17-044 bars attacking Leaders too, and with multiple rested copies the attacker may choose any of them.
-      const captainJohns = new Set(
-        opponent.board
-          .filter((card) => card.cardNumber === "OP17-044" && card.rested)
-          .map((card) => card.instanceId),
-      );
-      const captainJohnTaunt =
-        captainJohns.size > 0 &&
-        hasCardType(opponent.leaderCardNumber, "Rocks Pirates");
+      const tauntTargets = tauntTargetIds(state, opponentOf(playerId), db);
       const leadersBarred =
         (player.cannotAttackLeadersUntilTurn ?? -1) >= state.turn;
       for (const targetInstanceId of targets.filter((target) => {
@@ -212,7 +205,7 @@ export function attackOffers(
         ) {
           return false;
         }
-        if (captainJohnTaunt) return captainJohns.has(target);
+        if (tauntTargets.size > 0) return tauntTargets.has(target);
         if (
           characterRushOnly &&
           target === leaderInstanceId(opponentOf(playerId))

@@ -6,7 +6,12 @@ import {
   restOwnLeaderOrStage,
   trashOpponentLifeTop,
 } from "./op10-shared.js";
-import { donMinus, lookAndAdd, payFromHand } from "./shared.js";
+import {
+  donMinus,
+  lifeToHandCost,
+  lookAndAdd,
+  payFromHand,
+} from "./shared.js";
 
 const twoRestedCharacters = {
   kind: "selector-count",
@@ -18,6 +23,34 @@ const twoRestedCharacters = {
 
 export const op10OnPlayMechanics: SetMechanics = {
   onPlay: [
+    [
+      "OP10-103",
+      lifeToHandCost({
+        kind: "choose",
+        selector: {
+          player: "self",
+          zone: "hand",
+          category: "character",
+          type: "Supernovas",
+        },
+        bind: "op10-103-life",
+        min: 0,
+        max: 1,
+        effect: {
+          kind: "move",
+          binding: "op10-103-life",
+          to: { player: "self", zone: "life", position: "top" },
+          faceUp: true,
+        },
+      }),
+    ],
+    [
+      "OP10-111",
+      lookAndAdd(5, "op10-111-look", {
+        type: "Supernovas",
+        excludeName: "Monkey.D.Luffy",
+      }),
+    ],
     [
       "OP10-004",
       lookAndAdd(5, "op10-vergo-look", {

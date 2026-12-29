@@ -69,13 +69,15 @@ function chooseEffect(
   effects: EffectAction[],
 ): PolicyDecision {
   const nonSkip = nonSkipEffects(effects);
-  const kind = effects[0]?.effectKind;
+  const source = effects[0]?.sourceCardNumber;
+  const destination = effects[0]?.destination;
+  const payoffs = effects[0]?.semantics?.payoff;
 
   // Mechanic DSL choose steps all report effectKind "mechanic-choice"; redirect is distinguished by activeBattle.
   const redirect = chooseRedirect(observation, effects);
   if (redirect) return redirect;
 
-  if (kind === "kid-leader-end-turn") {
+  if (source === "OP10-099") {
     const target = [...nonSkip].sort((left, right) => {
       const boardValue = (action: EffectAction) => {
         const card = observation.self.board.find(
@@ -95,7 +97,10 @@ function chooseEffect(
     );
   }
 
-  if (kind === "bege-life-swap") {
+  if (
+    nonSkip.some((action) => action.optionId === "bottom" || action.optionId === "top") ||
+    (source === "ST36-003" && destination?.zone === "life")
+  ) {
     const bottom = nonSkip.find((action) => action.optionId === "bottom");
     const top = nonSkip.find((action) => action.optionId === "top");
     if (bottom || top) {
@@ -117,8 +122,16 @@ function chooseEffect(
     );
   }
 
-  if (kind === "move-character-to-life") {
-    const skip = effects.find((action) => action.optionId === "skip");
+  if (
+    source === "P-085" &&
+    nonSkip.some(
+      (action) =>
+        action.option.kind === "card" && action.option.owner === "opponent",
+    )
+  ) {
+    const skip = effects.find(
+      (action) => action.optionId === "skip" || action.optionId === "done",
+    );
     if (skip && observation.opponent.lifeCount <= 1) {
       return decision(
         skip,
@@ -135,12 +148,21 @@ function chooseEffect(
       );
       return (target?.cost ?? 0) * 10_000 + (target?.currentPower ?? 0);
     };
-    const target = [...nonSkip].sort(
-      (left, right) => targetValue(right) - targetValue(left),
-    )[0];
+    const target = [...nonSkip]
+      .filter((action) => action.option.kind === "card")
+      .sort((left, right) => targetValue(right) - targetValue(left))[0];
     return decision(
       target ?? effects[0]!,
       "Use Bonney on the highest-value eligible opposing Character.",
+    );
+  }
+  if (
+    source === "P-085" &&
+    nonSkip.some((action) => action.optionId === "top")
+  ) {
+    return decision(
+      nonSkip.find((action) => action.optionId === "top")!,
+      "Place the Character on top of the opponent's Life.",
     );
   }
 
@@ -151,7 +173,7 @@ function chooseEffect(
     );
   }
 
-  if (kind === "free-play-rested") {
+  if (payoffs?.includes("play")) {
     const target = [...nonSkip].sort(
       (left, right) =>
         value(selfCardNumber(observation, right.optionId)) -
@@ -163,11 +185,7 @@ function chooseEffect(
     );
   }
 
-  if (
-    kind === "discard-supernova-draw-two" ||
-    kind === "discard-for-life" ||
-    kind === "draw-trash"
-  ) {
+  if (destination?.zone === "trash" && destination.player === "self") {
     const discard = [...nonSkip].sort(
       (left, right) =>
         value(selfCardNumber(observation, left.optionId)) -

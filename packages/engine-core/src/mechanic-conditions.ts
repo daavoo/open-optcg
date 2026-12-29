@@ -774,6 +774,12 @@ export function conditionMatches(
       ? rested <= condition.value
       : rested >= condition.value;
   }
+  if (condition.kind === "don-deck") {
+    const count = state.players[playerId].donDeck.length;
+    return condition.operator === "lte"
+      ? count <= condition.value
+      : count >= condition.value;
+  }
   if (condition.kind === "leader-power") {
     const power = currentPower(
       state,

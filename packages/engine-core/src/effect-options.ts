@@ -9,7 +9,6 @@ import type {
   PlayerId,
 } from "@one-piece-sim/protocol";
 import type { CardInstance, GameState } from "./model.js";
-import { pendingEffectChain } from "./model.js";
 import {
   describeMoveDestination,
   parseFaceDownOption,
@@ -61,13 +60,6 @@ function locate(state: GameState, instanceId: string): LocatedCard | undefined {
     if (player.stage?.instanceId === instanceId) {
       return { card: player.stage, ownerId, zone: "stage" };
     }
-  }
-  for (const pending of pendingEffectChain(state.pendingEffect)) {
-    if (!("revealed" in pending)) continue;
-    const card = pending.revealed.find(
-      (candidate) => candidate.instanceId === instanceId,
-    );
-    if (card) return { card, ownerId: pending.playerId, zone: "revealed" };
   }
   return undefined;
 }
@@ -126,6 +118,8 @@ export function describeEffectOption(
     pendingChoice.choice.kind === "choice" &&
     pendingChoice.choice.branches.some((branch) => branch.id === optionId)
   ) {
+    const costMatch = /^cost-(\d+)$/.exec(optionId);
+    if (costMatch) return { kind: "cost", cost: Number(costMatch[1]) };
     return { kind: "mode", mode: optionId };
   }
 

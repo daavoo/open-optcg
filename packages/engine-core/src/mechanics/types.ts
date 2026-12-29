@@ -20,6 +20,7 @@ export interface CounterEventProgram {
   cost: number;
   donMinus?: number;
   trashFromHand?: number;
+  requires?: MechanicCondition;
   power: number;
   target?: BattleTargetFilter;
   powerWhen?: MechanicCondition;
@@ -29,15 +30,26 @@ export interface CounterEventProgram {
 // Programs must be optional-wrapped: declining skips marking [Once Per Turn], which is recorded only on acceptance.
 export interface OnOpponentAttackProgram {
   oncePerTurn: boolean;
+  // Shared key lets [When Attacking] and [On Your Opponent's Attack] share one [Once Per Turn] budget.
+  oncePerTurnKey?: string;
+  // Offer even when the program's battle-power targets a different card (e.g. Leader buff + deck peek).
+  offerRegardlessOfBattleTarget?: true;
   requires?: {
     handCards?: number;
     fieldDon?: number;
     activeDon?: number;
+    // Evaluated against defenderLeaderDonAtDeclaration when an attack is open.
+    leaderDon?: number;
     sourceActive?: boolean;
     handCardsOfCategory?: { categories: readonly string[]; count: number };
     handCardsMatching?: {
       match: Omit<CardSelector, "player" | "zone">;
       count: number;
+    };
+    boardCardsMatching?: {
+      match: Omit<CardSelector, "player" | "zone">;
+      count: number;
+      includeLeader?: boolean;
     };
     lifeCardsMatching?: {
       match: Omit<CardSelector, "player" | "zone">;
@@ -79,6 +91,7 @@ export interface OnBlockProgram {
 
 export interface WhenAttackingProgram {
   oncePerTurn: boolean;
+  oncePerTurnKey?: string;
   requires?: OnOpponentAttackProgram["requires"];
   program: MechanicProgram;
 }
@@ -88,6 +101,7 @@ export type WhenAttackingEntry = MechanicProgram | WhenAttackingProgram;
 export interface ActivateMainProgram {
   oncePerTurn: boolean;
   requires?: {
+    minTurn?: number;
     fieldDon?: number;
     activeDon?: number;
     handCards?: number;

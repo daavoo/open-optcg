@@ -2,11 +2,87 @@ import { SOURCE_BINDING } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { buffOwnCardForTurn } from "./op07-shared.js";
 import { powerDebuff } from "./op08-shared.js";
-import { lookAndAdd, payFromHand, restCostAtMost } from "./shared.js";
+import {
+  lifeToHandCost,
+  lookAndAdd,
+  payFromHand,
+  restCostAtMost,
+} from "./shared.js";
 import { silenceBlockers, sortFiveDeep } from "./promo-shared.js";
 
 export const promoOnPlayMechanics: SetMechanics = {
   onPlay: [
+    [
+      "P-085",
+      {
+        effect: {
+          kind: "if",
+          condition: {
+            kind: "all-of",
+            conditions: [
+              {
+                kind: "leader-has-type",
+                player: "self",
+                type: "Supernovas",
+              },
+              { kind: "life-versus", player: "self", operator: "lte" },
+            ],
+          },
+          then: {
+            kind: "choose",
+            selector: {
+              player: "opponent",
+              zone: "board",
+              category: "character",
+              maxCost: 4,
+            },
+            bind: "p085-target",
+            min: 0,
+            max: 1,
+            effect: {
+              kind: "choice",
+              branches: [
+                {
+                  id: "top",
+                  label: "Place on top of opponent's Life face-up",
+                  effect: {
+                    kind: "move",
+                    binding: "p085-target",
+                    to: { player: "owner", zone: "life", position: "top" },
+                    faceUp: true,
+                  },
+                },
+                {
+                  id: "bottom",
+                  label: "Place on bottom of opponent's Life face-up",
+                  effect: {
+                    kind: "move",
+                    binding: "p085-target",
+                    to: { player: "owner", zone: "life", position: "bottom" },
+                    faceUp: true,
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    ],
+    [
+      "P-101",
+      {
+        effect: {
+          kind: "give-rested-don",
+          player: "self",
+          count: 1,
+          recipient: "leader",
+        },
+      },
+    ],
+    [
+      "P-105",
+      lifeToHandCost({ kind: "give-rested-don", player: "self", count: 1 }),
+    ],
     ["P-063", { effect: restCostAtMost(1, "p063-rest") }],
     [
       "P-075",

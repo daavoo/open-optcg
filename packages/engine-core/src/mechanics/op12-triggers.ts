@@ -2,7 +2,7 @@ import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { op12EventPrograms, koOpponentUpToCost } from "./op12-main.js";
 import { revealTwoEvents } from "./op12-shared.js";
-import { donMinus } from "./shared.js";
+import { donMinus, payFromHand } from "./shared.js";
 
 const revolutionaryArmyLeader = {
   kind: "leader-has-type",
@@ -36,6 +36,37 @@ const koAndKeep = (bind: string): MechanicEffect => ({
 
 export const op12TriggerMechanics: SetMechanics = {
   onKo: [
+    [
+      "OP12-113",
+      {
+        effect: {
+          kind: "if",
+          condition: {
+            kind: "leader-has-type",
+            player: "self",
+            type: "Supernovas",
+          },
+          then: {
+            kind: "choose",
+            selector: {
+              player: "self",
+              zone: "hand",
+              category: "character",
+              type: "Supernovas",
+              maxCost: 4,
+            },
+            bind: "op12-113-ko-play",
+            min: 0,
+            max: 1,
+            effect: {
+              kind: "play",
+              binding: "op12-113-ko-play",
+              rested: true,
+            },
+          },
+        },
+      },
+    ],
     [
       "OP12-003",
       revealTwoEvents("op12-crocus-reveal", {
@@ -114,6 +145,38 @@ export const op12TriggerMechanics: SetMechanics = {
     ],
   ],
   trigger: [
+    [
+      "OP12-039",
+      {
+        effect: {
+          kind: "choose",
+          selector: { player: "self", zone: "board", includeLeader: true },
+          bind: "op12-039-trigger",
+          min: 0,
+          max: 1,
+          effect: {
+            kind: "modify-power",
+            binding: "op12-039-trigger",
+            amount: 1_000,
+            expiresAfterTurns: 0,
+          },
+        },
+      },
+    ],
+    [
+      "OP12-057",
+      {
+        effect: {
+          kind: "optional",
+          effect: payFromHand(
+            { player: "self", zone: "hand" },
+            "op12-057-trigger-cost",
+            1,
+            { kind: "draw", player: "self", count: 1 },
+          ),
+        },
+      },
+    ],
     ["OP12-058", { effect: { kind: "draw", player: "self", count: 1 } }],
     [
       "OP12-075",
@@ -149,6 +212,7 @@ export const op12TriggerMechanics: SetMechanics = {
     ],
     ["OP12-104", { effect: koOpponentUpToCost(4, "op12-sentomaru-ko") }],
     ["OP12-109", { effect: koAndKeep("op12-pacifista-ko") }],
+    ["OP12-113", { effect: koAndKeep("op12-113-ko") }],
     ["OP12-116", { effect: { kind: "draw", player: "self", count: 1 } }],
   ],
 };

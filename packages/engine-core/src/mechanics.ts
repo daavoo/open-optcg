@@ -38,6 +38,7 @@ export {
   programUsesBattlePower,
   programRedirectSelectors,
   programBattlePower,
+  programTurnPower,
 } from "./program-analysis.js";
 export {
   boardCardAttributes,
@@ -72,7 +73,6 @@ export {
   type MechanicEffect,
   type MechanicProgram,
   type MechanicProgramInvocation,
-  type OnPlayHandlerInvocation,
   type MechanicInvocation,
   type MechanicPendingChoice,
   type MechanicResult,

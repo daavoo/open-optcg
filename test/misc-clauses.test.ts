@@ -258,7 +258,9 @@ describe("OP07-056 Slave Arrow", () => {
       .build();
 
     game.play({ type: "activate-counter-event", eventInstanceId: "arrow" });
+    game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "brook" });
+    game.play({ type: "resolve-effect", optionId: "p1-leader" });
 
     const p1 = game.state.players.p1;
     expect(game.state.activeAttack?.counterPower).toBe(4000);

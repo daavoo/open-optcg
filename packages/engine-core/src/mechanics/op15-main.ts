@@ -41,6 +41,55 @@ const OPPONENT_CAN_PAY_DON_PRICE: MechanicCondition = {
 export const op15MainMechanics: SetMechanics = {
   activateMain: [
     [
+      "OP15-058",
+      {
+        oncePerTurn: true,
+        requires: { minTurn: 3 },
+        program: {
+          effect: {
+            kind: "if",
+            condition: {
+              kind: "any-of",
+              conditions: [
+                {
+                  kind: "don-deck",
+                  player: "self",
+                  operator: "gte",
+                  value: 1,
+                },
+                {
+                  kind: "all-of",
+                  conditions: [
+                    { kind: "rested-don", player: "self", operator: "gte", value: 1 },
+                    {
+                      kind: "selector-count",
+                      player: "self",
+                      selector: { zone: "board", category: "character" },
+                      operator: "gte",
+                      value: 1,
+                    },
+                  ],
+                },
+              ],
+            },
+            then: {
+              kind: "sequence",
+              effects: [
+                { kind: "add-don", player: "self", count: 1, rested: false },
+                { kind: "add-don", player: "self", count: 4, rested: true },
+                {
+                  kind: "give-rested-don",
+                  player: "self",
+                  count: 4,
+                  recipient: "character",
+                },
+              ],
+            },
+          },
+        },
+      },
+    ],
+    [
       "OP15-032",
       {
         oncePerTurn: false,

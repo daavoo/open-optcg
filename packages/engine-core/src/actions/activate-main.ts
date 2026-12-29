@@ -4,7 +4,7 @@ import {
   getEventMainProgram,
   getMechanicSignalInvocations,
 } from "../card-mechanics.js";
-import { addDonFromDeck, returnDonToDeck } from "../don.js";
+import { returnDonToDeck } from "../don.js";
 import { mechanicPendingEffect } from "../effects.js";
 import { leaderInstanceId } from "../board.js";
 import { handOverPendingEffect } from "../pending.js";
@@ -68,50 +68,6 @@ export function applyActivateMain({
           )
         : null;
     handOverPendingEffect(state);
-  } else if (kind === "enel-leader") {
-    const target = first
-      ? player.board.find((card) => card.instanceId === first)
-      : undefined;
-    if (first && !target) throw new Error(`MISSING_EFFECT_TARGET: ${first}`);
-    const addedActive = addDonFromDeck(state, activePlayer, 1, "active");
-    const addedRested = addDonFromDeck(state, activePlayer, 4, "rested");
-    const given = target ? player.restedDon.splice(0, 4) : [];
-    if (target) {
-      target.attachedDon ??= [];
-      target.attachedDon.push(...given);
-    }
-    state.oncePerTurn.push(`${state.turn}:${activePlayer}:enel-leader`);
-    const leader = leaderInstanceId(activePlayer);
-    const marker = {
-      type: "ability-activated",
-      playerId: activePlayer,
-      sourceCardNumber: player.leaderCardNumber,
-      sourceInstanceId: leader,
-    } as const;
-    if (addedActive > 0 || addedRested > 0) events.push(marker);
-    for (const [count, rested] of [
-      [addedActive, false],
-      [addedRested, true],
-    ] as const) {
-      if (count > 0) {
-        events.push({
-          type: "don-added",
-          playerId: activePlayer,
-          count,
-          rested,
-          sourceCardNumber: player.leaderCardNumber,
-        });
-      }
-    }
-    if (target && given.length > 0) {
-      events.push({
-        type: "don-attached",
-        playerId: activePlayer,
-        targetInstanceId: target.instanceId,
-        count: given.length,
-        sourceCardNumber: player.leaderCardNumber,
-      });
-    }
   } else if (kind === "mechanic-event" && first) {
     const eventIndex = player.hand.findIndex(
       (card) => card.instanceId === first,

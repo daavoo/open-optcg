@@ -161,7 +161,7 @@ describe("OP16 Green/Blue Luffy deck rules", () => {
     const action = await chosen(game.state);
     expect(action.type).toBe("resolve-effect");
     if (action.type !== "resolve-effect") throw new Error("unreachable");
-    expect(action.option.kind).toBe("skip");
+    expect(action.optionId).toBe("done");
   });
 
   it("pays Crocodile's return cost with a body no dearer than the one it buys", async () => {

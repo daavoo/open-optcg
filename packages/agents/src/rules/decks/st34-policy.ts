@@ -78,11 +78,15 @@ function chooseEffect(
   effects: EffectAction[],
 ): PolicyDecision {
   const nonSkip = nonSkipEffects(effects);
-  const kind = effects[0]?.effectKind;
+  const source = effects[0]?.sourceCardNumber;
   const unpaid = chooseCostWithNoTarget(effects);
   if (unpaid) return unpaid;
 
-  if (kind === "katakuri-leader") {
+  if (
+    source === "OP11-062" &&
+    effects.some((action) => action.optionId === "apply") &&
+    effects.some((action) => action.optionId === "skip")
+  ) {
     const apply = nonSkip.find((action) => action.optionId === "apply");
     const battle = observation.activeBattle;
 
@@ -123,7 +127,7 @@ function chooseEffect(
     );
   }
 
-  // Matches both imperative st34-guess-cost (cost:N) and DSL guessDeckTopCost (cost-N) optionIds.
+  // Matches guessDeckTopCost (cost-N) optionIds.
   const guessOptions = new Map(
     effects.flatMap((action) => {
       const match = /^cost[-:](\d+)$/.exec(action.optionId);
@@ -154,7 +158,10 @@ function chooseEffect(
   const hand = new Map(
     observation.self.hand.map((card) => [card.instanceId, card]),
   );
-  if (kind === "free-play") {
+  if (
+    effects.some((action) => action.semantics?.payoff?.includes("play")) &&
+    nonSkip.some((action) => hand.has(action.optionId))
+  ) {
     const choice = [...nonSkip]
       .filter((action) => hand.has(action.optionId))
       .sort((left, right) => {
@@ -172,7 +179,7 @@ function chooseEffect(
     );
   }
 
-  if (kind === "st34-discard") {
+  if (effects[0]?.destination?.zone === "trash" && effects[0].destination.player === "self") {
     const discard = [...nonSkip]
       .filter((action) => hand.has(action.optionId))
       .sort((left, right) => {
@@ -185,12 +192,12 @@ function chooseEffect(
         );
       })[0];
     return decision(
-      discard ?? effects[0]!,
+      discard ?? effects[0],
       "Trash the lowest-value hand card.",
     );
   }
 
-  if (kind === "st34-power-boost") {
+  if (source === "EB03-032") {
     const leader = nonSkip.find(
       (action) => action.optionId === selfLeaderId(observation),
     );

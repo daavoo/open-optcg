@@ -1,6 +1,12 @@
-import { hasCardName } from "@one-piece-sim/cards";
-import { turnPlayer } from "./static-shared.js";
 import type { StaticAbility } from "../static-abilities.js";
+import {
+  and,
+  isLeader,
+  isOpponentTurn,
+  isOwnTurn,
+  notLeader,
+  whenVal,
+} from "./static-shared.js";
 
 export const st30StaticAbilities: readonly StaticAbility[] = [
   {
@@ -8,13 +14,14 @@ export const st30StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        context.isLeader &&
-        context.state.players[context.playerId].board.some(
-          (card) => (context.db.require(card.cardNumber).power ?? 0) >= 7000,
-        )
-          ? -2000
-          : 0,
+      value: whenVal(
+        and(isLeader, {
+          kind: "board-some",
+          player: "self",
+          filter: { minPrintedPower: 7000 },
+        }),
+        -2000,
+      ),
     },
   },
   {
@@ -22,13 +29,13 @@ export const st30StaticAbilities: readonly StaticAbility[] = [
     scope: "controller-aura",
     power: {
       kind: "add",
-      value: (context) => {
-        if (turnPlayer(context) === context.playerId) return 0;
-        return hasCardName(context.card.cardNumber, "Portgas.D.Ace") ||
-          hasCardName(context.card.cardNumber, "Monkey.D.Luffy")
-          ? 3000
-          : 0;
-      },
+      value: whenVal(
+        and(isOpponentTurn, {
+          kind: "card-matches",
+          filter: { namesAny: ["Portgas.D.Ace", "Monkey.D.Luffy"] },
+        }),
+        3000,
+      ),
     },
   },
   {
@@ -36,12 +43,13 @@ export const st30StaticAbilities: readonly StaticAbility[] = [
     scope: "board-aura",
     power: {
       kind: "add",
-      value: (context) =>
-        !context.isLeader &&
-        turnPlayer(context) === context.playerId &&
-        context.db.require(context.card.cardNumber).power === 6000
-          ? 1000
-          : 0,
+      value: whenVal(
+        and(notLeader, isOwnTurn, {
+          kind: "card-matches",
+          filter: { printedPowerEq: 6000 },
+        }),
+        1000,
+      ),
     },
   },
 ];

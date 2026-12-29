@@ -689,7 +689,7 @@ describe("deterministic rules kernel", () => {
       options.map((action) =>
         action.type === "resolve-effect" ? action.optionId : action.type,
       ),
-    ).toEqual(["weak-target", "skip"]);
+    ).toEqual(["weak-target", "done"]);
     const target = options.find(
       (action) =>
         action.type === "resolve-effect" && action.optionId === "weak-target",
@@ -743,7 +743,7 @@ describe("deterministic rules kernel", () => {
       options.map((action) =>
         action.type === "resolve-effect" ? action.optionId : action.type,
       ),
-    ).toEqual(["legal-target", "skip"]);
+    ).toEqual(["legal-target", "done"]);
     const target = options[0]!;
     if (target.type !== "resolve-effect") throw new Error("Missing target");
 

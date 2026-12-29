@@ -103,7 +103,7 @@ describe("OP12-071 Charlotte Pudding On Play", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP12-071" });
-    game.play({ type: "resolve-effect", summary: "Add El Thor to hand" });
+    game.play({ type: "resolve-effect", summary: "Choose El Thor" });
 
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toEqual([
       "hit",

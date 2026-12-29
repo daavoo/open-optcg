@@ -1,24 +1,27 @@
-import { hasCardType } from "@one-piece-sim/cards";
-import { attachedDon, turnPlayer } from "./static-shared.js";
 import type { StaticAbility } from "../static-abilities.js";
+import {
+  and,
+  attachedDonAtLeast,
+  isOpponentTurn,
+  notLeader,
+  whenVal,
+} from "./static-shared.js";
 
 export const st21StaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "ST21-015",
     scope: "self",
-    keyword: { keyword: "Rush", when: (context) => attachedDon(context) >= 2 },
+    keyword: { keyword: "Rush", when: attachedDonAtLeast(2) },
   },
   {
     cardNumber: "ST21-002",
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        !context.isLeader &&
-        attachedDon(context) >= 2 &&
-        turnPlayer(context) !== context.playerId
-          ? 2000
-          : 0,
+      value: whenVal(
+        and(notLeader, attachedDonAtLeast(2), isOpponentTurn),
+        2000,
+      ),
     },
   },
   {
@@ -26,18 +29,22 @@ export const st21StaticAbilities: readonly StaticAbility[] = [
     scope: "board-aura",
     power: {
       kind: "add",
-      value: (context) =>
-        !context.isLeader &&
-        turnPlayer(context) !== context.playerId &&
-        hasCardType(context.card.cardNumber, "Straw Hat Crew") &&
-        (context.db.require(context.card.cardNumber).power ?? 0) <= 4000 &&
-        context.state.players[context.playerId].board.some(
-          (card) =>
-            card.cardNumber === "ST21-011" &&
-            (card.attachedDon?.length ?? 0) >= 2,
-        )
-          ? 1000
-          : 0,
+      value: whenVal(
+        and(
+          notLeader,
+          isOpponentTurn,
+          {
+            kind: "card-matches",
+            filter: { typesAny: ["Straw Hat Crew"], maxPrintedPower: 4000 },
+          },
+          {
+            kind: "board-some",
+            player: "self",
+            filter: { cardNumber: "ST21-011", minAttachedDon: 2 },
+          },
+        ),
+        1000,
+      ),
     },
   },
 ];

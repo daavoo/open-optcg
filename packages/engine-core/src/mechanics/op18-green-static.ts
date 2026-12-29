@@ -1,28 +1,38 @@
-import { hasCardName } from "@one-piece-sim/cards";
-import { type StaticAbility } from "../static-abilities.js";
-import { turnPlayer } from "./static-shared.js";
+import type { StaticAbility } from "../static-abilities.js";
+import {
+  and,
+  cmp,
+  isLeader,
+  isOpponentTurn,
+  isRested,
+  leaderAttachedDonNum,
+  leaderHasName,
+  not,
+  whenBase,
+  whenVal,
+} from "./static-shared.js";
 
 export const op18GreenStaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "OP18-021",
     scope: "controller-aura",
-    handCounter: { category: "stage", amount: 3000 },
+    handCounter: { filter: { category: "stage" }, add: 3000 },
   },
   {
     cardNumber: "OP18-027",
     scope: "board-aura",
     power: {
       kind: "set-base",
-      value: (context) => {
-        if (!context.isLeader) return undefined;
-        if (turnPlayer(context) === context.playerId) return undefined;
-        const player = context.state.players[context.playerId];
-        if (player.leaderRested) return undefined;
-        if (!hasCardName(player.leaderCardNumber, "Monkey.D.Luffy")) {
-          return undefined;
-        }
-        return player.leaderAttachedDon.length >= 3 ? 7000 : undefined;
-      },
+      value: whenBase(
+        and(
+          isLeader,
+          isOpponentTurn,
+          not({ kind: "leader-rested", player: "self" }),
+          leaderHasName("Monkey.D.Luffy"),
+          cmp(leaderAttachedDonNum(), "gte", 3),
+        ),
+        7000,
+      ),
     },
   },
   {
@@ -30,12 +40,7 @@ export const op18GreenStaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        turnPlayer(context) !== context.playerId &&
-        "rested" in context.card &&
-        context.card.rested
-          ? -2000
-          : 0,
+      value: whenVal(and(isOpponentTurn, isRested), -2000),
     },
   },
 ];

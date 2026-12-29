@@ -2,6 +2,14 @@ import type { ReactionRule } from "../reaction-rules.js";
 
 export const op10ReactionRules: readonly ReactionRule[] = [
   {
+    cardNumber: "OP10-036",
+    controller: "board",
+    signal: { kind: "card-rested", restedBy: "self" },
+    ownTurn: true,
+    oncePerTurn: true,
+    program: { effect: { kind: "activate-don", player: "self", count: 1 } },
+  },
+  {
     cardNumber: "OP10-042",
     controller: "leader",
     signal: {

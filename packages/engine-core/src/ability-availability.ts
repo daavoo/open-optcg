@@ -41,6 +41,9 @@ function unmetRequirement(
 ): string | undefined {
   if (!requires) return undefined;
   const player = state.players[playerId];
+  if (requires.minTurn !== undefined && state.turn < requires.minTurn) {
+    return `at least turn ${requires.minTurn}`;
+  }
   if (
     requires.fieldDon !== undefined &&
     fieldDonCount(state, playerId) < requires.fieldDon

@@ -1,9 +1,51 @@
 import { SOURCE_BINDING, restableCards } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
-import { lifeToHandCost, lookAndAdd } from "./shared.js";
+import { donMinus, lifeToHandCost, lookAndAdd } from "./shared.js";
 
 export const op15OnPlayMechanics: SetMechanics = {
   onPlay: [
+    [
+      "OP15-036",
+      {
+        effect: {
+          kind: "choose",
+          selector: {
+            player: "opponent",
+            zone: "board",
+            category: "character",
+            rested: true,
+            maxCost: 4,
+          },
+          bind: "op15-036-ko",
+          min: 0,
+          max: 1,
+          effect: { kind: "knock-out", binding: "op15-036-ko" },
+        },
+      },
+    ],
+    [
+      "OP15-118",
+      {
+        effect: donMinus(1, {
+          kind: "sequence",
+          effects: [
+            lookAndAdd(5, "op15-118-look", {}).effect,
+            {
+              kind: "choose",
+              selector: { player: "self", zone: "hand" },
+              bind: "op15-118-trash",
+              min: 1,
+              max: 1,
+              effect: {
+                kind: "move",
+                binding: "op15-118-trash",
+                to: { player: "self", zone: "trash" },
+              },
+            },
+          ],
+        }),
+      },
+    ],
     [
       "OP15-032",
       {

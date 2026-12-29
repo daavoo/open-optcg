@@ -61,24 +61,6 @@ export function addPowerModifier(
   target.powerModifiers.push(modifier);
 }
 
-const BESPOKE_TRIGGERS = [
-  "OP04-016",
-  "OP13-021",
-  "OP12-039",
-  "EB04-028",
-  "OP12-057",
-  "ST36-002",
-  "OP10-109",
-  "OP12-113",
-  "P-088",
-  "OP13-116",
-  "OP11-079",
-  "OP11-081",
-  "OP02-068",
-  "OP11-061",
-  "OP12-098",
-];
-
 export function opensTriggerWindow(
   state: GameState,
   playerId: PlayerId,
@@ -88,10 +70,7 @@ export function opensTriggerWindow(
   if (card.faceUp === true && faceUpLifeBanksToDeck(state, playerId)) {
     return false;
   }
-  return (
-    BESPOKE_TRIGGERS.includes(card.cardNumber) ||
-    getTriggerMechanicProgram(card.cardNumber) !== undefined
-  );
+  return getTriggerMechanicProgram(card.cardNumber) !== undefined;
 }
 
 export function settleDoubleAttackDamage(

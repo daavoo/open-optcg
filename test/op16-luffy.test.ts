@@ -146,15 +146,25 @@ describe("OP16 Green/Blue Luffy rules", () => {
     }).state;
     const takePrisoner = getLegalActions(state, "p1").find(
       (action) =>
-        action.type === "resolve-effect" &&
-        action.optionId === "search-select:prisoner",
+        action.type === "resolve-effect" && action.optionId === "prisoner",
     );
     state = applyAction(state, {
       ...takePrisoner!,
       revision: state.revision,
     }).state;
+    const orderRest = getLegalActions(state, "p1").find(
+      (action) =>
+        action.type === "resolve-effect" && action.option.kind === "order",
+    );
+    if (orderRest) {
+      state = applyAction(state, {
+        ...orderRest,
+        revision: state.revision,
+      }).state;
+    }
 
-    expect(state.pendingEffect?.kind).toBe("free-play");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(state.pendingEffect?.sourceCardNumber).toBe("OP16-026");
     const playJinbe = getLegalActions(state, "p1").find(
       (action) =>
         action.type === "resolve-effect" && action.optionId === "jinbe",
@@ -256,7 +266,8 @@ describe("OP16 Green/Blue Luffy rules", () => {
       (action) =>
         action.type === "attack" && action.attackerInstanceId === "p2-leader",
     );
-    expect(state.pendingEffect?.kind).toBe("grant-prisoner-blocker");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(state.pendingEffect?.sourceCardNumber).toBe("OP16-048");
     state = submitMatching(
       state,
       (action) =>
@@ -647,7 +658,12 @@ describe("OP16 Green/Blue Luffy rules", () => {
       state = submitMatching(
         state,
         (action) =>
-          action.type === "resolve-trigger" && action.optionId === "target",
+          action.type === "resolve-trigger" && action.optionId === "activate",
+      );
+      state = submitMatching(
+        state,
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "target",
       );
 
       expect(state.players.p2.board).toHaveLength(0);
