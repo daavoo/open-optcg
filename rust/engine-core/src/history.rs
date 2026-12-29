@@ -11,6 +11,11 @@ pub enum HistoryEvent {
         card_instance_id: String,
         card_number: String,
     },
+    StagePlayed {
+        player_id: PlayerId,
+        card_instance_id: String,
+        card_number: String,
+    },
     CounterUsed {
         player_id: PlayerId,
         card_number: String,
@@ -28,34 +33,48 @@ pub enum HistoryEvent {
         identity_visible_to: Option<PlayerId>,
     },
     AttackDeclared {
-        attacker_player_id: PlayerId,
-        attacker_card_number: Option<String>,
+        player_id: PlayerId,
+        attacker_instance_id: String,
         target_instance_id: String,
+        power: i64,
     },
     CharacterKo {
         player_id: PlayerId,
+        card_instance_id: Option<String>,
         card_number: String,
     },
     AbilityActivated {
         player_id: PlayerId,
-        card_number: String,
+        source_card_number: String,
+    },
+    AbilityTriggered {
+        player_id: PlayerId,
+        source_card_number: String,
+        no_effect: bool,
     },
     DonAttached {
         player_id: PlayerId,
-        target_card_number: Option<String>,
+        target_instance_id: String,
+        count: i64,
     },
     AttackBlocked {
-        defender_player_id: PlayerId,
-        blocker_card_number: String,
+        player_id: PlayerId,
+        blocker_instance_id: String,
     },
     DonReturned {
         player_id: PlayerId,
+        source_card_number: Option<String>,
         count: i64,
     },
     BasePowerSet {
         target_instance_id: String,
         source_card_number: String,
         base_power: i64,
+    },
+    InstanceIdentity {
+        card_instance_id: String,
+        card_number: String,
+        visible_to: Option<PlayerId>,
     },
 }
 
@@ -74,7 +93,9 @@ pub fn record_history_from_events(out: &mut Vec<HistoryEvent>, events: &[Value])
         };
         match ty {
             "turn-ended" => {
-                if let Some(next_player_id) = parse_pid(ev.get("nextPlayerId").and_then(Value::as_str)) {
+                if let Some(next_player_id) =
+                    parse_pid(ev.get("nextPlayerId").and_then(Value::as_str))
+                {
                     out.push(HistoryEvent::TurnEnded { next_player_id });
                 }
             }
@@ -84,6 +105,22 @@ pub fn record_history_from_events(out: &mut Vec<HistoryEvent>, events: &[Value])
                     ev.get("cardNumber").and_then(Value::as_str),
                 ) {
                     out.push(HistoryEvent::CardPlayed {
+                        player_id,
+                        card_instance_id: ev
+                            .get("cardInstanceId")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                        card_number: cn.to_string(),
+                    });
+                }
+            }
+            "stage-played" => {
+                if let (Some(player_id), Some(cn)) = (
+                    parse_pid(ev.get("playerId").and_then(Value::as_str)),
+                    ev.get("cardNumber").and_then(Value::as_str),
+                ) {
+                    out.push(HistoryEvent::StagePlayed {
                         player_id,
                         card_instance_id: ev
                             .get("cardInstanceId")
@@ -120,26 +157,41 @@ pub fn record_history_from_events(out: &mut Vec<HistoryEvent>, events: &[Value])
                 if let Some(player_id) = parse_pid(ev.get("playerId").and_then(Value::as_str)) {
                     out.push(HistoryEvent::CardMoved {
                         player_id,
-                        card_instance_id: ev.get("cardInstanceId").and_then(Value::as_str).map(str::to_string),
-                        card_number: ev.get("cardNumber").and_then(Value::as_str).map(str::to_string),
-                        from: ev.get("from").and_then(Value::as_str).unwrap_or("").to_string(),
-                        to: ev.get("to").and_then(Value::as_str).unwrap_or("").to_string(),
-                        identity_visible_to: parse_pid(ev.get("identityVisibleTo").and_then(Value::as_str)),
+                        card_instance_id: ev
+                            .get("cardInstanceId")
+                            .and_then(Value::as_str)
+                            .map(str::to_string),
+                        card_number: ev
+                            .get("cardNumber")
+                            .and_then(Value::as_str)
+                            .map(str::to_string),
+                        from: ev
+                            .get("from")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                        to: ev
+                            .get("to")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                        identity_visible_to: parse_pid(
+                            ev.get("identityVisibleTo").and_then(Value::as_str),
+                        ),
                     });
                 }
             }
             "attack-declared" => {
-                if let (Some(attacker_player_id), Some(target)) = (
-                    parse_pid(ev.get("attackerPlayerId").and_then(Value::as_str)),
+                if let (Some(player_id), Some(attacker_instance_id), Some(target_instance_id)) = (
+                    parse_pid(ev.get("playerId").and_then(Value::as_str)),
+                    ev.get("attackerInstanceId").and_then(Value::as_str),
                     ev.get("targetInstanceId").and_then(Value::as_str),
                 ) {
                     out.push(HistoryEvent::AttackDeclared {
-                        attacker_player_id,
-                        attacker_card_number: ev
-                            .get("attackerCardNumber")
-                            .and_then(Value::as_str)
-                            .map(str::to_string),
-                        target_instance_id: target.to_string(),
+                        player_id,
+                        attacker_instance_id: attacker_instance_id.to_string(),
+                        target_instance_id: target_instance_id.to_string(),
+                        power: ev.get("power").and_then(Value::as_i64).unwrap_or(0),
                     });
                 }
             }
@@ -150,50 +202,70 @@ pub fn record_history_from_events(out: &mut Vec<HistoryEvent>, events: &[Value])
                 ) {
                     out.push(HistoryEvent::CharacterKo {
                         player_id,
+                        card_instance_id: ev
+                            .get("cardInstanceId")
+                            .and_then(Value::as_str)
+                            .map(str::to_string),
                         card_number: cn.to_string(),
                     });
                 }
             }
             "ability-activated" => {
-                if let (Some(player_id), Some(cn)) = (
+                if let (Some(player_id), Some(scn)) = (
                     parse_pid(ev.get("playerId").and_then(Value::as_str)),
-                    ev.get("cardNumber").and_then(Value::as_str),
+                    ev.get("sourceCardNumber").and_then(Value::as_str),
                 ) {
                     out.push(HistoryEvent::AbilityActivated {
                         player_id,
-                        card_number: cn.to_string(),
+                        source_card_number: scn.to_string(),
+                    });
+                }
+            }
+            "ability-triggered" => {
+                if let (Some(player_id), Some(scn)) = (
+                    parse_pid(ev.get("playerId").and_then(Value::as_str)),
+                    ev.get("sourceCardNumber").and_then(Value::as_str),
+                ) {
+                    out.push(HistoryEvent::AbilityTriggered {
+                        player_id,
+                        source_card_number: scn.to_string(),
+                        no_effect: ev.get("noEffect").and_then(Value::as_bool).unwrap_or(false),
                     });
                 }
             }
             "don-attached" => {
-                if let Some(player_id) = parse_pid(ev.get("playerId").and_then(Value::as_str)) {
+                if let (Some(player_id), Some(target_instance_id)) = (
+                    parse_pid(ev.get("playerId").and_then(Value::as_str)),
+                    ev.get("targetInstanceId").and_then(Value::as_str),
+                ) {
                     out.push(HistoryEvent::DonAttached {
                         player_id,
-                        target_card_number: ev
-                            .get("targetCardNumber")
-                            .and_then(Value::as_str)
-                            .map(str::to_string),
+                        target_instance_id: target_instance_id.to_string(),
+                        count: ev.get("count").and_then(Value::as_i64).unwrap_or(1),
                     });
                 }
             }
             "attack-blocked" => {
-                if let (Some(defender_player_id), Some(cn)) = (
-                    parse_pid(ev.get("defenderPlayerId").and_then(Value::as_str)),
-                    ev.get("blockerCardNumber").and_then(Value::as_str),
+                if let (Some(player_id), Some(blocker_instance_id)) = (
+                    parse_pid(ev.get("playerId").and_then(Value::as_str)),
+                    ev.get("blockerInstanceId").and_then(Value::as_str),
                 ) {
                     out.push(HistoryEvent::AttackBlocked {
-                        defender_player_id,
-                        blocker_card_number: cn.to_string(),
+                        player_id,
+                        blocker_instance_id: blocker_instance_id.to_string(),
                     });
                 }
             }
             "don-returned" => {
                 if let Some(player_id) = parse_pid(ev.get("playerId").and_then(Value::as_str)) {
-                    let count = ev
-                        .get("count")
-                        .and_then(Value::as_i64)
-                        .unwrap_or(1);
-                    out.push(HistoryEvent::DonReturned { player_id, count });
+                    out.push(HistoryEvent::DonReturned {
+                        player_id,
+                        source_card_number: ev
+                            .get("sourceCardNumber")
+                            .and_then(Value::as_str)
+                            .map(str::to_string),
+                        count: ev.get("count").and_then(Value::as_i64).unwrap_or(1),
+                    });
                 }
             }
             "base-power-set" => {
@@ -209,7 +281,23 @@ pub fn record_history_from_events(out: &mut Vec<HistoryEvent>, events: &[Value])
                     });
                 }
             }
-            _ => {}
+            _ => {
+                if let (Some(id), Some(cn)) = (
+                    ev.get("cardInstanceId").and_then(Value::as_str),
+                    ev.get("cardNumber").and_then(Value::as_str),
+                ) {
+                    let visible_to = if ty == "card-revealed" {
+                        parse_pid(ev.get("visibleTo").and_then(Value::as_str))
+                    } else {
+                        None
+                    };
+                    out.push(HistoryEvent::InstanceIdentity {
+                        card_instance_id: id.to_string(),
+                        card_number: cn.to_string(),
+                        visible_to,
+                    });
+                }
+            }
         }
     }
 }
