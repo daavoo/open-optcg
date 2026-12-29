@@ -1,5 +1,5 @@
 [workspace]
-members = ["engine-core", "compact-encoder"]
+members = ["engine-core", "compact-encoder", "native-env"]
 resolver = "2"
 
 [workspace.package]

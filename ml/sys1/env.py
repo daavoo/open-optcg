@@ -115,6 +115,13 @@ class Worker:
 class VectorEnv:
     """Game `i` lives on worker `i % workers`."""
 
+    def __new__(cls, workers: int):
+        if os.environ.get("SYS1_BACKEND") == "rust":
+            from .rust_env import RustVectorEnv
+
+            return RustVectorEnv(workers)
+        return super().__new__(cls)
+
     def __init__(self, workers: int):
         self.workers = [Worker() for _ in range(workers)]
 
