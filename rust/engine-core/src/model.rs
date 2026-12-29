@@ -619,4 +619,8 @@ pub struct GameState {
     pub once_per_turn: Vec<String>,
     pub event_sequence: u32,
     pub events: Vec<Value>,
+    #[serde(skip)]
+    pub fast_events: bool,
+    #[serde(skip)]
+    pub history: Vec<crate::history::HistoryEvent>,
 }

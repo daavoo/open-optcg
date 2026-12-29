@@ -220,7 +220,18 @@ pub fn return_don_to_deck(
     if !returned.is_empty() {
         let on_own_turn = state.turn_player_id == player_id;
         let leader_cn = state.players.get(player_id).leader_card_number.clone();
-        for reaction in &db.don_returned_reactions {
+        let mut candidate_indices: Vec<usize> = Vec::new();
+        for c in &state.players.get(player_id).board {
+            if let Some(idxs) = db.don_returned_by_card.get(&c.card_number) {
+                candidate_indices.extend_from_slice(idxs);
+            }
+        }
+        if candidate_indices.len() > 1 {
+            candidate_indices.sort_unstable();
+            candidate_indices.dedup();
+        }
+        for r_idx in candidate_indices {
+            let reaction = &db.don_returned_reactions[r_idx];
             let is_own = reaction.turn == DonTurn::Own;
             if if is_own { !on_own_turn } else { on_own_turn } {
                 continue;

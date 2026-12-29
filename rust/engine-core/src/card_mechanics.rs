@@ -8,7 +8,7 @@ use crate::mechanic_choices::{get_mechanic_choice_options, order_reaction_option
 use crate::mechanic_conditions::condition_matches;
 use crate::mechanic_dsl::{
     CardZone, MechanicContext, MechanicEffect, MechanicExecution, MechanicInvocation,
-    MechanicPendingChoice, MechanicProgram, MechanicSignal, PlayerId,
+    MechanicPendingChoice, MechanicProgram, MechanicSignal, PlayerId, SourceSnapshot,
 };
 use crate::mechanic_exec::execute_mechanic_program;
 use crate::model::{CardInstance, GameState};
@@ -20,14 +20,14 @@ pub fn source_snapshot_for(
     state: &GameState,
     player_id: PlayerId,
     instance_id: &str,
-) -> Option<Value> {
+) -> Option<SourceSnapshot> {
     let p = state.players.get(player_id);
     if let Some(bc) = p.board.iter().find(|c| c.instance_id == instance_id) {
-        return serde_json::to_value(bc).ok();
+        return Some(SourceSnapshot::Board(Box::new(bc.clone())));
     }
     if let Some(ref st) = p.stage {
         if st.instance_id == instance_id {
-            return serde_json::to_value(st).ok();
+            return Some(SourceSnapshot::Stage(Box::new(st.clone())));
         }
     }
     None
@@ -438,11 +438,44 @@ pub fn get_mechanic_signal_invocations(
     let turn_player_id = state.turn_player_id;
     let mut offered_keys: HashSet<String> = HashSet::new();
     let empty_bindings = BTreeMap::new();
+    let mut candidate_rules: Vec<usize> = Vec::new();
     for signal in signals {
         for pid in [PlayerId::P1, PlayerId::P2] {
             let p = state.players.get(pid);
-            for rule in &db.reaction_rules {
-                let mut sources: Vec<(CardInstance, bool, usize, Option<Value>)> = match rule.controller {
+            candidate_rules.clear();
+            if let Some(idxs) = db.reaction_rules_by_card.get(&p.leader_card_number) {
+                candidate_rules.extend_from_slice(idxs);
+            }
+            if let Some(ref st) = p.stage {
+                if let Some(idxs) = db.reaction_rules_by_card.get(&st.card_number) {
+                    candidate_rules.extend_from_slice(idxs);
+                }
+            }
+            for c in &p.board {
+                if let Some(idxs) = db.reaction_rules_by_card.get(&c.card_number) {
+                    candidate_rules.extend_from_slice(idxs);
+                }
+            }
+            if let MechanicSignal::CardMoved {
+                card,
+                owner_id,
+                from: CardZone::Board,
+                ..
+            } = signal
+            {
+                if *owner_id == pid {
+                    if let Some(idxs) = db.reaction_rules_by_card.get(&card.card_number) {
+                        candidate_rules.extend_from_slice(idxs);
+                    }
+                }
+            }
+            if candidate_rules.len() > 1 {
+                candidate_rules.sort_unstable();
+                candidate_rules.dedup();
+            }
+            for &rule_idx in &candidate_rules {
+                let rule = &db.reaction_rules[rule_idx];
+                let mut sources: Vec<(CardInstance, bool, usize, Option<SourceSnapshot>)> = match rule.controller {
                     ReactionController::Leader => {
                         if p.leader_card_number == rule.card_number {
                             vec![(
@@ -505,9 +538,7 @@ pub fn get_mechanic_signal_invocations(
                         {
                             let attached_len = card_snapshot
                                 .as_ref()
-                                .and_then(|v| v.get("attachedDon"))
-                                .and_then(|v| v.as_array())
-                                .map_or(0, Vec::len);
+                                .map_or(0, SourceSnapshot::attached_don_len);
                             sources.push((card.clone(), true, attached_len, card_snapshot.clone()));
                         }
                     }

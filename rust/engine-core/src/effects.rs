@@ -176,7 +176,7 @@ pub fn create_on_ko_result(
     state: &mut GameState,
     player_id: PlayerId,
     source: CardInstance,
-    source_snapshot: Option<Value>,
+    source_snapshot: Option<crate::mechanic_dsl::SourceSnapshot>,
     db: &CardDb,
     cause: &str,
 ) -> OnPlayResult {
@@ -694,7 +694,7 @@ pub fn resolve_effect(state: &mut GameState, option_id: &str, db: &CardDb) -> Ve
                 let Some((removed_card, mut ko_events)) = removed else {
                     return Vec::new();
                 };
-                let snap = serde_json::to_value(&removed_card).ok();
+                let snap = Some(crate::mechanic_dsl::SourceSnapshot::Board(Box::new(removed_card.clone())));
                 let on_ko = create_on_ko_result(
                     state,
                     player_id,

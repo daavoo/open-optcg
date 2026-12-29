@@ -9,6 +9,8 @@ pub mod create_game;
 pub mod don;
 pub mod effects;
 pub mod engine;
+pub mod fx;
+pub mod history;
 pub mod life;
 pub mod mechanic_choices;
 pub mod mechanic_conditions;

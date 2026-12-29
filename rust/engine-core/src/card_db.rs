@@ -4,35 +4,40 @@ use crate::bundle::{
     OnBlockProgram, OnKoEntry, OnOpponentAttackProgram, ReactionRule, RemovalImmunity,
     ReplacementProgram, StaticAbility, StaticScope, WhenAttackingEntry, WhenRestedProgram,
 };
+use crate::fx::FxHashMap;
 use crate::mechanic_dsl::{Keyword, MechanicProgram};
-use std::collections::HashMap;
 
 pub struct CardDb {
     pub rules_version: String,
     pub card_data_hash: String,
     pub program_hash: String,
-    pub cards: HashMap<String, CardDefinition>,
-    pub event_main: HashMap<String, EventMainProgram>,
-    pub counter_event: HashMap<String, CounterEventProgram>,
-    pub on_opponent_attack: HashMap<String, OnOpponentAttackProgram>,
-    pub leader_watcher: HashMap<String, LeaderWatcherProgram>,
-    pub when_attacking: HashMap<String, WhenAttackingEntry>,
-    pub when_rested: HashMap<String, WhenRestedProgram>,
-    pub activate_main: HashMap<String, ActivateMainProgram>,
-    pub on_play: HashMap<String, MechanicProgram>,
-    pub on_block: HashMap<String, OnBlockProgram>,
-    pub on_ko: HashMap<String, OnKoEntry>,
-    pub on_end_of_your_turn: HashMap<String, MechanicProgram>,
-    pub on_start_of_your_turn: HashMap<String, MechanicProgram>,
-    pub trigger: HashMap<String, MechanicProgram>,
-    pub replacement: HashMap<String, ReplacementProgram>,
-    pub damage_replacement: HashMap<String, DamageReplacementProgram>,
+    pub cards: FxHashMap<String, CardDefinition>,
+    pub event_main: FxHashMap<String, EventMainProgram>,
+    pub counter_event: FxHashMap<String, CounterEventProgram>,
+    pub on_opponent_attack: FxHashMap<String, OnOpponentAttackProgram>,
+    pub leader_watcher: FxHashMap<String, LeaderWatcherProgram>,
+    pub when_attacking: FxHashMap<String, WhenAttackingEntry>,
+    pub when_rested: FxHashMap<String, WhenRestedProgram>,
+    pub activate_main: FxHashMap<String, ActivateMainProgram>,
+    pub on_play: FxHashMap<String, MechanicProgram>,
+    pub on_block: FxHashMap<String, OnBlockProgram>,
+    pub on_ko: FxHashMap<String, OnKoEntry>,
+    pub on_end_of_your_turn: FxHashMap<String, MechanicProgram>,
+    pub on_start_of_your_turn: FxHashMap<String, MechanicProgram>,
+    pub trigger: FxHashMap<String, MechanicProgram>,
+    pub replacement: FxHashMap<String, ReplacementProgram>,
+    pub damage_replacement: FxHashMap<String, DamageReplacementProgram>,
     pub static_abilities: Vec<StaticAbility>,
-    pub static_by_card: HashMap<String, Vec<usize>>,
-    pub static_by_scope: HashMap<ScopeKey, Vec<usize>>,
+    pub static_by_card: FxHashMap<String, Vec<usize>>,
+    pub static_non_self_by_card: FxHashMap<String, Vec<usize>>,
+    pub static_by_scope: FxHashMap<ScopeKey, Vec<usize>>,
     pub removal_immunities: Vec<RemovalImmunity>,
+    pub removal_immunities_by_card: FxHashMap<String, Vec<usize>>,
+    pub removal_immunities_aura: Vec<usize>,
     pub reaction_rules: Vec<ReactionRule>,
+    pub reaction_rules_by_card: FxHashMap<String, Vec<usize>>,
     pub don_returned_reactions: Vec<DonReturnedReaction>,
+    pub don_returned_by_card: FxHashMap<String, Vec<usize>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -60,7 +65,7 @@ impl From<StaticScope> for ScopeKey {
     }
 }
 
-fn pairs_to_map<T>(pairs: Vec<(String, T)>) -> HashMap<String, T> {
+fn pairs_to_map<T>(pairs: Vec<(String, T)>) -> FxHashMap<String, T> {
     pairs.into_iter().collect()
 }
 
@@ -71,15 +76,48 @@ impl CardDb {
             .into_iter()
             .map(|c| (c.card_number.clone(), c))
             .collect();
-        let mut static_by_card: HashMap<String, Vec<usize>> = HashMap::new();
-        let mut static_by_scope: HashMap<ScopeKey, Vec<usize>> = HashMap::new();
+        let mut static_by_card: FxHashMap<String, Vec<usize>> = FxHashMap::default();
+        let mut static_non_self_by_card: FxHashMap<String, Vec<usize>> = FxHashMap::default();
+        let mut static_by_scope: FxHashMap<ScopeKey, Vec<usize>> = FxHashMap::default();
         for (idx, ability) in bundle.static_abilities.iter().enumerate() {
             static_by_card
                 .entry(ability.card_number.clone())
                 .or_default()
                 .push(idx);
+            if ability.scope != StaticScope::Self_ {
+                static_non_self_by_card
+                    .entry(ability.card_number.clone())
+                    .or_default()
+                    .push(idx);
+            }
             static_by_scope
                 .entry(ScopeKey::from(ability.scope))
+                .or_default()
+                .push(idx);
+        }
+        let mut removal_immunities_by_card: FxHashMap<String, Vec<usize>> = FxHashMap::default();
+        let mut removal_immunities_aura: Vec<usize> = Vec::new();
+        for (idx, imm) in bundle.removal_immunities.iter().enumerate() {
+            if imm.protects.is_some() {
+                removal_immunities_aura.push(idx);
+            } else {
+                removal_immunities_by_card
+                    .entry(imm.card_number.clone())
+                    .or_default()
+                    .push(idx);
+            }
+        }
+        let mut reaction_rules_by_card: FxHashMap<String, Vec<usize>> = FxHashMap::default();
+        for (idx, rule) in bundle.reaction_rules.iter().enumerate() {
+            reaction_rules_by_card
+                .entry(rule.card_number.clone())
+                .or_default()
+                .push(idx);
+        }
+        let mut don_returned_by_card: FxHashMap<String, Vec<usize>> = FxHashMap::default();
+        for (idx, reaction) in bundle.don_returned_reactions.iter().enumerate() {
+            don_returned_by_card
+                .entry(reaction.card_number.clone())
                 .or_default()
                 .push(idx);
         }
@@ -106,10 +144,15 @@ impl CardDb {
             damage_replacement: pairs_to_map(bundle.mechanics.damage_replacement),
             static_abilities: bundle.static_abilities,
             static_by_card,
+            static_non_self_by_card,
             static_by_scope,
             removal_immunities: bundle.removal_immunities,
+            removal_immunities_by_card,
+            removal_immunities_aura,
             reaction_rules: bundle.reaction_rules,
+            reaction_rules_by_card,
             don_returned_reactions: bundle.don_returned_reactions,
+            don_returned_by_card,
         }
     }
 

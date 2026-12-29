@@ -759,7 +759,7 @@ pub fn handle_zones(
                     let (removed_card, evs) = knock_out(ctx.state, owner_id, id, &src_cn)
                         .unwrap_or_else(|| panic!("MISSING_MECHANIC_CARD: {id}"));
                     ctx.events.extend(evs);
-                    let card_snapshot = serde_json::to_value(&removed_card).ok();
+                    let card_snapshot = Some(crate::mechanic_dsl::SourceSnapshot::Board(Box::new(removed_card.clone())));
                     ctx.signals.push(MechanicSignal::CardMoved {
                         card: CardInstance {
                             instance_id: removed_card.instance_id,
@@ -805,7 +805,7 @@ pub fn handle_zones(
                     "cardNumber": inst.card_number,
                     "sourceCardNumber": ctx.execution.context.source.card_number,
                 }));
-                let card_snapshot = serde_json::to_value(&stage).ok();
+                let card_snapshot = Some(crate::mechanic_dsl::SourceSnapshot::Stage(Box::new(stage)));
                 ctx.signals.push(MechanicSignal::CardMoved {
                     card: inst,
                     card_snapshot,

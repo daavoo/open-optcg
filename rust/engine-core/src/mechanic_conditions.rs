@@ -1063,9 +1063,7 @@ pub fn condition_matches(
                         context
                             .source_snapshot
                             .as_ref()
-                            .and_then(|s| s.get("attachedDon"))
-                            .and_then(serde_json::Value::as_array)
-                            .map(Vec::len)
+                            .map(crate::mechanic_dsl::SourceSnapshot::attached_don_len)
                     })
                     .unwrap_or(0) as i64
             };

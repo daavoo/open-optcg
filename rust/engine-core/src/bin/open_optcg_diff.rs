@@ -221,12 +221,51 @@ fn main() {
                     }
                 }
                 let apply_only_us = start_apply.elapsed().as_micros();
+                let start_fast = Instant::now();
+                for g in &games {
+                    let mut s = build_game(&db, &g.create);
+                    s.fast_events = true;
+                    for aid in &g.actions {
+                        let _ = legal_action_ids(&s, &db, s.active_player);
+                        if apply_action_id(&mut s, &db, aid).is_err() {
+                            break;
+                        }
+                    }
+                }
+                let fast_events_us = start_fast.elapsed().as_micros();
+                let threads = std::thread::available_parallelism()
+                    .map(|n| n.get())
+                    .unwrap_or(1)
+                    .min(games.len().max(1));
+                let start_mt = Instant::now();
+                std::thread::scope(|scope| {
+                    let chunk = games.len().div_ceil(threads);
+                    for slice in games.chunks(chunk.max(1)) {
+                        let db_ref = &db;
+                        scope.spawn(move || {
+                            for g in slice {
+                                let mut s = build_game(db_ref, &g.create);
+                                s.fast_events = true;
+                                for aid in &g.actions {
+                                    let _ = legal_action_ids(&s, db_ref, s.active_player);
+                                    if apply_action_id(&mut s, db_ref, aid).is_err() {
+                                        break;
+                                    }
+                                }
+                            }
+                        });
+                    }
+                });
+                let mt_us = start_mt.elapsed().as_micros();
                 json!({
                     "ok": mismatched == 0,
                     "games": games.len(),
                     "actions": total_actions,
                     "elapsedUs": elapsed_us,
                     "applyOnlyUs": apply_only_us,
+                    "fastEventsUs": fast_events_us,
+                    "mtUs": mt_us,
+                    "mtThreads": threads,
                     "mismatched": mismatched,
                 })
             }

@@ -1288,8 +1288,11 @@ pub fn apply_action_id(
     offer_don_return_choice(state);
     resume_start_of_turn(state, &mut events, db);
     note_life_drawn(state, &events);
+    crate::history::record_history_from_events(&mut state.history, &events);
     state.revision += 1;
     state.event_sequence += events.len() as u32;
-    state.events.extend(events.iter().cloned());
+    if !state.fast_events {
+        state.events.extend(events.iter().cloned());
+    }
     Ok(events)
 }

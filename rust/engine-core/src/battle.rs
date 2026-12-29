@@ -1232,7 +1232,7 @@ pub fn resolve_battle(state: &mut GameState, events: &mut Vec<Value>, db: &CardD
             "cardNumber": target.card_number,
             "sourceCardNumber": attacker_cn,
         }));
-        let target_snap = serde_json::to_value(&target).ok();
+        let target_snap = Some(crate::mechanic_dsl::SourceSnapshot::Board(Box::new(target.clone())));
         let on_ko = create_on_ko_result(
             state,
             attack.defender_player_id,

@@ -106,6 +106,9 @@ interface RustResp {
   actions?: number;
   elapsedUs?: number;
   applyOnlyUs?: number;
+  fastEventsUs?: number;
+  mtUs?: number;
+  mtThreads?: number;
   mismatched?: number;
 }
 
@@ -429,6 +432,14 @@ async function main(): Promise<void> {
     console.log(`\nTHROUGHPUT BENCHMARK (${recorded.length} games, ${tsBenchActions} actions):`);
     console.log(`  Rust (${binLabel}, legal+apply): ${(rustSec * 1000).toFixed(1)} ms | ${rustStepsPerSec.toFixed(0)} steps/sec`);
     console.log(`  Rust (${binLabel}, apply only):  ${(rustApplySec * 1000).toFixed(1)} ms | ${rustApplyStepsPerSec.toFixed(0)} steps/sec`);
+    if (benchResp.fastEventsUs) {
+      const fastSec = benchResp.fastEventsUs / 1e6;
+      console.log(`  Rust (${binLabel}, fast_events): ${(fastSec * 1000).toFixed(1)} ms | ${((benchResp.actions ?? 0) / fastSec).toFixed(0)} steps/sec`);
+    }
+    if (benchResp.mtUs) {
+      const mtSec = benchResp.mtUs / 1e6;
+      console.log(`  Rust (${binLabel}, ${benchResp.mtThreads ?? "?"}t fast):    ${(mtSec * 1000).toFixed(1)} ms | ${((benchResp.actions ?? 0) / mtSec).toFixed(0)} steps/sec`);
+    }
     console.log(`  TypeScript (legal+apply):        ${(tsSec * 1000).toFixed(1)} ms | ${tsStepsPerSec.toFixed(0)} steps/sec`);
     console.log(`  Speedup (legal+apply):           ${(rustStepsPerSec / tsStepsPerSec).toFixed(1)}x`);
   } finally {

@@ -323,12 +323,11 @@ fn aura_reaches(ability: &StaticAbility, ctx: &StaticEvalContext<'_>) -> bool {
 }
 
 fn present_auras(state: &GameState, db: &CardDb) -> Vec<usize> {
-    let mut seen: HashSet<usize> = HashSet::new();
     let mut found: Vec<usize> = Vec::new();
-    let collect = |card_number: &str, seen: &mut HashSet<usize>, found: &mut Vec<usize>| {
-        if let Some(idxs) = db.static_by_card.get(card_number) {
+    let collect = |card_number: &str, found: &mut Vec<usize>| {
+        if let Some(idxs) = db.static_non_self_by_card.get(card_number) {
             for &idx in idxs {
-                if db.static_abilities[idx].scope != StaticScope::Self_ && seen.insert(idx) {
+                if !found.contains(&idx) {
                     found.push(idx);
                 }
             }
@@ -336,12 +335,12 @@ fn present_auras(state: &GameState, db: &CardDb) -> Vec<usize> {
     };
     for player_id in [PlayerId::P1, PlayerId::P2] {
         let player = state.players.get(player_id);
-        collect(&player.leader_card_number, &mut seen, &mut found);
+        collect(&player.leader_card_number, &mut found);
         if let Some(ref stage) = player.stage {
-            collect(&stage.card_number, &mut seen, &mut found);
+            collect(&stage.card_number, &mut found);
         }
         for card in &player.board {
-            collect(&card.card_number, &mut seen, &mut found);
+            collect(&card.card_number, &mut found);
         }
     }
     found
@@ -1793,12 +1792,15 @@ pub fn is_removal_immune(
         eval_static_condition(when, ctx)
     };
     if !effects_negated(state, &card.instance_id, db)
-        && db.removal_immunities.iter().any(|imm| {
-            imm.from == crate::bundle::ImmunityFrom::Any
-                && imm.protects.is_none()
-                && imm.card_number == card.card_number
-                && imm_holds(imm, &card_ctx)
-        })
+        && db
+            .removal_immunities_by_card
+            .get(&card.card_number)
+            .is_some_and(|idxs| {
+                idxs.iter().any(|&i| {
+                    let imm = &db.removal_immunities[i];
+                    imm.from == crate::bundle::ImmunityFrom::Any && imm_holds(imm, &card_ctx)
+                })
+            })
     {
         return true;
     }
@@ -1820,7 +1822,8 @@ pub fn is_removal_immune(
         return true;
     }
     let def = db.require(&card.card_number);
-    if db.removal_immunities.iter().any(|aura| {
+    if db.removal_immunities_aura.iter().any(|&i| {
+        let aura = &db.removal_immunities[i];
         aura.protects
             .as_ref()
             .is_some_and(|p| matches_def_filter(db, def, p, None))
@@ -1854,12 +1857,14 @@ pub fn is_removal_immune(
     if effects_negated(state, &card.instance_id, db) {
         return false;
     }
-    db.removal_immunities.iter().any(|imm| {
-        imm.from == crate::bundle::ImmunityFrom::Opponent
-            && imm.protects.is_none()
-            && imm.card_number == card.card_number
-            && imm_holds(imm, &card_ctx)
-    })
+    db.removal_immunities_by_card
+        .get(&card.card_number)
+        .is_some_and(|idxs| {
+            idxs.iter().any(|&i| {
+                let imm = &db.removal_immunities[i];
+                imm.from == crate::bundle::ImmunityFrom::Opponent && imm_holds(imm, &card_ctx)
+            })
+        })
 }
 
 fn leader_ctx<'a>(state: &'a GameState, player_id: PlayerId, leader_inst: &'a CardInstance, db: &'a CardDb) -> StaticEvalContext<'a> {

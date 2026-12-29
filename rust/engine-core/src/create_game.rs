@@ -6,7 +6,6 @@ use crate::model::{
 use crate::rng::{next_int, seed_rng, shuffle, RngState};
 use crate::static_dsl::CardCategory;
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 
 pub const PROTOCOL_VERSION: &str = "1";
 
@@ -46,19 +45,22 @@ pub struct CreateGameInput<'a> {
     pub starting_player: StartingPlayer,
 }
 
-fn opening_stage_of<'a>(
+fn opening_stage_of<'a, 'b, F>(
     leader: &str,
-    instances: &'a [CardInstance],
-    cards: &BTreeMap<&str, &CardDefinition>,
-) -> Option<&'a CardInstance> {
-    let leader_def = cards.get(leader)?;
+    instances: &'b [CardInstance],
+    lookup: &F,
+) -> Option<&'b CardInstance>
+where
+    F: Fn(&str) -> Option<&'a CardDefinition>,
+{
+    let leader_def = lookup(leader)?;
     let opening_type = leader_def.rules.opening_stage_type.as_str();
     if opening_type.is_empty() {
         return None;
     }
     let mut best: Option<(&CardInstance, i64)> = None;
     for card in instances {
-        let Some(def) = cards.get(card.card_number.as_str()) else {
+        let Some(def) = lookup(card.card_number.as_str()) else {
             continue;
         };
         if def.category != CardCategory::Stage || !def.types.iter().any(|t| t == opening_type) {
@@ -72,13 +74,16 @@ fn opening_stage_of<'a>(
     best.map(|(card, _)| card)
 }
 
-fn make_player(
+fn make_player<'a, F>(
     deck: &ResolvedDeck,
     player_id: PlayerId,
     seed: &str,
     seed_slot: PlayerId,
-    cards: &BTreeMap<&str, &CardDefinition>,
-) -> (PlayerState, u32) {
+    lookup: &F,
+) -> (PlayerState, u32)
+where
+    F: Fn(&str) -> Option<&'a CardDefinition>,
+{
     let instances: Vec<CardInstance> = deck
         .cards
         .iter()
@@ -89,7 +94,7 @@ fn make_player(
             face_up: None,
         })
         .collect();
-    let opening_stage = opening_stage_of(&deck.leader, &instances, cards).cloned();
+    let opening_stage = opening_stage_of(&deck.leader, &instances, lookup).cloned();
     let deck_candidates: Vec<CardInstance> = instances
         .into_iter()
         .filter(|card| opening_stage.as_ref().map(|s| s.instance_id != card.instance_id).unwrap_or(true))
@@ -104,8 +109,7 @@ fn make_player(
     } else {
         Vec::new()
     };
-    let don_deck_size = cards
-        .get(deck.leader.as_str())
+    let don_deck_size = lookup(deck.leader.as_str())
         .map(|def| def.rules.don_deck_size)
         .unwrap_or(10);
     let extra_don = (don_deck_size - 1).max(0) as usize;
@@ -187,11 +191,7 @@ pub fn create_game_with_db(
     db: &crate::card_db::CardDb,
     input: &CreateGameInput<'_>,
 ) -> GameState {
-    let cards: BTreeMap<&str, &CardDefinition> = db
-        .cards
-        .iter()
-        .map(|(k, v)| (k.as_str(), v))
-        .collect();
+    let lookup = |cn: &str| db.get(cn);
     let swap_seed_slots = input.seed_mode == SeedMode::Matchup
         && input.p1.effective_seed_key() > input.p2.effective_seed_key();
     let p1_seed_slot = if swap_seed_slots {
@@ -205,8 +205,8 @@ pub fn create_game_with_db(
         PlayerId::P2
     };
 
-    let (p1_state, p1_rng) = make_player(input.p1, PlayerId::P1, input.seed, p1_seed_slot, &cards);
-    let (p2_state, p2_rng) = make_player(input.p2, PlayerId::P2, input.seed, p2_seed_slot, &cards);
+    let (p1_state, p1_rng) = make_player(input.p1, PlayerId::P1, input.seed, p1_seed_slot, &lookup);
+    let (p2_state, p2_rng) = make_player(input.p2, PlayerId::P2, input.seed, p2_seed_slot, &lookup);
 
     let (_, pick) = next_int(seed_rng(&format!("{}:starting-player", input.seed)), 2);
     let random_starting_slot = if pick == 0 { PlayerId::P1 } else { PlayerId::P2 };
@@ -237,6 +237,8 @@ pub fn create_game_with_db(
     push_opening_stage_event(&mut events, players.get(starting_player), starting_player);
     push_opening_stage_event(&mut events, players.get(second_player), second_player);
     let event_sequence = events.len() as u32;
+    let mut history = Vec::new();
+    crate::history::record_history_from_events(&mut history, &events);
 
     GameState {
         pending_battle_damage: None,
@@ -274,11 +276,14 @@ pub fn create_game_with_db(
         once_per_turn: Vec::new(),
         event_sequence,
         events,
+        fast_events: false,
+        history,
     }
 }
 
 pub fn create_game(bundle: &MechanicsBundle, input: &CreateGameInput<'_>) -> GameState {
     let cards = bundle.card_map();
+    let lookup = |cn: &str| cards.get(cn).copied();
     let swap_seed_slots = input.seed_mode == SeedMode::Matchup
         && input.p1.effective_seed_key() > input.p2.effective_seed_key();
     let p1_seed_slot = if swap_seed_slots {
@@ -292,8 +297,8 @@ pub fn create_game(bundle: &MechanicsBundle, input: &CreateGameInput<'_>) -> Gam
         PlayerId::P2
     };
 
-    let (p1_state, p1_rng) = make_player(input.p1, PlayerId::P1, input.seed, p1_seed_slot, &cards);
-    let (p2_state, p2_rng) = make_player(input.p2, PlayerId::P2, input.seed, p2_seed_slot, &cards);
+    let (p1_state, p1_rng) = make_player(input.p1, PlayerId::P1, input.seed, p1_seed_slot, &lookup);
+    let (p2_state, p2_rng) = make_player(input.p2, PlayerId::P2, input.seed, p2_seed_slot, &lookup);
 
     let (_, pick) = next_int(seed_rng(&format!("{}:starting-player", input.seed)), 2);
     let random_starting_slot = if pick == 0 { PlayerId::P1 } else { PlayerId::P2 };
@@ -324,6 +329,8 @@ pub fn create_game(bundle: &MechanicsBundle, input: &CreateGameInput<'_>) -> Gam
     push_opening_stage_event(&mut events, players.get(starting_player), starting_player);
     push_opening_stage_event(&mut events, players.get(second_player), second_player);
     let event_sequence = events.len() as u32;
+    let mut history = Vec::new();
+    crate::history::record_history_from_events(&mut history, &events);
 
     GameState {
         pending_battle_damage: None,
@@ -361,5 +368,7 @@ pub fn create_game(bundle: &MechanicsBundle, input: &CreateGameInput<'_>) -> Gam
         once_per_turn: Vec::new(),
         event_sequence,
         events,
+        fast_events: false,
+        history,
     }
 }

@@ -941,15 +941,45 @@ pub struct MechanicProgram {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SourceSnapshot {
+    Board(Box<super::model::BoardCard>),
+    Stage(Box<super::model::StageCard>),
+}
+
+impl SourceSnapshot {
+    pub fn attached_don_len(&self) -> usize {
+        match self {
+            SourceSnapshot::Board(bc) => bc.attached_don.as_ref().map_or(0, Vec::len),
+            SourceSnapshot::Stage(_) => 0,
+        }
+    }
+
+    pub fn card_instance(&self) -> super::model::CardInstance {
+        match self {
+            SourceSnapshot::Board(bc) => super::model::CardInstance {
+                instance_id: bc.instance_id.clone(),
+                card_number: bc.card_number.clone(),
+                face_up: bc.face_up,
+            },
+            SourceSnapshot::Stage(st) => super::model::CardInstance {
+                instance_id: st.instance_id.clone(),
+                card_number: st.card_number.clone(),
+                face_up: st.face_up,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MechanicContext {
     pub source_player_id: PlayerId,
     pub source: super::model::CardInstance,
-    pub source_snapshot: Option<serde_json::Value>,
+    pub source_snapshot: Option<SourceSnapshot>,
     pub via_trigger: Option<bool>,
 }
 
 impl MechanicContext {
-    pub fn with_snapshot(mut self, snap: Option<serde_json::Value>) -> Self {
+    pub fn with_snapshot(mut self, snap: Option<SourceSnapshot>) -> Self {
         self.source_snapshot = snap;
         self
     }
@@ -970,10 +1000,10 @@ impl Serialize for MechanicContext {
         let count = 2 + usize::from(self.via_trigger.is_some());
         let mut map = serializer.serialize_map(Some(count))?;
         map.serialize_entry("sourcePlayerId", &self.source_player_id)?;
-        if let Some(ref snap) = self.source_snapshot {
-            map.serialize_entry("source", snap)?;
-        } else {
-            map.serialize_entry("source", &self.source)?;
+        match self.source_snapshot {
+            Some(SourceSnapshot::Board(ref bc)) => map.serialize_entry("source", bc.as_ref())?,
+            Some(SourceSnapshot::Stage(ref st)) => map.serialize_entry("source", st.as_ref())?,
+            None => map.serialize_entry("source", &self.source)?,
         }
         if let Some(vt) = self.via_trigger {
             map.serialize_entry("viaTrigger", &vt)?;
@@ -1011,10 +1041,19 @@ impl<'de> Deserialize<'de> for MechanicContext {
             .source
             .as_object()
             .is_some_and(|o| o.keys().all(|k| matches!(k.as_str(), "instanceId" | "cardNumber" | "faceUp")));
+        let snap = if is_plain {
+            None
+        } else if let Ok(bc) = serde_json::from_value::<super::model::BoardCard>(raw.source.clone()) {
+            Some(SourceSnapshot::Board(Box::new(bc)))
+        } else if let Ok(st) = serde_json::from_value::<super::model::StageCard>(raw.source) {
+            Some(SourceSnapshot::Stage(Box::new(st)))
+        } else {
+            return Err(serde::de::Error::custom("unrecognized source snapshot shape"));
+        };
         Ok(MechanicContext {
             source_player_id: raw.source_player_id,
             source: inst,
-            source_snapshot: if is_plain { None } else { Some(raw.source) },
+            source_snapshot: snap,
             via_trigger: raw.via_trigger,
         })
     }
@@ -1188,7 +1227,7 @@ impl MechanicPendingChoice {
 pub enum MechanicSignal {
     CardMoved {
         card: super::model::CardInstance,
-        card_snapshot: Option<serde_json::Value>,
+        card_snapshot: Option<SourceSnapshot>,
         owner_id: PlayerId,
         from: CardZone,
         to: CardZone,
