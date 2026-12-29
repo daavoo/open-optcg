@@ -427,6 +427,9 @@ pub fn handle_zones(
                     }
                 }
                 let origin_pos = ordered_zone_position_of(ctx.state, id);
+                let card_snapshot = [PlayerId::P1, PlayerId::P2]
+                    .into_iter()
+                    .find_map(|p| crate::card_mechanics::source_snapshot_for(ctx.state, p, id));
                 let (card, owner_id, from) = remove_card(ctx.state, id);
                 let banked = from == CardZone::Life
                     && to.zone == CardZone::Hand
@@ -530,6 +533,7 @@ pub fn handle_zones(
                         card_number: card.card_number,
                         face_up: None,
                     },
+                    card_snapshot,
                     owner_id,
                     from,
                     to: to_zone,
@@ -755,12 +759,14 @@ pub fn handle_zones(
                     let (removed_card, evs) = knock_out(ctx.state, owner_id, id, &src_cn)
                         .unwrap_or_else(|| panic!("MISSING_MECHANIC_CARD: {id}"));
                     ctx.events.extend(evs);
+                    let card_snapshot = serde_json::to_value(&removed_card).ok();
                     ctx.signals.push(MechanicSignal::CardMoved {
                         card: CardInstance {
                             instance_id: removed_card.instance_id,
                             card_number: removed_card.card_number,
                             face_up: None,
                         },
+                        card_snapshot,
                         owner_id,
                         from: CardZone::Board,
                         to: CardZone::Trash,
@@ -799,8 +805,10 @@ pub fn handle_zones(
                     "cardNumber": inst.card_number,
                     "sourceCardNumber": ctx.execution.context.source.card_number,
                 }));
+                let card_snapshot = serde_json::to_value(&stage).ok();
                 ctx.signals.push(MechanicSignal::CardMoved {
                     card: inst,
+                    card_snapshot,
                     owner_id: so,
                     from: CardZone::Board,
                     to: CardZone::Trash,

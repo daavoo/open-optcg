@@ -369,12 +369,13 @@ fn offer_leader_watcher_effect(state: &mut GameState, events: &mut Vec<Value>, d
             .get_or_insert_with(Vec::new)
             .push(src_id.clone());
     }
+    let snap = crate::card_mechanics::source_snapshot_for(state, controller_id, &source.instance_id);
     let inv = MechanicInvocation {
         context: MechanicContext {
             source_player_id: controller_id,
             source,
             via_trigger: None,
-            source_snapshot: None,
+            source_snapshot: snap,
         },
         program: prog.program,
         bindings: None,
@@ -1353,6 +1354,7 @@ pub fn resolve_battle(state: &mut GameState, events: &mut Vec<Value>, db: &CardD
 
     let life_sigs = [MechanicSignal::CardMoved {
         card: life.clone(),
+        card_snapshot: None,
         owner_id: attack.defender_player_id,
         from: CardZone::Life,
         to: CardZone::Hand,

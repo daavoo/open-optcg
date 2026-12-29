@@ -391,12 +391,15 @@ pub fn get_mechanic_signal_invocations(
                     Some((*source_player_id, *source_is_character)),
                     db,
                 ) {
+                    // TS `rest` / `update` emit plain `{ instanceId, cardNumber }` on `card-rested` signals.
+                    inv.context.source_snapshot = None;
                     inv.automatic = Some(true);
                     invocations.push(inv);
                 }
             }
             MechanicSignal::CardMoved {
                 card,
+                card_snapshot,
                 owner_id,
                 from,
                 ko,
@@ -414,7 +417,7 @@ pub fn get_mechanic_signal_invocations(
                                 source_player_id: *owner_id,
                                 source: card.clone(),
                                 via_trigger: None,
-            source_snapshot: None,
+                                source_snapshot: card_snapshot.clone(),
                             },
                             program: prog,
                             bindings: None,
@@ -439,7 +442,7 @@ pub fn get_mechanic_signal_invocations(
         for pid in [PlayerId::P1, PlayerId::P2] {
             let p = state.players.get(pid);
             for rule in &db.reaction_rules {
-                let mut sources: Vec<(CardInstance, bool, usize)> = match rule.controller {
+                let mut sources: Vec<(CardInstance, bool, usize, Option<Value>)> = match rule.controller {
                     ReactionController::Leader => {
                         if p.leader_card_number == rule.card_number {
                             vec![(
@@ -450,6 +453,7 @@ pub fn get_mechanic_signal_invocations(
                                 },
                                 false,
                                 p.leader_attached_don.len(),
+                                None,
                             )]
                         } else {
                             Vec::new()
@@ -464,6 +468,7 @@ pub fn get_mechanic_signal_invocations(
                             },
                             false,
                             0,
+                            None,
                         )],
                         _ => Vec::new(),
                     },
@@ -480,6 +485,7 @@ pub fn get_mechanic_signal_invocations(
                                 },
                                 false,
                                 c.attached_don.as_ref().map_or(0, Vec::len),
+                                None,
                             )
                         })
                         .collect(),
@@ -487,6 +493,7 @@ pub fn get_mechanic_signal_invocations(
                 if rule.answers_own_exit.unwrap_or(false) {
                     if let MechanicSignal::CardMoved {
                         card,
+                        card_snapshot,
                         owner_id,
                         from: CardZone::Board,
                         ..
@@ -494,13 +501,18 @@ pub fn get_mechanic_signal_invocations(
                     {
                         if *owner_id == pid
                             && card.card_number == rule.card_number
-                            && !sources.iter().any(|(s, _, _)| s.instance_id == card.instance_id)
+                            && !sources.iter().any(|(s, _, _, _)| s.instance_id == card.instance_id)
                         {
-                            sources.push((card.clone(), true, 0));
+                            let attached_len = card_snapshot
+                                .as_ref()
+                                .and_then(|v| v.get("attachedDon"))
+                                .and_then(|v| v.as_array())
+                                .map_or(0, Vec::len);
+                            sources.push((card.clone(), true, attached_len, card_snapshot.clone()));
                         }
                     }
                 }
-                sources.retain(|(s, _, _)| !effects_negated(state, &s.instance_id, db));
+                sources.retain(|(s, _, _, _)| !effects_negated(state, &s.instance_id, db));
                 if sources.is_empty() {
                     continue;
                 }
@@ -549,6 +561,7 @@ pub fn get_mechanic_signal_invocations(
                             source_player_id,
                             by_leader_attack,
                             ko,
+                            ..
                         },
                         ReactionSignal::CardMoved {
                             from: r_from,
@@ -676,7 +689,7 @@ pub fn get_mechanic_signal_invocations(
                         continue;
                     }
                 }
-                for (source, is_exited, attached_len) in sources {
+                for (source, is_exited, attached_len, exited_snap) in sources {
                     let copy_key = format!("{}:{}:{}:reaction", state.turn, pid.as_str(), source.instance_id);
                     if rule.once_per_turn && per_copy && state.once_per_turn.iter().any(|k| k == &copy_key) {
                         continue;
@@ -691,7 +704,7 @@ pub fn get_mechanic_signal_invocations(
                         continue;
                     }
                     let snap = if is_exited {
-                        None
+                        exited_snap
                     } else {
                         source_snapshot_for(state, pid, &source.instance_id)
                     };
@@ -700,7 +713,7 @@ pub fn get_mechanic_signal_invocations(
                             source_player_id: pid,
                             source,
                             via_trigger: None,
-            source_snapshot: snap,
+                            source_snapshot: snap,
                         },
                         program: if rule.once_per_turn {
                             once_program(rule, use_key)

@@ -615,73 +615,6 @@ fn record_event_activation(state: &mut GameState, player_id: PlayerId, base_cost
     state.events_activated_on_turn = Some(cur);
 }
 
-fn refresh_context_snapshot(state: &GameState, ctx: &mut MechanicContext) {
-    if ctx.source_snapshot.is_none() {
-        return;
-    }
-    if let Some(live) = crate::card_mechanics::source_snapshot_for(
-        state,
-        ctx.source_player_id,
-        &ctx.source.instance_id,
-    ) {
-        ctx.source_snapshot = Some(live);
-    }
-}
-
-fn refresh_pending_snapshots(state: &mut GameState) {
-    let mut pending = state.pending_effect.take();
-    if let Some(ref mut pe) = pending {
-        refresh_pe_recursive(state, pe);
-    }
-    state.pending_effect = pending;
-}
-
-fn refresh_pe_recursive(state: &GameState, pe: &mut PendingEffect) {
-    match pe {
-        PendingEffect::ReturnDon {
-            displaced: Some(ref mut d),
-            ..
-        } => {
-            refresh_pe_recursive(state, d);
-        }
-        PendingEffect::MechanicChoice {
-            choice,
-            continuations,
-            ..
-        } => {
-            let ctx = match choice.as_mut() {
-                crate::mechanic_dsl::MechanicPendingChoice::Optional { execution, .. }
-                | crate::mechanic_dsl::MechanicPendingChoice::Choice { execution, .. }
-                | crate::mechanic_dsl::MechanicPendingChoice::ReturnDonChoice { execution, .. }
-                | crate::mechanic_dsl::MechanicPendingChoice::AreaReplacement { execution, .. }
-                | crate::mechanic_dsl::MechanicPendingChoice::Cards { execution, .. }
-                | crate::mechanic_dsl::MechanicPendingChoice::OrderToBottom { execution, .. }
-                | crate::mechanic_dsl::MechanicPendingChoice::BlindHandPick { execution, .. }
-                | crate::mechanic_dsl::MechanicPendingChoice::OrderReactions { execution, .. }
-                | crate::mechanic_dsl::MechanicPendingChoice::RestOpponentCards { execution, .. }
-                | crate::mechanic_dsl::MechanicPendingChoice::GiveRestedDon { execution, .. } => {
-                    &mut execution.context
-                }
-            };
-            refresh_context_snapshot(state, ctx);
-            if let crate::mechanic_dsl::MechanicPendingChoice::OrderReactions {
-                reactions, ..
-            } = choice.as_mut()
-            {
-                for r in reactions {
-                    refresh_context_snapshot(state, &mut r.context);
-                }
-            }
-            if let Some(ref mut conts) = continuations {
-                for inv in conts {
-                    refresh_context_snapshot(state, &mut inv.context);
-                }
-            }
-        }
-        _ => {}
-    }
-}
-
 pub fn apply_action_id(
     state: &mut GameState,
     db: &CardDb,
@@ -1355,7 +1288,6 @@ pub fn apply_action_id(
     offer_don_return_choice(state);
     resume_start_of_turn(state, &mut events, db);
     note_life_drawn(state, &events);
-    refresh_pending_snapshots(state);
     state.revision += 1;
     state.event_sequence += events.len() as u32;
     state.events.extend(events.iter().cloned());

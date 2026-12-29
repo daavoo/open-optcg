@@ -481,6 +481,7 @@ pub fn play_onto_board(
     let signals = vec![
         MechanicSignal::CardMoved {
             card: moved_card.clone(),
+            card_snapshot: None,
             owner_id,
             from,
             to: CardZone::Board,

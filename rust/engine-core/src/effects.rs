@@ -183,6 +183,7 @@ pub fn create_on_ko_result(
     let negated = effects_negated(state, &source.instance_id, db);
     let sigs = [MechanicSignal::CardMoved {
         card: source.clone(),
+        card_snapshot: source_snapshot.clone(),
         owner_id: player_id,
         from: CardZone::Board,
         to: CardZone::Trash,

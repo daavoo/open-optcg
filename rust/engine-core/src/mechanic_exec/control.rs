@@ -270,6 +270,7 @@ pub fn handle_control(
             if let Some(ref trig) = ctx.state.pending_trigger {
                 ctx.signals.push(MechanicSignal::CardMoved {
                     card: trig.card.clone(),
+                    card_snapshot: None,
                     owner_id: target_pid,
                     from: CardZone::Life,
                     to: CardZone::Hand,
@@ -475,6 +476,7 @@ pub fn handle_control(
                 }));
                 ctx.signals.push(MechanicSignal::CardMoved {
                     card: c,
+                    card_snapshot: None,
                     owner_id: pid,
                     from: CardZone::Deck,
                     to: CardZone::Trash,

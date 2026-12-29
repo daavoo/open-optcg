@@ -57,7 +57,7 @@ pub fn execute_mechanic_program(
     );
     let mut queue = Vec::new();
     flatten(program.effect.clone(), &mut queue);
-    continue_execution(
+    let mut result = continue_execution(
         state,
         MechanicExecution {
             context,
@@ -65,7 +65,40 @@ pub fn execute_mechanic_program(
             queue,
         },
         db,
-    )
+    );
+    // Within a single transition TS aliases execution.context.source to the live board/stage object;
+    // across transitions cloneGameData breaks the alias, so refresh only for newly started executions.
+    if let Some(ref mut choice) = result.pending {
+        refresh_choice_source_snapshot(state, choice);
+    }
+    result
+}
+
+pub fn refresh_choice_source_snapshot(
+    state: &GameState,
+    choice: &mut MechanicPendingChoice,
+) {
+    let ctx = match choice {
+        MechanicPendingChoice::Optional { execution, .. }
+        | MechanicPendingChoice::Choice { execution, .. }
+        | MechanicPendingChoice::ReturnDonChoice { execution, .. }
+        | MechanicPendingChoice::AreaReplacement { execution, .. }
+        | MechanicPendingChoice::Cards { execution, .. }
+        | MechanicPendingChoice::OrderToBottom { execution, .. }
+        | MechanicPendingChoice::BlindHandPick { execution, .. }
+        | MechanicPendingChoice::OrderReactions { execution, .. }
+        | MechanicPendingChoice::RestOpponentCards { execution, .. }
+        | MechanicPendingChoice::GiveRestedDon { execution, .. } => &mut execution.context,
+    };
+    if ctx.source_snapshot.is_some() {
+        if let Some(live) = crate::card_mechanics::source_snapshot_for(
+            state,
+            ctx.source_player_id,
+            &ctx.source.instance_id,
+        ) {
+            ctx.source_snapshot = Some(live);
+        }
+    }
 }
 
 fn run_step(effect: MechanicEffect, ctx: &mut ExecStepContext<'_>) -> Option<MechanicPendingChoice> {

@@ -168,7 +168,7 @@ fn make_player(
             add_don_at_end_of_turn: None,
             extra_turns: None,
         },
-        rng_state.value,
+        rng_state.value as u32,
     )
 }
 
@@ -248,7 +248,8 @@ pub fn create_game_with_db(
         revision: 0,
         seed: input.seed.to_string(),
         rng_state: RngState {
-            value: p1_rng ^ p2_rng,
+            // Match JS `p1.rngValue ^ p2.rngValue` signed 32-bit bitwise XOR result.
+            value: ((p1_rng ^ p2_rng) as i32) as i64,
         },
         turn: 1,
         active_player: starting_player,
@@ -334,7 +335,8 @@ pub fn create_game(bundle: &MechanicsBundle, input: &CreateGameInput<'_>) -> Gam
         revision: 0,
         seed: input.seed.to_string(),
         rng_state: RngState {
-            value: p1_rng ^ p2_rng,
+            // Match JS `p1.rngValue ^ p2.rngValue` signed 32-bit bitwise XOR result.
+            value: ((p1_rng ^ p2_rng) as i32) as i64,
         },
         turn: 1,
         active_player: starting_player,

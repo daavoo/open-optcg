@@ -1188,6 +1188,7 @@ impl MechanicPendingChoice {
 pub enum MechanicSignal {
     CardMoved {
         card: super::model::CardInstance,
+        card_snapshot: Option<serde_json::Value>,
         owner_id: PlayerId,
         from: CardZone,
         to: CardZone,
