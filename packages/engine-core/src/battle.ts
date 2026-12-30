@@ -28,6 +28,7 @@ import {
   leaderBattledCharacterKey,
   programBattlePower,
   programRedirectSelectors,
+  programTurnPower,
   programUsesBattlePower,
   selectCards,
   type BattleParticipant,
@@ -35,16 +36,10 @@ import {
 } from "./mechanics.js";
 import { battleAttackPower, currentPower } from "./queries.js";
 import { mechanicPendingEffect, createOnKoResult } from "./effects.js";
-import type {
-  ActiveAttack,
-  CardInstance,
-  GameState,
-  PendingEffect,
-} from "./model.js";
+import type { ActiveAttack, CardInstance, GameState } from "./model.js";
 import {
   leaderInstanceId,
   hasKeyword,
-  offerBuggyBlockerEffect,
   handHasCategory,
   restLocked,
 } from "./board.js";
@@ -57,21 +52,12 @@ export function pendingDefenseBoost(
   targetInstanceId: string,
   attackerInstanceId?: string,
 ): { battle: number; turn: number } {
-  const registry = onOpponentAttackBoost(
+  return onOpponentAttackBoost(
     state,
     defenderPlayerId,
     targetInstanceId,
     attackerInstanceId,
   );
-  if (targetInstanceId !== leaderInstanceId(defenderPlayerId)) {
-    return { battle: registry, turn: 0 };
-  }
-  return {
-    battle:
-      (katakuriLeaderEffectAvailable(state, defenderPlayerId) ? 1000 : 0) +
-      registry,
-    turn: namiLeaderDefenseAvailable(state, defenderPlayerId) ? 2000 : 0,
-  };
 }
 
 function onOpponentAttackBoost(
@@ -79,13 +65,13 @@ function onOpponentAttackBoost(
   defenderPlayerId: PlayerId,
   targetInstanceId: string,
   attackerInstanceId?: string,
-): number {
+): { battle: number; turn: number } {
   const participant = prospectiveBattleTarget(
     state,
     defenderPlayerId,
     targetInstanceId,
   );
-  if (!participant) return 0;
+  if (!participant) return { battle: 0, turn: 0 };
   const attacker =
     attackerInstanceId === undefined
       ? null
@@ -94,18 +80,31 @@ function onOpponentAttackBoost(
           defenderPlayerId === "p1" ? "p2" : "p1",
           attackerInstanceId,
         );
-  return onOpponentAttackSources(
+  const sources = onOpponentAttackSources(
     state,
     defenderPlayerId,
     participant,
     [],
     attacker,
-  ).reduce(
-    (total, entry) =>
-      total +
-      defensiveBattlePower(entry.program.program, participant, attacker),
-    0,
   );
+  return {
+    battle: sources.reduce(
+      (total, entry) =>
+        total +
+        defensiveBattlePower(entry.program.program, participant, attacker),
+      0,
+    ),
+    turn: sources.reduce(
+      (total, entry) =>
+        total +
+        programTurnPower(
+          entry.program.program,
+          participant,
+          entry.source.instanceId,
+        ),
+      0,
+    ),
+  };
 }
 
 function defensiveBattlePower(
@@ -159,91 +158,6 @@ export function endBattleIfTargetLeftField(state: GameState): void {
   if (!attackerOnField || !targetOnField) resumeMainAfterBattle(state);
 }
 
-function namiLeaderDefenseAvailable(
-  state: GameState,
-  defenderPlayerId: PlayerId,
-): boolean {
-  const defender = state.players[defenderPlayerId];
-  const donAtDeclaration =
-    state.activeAttack?.defenderLeaderDonAtDeclaration ??
-    defender.leaderAttachedDon.length;
-  return (
-    defender.leaderCardNumber === "OP11-041" &&
-    !leaderEffectsNegated(state, defenderPlayerId) &&
-    donAtDeclaration >= 1 &&
-    defender.leaderAttachedDon.length >= 1 &&
-    defender.hand.length > 0 &&
-    !state.oncePerTurn.includes(
-      `${state.turn}:${defenderPlayerId}:OP11-041-def`,
-    )
-  );
-}
-
-function offerNamiLeaderEffect(state: GameState): boolean {
-  const attack = state.activeAttack;
-  if (!attack) return false;
-  const defenderPlayerId = attack.defenderPlayerId;
-  const defender = state.players[defenderPlayerId];
-  if (!namiLeaderDefenseAvailable(state, defenderPlayerId)) return false;
-  state.pendingEffect = {
-    kind: "nami-leader",
-    playerId: defenderPlayerId,
-    sourceCardNumber: "OP11-041",
-    sourceInstanceId: leaderInstanceId(defenderPlayerId),
-    eligibleInstanceIds: defender.hand.map((card) => card.instanceId),
-    resumePhase: "block",
-    resumePlayerId: defenderPlayerId,
-  };
-  state.phase = "block";
-  state.activePlayer = defenderPlayerId;
-  return true;
-}
-
-function katakuriLeaderEffectAvailable(
-  state: GameState,
-  playerId: PlayerId,
-): boolean {
-  return (
-    state.players[playerId].leaderCardNumber === "OP11-062" &&
-    !leaderEffectsNegated(state, playerId) &&
-    fieldDonCount(state, playerId) > 0 &&
-    !state.oncePerTurn.includes(`${state.turn}:${playerId}:OP11-062`)
-  );
-}
-
-function offerKatakuriLeaderEffect(
-  state: GameState,
-  allowAttacker = true,
-): boolean {
-  const attack = state.activeAttack;
-  if (!attack) return false;
-  const attackerPlayerId = attack.attackerPlayerId;
-  const defenderPlayerId = attack.defenderPlayerId;
-  const attackerUsesKatakuri =
-    allowAttacker &&
-    attack.attackerInstanceId === leaderInstanceId(attackerPlayerId) &&
-    katakuriLeaderEffectAvailable(state, attackerPlayerId);
-  const defenderUsesKatakuri = katakuriLeaderEffectAvailable(
-    state,
-    defenderPlayerId,
-  );
-  if (!attackerUsesKatakuri && !defenderUsesKatakuri) return false;
-  const effectPlayerId = attackerUsesKatakuri
-    ? attackerPlayerId
-    : defenderPlayerId;
-  state.pendingEffect = {
-    kind: "katakuri-leader",
-    playerId: effectPlayerId,
-    sourceCardNumber: "OP11-062",
-    sourceInstanceId: leaderInstanceId(effectPlayerId),
-    resumePhase: "block",
-    resumePlayerId: defenderPlayerId,
-  };
-  state.phase = "block";
-  state.activePlayer = effectPlayerId;
-  return true;
-}
-
 function onOpponentAttackSources(
   state: GameState,
   defenderPlayerId: PlayerId,
@@ -277,11 +191,14 @@ function onOpponentAttackSources(
     if (!program) return [];
     if (offered.includes(source.instanceId)) return [];
     if (effectsNegated(state, source.instanceId)) return [];
-    const oncePerTurnKey = `${state.turn}:${defenderPlayerId}:${source.instanceId}:on-opponent-attack`;
+    const oncePerTurnKey = program.oncePerTurnKey
+      ? `${state.turn}:${defenderPlayerId}:${program.oncePerTurnKey}`
+      : `${state.turn}:${defenderPlayerId}:${source.instanceId}:on-opponent-attack`;
     if (program.oncePerTurn && state.oncePerTurn.includes(oncePerTurnKey)) {
       return [];
     }
     if (
+      !program.offerRegardlessOfBattleTarget &&
       programUsesBattlePower(program.program) &&
       (!target || defensiveBattlePower(program.program, target, attacker) === 0)
     ) {
@@ -322,6 +239,17 @@ function onOpponentAttackSources(
       ) {
         return [];
       }
+      if (requires.leaderDon !== undefined) {
+        const donAtDeclaration =
+          state.activeAttack?.defenderLeaderDonAtDeclaration ??
+          defender.leaderAttachedDon.length;
+        if (
+          donAtDeclaration < requires.leaderDon ||
+          defender.leaderAttachedDon.length < requires.leaderDon
+        ) {
+          return [];
+        }
+      }
       if (requires.sourceActive && !active) return [];
       if (
         requires.handCardsOfCategory !== undefined &&
@@ -341,6 +269,24 @@ function onOpponentAttackSources(
           },
           {},
         ).length < requires.handCardsMatching.count
+      ) {
+        return [];
+      }
+      if (
+        requires.boardCardsMatching !== undefined &&
+        selectCards(
+          state,
+          { sourcePlayerId: defenderPlayerId, source },
+          {
+            ...requires.boardCardsMatching.match,
+            player: "self",
+            zone: "board",
+            ...(requires.boardCardsMatching.includeLeader
+              ? { includeLeader: true }
+              : {}),
+          },
+          {},
+        ).length < requires.boardCardsMatching.count
       ) {
         return [];
       }
@@ -536,7 +482,9 @@ export function eligibleWhenAttackingProgram(
   | undefined {
   const program = getWhenAttackingMechanicProgram(attackerCard.cardNumber);
   if (!program) return undefined;
-  const oncePerTurnKey = `${state.turn}:${activePlayer}:${attackerCard.instanceId}:on-opponent-attack`;
+  const oncePerTurnKey = program.oncePerTurnKey
+    ? `${state.turn}:${activePlayer}:${program.oncePerTurnKey}`
+    : `${state.turn}:${activePlayer}:${attackerCard.instanceId}:on-opponent-attack`;
   if (program.oncePerTurn && state.oncePerTurn.includes(oncePerTurnKey)) {
     return undefined;
   }
@@ -658,24 +606,9 @@ function offerOnOpponentAttackEffect(
 export function offerAttackReactions(
   state: GameState,
   events: PublicEvent[],
-  resolved: PendingEffect | null = null,
 ): boolean {
   const attack = state.activeAttack;
   if (!attack) return false;
-  if (offerBuggyBlockerEffect(state)) return true;
-  const kind = resolved?.kind;
-  const katakuriAttackerAnswered =
-    kind === "katakuri-leader" && resolved.playerId === attack.attackerPlayerId;
-  if (
-    kind !== "nami-leader" &&
-    (kind !== "katakuri-leader" || katakuriAttackerAnswered)
-  ) {
-    if (offerKatakuriLeaderEffect(state, !katakuriAttackerAnswered))
-      return true;
-  }
-  if (kind !== "nami-leader" && !katakuriAttackerAnswered) {
-    if (offerNamiLeaderEffect(state)) return true;
-  }
   if (offerLeaderWatcherEffect(state, events)) return true;
   return offerOnOpponentAttackEffect(state, events);
 }

@@ -40,6 +40,71 @@ const bigBodyRider = (bind: string): MechanicEffect => ({
 export const op11BattleMechanics: SetMechanics = {
   whenAttacking: [
     [
+      "OP11-009",
+      {
+        oncePerTurn: false,
+        program: {
+          effect: {
+            kind: "if",
+            condition: {
+              kind: "source-attached-don",
+              operator: "gte",
+              value: 2,
+            },
+            then: {
+              kind: "choose",
+              selector: {
+                player: "opponent",
+                zone: "board",
+                category: "character",
+              },
+              bind: "op11-009-debuff",
+              min: 0,
+              max: 1,
+              effect: {
+                kind: "modify-power",
+                binding: "op11-009-debuff",
+                amount: -2_000,
+                expiresAfterTurns: 1,
+              },
+            },
+          },
+        },
+      },
+    ],
+    [
+      "OP11-062",
+      {
+        oncePerTurn: true,
+        oncePerTurnKey: "OP11-062",
+        requires: { fieldDon: 1 },
+        program: {
+          effect: {
+            kind: "optional",
+            effect: {
+              kind: "sequence",
+              effects: [
+                { kind: "return-don", player: "self", count: 1 },
+                {
+                  kind: "look-at",
+                  player: "opponent",
+                  count: 1,
+                  bind: "op11-062-top",
+                },
+                {
+                  kind: "battle-power",
+                  player: "self",
+                  amount: 1_000,
+                  target: { isLeader: true },
+                  binding: SOURCE_BINDING,
+                },
+              ],
+            },
+          },
+        },
+      },
+    ],
+    [
       "OP11-006",
       {
         oncePerTurn: false,
@@ -272,6 +337,63 @@ export const op11BattleMechanics: SetMechanics = {
   ],
   onOpponentAttack: [
     [
+      "OP11-041",
+      {
+        oncePerTurn: true,
+        oncePerTurnKey: "OP11-041-def",
+        requires: { handCards: 1, leaderDon: 1 },
+        program: {
+          effect: {
+            kind: "optional",
+            effect: payFromHand(
+              { player: "self", zone: "hand" },
+              "op11-041-cost",
+              1,
+              {
+                kind: "modify-power",
+                binding: SOURCE_BINDING,
+                amount: 2_000,
+                expiresAfterTurns: 0,
+              },
+            ),
+          },
+        },
+      },
+    ],
+    [
+      "OP11-062",
+      {
+        oncePerTurn: true,
+        oncePerTurnKey: "OP11-062",
+        offerRegardlessOfBattleTarget: true,
+        requires: { fieldDon: 1 },
+        program: {
+          effect: {
+            kind: "optional",
+            effect: {
+              kind: "sequence",
+              effects: [
+                { kind: "return-don", player: "self", count: 1 },
+                {
+                  kind: "look-at",
+                  player: "opponent",
+                  count: 1,
+                  bind: "op11-062-top",
+                },
+                {
+                  kind: "battle-power",
+                  player: "self",
+                  amount: 1_000,
+                  target: { isLeader: true },
+                  binding: SOURCE_BINDING,
+                },
+              ],
+            },
+          },
+        },
+      },
+    ],
+    [
       "OP11-025",
       {
         oncePerTurn: true,
@@ -380,6 +502,20 @@ export const op11BattleMechanics: SetMechanics = {
     ],
   ],
   counterEvent: [
+    [
+      "OP11-079",
+      {
+        cost: 1,
+        power: 0,
+        program: {
+          effect: guessDeckTopCost({
+            kind: "battle-power",
+            player: "self",
+            amount: 5_000,
+          }),
+        },
+      },
+    ],
     [
       "OP11-019",
       {

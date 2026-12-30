@@ -1163,4 +1163,23 @@ export const op16MainMechanics: SetMechanics = {
       },
     ],
   ],
+  onEndOfYourTurn: [
+    [
+      "OP16-073",
+      {
+        effect: donMinus(2, {
+          kind: "sequence",
+          effects: [
+            { kind: "update", binding: SOURCE_BINDING, rested: false },
+            {
+              kind: "grant-keyword",
+              binding: SOURCE_BINDING,
+              keyword: "Blocker",
+              expiresAfterTurns: 1,
+            },
+          ],
+        }),
+      },
+    ],
+  ],
 };

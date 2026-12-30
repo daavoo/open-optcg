@@ -140,7 +140,7 @@ describe("a Leader hit onto a banked body", () => {
       attackerInstanceId: "p2-leader",
       targetInstanceId: "p1-leader",
     });
-    while (game.state.activePlayer === "p2") game.play({ summary: "Skip" });
+    while (game.state.activePlayer === "p2") game.play({ optionId: "skip" });
 
     expect(game.state.phase).toBe("block");
     expect((await chosen(game)).type).toBe("pass");

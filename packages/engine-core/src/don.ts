@@ -57,64 +57,25 @@ export function addDonFromDeck(
   return moved.length;
 }
 
-const ON_DON_RETURNED_REACTIONS: readonly {
+export interface DonReturnedReaction {
   cardNumber: string;
   turn: "own" | "opponent";
-  when?: (state: GameState, playerId: PlayerId) => boolean;
-  apply: (state: GameState, playerId: PlayerId, events: PublicEvent[]) => void;
-}[] = [
-  {
-    cardNumber: "OP17-062",
-    turn: "own",
-    apply: (state, playerId, events) => {
-      const added = addDonFromDeck(state, playerId, 1, "active");
-      if (added > 0) {
-        events.push({
-          type: "don-added",
-          playerId,
-          count: added,
-          rested: false,
-          sourceCardNumber: "OP17-062",
-        });
-      }
-      const player = state.players[playerId];
-      const activated = player.restedDon.splice(0, 1);
-      player.activeDon.push(...activated);
-      if (activated.length > 0) {
-        events.push({
-          type: "don-activated",
-          playerId,
-          count: activated.length,
-          sourceCardNumber: "OP17-062",
-        });
-      }
-    },
-  },
-  {
-    cardNumber: "OP14-068",
-    turn: "opponent",
-    when: (state, playerId) =>
-      hasCardType(
-        state.players[playerId].leaderCardNumber,
-        "Donquixote Pirates",
-      ),
-    apply: (state, playerId, events) => {
-      const added = addDonFromDeck(state, playerId, 1, "rested");
-      if (added > 0) {
-        events.push({
-          type: "don-added",
-          playerId,
-          count: added,
-          rested: true,
-          sourceCardNumber: "OP14-068",
-        });
-      }
-    },
-  },
-];
+  leaderHasType?: string;
+  mandatoryOncePerTurn?: true;
+  addDon?: { count: number; posture: "active" | "rested" };
+  activateDon?: number;
+}
+
+export let DON_RETURNED_REACTIONS: readonly DonReturnedReaction[] = [];
+
+export function registerDonReturnedReactions(
+  reactions: readonly DonReturnedReaction[],
+): void {
+  DON_RETURNED_REACTIONS = reactions;
+}
 
 export function donReturnedReactionCards(): readonly string[] {
-  return ON_DON_RETURNED_REACTIONS.map((reaction) => reaction.cardNumber);
+  return DON_RETURNED_REACTIONS.map((reaction) => reaction.cardNumber);
 }
 
 export function returnDonToDeck(
@@ -176,42 +137,52 @@ export function returnDonToDeck(
     ]),
   );
   if (returned.length > 0) {
-    if (state.turnPlayerId === playerId) {
-      // ST34-001 mandatory trigger spends its once-per-turn use even if Leader check fails or DON!! deck is empty (Bandai ST34-001 Q&A 1).
-      const bigMomLeader = hasCardType(
-        player.leaderCardNumber,
-        "Big Mom Pirates",
-      );
-      for (const katakuri of player.board.filter(
-        (card) => card.cardNumber === "ST34-001",
-      )) {
-        const key = `${state.turn}:${playerId}:${katakuri.instanceId}:don-return`;
-        if (state.oncePerTurn.includes(key)) continue;
-        state.oncePerTurn.push(key);
-        if (!bigMomLeader) continue;
-        const given = addDonFromDeck(state, playerId, 2, "rested");
-        if (given > 0) {
-          events.push({
-            type: "don-added",
-            playerId,
-            count: given,
-            rested: true,
-            sourceCardNumber: katakuri.cardNumber,
-          });
-        }
-      }
-    }
-    for (const reaction of ON_DON_RETURNED_REACTIONS) {
-      const onOwnTurn = state.turnPlayerId === playerId;
+    const onOwnTurn = state.turnPlayerId === playerId;
+    for (const reaction of DON_RETURNED_REACTIONS) {
       if (reaction.turn === "own" ? !onOwnTurn : onOwnTurn) continue;
-      if (reaction.when && !reaction.when(state, playerId)) continue;
+      const leaderMatches =
+        reaction.leaderHasType === undefined ||
+        hasCardType(player.leaderCardNumber, reaction.leaderHasType);
+      if (!reaction.mandatoryOncePerTurn && !leaderMatches) continue;
       for (const card of player.board.filter(
         (entry) => entry.cardNumber === reaction.cardNumber,
       )) {
-        const key = `${state.turn}:${playerId}:${card.instanceId}:don-returned-reaction`;
+        const key = reaction.mandatoryOncePerTurn
+          ? `${state.turn}:${playerId}:${card.instanceId}:don-return`
+          : `${state.turn}:${playerId}:${card.instanceId}:don-returned-reaction`;
         if (state.oncePerTurn.includes(key)) continue;
+        // Mandatory triggers spend their once-per-turn use even if the Leader check fails or DON!! deck is empty.
         state.oncePerTurn.push(key);
-        reaction.apply(state, playerId, events);
+        if (!leaderMatches) continue;
+        if (reaction.addDon) {
+          const added = addDonFromDeck(
+            state,
+            playerId,
+            reaction.addDon.count,
+            reaction.addDon.posture,
+          );
+          if (added > 0) {
+            events.push({
+              type: "don-added",
+              playerId,
+              count: added,
+              rested: reaction.addDon.posture === "rested",
+              sourceCardNumber: reaction.cardNumber,
+            });
+          }
+        }
+        if (reaction.activateDon) {
+          const activated = player.restedDon.splice(0, reaction.activateDon);
+          player.activeDon.push(...activated);
+          if (activated.length > 0) {
+            events.push({
+              type: "don-activated",
+              playerId,
+              count: activated.length,
+              sourceCardNumber: reaction.cardNumber,
+            });
+          }
+        }
       }
     }
   }

@@ -363,13 +363,6 @@ function payDonEqualize(
   return true;
 }
 
-export function kidLeaderEndOfTurnKey(
-  state: GameState,
-  playerId: PlayerId,
-): string {
-  return `${state.turn}:${playerId}:OP10-099:end-of-turn`;
-}
-
 export function endTurn(
   state: GameState,
   events: PublicEvent[],
@@ -380,35 +373,6 @@ export function endTurn(
   state.activePlayer = playerId;
   const player = state.players[playerId];
   if (payDonEqualize(state, playerId, events, db)) return;
-  if (
-    player.leaderCardNumber === "OP10-099" &&
-    !leaderEffectsNegated(state, playerId) &&
-    !state.oncePerTurn.includes(kidLeaderEndOfTurnKey(state, playerId)) &&
-    player.life.length > 0 &&
-    player.life[0]?.faceUp !== true
-  ) {
-    const eligibleInstanceIds = player.board
-      .filter((card) => {
-        const definition = db.require(card.cardNumber);
-        return (
-          definition.types.includes("Supernovas") &&
-          definition.cost !== null &&
-          definition.cost >= 3 &&
-          definition.cost <= 8
-        );
-      })
-      .map((card) => card.instanceId);
-    if (eligibleInstanceIds.length > 0) {
-      state.pendingEffect = {
-        kind: "kid-leader-end-turn",
-        playerId,
-        sourceCardNumber: "OP10-099",
-        sourceInstanceId: leaderInstanceId(playerId),
-        eligibleInstanceIds,
-      };
-      return;
-    }
-  }
   // Pay OP14-031 DON!! refund before [End of Your Turn] cards so they see active DON!!; drop stale prior-turn bookings.
   if (state.endOfTurnDonActivation) {
     for (const booking of state.endOfTurnDonActivation) {
@@ -528,28 +492,6 @@ export function endTurn(
       return;
     }
     if (result.events.length > 0) events.push(...result.events);
-  }
-  if (fieldDonCount(state, playerId) >= 2) {
-    const borsalinoInstanceIds = player.board
-      .filter(
-        (card) =>
-          card.cardNumber === "OP16-073" &&
-          !effectsNegated(state, card.instanceId) &&
-          !state.oncePerTurn.includes(
-            `${state.turn}:${playerId}:${card.instanceId}:borsalino-end-turn`,
-          ),
-      )
-      .map((card) => card.instanceId);
-    if (borsalinoInstanceIds.length > 0) {
-      state.pendingEffect = {
-        kind: "borsalino-end-turn",
-        playerId,
-        sourceCardNumber: "OP16-073",
-        sourceInstanceId: borsalinoInstanceIds[0]!,
-        eligibleInstanceIds: borsalinoInstanceIds,
-      };
-      return;
-    }
   }
   completeEndTurn(state, events);
 }

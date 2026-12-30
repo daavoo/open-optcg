@@ -17,12 +17,6 @@ function pendingCards(state: GameState, playerId: "p1" | "p2"): CardInstance[] {
   const cards: CardInstance[] = [];
   for (const pending of pendingEffectChain(state.pendingEffect)) {
     if (
-      (pending.kind === "search-top-five" || pending.kind === "navy-search") &&
-      pending.playerId === playerId
-    ) {
-      cards.push(...pending.revealed);
-    }
-    if (
       pending.kind === "character-area-replacement" &&
       pending.playerId === playerId
     ) {

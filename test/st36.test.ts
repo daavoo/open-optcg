@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
+  createOnKoResult,
   getLegalActions,
   observe,
   type GameState,
@@ -102,7 +103,25 @@ describe("ST36 rules", () => {
       state,
       action(state, (candidate) => candidate.type === "pass"),
     );
-    expect(state.pendingEffect?.kind).toBe("kid-leader-end-turn");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(state.pendingEffect?.sourceCardNumber).toBe("OP10-099");
+    state = submit(
+      state,
+      action(
+        state,
+        (candidate) =>
+          candidate.type === "resolve-effect" && candidate.optionId === "apply",
+      ),
+    );
+    state = submit(
+      state,
+      action(
+        state,
+        (candidate) =>
+          candidate.type === "resolve-effect" &&
+          candidate.optionId === "p1-life",
+      ),
+    );
     state = submit(
       state,
       action(
@@ -154,7 +173,17 @@ describe("ST36 rules", () => {
       state,
       action(state, (candidate) => candidate.type === "pass"),
     );
-    expect(state.pendingEffect?.kind).toBe("kid-leader-end-turn");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(state.pendingEffect?.sourceCardNumber).toBe("OP10-099");
+    state = submit(
+      state,
+      action(
+        state,
+        (candidate) =>
+          candidate.type === "resolve-effect" &&
+          candidate.optionId === "reaction:p1-leader",
+      ),
+    );
     state = submit(
       state,
       action(
@@ -220,7 +249,16 @@ describe("ST36 rules", () => {
       action(
         state,
         (candidate) =>
-          candidate.type === "resolve-effect" && candidate.optionId === "top",
+          candidate.type === "resolve-effect" && candidate.optionId === "apply",
+      ),
+    );
+    state = submit(
+      state,
+      action(
+        state,
+        (candidate) =>
+          candidate.type === "resolve-effect" &&
+          candidate.optionId === "p1-life",
       ),
     );
     state = submit(
@@ -251,6 +289,14 @@ describe("ST36 rules", () => {
       action(
         state,
         (candidate) =>
+          candidate.type === "resolve-effect" && candidate.optionId === "apply",
+      ),
+    );
+    state = submit(
+      state,
+      action(
+        state,
+        (candidate) =>
           candidate.type === "resolve-effect" && candidate.optionId === "law",
       ),
     );
@@ -268,8 +314,15 @@ describe("ST36 rules", () => {
       action(
         state,
         (candidate) =>
-          candidate.type === "resolve-effect" &&
-          candidate.optionId === "top:small",
+          candidate.type === "resolve-effect" && candidate.optionId === "small",
+      ),
+    );
+    state = submit(
+      state,
+      action(
+        state,
+        (candidate) =>
+          candidate.type === "resolve-effect" && candidate.optionId === "top",
       ),
     );
     expect(state.players.p2.board).toEqual([]);
@@ -288,8 +341,7 @@ describe("ST36 rules", () => {
     expect(
       getLegalActions(state, "p1").some(
         (candidate) =>
-          candidate.type === "resolve-effect" &&
-          candidate.optionId === "search-select:hit",
+          candidate.type === "resolve-effect" && candidate.optionId === "hit",
       ),
     ).toBe(true);
   });
@@ -399,13 +451,20 @@ describe("ST36 rules", () => {
     let state = scenario();
     state.players.p1.hand = [card("discard", "OP10-101")];
     state.players.p1.deck = [card("new-life", "P-088")];
-    state.pendingEffect = {
-      kind: "discard-for-life",
-      playerId: "p1",
-      sourceCardNumber: "ST36-001",
-      sourceInstanceId: "cavendish",
-      eligibleInstanceIds: ["discard"],
-    };
+    state.pendingEffect = createOnKoResult(
+      state,
+      "p1",
+      card("cavendish", "ST36-001"),
+      "p2",
+    ).pending;
+    state = submit(
+      state,
+      action(
+        state,
+        (candidate) =>
+          candidate.type === "resolve-effect" && candidate.optionId === "apply",
+      ),
+    );
     state = submit(
       state,
       action(
@@ -418,13 +477,12 @@ describe("ST36 rules", () => {
     expect(state.players.p1.life[0]?.cardNumber).toBe("P-088");
 
     state = scenario();
-    state.pendingEffect = {
-      kind: "trash-opponent-life",
-      playerId: "p1",
-      targetPlayerId: "p2",
-      sourceCardNumber: "OP10-109",
-      sourceInstanceId: "hawkins",
-    };
+    state.pendingEffect = createOnKoResult(
+      state,
+      "p1",
+      card("hawkins", "OP10-109"),
+      "p2",
+    ).pending;
     state = submit(
       state,
       action(
@@ -437,13 +495,12 @@ describe("ST36 rules", () => {
 
     state = scenario();
     state.players.p1.hand = [card("law", "P-088")];
-    state.pendingEffect = {
-      kind: "free-play-rested",
-      playerId: "p1",
-      sourceCardNumber: "OP12-113",
-      sourceInstanceId: "zoro",
-      eligibleInstanceIds: ["law"],
-    };
+    state.pendingEffect = createOnKoResult(
+      state,
+      "p1",
+      card("zoro", "OP12-113"),
+      "p2",
+    ).pending;
     state = submit(
       state,
       action(
@@ -458,20 +515,20 @@ describe("ST36 rules", () => {
     });
 
     state = scenario();
+    setTurnPlayer(state, "p2");
     state.players.p1.hand = [card("barto", "ST36-004"), card("law", "P-088")];
     state.players.p1.deck = [
       card("draw-a", "OP10-101"),
       card("draw-b", "OP10-101"),
     ];
-    state.pendingEffect = {
-      kind: "free-play-rested",
-      playerId: "p1",
-      sourceCardNumber: "OP12-113",
-      sourceInstanceId: "zoro",
-      eligibleInstanceIds: ["barto"],
-      resumePhase: "main",
-      resumePlayerId: "p2",
-    };
+    state.pendingEffect = createOnKoResult(
+      state,
+      "p1",
+      card("zoro", "OP12-113"),
+      "p2",
+    ).pending;
+    state.pendingEffectResume = { phase: "main", playerId: "p2" };
+    state.activePlayer = "p1";
     state = submit(
       state,
       action(
@@ -480,7 +537,16 @@ describe("ST36 rules", () => {
           candidate.type === "resolve-effect" && candidate.optionId === "barto",
       ),
     );
-    expect(state.pendingEffect?.kind).toBe("discard-supernova-draw-two");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(state.pendingEffect?.sourceCardNumber).toBe("ST36-004");
+    state = submit(
+      state,
+      action(
+        state,
+        (candidate) =>
+          candidate.type === "resolve-effect" && candidate.optionId === "apply",
+      ),
+    );
     state = submit(
       state,
       action(
@@ -511,7 +577,15 @@ describe("ST36 rules", () => {
         state,
         (candidate) =>
           candidate.type === "resolve-trigger" &&
-          candidate.optionId === "small",
+          candidate.optionId === "activate",
+      ),
+    );
+    state = submit(
+      state,
+      action(
+        state,
+        (candidate) =>
+          candidate.type === "resolve-effect" && candidate.optionId === "small",
       ),
     );
 
@@ -587,7 +661,7 @@ describe("ST36 rules", () => {
           candidate.optionId === "activate",
       ),
     );
-    expect(state.pendingEffect?.kind).toBe("draw-trash");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
 
     state = triggered("P-088");
     state.players.p2.life = [];
@@ -610,7 +684,15 @@ describe("ST36 rules", () => {
         state,
         (candidate) =>
           candidate.type === "resolve-trigger" &&
-          candidate.optionId === "small",
+          candidate.optionId === "activate",
+      ),
+    );
+    state = submit(
+      state,
+      action(
+        state,
+        (candidate) =>
+          candidate.type === "resolve-effect" && candidate.optionId === "small",
       ),
     );
     expect(state.players.p2.board).toEqual([]);
@@ -627,6 +709,6 @@ describe("ST36 rules", () => {
           candidate.optionId === "activate",
       ),
     );
-    expect(state.pendingEffect?.kind).toBe("search-top-five");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
   });
 });

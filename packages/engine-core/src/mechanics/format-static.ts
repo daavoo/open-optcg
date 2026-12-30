@@ -1,12 +1,16 @@
-import { cardAttributes } from "@one-piece-sim/cards";
+import type { StaticAbility } from "../static-abilities.js";
 import {
   always,
-  attachedDon,
+  and,
+  attachedDonAtLeast,
+  cmp,
+  constVal,
   handTrashedThisTurn,
-  totalGivenDon,
-  turnPlayer,
+  isOpponentTurn,
+  leaderAttribute,
+  totalGivenDonNum,
+  whenVal,
 } from "./static-shared.js";
-import type { StaticAbility } from "../static-abilities.js";
 
 export const formatStaticAbilities: readonly StaticAbility[] = [
   // Keep Opponent's Turn gate on Blocker too so observe() does not report Blocker on controller's own turn.
@@ -15,9 +19,7 @@ export const formatStaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Blocker",
-      when: (context) =>
-        turnPlayer(context) !== context.playerId &&
-        totalGivenDon(context.state, context.playerId) >= 3,
+      when: and(isOpponentTurn, cmp(totalGivenDonNum(), "gte", 3)),
     },
   },
   {
@@ -25,25 +27,21 @@ export const formatStaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        turnPlayer(context) !== context.playerId &&
-        totalGivenDon(context.state, context.playerId) >= 3
-          ? 3000
-          : 0,
+      value: whenVal(
+        and(isOpponentTurn, cmp(totalGivenDonNum(), "gte", 3)),
+        3000,
+      ),
     },
   },
   {
     cardNumber: "ST31-001",
     scope: "self",
-    keyword: { keyword: "Rush", when: (context) => attachedDon(context) >= 2 },
+    keyword: { keyword: "Rush", when: attachedDonAtLeast(2) },
   },
   {
     cardNumber: "ST31-004",
     scope: "self",
-    keyword: {
-      keyword: "Rush",
-      when: (context) => totalGivenDon(context.state, context.playerId) >= 3,
-    },
+    keyword: { keyword: "Rush", when: cmp(totalGivenDonNum(), "gte", 3) },
   },
   {
     cardNumber: "ST32-005",
@@ -53,20 +51,12 @@ export const formatStaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "ST32-004",
     scope: "self",
-    keyword: {
-      keyword: "Rush: Character",
-      when: (context) =>
-        cardAttributes(
-          context.db.require(
-            context.state.players[context.playerId].leaderCardNumber,
-          ),
-        ).includes("Slash"),
-    },
+    keyword: { keyword: "Rush: Character", when: leaderAttribute("Slash") },
   },
   {
     cardNumber: "ST35-004",
     scope: "self",
-    cost: () => 1,
+    cost: constVal(1),
     keyword: { keyword: "Blocker", when: always },
   },
   // Bandai ST33-004 Q&A 1: hand trash from either player's effect triggers this cost reduction.
@@ -74,6 +64,6 @@ export const formatStaticAbilities: readonly StaticAbility[] = [
     cardNumber: "ST33-004",
     scope: "self",
     costZone: "hand",
-    cost: (context) => (handTrashedThisTurn(context) ? -3 : 0),
+    cost: whenVal(handTrashedThisTurn, -3),
   },
 ];

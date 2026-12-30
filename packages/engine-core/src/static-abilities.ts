@@ -7,6 +7,19 @@ import {
 import { storedBasePower } from "./base-power.js";
 import type { PlayerId } from "@one-piece-sim/protocol";
 import type { BoardCard, CardInstance, GameState } from "./model.js";
+import {
+  evalStaticCondition,
+  evalStaticSetBase,
+  evalStaticValue,
+  matchesDefFilter,
+  type StaticBattleKoAttacker,
+  type StaticCondition,
+  type StaticDefFilter,
+  type StaticEvalContext,
+  type StaticEvalHooks,
+  type StaticSetBaseExpr,
+  type StaticValueExpr,
+} from "./static-dsl.js";
 
 export type Keyword =
   | "Blocker"
@@ -16,17 +29,17 @@ export type Keyword =
   | "Double Attack"
   | "Banish";
 
-export interface AbilityContext {
-  state: GameState;
-  playerId: PlayerId;
-  card: CardInstance;
-  isLeader: boolean;
-  db: CardDatabase;
-}
+export type PowerLayer =
+  | { kind: "set-base"; value: StaticSetBaseExpr }
+  | { kind: "add"; value: StaticValueExpr };
 
-type PowerLayer =
-  | { kind: "set-base"; value: (context: AbilityContext) => number | undefined }
-  | { kind: "add"; value: (context: AbilityContext) => number };
+export interface StaticHandCounter {
+  filter: StaticDefFilter;
+  when?: StaticCondition;
+  setTo?: number;
+  add?: number;
+  zeroCounterOnly?: true;
+}
 
 export interface StaticAbility {
   cardNumber: string;
@@ -38,36 +51,119 @@ export interface StaticAbility {
     | "opponent-board-aura"
     | "stage-aura"
     | "opponent-stage-aura";
-  // Read by card-support tests for continuous rows implementing timed clauses (e.g. OP16-055 applies only while attack is open).
+  // Read by card-support tests for continuous rows implementing timed clauses.
   implementsClause?: "[When Attacking]";
   power?: PowerLayer;
-  // Per Bandai OP-17 Q&A, scope: "self" cost layers apply only on the controller's field (not hand/trash/deck) unless costZone is set.
-  cost?: (context: AbilityContext) => number;
+  // Per Bandai OP-17 Q&A, scope: "self" cost layers apply only on the controller's field unless costZone is set.
+  cost?: StaticValueExpr;
   costZone?: "hand";
-  handCounter?: { category: string; amount: number };
-  keyword?: { keyword: Keyword; when: (context: AbilityContext) => boolean };
+  handCounter?: StaticHandCounter;
+  keyword?: { keyword: Keyword; when: StaticCondition };
   readsDon?: readonly DonCountRead[];
-  attacksActive?: (context: AbilityContext) => boolean;
-  charactersPlayRested?: (context: AbilityContext) => boolean;
-  trashPlayRush?: (context: AbilityContext, cardNumber: string) => boolean;
+  attacksActive?: StaticCondition;
+  charactersPlayRested?: StaticCondition;
+  trashPlayRush?: StaticCondition;
   // Applies only to rules-based Life damage (not effects that add a Life card to hand).
-  faceUpLifeGoesToDeckBottom?: (context: AbilityContext) => boolean;
-  donPhaseDonToLeader?: (context: AbilityContext) => boolean;
-  battleKoImmune?: (
-    context: AbilityContext,
-    attacker: BattleKoAttacker,
-  ) => boolean;
-  winsOnOpponentBlock?: (context: AbilityContext) => boolean;
-  onPlayNegated?: (context: AbilityContext) => boolean;
-  attackBlocked?: (context: AbilityContext) => boolean;
-  blocksRefresh?: (context: AbilityContext) => boolean;
-  handPlayDiscount?: (context: AbilityContext) => number;
-  effectPlayFromHandBarred?: (context: AbilityContext) => boolean;
-  restImmune?: (context: AbilityContext) => boolean;
+  faceUpLifeGoesToDeckBottom?: StaticCondition;
+  donPhaseDonToLeader?: StaticCondition;
+  battleKoImmune?: StaticCondition;
+  winsOnOpponentBlock?: StaticCondition;
+  onPlayNegated?: StaticCondition;
+  attackBlocked?: StaticCondition;
+  blocksRefresh?: StaticCondition;
+  handPlayDiscount?: StaticValueExpr;
+  effectPlayFromHandBarred?: StaticCondition;
+  restImmune?: StaticCondition;
+  negatesOwnExceptTypeIncluding?: string;
+  selfNegatedWhen?: StaticCondition;
+  blocksOwnRemovalOfOpponent?: StaticCondition;
+  taunt?: StaticCondition;
 }
+
+export interface RemovalImmunity {
+  cardNumber: string;
+  from: "opponent" | "any";
+  koOnly?: true;
+  protects?: StaticDefFilter;
+  when?: StaticCondition;
+  readsDon?: readonly DonCountRead[];
+  bySource?: StaticDefFilter;
+}
+
+type DonCountRead = "own-ceiling" | "opponent";
 
 export const opponentOf = (playerId: PlayerId): PlayerId =>
   playerId === "p1" ? "p2" : "p1";
+
+const HOOKS: StaticEvalHooks = {
+  costOf,
+  baseEffectiveCost,
+  leaderEffectsNegated,
+  staticPower,
+  boardCardPower,
+  cardBasePower,
+  costStaysAtLeast,
+};
+
+function evalCtx(
+  state: GameState,
+  playerId: PlayerId,
+  card: CardInstance,
+  isLeader: boolean,
+  db: CardDatabase,
+  extra?: Partial<StaticEvalContext>,
+): StaticEvalContext {
+  return { state, playerId, card, isLeader, db, ...extra };
+}
+
+function sourceOwnerFor(
+  ability: StaticAbility,
+  context: StaticEvalContext,
+): PlayerId {
+  return ability.scope === "opponent-aura" ||
+    ability.scope === "opponent-board-aura" ||
+    ability.scope === "opponent-stage-aura"
+    ? opponentOf(context.playerId)
+    : context.playerId;
+}
+
+function withSourceOwner(
+  ability: StaticAbility,
+  context: StaticEvalContext,
+): StaticEvalContext {
+  return { ...context, sourceOwnerId: sourceOwnerFor(ability, context) };
+}
+
+function costStaysAtLeast(
+  context: StaticEvalContext,
+  excludeCardNumber: string,
+  min: number,
+  delta: number,
+): boolean {
+  const onBoard = context.state.players[context.playerId].board.find(
+    (card) => card.instanceId === context.card.instanceId,
+  );
+  if (!onBoard) return false;
+  const printed = context.db.require(context.card.cardNumber).cost ?? 0;
+  const others = (include: (ability: StaticAbility) => boolean) =>
+    staticCostDeltaWhere(
+      context.state,
+      context.playerId,
+      context.card,
+      context.db,
+      (ability) => ability.cardNumber !== excludeCardNumber && include(ability),
+    );
+  const first = others(
+    (ability) =>
+      ability.scope === "opponent-aura" ||
+      ability.scope === "opponent-board-aura",
+  );
+  if (printed + first < min) return false;
+  const temporary = (onBoard.costModifiers ?? [])
+    .filter((modifier) => modifier.expiresAtTurn >= context.state.turn)
+    .reduce((total, modifier) => total + modifier.amount, 0);
+  return printed + others(() => true) + temporary + delta >= min;
+}
 
 // Lives here (not queries.ts) to avoid an import cycle; cost layers must never query card costs or staticCostDelta will recurse.
 export function costOf(
@@ -109,15 +205,23 @@ export function effectsNegated(state: GameState, instanceId: string): boolean {
 }
 
 function continuouslyNegated(state: GameState, instanceId: string): boolean {
+  if (continuousNegators.length === 0) return false;
   for (const playerId of ["p1", "p2"] as const) {
     const player = state.players[playerId];
-    const roger = player.board.some((card) => card.cardNumber === "OP13-064");
-    if (!roger) continue;
-    // OP13-064's {Roger Pirates} exclusion qualifies Characters only; the Leader is negated regardless of its type.
-    if (instanceId === `${playerId}-leader`) return true;
-    const own = player.board.find((card) => card.instanceId === instanceId);
-    if (own) {
-      return !hasCardTypeIncluding(own.cardNumber, "Roger Pirates");
+    for (const ability of continuousNegators) {
+      const present = player.board.some(
+        (card) => card.cardNumber === ability.cardNumber,
+      );
+      if (!present) continue;
+      // The type exclusion qualifies Characters only; the Leader is negated regardless of its type.
+      if (instanceId === `${playerId}-leader`) return true;
+      const own = player.board.find((card) => card.instanceId === instanceId);
+      if (own) {
+        return !hasCardTypeIncluding(
+          own.cardNumber,
+          ability.negatesOwnExceptTypeIncluding!,
+        );
+      }
     }
   }
   return false;
@@ -152,19 +256,7 @@ export function clearExpiredNegations(state: GameState): void {
   else state.negatedEffects = live;
 }
 
-export interface RemovalImmunity {
-  cardNumber: string;
-  from: "opponent" | "any";
-  koOnly?: true;
-  protects?: (definition: CardDefinition) => boolean;
-  when?: (state: GameState, ownerId: PlayerId, card: CardInstance) => boolean;
-  readsDon?: readonly DonCountRead[];
-  bySource?: (source: CardDefinition) => boolean;
-}
-
-type DonCountRead = "own-ceiling" | "opponent";
-
-let REMOVAL_IMMUNITIES: readonly RemovalImmunity[] = [];
+export let REMOVAL_IMMUNITIES: readonly RemovalImmunity[] = [];
 
 export let STATIC_OWN_DON_CEILING_CARDS: ReadonlySet<string> = new Set();
 
@@ -196,12 +288,31 @@ function immunityHolds(
   card: CardInstance,
   removalKind: "ko" | "off-field",
   source: CardDefinition | undefined,
+  sourcePlayerId: PlayerId,
+  sourceInstanceId: string | undefined,
+  db: CardDatabase,
 ): boolean {
-  return (
-    (immunity.koOnly !== true || removalKind === "ko") &&
-    (immunity.bySource === undefined ||
-      (source !== undefined && immunity.bySource(source))) &&
-    (immunity.when?.(state, ownerId, card) ?? true)
+  if (immunity.koOnly === true && removalKind !== "ko") return false;
+  if (immunity.bySource !== undefined) {
+    if (source === undefined) return false;
+    const sourceOnBoard =
+      sourceInstanceId === undefined
+        ? undefined
+        : state.players[sourcePlayerId].board.find(
+            (candidate) => candidate.instanceId === sourceInstanceId,
+          );
+    const sourceBasePower = sourceOnBoard
+      ? cardBasePower(state, sourcePlayerId, sourceOnBoard, db)
+      : (source.power ?? undefined);
+    if (!matchesDefFilter(source, immunity.bySource, sourceBasePower)) {
+      return false;
+    }
+  }
+  if (immunity.when === undefined) return true;
+  return evalStaticCondition(
+    immunity.when,
+    evalCtx(state, ownerId, card, false, db),
+    HOOKS,
   );
 }
 
@@ -213,25 +324,28 @@ export function isRestImmune(
 ): boolean {
   const own = bySelf.get(card.cardNumber);
   if (!own || effectsNegated(state, card.instanceId)) return false;
-  const context: AbilityContext = {
-    state,
-    playerId,
-    card,
-    isLeader: false,
-    db,
-  };
-  return own.some((ability) => ability.restImmune?.(context) === true);
+  const context = evalCtx(state, playerId, card, false, db);
+  return own.some(
+    (ability) =>
+      ability.restImmune !== undefined &&
+      evalStaticCondition(ability.restImmune, context, HOOKS),
+  );
 }
 
 export function characterEffectsSwitchedOff(
   state: GameState,
   playerId: PlayerId,
   card: CardInstance,
+  db: CardDatabase = cards,
 ): boolean {
   if (effectsNegated(state, card.instanceId)) return true;
-  return (
-    card.cardNumber === "OP14-056" &&
-    state.handTrashedByEffectOnTurn?.[playerId] === state.turn
+  const own = bySelf.get(card.cardNumber);
+  if (!own) return false;
+  const context = evalCtx(state, playerId, card, false, db);
+  return own.some(
+    (ability) =>
+      ability.selfNegatedWhen !== undefined &&
+      evalStaticCondition(ability.selfNegatedWhen, context, HOOKS),
   );
 }
 
@@ -247,12 +361,33 @@ export function isRemovalImmune(
 ): boolean {
   const source =
     sourceCardNumber === undefined ? undefined : db.get(sourceCardNumber);
-  if (
-    sourcePlayerId !== ownerId &&
-    state.players[sourcePlayerId].leaderCardNumber === "OP14-079" &&
-    !leaderEffectsNegated(state, sourcePlayerId)
-  ) {
-    return true;
+  if (sourcePlayerId !== ownerId) {
+    const sourceLeader = state.players[sourcePlayerId].leaderCardNumber;
+    const sourceOwn = bySelf.get(sourceLeader);
+    if (
+      sourceOwn &&
+      !leaderEffectsNegated(state, sourcePlayerId) &&
+      sourceOwn.some(
+        (ability) =>
+          ability.blocksOwnRemovalOfOpponent !== undefined &&
+          evalStaticCondition(
+            ability.blocksOwnRemovalOfOpponent,
+            evalCtx(
+              state,
+              sourcePlayerId,
+              {
+                instanceId: `${sourcePlayerId}-leader`,
+                cardNumber: sourceLeader,
+              },
+              true,
+              db,
+            ),
+            HOOKS,
+          ),
+      )
+    ) {
+      return true;
+    }
   }
   // Checked before the own-source guard because "any" immunities (e.g. Denjiro) block the controller's own effects too.
   if (
@@ -262,7 +397,17 @@ export function isRemovalImmune(
         immunity.from === "any" &&
         immunity.protects === undefined &&
         immunity.cardNumber === card.cardNumber &&
-        immunityHolds(immunity, state, ownerId, card, removalKind, source),
+        immunityHolds(
+          immunity,
+          state,
+          ownerId,
+          card,
+          removalKind,
+          source,
+          sourcePlayerId,
+          sourceInstanceId,
+          db,
+        ),
     )
   ) {
     return true;
@@ -288,42 +433,45 @@ export function isRemovalImmune(
   if (
     REMOVAL_IMMUNITIES.some(
       (aura) =>
-        aura.protects?.(db.require(card.cardNumber)) === true &&
+        aura.protects !== undefined &&
+        matchesDefFilter(db.require(card.cardNumber), aura.protects) &&
         state.players[ownerId].board.some(
           (candidate) =>
             candidate.cardNumber === aura.cardNumber &&
             !effectsNegated(state, candidate.instanceId) &&
-            immunityHolds(aura, state, ownerId, candidate, removalKind, source),
+            immunityHolds(
+              aura,
+              state,
+              ownerId,
+              candidate,
+              removalKind,
+              source,
+              sourcePlayerId,
+              sourceInstanceId,
+              db,
+            ),
         ),
     )
   ) {
     return true;
   }
   if (effectsNegated(state, card.instanceId)) return false;
-  if (card.cardNumber === "OP14-003" && sourceCardNumber !== undefined) {
-    const source = db.get(sourceCardNumber);
-    const sourceOnBoard =
-      sourceInstanceId === undefined
-        ? undefined
-        : state.players[sourcePlayerId].board.find(
-            (candidate) => candidate.instanceId === sourceInstanceId,
-          );
-    const sourceBasePower = sourceOnBoard
-      ? cardBasePower(state, sourcePlayerId, sourceOnBoard, db)
-      : source?.power;
-    if (
-      source?.category === "character" &&
-      (sourceBasePower ?? Number.POSITIVE_INFINITY) <= 5000
-    ) {
-      return true;
-    }
-  }
   return REMOVAL_IMMUNITIES.some(
     (immunity) =>
       immunity.from === "opponent" &&
       immunity.protects === undefined &&
       immunity.cardNumber === card.cardNumber &&
-      immunityHolds(immunity, state, ownerId, card, removalKind, source),
+      immunityHolds(
+        immunity,
+        state,
+        ownerId,
+        card,
+        removalKind,
+        source,
+        sourcePlayerId,
+        sourceInstanceId,
+        db,
+      ),
   );
 }
 
@@ -335,6 +483,7 @@ const aurasBySource = new Map<
   { ability: StaticAbility; position: number }[]
 >();
 const selfKeywordConditionals = new Set<string>();
+let continuousNegators: StaticAbility[] = [];
 
 export function registerStaticAbilities(
   abilities: readonly StaticAbility[],
@@ -344,7 +493,11 @@ export function registerStaticAbilities(
   bySelf.clear();
   aurasBySource.clear();
   selfKeywordConditionals.clear();
+  continuousNegators = [];
   for (const [position, ability] of abilities.entries()) {
+    if (ability.negatesOwnExceptTypeIncluding !== undefined) {
+      continuousNegators.push(ability);
+    }
     if (ability.scope !== "self") {
       const list = aurasBySource.get(ability.cardNumber) ?? [];
       list.push({ ability, position });
@@ -362,6 +515,29 @@ export function registerStaticAbilities(
   }
 }
 
+export function tauntTargetIds(
+  state: GameState,
+  defenderPlayerId: PlayerId,
+  db: CardDatabase = cards,
+): Set<string> {
+  const result = new Set<string>();
+  for (const card of state.players[defenderPlayerId].board) {
+    const own = bySelf.get(card.cardNumber);
+    if (!own || effectsNegated(state, card.instanceId)) continue;
+    const context = evalCtx(state, defenderPlayerId, card, false, db);
+    if (
+      own.some(
+        (ability) =>
+          ability.taunt !== undefined &&
+          evalStaticCondition(ability.taunt, context, HOOKS),
+      )
+    ) {
+      result.add(card.instanceId);
+    }
+  }
+  return result;
+}
+
 export function conditionalSelfKeywords(
   cardNumber: string,
 ): readonly Keyword[] {
@@ -370,7 +546,7 @@ export function conditionalSelfKeywords(
     .filter((keyword): keyword is Keyword => keyword !== undefined);
 }
 
-function auraReaches(aura: StaticAbility, context: AbilityContext): boolean {
+function auraReaches(aura: StaticAbility, context: StaticEvalContext): boolean {
   const { state, playerId } = context;
   switch (aura.scope) {
     // Leader auras still apply to negated Characters; only negating the Leader stops them.
@@ -405,7 +581,10 @@ function auraReaches(aura: StaticAbility, context: AbilityContext): boolean {
   }
 }
 
-function boardAuraCopies(aura: StaticAbility, context: AbilityContext): number {
+function boardAuraCopies(
+  aura: StaticAbility,
+  context: StaticEvalContext,
+): number {
   const { state, playerId } = context;
   const board =
     state.players[
@@ -418,7 +597,7 @@ function boardAuraCopies(aura: StaticAbility, context: AbilityContext): number {
   ).length;
 }
 
-function abilitiesFor(context: AbilityContext): StaticAbility[] {
+function abilitiesFor(context: StaticEvalContext): StaticAbility[] {
   const own = bySelf.get(context.card.cardNumber);
   const abilities: StaticAbility[] =
     own && !effectsNegated(context.state, context.card.instanceId)
@@ -472,17 +651,17 @@ export function baseEffectiveCost(
 ): number {
   const printed = db.require(card.cardNumber).cost ?? 0;
   if (effectsNegated(state, card.instanceId)) return printed;
-  const context: AbilityContext = {
-    state,
-    playerId,
-    card,
-    isLeader: false,
-    db,
-  };
+  const context = evalCtx(state, playerId, card, false, db);
   return (bySelf.get(card.cardNumber) ?? []).reduce(
     (total, ability) =>
       total +
-      (selfCostReads(ability, context) ? (ability.cost?.(context) ?? 0) : 0),
+      (ability.cost !== undefined && selfCostReads(ability, context)
+        ? evalStaticValue(
+            ability.cost,
+            withSourceOwner(ability, context),
+            HOOKS,
+          )
+        : 0),
     printed,
   );
 }
@@ -490,7 +669,7 @@ export function baseEffectiveCost(
 // Bandai P-032 Q&A: cost auras apply only on the field ("board"), never to Character cards in hand or trash.
 function selfCostReads(
   ability: StaticAbility,
-  context: AbilityContext,
+  context: StaticEvalContext,
 ): boolean {
   if (ability.cost === undefined) return true;
   const player = context.state.players[context.playerId];
@@ -509,17 +688,17 @@ function staticCostDelta(
   card: CardInstance,
   db: CardDatabase = cards,
 ): number {
-  const context: AbilityContext = {
-    state,
-    playerId,
-    card,
-    isLeader: false,
-    db,
-  };
+  const context = evalCtx(state, playerId, card, false, db);
   return abilitiesFor(context).reduce(
     (total, ability) =>
       total +
-      (selfCostReads(ability, context) ? (ability.cost?.(context) ?? 0) : 0),
+      (ability.cost !== undefined && selfCostReads(ability, context)
+        ? evalStaticValue(
+            ability.cost,
+            withSourceOwner(ability, context),
+            HOOKS,
+          )
+        : 0),
     0,
   );
 }
@@ -532,18 +711,18 @@ export function staticCostDeltaWhere(
   db: CardDatabase,
   include: (ability: StaticAbility) => boolean,
 ): number {
-  const context: AbilityContext = {
-    state,
-    playerId,
-    card,
-    isLeader: false,
-    db,
-  };
+  const context = evalCtx(state, playerId, card, false, db);
   return abilitiesFor(context).reduce(
     (total, ability) =>
       total +
-      (include(ability) && selfCostReads(ability, context)
-        ? (ability.cost?.(context) ?? 0)
+      (ability.cost !== undefined &&
+      include(ability) &&
+      selfCostReads(ability, context)
+        ? evalStaticValue(
+            ability.cost,
+            withSourceOwner(ability, context),
+            HOOKS,
+          )
         : 0),
     0,
   );
@@ -564,7 +743,7 @@ export function staticPowerContributions(
   db: CardDatabase = cards,
   baseIsSet = false,
 ): StaticPowerContribution[] {
-  const context: AbilityContext = { state, playerId, card, isLeader, db };
+  const context = evalCtx(state, playerId, card, isLeader, db);
   const abilities = abilitiesFor(context);
   const contributions: StaticPowerContribution[] = [];
   const setBase = highestStaticSetBase(abilities, context);
@@ -578,7 +757,11 @@ export function staticPowerContributions(
   }
   for (const ability of abilities) {
     if (ability.power?.kind !== "add") continue;
-    const amount = ability.power.value(context);
+    const amount = evalStaticValue(
+      ability.power.value,
+      withSourceOwner(ability, context),
+      HOOKS,
+    );
     if (amount !== 0)
       contributions.push({ cardNumber: ability.cardNumber, amount });
   }
@@ -587,12 +770,16 @@ export function staticPowerContributions(
 
 function highestStaticSetBase(
   abilities: readonly StaticAbility[],
-  context: AbilityContext,
+  context: StaticEvalContext,
 ): { cardNumber: string; value: number } | undefined {
   let highest: { cardNumber: string; value: number } | undefined;
   for (const ability of abilities) {
     if (ability.power?.kind !== "set-base") continue;
-    const value = ability.power.value(context);
+    const value = evalStaticSetBase(
+      ability.power.value,
+      withSourceOwner(ability, context),
+      HOOKS,
+    );
     if (value === undefined) continue;
     if (!highest || value > highest.value)
       highest = { cardNumber: ability.cardNumber, value };
@@ -700,7 +887,7 @@ function staticBasePower(
   db: CardDatabase,
   baseIsSet: boolean,
 ): number {
-  const context: AbilityContext = { state, playerId, card, isLeader, db };
+  const context = evalCtx(state, playerId, card, isLeader, db);
   const setBase = highestStaticSetBase(abilitiesFor(context), context);
   if (!setBase) return printed;
   return baseIsSet ? Math.max(printed, setBase.value) : setBase.value;
@@ -726,7 +913,7 @@ export function staticPower(
   ).reduce((total, contribution) => total + contribution.amount, printed);
 }
 
-// OP-17 Q&A: OP16-118 is a replacement (not +3000 with OP17-063), and OP17-118 "only have" requires >=1 matching Character on board.
+// OP-17 Q&A: setTo replaces Character counter (short-circuiting zero-counter bonuses).
 export function handCounterPower(
   state: GameState,
   playerId: PlayerId,
@@ -734,70 +921,86 @@ export function handCounterPower(
   db: CardDatabase = cards,
 ): number {
   const definition = db.require(cardNumber);
-  const aura = leaderHandCounterBonus(state, playerId, definition.category);
+  const context = evalCtx(
+    state,
+    playerId,
+    { instanceId: `${playerId}-hand-counter`, cardNumber },
+    false,
+    db,
+  );
+  const aura = leaderHandCounterBonus(context, definition);
   if (definition.category !== "character") return aura;
-  return aura + characterHandCounterPower(state, playerId, cardNumber, db);
+  return aura + characterHandCounterPower(context, definition);
 }
 
 function leaderHandCounterBonus(
-  state: GameState,
-  playerId: PlayerId,
-  category: string,
+  context: StaticEvalContext,
+  definition: CardDefinition,
 ): number {
-  const leader = state.players[playerId].leaderCardNumber;
+  const leader = context.state.players[context.playerId].leaderCardNumber;
   let bonus = 0;
   for (const { ability } of aurasBySource.get(leader) ?? []) {
+    const hc = ability.handCounter;
     if (
       ability.scope === "controller-aura" &&
-      ability.handCounter?.category === category &&
-      !leaderEffectsNegated(state, playerId)
+      hc &&
+      hc.add !== undefined &&
+      !leaderEffectsNegated(context.state, context.playerId) &&
+      matchesDefFilter(definition, hc.filter) &&
+      (hc.when === undefined || evalStaticCondition(hc.when, context, HOOKS))
     ) {
-      bonus += ability.handCounter.amount;
+      bonus += hc.add;
     }
   }
   return bonus;
 }
 
+function handCounterEntriesFor(
+  context: StaticEvalContext,
+): StaticHandCounter[] {
+  const found: StaticHandCounter[] = [];
+  const board = context.state.players[context.playerId].board;
+  for (const card of board) {
+    if (effectsNegated(context.state, card.instanceId)) continue;
+    for (const { ability } of aurasBySource.get(card.cardNumber) ?? []) {
+      if (ability.scope === "board-aura" && ability.handCounter) {
+        found.push(ability.handCounter);
+      }
+    }
+  }
+  for (const ability of bySelf.get(context.card.cardNumber) ?? []) {
+    if (ability.handCounter) found.push(ability.handCounter);
+  }
+  return found;
+}
+
 function characterHandCounterPower(
-  state: GameState,
-  playerId: PlayerId,
-  cardNumber: string,
-  db: CardDatabase,
+  context: StaticEvalContext,
+  definition: CardDefinition,
 ): number {
-  const definition = db.require(cardNumber);
-  const board = state.players[playerId].board;
-  if (
-    (definition.power ?? 0) >= 8000 &&
-    board.some(
-      (card) =>
-        card.cardNumber === "OP16-118" &&
-        !effectsNegated(state, card.instanceId),
-    )
-  ) {
-    return 2000 - (definition.counter ?? 0);
-  }
-  if ((definition.counter ?? 0) > 0) return 0;
-  let bonus = 0;
-  if (
-    board.some(
-      (card) =>
-        card.cardNumber === "OP17-063" &&
-        !effectsNegated(state, card.instanceId),
-    )
-  ) {
-    bonus += 1000;
-  }
-  if (cardNumber === "OP17-118") {
-    const characters = board.filter(
-      (card) => db.require(card.cardNumber).category === "character",
-    );
+  const entries = handCounterEntriesFor(context);
+  const printedCounter = definition.counter ?? 0;
+  for (const hc of entries) {
     if (
-      characters.length > 0 &&
-      characters.every(
-        (card) => (db.require(card.cardNumber).counter ?? 0) === 0,
-      )
+      hc.setTo !== undefined &&
+      matchesDefFilter(definition, hc.filter) &&
+      (hc.when === undefined || evalStaticCondition(hc.when, context, HOOKS))
     ) {
-      bonus += 2000;
+      return hc.setTo - printedCounter;
+    }
+  }
+  let bonus = 0;
+  const seenZeroBonus = new Set<StaticHandCounter>();
+  for (const hc of entries) {
+    if (hc.add === undefined) continue;
+    if (hc.zeroCounterOnly && printedCounter > 0) continue;
+    if (hc.zeroCounterOnly && seenZeroBonus.has(hc)) continue;
+    if (
+      matchesDefFilter(definition, hc.filter) &&
+      (hc.when === undefined || evalStaticCondition(hc.when, context, HOOKS))
+    ) {
+      bonus += hc.add;
+      if (hc.zeroCounterOnly) seenZeroBonus.add(hc);
     }
   }
   return bonus;
@@ -810,15 +1013,15 @@ export function attacksActiveCharacters(
   db: CardDatabase = cards,
 ): boolean {
   if (effectsNegated(state, card.instanceId)) return false;
-  const context: AbilityContext = {
-    state,
-    playerId,
-    card,
-    isLeader: false,
-    db,
-  };
-  return abilitiesFor(context).some((ability) =>
-    ability.attacksActive?.(context),
+  const context = evalCtx(state, playerId, card, false, db);
+  return abilitiesFor(context).some(
+    (ability) =>
+      ability.attacksActive !== undefined &&
+      evalStaticCondition(
+        ability.attacksActive,
+        withSourceOwner(ability, context),
+        HOOKS,
+      ),
   );
 }
 
@@ -829,15 +1032,15 @@ export function attackBannedByOwnText(
   db: CardDatabase = cards,
 ): boolean {
   if (effectsNegated(state, card.instanceId)) return false;
-  const context: AbilityContext = {
-    state,
-    playerId,
-    card,
-    isLeader: false,
-    db,
-  };
-  return abilitiesFor(context).some((ability) =>
-    ability.attackBlocked?.(context),
+  const context = evalCtx(state, playerId, card, false, db);
+  return abilitiesFor(context).some(
+    (ability) =>
+      ability.attackBlocked !== undefined &&
+      evalStaticCondition(
+        ability.attackBlocked,
+        withSourceOwner(ability, context),
+        HOOKS,
+      ),
   );
 }
 
@@ -845,30 +1048,24 @@ function leaderContext(
   state: GameState,
   playerId: PlayerId,
   db: CardDatabase,
-): AbilityContext {
-  return {
+): StaticEvalContext {
+  return evalCtx(
     state,
     playerId,
-    card: {
+    {
       instanceId: `${playerId}-leader`,
       cardNumber: state.players[playerId].leaderCardNumber,
     },
-    isLeader: true,
+    true,
     db,
-  };
-}
-
-interface BattleKoAttacker {
-  isLeader: boolean;
-  cardNumber: string;
-  attributes: readonly string[];
+  );
 }
 
 export function survivesBattleKo(
   state: GameState,
   ownerId: PlayerId,
   card: CardInstance,
-  attacker: BattleKoAttacker,
+  attacker: StaticBattleKoAttacker,
   db: CardDatabase = cards,
 ): boolean {
   if (
@@ -877,15 +1074,15 @@ export function survivesBattleKo(
   ) {
     return true;
   }
-  const context: AbilityContext = {
-    state,
-    playerId: ownerId,
-    card,
-    isLeader: false,
-    db,
-  };
-  return abilitiesFor(context).some((ability) =>
-    ability.battleKoImmune?.(context, attacker),
+  const context = evalCtx(state, ownerId, card, false, db, { attacker });
+  return abilitiesFor(context).some(
+    (ability) =>
+      ability.battleKoImmune !== undefined &&
+      evalStaticCondition(
+        ability.battleKoImmune,
+        withSourceOwner(ability, context),
+        HOOKS,
+      ),
   );
 }
 
@@ -895,15 +1092,15 @@ export function winsOnOpponentBlock(
   db: CardDatabase = cards,
 ): boolean {
   return state.players[playerId].board.some((card) => {
-    const context: AbilityContext = {
-      state,
-      playerId,
-      card,
-      isLeader: false,
-      db,
-    };
-    return abilitiesFor(context).some((ability) =>
-      ability.winsOnOpponentBlock?.(context),
+    const context = evalCtx(state, playerId, card, false, db);
+    return abilitiesFor(context).some(
+      (ability) =>
+        ability.winsOnOpponentBlock !== undefined &&
+        evalStaticCondition(
+          ability.winsOnOpponentBlock,
+          withSourceOwner(ability, context),
+          HOOKS,
+        ),
     );
   });
 }
@@ -914,9 +1111,25 @@ export function trashPlayGrantsRush(
   cardNumber: string,
   db: CardDatabase = cards,
 ): boolean {
-  const context = leaderContext(state, playerId, db);
-  return abilitiesFor(context).some((ability) =>
-    ability.trashPlayRush?.(context, cardNumber),
+  const context = evalCtx(
+    state,
+    playerId,
+    {
+      instanceId: `${playerId}-leader`,
+      cardNumber: state.players[playerId].leaderCardNumber,
+    },
+    true,
+    db,
+    { targetCardNumber: cardNumber },
+  );
+  return abilitiesFor(context).some(
+    (ability) =>
+      ability.trashPlayRush !== undefined &&
+      evalStaticCondition(
+        ability.trashPlayRush,
+        withSourceOwner(ability, context),
+        HOOKS,
+      ),
   );
 }
 
@@ -926,15 +1139,15 @@ export function refreshBlocked(
   card: BoardCard,
   db: CardDatabase = cards,
 ): boolean {
-  const context: AbilityContext = {
-    state,
-    playerId,
-    card,
-    isLeader: false,
-    db,
-  };
-  return abilitiesFor(context).some((ability) =>
-    ability.blocksRefresh?.(context),
+  const context = evalCtx(state, playerId, card, false, db);
+  return abilitiesFor(context).some(
+    (ability) =>
+      ability.blocksRefresh !== undefined &&
+      evalStaticCondition(
+        ability.blocksRefresh,
+        withSourceOwner(ability, context),
+        HOOKS,
+      ),
   );
 }
 
@@ -944,15 +1157,23 @@ export function staticHandPlayDiscount(
   cardNumber: string,
   db: CardDatabase = cards,
 ): number {
-  const context: AbilityContext = {
+  const context = evalCtx(
     state,
     playerId,
-    card: { instanceId: `${playerId}-hand-price`, cardNumber },
-    isLeader: false,
+    { instanceId: `${playerId}-hand-price`, cardNumber },
+    false,
     db,
-  };
+  );
   return abilitiesFor(context).reduce(
-    (total, ability) => total + (ability.handPlayDiscount?.(context) ?? 0),
+    (total, ability) =>
+      total +
+      (ability.handPlayDiscount !== undefined
+        ? evalStaticValue(
+            ability.handPlayDiscount,
+            withSourceOwner(ability, context),
+            HOOKS,
+          )
+        : 0),
     0,
   );
 }
@@ -963,17 +1184,22 @@ export function staticHandCostDelta(
   cardNumber: string,
   db: CardDatabase = cards,
 ): number {
-  const context: AbilityContext = {
+  const context = evalCtx(
     state,
     playerId,
-    card: { instanceId: `${playerId}-hand-price`, cardNumber },
-    isLeader: false,
+    { instanceId: `${playerId}-hand-price`, cardNumber },
+    false,
     db,
-  };
+  );
   return (bySelf.get(cardNumber) ?? []).reduce(
     (total, ability) =>
-      ability.costZone === "hand"
-        ? total + (ability.cost?.(context) ?? 0)
+      ability.costZone === "hand" && ability.cost !== undefined
+        ? total +
+          evalStaticValue(
+            ability.cost,
+            withSourceOwner(ability, context),
+            HOOKS,
+          )
         : total,
     0,
   );
@@ -985,15 +1211,21 @@ export function effectPlayBarred(
   cardNumber: string,
   db: CardDatabase = cards,
 ): boolean {
-  const context: AbilityContext = {
+  const context = evalCtx(
     state,
     playerId,
-    card: { instanceId: `${playerId}-hand-play`, cardNumber },
-    isLeader: false,
+    { instanceId: `${playerId}-hand-play`, cardNumber },
+    false,
     db,
-  };
-  return abilitiesFor(context).some((ability) =>
-    ability.effectPlayFromHandBarred?.(context),
+  );
+  return abilitiesFor(context).some(
+    (ability) =>
+      ability.effectPlayFromHandBarred !== undefined &&
+      evalStaticCondition(
+        ability.effectPlayFromHandBarred,
+        withSourceOwner(ability, context),
+        HOOKS,
+      ),
   );
 }
 
@@ -1003,8 +1235,14 @@ export function charactersArriveRested(
   db: CardDatabase = cards,
 ): boolean {
   const context = leaderContext(state, playerId, db);
-  return abilitiesFor(context).some((ability) =>
-    ability.charactersPlayRested?.(context),
+  return abilitiesFor(context).some(
+    (ability) =>
+      ability.charactersPlayRested !== undefined &&
+      evalStaticCondition(
+        ability.charactersPlayRested,
+        withSourceOwner(ability, context),
+        HOOKS,
+      ),
   );
 }
 
@@ -1014,8 +1252,14 @@ export function faceUpLifeBanksToDeck(
   db: CardDatabase = cards,
 ): boolean {
   const context = leaderContext(state, playerId, db);
-  return abilitiesFor(context).some((ability) =>
-    ability.faceUpLifeGoesToDeckBottom?.(context),
+  return abilitiesFor(context).some(
+    (ability) =>
+      ability.faceUpLifeGoesToDeckBottom !== undefined &&
+      evalStaticCondition(
+        ability.faceUpLifeGoesToDeckBottom,
+        withSourceOwner(ability, context),
+        HOOKS,
+      ),
   );
 }
 
@@ -1025,8 +1269,14 @@ export function donPhaseGivesLeaderDon(
   db: CardDatabase = cards,
 ): boolean {
   const context = leaderContext(state, playerId, db);
-  return abilitiesFor(context).some((ability) =>
-    ability.donPhaseDonToLeader?.(context),
+  return abilitiesFor(context).some(
+    (ability) =>
+      ability.donPhaseDonToLeader !== undefined &&
+      evalStaticCondition(
+        ability.donPhaseDonToLeader,
+        withSourceOwner(ability, context),
+        HOOKS,
+      ),
   );
 }
 
@@ -1039,8 +1289,14 @@ export function onPlayEffectsNegated(
     return true;
   }
   const context = leaderContext(state, playerId, db);
-  return abilitiesFor(context).some((ability) =>
-    ability.onPlayNegated?.(context),
+  return abilitiesFor(context).some(
+    (ability) =>
+      ability.onPlayNegated !== undefined &&
+      evalStaticCondition(
+        ability.onPlayNegated,
+        withSourceOwner(ability, context),
+        HOOKS,
+      ),
   );
 }
 
@@ -1054,13 +1310,7 @@ export function hasStaticKeyword(
 ): boolean {
   // Negation strips the card's printed keywords, not keywords granted by another card's aura or turn-scoped flags.
   const negated = effectsNegated(state, card.instanceId);
-  const context: AbilityContext = {
-    state,
-    playerId,
-    card,
-    isLeader,
-    db,
-  };
+  const context = evalCtx(state, playerId, card, isLeader, db);
   // Self conditionals override printed keywords; auras from other cards only add so an out-of-range aura cannot strip a printed keyword.
   const ownConditional = selfKeywordConditionals.has(
     `${card.cardNumber}\u0000${keyword}`,
@@ -1073,7 +1323,11 @@ export function hasStaticKeyword(
           (ability) =>
             ability.scope === "self" &&
             ability.keyword?.keyword === keyword &&
-            ability.keyword.when(context),
+            evalStaticCondition(
+              ability.keyword.when,
+              withSourceOwner(ability, context),
+              HOOKS,
+            ),
         )
       : context.db.facts(card.cardNumber).keywords.includes(keyword);
   if (own) return true;
@@ -1081,6 +1335,10 @@ export function hasStaticKeyword(
     (ability) =>
       ability.scope !== "self" &&
       ability.keyword?.keyword === keyword &&
-      ability.keyword.when(context),
+      evalStaticCondition(
+        ability.keyword.when,
+        withSourceOwner(ability, context),
+        HOOKS,
+      ),
   );
 }

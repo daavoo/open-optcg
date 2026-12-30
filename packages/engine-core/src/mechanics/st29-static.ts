@@ -1,4 +1,5 @@
-import { type StaticAbility, opponentOf } from "../static-abilities.js";
+import type { StaticAbility } from "../static-abilities.js";
+import { and, cmp, lifeCount, notLeader, whenVal } from "./static-shared.js";
 
 export const st29StaticAbilities: readonly StaticAbility[] = [
   {
@@ -6,12 +7,10 @@ export const st29StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        !context.isLeader &&
-        context.state.players[context.playerId].life.length <=
-          context.state.players[opponentOf(context.playerId)].life.length
-          ? 1000
-          : 0,
+      value: whenVal(
+        and(notLeader, cmp(lifeCount("self"), "lte", lifeCount("opponent"))),
+        1000,
+      ),
     },
   },
 ];

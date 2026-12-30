@@ -564,8 +564,8 @@ describe("FAQ OP-01", () => {
         instance("jinbe", "OP05-066"),
         ...copies(4, "FIX-001", "deck"),
       ]);
-      expect(effectOptions(game)).toContain("search-select:jinbe");
-      game.play({ type: "resolve-effect", optionId: "search-select:jinbe" });
+      expect(effectOptions(game)).toContain("jinbe");
+      game.play({ type: "resolve-effect", optionId: "jinbe" });
       settle(game);
 
       expect(ids(game.state.players.p1.hand)).toEqual(["jinbe"]);
@@ -589,8 +589,8 @@ describe("FAQ OP-01", () => {
         ...copies(2, "FIX-001", "deck"),
         instance("jinbe", "OP05-066"),
       ]);
-      expect(effectOptions(game)).toContain("search-select:jinbe");
-      game.play({ type: "resolve-effect", optionId: "search-select:jinbe" });
+      expect(effectOptions(game)).toContain("jinbe");
+      game.play({ type: "resolve-effect", optionId: "jinbe" });
       settle(game);
 
       expect(game.state.phase).toBe("main");
@@ -604,7 +604,7 @@ describe("FAQ OP-01", () => {
         instance("other-nami", "OP10-013"),
         ...copies(4, "FIX-001", "deck"),
       ]);
-      expect(effectOptions(game)).not.toContain("search-select:other-nami");
+      expect(effectOptions(game)).not.toContain("other-nami");
       settle(game);
 
       expect(game.state.players.p1.hand).toEqual([]);
@@ -712,7 +712,8 @@ describe("FAQ OP-02", () => {
     attack(game, "attacker", "p1-leader");
     noDefence(game);
     expect(game.state.phase).toBe("trigger");
-    game.play({ type: "resolve-trigger", optionId: "own" });
+    game.play({ type: "resolve-trigger", optionId: "activate" });
+    game.play({ type: "resolve-effect", optionId: "own" });
 
     expect(game.state.players.p1.board).toEqual([]);
     expect(ids(game.state.players.p1.hand)).toContain("own");

@@ -2,6 +2,7 @@ import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
 import {
   chooseGenericCounter,
   decision,
+  optionCard,
   type PolicyDecision,
   selfLeaderId,
 } from "../generic-policy.js";
@@ -118,12 +119,16 @@ export function createOp16EnelDoubleAttackGiftModule(): PolicyModule {
       "Do not give the rested DON!! to a body without [Double Attack] while one that has it can still swing: the same power takes two Life instead of one.",
     )
       .by(WEIGHT.deck)
-      .activate((action, t) => {
-        if (!action.donGift || action.targetInstanceId === undefined) {
-          return false;
-        }
+      .action((action, t) => {
+        const targetId =
+          action.type === "resolve-effect" && action.donGift
+            ? optionCard(action)?.card.instanceId
+            : action.type === "activate-main" && action.donGift
+              ? action.targetInstanceId
+              : undefined;
+        if (targetId === undefined) return false;
         const isDoubleAttackSwinger = doubleAttackSwinger(t);
-        if (isDoubleAttackSwinger(action.targetInstanceId)) return false;
+        if (isDoubleAttackSwinger(targetId)) return false;
         return t.observation.self.board.some((card) =>
           isDoubleAttackSwinger(card.instanceId),
         );

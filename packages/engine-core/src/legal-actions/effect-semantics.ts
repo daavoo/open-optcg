@@ -21,7 +21,6 @@ import {
   getEventMainProgram,
   getTriggerMechanicProgram,
 } from "../card-mechanics.js";
-import { legacyTriggerSemantics } from "../mechanics/index.js";
 import { parseGiftOption } from "../mechanic-choices.js";
 import {
   conditionMatches,
@@ -32,7 +31,6 @@ import {
   SOURCE_BINDING,
   battleParticipant,
   effectSelectsNothing,
-  findCardZone,
   opponentOf,
   parseOrderOption,
   parseOrderSplit,
@@ -915,15 +913,20 @@ function collectEffectSemantics(
     }
     case "battle-power": {
       acc.payoffs.add("power");
+      const boundTarget =
+        effect.binding !== undefined
+          ? bindings[effect.binding]?.[0]
+          : undefined;
       const participant = battleParticipant(
         state,
         resolvePlayer(context, effect.player),
       );
-      if (participant) {
+      const targetId = boundTarget ?? participant?.instanceId;
+      if (targetId !== undefined) {
         acc.targetInstanceId ??= visibleTokenInstanceId(
           state,
           viewer,
-          participant.instanceId,
+          targetId,
         );
       }
       const mult =
@@ -1491,21 +1494,6 @@ export function triggerSemantics(
       { [SOURCE_BINDING]: [card.instanceId] },
       db,
     );
-    return finalizeSemantics(acc);
-  }
-  const legacy = legacyTriggerSemantics(card.cardNumber, optionId);
-  if (legacy) {
-    for (const pk of legacy.payoff ?? []) acc.payoffs.add(pk);
-    if (legacy.powerDelta !== undefined) addPowerDelta(acc, legacy.powerDelta);
-    if (legacy.duration) acc.duration = legacy.duration;
-    if (legacy.destination) acc.destination = legacy.destination;
-    if (legacy.cost?.trashesFromHand) {
-      addCost(acc.cost, "trashesFromHand", legacy.cost.trashesFromHand);
-    }
-    if (legacy.ramps) {
-      acc.rampsActive += legacy.ramps.active;
-      acc.rampsRested += legacy.ramps.rested;
-    }
   }
   return finalizeSemantics(acc);
 }
@@ -1804,9 +1792,6 @@ export function pendingOptionSemantics(
     return undefined;
   }
 
-  const sideOf = (pid: PlayerId): "self" | "opponent" =>
-    pid === viewer ? "self" : "opponent";
-
   switch (pendingEffect.kind) {
     case "return-don":
       addCost(acc.cost, "returnsDon", 1);
@@ -1817,99 +1802,6 @@ export function pendingOptionSemantics(
       acc.destination = { zone: "trash", player: "self" };
       acc.incomingCardNumber = pendingEffect.card.cardNumber;
       if (pendingEffect.rested) acc.playsRested = true;
-      break;
-    case "st35-attack-cost":
-      addCost(acc.cost, "millsDeck", 2);
-      acc.payoffs.add("other");
-      break;
-    case "reduce-cost":
-      acc.payoffs.add("cost");
-      addCostDelta(acc, -pendingEffect.amount);
-      acc.duration =
-        pendingEffect.expiresAtTurn > state.turn ? "multi-turn" : "turn";
-      break;
-    case "p105-life-cost":
-      addCost(acc.cost, "takesOrTrashesLife", 1);
-      acc.payoffs.add("to-hand");
-      acc.destination = { zone: "hand", player: "self" };
-      break;
-    case "add-top-deck-to-life":
-      acc.payoffs.add("to-life");
-      acc.destination = { zone: "life", player: "self", position: "top" };
-      break;
-    case "ko-character":
-      acc.payoffs.add("knock-out");
-      break;
-    case "rest-character":
-      acc.payoffs.add("rest");
-      if (pendingEffect.afterRest === "give-three-don-to-leader") {
-        acc.payoffs.add("don");
-        acc.donGiftCount = 3;
-      } else if (pendingEffect.afterRest === "schedule-active-don") {
-        acc.payoffs.add("don");
-        acc.rampsActive = 1;
-      }
-      break;
-    case "draw-trash":
-    case "navy-discard":
-    case "hand-trash-replacement":
-    case "opponent-discard":
-    case "st34-discard":
-      acc.payoffs.add("trash");
-      acc.destination = {
-        zone: "trash",
-        player: sideOf(pendingEffect.playerId),
-      };
-      if (pendingEffect.kind === "hand-trash-replacement") {
-        acc.replacementPolarity = 1;
-        addCost(acc.cost, "trashesFromHand", 1);
-      }
-      break;
-    case "kinemon-cost":
-      if (optionId === "don") addCost(acc.cost, "restsDon", 1);
-      else addCost(acc.cost, "restsCards", 1);
-      acc.payoffs.add("cost");
-      addCostDelta(acc, -1);
-      acc.duration = "turn";
-      break;
-    case "prevent-rest":
-      acc.payoffs.add("restrict");
-      acc.restrictions.add("cannot-rest");
-      acc.duration =
-        pendingEffect.expiresAtTurn > state.turn ? "multi-turn" : "turn";
-      break;
-    case "prevent-attack":
-      acc.payoffs.add("restrict");
-      acc.restrictions.add("cannot-attack");
-      acc.duration =
-        pendingEffect.expiresAtTurn > state.turn ? "multi-turn" : "turn";
-      break;
-    case "search-top-five":
-    case "navy-search":
-      acc.payoffs.add("to-hand");
-      acc.destination = {
-        zone: "hand",
-        player: sideOf(pendingEffect.playerId),
-      };
-      break;
-    case "free-play":
-      acc.payoffs.add("play");
-      if (pendingEffect.returnDon) {
-        addCost(acc.cost, "returnsDon", pendingEffect.returnDon);
-      }
-      break;
-    case "free-play-rested":
-      acc.payoffs.add("play");
-      acc.playsRested = true;
-      break;
-    case "slave-arrow-cost":
-      if (pendingEffect.step === "cost") {
-        addCost(acc.cost, "bouncesOwn", 1);
-        acc.destination = { zone: "hand", player: "self" };
-      }
-      acc.payoffs.add("power");
-      addPowerDelta(acc, pendingEffect.power);
-      acc.duration = "battle";
       break;
     case "replacement-choice":
       acc.replacementPolarity = 1;
@@ -1930,157 +1822,6 @@ export function pendingOptionSemantics(
     case "damage-replacement":
       acc.replacementPolarity = 1;
       addCost(acc.cost, "bouncesOwn", 1);
-      acc.targetInstanceId = `${pendingEffect.playerId}-leader`;
-      break;
-    case "bottom-deck-character":
-      acc.payoffs.add("to-deck");
-      acc.destination = {
-        zone: "deck",
-        player: "owner",
-        position: "bottom",
-      };
-      break;
-    case "reduce-power": {
-      acc.payoffs.add("power");
-      const delta = pendingEffect.applyAllAtOnce
-        ? pendingEffect.amount * pendingEffect.remaining
-        : pendingEffect.amount;
-      addPowerDelta(acc, delta);
-      acc.duration =
-        pendingEffect.expiresAtTurn > state.turn ? "multi-turn" : "turn";
-      break;
-    }
-    case "give-rested-don":
-      acc.payoffs.add("don");
-      acc.donGiftCount = pendingEffect.maxCount;
-      if (pendingEffect.from === "active") acc.donGiftActive = true;
-      break;
-    case "return-own-for-free-play":
-      addCost(acc.cost, "bouncesOwn", 1);
-      acc.payoffs.add("to-hand");
-      acc.payoffs.add("play");
-      acc.destination = { zone: "hand", player: "self" };
-      break;
-    case "grant-prisoner-blocker":
-      acc.payoffs.add("keyword");
-      acc.keywords.add("Blocker");
-      acc.duration = "turn";
-      break;
-    case "bad-manners-counter":
-      addCost(acc.cost, "trashesFromHand", 1);
-      acc.payoffs.add("power");
-      addPowerDelta(acc, 3000);
-      acc.duration = "battle";
-      acc.targetInstanceId = visibleTokenInstanceId(
-        state,
-        viewer,
-        state.activeAttack?.targetInstanceId,
-      );
-      break;
-    case "discard-for-life":
-      addCost(acc.cost, "trashesFromHand", 1);
-      acc.payoffs.add("to-life");
-      acc.destination = { zone: "trash", player: "self" };
-      break;
-    case "discard-supernova-draw-two":
-      addCost(acc.cost, "trashesFromHand", 1);
-      acc.payoffs.add("draw");
-      acc.destination = { zone: "trash", player: "self" };
-      break;
-    case "bege-life-swap":
-      if (pendingEffect.stage === "take-life") {
-        addCost(acc.cost, "takesOrTrashesLife", 1);
-        acc.payoffs.add("to-hand");
-        acc.destination = {
-          zone: "hand",
-          player: "self",
-          ...(optionId === "top" || optionId === "bottom"
-            ? { position: optionId }
-            : {}),
-        };
-      } else {
-        acc.payoffs.add("to-life");
-        acc.destination = {
-          zone: "life",
-          player: "self",
-          position: "top",
-          faceUp: true,
-        };
-      }
-      break;
-    case "move-character-to-life": {
-      const pos = optionId.startsWith("top:")
-        ? ("top" as const)
-        : optionId.startsWith("bottom:")
-          ? ("bottom" as const)
-          : undefined;
-      const targetOwner =
-        option.kind === "card"
-          ? findCardZone(state, option.card.instanceId)?.playerId
-          : undefined;
-      acc.payoffs.add("to-life");
-      acc.destination = {
-        zone: "life",
-        player: targetOwner ? sideOf(targetOwner) : "owner",
-        ...(pos ? { position: pos } : {}),
-        faceUp: true,
-      };
-      break;
-    }
-    case "trash-opponent-life":
-      acc.payoffs.add("trash");
-      acc.dealsLifeDamage = 1;
-      acc.destination = { zone: "trash", player: "opponent" };
-      break;
-    case "kid-leader-end-turn":
-      acc.payoffs.add("set-active");
-      acc.payoffs.add("keyword");
-      acc.keywords.add("Blocker");
-      acc.duration = "multi-turn";
-      break;
-    case "borsalino-end-turn":
-      addCost(acc.cost, "returnsDon", 2);
-      acc.payoffs.add("set-active");
-      acc.payoffs.add("keyword");
-      acc.keywords.add("Blocker");
-      acc.duration = "multi-turn";
-      break;
-    case "st34-guess-cost":
-      acc.payoffs.add("other");
-      break;
-    case "set-base-power-zero": {
-      acc.payoffs.add("power");
-      acc.setsBasePower = true;
-      const picked = option.kind === "card" ? option.card.instanceId : optionId;
-      const cur = fieldPowerOf(state, picked, db);
-      addPowerDelta(acc, cur !== undefined ? -cur : -5000);
-      acc.duration =
-        pendingEffect.expiresAtTurn > state.turn ? "multi-turn" : "turn";
-      break;
-    }
-    case "st34-power-boost":
-      acc.payoffs.add("power");
-      addPowerDelta(acc, pendingEffect.amount);
-      acc.duration =
-        pendingEffect.expiresAtTurn > state.turn ? "multi-turn" : "turn";
-      break;
-    case "st34-don-minus-ko":
-      addCost(acc.cost, "returnsDon", 1);
-      if (option.kind === "card") acc.payoffs.add("knock-out");
-      else acc.inert = true;
-      break;
-    case "katakuri-leader":
-      addCost(acc.cost, "returnsDon", 1);
-      acc.payoffs.add("power");
-      addPowerDelta(acc, 1000);
-      acc.duration = "battle";
-      acc.targetInstanceId = `${pendingEffect.playerId}-leader`;
-      break;
-    case "nami-leader":
-      addCost(acc.cost, "trashesFromHand", 1);
-      acc.payoffs.add("power");
-      addPowerDelta(acc, 2000);
-      acc.duration = "battle";
       acc.targetInstanceId = `${pendingEffect.playerId}-leader`;
       break;
     default: {

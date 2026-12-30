@@ -1,12 +1,16 @@
-import { fieldDonCount } from "../don.js";
-import { type StaticAbility, opponentOf } from "../static-abilities.js";
+import type { StaticAbility } from "../static-abilities.js";
 import {
-  attachedDon,
+  and,
+  attachedDonAtLeast,
+  cmp,
+  fieldDonNum,
   fieldHasName,
+  isOpponentTurn,
+  isOwnTurn,
   leaderHasType,
   leaderMulticolored,
-  opponentCharacters,
-  turnPlayer,
+  opponentCharactersNum,
+  whenVal,
 } from "./static-shared.js";
 
 export const eb02StaticAbilities: readonly StaticAbility[] = [
@@ -15,10 +19,7 @@ export const eb02StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        attachedDon(context) >= 2 && turnPlayer(context) !== context.playerId
-          ? 2000
-          : 0,
+      value: whenVal(and(attachedDonAtLeast(2), isOpponentTurn), 2000),
     },
   },
   {
@@ -26,41 +27,31 @@ export const eb02StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        turnPlayer(context) === context.playerId ? 2000 : -2000,
+      value: whenVal(isOwnTurn, 2000, -2000),
     },
   },
   {
     cardNumber: "EB02-012",
     scope: "self",
-    keyword: {
-      keyword: "Blocker",
-      when: (context) => fieldHasName(context, "Sarfunkel"),
-    },
+    keyword: { keyword: "Blocker", when: fieldHasName("Sarfunkel") },
   },
   {
     cardNumber: "EB02-019",
     scope: "self",
     keyword: {
       keyword: "Rush: Character",
-      when: (context) => opponentCharacters(context) >= 2,
+      when: cmp(opponentCharactersNum, "gte", 2),
     },
   },
   {
     cardNumber: "EB02-033",
     scope: "self",
-    keyword: {
-      keyword: "Blocker",
-      when: (context) => fieldHasName(context, "Merry Go"),
-    },
+    keyword: { keyword: "Blocker", when: fieldHasName("Merry Go") },
   },
   {
     cardNumber: "EB02-052",
     scope: "self",
-    keyword: {
-      keyword: "Rush",
-      when: (context) => leaderHasType(context, "Sky Island"),
-    },
+    keyword: { keyword: "Rush", when: leaderHasType("Sky Island") },
   },
   {
     cardNumber: "EB02-061",
@@ -68,9 +59,7 @@ export const eb02StaticAbilities: readonly StaticAbility[] = [
     readsDon: ["opponent"],
     keyword: {
       keyword: "Rush",
-      when: (context) =>
-        leaderMulticolored(context) &&
-        fieldDonCount(context.state, opponentOf(context.playerId)) >= 5,
+      when: and(leaderMulticolored(), cmp(fieldDonNum("opponent"), "gte", 5)),
     },
   },
 ];

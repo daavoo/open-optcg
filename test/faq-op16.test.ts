@@ -398,9 +398,6 @@ describe("FAQ OP16-026 Emporio.Ivankov", () => {
       .withDeckTop("p1", copies(3, "FIX-001", "looked"))
       .build();
     game.play({ type: "play-card", cardNumber: "OP16-026" });
-    const skip = effectOptions(game).find((option) => option.includes("skip"));
-    expect(skip).toBeDefined();
-    game.play({ type: "resolve-effect", optionId: skip! });
 
     expect(effectOptions(game)).toContain("small");
     game.play({ type: "resolve-effect", optionId: "small" });

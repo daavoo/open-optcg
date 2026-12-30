@@ -224,6 +224,41 @@ describe("ST37-007 Monkey.D.Luffy", () => {
       ),
     ).toBe(false);
   });
+
+  it("omits already-negated Characters from the choice options", () => {
+    const game = table("st37-007-already-negated")
+      .withHand("p1", [
+        instance("cost-1", "ST37-004"),
+        instance("cost-2", "ST37-004"),
+      ])
+      .withBoard("p1", [
+        character("luffy-1", "ST37-007"),
+        character("luffy-2", "ST37-007"),
+      ])
+      .withBoard("p2", [
+        character("opp-a", "ST37-006"),
+        character("opp-b", "ST37-006"),
+      ])
+      .build();
+
+    game.play({
+      type: "activate-main",
+      optionId: "mechanic-main:luffy-1",
+    });
+    game.play({ type: "resolve-effect", optionId: "cost-1" });
+    game.play({ type: "resolve-effect", optionId: "opp-a" });
+
+    game.play({
+      type: "activate-main",
+      optionId: "mechanic-main:luffy-2",
+    });
+    game.play({ type: "resolve-effect", optionId: "cost-2" });
+    const offered = getLegalActions(game.state, "p1")
+      .filter((a) => a.type === "resolve-effect")
+      .map((a) => a.optionId);
+    expect(offered).not.toContain("opp-a");
+    expect(offered).toContain("opp-b");
+  });
 });
 
 describe("ST37-008 Roronoa Zoro", () => {

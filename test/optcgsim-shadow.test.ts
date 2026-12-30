@@ -134,7 +134,6 @@ class StandIn {
             ...side.hand,
             ...side.board,
             ...side.trash,
-            ...side.deck,
             ...side.life,
             ...(side.stage ? [side.stage] : []),
           ].map((card) => card.instanceId);
@@ -281,9 +280,12 @@ class StandIn {
       const wanted = offers.find((offer) =>
         move.cards.length > 0
           ? offer.option.kind === "card" &&
-            simId(offer.option.card.instanceId) === move.cards[0]
+            simId(offer.option.card.instanceId) === move.cards[0] &&
+            (move.count === undefined || offer.donGift?.count === move.count)
           : move.decline
-            ? offer.option.kind === "skip"
+            ? offer.option.kind === "skip" ||
+              (offer.option.kind === "confirm" &&
+                offer.option.choice === "done")
             : (offer.option.kind === "confirm" &&
                 offer.option.choice === "done") ||
               offer.option.kind === "order",

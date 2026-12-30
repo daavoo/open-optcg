@@ -26,57 +26,9 @@ const TIMING_MARKERS = [
   "[Once Per Turn]",
 ] as const;
 
-const LEGACY_IMPERATIVE_CARDS: readonly string[] = [
-  "EB03-032",
-  "EB03-035",
-  "OP01-016",
-  "OP02-068",
-  "OP04-016",
-  "OP10-036",
-  "OP10-099",
-  "OP10-103",
-  "OP10-109",
-  "OP10-111",
-  "OP11-009",
-  "OP11-062",
-  "OP11-079",
-  "OP12-031",
-  "OP12-047",
-  "OP12-057",
-  "OP12-071",
-  "OP12-090",
-  "OP12-113",
-  "OP15-036",
-  "OP15-058",
-  "OP16-026",
-  "OP16-045",
-  "OP16-048",
-  "P-085",
-  "P-088",
-  "P-090",
-  "P-101",
-  "ST24-005",
-  "ST31-002",
-  "ST32-001",
-  "ST32-002",
-  "ST32-003",
-  "ST33-001",
-  "ST33-002",
-  "ST33-003",
-  "ST33-005",
-  "ST34-001",
-  "ST34-002",
-  "ST34-003",
-  "ST34-004",
-  "ST34-005",
-  "ST35-001",
-  "ST35-003",
-  "ST36-001",
-  "ST36-002",
-  "ST36-004",
-];
+const LEGACY_IMPERATIVE_CARDS: readonly string[] = [];
 
-const IMPERATIVE_BUDGET = 47;
+const IMPERATIVE_BUDGET = 0;
 
 const UNIMPLEMENTED_CLAUSE_BUDGET = 0;
 

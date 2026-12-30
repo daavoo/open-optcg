@@ -1,28 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const BUDGET: Readonly<Record<string, number>> = {
-  "on-play-handlers.ts": 41,
-  "actions/resolve-trigger.ts": 20,
-  "legal-actions/trigger.ts": 18,
-  "board.ts": 17,
-  "legal-actions/counter.ts": 18,
-  "pending.ts": 15,
-  "model.ts": 10,
-  "actions/activate-counter-event.ts": 9,
-  "actions/attack.ts": 9,
-  "effect-factories.ts": 8,
-  "hand-price.ts": 4,
-  "static-abilities.ts": 7,
-  "don.ts": 6,
-  "battle.ts": 4,
-  "turn.ts": 4,
-  "resolve-effect/costs.ts": 2,
-  "resolve-effect/deck.ts": 2,
-  "resolve-effect/discards.ts": 2,
-  "legal-actions/main/activations.ts": 1,
-  "legal-actions/main/attacks.ts": 1,
-};
+const BUDGET: Readonly<Record<string, number>> = {};
 
 const ROOT = new URL("../packages/engine-core/src/", import.meta.url);
 const CARD_NUMBER = /"(?:OP|ST|EB|PRB|P)\d{0,2}-\d{3}"/g;

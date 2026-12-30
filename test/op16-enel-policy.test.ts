@@ -52,12 +52,18 @@ describe("the Leader's rested-DON!! gift", () => {
       .withDonDeck("p1", 4)
       .build();
 
-    const action = await agent().chooseAction(observe(game.state, "p1"));
-
-    expect(action).toMatchObject({
+    const activate = await agent().chooseAction(observe(game.state, "p1"));
+    expect(activate).toMatchObject({
       type: "activate-main",
       sourceCardNumber: ENEL_LEADER,
-      targetInstanceId: "veteran",
+      optionId: "mechanic-main:p1-leader",
+    });
+    game.play({ type: "activate-main", optionId: "mechanic-main:p1-leader" });
+
+    const gift = await agent().chooseAction(observe(game.state, "p1"));
+    expect(gift).toMatchObject({
+      type: "resolve-effect",
+      optionId: "veteran",
     });
   });
 
@@ -79,12 +85,18 @@ describe("the Leader's rested-DON!! gift", () => {
       .withDonDeck("p1", 4)
       .build();
 
-    const action = await agent().chooseAction(observe(game.state, "p1"));
-
-    expect(action).toMatchObject({
+    const activate = await agent().chooseAction(observe(game.state, "p1"));
+    expect(activate).toMatchObject({
       type: "activate-main",
       sourceCardNumber: ENEL_LEADER,
-      targetInstanceId: "vassal",
+      optionId: "mechanic-main:p1-leader",
+    });
+    game.play({ type: "activate-main", optionId: "mechanic-main:p1-leader" });
+
+    const gift = await agent().chooseAction(observe(game.state, "p1"));
+    expect(gift).toMatchObject({
+      type: "resolve-effect",
+      optionId: "vassal",
     });
   });
 
@@ -106,12 +118,18 @@ describe("the Leader's rested-DON!! gift", () => {
       .withDonDeck("p1", 4)
       .build();
 
-    const action = await agent().chooseAction(observe(game.state, "p1"));
-
-    expect(action).toMatchObject({
+    const activate = await agent().chooseAction(observe(game.state, "p1"));
+    expect(activate).toMatchObject({
       type: "activate-main",
       sourceCardNumber: ENEL_LEADER,
-      targetInstanceId: "vassal",
+      optionId: "mechanic-main:p1-leader",
+    });
+    game.play({ type: "activate-main", optionId: "mechanic-main:p1-leader" });
+
+    const gift = await agent().chooseAction(observe(game.state, "p1"));
+    expect(gift).toMatchObject({
+      type: "resolve-effect",
+      optionId: "vassal",
     });
   });
 });

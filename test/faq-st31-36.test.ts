@@ -165,6 +165,7 @@ describe("FAQ ST31-003 Brook", () => {
   it("ST31-003#2: a [When Attacking] that drops the count to two takes the block away for that attack", () => {
     const game = brook("faq-st31-003-2", 2).build();
     attack(game, "baron", "p1-leader");
+    game.play({ type: "resolve-effect", optionId: "apply" });
     expect(effectOptions(game)).toContain("ally");
     game.play({ type: "resolve-effect", optionId: "ally" });
     settle(game, "return-don:active");
@@ -282,6 +283,7 @@ describe("FAQ ST33-002 Sakazuki", () => {
   it("ST33-002#1 (control): with a card to pay, six in the opponent's hand loses them one", () => {
     const game = sakazuki("faq-st33-002-1-control", 1, 6);
     attack(game, "sakazuki", "p2-leader");
+    game.play({ type: "resolve-effect", optionId: "apply" });
     expect(effectOptions(game)).toContain("own-1");
     game.play({ type: "resolve-effect", optionId: "own-1" });
     settle(game);
@@ -292,6 +294,7 @@ describe("FAQ ST33-002 Sakazuki", () => {
   it("ST33-002#2: against five cards the trash can still be paid, and the opponent keeps all five", () => {
     const game = sakazuki("faq-st33-002-2", 1, 5);
     attack(game, "sakazuki", "p2-leader");
+    game.play({ type: "resolve-effect", optionId: "apply" });
     expect(effectOptions(game)).toContain("own-1");
     game.play({ type: "resolve-effect", optionId: "own-1" });
 
@@ -332,6 +335,7 @@ describe("FAQ ST33-004 Borsalino", () => {
     expect(playCostFromHand(game.state, "p2", "ST33-004", 6)).toBe(6);
 
     attack(game, "sakazuki", "p2-leader");
+    game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "cost" });
     expect(effectOptions(game, "p1")).toEqual([]);
     expect(effectOptions(game, "p2")).toContain("theirs-1");
@@ -357,6 +361,7 @@ describe("FAQ ST33-004 Borsalino", () => {
       .withDeckTop("p1", copies(2, "FIX-001", "p1-deck"))
       .build();
     game.play({ type: "play-card", cardNumber: "ST33-001" });
+    game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "cost" });
     settle(game);
 
@@ -387,9 +392,11 @@ describe("FAQ ST34-001 Charlotte Katakuri", () => {
     settle(game, "skip");
 
     attack(game, "baron", "p2-leader");
+    game.play({ type: "resolve-effect", optionId: "apply" });
+    game.play({ type: "resolve-effect", optionId: "return-don:active" });
     expect(effectOptions(game)).toContain("small");
     game.play({ type: "resolve-effect", optionId: "small" });
-    settle(game, "return-don:active");
+    settle(game);
 
     expect(boardCard(game, "p2", "small")).toBeUndefined();
     expect(fieldDonCount(game.state, "p1")).toBe(9);
@@ -431,6 +438,7 @@ describe("FAQ ST34-001 Charlotte Katakuri", () => {
     expect(fieldDonCount(game.state, "p1")).toBe(10);
 
     attack(game, "baron", "p2-leader");
+    game.play({ type: "resolve-effect", optionId: "apply" });
     expect(effectOptions(game)).toContain("small");
     game.play({ type: "resolve-effect", optionId: "small" });
     settle(game, "return-don:active");
@@ -495,6 +503,7 @@ describe("FAQ ST34-004 Charlotte Linlin", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "ST34-004" });
+    game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "discard" });
     game.play({ type: "resolve-effect", optionId: "target" });
     settle(game);
@@ -520,6 +529,7 @@ describe("FAQ ST34-004 Charlotte Linlin", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "ST34-004" });
+    game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "discard" });
     expect(effectOptions(game).some((id) => id.startsWith("return-don"))).toBe(
       false,

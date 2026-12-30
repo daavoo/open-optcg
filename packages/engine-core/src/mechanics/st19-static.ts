@@ -1,15 +1,16 @@
-import { attachedDon, turnPlayer } from "./static-shared.js";
 import type { StaticAbility } from "../static-abilities.js";
+import {
+  and,
+  attachedDonAtLeast,
+  isOpponentTurn,
+  notLeader,
+  whenVal,
+} from "./static-shared.js";
 
 export const st19StaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "ST19-004",
     scope: "self",
-    cost: (context) =>
-      !context.isLeader &&
-      turnPlayer(context) !== context.playerId &&
-      attachedDon(context) >= 1
-        ? 4
-        : 0,
+    cost: whenVal(and(notLeader, isOpponentTurn, attachedDonAtLeast(1)), 4),
   },
 ];

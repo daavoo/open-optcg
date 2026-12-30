@@ -33,16 +33,16 @@ export {
   recordDeckTopKnowledge,
   searchRevealIsPublic,
 } from "./queries.js";
-export { fieldDonCount, returnDonToDeck } from "./don.js";
+export {
+  DON_RETURNED_REACTIONS,
+  fieldDonCount,
+  returnDonToDeck,
+} from "./don.js";
 export { playCostFromHand } from "./hand-price.js";
 
 export {
-  createOnKoEffect,
   createOnKoResult,
   createOnPlayEffect,
-  hasOnPlayHandler,
-  onPlayHandlerCards,
-  runOnPlayHandler,
   createTriggerResult,
   getEffectOptions,
   resolveEffect,
@@ -73,7 +73,29 @@ export {
   type MergedMechanics,
   type SetMechanics,
 } from "./mechanics/registry.js";
-export { leaderEffectsNegated, STATIC_ABILITIES } from "./static-abilities.js";
+export {
+  leaderEffectsNegated,
+  REMOVAL_IMMUNITIES,
+  STATIC_ABILITIES,
+} from "./static-abilities.js";
+export { REACTION_RULES } from "./reaction-rules.js";
+export {
+  activateMainPrograms,
+  counterEventPrograms,
+  damageReplacementPrograms,
+  eventMainPrograms,
+  leaderWatcherPrograms,
+  onBlockPrograms,
+  onEndOfYourTurnPrograms,
+  onKoPrograms,
+  onOpponentAttackPrograms,
+  onPlayPrograms,
+  onStartOfYourTurnPrograms,
+  replacementPrograms,
+  triggerPrograms,
+  whenAttackingPrograms,
+  whenRestedPrograms,
+} from "./mechanics/index.js";
 export { damageReplacementCards } from "./damage-replacement.js";
 export { knockOut } from "./removal.js";
 

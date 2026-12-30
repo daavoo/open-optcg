@@ -1,5 +1,13 @@
-import { type StaticAbility } from "../static-abilities.js";
-import { attachedDon, trashEventCountOf } from "./static-shared.js";
+import type { StaticAbility } from "../static-abilities.js";
+import {
+  and,
+  attachedDonAtLeast,
+  floorDiv,
+  mul,
+  notLeader,
+  trashEventCountNum,
+  whenVal,
+} from "./static-shared.js";
 
 const DON_ONE_PAIRS = [
   "OP18-044",
@@ -17,8 +25,7 @@ export const op18BlueStaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        !context.isLeader && attachedDon(context) >= 1 ? 1_000 : 0,
+      value: whenVal(and(notLeader, attachedDonAtLeast(1)), 1_000),
     },
   })),
   {
@@ -26,10 +33,7 @@ export const op18BlueStaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        context.isLeader
-          ? 0
-          : Math.floor(trashEventCountOf(context) / 5) * 1_000,
+      value: whenVal(notLeader, mul(floorDiv(trashEventCountNum(), 5), 1_000)),
     },
   },
 ];

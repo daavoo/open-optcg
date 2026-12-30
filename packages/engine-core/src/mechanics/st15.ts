@@ -122,19 +122,24 @@ export const st15Mechanics: SetMechanics = {
     [
       "ST15-003",
       {
-        opponentEffectOnly: true,
+        opponentEffectOnly: false,
+        effectOnly: true,
         program: {
           effect: {
-            kind: "choose",
-            selector: { player: "self", zone: [], includeLeader: true },
-            bind: "st15-kingdew-buff",
-            min: 0,
-            max: 1,
-            effect: {
-              kind: "modify-power",
-              binding: "st15-kingdew-buff",
-              amount: 2_000,
-              expiresAfterTurns: 0,
+            kind: "if",
+            condition: { kind: "turn-player", player: "opponent" },
+            then: {
+              kind: "choose",
+              selector: { player: "self", zone: [], includeLeader: true },
+              bind: "st15-kingdew-buff",
+              min: 0,
+              max: 1,
+              effect: {
+                kind: "modify-power",
+                binding: "st15-kingdew-buff",
+                amount: 2_000,
+                expiresAfterTurns: 0,
+              },
             },
           },
         },

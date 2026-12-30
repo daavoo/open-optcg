@@ -1,10 +1,13 @@
-import { storedBasePower } from "../base-power.js";
+import type { RemovalImmunity, StaticAbility } from "../static-abilities.js";
 import {
+  and,
+  isOpponentTurn,
   leaderHasType,
   leaderMulticolored,
-  turnPlayer,
+  not,
+  notLeader,
+  whenVal,
 } from "./static-shared.js";
-import type { StaticAbility, RemovalImmunity } from "../static-abilities.js";
 
 export const eb03StaticAbilities: readonly StaticAbility[] = [
   {
@@ -12,54 +15,51 @@ export const eb03StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) => {
-        if (context.isLeader) return 0;
-        if (turnPlayer(context) === context.playerId) return 0;
-        if (!leaderMulticolored(context)) return 0;
-        const big = context.state.players[context.playerId].board.some(
-          (card) =>
-            (storedBasePower(card.basePowerOverrides, context.state.turn) ??
-              context.db.require(card.cardNumber).power ??
-              0) >= 6000,
-        );
-        return big ? 0 : 4000;
-      },
+      value: whenVal(
+        and(
+          notLeader,
+          isOpponentTurn,
+          leaderMulticolored(),
+          not({
+            kind: "board-some",
+            player: "self",
+            filter: { minPower: 6000, powerRead: "stored-base" },
+          }),
+        ),
+        4000,
+      ),
     },
   },
   {
     cardNumber: "EB03-018",
     scope: "self",
-    keyword: {
-      keyword: "Blocker",
-      when: (context) =>
-        !context.isLeader && turnPlayer(context) !== context.playerId,
-    },
+    keyword: { keyword: "Blocker", when: and(notLeader, isOpponentTurn) },
   },
   {
     cardNumber: "EB03-041",
     scope: "board-aura",
     power: {
       kind: "add",
-      value: (context) => {
-        if (context.isLeader) return 0;
-        if (turnPlayer(context) === context.playerId) return 0;
-        const definition = context.db.require(context.card.cardNumber);
-        if (!definition.types.includes("SWORD")) return 0;
-        return (definition.cost ?? 0) <= 6 ? 2000 : 0;
-      },
+      value: whenVal(
+        and(notLeader, isOpponentTurn, {
+          kind: "card-matches",
+          filter: { typesAny: ["SWORD"], maxPrintedCost: 6 },
+        }),
+        2000,
+      ),
     },
   },
   {
     cardNumber: "EB03-042",
     scope: "self",
-    cost: (context) => (leaderHasType(context, "Revolutionary Army") ? 4 : 0),
+    cost: whenVal(leaderHasType("Revolutionary Army"), 4),
   },
   {
     cardNumber: "EB03-044",
     scope: "self",
     keyword: {
       keyword: "Blocker",
-      when: (context) => !context.isLeader && leaderMulticolored(context),
+      when: and(notLeader, leaderMulticolored()),
     },
   },
 ];
@@ -68,6 +68,6 @@ export const eb03RemovalImmunities: readonly RemovalImmunity[] = [
   {
     cardNumber: "EB03-018",
     from: "opponent",
-    when: (state, ownerId) => state.turnPlayerId !== ownerId,
+    when: isOpponentTurn,
   },
 ];

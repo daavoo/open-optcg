@@ -412,6 +412,10 @@ export function selectCards(
     );
   });
   if (selector.includeActiveDon === true) {
+    const bound =
+      selector.binding === undefined
+        ? null
+        : new Set(bindings[selector.binding] ?? []);
     const excluded = new Set(
       selector.excludeBinding === undefined
         ? []
@@ -419,7 +423,11 @@ export function selectCards(
     );
     matches.push(
       ...state.players[playerId].activeDon
-        .filter((instanceId) => !excluded.has(instanceId))
+        .filter(
+          (instanceId) =>
+            (bound === null || bound.has(instanceId)) &&
+            !excluded.has(instanceId),
+        )
         .map((instanceId) => ({ instanceId, cardNumber: DON_CARD_NUMBER })),
     );
   }
@@ -773,6 +781,12 @@ export function conditionMatches(
     return condition.operator === "lte"
       ? rested <= condition.value
       : rested >= condition.value;
+  }
+  if (condition.kind === "don-deck") {
+    const count = state.players[playerId].donDeck.length;
+    return condition.operator === "lte"
+      ? count <= condition.value
+      : count >= condition.value;
   }
   if (condition.kind === "leader-power") {
     const power = currentPower(

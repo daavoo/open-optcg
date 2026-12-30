@@ -92,7 +92,10 @@
     "otari:key": "tsx tools/otari-local.ts key",
     "otari:env": "tsx tools/otari-local.ts env",
     "packages:build": "tsx tools/build-packages.ts",
-    "packages:check": "tsx tools/check-packages.ts"
+    "packages:check": "tsx tools/check-packages.ts",
+    "mechanics:export": "tsx tools/export-mechanics-bundle.ts",
+    "audit:mechanics": "tsx tools/audit-mechanics.ts",
+    "rust:build": "pnpm mechanics:export && tsx tools/export-compact-assets.ts && (cd rust && cargo build --release)"
   },
   "dependencies": {
     "zod": "^4.6.7"

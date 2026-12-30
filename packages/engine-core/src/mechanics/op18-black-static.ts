@@ -1,18 +1,21 @@
-import { hasCardName, hasCardType } from "@one-piece-sim/cards";
-import { type StaticAbility, costOf } from "../static-abilities.js";
+import type { StaticAbility } from "../static-abilities.js";
+import type { StaticCondition } from "../static-dsl.js";
 import {
+  and,
   anyCharacterWithCost,
+  constVal,
   ELBAPH_COST,
+  isOwnTurn,
   leaderHasType,
-  turnPlayer,
+  trashAtLeast,
+  whenVal,
 } from "./static-shared.js";
 
-const hasMoriaCharacter: NonNullable<StaticAbility["keyword"]>["when"] = (
-  context,
-) =>
-  context.state.players[context.playerId].board.some((card) =>
-    hasCardName(card.cardNumber, "Gecko Moria"),
-  );
+const hasMoriaCharacter: StaticCondition = {
+  kind: "board-some",
+  player: "self",
+  filter: { namesAny: ["Gecko Moria"] },
+};
 
 export const op18BlackStaticAbilities: readonly StaticAbility[] = [
   {
@@ -25,23 +28,23 @@ export const op18BlackStaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: { keyword: "Blocker", when: hasMoriaCharacter },
   },
-  { cardNumber: "OP18-086", scope: "self", cost: () => ELBAPH_COST },
-  { cardNumber: "OP18-089", scope: "self", cost: () => ELBAPH_COST },
-  { cardNumber: "OP18-091", scope: "self", cost: () => ELBAPH_COST },
+  { cardNumber: "OP18-086", scope: "self", cost: constVal(ELBAPH_COST) },
+  { cardNumber: "OP18-089", scope: "self", cost: constVal(ELBAPH_COST) },
+  { cardNumber: "OP18-091", scope: "self", cost: constVal(ELBAPH_COST) },
   {
     cardNumber: "OP18-087",
     scope: "self",
-    cost: () => ELBAPH_COST,
+    cost: constVal(ELBAPH_COST),
     power: {
       kind: "add",
-      value: (context) =>
-        context.state.players[context.playerId].board.every(
-          (card) =>
-            costOf(context.state, context.playerId, card, context.db) >=
-            ELBAPH_COST,
-        )
-          ? 2000
-          : 0,
+      value: whenVal(
+        {
+          kind: "board-every",
+          player: "self",
+          filter: { minCost: ELBAPH_COST, costRead: "effective" },
+        },
+        2000,
+      ),
     },
   },
   {
@@ -49,28 +52,23 @@ export const op18BlackStaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        anyCharacterWithCost(context, ELBAPH_COST) ? 3000 : 0,
+      value: whenVal(anyCharacterWithCost(ELBAPH_COST), 3000),
     },
-    keyword: {
-      keyword: "Rush",
-      when: (context) =>
-        context.state.players[context.playerId].trash.length >= 10,
-    },
+    keyword: { keyword: "Rush", when: trashAtLeast(10) },
   },
   {
     cardNumber: "OP18-097",
     scope: "stage-aura",
-    handPlayDiscount: (context) => {
-      const card = context.db.require(context.card.cardNumber);
-      return leaderHasType(context, "Celestial Dragons") &&
-        turnPlayer(context) === context.playerId &&
-        card.category === "character" &&
-        (card.cost ?? 0) >= 2 &&
-        (hasCardType(context.card.cardNumber, "Holy Knights of God") ||
-          hasCardType(context.card.cardNumber, "Five Elders"))
-        ? 1
-        : 0;
-    },
+    handPlayDiscount: whenVal(
+      and(leaderHasType("Celestial Dragons"), isOwnTurn, {
+        kind: "card-matches",
+        filter: {
+          category: "character",
+          minPrintedCost: 2,
+          typesAny: ["Holy Knights of God", "Five Elders"],
+        },
+      }),
+      1,
+    ),
   },
 ];

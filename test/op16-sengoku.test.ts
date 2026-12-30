@@ -283,7 +283,7 @@ describe("OP16-073 Borsalino", () => {
       .build();
 
     game.pass();
-    game.play({ type: "resolve-effect", optionId: "borsalino" });
+    game.play({ type: "resolve-effect", optionId: "apply" });
     finish(game);
 
     const borsalino = game.state.players.p1.board[0];
@@ -402,7 +402,7 @@ describe("OP16-078 Marineford", () => {
 
   it("rests itself and spends a DON!! to churn a card", () => {
     const game = table("op16-078-activate")
-      .withStage("p1", character("marineford", "OP16-078"))
+      .withStage("p1", instance("marineford", "OP16-078"))
       .withHand("p1", [instance("pitch", "OP16-062")])
       .withDeckTop("p1", copies(1, "ST32-004", "drawn"))
       .build();
@@ -418,7 +418,7 @@ describe("OP16-078 Marineford", () => {
 
   it("cannot be activated twice in a turn -- it rests itself to do it", () => {
     const game = table("op16-078-once")
-      .withStage("p1", character("marineford", "OP16-078"))
+      .withStage("p1", instance("marineford", "OP16-078"))
       .withHand("p1", [instance("pitch", "OP16-062")])
       .withDeckTop("p1", copies(2, "ST32-004", "drawn"))
       .build();

@@ -80,6 +80,7 @@ describe("OP12-043 Kuzan", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP12-043" });
+    game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "fodder" });
     game.play({ type: "resolve-effect", optionId: "blocker" });
 
@@ -181,6 +182,7 @@ describe("OP12-057 Ice Block Pheasant Peck", () => {
     expect(game.state.phase).toBe("trigger");
 
     game.play({ type: "resolve-trigger", optionId: "activate" });
+    game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "fodder" });
     expect(game.state.players.p2.hand.map((card) => card.instanceId)).toContain(
       "drawn",
@@ -244,6 +246,7 @@ describe("EB04-028 Ice Time Trigger", () => {
     expect(game.state.phase).toBe("trigger");
 
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
+    game.play({ type: "resolve-effect", optionId: "jinbe" });
     expect(game.state.players.p1.board).toEqual([]);
     expect(game.state.players.p1.hand.map((card) => card.cardNumber)).toContain(
       "ST31-002",
@@ -277,7 +280,7 @@ describe("ST33-002 Sakazuki On K.O.", () => {
     game.pass();
     game.pass();
 
-    expect(effectOptions(game.state)).toEqual(["bluegrass", "skip"]);
+    expect(effectOptions(game.state)).toEqual(["bluegrass", "done"]);
     game.play({ type: "resolve-effect", optionId: "bluegrass" });
     expect(game.state.players.p2.board.map((card) => card.cardNumber)).toEqual([
       "EB04-026",

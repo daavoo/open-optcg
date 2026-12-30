@@ -55,6 +55,30 @@ const lucyTrashForPower: MechanicProgram = {
 };
 
 export const op15BattleMechanics: SetMechanics = {
+  counterEvent: [
+    ["OP15-074", { cost: 0, power: 2_000, target: { name: "Enel" } }],
+    ["OP15-075", { cost: 0, power: 2_000, target: { name: "Enel" } }],
+    ["OP15-076", { cost: 0, power: 2_000, target: { name: "Enel" } }],
+    [
+      "OP15-078",
+      {
+        cost: 0,
+        power: 1_000,
+        program: {
+          effect: {
+            kind: "if",
+            condition: {
+              kind: "field-don",
+              player: "self",
+              operator: "lte",
+              value: 6,
+            },
+            then: { kind: "draw", player: "self", count: 1 },
+          },
+        },
+      },
+    ],
+  ],
   onOpponentAttack: [
     [
       "OP15-002",
@@ -153,6 +177,28 @@ export const op15BattleMechanics: SetMechanics = {
     ],
   ],
   whenAttacking: [
+    [
+      "OP15-036",
+      {
+        oncePerTurn: false,
+        program: {
+          effect: {
+            kind: "choose",
+            selector: {
+              player: "opponent",
+              zone: "board",
+              category: "character",
+              rested: true,
+              maxCost: 4,
+            },
+            bind: "op15-036-atk-ko",
+            min: 0,
+            max: 1,
+            effect: { kind: "knock-out", binding: "op15-036-atk-ko" },
+          },
+        },
+      },
+    ],
     ["OP15-002", lucyTrashForPower],
     [
       "OP15-005",

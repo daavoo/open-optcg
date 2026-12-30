@@ -263,6 +263,7 @@ export const controlHandlers: {
         : {}),
       ...(effect.distinctNames ? { distinctNames: true } : {}),
       ...(effect.exhaustive ? { exhaustive: true } : {}),
+      ...(effect.already ? { already: effect.already } : {}),
       effect: effect.effect,
     };
     takeForcedChoices(state, pending, db);

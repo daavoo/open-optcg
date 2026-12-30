@@ -1,5 +1,4 @@
 import { formatMechanics } from "./format.js";
-import type { ActionSemantics } from "@one-piece-sim/protocol";
 import { op07BattleMechanics } from "./op07-battle.js";
 import { op07MainMechanics } from "./op07-main.js";
 import { op07OnPlayMechanics } from "./op07-on-play.js";
@@ -144,7 +143,9 @@ import { eb02ReactionRules } from "./eb02-reactions.js";
 import { eb01ReactionRules } from "./eb01-reactions.js";
 import { promoReactionRules } from "./promo-reactions.js";
 import { st10ReactionRules } from "./st10-reactions.js";
-import { op14StaticAbilities } from "./op14-static.js";
+import { registerDonReturnedReactions } from "../don.js";
+import { donReturnedReactions } from "./don-reactions.js";
+import { op14RemovalImmunities, op14StaticAbilities } from "./op14-static.js";
 import { op10RemovalImmunities, op10StaticAbilities } from "./op10-static.js";
 import { op11RemovalImmunities, op11StaticAbilities } from "./op11-static.js";
 import { op17StaticAbilities } from "./op17-static.js";
@@ -462,6 +463,7 @@ registerDamageReplacements(damageReplacementPrograms);
 registerEventMainPrograms(eventMainPrograms);
 registerTriggerPrograms(triggerPrograms);
 registerWhenRestedCards(new Set(whenRestedPrograms.keys()));
+registerDonReturnedReactions(donReturnedReactions);
 // Registration order determines the aura order in observe()'s static power breakdown.
 registerStaticAbilities([
   ...op14StaticAbilities,
@@ -544,6 +546,7 @@ registerRemovalImmunities([
   ...op11RemovalImmunities,
   ...op12RemovalImmunities,
   ...op13RemovalImmunities,
+  ...op14RemovalImmunities,
   ...op15RemovalImmunities,
   ...eb03RemovalImmunities,
   ...eb04RemovalImmunities,
@@ -551,43 +554,3 @@ registerRemovalImmunities([
   ...promoRemovalImmunities,
   ...st14RemovalImmunities,
 ]);
-
-export function legacyTriggerSemantics(
-  cardNumber: string,
-  optionId: string,
-): ActionSemantics | undefined {
-  switch (cardNumber) {
-    case "OP04-016":
-    case "OP13-021":
-      return { payoff: ["power"], powerDelta: -3000, duration: "turn" };
-    case "OP12-039":
-      return { payoff: ["power"], powerDelta: 3000, duration: "turn" };
-    case "EB04-028":
-    case "OP11-061":
-      return {
-        payoff: ["to-hand"],
-        destination: { zone: "hand", player: "owner" },
-      };
-    case "OP02-068":
-      return {
-        payoff: ["to-deck"],
-        destination: { zone: "deck", player: "owner", position: "bottom" },
-      };
-    case "OP12-113":
-      return {
-        payoff: optionId !== "activate" ? ["play", "knock-out"] : ["play"],
-      };
-    case "OP10-109":
-    case "OP13-116":
-    case "ST36-002":
-    case "P-088":
-      return { payoff: ["draw"] };
-    case "OP12-057":
-      return { payoff: ["draw"], cost: { trashesFromHand: 1 } };
-    case "OP11-079":
-    case "OP11-081":
-      return { payoff: ["don"], ramps: { active: 0, rested: 1 } };
-    default:
-      return undefined;
-  }
-}

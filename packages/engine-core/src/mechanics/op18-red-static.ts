@@ -1,63 +1,51 @@
-import { hasCardName, hasCardType } from "@one-piece-sim/cards";
-import type { BoardCard } from "../model.js";
+import type { StaticAbility } from "../static-abilities.js";
+import type { StaticCondition } from "../static-dsl.js";
 import {
-  type AbilityContext,
-  type StaticAbility,
-  boardCardPower,
-} from "../static-abilities.js";
-import { fieldHasName, leaderHasType, turnPlayer } from "./static-shared.js";
+  and,
+  cmp,
+  fieldHasName,
+  isOpponentTurn,
+  isOwnTurn,
+  leaderHasType,
+  mul,
+  notLeader,
+  whenVal,
+} from "./static-shared.js";
 
-const animalAlabastaCharacter = (context: AbilityContext): boolean =>
-  !context.isLeader &&
-  context.db.require(context.card.cardNumber).category === "character" &&
-  hasCardType(context.card.cardNumber, "Animal") &&
-  hasCardType(context.card.cardNumber, "Alabasta");
+const animalAlabastaCharacter: StaticCondition = and(notLeader, {
+  kind: "card-matches",
+  filter: { category: "character", typesAll: ["Animal", "Alabasta"] },
+});
 
-// Safe inside keyword.when because power layers never query keywords (no cycle).
-const ownPower = (context: AbilityContext): number =>
-  context.isLeader
-    ? 0
-    : boardCardPower(
-        context.state,
-        context.playerId,
-        context.card as BoardCard,
-        turnPlayer(context) === context.playerId,
-        context.db,
-      );
+const ownPowerAtLeast = (min: number): StaticCondition =>
+  and(
+    notLeader,
+    cmp({ kind: "card-power", powerRead: "board-own-turn-don" }, "gte", min),
+  );
 
-const alabastaLeader = (context: AbilityContext): boolean =>
-  leaderHasType(context, "Alabasta");
+const alabastaLeader = leaderHasType("Alabasta");
 
 export const op18RedStaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "OP18-001",
     scope: "controller-aura",
-    power: {
-      kind: "add",
-      value: (context) => (animalAlabastaCharacter(context) ? 1_000 : 0),
-    },
+    power: { kind: "add", value: whenVal(animalAlabastaCharacter, 1_000) },
     keyword: { keyword: "Rush", when: animalAlabastaCharacter },
   },
   {
     cardNumber: "OP18-004",
     scope: "self",
-    keyword: { keyword: "Rush", when: (context) => ownPower(context) >= 5_000 },
+    keyword: { keyword: "Rush", when: ownPowerAtLeast(5_000) },
   },
   {
     cardNumber: "OP18-004",
     scope: "self",
-    keyword: {
-      keyword: "Banish",
-      when: (context) => ownPower(context) >= 6_000,
-    },
+    keyword: { keyword: "Banish", when: ownPowerAtLeast(6_000) },
   },
   {
     cardNumber: "OP18-004",
     scope: "self",
-    keyword: {
-      keyword: "Unblockable",
-      when: (context) => ownPower(context) >= 7_000,
-    },
+    keyword: { keyword: "Unblockable", when: ownPowerAtLeast(7_000) },
   },
   // Counts itself and any Leader answering to [Kung Fu Jugon] (e.g. all-names Leaders, Q1506).
   {
@@ -65,17 +53,17 @@ export const op18RedStaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) => {
-        if (turnPlayer(context) !== context.playerId) return 0;
-        const player = context.state.players[context.playerId];
-        const leader = hasCardName(player.leaderCardNumber, "Kung Fu Jugon")
-          ? 1
-          : 0;
-        const characters = player.board.filter((card) =>
-          hasCardName(card.cardNumber, "Kung Fu Jugon"),
-        ).length;
-        return 1_000 * (leader + characters);
-      },
+      value: whenVal(
+        isOwnTurn,
+        mul(
+          {
+            kind: "board-count",
+            player: "self",
+            filter: { namesAny: ["Kung Fu Jugon"], includeLeader: true },
+          },
+          1_000,
+        ),
+      ),
     },
   },
   {
@@ -83,24 +71,18 @@ export const op18RedStaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) => (fieldHasName(context, "Nefeltari Vivi") ? 1_000 : 0),
+      value: whenVal(fieldHasName("Nefeltari Vivi"), 1_000),
     },
-    keyword: {
-      keyword: "Rush",
-      when: (context) => fieldHasName(context, "Nefeltari Vivi"),
-    },
+    keyword: { keyword: "Rush", when: fieldHasName("Nefeltari Vivi") },
   },
   {
     cardNumber: "OP18-007",
     scope: "self",
     power: {
       kind: "add",
-      value: (context) => (leaderHasType(context, "Navy") ? 1_000 : 0),
+      value: whenVal(leaderHasType("Navy"), 1_000),
     },
-    keyword: {
-      keyword: "Banish",
-      when: (context) => leaderHasType(context, "Navy"),
-    },
+    keyword: { keyword: "Banish", when: leaderHasType("Navy") },
   },
   {
     cardNumber: "OP18-008",
@@ -115,22 +97,12 @@ export const op18RedStaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "OP18-011",
     scope: "board-aura",
-    power: {
-      kind: "add",
-      value: (context) => (animalAlabastaCharacter(context) ? 1_000 : 0),
-    },
+    power: { kind: "add", value: whenVal(animalAlabastaCharacter, 1_000) },
   },
   {
     cardNumber: "OP18-011",
     scope: "self",
-    power: {
-      kind: "add",
-      value: (context) =>
-        turnPlayer(context) !== context.playerId ? 6_000 : 0,
-    },
-    keyword: {
-      keyword: "Blocker",
-      when: (context) => turnPlayer(context) !== context.playerId,
-    },
+    power: { kind: "add", value: whenVal(isOpponentTurn, 6_000) },
+    keyword: { keyword: "Blocker", when: isOpponentTurn },
   },
 ];

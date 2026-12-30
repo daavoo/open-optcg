@@ -30,6 +30,50 @@ const restOpponentUpToBaseCost = (
 export const op12BattleMechanics: SetMechanics = {
   whenAttacking: [
     [
+      "OP12-090",
+      {
+        oncePerTurn: false,
+        program: {
+          effect: {
+            kind: "if",
+            condition: {
+              kind: "zone-count",
+              player: "self",
+              zone: "deck",
+              operator: "gte",
+              value: 2,
+            },
+            then: {
+              kind: "optional",
+              effect: {
+                kind: "sequence",
+                effects: [
+                  { kind: "trash-top", player: "self", count: 2 },
+                  {
+                    kind: "choose",
+                    selector: {
+                      player: "opponent",
+                      zone: "board",
+                      category: "character",
+                    },
+                    bind: "op12-090-cost",
+                    min: 0,
+                    max: 1,
+                    effect: {
+                      kind: "modify-cost",
+                      binding: "op12-090-cost",
+                      amount: -2,
+                      expiresAfterTurns: 0,
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    ],
+    [
       "OP12-024",
       {
         oncePerTurn: false,
@@ -274,5 +318,57 @@ export const op12BattleMechanics: SetMechanics = {
       },
     ],
     ["OP12-117", { cost: 1, power: 3_000, target: { isLeader: true } }],
+    [
+      "OP12-057",
+      {
+        cost: 1,
+        power: 4_000,
+        program: {
+          effect: {
+            kind: "choose",
+            selector: { player: "self", zone: "hand" },
+            bind: "op12-057-trash",
+            min: 1,
+            max: 1,
+            effect: {
+              kind: "move",
+              binding: "op12-057-trash",
+              to: { player: "self", zone: "trash" },
+            },
+          },
+        },
+      },
+    ],
+    [
+      "OP12-098",
+      {
+        cost: 1,
+        power: 0,
+        program: {
+          effect: {
+            kind: "sequence",
+            effects: [
+              { kind: "battle-power", player: "self", amount: 2_000 },
+              {
+                kind: "if",
+                condition: {
+                  kind: "selector-count",
+                  player: "self",
+                  selector: {
+                    zone: "board",
+                    category: "character",
+                    type: "Revolutionary Army",
+                    minCost: 8,
+                  },
+                  operator: "gte",
+                  value: 1,
+                },
+                then: { kind: "battle-power", player: "self", amount: 2_000 },
+              },
+            ],
+          },
+        },
+      },
+    ],
   ],
 };

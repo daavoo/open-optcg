@@ -1,20 +1,16 @@
 import {
   createOnKoResult,
-  drawCards,
   mechanicPendingEffect,
   placeCharacter,
-  resolveEffect,
 } from "../effects.js";
 import { dispatchMechanicInvocations } from "../card-mechanics.js";
 import { replacementCostEffect, SOURCE_BINDING } from "../mechanics.js";
 import { replacementPrograms } from "../mechanics/index.js";
 import { replacementProtector } from "../mechanics-replacements.js";
-import { type PendingEffect } from "../model.js";
 import { knockOut, replacementKey } from "../removal.js";
 import { type EffectContext } from "./context.js";
 import { damageReplacementOption } from "../damage-replacement.js";
 import { resumeMainAfterBattle } from "../pending.js";
-import { markHandTrashedByEffect, navyHandTrashDraws } from "./discards.js";
 import { type PublicEvent } from "@one-piece-sim/protocol";
 
 export function resolveCharacterAreaReplacement({
@@ -96,76 +92,56 @@ export function resolveReplacementChoice({
   if (!effect.options.some((option) => option.optionId === optionId)) {
     throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
   }
-  const planted: PendingEffect = {
-    kind: "ko-character",
-    playerId: effect.sourcePlayerId,
-    targetPlayerId: effect.playerId,
-    sourceCardNumber: effect.sourceCardNumber,
-    sourceInstanceId: effect.sourceInstanceId,
-    eligibleInstanceIds: [effect.targetInstanceId],
-    ...(effect.resumePhase ? { resumePhase: effect.resumePhase } : {}),
-    ...(effect.resumePlayerId ? { resumePlayerId: effect.resumePlayerId } : {}),
-  };
-  state.pendingEffect = planted;
-  const events = resolveEffect(state, optionId, db);
-  // Replacement handlers don't clear pendingEffect; tear down planted if still set so source isn't re-prompted to K.O.
-  if (state.pendingEffect === planted) resume();
-  return events;
-}
-
-export function resolveHandTrashReplacement({
-  state,
-  effect,
-  optionId,
-  db,
-}: EffectContext<"hand-trash-replacement">): PublicEvent[] {
-  if (!effect.eligibleInstanceIds.includes(optionId)) {
+  const [, threatenedId, protectorId] = optionId.split(":");
+  if (!optionId.startsWith("mechanic:") || !threatenedId || !protectorId) {
     throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
   }
-  const player = state.players[effect.playerId];
-  const handIndex = player.hand.findIndex(
-    (card) => card.instanceId === optionId,
-  );
-  const [card] = player.hand.splice(handIndex, 1);
-  if (!card) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-  player.trash.push(card);
-  markHandTrashedByEffect(state, effect.playerId);
-  const leaderDrawCount =
-    (effect.leaderDrawCount ?? 0) +
-    navyHandTrashDraws(state, effect.playerId, effect.sourceCardNumber, db);
-  const events: PublicEvent[] = [
-    {
-      type: "card-moved",
-      playerId: effect.playerId,
-      cardInstanceId: card.instanceId,
-      cardNumber: card.cardNumber,
-      from: "hand",
-      to: "trash",
-      sourceCardNumber: effect.sourceCardNumber,
-    },
-  ];
-  if (effect.remaining > 1) {
-    state.pendingEffect = {
-      ...effect,
-      eligibleInstanceIds: player.hand.map((candidate) => candidate.instanceId),
-      remaining: effect.remaining - 1,
-      leaderDrawCount,
-    };
-    return events;
+  const protector = replacementProtector(state, effect.playerId, protectorId);
+  const entry = protector && replacementPrograms.get(protector.cardNumber);
+  if (!protector || !entry) {
+    throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
   }
-  events.push(
-    ...drawCards(
-      state,
-      effect.playerId,
-      leaderDrawCount,
-      effect.sourceCardNumber,
-    ),
-  );
-  if (effect.resumePhase && effect.resumePlayerId) {
-    state.phase = effect.resumePhase;
-    state.activePlayer = effect.resumePlayerId;
+  if (entry.oncePerTurn) {
+    state.oncePerTurn.push(
+      replacementKey(state, effect.playerId, protector.instanceId),
+    );
   }
-  return events;
+  const dispatched = dispatchMechanicInvocations(
+    state,
+    [
+      {
+        context: { sourcePlayerId: effect.playerId, source: protector },
+        program: {
+          effect: replacementCostEffect(
+            { protector, entry },
+            true,
+            SOURCE_BINDING,
+          ),
+        },
+        bindings: {
+          [`${SOURCE_BINDING}-threatened`]: [threatenedId],
+        },
+      },
+    ],
+    db,
+  );
+  if (dispatched.pending && dispatched.invocation) {
+    state.pendingEffect = mechanicPendingEffect(
+      dispatched.invocation,
+      dispatched.pending,
+      dispatched.continuations,
+    );
+    if (effect.resumePhase && effect.resumePlayerId) {
+      state.pendingEffectResume = {
+        phase: effect.resumePhase,
+        playerId: effect.resumePlayerId,
+      };
+    }
+    state.activePlayer = effect.playerId;
+  } else {
+    resume();
+  }
+  return dispatched.events;
 }
 
 export function resolveBattleKoReplacement({
@@ -185,9 +161,6 @@ export function resolveBattleKoReplacement({
   // Declining returns [] because resolveBattle re-enters with koReplacementOffered set and performs the K.O.
   if (optionId === "skip") return [];
   const events: PublicEvent[] = [];
-  if (!mechanic) {
-    throw new Error(`INVALID_EFFECT_OPTION: ${optionId}`);
-  }
   const [, , protectorId] = optionId.split(":");
   const protector =
     protectorId === undefined

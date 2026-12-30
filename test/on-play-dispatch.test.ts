@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  createGame,
   createOnKoResult,
-  hasOnPlayHandler,
-  onPlayHandlerCards,
+  getOnPlayMechanicProgram,
 } from "@one-piece-sim/engine-core";
-import { resolveDeck } from "@one-piece-sim/decks";
-
-import { getMechanicSignalInvocations } from "../packages/engine-core/src/card-mechanics.js";
+import { cardRegistry } from "@one-piece-sim/cards";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
@@ -42,26 +38,15 @@ describe("[On Play] across play paths", () => {
     expect(game.state.players.p1.deck.length).toBe(deckBefore - 1);
   });
 
-  it("reaches every imperative clause from a card-played signal", () => {
-    const state = createGame({
-      gameId: "on-play-dispatch-registry",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      seed: "registry",
-    });
-    const unreachable = onPlayHandlerCards().filter((cardNumber) => {
-      const invocations = getMechanicSignalInvocations(state, [
-        {
-          kind: "card-played",
-          card: { instanceId: `probe-${cardNumber}`, cardNumber },
-          playerId: "p1",
-        },
-      ]);
-      return !invocations.some((invocation) => !("program" in invocation));
-    });
+  it("routes every [On Play] card through the declarative mechanic registry", () => {
+    const missing = [...cardRegistry.values()]
+      .filter((card) => card.rules.clauses.includes("[On Play]"))
+      .map((card) => card.cardNumber)
+      .filter(
+        (cardNumber) => getOnPlayMechanicProgram(cardNumber) === undefined,
+      );
 
-    expect(unreachable).toEqual([]);
-    expect(onPlayHandlerCards().every(hasOnPlayHandler)).toBe(true);
+    expect(missing).toEqual([]);
   });
 
   it("keeps the nested [On Play] with the player whose card it is", () => {
@@ -98,10 +83,11 @@ describe("[On Play] across play paths", () => {
 
     game.play({ type: "resolve-effect", optionId: "sanji" });
 
-    expect(game.state.pendingEffect?.kind).toBe("free-play");
+    expect(game.state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(game.state.pendingEffect?.sourceCardNumber).toBe("ST31-001");
     expect(game.state.pendingEffect?.playerId).toBe("p1");
     expect(game.state.activePlayer).toBe("p1");
-    expect(game.summaries("p1")).toContain("Play Jinbe for free");
+    expect(game.summaries("p1").some((s) => s.includes("Jinbe"))).toBe(true);
     expect(game.legalActions("p2")).toEqual([]);
 
     game.play({ type: "resolve-effect", optionId: "brook" });

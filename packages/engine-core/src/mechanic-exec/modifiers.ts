@@ -1,5 +1,6 @@
 import { type PlayerId } from "@one-piece-sim/protocol";
 import { flipLife } from "../life.js";
+import { addPowerModifier } from "../pending.js";
 
 import { type BoardCard, retargetAttack } from "../model.js";
 import { currentPower, donPowerApplies, effectiveCost } from "../queries.js";
@@ -142,19 +143,50 @@ export const modifiersHandlers: {
 
     const attack = state.activeAttack;
     const playerId = resolvePlayer(execution.context, effect.player);
-    const participant = battleParticipant(state, playerId);
-    if (
-      !attack ||
-      !participant ||
-      !battleTargetMatches(effect.target, participant)
-    ) {
-      return null;
-    }
     const amount =
       effect.perCard === undefined
         ? effect.amount
         : effect.amount * (execution.bindings[effect.perCard]?.length ?? 0);
-    if (amount === 0) return null;
+    if (!attack || amount === 0) return null;
+    if (effect.binding !== undefined) {
+      const activeTargetId =
+        playerId === attack.attackerPlayerId
+          ? attack.attackerInstanceId
+          : attack.targetInstanceId;
+      for (const targetInstanceId of execution.bindings[effect.binding] ?? []) {
+        if (targetInstanceId === activeTargetId) {
+          if (playerId === attack.attackerPlayerId) {
+            attack.battleAttackBonus += amount;
+          } else {
+            attack.counterPower += amount;
+          }
+        } else {
+          addPowerModifier(
+            state,
+            playerId,
+            targetInstanceId,
+            amount,
+            state.turn,
+            execution.context.source,
+            true,
+          );
+        }
+        events.push({
+          type: "power-changed",
+          playerId,
+          targetInstanceId,
+          amount,
+          expiresAtTurn: state.turn,
+          sourceCardNumber: execution.context.source.cardNumber,
+          sourceInstanceId: execution.context.source.instanceId,
+        });
+      }
+      return null;
+    }
+    const participant = battleParticipant(state, playerId);
+    if (!participant || !battleTargetMatches(effect.target, participant)) {
+      return null;
+    }
     if (playerId === attack.attackerPlayerId) {
       attack.battleAttackBonus += amount;
     } else {
@@ -560,7 +592,9 @@ export const modifiersHandlers: {
           execution,
           effect.expiresAfterTurns,
         );
-        if (effect.keyword === "Unblockable") {
+        if (effect.keyword === "Blocker") {
+          state.players[leaderPlayerId].leaderBlockerUntilTurn = expiresAtTurn;
+        } else if (effect.keyword === "Unblockable") {
           state.players[leaderPlayerId].leaderUnblockableUntilTurn =
             expiresAtTurn;
         } else if (effect.keyword === "Double Attack") {
@@ -568,11 +602,6 @@ export const modifiersHandlers: {
             expiresAtTurn;
         } else if (effect.keyword === "Banish") {
           state.players[leaderPlayerId].leaderBanishUntilTurn = expiresAtTurn;
-        } else if (
-          effect.keyword !== "Rush" &&
-          effect.keyword !== "Rush: Character"
-        ) {
-          throw new Error(`LEADER_KEYWORD_UNSUPPORTED: ${effect.keyword}`);
         }
         events.push({
           type: "keyword-granted",

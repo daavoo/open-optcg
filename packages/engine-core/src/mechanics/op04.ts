@@ -1,6 +1,42 @@
 import { type SetMechanics } from "./registry.js";
+import { trashForBattlePower } from "./shared.js";
 
 export const op04Mechanics: SetMechanics = {
+  counterEvent: [
+    [
+      "OP04-016",
+      {
+        cost: 0,
+        trashFromHand: 1,
+        power: 0,
+        program: trashForBattlePower(3_000, "op04-016-counter-cost"),
+      },
+    ],
+  ],
+  trigger: [
+    [
+      "OP04-016",
+      {
+        effect: {
+          kind: "choose",
+          selector: {
+            player: "opponent",
+            zone: "board",
+            includeLeader: true,
+          },
+          bind: "op04-016-trigger",
+          min: 0,
+          max: 1,
+          effect: {
+            kind: "modify-power",
+            binding: "op04-016-trigger",
+            amount: -3_000,
+            expiresAfterTurns: 0,
+          },
+        },
+      },
+    ],
+  ],
   onPlay: [
     [
       "OP04-083",

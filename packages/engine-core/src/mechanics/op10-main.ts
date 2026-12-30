@@ -10,6 +10,7 @@ import {
   restSelfAndDressrosaLeaderOrStage,
 } from "./op10-shared.js";
 import { lookAndAdd, peekLife } from "./shared.js";
+import { turnLifeFaceUp } from "./op11-shared.js";
 
 const ownLeaderOrCharacter = {
   player: "self",
@@ -1018,6 +1019,67 @@ export const op10MainMechanics: SetMechanics = {
               ],
             },
           },
+        },
+      },
+    ],
+  ],
+  onEndOfYourTurn: [
+    [
+      "OP10-099",
+      {
+        effect: {
+          kind: "if",
+          condition: {
+            kind: "all-of",
+            conditions: [
+              {
+                kind: "selector-count",
+                player: "self",
+                selector: { zone: "life", position: "top", faceUp: false },
+                operator: "gte",
+                value: 1,
+              },
+              {
+                kind: "selector-count",
+                player: "self",
+                selector: {
+                  zone: "board",
+                  category: "character",
+                  type: "Supernovas",
+                  minCost: 3,
+                  maxCost: 8,
+                },
+                operator: "gte",
+                value: 1,
+              },
+            ],
+          },
+          then: turnLifeFaceUp("op10-099-life", {
+            kind: "choose",
+            selector: {
+              player: "self",
+              zone: "board",
+              category: "character",
+              type: "Supernovas",
+              minCost: 3,
+              maxCost: 8,
+            },
+            bind: "op10-099-target",
+            min: 0,
+            max: 1,
+            effect: {
+              kind: "sequence",
+              effects: [
+                { kind: "update", binding: "op10-099-target", rested: false },
+                {
+                  kind: "grant-keyword",
+                  binding: "op10-099-target",
+                  keyword: "Blocker",
+                  expiresAfterTurns: 1,
+                },
+              ],
+            },
+          }).effect,
         },
       },
     ],

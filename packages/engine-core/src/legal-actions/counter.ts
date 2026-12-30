@@ -7,8 +7,9 @@ import {
   counterEventForecastPower,
   counterShortfall,
 } from "../board.js";
+import { conditionMatches } from "../mechanics.js";
 import { type GameState } from "../model.js";
-import { battleAttackPower, currentPower, effectiveCost } from "../queries.js";
+import { battleAttackPower, currentPower } from "../queries.js";
 import { handCounterPower } from "../static-abilities.js";
 import { eventActivationCost } from "../hand-price.js";
 import { counterEventSemantics, counterSemantics } from "./effect-semantics.js";
@@ -39,67 +40,35 @@ export function counterActions(
           (db.require(card.cardNumber).counter ?? 0) > 0 ||
           handCounterPower(state, playerId, card.cardNumber, db) > 0,
       );
-  const legacyCounterEvents = targetInstanceId
-    ? player.hand.filter(
-        (eventCard) =>
-          // OP12-057 trashes from hand as an effect after +4000, not a cost, so no extra card in hand is required (Bandai OP12-057 ruling 1).
-          (eventCard.cardNumber === "OP12-057" &&
-            player.activeDon.length >= 1) ||
-          ((eventCard.cardNumber === "OP04-016" ||
-            eventCard.cardNumber === "OP02-068" ||
-            (eventCard.cardNumber === "OP11-079" &&
-              player.activeDon.length >= 1) ||
-            (eventCard.cardNumber === "OP12-098" &&
-              player.activeDon.length >= 1) ||
-            (eventCard.cardNumber === "OP07-056" &&
-              player.activeDon.length >= 1 &&
-              player.board.some(
-                (card) => effectiveCost(state, playerId, card, db) >= 2,
-              )) ||
-            ["OP15-074", "OP15-075", "OP15-076", "OP15-078"].includes(
-              eventCard.cardNumber,
-            ) ||
-            (eventCard.cardNumber === "OP13-076" &&
-              player.hand.some(
-                (discard) => discard.instanceId !== eventCard.instanceId,
-              ))) &&
-            (eventCard.cardNumber === "OP11-079" ||
-              [
-                "OP12-098",
-                "OP07-056",
-                "OP15-074",
-                "OP15-075",
-                "OP15-076",
-                "OP15-078",
-              ].includes(eventCard.cardNumber) ||
-              player.hand.some(
-                (discard) => discard.instanceId !== eventCard.instanceId,
-              ))),
-      )
-    : [];
-  const programCounterEvents = targetInstanceId
-    ? player.hand.filter((eventCard) => {
-        const program = getCounterEventProgram(eventCard.cardNumber);
-        return (
-          program !== undefined &&
-          player.activeDon.length >=
-            eventActivationCost(
-              state,
-              playerId,
-              eventCard.cardNumber,
-              program.cost,
-              db,
-            ) &&
-          // Gate on program.donMinus and trashFromHand (excluding eventCard) upfront so unpayable events cannot grant Counter power for free.
-          fieldDonCount(state, playerId) >= (program.donMinus ?? 0) &&
-          player.hand.length - 1 >= (program.trashFromHand ?? 0)
-        );
-      })
-    : [];
-  const counterEvents = [
-    ...legacyCounterEvents,
-    ...programCounterEvents,
-  ].filter((eventCard) => {
+  const counterEvents = (
+    targetInstanceId
+      ? player.hand.filter((eventCard) => {
+          const program = getCounterEventProgram(eventCard.cardNumber);
+          return (
+            program !== undefined &&
+            player.activeDon.length >=
+              eventActivationCost(
+                state,
+                playerId,
+                eventCard.cardNumber,
+                program.cost,
+                db,
+              ) &&
+            // Gate on program.donMinus and trashFromHand (excluding eventCard) upfront so unpayable events cannot grant Counter power for free.
+            fieldDonCount(state, playerId) >= (program.donMinus ?? 0) &&
+            player.hand.length - 1 >= (program.trashFromHand ?? 0) &&
+            (program.requires === undefined ||
+              conditionMatches(
+                state,
+                { sourcePlayerId: playerId, source: eventCard },
+                program.requires,
+                {},
+                db,
+              ))
+          );
+        })
+      : []
+  ).filter((eventCard) => {
     if (counterClauseParts(eventCard.cardNumber)?.hasOtherEffect === true) {
       return true;
     }

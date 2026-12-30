@@ -1,15 +1,20 @@
-import { hasCardName, hasCardType } from "@one-piece-sim/cards";
+import type { RemovalImmunity, StaticAbility } from "../static-abilities.js";
 import {
-  type StaticAbility,
-  opponentOf,
-  type RemovalImmunity,
-} from "../static-abilities.js";
-import {
-  attachedDon,
+  and,
+  attachedDonAtLeast,
+  cmp,
+  fieldHasName,
+  isLeader,
+  isOpponentTurn,
   leaderHasType,
+  leaderTypeIncluding,
   lowLife,
   lucciSteps,
-  turnPlayer,
+  mul,
+  not,
+  notLeader,
+  whenBase,
+  whenVal,
 } from "./static-shared.js";
 
 export const eb04StaticAbilities: readonly StaticAbility[] = [
@@ -19,12 +24,7 @@ export const eb04StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        context.isLeader &&
-        turnPlayer(context) !== context.playerId &&
-        lowLife(context, 1)
-          ? 2000
-          : 0,
+      value: whenVal(and(isLeader, isOpponentTurn, lowLife(1)), 2000),
     },
   },
   {
@@ -32,107 +32,105 @@ export const eb04StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Blocker",
-      when: (context) =>
-        lowLife(context, 0) &&
-        (hasCardName(
-          context.state.players[context.playerId].leaderCardNumber,
-          "Jewelry Bonney",
-        ) ||
-          context.state.players[context.playerId].board.some((card) =>
-            hasCardName(card.cardNumber, "Jewelry Bonney"),
-          )),
+      when: and(lowLife(0), fieldHasName("Jewelry Bonney")),
     },
   },
   {
     cardNumber: "EB04-061",
     scope: "self",
-    handPlayDiscount: (context) => (lowLife(context, 1) ? 1 : 0),
+    handPlayDiscount: whenVal(lowLife(1), 1),
   },
-
   {
     cardNumber: "EB04-003",
     scope: "board-aura",
     power: {
       kind: "set-base",
-      value: (context) => {
-        if (!context.isLeader) return undefined;
-        if (turnPlayer(context) === context.playerId) return undefined;
-        return leaderHasType(context, "Navy") ? 7000 : undefined;
-      },
+      value: whenBase(
+        and(isLeader, isOpponentTurn, leaderHasType("Navy")),
+        7000,
+      ),
     },
   },
   {
     cardNumber: "EB04-005",
     scope: "self",
-    attackBlocked: (context) =>
-      context.state.players[opponentOf(context.playerId)].board.filter(
-        (card) => (context.db.require(card.cardNumber).power ?? 0) >= 5000,
-      ).length < 2,
+    attackBlocked: cmp(
+      {
+        kind: "board-count",
+        player: "opponent",
+        filter: { minPrintedPower: 5000 },
+      },
+      "lt",
+      2,
+    ),
   },
   {
     cardNumber: "EB04-010",
     scope: "stage-aura",
     power: {
       kind: "add",
-      value: (context) =>
-        !context.isLeader &&
-        turnPlayer(context) !== context.playerId &&
-        (context.db.require(context.card.cardNumber).cost ?? 0) === 1
-          ? 5000
-          : 0,
+      value: whenVal(
+        and(notLeader, isOpponentTurn, {
+          kind: "card-matches",
+          filter: { printedCostEq: 1 },
+        }),
+        5000,
+      ),
     },
   },
   {
     cardNumber: "EB04-017",
     scope: "opponent-board-aura",
-    cost: (context) => {
-      if (context.isLeader) return 0;
-      if (turnPlayer(context) === context.playerId) return 0;
-      const source = context.state.players[opponentOf(context.playerId)];
-      const minks = source.board.filter(
-        (card) =>
-          hasCardType(card.cardNumber, "Minks") &&
-          context.db.require(card.cardNumber).category === "character",
-      ).length;
-      return minks >= 3 ? -1 : 0;
-    },
+    cost: whenVal(
+      and(
+        notLeader,
+        isOpponentTurn,
+        cmp(
+          {
+            kind: "board-count",
+            player: "source-owner",
+            filter: { category: "character", typesAny: ["Minks"] },
+          },
+          "gte",
+          3,
+        ),
+      ),
+      -1,
+    ),
   },
   {
     cardNumber: "EB04-046",
     scope: "board-aura",
-    cost: (context) =>
-      !context.isLeader &&
-      turnPlayer(context) !== context.playerId &&
-      hasCardType(context.card.cardNumber, "Navy")
-        ? 2
-        : 0,
+    cost: whenVal(
+      and(notLeader, isOpponentTurn, {
+        kind: "card-matches",
+        filter: { typesAny: ["Navy"] },
+      }),
+      2,
+    ),
   },
   {
     cardNumber: "EB04-048",
     scope: "self",
     power: {
       kind: "add",
-      value: (context) => 1000 * lucciSteps(context),
+      value: whenVal(leaderTypeIncluding("CP"), mul(lucciSteps, 1000)),
     },
-    cost: (context) => 2 * lucciSteps(context),
+    cost: whenVal(leaderTypeIncluding("CP"), mul(lucciSteps, 2)),
   },
   {
     cardNumber: "EB04-051",
     scope: "self",
-    attackBlocked: (context) =>
-      !(["p1", "p2"] as const).some((playerId) =>
-        context.state.players[playerId].board.some(
-          (card) => (context.db.require(card.cardNumber).power ?? 0) >= 12000,
-        ),
-      ),
+    attackBlocked: not({
+      kind: "board-some",
+      player: "either",
+      filter: { minPrintedPower: 12000 },
+    }),
   },
   {
     cardNumber: "EB04-057",
     scope: "self",
-    keyword: {
-      keyword: "Blocker",
-      when: (context) => attachedDon(context) >= 1,
-    },
+    keyword: { keyword: "Blocker", when: attachedDonAtLeast(1) },
   },
 ];
 
@@ -140,10 +138,11 @@ export const eb04RemovalImmunities: readonly RemovalImmunity[] = [
   {
     cardNumber: "EB04-057",
     from: "opponent",
-    protects: (definition) =>
-      definition.category === "character" &&
-      definition.colors?.includes("Yellow") === true &&
-      definition.types.includes("Scientist"),
-    when: (state, ownerId) => state.players[ownerId].life.length <= 2,
+    protects: {
+      category: "character",
+      colorsAny: ["Yellow"],
+      typesAny: ["Scientist"],
+    },
+    when: lowLife(2),
   },
 ];

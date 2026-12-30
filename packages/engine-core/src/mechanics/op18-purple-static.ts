@@ -1,13 +1,12 @@
-import { hasCardName } from "@one-piece-sim/cards";
-import type { AbilityContext, StaticAbility } from "../static-abilities.js";
-import { turnPlayer } from "./static-shared.js";
+import type { StaticAbility } from "../static-abilities.js";
+import {
+  and,
+  isOpponentTurn,
+  leaderHasName,
+  whenVal,
+} from "./static-shared.js";
 
-const sugarDefending = (context: AbilityContext): boolean =>
-  turnPlayer(context) !== context.playerId &&
-  hasCardName(
-    context.state.players[context.playerId].leaderCardNumber,
-    "Sugar",
-  );
+const sugarDefending = and(isOpponentTurn, leaderHasName("Sugar"));
 
 export const op18PurpleStaticAbilities: readonly StaticAbility[] = [
   {
@@ -15,7 +14,7 @@ export const op18PurpleStaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) => (sugarDefending(context) ? 2000 : 0),
+      value: whenVal(sugarDefending, 2000),
     },
     keyword: { keyword: "Blocker", when: sugarDefending },
   },

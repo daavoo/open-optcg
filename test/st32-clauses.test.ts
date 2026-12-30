@@ -28,7 +28,7 @@ describe("ST32-005 Roronoa Zoro", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "ST32-005" });
-    expect(effectOptions(game.state)).toEqual(["brook", "skip"]);
+    expect(effectOptions(game.state)).toEqual(["brook", "done"]);
     game.play({ type: "resolve-effect", optionId: "brook" });
     expect(
       game.state.players.p2.board.find((card) => card.instanceId === "brook")
@@ -136,7 +136,7 @@ describe("OP15-036 Ryuma When Attacking", () => {
       attackerInstanceId: "ryuma",
       targetInstanceId: "p2-leader",
     });
-    expect(effectOptions(game.state)).toEqual(["franky", "skip"]);
+    expect(effectOptions(game.state)).toEqual(["franky", "done"]);
     game.play({ type: "resolve-effect", optionId: "franky" });
     expect(game.state.players.p2.board.map((card) => card.instanceId)).toEqual([
       "jinbe",

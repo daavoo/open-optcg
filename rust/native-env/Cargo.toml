@@ -1,0 +1,15 @@
+[package]
+name = "open-optcg-native"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[lib]
+name = "open_optcg_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+open-optcg-engine = { path = "../engine-core" }
+open-optcg-compact = { path = "../compact-encoder" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -23,11 +23,11 @@ export function mainActions(
     ...mechanicActivationOffers(state, playerId, db),
     ...donOffers(state, playerId, db),
     ...attackOffers(state, playerId, db),
-  ];
-  actions.push(passOffer(state, playerId, actions));
-  return actions.filter(
+  ].filter(
     (action) =>
       !("sourceInstanceId" in action) ||
       !effectsNegated(state, action.sourceInstanceId),
   );
+  actions.push(passOffer(state, playerId, actions));
+  return actions;
 }
