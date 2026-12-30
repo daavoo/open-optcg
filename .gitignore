@@ -65,3 +65,6 @@ packages/web/src/deck-standings.json
 # OPTCGSim plugin build output (tools/optcgsim/plugin)
 tools/optcgsim/plugin/bin/
 tools/optcgsim/plugin/obj/
+
+# Rust build artifacts
+rust/target/

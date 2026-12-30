@@ -146,7 +146,8 @@ describe("OP10-003 Sugar", () => {
     });
     noDefence(game);
     expect(game.state.phase).toBe("trigger");
-    game.play({ type: "resolve-trigger", optionId: "p2-leader" });
+    game.play({ type: "resolve-trigger", optionId: "activate" });
+    game.play({ type: "resolve-effect", optionId: "p2-leader" });
     settle(game);
 
     expect(ids(game.state.players.p1.trash)).toContain("kick");
@@ -989,6 +990,10 @@ it("OP10-099#1: an already active {Supernovas} Character still gains [Blocker]",
     .build();
 
   game.pass();
+  expect(effectOptions(game)).toContain("apply");
+  game.play({ type: "resolve-effect", optionId: "apply" });
+  expect(effectOptions(game)).toContain("p1-life-1");
+  game.play({ type: "resolve-effect", optionId: "p1-life-1" });
   expect(effectOptions(game)).toContain("urouge");
   game.play({ type: "resolve-effect", optionId: "urouge" });
   settle(game);

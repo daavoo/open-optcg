@@ -13,6 +13,7 @@ import {
   type BoardCard,
   type GameState,
 } from "@one-piece-sim/engine-core";
+import { offerAttackReactions } from "../packages/engine-core/src/battle.js";
 import { covers, fabricatedAttack, setTurnPlayer } from "./support/index.js";
 
 const character = (instanceId: string, cardNumber: string): BoardCard => ({
@@ -1092,20 +1093,21 @@ describe("OP16 Blue/Yellow Nami profile", () => {
       attackPower,
       counterPower: 0,
     });
-    state.pendingEffect = {
-      kind: "nami-leader",
-      playerId: "p1",
-      sourceCardNumber: "OP11-041",
-      sourceInstanceId: "p1-leader",
-      eligibleInstanceIds: ["keep", "give-up"],
-      resumePhase: "block",
-      resumePlayerId: "p1",
-    };
+    const offered = offerAttackReactions(state, []);
+    expect(offered).toBe(true);
+    expect(state.pendingEffect?.sourceCardNumber).toBe("OP11-041");
     return state;
   }
 
   it("reports which card the Leader's +2000 trashed, not just the power change", () => {
-    const state = leaderUnderAttack(6000);
+    let state = leaderUnderAttack(6000);
+    const apply = getLegalActions(state, "p1").find(
+      (action) =>
+        action.type === "resolve-effect" && action.optionId === "apply",
+    );
+    if (apply) {
+      state = applyAction(state, { ...apply, revision: state.revision }).state;
+    }
     const played = applyAction(state, {
       ...getLegalActions(state, "p1").find(
         (action) =>

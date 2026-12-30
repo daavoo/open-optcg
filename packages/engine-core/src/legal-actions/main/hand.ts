@@ -13,6 +13,7 @@ import { activationSemantics, playCardSemantics } from "../effect-semantics.js";
 import { fieldDonCount } from "../../don.js";
 import { eventActivationCost, playCostFromHand } from "../../hand-price.js";
 import { activationSummary } from "../../board.js";
+import { onPlayEffectsNegated } from "../../static-abilities.js";
 import {
   SOURCE_BINDING,
   bareGateCondition,
@@ -83,7 +84,7 @@ function playCardAnnotations(
     },
   };
   const candidates: MechanicProgram[] = [];
-  if ((player.onPlayNegatedUntilTurn ?? -1) < state.turn) {
+  if (!onPlayEffectsNegated(state, playerId, db)) {
     const onPlay = getOnPlayMechanicProgram(instance.cardNumber);
     if (onPlay) candidates.push(onPlay);
   }

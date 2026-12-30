@@ -171,7 +171,7 @@ function chooseDamageReplacement(
 export function chooseCostWithNoTarget(
   effects: readonly EffectAction[],
 ): PolicyDecision | undefined {
-  if (effects[0]?.effectKind !== "st34-don-minus-ko") return undefined;
+  if (effects[0]?.sourceCardNumber !== "ST34-005") return undefined;
   if (effects.some((action) => action.option.kind === "card")) return undefined;
   const skip = effects.find((action) => action.option.kind === "skip");
   return skip

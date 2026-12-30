@@ -1,25 +1,22 @@
-import { hasCardType } from "@one-piece-sim/cards";
-import { attachedDon } from "./static-shared.js";
 import type { StaticAbility } from "../static-abilities.js";
+import { attachedDonAtLeast, whenVal } from "./static-shared.js";
 
 export const st37StaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "ST37-008",
     scope: "self",
-    power: {
-      kind: "add",
-      value: (context) => (attachedDon(context) >= 1 ? 1_000 : 0),
-    },
+    power: { kind: "add", value: whenVal(attachedDonAtLeast(1), 1_000) },
   },
   {
     cardNumber: "ST37-014",
     scope: "self",
     keyword: {
       keyword: "Blocker",
-      when: (context) =>
-        context.state.players[context.playerId].board.every((card) =>
-          hasCardType(card.cardNumber, "Alabasta"),
-        ),
+      when: {
+        kind: "board-every",
+        player: "self",
+        filter: { typesAny: ["Alabasta"] },
+      },
     },
   },
 ];

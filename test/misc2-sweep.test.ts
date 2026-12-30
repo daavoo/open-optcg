@@ -1092,6 +1092,7 @@ describe("OP07-056 Slave Arrow's +4000 target", () => {
     attackLeader(game, "attacker", "p1");
     while (game.state.phase === "block") game.pass();
     game.play({ type: "activate-counter-event", eventInstanceId: "arrow" });
+    game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "brook" });
     return game;
   };

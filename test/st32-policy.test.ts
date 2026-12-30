@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
+  createOnPlayEffect,
   getLegalActions,
   observe,
   type GameState,
@@ -222,13 +223,27 @@ describe("ST32 deck policy", () => {
       card("ryuma", "OP15-036"),
       card("kawamatsu", "OP12-023"),
     ];
-    state.pendingEffect = {
-      kind: "draw-trash",
-      playerId: "p2",
-      sourceCardNumber: "ST32-001",
-      sourceInstanceId: "kinemon",
-      trashCount: 1,
-    };
+    state.players.p2.board = [character("kinemon", "ST32-001")];
+    state.players.p2.deck = [card("draw-1", "ST32-005")];
+    state.players.p2.activeDon = ["don-1"];
+    state.pendingEffect = createOnPlayEffect(state, "p2", {
+      instanceId: "kinemon",
+      cardNumber: "ST32-001",
+    }).pending;
+    state.activePlayer = "p2";
+    if (state.pendingEffect?.kind === "mechanic-choice") {
+      // Pay Kin'emon with DON if offered so the test reaches the draw/trash choice.
+      const pay = getLegalActions(state, "p2").find(
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "don-1",
+      );
+      if (pay) {
+        Object.assign(
+          state,
+          applyAction(state, { ...pay, revision: state.revision }).state,
+        );
+      }
+    }
     const agent = new St32RulesAgent();
 
     const action = await agent.chooseAction(observe(state, "p2"));

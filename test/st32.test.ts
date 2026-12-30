@@ -129,7 +129,8 @@ describe("implemented ST32 rules", () => {
       requireAction(
         state,
         (action) =>
-          action.type === "resolve-effect" && action.optionId === "don",
+          action.type === "resolve-effect" &&
+          action.optionId.startsWith("p1-active-"),
       ),
     );
     expect(state.players.p1.hand).toHaveLength(2);
@@ -142,6 +143,38 @@ describe("implemented ST32 rules", () => {
       ),
     );
     expect(state.players.p1.trash).toContainEqual(card("draw-a", "OP12-023"));
+  });
+
+  covers("ST32-001", "[On Play]");
+  it("does not draw or trash when declining Kin'emon's optional cost", () => {
+    let state = scenario();
+    state.players.p1.hand = [card("kin", "ST32-001")];
+    state.players.p1.deck = [
+      card("draw-a", "OP12-023"),
+      card("draw-b", "OP12-023"),
+    ];
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "play-card" && action.cardInstanceId === "kin",
+      ),
+    );
+    const activeDonBefore = state.players.p1.activeDon.length;
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "done",
+      ),
+    );
+    expect(state.players.p1.leaderRested).toBe(false);
+    expect(state.players.p1.activeDon).toHaveLength(activeDonBefore);
+    expect(state.players.p1.hand).toHaveLength(0);
+    expect(state.players.p1.deck).toHaveLength(2);
+    expect(state.players.p1.trash).toHaveLength(0);
   });
 
   covers("ST32-002", "[On Play]");
@@ -246,7 +279,7 @@ describe("implemented ST32 rules", () => {
           action.type === "attack" && action.attackerInstanceId === "mihawk",
       ),
     );
-    expect(state.pendingEffect?.kind).toBe("draw-trash");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
     state = submit(
       state,
       requireAction(
@@ -285,7 +318,6 @@ describe("implemented ST32 rules", () => {
           action.type === "resolve-effect" && action.optionId === "target-a",
       ),
     );
-    expect(state.players.p1.activeDon).toHaveLength(7);
     state = submit(
       state,
       requireAction(
@@ -294,6 +326,7 @@ describe("implemented ST32 rules", () => {
           action.type === "resolve-effect" && action.optionId === "target-b",
       ),
     );
+    expect(state.players.p1.activeDon).toHaveLength(7);
     const attackTargets = getLegalActions(state, "p1").flatMap((action) =>
       action.type === "attack" && action.attackerInstanceId === "rayleigh"
         ? [action.targetInstanceId]
@@ -353,6 +386,14 @@ describe("implemented ST32 rules", () => {
         state,
         (action) =>
           action.type === "resolve-effect" && action.optionId === "target",
+      ),
+    );
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "p1-leader",
       ),
     );
     expect(state.players.p1.leaderAttachedDon).toHaveLength(3);
@@ -436,7 +477,7 @@ describe("implemented ST32 rules", () => {
         state,
         (action) =>
           action.type === "resolve-effect" &&
-          action.optionId === "mechanic:slash:koushirou",
+          action.optionId === "replace:koushirou",
       ),
     );
     expect(state.players.p2.board.map((entry) => entry.instanceId)).toContain(
@@ -600,7 +641,15 @@ describe("implemented ST32 rules", () => {
       requireAction(
         state,
         (action) =>
-          action.type === "resolve-trigger" && action.optionId === "p1-leader",
+          action.type === "resolve-trigger" && action.optionId === "activate",
+      ),
+    );
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "p1-leader",
       ),
     );
     expect(state.players.p1.leaderPowerModifiers).toContainEqual(

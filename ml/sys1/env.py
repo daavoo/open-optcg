@@ -115,8 +115,19 @@ class Worker:
 class VectorEnv:
     """Game `i` lives on worker `i % workers`."""
 
+    def __new__(cls, workers: int):
+        if os.environ.get("SYS1_BACKEND") == "rust":
+            from .rust_env import HybridVectorEnv
+
+            return HybridVectorEnv(workers)
+        return super().__new__(cls)
+
     def __init__(self, workers: int):
         self.workers = [Worker() for _ in range(workers)]
+
+    def decks_info(self) -> dict:
+        self.workers[0].send({"cmd": "decks"})
+        return self.workers[0].receive()
 
     def _fan(self, per_worker: dict[int, dict]) -> list[dict]:
         for index, request in per_worker.items():

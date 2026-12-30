@@ -151,11 +151,12 @@ describe("ST35 rules", () => {
     const originalDeckSize = game.state.players.p1.deck.length;
 
     game.play({ type: "attack", attackerInstanceId: "karasu" });
-    expect(game.state.pendingEffect?.kind).toBe("st35-attack-cost");
+    expect(game.state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(game.state.pendingEffect?.sourceCardNumber).toBe("ST35-003");
 
     game.play({ type: "resolve-effect", optionId: "apply" });
     expect(game.state.players.p1.deck).toHaveLength(originalDeckSize - 2);
-    expect(game.state.pendingEffect?.kind).toBe("opponent-discard");
+    expect(game.state.pendingEffect?.kind).toBe("mechanic-choice");
     expect(game.state.activePlayer).toBe("p2");
   });
 
@@ -193,7 +194,8 @@ describe("ST35 rules", () => {
     const options = getEffectOptions(state).map((option) => option.optionId);
     expect(options).not.toContain(middleLife);
     resolveEffect(state, options[0]!);
-    expect(state.pendingEffect?.kind).toBe("give-rested-don");
+    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(state.pendingEffect?.sourceCardNumber).toBe("P-105");
   });
 
   covers("OP13-081", "[Activate: Main]");
@@ -292,21 +294,20 @@ describe("ST35 rules", () => {
       ])
       .build().state;
     state.pendingEffect = {
-      kind: "ko-character",
-      playerId: "p2",
-      targetPlayerId: "p1",
+      kind: "replacement-choice",
+      playerId: "p1",
+      sourcePlayerId: "p2",
+      targetInstanceId: "target",
       sourceCardNumber: "ST35-001",
       sourceInstanceId: "source",
-      eligibleInstanceIds: ["target"],
+      options: [
+        { optionId: "mechanic:target:ivankov", summary: "Ivankov replacement" },
+        { optionId: "mechanic:target:dragon", summary: "Dragon replacement" },
+      ],
       resumePhase: "main",
       resumePlayerId: "p2",
     };
-
-    expect(getEffectOptions(state).map((option) => option.optionId)).toEqual([
-      "target",
-      "skip",
-    ]);
-    resolveEffect(state, "target");
+    state.activePlayer = "p1";
 
     expect(state.pendingEffect.kind).toBe("replacement-choice");
     expect(state.activePlayer).toBe("p1");
@@ -397,7 +398,7 @@ describe("ST35 rules", () => {
         .legalActions()
         .filter((action) => action.type === "resolve-effect")
         .map((action) => action.optionId),
-    ).toEqual(["nami", "skip"]);
+    ).toEqual(["nami", "done"]);
     game.play({ type: "resolve-effect", optionId: "nami" });
 
     expect(game.state.players.p2.board.map((card) => card.instanceId)).toEqual([

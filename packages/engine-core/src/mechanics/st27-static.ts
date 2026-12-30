@@ -1,5 +1,12 @@
-import { leaderHasType } from "./static-shared.js";
 import type { StaticAbility } from "../static-abilities.js";
+import {
+  and,
+  floorDiv,
+  leaderHasType,
+  notLeader,
+  trashCount,
+  whenVal,
+} from "./static-shared.js";
 
 export const st27StaticAbilities: readonly StaticAbility[] = [
   {
@@ -7,16 +14,15 @@ export const st27StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Blocker",
-      when: (context) =>
-        !context.isLeader && leaderHasType(context, "Blackbeard Pirates"),
+      when: and(notLeader, leaderHasType("Blackbeard Pirates")),
     },
   },
   {
     cardNumber: "ST27-004",
     scope: "self",
-    cost: (context) =>
-      !context.isLeader && leaderHasType(context, "Blackbeard Pirates")
-        ? Math.floor(context.state.players[context.playerId].trash.length / 4)
-        : 0,
+    cost: whenVal(
+      and(notLeader, leaderHasType("Blackbeard Pirates")),
+      floorDiv(trashCount(), 4),
+    ),
   },
 ];

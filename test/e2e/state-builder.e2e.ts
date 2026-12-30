@@ -24,6 +24,16 @@ test("full-bleed main-phase board: click any zone to edit, step turn to update D
   await expect(page.locator(".board-hub")).toHaveCount(0);
   await expect(page.locator("#sb-open-scenario")).toHaveCount(0);
 
+  // Controls live in the left rail while the board uses the full viewport height beside it
+  await expect(page.locator(".sb-rail")).toBeVisible();
+  const railBox = await page.locator(".sb-rail").boundingBox();
+  const stageBox = await page.locator(".sb-table-stage").boundingBox();
+  expect(railBox).toBeTruthy();
+  expect(stageBox).toBeTruthy();
+  expect(railBox!.x).toBe(0);
+  expect(stageBox!.x).toBeGreaterThanOrEqual(railBox!.width - 1);
+  expect(stageBox!.y).toBeLessThanOrEqual(1);
+
   // Both DON!! deck cards must be vertically centered inside their zone
   for (const side of [".self-board", ".opponent-board"]) {
     const zoneBox = await page.locator(`${side} .don-deck-zone`).boundingBox();
@@ -41,10 +51,26 @@ test("full-bleed main-phase board: click any zone to edit, step turn to update D
     );
   }
 
-  // Click P1 Hand -> Random Fill -> Close
+  // Click P1 Hand -> Random Fill -> inspect card tile -> remove via top-right trash -> refill 1 -> Close
   await page.locator('.self-board [data-sb-open-zone="p1:hand"]').click();
   await expect(page.locator(".sb-modal")).toBeVisible();
   await page.locator('[data-sb-random-fill="p1:hand"]').click();
+  await expect(page.locator(".sb-card-grid .sb-card-tile")).toHaveCount(5);
+  await expect(page.locator(".sb-zcard")).toHaveCount(0);
+
+  await page.locator(".sb-card-tile .sb-tile-card").first().click();
+  await expect(page.locator(".card-detail-backdrop")).toBeVisible();
+  await page.locator(".card-detail-backdrop .card-detail-close").click();
+  await expect(page.locator(".card-detail-backdrop")).toHaveCount(0);
+
+  await page.locator(".sb-card-tile .sb-tile-trash").first().click();
+  await expect(page.locator(".sb-card-grid .sb-card-tile")).toHaveCount(4);
+  await expect(page.locator(".card-detail-backdrop")).toHaveCount(0);
+
+  await page.locator('[data-sb-fill-count="p1:hand"]').fill("1");
+  await page.locator('[data-sb-random-fill="p1:hand"]').click();
+  await expect(page.locator(".sb-card-grid .sb-card-tile")).toHaveCount(5);
+
   await page.locator(".sb-modal .card-detail-close").click();
   await expect(page.locator(".self-board .hand-zone .game-card")).toHaveCount(
     5,

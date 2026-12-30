@@ -2285,9 +2285,7 @@ describe("OP15 Lucy feature deck", () => {
       .build();
 
     game.play({ type: "play-card", cardNumber: "OP15-114" });
-    game.play({
-      summary: "Turn 1 card from the top of your Life cards face-up",
-    });
+    game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ summary: "to save Rebecca" });
     game.play({ type: "resolve-effect", optionId: "rebecca-b" });
     while (game.state.pendingEffect) game.play({ type: "resolve-effect" });

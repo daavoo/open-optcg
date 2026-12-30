@@ -1,57 +1,50 @@
-import { hasCardName, hasCardType } from "@one-piece-sim/cards";
+import type { RemovalImmunity, StaticAbility } from "../static-abilities.js";
 import {
-  type StaticAbility,
-  opponentOf,
-  type RemovalImmunity,
-  staticCostDeltaWhere,
-} from "../static-abilities.js";
-import {
-  attachedDon,
+  and,
+  attachedDonAtLeast,
+  cmp,
+  isOpponentTurn,
+  isOwnTurn,
   leaderHasType,
-  restedCharacters,
-  turnPlayer,
+  lifeCount,
+  notLeader,
+  or,
+  restedCharactersNum,
+  trashCount,
+  whenVal,
 } from "./static-shared.js";
 
 export const op10StaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "OP10-005",
     scope: "self",
-    power: {
-      kind: "add",
-      value: (context) => (turnPlayer(context) === context.playerId ? 3000 : 0),
-    },
+    power: { kind: "add", value: whenVal(isOwnTurn, 3000) },
   },
   {
     cardNumber: "OP10-011",
     scope: "self",
-    power: {
-      kind: "add",
-      value: (context) => (turnPlayer(context) !== context.playerId ? 2000 : 0),
-    },
+    power: { kind: "add", value: whenVal(isOpponentTurn, 2000) },
   },
   {
     cardNumber: "OP10-086",
     scope: "self",
-    power: {
-      kind: "add",
-      value: (context) => (turnPlayer(context) !== context.playerId ? 2000 : 0),
-    },
+    power: { kind: "add", value: whenVal(isOpponentTurn, 2000) },
   },
   {
     cardNumber: "OP10-108",
     scope: "self",
     keyword: {
       keyword: "Blocker",
-      when: (context) =>
-        context.state.players[context.playerId].board.some(
-          (card) =>
-            card.instanceId !== context.card.instanceId &&
-            !hasCardName(card.cardNumber, "Scratchmen Apoo") &&
-            hasCardType(card.cardNumber, "Supernovas") &&
-            (context.db.require(card.cardNumber).colors ?? []).includes(
-              "Yellow",
-            ),
-        ),
+      when: {
+        kind: "board-some",
+        player: "self",
+        filter: {
+          excludeSelf: true,
+          namesNot: ["Scratchmen Apoo"],
+          typesAny: ["Supernovas"],
+          colorsAny: ["Yellow"],
+        },
+      },
     },
   },
   {
@@ -59,14 +52,15 @@ export const op10StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Blocker",
-      when: (context) =>
-        !context.isLeader &&
-        context.state.players[context.playerId].board.some(
-          (card) =>
-            card.instanceId !== context.card.instanceId &&
-            !hasCardName(card.cardNumber, "Bian") &&
-            hasCardType(card.cardNumber, "The Tontattas"),
-        ),
+      when: and(notLeader, {
+        kind: "board-some",
+        player: "self",
+        filter: {
+          excludeSelf: true,
+          namesNot: ["Bian"],
+          typesAny: ["The Tontattas"],
+        },
+      }),
     },
   },
   {
@@ -74,33 +68,35 @@ export const op10StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Rush",
-      when: (context) =>
-        !context.isLeader &&
-        attachedDon(context) >= 1 &&
-        context.state.players[context.playerId].trash.length >= 8,
+      when: and(notLeader, attachedDonAtLeast(1), cmp(trashCount(), "gte", 8)),
     },
   },
   {
     cardNumber: "OP10-104",
     scope: "self",
-    battleKoImmune: (context) =>
-      !context.isLeader &&
-      attachedDon(context) >= 1 &&
-      leaderHasType(context, "Supernovas") &&
-      context.state.players[opponentOf(context.playerId)].life.length >= 3,
+    battleKoImmune: and(
+      notLeader,
+      attachedDonAtLeast(1),
+      leaderHasType("Supernovas"),
+      cmp(lifeCount("opponent"), "gte", 3),
+    ),
   },
   {
     cardNumber: "OP10-001",
     scope: "controller-aura",
     power: {
       kind: "add",
-      value: (context) =>
-        !context.isLeader &&
-        turnPlayer(context) !== context.playerId &&
-        (hasCardType(context.card.cardNumber, "Navy") ||
-          hasCardType(context.card.cardNumber, "Punk Hazard"))
-          ? 1000
-          : 0,
+      value: whenVal(
+        and(
+          notLeader,
+          isOpponentTurn,
+          or(
+            { kind: "card-matches", filter: { typesAny: ["Navy"] } },
+            { kind: "card-matches", filter: { typesAny: ["Punk Hazard"] } },
+          ),
+        ),
+        1000,
+      ),
     },
   },
   {
@@ -108,63 +104,42 @@ export const op10StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        turnPlayer(context) !== context.playerId &&
-        restedCharacters(context) >= 2
-          ? 2000
-          : 0,
+      value: whenVal(
+        and(isOpponentTurn, cmp(restedCharactersNum(), "gte", 2)),
+        2000,
+      ),
     },
   },
   // Bandai OP10-042#4-6: check >=2 before & after turn mods (-3 on 4 -> 0); board check needed as cost auras read all matched zones.
   {
     cardNumber: "OP10-042",
     scope: "controller-aura",
-    cost: (context) => {
-      if (context.isLeader) return 0;
-      const onBoard = context.state.players[context.playerId].board.find(
-        (card) => card.instanceId === context.card.instanceId,
-      );
-      if (!onBoard || !hasCardType(context.card.cardNumber, "Dressrosa")) {
-        return 0;
-      }
-      const printed = context.db.require(context.card.cardNumber).cost ?? 0;
-      const others = (include: (ability: StaticAbility) => boolean) =>
-        staticCostDeltaWhere(
-          context.state,
-          context.playerId,
-          context.card,
-          context.db,
-          (ability) => ability.cardNumber !== "OP10-042" && include(ability),
-        );
-      const first = others(
-        (ability) =>
-          ability.scope === "opponent-aura" ||
-          ability.scope === "opponent-board-aura",
-      );
-      if (printed + first < 2) return 0;
-      const temporary = (onBoard.costModifiers ?? [])
-        .filter((modifier) => modifier.expiresAtTurn >= context.state.turn)
-        .reduce((total, modifier) => total + modifier.amount, 0);
-      return printed + others(() => true) + temporary + 1 >= 2 ? 1 : 0;
-    },
+    cost: whenVal(
+      and(
+        notLeader,
+        { kind: "card-matches", filter: { typesAny: ["Dressrosa"] } },
+        {
+          kind: "cost-stays-at-least",
+          excludeCardNumber: "OP10-042",
+          min: 2,
+          delta: 1,
+        },
+      ),
+      1,
+    ),
   },
   {
     cardNumber: "OP10-113",
     scope: "self",
     keyword: {
       keyword: "Rush",
-      when: (context) =>
-        context.state.players[context.playerId].life.length <
-        context.state.players[opponentOf(context.playerId)].life.length,
+      when: cmp(lifeCount("self"), "lt", lifeCount("opponent")),
     },
   },
   {
     cardNumber: "OP10-094",
     scope: "self",
-    keyword: {
-      keyword: "Double Attack",
-      when: (context) => attachedDon(context) >= 1,
-    },
+    keyword: { keyword: "Double Attack", when: attachedDonAtLeast(1) },
   },
 ];
 

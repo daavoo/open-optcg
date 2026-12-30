@@ -37,6 +37,47 @@ export const swordAttacksActive = {
 export const eb03OnPlayMechanics: SetMechanics = {
   onPlay: [
     [
+      "EB03-032",
+      {
+        effect: {
+          kind: "if",
+          condition: { kind: "turn-player", player: "self" },
+          then: {
+            kind: "choose",
+            selector: {
+              player: "self",
+              zone: "board",
+              includeLeader: true,
+              name: "Charlotte Katakuri",
+            },
+            bind: "eb03-032-buff",
+            min: 0,
+            max: 1,
+            effect: {
+              kind: "modify-power",
+              binding: "eb03-032-buff",
+              amount: 2_000,
+              expiresAfterTurns: 0,
+            },
+          },
+        },
+      },
+    ],
+    [
+      "EB03-035",
+      {
+        effect: {
+          kind: "if",
+          condition: {
+            kind: "field-don-versus",
+            player: "self",
+            operator: "lte",
+          },
+          then: { kind: "add-don", player: "self", count: 1, rested: true },
+        },
+      },
+    ],
+    [
       "EB03-003",
       {
         effect: {

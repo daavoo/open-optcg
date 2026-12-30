@@ -112,11 +112,7 @@ const TARGET_PRIORITY = new Map([
   ["OP11-009", 70],
 ]);
 
-const FREE_PLAY_KINDS = new Set([
-  "free-play",
-  "free-play-rested",
-  "return-own-for-free-play",
-]);
+const FREE_PLAY_KINDS = new Set(["free-play"]);
 
 function handKeepValue(card: {
   cardNumber: string;

@@ -91,6 +91,8 @@ describe("[Trigger] offers state what the target can still do", () => {
     game.play({ type: "pass", summary: "Do not block" });
     game.play({ type: "pass" });
     expect(game.state.phase).toBe("trigger");
+    expect(game.summaries()).toContain("Add Life card to hand");
+    game.play({ type: "resolve-trigger", optionId: "activate" });
     return game.summaries();
   }
 
@@ -104,7 +106,7 @@ describe("[Trigger] offers state what the target can still do", () => {
     expect(sick).not.toContain("so only an effect");
     const leader = summaries.find((summary) => summary.includes("Leader"));
     expect(leader).toContain("it cannot attack this turn");
-    expect(summaries).toContain("Add Life card to hand");
+    expect(summaries).toContain("Choose no more cards");
   });
 
   it("says so of a target that can still attack", () => {

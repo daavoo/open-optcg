@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { effectiveCost } from "@one-piece-sim/engine-core";
-import { character, covers, scenario } from "./support/index.js";
+import { character, covers, instance, scenario } from "./support/index.js";
 
 describe("OP17-119 Loki's budget reads current cost", () => {
   covers("OP17-119", "[On Play]");
@@ -15,8 +15,8 @@ describe("OP17-119 Loki's budget reads current cost", () => {
       .withLeader("p2", "OP09-061")
       .withDon("p2", { active: 4 })
       .withDon("p1", { active: 6 })
-      .withHand("p1", [character("loki", "OP17-119")])
-      .withDeckTop("p1", [character("draw", "OP17-032")])
+      .withHand("p1", [instance("loki", "OP17-119")])
+      .withDeckTop("p1", [instance("draw", "OP17-032")])
       .withBoard("p2", [
         character("franky", "OP09-072"),
         character("limejuice", "OP17-032"),

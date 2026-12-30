@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
+  createOnPlayEffect,
   GameService,
   getLegalActions,
   observe,
@@ -466,21 +467,23 @@ describe("ST31 vs ST36 matchup", () => {
       character("cheap", "OP01-016"),
       character("valuable", "ST31-003"),
     ];
-    state.pendingEffect = {
-      kind: "move-character-to-life",
-      playerId: "p2",
-      targetPlayerId: "p1",
-      sourceCardNumber: "P-085",
-      sourceInstanceId: "bonney",
-      eligibleInstanceIds: ["cheap", "valuable"],
-    };
+    state.players.p2.life = [card("l1", "ST36-001")];
+    state.players.p1.life = [
+      card("o1", "ST31-001"),
+      card("o2", "ST31-001"),
+      card("o3", "ST31-001"),
+    ];
+    state.pendingEffect = createOnPlayEffect(state, "p2", {
+      instanceId: "bonney",
+      cardNumber: "P-085",
+    }).pending;
     const agent = new St36RulesAgent();
 
     const action = await agent.chooseAction(observe(state, "p2"));
 
     expect(action).toMatchObject({
       type: "resolve-effect",
-      optionId: "top:valuable",
+      optionId: "valuable",
     });
     expect(agent.lastDecision?.reasons.join(" ")).toContain("Bonney");
   });
@@ -507,21 +510,18 @@ describe("ST31 vs ST36 matchup", () => {
     const state = matchupState("p2");
     state.players.p1.life = [card("last-life", "ST31-001")];
     state.players.p1.board = [character("valuable", "ST31-003")];
-    state.pendingEffect = {
-      kind: "move-character-to-life",
-      playerId: "p2",
-      targetPlayerId: "p1",
-      sourceCardNumber: "P-085",
-      sourceInstanceId: "bonney",
-      eligibleInstanceIds: ["valuable"],
-    };
+    state.players.p2.life = [card("l1", "ST36-001")];
+    state.pendingEffect = createOnPlayEffect(state, "p2", {
+      instanceId: "bonney",
+      cardNumber: "P-085",
+    }).pending;
     const agent = new St36RulesAgent();
 
     const action = await agent.chooseAction(observe(state, "p2"));
 
     expect(action).toMatchObject({
       type: "resolve-effect",
-      optionId: "skip",
+      optionId: "done",
     });
     expect(agent.lastDecision?.reasons.join(" ")).toContain("closing Life");
   });

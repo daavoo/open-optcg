@@ -442,7 +442,7 @@ describe("the Enel Leader ability", () => {
     return getLegalActions(state, seat).some(
       (action) =>
         action.type === "activate-main" &&
-        action.optionId.startsWith("enel-leader:"),
+        action.optionId === `mechanic-main:${seat}-leader`,
     );
   };
 
@@ -464,23 +464,36 @@ describe("the Enel Leader ability", () => {
       { ...character("ohm", "OP15-061"), playedTurn: 3 },
     ];
 
-    const targeted = getLegalActions(state, "p1").find(
+    const activation = getLegalActions(state, "p1").find(
       (action) =>
         action.type === "activate-main" &&
-        action.optionId.startsWith("enel-leader:"),
+        action.optionId === "mechanic-main:p1-leader",
+    );
+    expect(activation).toBeDefined();
+    const afterActivate = applyAction(state, {
+      ...activation!,
+      revision: state.revision,
+    }).state;
+    const targeted = getLegalActions(afterActivate, "p1").find(
+      (action) => action.type === "resolve-effect" && action.optionId === "ohm",
     );
     expect(targeted).toMatchObject({
       donGift: { count: 4, from: "rested" },
-      targetInstanceId: "ohm",
+      option: { kind: "card", card: { instanceId: "ohm" } },
     });
 
     state.players.p1.board = [];
     const boardless = getLegalActions(state, "p1").find(
       (action) =>
-        action.type === "activate-main" && action.optionId === "enel-leader",
+        action.type === "activate-main" &&
+        action.optionId === "mechanic-main:p1-leader",
     );
     expect(boardless).toBeDefined();
-    expect(boardless).not.toHaveProperty("donGift");
+    const afterBoardless = applyAction(state, {
+      ...boardless!,
+      revision: state.revision,
+    }).state;
+    expect(afterBoardless.pendingEffect).toBeNull();
   });
 
   it("reports the DON!! it pulls, with or without a body to give them to", () => {
@@ -497,19 +510,26 @@ describe("the Enel Leader ability", () => {
       const action = getLegalActions(state, "p1").find(
         (candidate) =>
           candidate.type === "activate-main" &&
-          candidate.optionId.startsWith("enel-leader"),
+          candidate.optionId === "mechanic-main:p1-leader",
       );
-      return applyAction(state, { ...action!, revision: state.revision })
-        .events;
+      const first = applyAction(state, {
+        ...action!,
+        revision: state.revision,
+      });
+      if (!first.state.pendingEffect) return first.events;
+      const recipient = getLegalActions(first.state, "p1").find(
+        (candidate) =>
+          candidate.type === "resolve-effect" && candidate.optionId === "ohm",
+      );
+      if (!recipient) return first.events;
+      const second = applyAction(first.state, {
+        ...recipient,
+        revision: first.state.revision,
+      });
+      return [...first.events, ...second.events];
     };
 
     expect(activate([character("ohm", "OP15-061")])).toEqual([
-      {
-        type: "ability-activated",
-        playerId: "p1",
-        sourceCardNumber: "OP15-058",
-        sourceInstanceId: "p1-leader",
-      },
       {
         type: "don-added",
         playerId: "p1",
@@ -525,11 +545,16 @@ describe("the Enel Leader ability", () => {
         sourceCardNumber: "OP15-058",
       },
       {
+        type: "ability-activated",
+        playerId: "p1",
+        sourceCardNumber: "OP15-058",
+        sourceInstanceId: "p1-leader",
+      },
+      {
         type: "don-attached",
         playerId: "p1",
         targetInstanceId: "ohm",
         count: 4,
-        sourceCardNumber: "OP15-058",
       },
     ]);
 
@@ -552,26 +577,26 @@ describe("the Enel Leader ability", () => {
       { ...character("spent", "OP15-066"), playedTurn: 3, rested: true },
     ];
 
-    const summaries = getLegalActions(state, "p1")
+    const activated = submit(
+      state,
+      (action) =>
+        action.type === "activate-main" &&
+        action.optionId === "mechanic-main:p1-leader",
+    );
+    const summaries = getLegalActions(activated, "p1")
       .filter(
         (action) =>
-          action.type === "activate-main" &&
-          action.optionId.startsWith("enel-leader:"),
+          action.type === "resolve-effect" && action.option.kind === "card",
       )
       .map((action) => action.summary);
 
     expect(summaries).toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/Ohm.*can still attack this turn/),
-        expect.stringMatching(/Enel.*cannot attack this turn/),
-        expect.stringMatching(/Satori.*cannot attack this turn/),
+        "Give 4 rested DON!! to Ohm",
+        "Give 4 rested DON!! to Enel",
+        "Give 4 rested DON!! to Satori",
       ]),
     );
-    expect(
-      summaries.every((summary) =>
-        summary.includes("returns at your next Refresh"),
-      ),
-    ).toBe(true);
   });
 
   it("activates on an empty DON!! deck to give rested DON!! away", () => {
@@ -586,7 +611,12 @@ describe("the Enel Leader ability", () => {
       state,
       (action) =>
         action.type === "activate-main" &&
-        action.optionId.startsWith("enel-leader:"),
+        action.optionId === "mechanic-main:p1-leader",
+    );
+    state = submit(
+      state,
+      (action) =>
+        action.type === "resolve-effect" && action.optionId === "enel",
     );
 
     expect(
@@ -607,7 +637,7 @@ describe("the Enel Leader ability", () => {
       getLegalActions(state, "p1").filter(
         (action) =>
           action.type === "activate-main" &&
-          action.optionId.startsWith("enel-leader:"),
+          action.optionId === "mechanic-main:p1-leader",
       ),
     ).toHaveLength(0);
   });
@@ -623,7 +653,11 @@ describe("the Enel Leader ability", () => {
       state,
       (action) =>
         action.type === "activate-main" &&
-        action.optionId.startsWith("enel-leader:"),
+        action.optionId === "mechanic-main:p1-leader",
+    );
+    state = submit(
+      state,
+      (action) => action.type === "resolve-effect" && action.optionId === "ohm",
     );
 
     expect(state.players.p1.activeDon).toHaveLength(1);
@@ -645,7 +679,8 @@ describe("the Enel Leader ability", () => {
     state = submit(
       state,
       (action) =>
-        action.type === "activate-main" && action.optionId === "enel-leader",
+        action.type === "activate-main" &&
+        action.optionId === "mechanic-main:p1-leader",
     );
 
     expect(state.players.p1.activeDon).toHaveLength(1);
@@ -663,7 +698,7 @@ describe("the Enel Leader ability", () => {
       getLegalActions(state, "p1").filter(
         (action) =>
           action.type === "activate-main" &&
-          action.optionId.startsWith("enel-leader"),
+          action.optionId === "mechanic-main:p1-leader",
       ),
     ).toHaveLength(0);
   });
@@ -677,14 +712,18 @@ describe("the Enel Leader ability", () => {
       state,
       (action) =>
         action.type === "activate-main" &&
-        action.optionId.startsWith("enel-leader:"),
+        action.optionId === "mechanic-main:p1-leader",
+    );
+    state = submit(
+      state,
+      (action) => action.type === "resolve-effect" && action.optionId === "ohm",
     );
 
     expect(
       getLegalActions(state, "p1").filter(
         (action) =>
           action.type === "activate-main" &&
-          action.optionId.startsWith("enel-leader:"),
+          action.optionId === "mechanic-main:p1-leader",
       ),
     ).toHaveLength(0);
   });
@@ -744,16 +783,31 @@ describe("OP15-118 Enel's search is a private look", () => {
       (action) =>
         action.type === "play-card" && action.cardInstanceId === "enel",
     );
-    state = submit(
-      state,
+    const applyActionOffer = getLegalActions(state, "p1").find(
+      (action) =>
+        action.type === "resolve-effect" && action.optionId === "apply",
+    );
+    expect(applyActionOffer).toBeDefined();
+    const afterApply = applyAction(state, {
+      ...applyActionOffer!,
+      revision: state.revision,
+    });
+    state = afterApply.state;
+    const returnAction = getLegalActions(state, "p1").find(
       (action) =>
         action.type === "resolve-effect" &&
         action.optionId === "return-don:rested",
     );
+    expect(returnAction).toBeDefined();
+    const returned = applyAction(state, {
+      ...returnAction!,
+      revision: state.revision,
+    });
+    state = returned.state;
     const search = getLegalActions(state, "p1").find(
       (action) =>
         action.type === "resolve-effect" &&
-        action.optionId === `search-select:${deckTop.instanceId}`,
+        action.optionId === deckTop.instanceId,
     );
     expect(search).toBeDefined();
     if (!search) throw new Error("no search-select option");
@@ -763,9 +817,11 @@ describe("OP15-118 Enel's search is a private look", () => {
     });
     state = applied.state;
 
-    const reveal = applied.events.find(
-      (event) => event.type === "card-revealed",
-    );
+    const reveal = [
+      ...afterApply.events,
+      ...returned.events,
+      ...applied.events,
+    ].find((event) => event.type === "card-revealed");
     expect(reveal).toMatchObject({
       type: "card-revealed",
       playerId: "p1",

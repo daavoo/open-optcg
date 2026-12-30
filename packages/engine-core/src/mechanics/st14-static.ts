@@ -1,36 +1,31 @@
-import { hasCardType, cards } from "@one-piece-sim/cards";
+import type { RemovalImmunity, StaticAbility } from "../static-abilities.js";
 import {
-  attachedDon,
+  and,
+  attachedDonAtLeast,
+  cmp,
+  isLeader,
+  isOpponentTurn,
+  leaderAttachedDonNum,
+  notLeader,
   ownCharacterWithCost,
-  turnPlayer,
+  whenVal,
 } from "./static-shared.js";
-import {
-  type StaticAbility,
-  costOf,
-  type RemovalImmunity,
-} from "../static-abilities.js";
 
 export const st14StaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "ST14-001",
     scope: "controller-aura",
-    cost: (context) =>
-      !context.isLeader &&
-      context.state.players[context.playerId].leaderAttachedDon.length >= 1
-        ? 1
-        : 0,
+    cost: whenVal(and(notLeader, cmp(leaderAttachedDonNum(), "gte", 1)), 1),
   },
   {
     cardNumber: "ST14-001",
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        context.isLeader &&
-        attachedDon(context) >= 1 &&
-        ownCharacterWithCost(context, 8)
-          ? 1000
-          : 0,
+      value: whenVal(
+        and(isLeader, attachedDonAtLeast(1), ownCharacterWithCost(8)),
+        1000,
+      ),
     },
   },
   {
@@ -38,13 +33,15 @@ export const st14StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        !context.isLeader &&
-        attachedDon(context) >= 1 &&
-        turnPlayer(context) !== context.playerId &&
-        ownCharacterWithCost(context, 6)
-          ? 2000
-          : 0,
+      value: whenVal(
+        and(
+          notLeader,
+          attachedDonAtLeast(1),
+          isOpponentTurn,
+          ownCharacterWithCost(6),
+        ),
+        2000,
+      ),
     },
   },
   {
@@ -52,19 +49,19 @@ export const st14StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Rush",
-      when: (context) => !context.isLeader && ownCharacterWithCost(context, 10),
+      when: and(notLeader, ownCharacterWithCost(10)),
     },
   },
   {
     cardNumber: "ST14-017",
     scope: "stage-aura",
-    cost: (context) =>
-      !context.isLeader &&
-      context.db.require(context.card.cardNumber).colors?.includes("Black") ===
-        true &&
-      hasCardType(context.card.cardNumber, "Straw Hat Crew")
-        ? 1
-        : 0,
+    cost: whenVal(
+      and(notLeader, {
+        kind: "card-matches",
+        filter: { colorsAny: ["Black"], typesAny: ["Straw Hat Crew"] },
+      }),
+      1,
+    ),
   },
 ];
 
@@ -73,15 +70,6 @@ export const st14RemovalImmunities: readonly RemovalImmunity[] = [
     cardNumber: "ST14-009",
     from: "opponent",
     koOnly: true,
-    when: (state, ownerId, card) =>
-      state.turnPlayerId !== ownerId &&
-      state.players[ownerId].board.some(
-        (candidate) =>
-          candidate.instanceId === card.instanceId &&
-          (candidate.attachedDon?.length ?? 0) >= 1,
-      ) &&
-      state.players[ownerId].board.some(
-        (candidate) => costOf(state, ownerId, candidate, cards) >= 6,
-      ),
+    when: and(isOpponentTurn, attachedDonAtLeast(1), ownCharacterWithCost(6)),
   },
 ];

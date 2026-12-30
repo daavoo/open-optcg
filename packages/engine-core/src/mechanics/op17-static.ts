@@ -1,27 +1,77 @@
-import { type StaticAbility, costOf } from "../static-abilities.js";
+import type { StaticAbility } from "../static-abilities.js";
+import type { StaticCondition } from "../static-dsl.js";
 import {
   always,
+  and,
   anyCharacterWithCost,
+  cmp,
+  constVal,
   ELBAPH_COST,
+  isOpponentTurn,
+  isOwnTurn,
+  isRested,
   leaderHasType,
-  turnPlayer,
+  notLeader,
+  whenBase,
+  whenVal,
 } from "./static-shared.js";
+
+const opponentHasHighPowerCharacter: StaticCondition = {
+  kind: "board-some",
+  player: "opponent",
+  filter: { minPower: 10_000, powerRead: "board" },
+};
 
 export const op17StaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "OP17-002",
     scope: "self",
-    power: {
-      kind: "add",
-      value: (context) => (turnPlayer(context) !== context.playerId ? 3000 : 0),
-    },
+    power: { kind: "add", value: whenVal(isOpponentTurn, 3000) },
+  },
+  {
+    cardNumber: "OP17-005",
+    scope: "self",
+    costZone: "hand",
+    cost: whenVal(opponentHasHighPowerCharacter, -4),
   },
   {
     cardNumber: "OP17-009",
     scope: "self",
-    power: {
-      kind: "add",
-      value: (context) => (turnPlayer(context) !== context.playerId ? 3000 : 0),
+    power: { kind: "add", value: whenVal(isOpponentTurn, 3000) },
+  },
+  {
+    cardNumber: "OP17-013",
+    scope: "self",
+    costZone: "hand",
+    cost: whenVal(opponentHasHighPowerCharacter, -2),
+  },
+  {
+    cardNumber: "OP17-044",
+    scope: "self",
+    taunt: and(isRested, leaderHasType("Rocks Pirates")),
+  },
+  {
+    cardNumber: "OP17-063",
+    scope: "board-aura",
+    handCounter: {
+      filter: { category: "character" },
+      zeroCounterOnly: true,
+      add: 1000,
+    },
+  },
+  {
+    cardNumber: "OP17-118",
+    scope: "self",
+    handCounter: {
+      filter: { category: "character" },
+      zeroCounterOnly: true,
+      when: {
+        kind: "board-every",
+        player: "self",
+        nonEmpty: true,
+        filter: { maxCounter: 0 },
+      },
+      add: 2000,
     },
   },
   {
@@ -29,8 +79,7 @@ export const op17StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        anyCharacterWithCost(context, ELBAPH_COST) ? 3000 : 0,
+      value: whenVal(anyCharacterWithCost(ELBAPH_COST), 3000),
     },
   },
   {
@@ -38,8 +87,7 @@ export const op17StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        anyCharacterWithCost(context, ELBAPH_COST) ? 3000 : 0,
+      value: whenVal(anyCharacterWithCost(ELBAPH_COST), 3000),
     },
   },
   {
@@ -47,8 +95,7 @@ export const op17StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        anyCharacterWithCost(context, ELBAPH_COST) ? 3000 : 0,
+      value: whenVal(anyCharacterWithCost(ELBAPH_COST), 3000),
     },
   },
   {
@@ -56,8 +103,7 @@ export const op17StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        anyCharacterWithCost(context, ELBAPH_COST) ? 3000 : 0,
+      value: whenVal(anyCharacterWithCost(ELBAPH_COST), 3000),
     },
   },
   {
@@ -65,8 +111,7 @@ export const op17StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        anyCharacterWithCost(context, ELBAPH_COST) ? 3000 : 0,
+      value: whenVal(anyCharacterWithCost(ELBAPH_COST), 3000),
     },
   },
   {
@@ -74,12 +119,11 @@ export const op17StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        anyCharacterWithCost(context, ELBAPH_COST) ? 3000 : 0,
+      value: whenVal(anyCharacterWithCost(ELBAPH_COST), 3000),
     },
     keyword: {
       keyword: "Blocker",
-      when: (context) => anyCharacterWithCost(context, ELBAPH_COST),
+      when: anyCharacterWithCost(ELBAPH_COST),
     },
   },
   {
@@ -87,65 +131,45 @@ export const op17StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        anyCharacterWithCost(context, ELBAPH_COST) ? 3000 : 0,
+      value: whenVal(anyCharacterWithCost(ELBAPH_COST), 3000),
     },
   },
   {
     cardNumber: "OP17-093",
     scope: "self",
-    keyword: {
-      keyword: "Rush",
-      when: (context) => anyCharacterWithCost(context, ELBAPH_COST),
-    },
+    keyword: { keyword: "Rush", when: anyCharacterWithCost(ELBAPH_COST) },
   },
-  {
-    cardNumber: "OP17-085",
-    scope: "self",
-    cost: () => 12,
-  },
-  {
-    cardNumber: "OP17-089",
-    scope: "self",
-    cost: () => 12,
-  },
-  {
-    cardNumber: "OP17-092",
-    scope: "self",
-    cost: () => 12,
-  },
+  { cardNumber: "OP17-085", scope: "self", cost: constVal(ELBAPH_COST) },
+  { cardNumber: "OP17-089", scope: "self", cost: constVal(ELBAPH_COST) },
+  { cardNumber: "OP17-092", scope: "self", cost: constVal(ELBAPH_COST) },
   {
     cardNumber: "OP17-119",
     scope: "self",
-    cost: () => 12,
-    power: {
-      kind: "add",
-      value: (context) => (turnPlayer(context) !== context.playerId ? 3000 : 0),
-    },
+    cost: constVal(ELBAPH_COST),
+    power: { kind: "add", value: whenVal(isOpponentTurn, 3000) },
   },
   {
     cardNumber: "OP17-081",
     scope: "self",
-    cost: (context) => (leaderHasType(context, "Elbaph") ? 12 : 0),
+    cost: whenVal(leaderHasType("Elbaph"), ELBAPH_COST),
   },
   {
     cardNumber: "OP17-094",
     scope: "self",
-    cost: (context) => (leaderHasType(context, "Elbaph") ? 12 : 0),
+    cost: whenVal(leaderHasType("Elbaph"), ELBAPH_COST),
   },
   {
     cardNumber: "OP17-112",
     scope: "board-aura",
     power: {
       kind: "set-base",
-      value: (context) => {
-        if (context.isLeader) return undefined;
-        if (turnPlayer(context) !== context.playerId) return undefined;
-        const definition = context.db.require(context.card.cardNumber);
-        if (!definition.rules.hasTrigger) return undefined;
-        if ((definition.power ?? 0) !== 4000) return undefined;
-        return 8000;
-      },
+      value: whenBase(
+        and(notLeader, isOwnTurn, {
+          kind: "card-matches",
+          filter: { hasTrigger: true, printedPowerEq: 4000 },
+        }),
+        8000,
+      ),
     },
   },
   {
@@ -153,9 +177,10 @@ export const op17StaticAbilities: readonly StaticAbility[] = [
     scope: "controller-aura",
     keyword: {
       keyword: "Blocker",
-      when: (context) =>
-        !context.isLeader &&
-        costOf(context.state, context.playerId, context.card) >= 12,
+      when: and(
+        notLeader,
+        cmp({ kind: "card-cost", costRead: "effective" }, "gte", ELBAPH_COST),
+      ),
     },
   },
   {

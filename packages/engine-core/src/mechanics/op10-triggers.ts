@@ -40,6 +40,25 @@ const restOpponentUpToCost = (cost: number, bind: string): MechanicEffect => ({
 export const op10TriggerMechanics: SetMechanics = {
   onKo: [
     [
+      "OP10-109",
+      {
+        effect: {
+          kind: "optional",
+          effect: {
+            kind: "select",
+            selector: { player: "opponent", zone: "life", position: "top" },
+            bind: "op10-109-life",
+            count: 1,
+            effect: {
+              kind: "move",
+              binding: "op10-109-life",
+              to: { player: "opponent", zone: "trash" },
+            },
+          },
+        },
+      },
+    ],
+    [
       "OP10-035",
       {
         effect: {
@@ -318,6 +337,7 @@ export const op10TriggerMechanics: SetMechanics = {
       "OP10-080",
       { effect: { kind: "add-don", player: "self", count: 1, rested: false } },
     ],
+    ["OP10-109", { effect: drawTwoTrashOne("op10-109-trigger-discard") }],
     [
       "OP10-096",
       {

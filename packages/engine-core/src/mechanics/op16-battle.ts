@@ -115,6 +115,40 @@ export const op16BattleMechanics: SetMechanics = {
   ],
   onOpponentAttack: [
     [
+      "OP16-048",
+      {
+        oncePerTurn: true,
+        requires: {
+          boardCardsMatching: {
+            match: { name: "Prisoner of Impel Down", rested: false },
+            count: 1,
+            includeLeader: true,
+          },
+        },
+        program: {
+          effect: {
+            kind: "choose",
+            selector: {
+              player: "self",
+              zone: "board",
+              includeLeader: true,
+              name: "Prisoner of Impel Down",
+              rested: false,
+            },
+            bind: "op16-048-blocker",
+            min: 0,
+            max: 1,
+            effect: {
+              kind: "grant-keyword",
+              binding: "op16-048-blocker",
+              keyword: "Blocker",
+              expiresAfterTurns: 0,
+            },
+          },
+        },
+      },
+    ],
+    [
       "OP16-080",
       {
         oncePerTurn: true,

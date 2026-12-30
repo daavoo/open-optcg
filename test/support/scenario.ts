@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import {
   type ActiveAttack,
   applyAction,
@@ -5,10 +7,49 @@ import {
   createGame,
   currentPower,
   getLegalActions,
+  observe,
   type BoardCard,
   type CardInstance,
   type GameState,
 } from "@one-piece-sim/engine-core";
+
+function shadowLabel(): string {
+  const stack = new Error().stack ?? "";
+  for (const line of stack.split("\n")) {
+    const match = /[/\\](test[/\\][^():]+\.test\.ts:\d+)/.exec(line);
+    if (match?.[1]) return match[1].replaceAll("\\", "/");
+  }
+  return "unknown";
+}
+
+function recordShadowStep(
+  before: GameState,
+  actionId: string,
+  after: GameState,
+): void {
+  const dir = process.env.RUST_SHADOW_DIR;
+  if (!dir) return;
+  const expectedLegalBefore = getLegalActions(before, before.activePlayer).map(
+    (action) => action.actionId,
+  );
+  const expectedLegalAfter = getLegalActions(after, after.activePlayer).map(
+    (action) => action.actionId,
+  );
+  const expectedAfterHash = observe(after, after.activePlayer).stateHash;
+  const stateBefore = { ...before } as Record<string, unknown>;
+  delete stateBefore.events;
+  const line = JSON.stringify({
+    label: shadowLabel(),
+    stateBefore,
+    actionId,
+    expectedAfterHash,
+    expectedLegalBefore,
+    expectedLegalAfter,
+    expectedWinner: after.winner,
+    expectedResultReason: after.resultReason,
+  });
+  fs.appendFileSync(path.join(dir, `shadow-${process.pid}.jsonl`), `${line}\n`);
+}
 import type {
   LegalAction,
   PlayerId,
@@ -58,6 +99,18 @@ export type ActionMatcher =
     });
 
 type Setup = (state: GameState) => void;
+
+function toCardInstance(card: CardInstance): CardInstance {
+  return {
+    instanceId: card.instanceId,
+    cardNumber: card.cardNumber,
+    ...(card.faceUp !== undefined ? { faceUp: card.faceUp } : {}),
+  };
+}
+
+function toStageCard(stage: CardInstance & { rested?: boolean }) {
+  return { ...toCardInstance(stage), rested: stage.rested ?? false };
+}
 
 class Scenario {
   #p1Deck = "ST21-001#20";
@@ -132,26 +185,25 @@ class Scenario {
     stage: (CardInstance & { rested?: boolean }) | null,
   ): this {
     return this.#setup((state) => {
-      state.players[player].stage =
-        stage === null ? null : { rested: false, ...stage };
+      state.players[player].stage = stage === null ? null : toStageCard(stage);
     });
   }
 
   withHand(player: PlayerId, hand: CardInstance[]): this {
     return this.#setup((state) => {
-      state.players[player].hand = hand;
+      state.players[player].hand = hand.map(toCardInstance);
     });
   }
 
   withTrash(player: PlayerId, trash: CardInstance[]): this {
     return this.#setup((state) => {
-      state.players[player].trash = trash;
+      state.players[player].trash = trash.map(toCardInstance);
     });
   }
 
   withDeckTop(player: PlayerId, cards: CardInstance[]): this {
     return this.#setup((state) => {
-      state.players[player].deck.unshift(...cards);
+      state.players[player].deck.unshift(...cards.map(toCardInstance));
     });
   }
 
@@ -168,7 +220,7 @@ class Scenario {
       target.life =
         typeof life === "number"
           ? target.deck.splice(0, life).reverse()
-          : [...life];
+          : life.map(toCardInstance);
     });
   }
 
@@ -382,10 +434,12 @@ export class Game {
   }
 
   submit(action: LegalAction): GameState {
-    const applied = applyAction(this.#state, {
+    const before = this.#state;
+    const applied = applyAction(before, {
       ...action,
-      revision: this.#state.revision,
+      revision: before.revision,
     });
+    recordShadowStep(before, action.actionId, applied.state);
     this.#state = applied.state;
     this.#events = applied.events;
     return this.#state;
@@ -410,7 +464,12 @@ export function setTurnPlayer(state: GameState, playerId: PlayerId): void {
 }
 
 export function submit(state: GameState, action: LegalAction): GameState {
-  return applyAction(state, { ...action, revision: state.revision }).state;
+  const next = applyAction(state, {
+    ...action,
+    revision: state.revision,
+  }).state;
+  recordShadowStep(state, action.actionId, next);
+  return next;
 }
 
 export function requireAction(

@@ -165,6 +165,29 @@ export const op13TriggerMechanics: SetMechanics = {
       },
     ],
     ["OP13-020", op13EventPrograms["OP13-020"]!],
+    [
+      "OP13-021",
+      {
+        effect: {
+          kind: "choose",
+          selector: {
+            player: "opponent",
+            zone: "board",
+            category: "character",
+          },
+          bind: "op13-021-trigger",
+          min: 0,
+          max: 1,
+          effect: {
+            kind: "modify-power",
+            binding: "op13-021-trigger",
+            amount: -2_000,
+            expiresAfterTurns: 0,
+          },
+        },
+      },
+    ],
+    ["OP13-116", op13EventPrograms["OP13-116"]!],
     ["OP13-038", { effect: restOpponentUpToCost(5, "op13-elephant-trigger") }],
     ["OP13-039", { effect: snakeShotEffect }],
     ["OP13-059", { effect: drawOne }],

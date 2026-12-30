@@ -497,7 +497,12 @@ export function createOp16LuffyCrocodileModule(): PolicyModule {
     )
       .by(WEIGHT.deck)
       .effect((action) => {
-        if (action.effectKind !== "return-own-for-free-play") return false;
+        if (
+          action.sourceCardNumber !== "OP16-045" ||
+          action.destination?.zone !== "hand"
+        ) {
+          return false;
+        }
         const option = optionCard(action);
         if (!option || option.owner !== "self") return false;
         const cost = option.card.cost ?? 99;

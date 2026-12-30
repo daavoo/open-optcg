@@ -34,20 +34,20 @@ function search(searcher: string) {
 }
 
 describe("resolve-effect destination", () => {
-  it("reports the hand for an imperative search, and nothing for declining it", () => {
+  it("reports the hand for OP01-016's search, and nothing for declining it", () => {
     const actions = search("OP01-016");
 
     expect(actions.map((action) => action.effectKind)).toEqual(
-      Array.from({ length: 4 }, () => "search-top-five"),
+      Array.from({ length: 4 }, () => "mechanic-choice"),
     );
     const byOption = new Map(
       actions.map((action) => [action.optionId, action.destination]),
     );
-    expect(byOption.get("search-select:luffy5")).toEqual({
+    expect(byOption.get("luffy5")).toEqual({
       zone: "hand",
       player: "self",
     });
-    expect(byOption.get("search-select:skip")).toBeUndefined();
+    expect(byOption.get("done")).toBeUndefined();
   });
 
   it("reports the hand for the same clause written in the mechanic DSL", () => {

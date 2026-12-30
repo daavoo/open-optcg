@@ -72,12 +72,6 @@ function destinationOfChoice(
     const resolved = reference === "self" ? controller : opponentOf(controller);
     return resolved === decidingPlayerId ? "self" : "opponent";
   };
-  if (
-    pendingEffect.kind === "search-top-five" ||
-    pendingEffect.kind === "navy-search"
-  ) {
-    return { zone: "hand", player: side(pendingEffect.playerId, "self") };
-  }
   if (pendingEffect.kind !== "mechanic-choice") return undefined;
   const choice = pendingEffect.choice;
   if (choice.kind !== "cards") return undefined;

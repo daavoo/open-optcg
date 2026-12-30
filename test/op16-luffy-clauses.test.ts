@@ -82,7 +82,7 @@ describe("OP16-034 Monkey.D.Luffy", () => {
       .build();
 
     game.play({ type: "play-card", cardInstanceId: "luffy" });
-    game.play({ summary: "Add Prisoner of Impel Down to hand" });
+    game.play({ summary: "Choose Prisoner of Impel Down" });
 
     expect(game.state.players.p1.hand.map((card) => card.instanceId)).toContain(
       "dug-b",
@@ -165,6 +165,7 @@ describe("OP02-068 Gum-Gum Rain", () => {
     });
     game.pass();
     game.play({ type: "activate-counter-event", eventInstanceId: "rain" });
+    game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "fodder" });
 
     expect(game.state.activeAttack?.counterPower).toBe(3000);
@@ -189,6 +190,7 @@ describe("OP02-068 Gum-Gum Rain", () => {
     game.pass();
     game.pass();
     game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
+    game.play({ type: "resolve-effect", optionId: "target" });
 
     expect(game.state.players.p1.board).toHaveLength(0);
     expect(game.state.players.p1.hand.map((card) => card.cardNumber)).toContain(
@@ -219,15 +221,16 @@ describe("OP11-061 Gum-Gum Jet Culverin", () => {
     game.pass();
     game.pass();
 
+    game.play({ type: "resolve-trigger", optionId: "activate" });
     const offered = game
       .legalActions("p2")
-      .filter((action) => action.type === "resolve-trigger")
+      .filter((action) => action.type === "resolve-effect")
       .map((action) => action.optionId);
     expect(offered).toContain("cheap");
     expect(offered).toContain("cheap-2");
     expect(offered).not.toContain("dear");
 
-    game.play({ type: "resolve-trigger", optionId: "cheap" });
+    game.play({ type: "resolve-effect", optionId: "cheap" });
 
     expect(game.state.players.p1.board.map((card) => card.instanceId)).toEqual([
       "cheap-2",

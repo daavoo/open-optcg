@@ -261,11 +261,32 @@ function pairCards(
       }
       loose.push(...left.map((entry) => entry.card));
     };
+    const battleRole = (
+      playerId: PlayerId,
+      id: string,
+      isSim: boolean,
+    ): string => {
+      const step = snapshot.step;
+      const attack = state.activeAttack;
+      if ((step.kind !== "block" && step.kind !== "counter") || !attack)
+        return "";
+      const attackerId = isSim ? step.attacker : attack.attackerInstanceId;
+      const targetId = isSim ? step.target : attack.targetInstanceId;
+      if (playerId === attack.attackerPlayerId && id === attackerId)
+        return ":attacker";
+      if (playerId === attack.defenderPlayerId && id === targetId)
+        return ":target";
+      return "";
+    };
     pair(
       engine.board,
       sim.characters,
-      (card) => fieldKey({ ...card, don: card.attachedDon?.length ?? 0 }),
-      (index) => fieldKey(sim.characters[index]!),
+      (card) =>
+        fieldKey({ ...card, don: card.attachedDon?.length ?? 0 }) +
+        battleRole(player, card.instanceId, false),
+      (index) =>
+        fieldKey(sim.characters[index]!) +
+        battleRole(player, sim.characters[index]!.id, true),
     );
     pair(engine.stage ? [engine.stage] : [], sim.stage ? [sim.stage] : []);
     pair(engine.hand, Array.isArray(sim.hand) ? sim.hand : []);
@@ -466,6 +487,14 @@ export class ShadowGame {
         orders: Record<PlayerId, string[][]>;
       }
     | undefined;
+  #beforeFollow:
+    | {
+        state: GameState;
+        actions: number;
+        orders: Record<PlayerId, string[][]>;
+        plays: number;
+      }
+    | undefined;
   readonly #refused = new Set<string>();
   #refusedOnTurn = 0;
   #lastTableMove: string | undefined;
@@ -553,6 +582,7 @@ export class ShadowGame {
       return false;
     }
     this.#before = undefined;
+    this.#beforeFollow = undefined;
     this.#leftToTheSim = false;
     this.#namedTargets = [];
     return true;
@@ -755,7 +785,7 @@ export class ShadowGame {
         );
       }
     } else {
-      const reconciled = this.#reconcile(snapshot);
+      const reconciled = this.#reconcileFollowing(snapshot, false);
       if ("why" in reconciled) return part(reconciled.why, reconciled.found);
       if (reconciled.answer) {
         return play(
@@ -796,6 +826,7 @@ export class ShadowGame {
       }
       this.#state = apply(this.#state, action);
       this.#actions.push(action.actionId);
+      this.#beforeFollow = undefined;
       applied.push(action.summary);
     };
     const shown = (...names: string[]): string | undefined =>
@@ -1050,6 +1081,7 @@ export class ShadowGame {
           return result({
             kind: "choose",
             cards: [id],
+            ...(action.donGift ? { count: action.donGift.count } : {}),
             ...(step.remaining > 1 ? { more: true } : {}),
           });
         }
@@ -1321,6 +1353,7 @@ export class ShadowGame {
   #reconcile(
     snapshot: TableSnapshot,
     accept: "table" | "decision" = "table",
+    pendingOnly = false,
   ): { notes: string[]; answer?: SimMove } | { why: string; found: string[] } {
     interface Node {
       state: GameState;
@@ -1341,17 +1374,31 @@ export class ShadowGame {
       if ((step.kind !== "block" && step.kind !== "counter") || !attack) {
         return true;
       }
-      const numberOf = (player: PlayerId, instanceId: string): string =>
-        instanceId === `${player}-leader`
-          ? state.players[player].leaderCardNumber
-          : (state.players[player].board.find(
-              (card) => card.instanceId === instanceId,
-            )?.cardNumber ?? "");
+      const keyOf = (player: PlayerId, instanceId: string): string => {
+        if (instanceId === `${player}-leader`) {
+          return state.players[player].leaderCardNumber;
+        }
+        const card = state.players[player].board.find(
+          (entry) => entry.instanceId === instanceId,
+        );
+        return card
+          ? fieldKey({ ...card, don: card.attachedDon?.length ?? 0 })
+          : "";
+      };
+      const simKeyOf = (simId: string): string => {
+        for (const player of SEATS) {
+          const side = snapshot.players[player];
+          if (side.leader.id === simId) return side.leader.cardNumber;
+          const card = side.characters.find((entry) => entry.id === simId);
+          if (card) return fieldKey(card);
+        }
+        return numberOfSimCard.get(simId) ?? "";
+      };
       return (
-        numberOf(attack.attackerPlayerId, attack.attackerInstanceId) ===
-          numberOfSimCard.get(step.attacker) &&
-        numberOf(attack.defenderPlayerId, attack.targetInstanceId) ===
-          numberOfSimCard.get(step.target)
+        keyOf(attack.attackerPlayerId, attack.attackerInstanceId) ===
+          simKeyOf(step.attacker) &&
+        keyOf(attack.defenderPlayerId, attack.targetInstanceId) ===
+          simKeyOf(step.target)
       );
     };
     const adopt = (
@@ -1449,11 +1496,26 @@ export class ShadowGame {
       ) {
         continue;
       }
+      if (
+        pendingOnly &&
+        node.path.length > 0 &&
+        node.state.pendingEffect === null
+      ) {
+        continue;
+      }
       for (const offer of offered) {
         for (const action of waysToTake(offer, offered)) {
           try {
+            const nextState = apply(node.state, action);
+            if (
+              pendingOnly &&
+              node.path.length === 0 &&
+              nextState.pendingEffect === null
+            ) {
+              continue;
+            }
             queue.push({
-              state: apply(node.state, action),
+              state: nextState,
               path: [...node.path, action],
               by: [...node.by, actor],
             });
@@ -1503,6 +1565,10 @@ export class ShadowGame {
         "sameTable",
         sameTable !== undefined,
       );
+    }
+    if (snapshot.person && !pendingOnly) {
+      const retried = this.#reconcile(snapshot, accept, true);
+      if (!("why" in retried)) return retried;
     }
     const where = sameTable ?? { state: this.#state };
     const there = awaits(where.state);
@@ -1602,7 +1668,7 @@ export class ShadowGame {
     if (snapshot.step.kind === "effect" || snapshot.step.kind === "trigger") {
       return false;
     }
-    const reconciled = this.#reconcile(snapshot);
+    const reconciled = this.#reconcileFollowing(snapshot, true);
     this.unfollowed =
       "why" in reconciled
         ? {
@@ -1613,6 +1679,37 @@ export class ShadowGame {
           }
         : undefined;
     return !this.unfollowed;
+  }
+
+  #reconcileFollowing(
+    snapshot: TableSnapshot,
+    fromFollow: boolean,
+  ): { notes: string[]; answer?: SimMove } | { why: string; found: string[] } {
+    const prev = {
+      state: this.#state,
+      actions: this.#actions.length,
+      orders: this.#orders,
+      plays: this.plays.length,
+    };
+    const first = this.#reconcile(snapshot);
+    if (!("why" in first)) {
+      if (fromFollow) this.#beforeFollow = prev;
+      return first;
+    }
+    const back = this.#beforeFollow;
+    if (!back) return first;
+    this.#beforeFollow = undefined;
+    this.#state = back.state;
+    this.#actions.length = back.actions;
+    this.#orders = back.orders;
+    this.plays.length = back.plays;
+    const retried = this.#reconcile(snapshot);
+    if (!("why" in retried)) return retried;
+    this.#state = prev.state;
+    this.#actions.length = prev.actions;
+    this.#orders = prev.orders;
+    this.plays.length = prev.plays;
+    return first;
   }
 
   abandon(why: string, snapshot?: TableSnapshot): void {

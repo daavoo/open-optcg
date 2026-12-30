@@ -38,7 +38,7 @@ describe("ST34-001 Charlotte Katakuri On K.O.", () => {
     game.pass();
 
     expect(game.state.activePlayer).toBe("p2");
-    expect(effectOptions(game.state)).toEqual(["daifuku", "skip"]);
+    expect(effectOptions(game.state)).toEqual(["daifuku", "done"]);
     game.play({ type: "resolve-effect", optionId: "daifuku" });
     expect(game.state.players.p2.board.map((card) => card.cardNumber)).toEqual([
       "OP11-068",
@@ -100,6 +100,8 @@ describe("P-090 Charlotte Smoothie Opponent's Turn On K.O.", () => {
     game.pass();
 
     expect(game.state.activePlayer).toBe("p2");
+    expect(effectOptions(game.state)).toEqual(["apply", "skip"]);
+    game.play({ type: "resolve-effect", optionId: "apply" });
     expect(effectOptions(game.state)).toEqual(
       expect.arrayContaining(["brulee", "cracker"]),
     );

@@ -1,14 +1,15 @@
-import { hasCardName } from "@one-piece-sim/cards";
+import type { RemovalImmunity, StaticAbility } from "../static-abilities.js";
 import {
-  type StaticAbility,
-  opponentOf,
-  type RemovalImmunity,
-} from "../static-abilities.js";
-import {
-  attachedDon,
+  and,
+  attachedDonAtLeast,
   hawkArmed,
+  isOpponentTurn,
+  isOwnTurn,
+  isRested,
+  not,
+  notLeader,
   trashHasName,
-  turnPlayer,
+  whenVal,
 } from "./static-shared.js";
 
 export const op08StaticAbilities: readonly StaticAbility[] = [
@@ -17,75 +18,70 @@ export const op08StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: (context) =>
-        !context.isLeader &&
-        turnPlayer(context) === context.playerId &&
-        trashHasName(context, "Kuromarimo") &&
-        trashHasName(context, "Chess")
-          ? 2_000
-          : 0,
+      value: whenVal(
+        and(
+          notLeader,
+          isOwnTurn,
+          trashHasName("Kuromarimo"),
+          trashHasName("Chess"),
+        ),
+        2_000,
+      ),
     },
   },
   {
     cardNumber: "OP08-013",
     scope: "self",
-    keyword: {
-      keyword: "Rush",
-      when: (context) => !context.isLeader && attachedDon(context) >= 2,
-    },
+    keyword: { keyword: "Rush", when: and(notLeader, attachedDonAtLeast(2)) },
   },
   {
     cardNumber: "OP08-020",
     scope: "stage-aura",
     power: {
       kind: "add",
-      value: (context) =>
-        !context.isLeader &&
-        turnPlayer(context) !== context.playerId &&
-        context.db
-          .require(context.card.cardNumber)
-          .types.includes("Drum Kingdom")
-          ? 1_000
-          : 0,
+      value: whenVal(
+        and(notLeader, isOpponentTurn, {
+          kind: "card-matches",
+          filter: { typesAny: ["Drum Kingdom"] },
+        }),
+        1_000,
+      ),
     },
   },
   {
     cardNumber: "OP08-083",
     scope: "opponent-board-aura",
-    cost: (context) =>
-      !context.isLeader &&
-      turnPlayer(context) !== context.playerId &&
-      context.state.players[opponentOf(context.playerId)].board.some(
-        (card) =>
-          card.cardNumber === "OP08-083" &&
-          (card.attachedDon?.length ?? 0) >= 1,
-      )
-        ? -1
-        : 0,
+    cost: whenVal(
+      and(notLeader, isOpponentTurn, {
+        kind: "board-some",
+        player: "source-owner",
+        filter: { cardNumber: "OP08-083", minAttachedDon: 1 },
+      }),
+      -1,
+    ),
   },
   {
     cardNumber: "OP08-084",
     scope: "self",
-    cost: (context) => (context.isLeader ? 0 : 4),
+    cost: whenVal(notLeader, 4),
   },
   {
     cardNumber: "OP08-093",
     scope: "self",
-    cost: (context) => (!context.isLeader && attachedDon(context) >= 1 ? 2 : 0),
+    cost: whenVal(and(notLeader, attachedDonAtLeast(1)), 2),
   },
   {
     cardNumber: "OP08-114",
     scope: "self",
-    power: {
-      kind: "add",
-      value: (context) => (hawkArmed(context) ? 2_000 : 0),
-    },
+    power: { kind: "add", value: whenVal(hawkArmed, 2_000) },
   },
   {
     cardNumber: "OP08-114",
     scope: "self",
-    battleKoImmune: (context, attacker) =>
-      hawkArmed(context) && attacker.attributes.includes("Slash"),
+    battleKoImmune: and(hawkArmed, {
+      kind: "attacker-matches",
+      filter: { attributesAny: ["Slash"] },
+    }),
   },
 ];
 
@@ -93,11 +89,12 @@ export const op08RemovalImmunities: readonly RemovalImmunity[] = [
   {
     cardNumber: "OP08-029",
     from: "opponent",
-    protects: (definition) =>
-      definition.category === "character" &&
-      definition.types.includes("Minks") &&
-      (definition.cost ?? 0) <= 3 &&
-      !hasCardName(definition.cardNumber, "Pekoms"),
-    when: (_state, _ownerId, source) => !("rested" in source && source.rested),
+    protects: {
+      category: "character",
+      typesAny: ["Minks"],
+      maxPrintedCost: 3,
+      namesNot: ["Pekoms"],
+    },
+    when: not(isRested),
   },
 ];

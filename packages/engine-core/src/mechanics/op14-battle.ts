@@ -335,6 +335,15 @@ export const op14BattleMechanics: SetMechanics = {
   ],
   whenAttacking: [
     [
+      "OP14-015",
+      {
+        oncePerTurn: false,
+        program: {
+          effect: debuffOneOpponentCharacter(-1000, "op14-015-debuff"),
+        },
+      },
+    ],
+    [
       "OP14-002",
       {
         effect: {

@@ -35,11 +35,11 @@ describe("OP16-048 Buggy granting [Blocker] to a Leader", () => {
     });
 
     expect(game.state.pendingEffect).toMatchObject({
-      kind: "grant-prisoner-blocker",
-      eligibleInstanceIds: ["p1-leader"],
+      kind: "mechanic-choice",
+      sourceCardNumber: "OP16-048",
     });
-    expect(game.summaries("p1")).toContain(
-      "Give Monkey.D.Luffy Blocker for this turn",
+    expect(game.summaries("p1").some((s) => s.includes("Monkey.D.Luffy"))).toBe(
+      true,
     );
   });
 

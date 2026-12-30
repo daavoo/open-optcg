@@ -21,8 +21,8 @@ import {
 } from "./mechanics.js";
 import { type CardInstance, type GameState } from "./model.js";
 import { orderSummary } from "./offered-action.js";
+import { actionCardLabel, couldAttackThisTurn } from "./board.js";
 import { damageReplacementOption } from "./damage-replacement.js";
-import { isRemovalImmune } from "./static-abilities.js";
 import {
   activeDonOwner,
   DON_POOL_ACTIVE,
@@ -236,37 +236,6 @@ function computeEffectOptions(
       summary: `Trash ${describeCardOption(state, optionId, db)} to make room for ${db.require(effect.card.cardNumber).name}`,
     }));
   }
-  if (effect.kind === "p105-life-cost") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Add ${describeCardOption(state, optionId, db)} to hand`,
-      })),
-      { optionId: "skip", summary: "Skip card effect" },
-    ];
-  }
-  if (effect.kind === "st35-attack-cost") {
-    return [
-      ...(state.players[effect.playerId].deck.length >= 2
-        ? [
-            {
-              optionId: "apply",
-              summary: "Trash 2 cards from the top of your deck",
-            },
-          ]
-        : []),
-      { optionId: "skip", summary: "Skip card effect" },
-    ];
-  }
-  if (effect.kind === "reduce-cost") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Reduce ${describeCardOption(state, optionId, db)}'s cost`,
-      })),
-      { optionId: "skip", summary: "Choose no Character" },
-    ];
-  }
 
   if (
     effect.kind === "mechanic-choice" &&
@@ -365,108 +334,34 @@ function computeEffectOptions(
                           ? `Don't apply ${db.require(effect.sourceCardNumber).name} [${effect.sourceCardNumber}]'s effect`
                           : optionId === "done"
                             ? "Choose no more cards"
-                            : `Choose ${describeCardOption(state, optionId, db)}`,
+                            : (() => {
+                                if (
+                                  choice.kind === "cards" &&
+                                  choice.effect.kind === "modify-power" &&
+                                  choice.effect.amount < 0 &&
+                                  choice.effect.expiresAfterTurns === 0 &&
+                                  state.turnPlayerId !== effect.playerId &&
+                                  (optionId ===
+                                    `${state.turnPlayerId}-leader` ||
+                                    state.players[
+                                      state.turnPlayerId
+                                    ].board.some(
+                                      (card) => card.instanceId === optionId,
+                                    ))
+                                ) {
+                                  const timing = couldAttackThisTurn(
+                                    state,
+                                    state.turnPlayerId,
+                                    optionId,
+                                    db,
+                                  )
+                                    ? "; it can still attack this turn"
+                                    : "; it cannot attack this turn";
+                                  return `Choose the opponent's ${actionCardLabel(state, state.turnPlayerId, optionId, true, db)}${timing}`;
+                                }
+                                return `Choose ${describeCardOption(state, optionId, db)}`;
+                              })(),
     }));
-  }
-  if (effect.kind === "add-top-deck-to-life") {
-    return [
-      { optionId: "apply", summary: "Add the top deck card to Life" },
-      { optionId: "skip", summary: "Skip card effect" },
-    ];
-  }
-  if (effect.kind === "search-top-five") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => {
-        const card = effect.revealed.find(
-          (candidate) => candidate.instanceId === optionId,
-        );
-        if (!card) throw new Error(`MISSING_SEARCH_CARD: ${optionId}`);
-        return {
-          optionId: `search-select:${optionId}`,
-          optionCardNumber: card.cardNumber,
-          summary: `Add ${db.require(card.cardNumber).name} to hand`,
-        };
-      }),
-      { optionId: "search-select:skip", summary: "Add no card" },
-    ];
-  }
-  if (effect.kind === "free-play") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => {
-        const card = state.players[effect.playerId].hand.find(
-          (candidate) => candidate.instanceId === optionId,
-        );
-        if (!card) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-        return {
-          optionId,
-          summary: `Play ${db.require(card.cardNumber).name} for free`,
-        };
-      }),
-      { optionId: "skip", summary: "Play no card" },
-    ];
-  }
-  if (effect.kind === "navy-discard") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => {
-        const card = state.players[effect.playerId].hand.find(
-          (candidate) => candidate.instanceId === optionId,
-        );
-        if (!card) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-        return {
-          optionId,
-          summary: `Trash ${db.require(card.cardNumber).name}`,
-        };
-      }),
-      ...(effect.optional
-        ? [{ optionId: "skip", summary: "Skip card effect" }]
-        : []),
-    ];
-  }
-  if (effect.kind === "hand-trash-replacement") {
-    return effect.eligibleInstanceIds.map((optionId) => {
-      const card = state.players[effect.playerId].hand.find(
-        (candidate) => candidate.instanceId === optionId,
-      );
-      if (!card) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-      return {
-        optionId,
-        summary: `Trash ${db.require(card.cardNumber).name}`,
-      };
-    });
-  }
-  if (
-    effect.kind === "bottom-deck-character" ||
-    effect.kind === "prevent-attack"
-  ) {
-    return [
-      ...effect.eligibleInstanceIds
-        .filter((optionId) => {
-          if (effect.kind !== "bottom-deck-character") return true;
-          const target = state.players[effect.targetPlayerId].board.find(
-            (card) => card.instanceId === optionId,
-          );
-          return (
-            !target ||
-            !isRemovalImmune(
-              state,
-              effect.targetPlayerId,
-              target,
-              effect.playerId,
-              undefined,
-              db,
-              "off-field",
-            )
-          );
-        })
-        .map((optionId) => ({
-          optionId,
-          summary:
-            effect.kind === "bottom-deck-character"
-              ? `Place ${describeCardOption(state, optionId, db)} at the bottom of its owner's deck`
-              : `Prevent ${describeCardOption(state, optionId, db)} from attacking`,
-        })),
-      { optionId: "skip", summary: "Choose no more Characters" },
-    ];
   }
   if (effect.kind === "damage-replacement") {
     return [
@@ -483,373 +378,23 @@ function computeEffectOptions(
       { optionId: "skip", summary: "Let the Character be K.O.'d" },
     ];
   }
-  if (effect.kind === "opponent-discard") {
-    return effect.eligibleInstanceIds.map((optionId) => {
-      const card = state.players[effect.playerId].hand.find(
-        (candidate) => candidate.instanceId === optionId,
-      );
-      if (!card) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-      return {
-        optionId,
-        summary: `Trash ${db.require(card.cardNumber).name}`,
-      };
-    });
-  }
-  if (effect.kind === "navy-search") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => {
-        const card = effect.revealed.find(
-          (candidate) => candidate.instanceId === optionId,
-        );
-        if (!card) throw new Error(`MISSING_SEARCH_CARD: ${optionId}`);
-        return {
-          optionId,
-          optionCardNumber: card.cardNumber,
-          summary: `Add ${db.require(card.cardNumber).name} to hand`,
-        };
-      }),
-      { optionId: "skip", summary: "Choose no more cards" },
-    ];
-  }
-  if (effect.kind === "free-play-rested") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => {
-        const card = state.players[effect.playerId].hand.find(
-          (candidate) => candidate.instanceId === optionId,
-        );
-        if (!card) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-        return {
-          optionId,
-          summary: `Play ${db.require(card.cardNumber).name} rested`,
-        };
-      }),
-      { optionId: "skip", summary: "Play no card" },
-    ];
-  }
-  if (
-    effect.kind === "discard-for-life" ||
-    effect.kind === "discard-supernova-draw-two"
-  ) {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => {
-        const card = state.players[effect.playerId].hand.find(
-          (candidate) => candidate.instanceId === optionId,
-        );
-        if (!card) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-        return {
-          optionId,
-          summary: `Trash ${db.require(card.cardNumber).name}`,
-        };
-      }),
-      { optionId: "skip", summary: "Skip card effect" },
-    ];
-  }
-  if (effect.kind === "bege-life-swap") {
-    if (effect.stage === "take-life") {
-      return [
-        { optionId: "top", summary: "Take the top Life card" },
-        ...(state.players[effect.playerId].life.length > 1
-          ? [{ optionId: "bottom", summary: "Take the bottom Life card" }]
-          : []),
-        { optionId: "skip", summary: "Skip card effect" },
-      ];
-    }
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => {
-        const card = state.players[effect.playerId].hand.find(
-          (candidate) => candidate.instanceId === optionId,
-        );
-        if (!card) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-        return {
-          optionId,
-          summary: `Place ${db.require(card.cardNumber).name} on Life face-up`,
-        };
-      }),
-      { optionId: "skip", summary: "Place no card" },
-    ];
-  }
-  if (effect.kind === "move-character-to-life") {
-    return [
-      ...effect.eligibleInstanceIds
-        .filter((optionId) => {
-          const target = state.players[effect.targetPlayerId].board.find(
-            (card) => card.instanceId === optionId,
-          );
-          return (
-            !target ||
-            !isRemovalImmune(
-              state,
-              effect.targetPlayerId,
-              target,
-              effect.playerId,
-              undefined,
-              db,
-              "off-field",
-            )
-          );
-        })
-        .flatMap((optionId) => [
-          {
-            optionId: `top:${optionId}`,
-            summary: `Move ${describeCardOption(state, optionId, db)} to the top of Life face-up`,
-          },
-          {
-            optionId: `bottom:${optionId}`,
-            summary: `Move ${describeCardOption(state, optionId, db)} to the bottom of Life face-up`,
-          },
-        ]),
-      { optionId: "skip", summary: "Move no Character" },
-    ];
-  }
-  if (effect.kind === "trash-opponent-life") {
-    return [
-      { optionId: "apply", summary: "Trash the top Life card" },
-      { optionId: "skip", summary: "Trash no Life card" },
-    ];
-  }
-  if (effect.kind === "kid-leader-end-turn") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Set ${describeCardOption(state, optionId, db)} active and give it Blocker`,
-      })),
-      { optionId: "skip", summary: "Skip Leader effect" },
-    ];
-  }
-  if (effect.kind === "borsalino-end-turn") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `DON!! −2: set ${describeCardOption(state, optionId, db)} active and give it Blocker`,
-      })),
-      { optionId: "skip", summary: "Skip Borsalino effect" },
-    ];
-  }
-  if (effect.kind === "reduce-power") {
-    const amount = effect.applyAllAtOnce
-      ? effect.amount * effect.remaining
-      : effect.amount;
-    return [
-      ...state.players[effect.targetPlayerId].board.map((card) => ({
-        optionId: card.instanceId,
-        summary: `Give ${db.require(card.cardNumber).name} ${amount} power`,
-      })),
-      { optionId: "skip", summary: "Stop reducing power" },
-    ];
-  }
-  if (effect.kind === "give-rested-don") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Give rested DON!! to ${optionId.endsWith("-leader") ? "Leader" : db.require(state.players[effect.playerId].board.find((card) => card.instanceId === optionId)!.cardNumber).name}`,
-      })),
-      { optionId: "skip", summary: "Give no DON!!" },
-    ];
-  }
-  if (effect.kind === "bad-manners-counter") {
-    const seenCardNumbers = new Set<string>();
-    const discards = effect.eligibleInstanceIds.flatMap((optionId) => {
-      const card = state.players[effect.playerId].hand.find(
-        (candidate) => candidate.instanceId === optionId,
-      );
-      if (!card) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-      if (seenCardNumbers.has(card.cardNumber)) return [];
-      seenCardNumbers.add(card.cardNumber);
-      const definition = db.require(card.cardNumber);
-      return [
-        {
-          optionId,
-          summary: `Trash ${definition.name} [${definition.cardNumber}]`,
-        },
-      ];
-    });
-    return [
-      ...discards,
-      { optionId: "skip", summary: "Trash nothing: no card gains +3000" },
-    ];
-  }
-  if (effect.kind === "draw-trash") {
-    return state.players[effect.playerId].hand.map((card) => ({
-      optionId: card.instanceId,
-      summary: `Trash ${db.require(card.cardNumber).name}`,
+  if (effect.options.some((option) => option.mandatory)) {
+    return effect.options.map(({ optionId, summary }) => ({
+      optionId,
+      summary,
     }));
   }
-  if (effect.kind === "kinemon-cost") {
-    const player = state.players[effect.playerId];
-    return [
-      ...(!player.leaderRested
-        ? [{ optionId: "leader", summary: "Rest your Leader" }]
-        : []),
-      ...(player.activeDon.length > 0
-        ? [{ optionId: "don", summary: "Rest 1 DON!!" }]
-        : []),
-      { optionId: "skip", summary: "Skip card effect" },
-    ];
-  }
-  if (effect.kind === "prevent-rest") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Prevent ${describeCardOption(state, optionId, db)} from being rested`,
-      })),
-      { optionId: "skip", summary: "Skip card effect" },
-    ];
-  }
-  if (effect.kind === "st34-discard") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Trash ${db.require(state.players[effect.playerId].hand.find((card) => card.instanceId === optionId)!.cardNumber).name}`,
-      })),
-      { optionId: "skip", summary: "Skip card effect" },
-    ];
-  }
-  if (effect.kind === "st34-guess-cost") {
-    return Array.from({ length: 11 }, (_, cost) => ({
-      optionId: `cost:${cost}`,
-      summary: `Choose cost ${cost}`,
-    }));
-  }
-  if (effect.kind === "set-base-power-zero") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Set ${describeCardOption(state, optionId, db)}'s base power to 0`,
-      })),
-      { optionId: "skip", summary: "Choose no Character" },
-    ];
-  }
-  if (effect.kind === "st34-don-minus-ko") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Return 1 DON!! and K.O. ${describeCardOption(state, optionId, db)}`,
-      })),
-      ...(effect.eligibleInstanceIds.length === 0
-        ? [
-            {
-              optionId: "apply",
-              summary: "Return 1 DON!! and K.O. no Character",
-            },
-          ]
-        : []),
-      { optionId: "skip", summary: "Skip card effect" },
-    ];
-  }
-  if (effect.kind === "katakuri-leader") {
-    return [
-      { optionId: "apply", summary: "Return 1 DON!! and gain +1000 power" },
-      { optionId: "skip", summary: "Skip Leader effect" },
-    ];
-  }
-  if (effect.kind === "nami-leader") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Trash ${describeCardOption(state, optionId, db)} to give this Leader +2000 power`,
-      })),
-      { optionId: "skip", summary: "Skip Leader effect" },
-    ];
-  }
-  if (effect.kind === "st34-power-boost") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Give ${describeCardOption(state, optionId, db)} +2000 power`,
-      })),
-      { optionId: "skip", summary: "Choose no Katakuri" },
-    ];
-  }
-  if (effect.kind === "return-own-for-free-play") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Return ${db.require(state.players[effect.playerId].board.find((card) => card.instanceId === optionId)!.cardNumber).name} to hand`,
-      })),
-      { optionId: "skip", summary: "Skip card effect" },
-    ];
-  }
-  if (effect.kind === "grant-prisoner-blocker") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Give ${describeCardOption(state, optionId, db)} Blocker for this turn`,
-      })),
-      { optionId: "skip", summary: "Give no card Blocker" },
-    ];
-  }
-  if (effect.kind === "replacement-choice") {
-    if (effect.options.some((option) => option.mandatory)) {
-      return effect.options.map(({ optionId, summary }) => ({
-        optionId,
-        summary,
-      }));
-    }
-    return [
-      ...effect.options,
-      {
-        optionId: "skip",
-        summary: `Allow ${
-          db.require(
-            state.players[effect.playerId].board.find(
-              (card) => card.instanceId === effect.targetInstanceId,
-            )?.cardNumber ?? effect.sourceCardNumber,
-          ).name
-        } to be K.O.'d`,
-      },
-    ];
-  }
-  if (effect.kind === "slave-arrow-cost" && effect.step === "target") {
-    const player = state.players[effect.playerId];
-    const attacked = state.activeAttack?.targetInstanceId;
-    return effect.eligibleInstanceIds.map((optionId) => {
-      const name =
-        optionId === `${effect.playerId}-leader`
-          ? "your Leader"
-          : db.require(
-              player.board.find((card) => card.instanceId === optionId)!
-                .cardNumber,
-            ).name;
-      const aside =
-        optionId === attacked ? "" : ", which is not the card being attacked";
-      return {
-        optionId,
-        summary: `+${effect.power} power on ${name} during this battle${aside}`,
-      };
-    });
-  }
-  if (effect.kind === "slave-arrow-cost") {
-    return [
-      ...effect.eligibleInstanceIds.map((optionId) => ({
-        optionId,
-        summary: `Return ${db.require(state.players[effect.playerId].board.find((card) => card.instanceId === optionId)!.cardNumber).name} to hand for +${effect.power} power`,
-      })),
-      { optionId: "skip", summary: "Pay no cost, so Slave Arrow adds nothing" },
-    ];
-  }
-  const targetPlayer = state.players[effect.targetPlayerId];
   return [
-    ...effect.eligibleInstanceIds.flatMap((optionId) => {
-      const target = targetPlayer.board.find(
-        (card) => card.instanceId === optionId,
-      );
-      if (!target) throw new Error(`MISSING_EFFECT_TARGET: ${optionId}`);
-      if (
-        effect.kind === "ko-character" &&
-        isRemovalImmune(state, effect.targetPlayerId, target, effect.playerId)
-      ) {
-        return [];
-      }
-      return [
-        {
-          optionId,
-          summary:
-            effect.kind === "ko-character"
-              ? `K.O. ${db.require(target.cardNumber).name}`
-              : `Rest ${db.require(target.cardNumber).name}`,
-        },
-      ];
-    }),
-    { optionId: "skip", summary: "Skip card effect" },
+    ...effect.options,
+    {
+      optionId: "skip",
+      summary: `Allow ${
+        db.require(
+          state.players[effect.playerId].board.find(
+            (card) => card.instanceId === effect.targetInstanceId,
+          )?.cardNumber ?? effect.sourceCardNumber,
+        ).name
+      } to be K.O.'d`,
+    },
   ];
 }

@@ -6,6 +6,103 @@ import { donMinus, lookAndAdd, lookAndAddOrTrash } from "./shared.js";
 
 export const op16OnPlayMechanics: SetMechanics = {
   onPlay: [
+    ["OP16-034", lookAndAdd(3, "op16-034-look", { type: "Impel Down" })],
+    [
+      "OP16-026",
+      {
+        effect: {
+          kind: "sequence",
+          effects: [
+            lookAndAdd(3, "op16-026-look", { type: "Impel Down" }).effect,
+            {
+              kind: "choose",
+              selector: {
+                player: "self",
+                zone: "hand",
+                category: "character",
+                maxCost: 2,
+              },
+              bind: "op16-026-play",
+              min: 0,
+              max: 1,
+              effect: { kind: "play", binding: "op16-026-play" },
+            },
+          ],
+        },
+      },
+    ],
+    [
+      "OP16-045",
+      {
+        effect: {
+          kind: "choose",
+          selector: {
+            player: "self",
+            zone: "board",
+            category: "character",
+            minCost: 2,
+          },
+          bind: "op16-045-return",
+          min: 0,
+          max: 1,
+          effect: {
+            kind: "sequence",
+            effects: [
+              {
+                kind: "move",
+                binding: "op16-045-return",
+                to: { player: "owner", zone: "hand" },
+              },
+              {
+                kind: "choose",
+                selector: {
+                  player: "self",
+                  zone: "hand",
+                  category: "character",
+                  type: "Impel Down",
+                  maxCost: 2,
+                },
+                bind: "op16-045-play",
+                min: 0,
+                max: 1,
+                effect: { kind: "play", binding: "op16-045-play" },
+              },
+            ],
+          },
+        },
+      },
+    ],
+    [
+      "OP16-048",
+      {
+        effect: {
+          kind: "if",
+          condition: {
+            kind: "leader-has-type",
+            player: "self",
+            type: "Impel Down",
+          },
+          then: {
+            kind: "sequence",
+            effects: [
+              { kind: "draw", player: "self", count: 1 },
+              {
+                kind: "choose",
+                selector: {
+                  player: "self",
+                  zone: "hand",
+                  name: "Prisoner of Impel Down",
+                },
+                bind: "op16-048-play",
+                min: 0,
+                max: 1,
+                effect: { kind: "play", binding: "op16-048-play" },
+              },
+            ],
+          },
+        },
+      },
+    ],
     [
       "OP16-002",
       revealEightThousand("op16-izo-reveal", {

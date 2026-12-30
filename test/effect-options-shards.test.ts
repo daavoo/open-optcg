@@ -56,7 +56,7 @@ describe("effect-option sweep shards", () => {
     game.play({ type: "activate-counter-event", eventInstanceId: "guess" });
 
     expect(
-      game.action({ type: "resolve-effect", optionId: "cost:2" }),
+      game.action({ type: "resolve-effect", optionId: "cost-2" }),
     ).toMatchObject({ option: { kind: "cost", cost: 2 } });
   });
 });

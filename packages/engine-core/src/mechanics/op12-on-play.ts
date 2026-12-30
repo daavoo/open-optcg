@@ -45,6 +45,92 @@ const opponentDiscards = (
 export const op12OnPlayMechanics: SetMechanics = {
   onPlay: [
     [
+      "OP12-031",
+      {
+        effect: {
+          kind: "sequence",
+          effects: [
+            {
+              kind: "choose",
+              selector: {
+                player: "opponent",
+                zone: "board",
+                category: "character",
+                maxBaseCost: 6,
+                canRest: true,
+              },
+              bind: "op12-031-rest",
+              min: 0,
+              max: 1,
+              effect: { kind: "rest", binding: "op12-031-rest" },
+            },
+            {
+              kind: "give-rested-don",
+              player: "self",
+              count: 3,
+              recipient: "leader",
+              name: "Roronoa Zoro",
+            },
+          ],
+        },
+      },
+    ],
+    [
+      "OP12-043",
+      {
+        effect: {
+          kind: "optional",
+          effect: payFromHand(
+            { player: "self", zone: "hand" },
+            "op12-043-cost",
+            1,
+            {
+              kind: "choose",
+              selector: {
+                player: "opponent",
+                zone: "board",
+                category: "character",
+              },
+              bind: "op12-043-lock",
+              min: 0,
+              max: 1,
+              effect: {
+                kind: "restrict",
+                binding: "op12-043-lock",
+                restriction: "cannot-attack",
+                expiresAfterTurns: 1,
+              },
+            },
+          ),
+        },
+      },
+    ],
+    [
+      "OP12-047",
+      {
+        effect: {
+          kind: "optional",
+          effect: payFromHand(
+            { player: "self", zone: "hand" },
+            "op12-047-cost",
+            1,
+            lookAndAdd(
+              5,
+              "op12-047-look",
+              { type: "Navy", excludeName: "Sengoku" },
+              2,
+            ).effect,
+          ),
+        },
+      },
+    ],
+    [
+      "OP12-071",
+      lookAndAdd(4, "op12-071-look", {
+        anyOf: [{ name: "Sanji" }, { category: "event" }],
+      }),
+    ],
+    [
       "OP12-046",
       {
         effect: {

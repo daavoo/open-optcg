@@ -24,6 +24,7 @@ function settle(game: Game) {
 
 function linlinZeroes(game: Game, target: string) {
   game.play({ type: "play-card", cardNumber: "ST34-004" });
+  game.play({ type: "resolve-effect", optionId: "apply" });
   game.play({ type: "resolve-effect", optionId: "discard" });
   game.play({ type: "resolve-effect", optionId: target });
   settle(game);

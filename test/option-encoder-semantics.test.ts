@@ -304,12 +304,13 @@ describe("rules-complete v10 option semantics & encoding", () => {
       .build();
 
     game.play({ type: "play-card", cardInstanceId: "p085" });
+    game.play({ type: "resolve-effect", optionId: "target" });
     const obs = observe(game.state, "p1");
     const topIdx = obs.legalActions.findIndex(
-      (a) => a.type === "resolve-effect" && a.optionId === "top:target",
+      (a) => a.type === "resolve-effect" && a.optionId === "top",
     );
     const botIdx = obs.legalActions.findIndex(
-      (a) => a.type === "resolve-effect" && a.optionId === "bottom:target",
+      (a) => a.type === "resolve-effect" && a.optionId === "bottom",
     );
     expect(topIdx).toBeGreaterThanOrEqual(0);
     expect(botIdx).toBeGreaterThanOrEqual(0);

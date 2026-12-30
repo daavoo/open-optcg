@@ -37,6 +37,44 @@ export const st24Mechanics: SetMechanics = {
       },
     ],
     ["ST24-002", lookAndAdd(5, "st24-kid-killer", { type: "Supernovas" })],
+    [
+      "ST24-005",
+      {
+        effect: {
+          kind: "sequence",
+          effects: [
+            {
+              kind: "if",
+              condition: {
+                kind: "leader-has-type",
+                player: "self",
+                type: "Supernovas",
+              },
+              then: {
+                kind: "choose",
+                selector: {
+                  player: "opponent",
+                  zone: "board",
+                  category: "character",
+                  maxCost: 5,
+                  canRest: true,
+                },
+                bind: "st24-005-rest",
+                min: 0,
+                max: 1,
+                effect: { kind: "rest", binding: "st24-005-rest" },
+              },
+            },
+            {
+              kind: "activate-don-at-end-of-turn",
+              player: "self",
+              count: 1,
+              afterEndOfTurnEffects: true,
+            },
+          ],
+        },
+      },
+    ],
   ],
   onOpponentAttack: [
     [

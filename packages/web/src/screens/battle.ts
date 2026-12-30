@@ -2044,6 +2044,7 @@ export function createBattleScreen(
     if (
       action.type !== "resolve-effect" ||
       action.optionId === "skip" ||
+      action.optionId === "done" ||
       action.optionId.endsWith(":skip")
     )
       return null;
@@ -2172,7 +2173,9 @@ export function createBattleScreen(
     observation: GameObservation,
   ): string {
     if (action.type === "resolve-effect")
-      return action.optionId === "skip" || action.optionId.endsWith(":skip")
+      return action.optionId === "skip" ||
+        action.optionId === "done" ||
+        action.optionId.endsWith(":skip")
         ? "effect-pass"
         : "effect-add";
     if (action.type === "resolve-trigger" && action.optionId === "skip")

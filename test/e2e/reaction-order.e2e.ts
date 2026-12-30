@@ -48,7 +48,7 @@ test("simultaneous DON!!-returned clauses ask which resolves first", async ({
       "r2:pass",
       "r3:play:5:p2-card-22",
       "r4:play:2:p2-card-6",
-      "r5:effect:skip",
+      "r5:effect:done",
       "r6:pass",
       "r7:play:0:p1-card-33",
       "r8:effect:apply",

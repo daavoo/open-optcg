@@ -573,7 +573,7 @@ describe("OP16 Blackbeard recursion", () => {
       attackerInstanceId: "tamago",
       targetInstanceId: "p2-leader",
     });
-    game.play({ type: "resolve-effect", optionId: "vasco" });
+    game.play({ type: "resolve-effect", optionId: "apply" });
     game.play({ type: "resolve-effect", optionId: "vasco" });
     game.play({ type: "resolve-effect", optionId: "idle" });
 

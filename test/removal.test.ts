@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
+  createTriggerResult,
   getLegalActions,
   knockOut,
   type GameState,
@@ -126,16 +127,26 @@ describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
     putOnBoard(state, "p1", "OP12-027", "koushirou");
     state.phase = "main";
     setTurnPlayer(state, "p2");
-    state.pendingEffect = {
-      kind: "ko-character",
-      playerId: "p2",
-      targetPlayerId: "p1",
-      sourceCardNumber: "OP12-113",
-      sourceInstanceId: "trigger-1",
-      eligibleInstanceIds: ["cheap-zoro"],
-      resumePhase: "main",
-      resumePlayerId: "p1",
-    };
+    const launched = createTriggerResult(state, "p2", {
+      instanceId: "trigger-1",
+      cardNumber: "OP12-113",
+    });
+    state.pendingEffect = launched.pending;
+    if (
+      state.pendingEffect?.kind === "mechanic-choice" &&
+      state.pendingEffect.choice.kind === "optional"
+    ) {
+      const next = applyAction(state, {
+        type: "resolve-effect",
+        actionId: getLegalActions(state, "p2").find(
+          (action) =>
+            action.type === "resolve-effect" && action.optionId === "apply",
+        )!.actionId,
+        revision: state.revision,
+        optionId: "apply",
+      }).state;
+      Object.assign(state, next);
+    }
 
     const sourceOptions = getLegalActions(state, "p2").flatMap((action) =>
       action.type === "resolve-effect" ? [action.optionId] : [],
@@ -154,12 +165,12 @@ describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
     }).state;
 
     expect(picked.activePlayer).toBe("p1");
-    expect(picked.pendingEffect?.kind).toBe("replacement-choice");
+    expect(picked.pendingEffect?.kind).toBe("mechanic-choice");
     const defenderOptions = getLegalActions(picked, "p1").flatMap((action) =>
       action.type === "resolve-effect" ? [action.optionId] : [],
     );
-    expect(defenderOptions).toContain("mechanic:cheap-zoro:koushirou");
-    expect(defenderOptions).toContain("skip");
+    expect(defenderOptions).toContain("replace:koushirou");
+    expect(defenderOptions).toContain("ko:cheap-zoro");
   });
 
   it("resolves the replacement the target's controller picks", () => {

@@ -2,12 +2,7 @@ import { getActivateMainProgram } from "../../card-mechanics.js";
 import { activateMainAvailable } from "../../ability-availability.js";
 import { costOfProgram, donAddedByProgram } from "../action-costs.js";
 import { activationSemantics } from "../effect-semantics.js";
-import {
-  actionCardLabel,
-  activationSummary,
-  canAttack,
-  leaderInstanceId,
-} from "../../board.js";
+import { activationSummary, leaderInstanceId } from "../../board.js";
 import {
   programChangesNothing,
   programKeywordGrant,
@@ -147,73 +142,6 @@ export function mechanicActivationOffers(
           ),
         });
       }
-    }
-  }
-  const enelBoardless = player.board.length === 0;
-  if (
-    player.leaderCardNumber === "OP15-058" &&
-    state.turn >= 3 &&
-    (enelBoardless
-      ? player.donDeck.length > 0
-      : player.donDeck.length > 0 || player.restedDon.length > 0) &&
-    !state.oncePerTurn.includes(`${state.turn}:${playerId}:enel-leader`)
-  ) {
-    if (enelBoardless) {
-      const semantics = activationSemantics(
-        state,
-        playerId,
-        {
-          instanceId: leaderInstanceId(playerId),
-          cardNumber: player.leaderCardNumber,
-        },
-        undefined,
-        { ramps: { active: 1, rested: 4 } },
-        db,
-      );
-      actions.push({
-        actionId: `r${state.revision}:activate:enel-leader`,
-        type: "activate-main",
-        optionId: "enel-leader",
-        sourceCardNumber: player.leaderCardNumber,
-        sourceInstanceId: leaderInstanceId(playerId),
-        ramps: { active: 1, rested: 4 },
-        ...(semantics ? { semantics } : {}),
-        summary:
-          "Add DON!! from the DON!! deck (no Characters to give the rested DON!! to, so they stay in the cost area and become active at your next Refresh)",
-      });
-    }
-    for (const target of player.board) {
-      const optionId = `enel-leader:${target.instanceId}`;
-      const attackTiming = canAttack(state, playerId, target.instanceId, db)
-        ? "can still attack this turn"
-        : "cannot attack this turn";
-      const semantics = activationSemantics(
-        state,
-        playerId,
-        {
-          instanceId: leaderInstanceId(playerId),
-          cardNumber: player.leaderCardNumber,
-        },
-        undefined,
-        {
-          targetInstanceId: target.instanceId,
-          ramps: { active: 1, rested: 4 },
-          donGift: { count: 4 },
-        },
-        db,
-      );
-      actions.push({
-        actionId: `r${state.revision}:activate:${optionId}`,
-        type: "activate-main",
-        optionId,
-        sourceCardNumber: player.leaderCardNumber,
-        sourceInstanceId: leaderInstanceId(playerId),
-        targetInstanceId: target.instanceId,
-        ramps: { active: 1, rested: 4 },
-        donGift: { count: 4, from: "rested" },
-        ...(semantics ? { semantics } : {}),
-        summary: `Add DON!! from the DON!! deck and give up to 4 rested DON!! to ${actionCardLabel(state, playerId, target.instanceId, true, db)} (${attackTiming}; given DON!! returns at your next Refresh)`,
-      });
     }
   }
   return actions;

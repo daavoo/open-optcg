@@ -169,6 +169,20 @@ function renderCardThumb(cardNumber: string, label = ""): string {
   return `<div class="game-card sb-thumb-card ${art ? "has-art" : ""}" style="${cardStyle(cardNumber)}"><span class="card-top"><b>${escapeHtml(label || String(def?.cost ?? ""))}</b><small>${escapeHtml(cardNumber)}</small></span><strong>${escapeHtml(def?.name ?? cardNumber)}</strong></div>`;
 }
 
+function renderTileCard(
+  cardNumber: string,
+  attrs: string,
+  extraClass = "",
+): string {
+  const art = assetUrl(cardNumber);
+  const def = cardRegistry.get(cardNumber);
+  const name = def?.name ?? cardNumber;
+  return `<button type="button" class="game-card sb-tile-card ${art ? "has-art" : ""} ${extraClass}" ${attrs} style="${cardStyle(cardNumber)}" title="${escapeHtml(name)} [${escapeHtml(cardNumber)}]">
+    <span class="card-top"><b>${escapeHtml(String(def?.cost ?? ""))}</b><small>${escapeHtml(cardNumber)}</small></span>
+    <strong>${escapeHtml(name)}</strong>
+  </button>`;
+}
+
 function renderMatCard(
   card: {
     instanceId: string;
@@ -640,31 +654,39 @@ function renderPlayerHalf(
   </section>`;
 }
 
-function renderTopbar(
+function renderSidebar(
   state: StateBuilderScreenState,
   synthesis: SynthesisResult,
 ): string {
   const { draft } = state;
-  return `<header class="topbar sb-topbar" aria-label="State builder controls">
-    <span class="spectator-tag">Builder</span>
-    <span class="sb-tb-stepper" title="Combined turn count (both players' turns). Controls turn-1/2 no-attack rule, Auto DON!!, and the model's turn input.">
-      <button type="button" data-sb-turn-delta="-1" aria-label="Previous turn">−</button>
-      <span>Turn ${draft.turn}</span>
-      <button type="button" data-sb-turn-delta="1" aria-label="Next turn">+</button>
-    </span>
-    <span class="sb-tb-seg" role="group" aria-label="Turn player">
-      <button type="button" class="${draft.turnPlayer === "p1" ? "active" : ""}" data-sb-turn-player="p1">P1</button>
-      <button type="button" class="${draft.turnPlayer === "p2" ? "active" : ""}" data-sb-turn-player="p2">P2</button>
-    </span>
-    <button class="text-button" type="button" id="sb-swap-players" title="Swap P1 and P2">${icon("arrow-left-right", "Swap P1/P2")}<span>Swap</span></button>
-    <button class="text-button" type="button" id="sb-quick-midgame" title="Randomize a midgame board">${icon("shuffle", "Random Board")}<span>Random Board</span></button>
-    <button class="text-button" type="button" id="sb-reset-blank" title="Clear board">${icon("rotate-ccw", "Clear")}<span>Clear</span></button>
-    <button class="text-button" type="button" id="sb-import-btn" title="Import state JSON">${icon("file-up", "Import")}<span>Import</span></button>
-    <input type="file" id="sb-import-input" accept=".json,application/json" hidden />
-    <button class="text-button" type="button" id="sb-export-state" ${synthesis.ok ? "" : "disabled"} title="Export current state JSON">${icon("download", "Export JSON")}<span>Export .json</span></button>
-    <button class="text-button sb-play-btn" type="button" id="sb-play-state" ${synthesis.ok ? "" : "disabled"} title="Play from this state">${icon("play", "Play")}<span>Play</span></button>
-    <button class="text-button" type="button" id="sb-back-tournament" title="Back to Tournament">${icon("arrow-left", "Tournament")}</button>
-  </header>`;
+  return `<aside class="sb-rail" aria-label="State builder controls">
+    <div class="sb-rail-head">
+      <span class="spectator-tag">Builder</span>
+      <button class="text-button" type="button" id="sb-back-tournament" title="Back to Tournament">${icon("arrow-left", "Tournament")}</button>
+    </div>
+    <div class="sb-rail-group">
+      <span class="sb-tb-stepper" title="Combined turn count (both players' turns). Controls turn-1/2 no-attack rule, Auto DON!!, and the model's turn input.">
+        <button type="button" data-sb-turn-delta="-1" aria-label="Previous turn">−</button>
+        <span>Turn ${draft.turn}</span>
+        <button type="button" data-sb-turn-delta="1" aria-label="Next turn">+</button>
+      </span>
+      <span class="sb-tb-seg" role="group" aria-label="Turn player">
+        <button type="button" class="${draft.turnPlayer === "p1" ? "active" : ""}" data-sb-turn-player="p1">P1</button>
+        <button type="button" class="${draft.turnPlayer === "p2" ? "active" : ""}" data-sb-turn-player="p2">P2</button>
+      </span>
+    </div>
+    <div class="sb-rail-group">
+      <button class="text-button" type="button" id="sb-swap-players" title="Swap P1 and P2">${icon("arrow-left-right", "Swap P1/P2")}<span>Swap</span></button>
+      <button class="text-button" type="button" id="sb-quick-midgame" title="Randomize a midgame board">${icon("shuffle", "Random Board")}<span>Random Board</span></button>
+      <button class="text-button" type="button" id="sb-reset-blank" title="Clear board">${icon("rotate-ccw", "Clear")}<span>Clear</span></button>
+    </div>
+    <div class="sb-rail-group sb-rail-footer">
+      <button class="text-button" type="button" id="sb-import-btn" title="Import state JSON">${icon("file-up", "Import")}<span>Import</span></button>
+      <input type="file" id="sb-import-input" accept=".json,application/json" hidden />
+      <button class="text-button" type="button" id="sb-export-state" ${synthesis.ok ? "" : "disabled"} title="Export current state JSON">${icon("download", "Export JSON")}<span>Export .json</span></button>
+      <button class="text-button sb-play-btn" type="button" id="sb-play-state" ${synthesis.ok ? "" : "disabled"} title="Play from this state">${icon("play", "Play")}<span>Play</span></button>
+    </div>
+  </aside>`;
 }
 
 function renderSeamStatus(state: StateBuilderScreenState): string {
@@ -731,8 +753,14 @@ function renderZoneModal(
 
   const toolbar = `<div class="sb-modal-toolbar">
     <button type="button" class="action-button secondary sb-sm-btn" data-sb-open-picker="${seat}:${zone}">${icon("plus", "")}${zone === "board" ? "Add Character" : "Add Card"}</button>
-    ${zone !== "stage" ? `<input type="number" class="sb-num-input" min="1" max="${zone === "board" ? MAX_BOARD_SIZE : 50}" value="${fillVal}" data-sb-fill-count="${seat}:${zone}" aria-label="Random fill count" />` : ""}
-    <button type="button" class="action-button secondary sb-sm-btn" data-sb-random-fill="${seat}:${zone}">${icon("shuffle", "")}Random Fill</button>
+    ${
+      zone !== "stage"
+        ? `<span class="sb-fill-group">
+            <button type="button" class="action-button secondary sb-sm-btn" data-sb-random-fill="${seat}:${zone}">${icon("shuffle", "")}Random Fill</button>
+            <input type="number" class="sb-num-input" min="1" max="${zone === "board" ? MAX_BOARD_SIZE : 50}" value="${fillVal}" data-sb-fill-count="${seat}:${zone}" aria-label="Random fill count" title="Number of cards to add with Random Fill" />
+          </span>`
+        : `<button type="button" class="action-button secondary sb-sm-btn" data-sb-random-fill="${seat}:${zone}">${icon("shuffle", "")}Random Fill</button>`
+    }
     ${zone === "deck" ? `<button type="button" class="action-button secondary sb-sm-btn" data-sb-fill-rest="${seat}">${icon("layers", "")}Fill Rest (to 50)</button>` : ""}
     <button type="button" class="action-button secondary sb-sm-btn" data-sb-clear-zone="${seat}:${zone}">${icon("trash-2", "")}Clear</button>
   </div>`;
@@ -741,31 +769,14 @@ function renderZoneModal(
     const body = `${toolbar}
       ${
         pDraft.board.length
-          ? `<div class="trash-card-list">${pDraft.board
-              .map((c) => {
-                const def = cardRegistry.get(c.cardNumber);
-                const stateLabel = [
-                  c.rested ? "Rested" : "Active",
-                  c.attachedDon ? `${c.attachedDon} DON!!` : "",
-                  c.powerMod ? `${c.powerMod > 0 ? "+" : ""}${c.powerMod}` : "",
-                  c.playedThisTurn ? "Sick" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-                return `<div class="trash-card sb-zcard">
-                  ${renderCardThumb(c.cardNumber)}
-                  <span>
-                    <b>${escapeHtml(def?.name ?? c.cardNumber)}</b>
-                    <small>${escapeHtml(c.cardNumber)} · ${escapeHtml(formatCardStats(def))}</small>
-                    <small>${escapeHtml(stateLabel)}</small>
-                    <span class="sb-zcard-btns">
-                      <button type="button" class="sb-mini-btn" data-sb-edit-board="${seat}:${c.uid}">Edit</button>
-                      <button type="button" class="sb-mini-btn" data-inspect-card="${escapeHtml(c.cardNumber)}">View</button>
-                      <button type="button" class="sb-mini-btn" data-sb-remove-board="${seat}:${c.uid}">×</button>
-                    </span>
-                  </span>
-                </div>`;
-              })
+          ? `<div class="sb-card-grid">${pDraft.board
+              .map(
+                (c) => `<div class="sb-card-tile">
+                  ${renderTileCard(c.cardNumber, `data-inspect-card="${escapeHtml(c.cardNumber)}"`, c.rested ? "is-rested" : "")}
+                  <button type="button" class="sb-tile-icon sb-tile-tl" data-sb-edit-board="${seat}:${c.uid}" title="Edit character state">${icon("pencil", "Edit")}</button>
+                  <button type="button" class="sb-tile-trash" data-sb-remove-board="${seat}:${c.uid}" title="Remove">${icon("trash-2", "Remove")}</button>
+                </div>`,
+              )
               .join("")}</div>`
           : `<p class="trash-empty">No Characters on board.</p>`
       }`;
@@ -788,22 +799,19 @@ function renderZoneModal(
       </div>
       ${
         shown.length
-          ? `<div class="trash-card-list">${shown
-              .map((c, idx) => {
-                const def = cardRegistry.get(c.cardNumber);
-                return `<div class="trash-card sb-zcard">
-                  ${renderCardThumb(c.cardNumber, idx === 0 ? "TOP" : "")}
-                  <span>
-                    <b>${escapeHtml(def?.name ?? c.cardNumber)}</b>
-                    <small>${escapeHtml(c.cardNumber)}${idx === 0 ? " · TOP" : ` · #${idx + 1}`}</small>
-                    <span class="sb-zcard-btns">
-                      ${idx > 0 ? `<button type="button" class="sb-mini-btn" data-sb-deck-top="${seat}:${c.uid}">Top</button>` : ""}
-                      <button type="button" class="sb-mini-btn" data-inspect-card="${escapeHtml(c.cardNumber)}">View</button>
-                      <button type="button" class="sb-mini-btn" data-sb-remove-zone="${seat}:deck:${c.uid}">×</button>
-                    </span>
-                  </span>
-                </div>`;
-              })
+          ? `<div class="sb-card-grid">${shown
+              .map(
+                (c, idx) => `<div class="sb-card-tile">
+                  ${renderTileCard(c.cardNumber, `data-inspect-card="${escapeHtml(c.cardNumber)}"`)}
+                  <span class="sb-tile-badge">${idx === 0 ? "TOP" : `#${idx + 1}`}</span>
+                  <button type="button" class="sb-tile-trash" data-sb-remove-zone="${seat}:deck:${c.uid}" title="Remove">${icon("trash-2", "Remove")}</button>
+                  ${
+                    idx > 0
+                      ? `<div class="sb-tile-bar"><button type="button" data-sb-deck-top="${seat}:${c.uid}" title="Move to top of deck">Top</button></div>`
+                      : ""
+                  }
+                </div>`,
+              )
               .join("")}</div>
               ${hidden > 0 ? `<button type="button" class="action-button secondary sb-sm-btn" data-sb-toggle-deck="${seat}">Show all ${pDraft.deck.length} (+${hidden} more)</button>` : ""}`
           : `<p class="trash-empty">Deck is empty.</p>`
@@ -815,24 +823,22 @@ function renderZoneModal(
     const body = `${toolbar}
       ${
         pDraft.life.length
-          ? `<div class="trash-card-list">${pDraft.life
-              .map((c, idx) => {
-                const def = cardRegistry.get(c.cardNumber);
-                return `<div class="trash-card sb-zcard ${c.faceUp ? "is-face-up" : ""}">
-                  ${renderCardThumb(c.cardNumber, idx === 0 ? "TOP" : `#${idx + 1}`)}
-                  <span>
-                    <b>${escapeHtml(def?.name ?? c.cardNumber)}</b>
-                    <small>${escapeHtml(c.cardNumber)} · ${c.faceUp ? "Face up" : "Face down"}${def?.rules.hasTrigger ? " · Trigger" : ""}</small>
-                    <span class="sb-zcard-btns">
-                      <button type="button" class="sb-mini-btn" data-sb-life-face="${seat}:${c.uid}">${c.faceUp ? "Flip down" : "Face up"}</button>
-                      ${idx > 0 ? `<button type="button" class="sb-mini-btn" data-sb-life-move="${seat}:${c.uid}:-1">↑</button>` : ""}
-                      ${idx < pDraft.life.length - 1 ? `<button type="button" class="sb-mini-btn" data-sb-life-move="${seat}:${c.uid}:1">↓</button>` : ""}
-                      <button type="button" class="sb-mini-btn" data-inspect-card="${escapeHtml(c.cardNumber)}">View</button>
-                      <button type="button" class="sb-mini-btn" data-sb-remove-zone="${seat}:life:${c.uid}">×</button>
-                    </span>
-                  </span>
-                </div>`;
-              })
+          ? `<div class="sb-card-grid">${pDraft.life
+              .map(
+                (
+                  c,
+                  idx,
+                ) => `<div class="sb-card-tile ${c.faceUp ? "is-face-up" : ""}">
+                  ${renderTileCard(c.cardNumber, `data-inspect-card="${escapeHtml(c.cardNumber)}"`)}
+                  <span class="sb-tile-badge">${idx === 0 ? "TOP" : `#${idx + 1}`}</span>
+                  <button type="button" class="sb-tile-trash" data-sb-remove-zone="${seat}:life:${c.uid}" title="Remove">${icon("trash-2", "Remove")}</button>
+                  <div class="sb-tile-bar">
+                    <button type="button" data-sb-life-face="${seat}:${c.uid}">${c.faceUp ? "Down" : "Face up"}</button>
+                    ${idx > 0 ? `<button type="button" data-sb-life-move="${seat}:${c.uid}:-1" title="Move up">↑</button>` : ""}
+                    ${idx < pDraft.life.length - 1 ? `<button type="button" data-sb-life-move="${seat}:${c.uid}:1" title="Move down">↓</button>` : ""}
+                  </div>
+                </div>`,
+              )
               .join("")}</div>`
           : `<p class="trash-empty">0 Life (lethal range).</p>`
       }`;
@@ -844,22 +850,13 @@ function renderZoneModal(
     const body = `${toolbar}
       ${
         list.length
-          ? `<div class="trash-card-list">${list
-              .map((c) => {
-                const def = cardRegistry.get(c.cardNumber);
-                return `<div class="trash-card sb-zcard">
-                  ${renderCardThumb(c.cardNumber)}
-                  <span>
-                    <b>${escapeHtml(def?.name ?? c.cardNumber)}</b>
-                    <small>${escapeHtml(c.cardNumber)} · ${escapeHtml(formatCardStats(def))}</small>
-                    <span class="sb-zcard-btns">
-                      <button type="button" class="sb-mini-btn" data-sb-dup-zone="${seat}:${zone}:${c.cardNumber}">+1</button>
-                      <button type="button" class="sb-mini-btn" data-inspect-card="${escapeHtml(c.cardNumber)}">View</button>
-                      <button type="button" class="sb-mini-btn" data-sb-remove-zone="${seat}:${zone}:${c.uid}">×</button>
-                    </span>
-                  </span>
-                </div>`;
-              })
+          ? `<div class="sb-card-grid">${list
+              .map(
+                (c) => `<div class="sb-card-tile">
+                  ${renderTileCard(c.cardNumber, `data-inspect-card="${escapeHtml(c.cardNumber)}"`)}
+                  <button type="button" class="sb-tile-trash" data-sb-remove-zone="${seat}:${zone}:${c.uid}" title="Remove">${icon("trash-2", "Remove")}</button>
+                </div>`,
+              )
               .join("")}</div>`
           : `<p class="trash-empty">${zone === "hand" ? "Hand is empty." : "Trash is empty."}</p>`
       }`;
@@ -1201,20 +1198,14 @@ function renderCardPickerModal(
       .filter((def) => zoneCategoryAllowed(def, picker.target));
     const sorted = sortCatalogCards(deckCards, picker.sort);
     bodyHtml = sorted.length
-      ? `<div class="trash-card-list">${sorted
+      ? `<div class="sb-card-grid">${sorted
           .map((def) => {
             const total = manifest.cards[def.cardNumber] ?? 0;
             const rem = remCounts.get(def.cardNumber) ?? 0;
-            return `<div class="trash-card sb-zcard">
-              <button type="button" class="sb-pick-click" data-sb-pick-card="${escapeHtml(def.cardNumber)}">
-                ${renderCardThumb(def.cardNumber)}
-                <span>
-                  <b>${escapeHtml(def.name)}</b>
-                  <small>${escapeHtml(def.cardNumber)} · ${rem}/${total} left</small>
-                  <small>${escapeHtml(formatCardStats(def))}</small>
-                </span>
-              </button>
-              <button type="button" class="sb-mini-btn" data-inspect-card="${escapeHtml(def.cardNumber)}">View</button>
+            return `<div class="sb-card-tile">
+              ${renderTileCard(def.cardNumber, `data-sb-pick-card="${escapeHtml(def.cardNumber)}"`)}
+              <span class="sb-tile-badge">${rem}/${total}</span>
+              <button type="button" class="sb-tile-icon sb-tile-tr" data-inspect-card="${escapeHtml(def.cardNumber)}" title="Inspect card">${icon("eye", "Inspect")}</button>
             </div>`;
           })
           .join("")}</div>`
@@ -1232,18 +1223,11 @@ function renderCardPickerModal(
     const shown = matched.slice(0, 180);
     bodyHtml = `${renderCatalogFilters("sb-cat", picker.filter, picker.sort, pool)}
       <p class="sb-muted">Showing ${shown.length} of ${matched.length} cards</p>
-      <div class="trash-card-list">${shown
+      <div class="sb-card-grid">${shown
         .map(
-          (def) => `<div class="trash-card sb-zcard">
-            <button type="button" class="sb-pick-click" data-sb-pick-card="${escapeHtml(def.cardNumber)}">
-              ${renderCardThumb(def.cardNumber)}
-              <span>
-                <b>${escapeHtml(def.name)}</b>
-                <small>${escapeHtml(def.cardNumber)}</small>
-                <small>${escapeHtml(formatCardStats(def))}</small>
-              </span>
-            </button>
-            <button type="button" class="sb-mini-btn" data-inspect-card="${escapeHtml(def.cardNumber)}">View</button>
+          (def) => `<div class="sb-card-tile">
+            ${renderTileCard(def.cardNumber, `data-sb-pick-card="${escapeHtml(def.cardNumber)}"`)}
+            <button type="button" class="sb-tile-icon sb-tile-tr" data-inspect-card="${escapeHtml(def.cardNumber)}" title="Inspect card">${icon("eye", "Inspect")}</button>
           </div>`,
         )
         .join("")}</div>`;
@@ -1296,7 +1280,7 @@ export function render(
   );
 
   return `<div class="game-shell sb-board-shell">
-    ${renderTopbar(state, synthesis)}
+    ${renderSidebar(state, synthesis)}
     <div class="sb-table-stage">
       <main class="table" aria-label="Board State Builder">
         ${renderPlayerHalf("p2", true, state, synthesis, ctx)}
@@ -1923,7 +1907,8 @@ export function bind(
   document
     .querySelectorAll<HTMLButtonElement>("[data-sb-remove-board]")
     .forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
         const [seat, uid] = btn.dataset.sbRemoveBoard!.split(":");
         if (seat !== "p1" && seat !== "p2") return;
         state.draft.players[seat].board = state.draft.players[
@@ -1974,7 +1959,8 @@ export function bind(
   document
     .querySelectorAll<HTMLButtonElement>("[data-sb-remove-zone]")
     .forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
         const [seat, zone, uid] = btn.dataset.sbRemoveZone!.split(":");
         if ((seat !== "p1" && seat !== "p2") || !uid) return;
         const p = state.draft.players[seat];

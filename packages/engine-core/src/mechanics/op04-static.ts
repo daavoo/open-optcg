@@ -1,5 +1,5 @@
-import { hasCardType } from "@one-piece-sim/cards";
 import type { StaticAbility } from "../static-abilities.js";
+import { and, leaderHasType, notLeader } from "./static-shared.js";
 
 export const op04StaticAbilities: readonly StaticAbility[] = [
   {
@@ -7,13 +7,11 @@ export const op04StaticAbilities: readonly StaticAbility[] = [
     scope: "stage-aura",
     keyword: {
       keyword: "Rush: Character",
-      when: (context) =>
-        !context.isLeader &&
-        hasCardType(context.card.cardNumber, "Dressrosa") &&
-        hasCardType(
-          context.state.players[context.playerId].leaderCardNumber,
-          "Dressrosa",
-        ),
+      when: and(
+        notLeader,
+        { kind: "card-matches", filter: { typesAny: ["Dressrosa"] } },
+        leaderHasType("Dressrosa"),
+      ),
     },
   },
 ];
