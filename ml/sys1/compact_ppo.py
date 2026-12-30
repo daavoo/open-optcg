@@ -226,20 +226,6 @@ def losses(model, batch, ent_w, clip: float, value_coef: float, aux_coef: float 
     return loss, (policy_loss, value_loss, entropy, approx_kl, clipped, aux_loss, kick_loss)
 
 
-def load_replay_starts(path: Path) -> list[dict]:
-    """Load `TableSnapshot` entries from `midgame-starts.jsonl` (`--replay-starts`)."""
-    snapshots: list[dict] = []
-    for line in path.read_text().splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        row = json.loads(line)
-        snap = row["snapshot"] if isinstance(row, dict) and "snapshot" in row else row
-        if isinstance(snap, dict) and "players" in snap:
-            snapshots.append(snap)
-    return snapshots
-
-
 META_TEMPER = 0.8
 META_FLOOR = 0.05
 
@@ -269,7 +255,6 @@ class Rollouts:
         variants: dict[str, list[str]] | None = None,
         meta_weights: dict[str, float] | None = None,
         leaders_map: dict[str, str] | None = None,
-        replay_starts: list[dict] | None = None, replay_prob: float = 0.0,
         explore_eps: float = 0.0,
     ):
         self.env, self.concurrent, self.workers, self.rules, self.rng, self.seed = env, concurrent, workers, rules, rng, seed
@@ -332,22 +317,6 @@ class Rollouts:
             if self.exploiter_share else []
         )
 
-        self.replayed: set[int] = set()
-        self.replay_prob = float(replay_prob) if replay_starts else 0.0
-        self.replay_pool: list[tuple[dict, tuple[str, ...]]] = []
-        if replay_starts and self.replay_prob > 0.0:
-            for snap in replay_starts:
-                p1_leader = snap.get("players", {}).get("p1", {}).get("leader", {}).get("cardNumber", "")
-                p2_leader = snap.get("players", {}).get("p2", {}).get("leader", {}).get("cardNumber", "")
-                if self.pilot_leader:
-                    matching = tuple(
-                        s for s, ldr in (("p1", p1_leader), ("p2", p2_leader)) if ldr == self.pilot_leader
-                    )
-                    if matching:
-                        self.replay_pool.append((snap, matching))
-                else:
-                    self.replay_pool.append((snap, ("p1", "p2")))
-
         self.generation = [0] * concurrent
         self.learner: dict[int, set[str]] = {}
         self.steps: dict[tuple[int, str], list[dict]] = {}
@@ -359,7 +328,7 @@ class Rollouts:
         self.decks: dict[int, dict[str, str]] = {}
         self.opponent: dict[int, tuple[str, str, object]] = {}
         self.results = {"self_games": 0, "rules_games": 0, "rules_won": 0, "league_games": 0, "league_won": 0,
-                        "truncated": 0, "failed": 0, "replay_games": 0,
+                        "truncated": 0, "failed": 0,
                         "specialist_games": 0, "specialist_won": 0,
                         "exploiter_games": 0, "exploiter_won": 0}
 
@@ -417,30 +386,6 @@ class Rollouts:
             if kind in ("league", "exploiter") and (specialist := self.specialist_for(their_leader)):
                 opponent = (other, *specialist)
             spec = {"id": slot, **decks, "rules": rules, "seed": f"{self.seed}-{slot}-{self.generation[slot]}"}
-            if (self.replay_pool and self.replay_prob > 0.0 and kind != "exploiter"
-                    and self.rng.random() < self.replay_prob):
-                snap, matching_seats = self.replay_pool[int(self.rng.integers(len(self.replay_pool)))]
-                r_seat = matching_seats[int(self.rng.integers(len(matching_seats)))]
-                r_other = "p2" if r_seat == "p1" else "p1"
-                if kind == "rules" or (kind == "self" and self.pilot_leader and len(matching_seats) < 2 and not self.league):
-                    kind, seats, rules = "rules", {r_seat}, r_other
-                elif kind == "league" or (kind == "self" and self.pilot_leader and len(matching_seats) < 2 and self.league):
-                    kind, seats, rules = "league", {r_seat}, "none"
-                    their_leader = snap["players"][r_other]["leader"]["cardNumber"]
-                    opponent = (r_other, *(self.specialist_for(their_leader) or self.league.pick()))
-                else:
-                    seats = set(matching_seats) if self.pilot_leader else {"p1", "p2"}
-                    rules = "none"
-                p1_l = snap["players"]["p1"]["leader"]["cardNumber"]
-                p2_l = snap["players"]["p2"]["leader"]["cardNumber"]
-                spec = {
-                    "id": slot,
-                    "p1": f"replay:{p1_l}",
-                    "p2": f"replay:{p2_l}",
-                    "rules": rules,
-                    "seed": f"{self.seed}-{slot}-{self.generation[slot]}",
-                    "snapshot": snap,
-                }
             self.generation[slot] += 1
             self.upcoming[slot] = {"seats": seats, "spec": spec, "kind": kind, "opponent": opponent}
         return self.upcoming[slot]
@@ -467,11 +412,9 @@ class Rollouts:
         self.kind[slot] = upcoming["kind"]
         played = {seat: upcoming["spec"][seat] for seat in ("p1", "p2")}
         self.decks[slot] = {
-            seat: deck if deck.startswith("replay:") else self.leader_of_deck.get(deck, deck.split("#", 1)[0])
+            seat: self.leader_of_deck.get(deck, deck.split("#", 1)[0])
             for seat, deck in played.items()
         }
-        if "snapshot" in upcoming["spec"]:
-            self.replayed.add(slot)
         if upcoming["opponent"]:
             self.opponent[slot] = upcoming["opponent"]
         for seat in upcoming["seats"]:
@@ -499,9 +442,6 @@ class Rollouts:
             seats = self.learner.pop(slot, set())
             kind = self.kind.pop(slot, None)
             decks = self.decks.pop(slot, None)
-            if slot in self.replayed:
-                self.replayed.discard(slot)
-                self.results["replay_games"] += 1
             opponent = self.opponent.pop(slot, None)
             trajectories = [self.steps.pop((slot, seat), []) for seat in seats]
             if "failed" in r:
@@ -788,8 +728,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--entropy-final", type=float, default=None, help="linearly anneal --entropy-coef to this at the last iteration")
     parser.add_argument("--gamma", type=float, default=1.0, help="per-decision GAE discount factor (1.0: undiscounted)")
     parser.add_argument("--save-every", type=int, default=0, help="save iter-NNNN snapshot every N iterations without adding to league (0: off)")
-    parser.add_argument("--replay-starts", help="midgame-starts.jsonl of verified TableSnapshots for branching self-play")
-    parser.add_argument("--replay-prob", type=float, default=0.0, help="probability of resetting a slot from --replay-starts")
     parser.add_argument("--lam", type=float, default=0.95)
     parser.add_argument("--target-kl", type=float, default=0.02)
     parser.add_argument(
@@ -1118,7 +1056,7 @@ def main() -> None:
                     continue
                 league.add(f"{seed_path.parent.name}/{seed_path.name}", CompactPolicy(seed_path), seed_path)
     teachers = {}
-    leaders = deck_leaders(env) if (args.teacher or args.meta_weights or args.replay_starts or args.opponent_adapters) else {}
+    leaders = deck_leaders(env) if (args.teacher or args.meta_weights or args.opponent_adapters) else {}
     meta_weights_map: dict[str, float] | None = None
     if args.meta_weights:
         raw_mw = json.loads(Path(args.meta_weights).read_text())
@@ -1142,7 +1080,6 @@ def main() -> None:
             teacher_policy.refresh()
             loaded[path] = teacher_policy
         teachers[leader_key] = loaded[path]
-        teachers[f"replay:{leader_key}"] = loaded[path]
     specialists: dict[str, object] = {}
     for leader, ckpt in (json.loads(Path(args.opponent_adapters).read_text()) if args.opponent_adapters else {}).items():
         specialist = CompactPolicy(Path(ckpt))
@@ -1154,15 +1091,12 @@ def main() -> None:
     if specialists:
         assert all(spec is not policy for spec in specialists.values()), "a specialist became the learner"
         print(f"opponent-adapters: {len(specialists)} Leaders -> {sorted(specialists)}", flush=True)
-    replay_starts = load_replay_starts(Path(args.replay_starts)) if args.replay_starts else None
-    if replay_starts is not None:
-        print(f"replay-starts: {len(replay_starts)} snapshots from {args.replay_starts} (prob={args.replay_prob})", flush=True)
     rollouts = Rollouts(env, args.concurrent, args.workers, args.rules, rng, "cppo",
                         league=league, league_share=args.league, leader=args.leader, deck_ids=deck_ids,
                         mirror=args.mirror, matchup_power=args.matchup_power, teachers=teachers,
                         specialists=specialists, exploiter_share=args.exploiter_share,
                         variants=deck_variants(env), meta_weights=meta_weights_map,
-                        leaders_map=leaders, replay_starts=replay_starts, replay_prob=args.replay_prob,
+                        leaders_map=leaders,
                         explore_eps=args.explore_eps)
 
     # Everything that carries from one iteration to the next, so a run that

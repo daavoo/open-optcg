@@ -3,8 +3,6 @@
   "paths": {
     "meta": "ranked-meta-decks.txt",
     "meta_stats": "oplay-meta-stats.json",
-    "replay_starts": "data/ranked-harvest-all/high-regret-starts.jsonl",
-    "late_starts": "data/late-adapters",
     "parity_samples": "data/distill-v60-parity"
   },
   "gates": {
@@ -45,7 +43,6 @@
     "lora-alpha": 32,
     "matchup-power": 1,
     "aux-hidden": 0.1,
-    "replay-prob": 0.35,
     "save-every": 8,
     "eval-every": 0,
     "h2h-back": 0
@@ -78,7 +75,6 @@
     "mirror": 0.15,
     "deck-norm": true,
     "aux-hidden": 0.1,
-    "replay-prob": 0.18,
     "explore-eps": 0.25,
     "explore-final": 0.0,
     "explore-horizon": 0.5,

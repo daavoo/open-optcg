@@ -78,15 +78,13 @@ ADAPTER_TEACHER_HORIZON = float(RECIPES.get("cycle", {}).get("adapter_teacher_ho
 _P = RECIPES["paths"]
 META = ML / _P["meta"]
 META_STATS = ML / _P["meta_stats"]
-REPLAY_STARTS = ML / _P["replay_starts"]
-LATE_STARTS = ML / _P["late_starts"]
 PARITY_SAMPLES = ML / _P["parity_samples"]
 
 # Flags the cycle splices itself, so a recipe that names them would be a
 # collision rather than a setting.
 SPLICED = {
     "init", "out", "leader", "meta-weights", "opponent-adapters",
-    "league-seed", "replay-starts", "guard-decks", "teacher", "pause-after",
+    "league-seed", "guard-decks", "teacher", "pause-after",
 }
 
 
@@ -361,9 +359,6 @@ def run_adapter_wave(leader: str, state: dict, base: Path, opponents_map: dict,
                  "--leader", leader, "--meta-weights", META_STATS,
                  "--opponent-adapters", opponents)
     command += plan["extra_flags"]
-    starts = LATE_STARTS / f"{leader}-train.jsonl"
-    if starts.exists() and sum(1 for line in starts.read_text().splitlines() if line.strip()) >= 20:
-        command += ["--replay-starts", starts]
     adapter_recipe = dict(ADAPTER)
     is_rebased = plan.get("rebased", Path(plan["init"]).name == "rebased")
     if is_rebased and REBASED_LR is not None:
@@ -475,7 +470,6 @@ def train_generalist(
         command = py("sys1.compact_ppo", "--init", init, "--out", out,
                      "--league-seed", prev_base, "--meta-weights", META_STATS,
                      "--opponent-adapters", opponents_file,
-                     "--replay-starts", REPLAY_STARTS,
                      "--guard-decks", META)
         if specialists:
             command += ["--teacher", *[f"{ldr}={ckpt}" for ldr, ckpt in sorted(specialists.items())]]
