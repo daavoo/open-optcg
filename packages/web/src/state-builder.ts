@@ -1256,3 +1256,12 @@ export function parseImportedEvalState(rawText: string): ExportedEvalState {
   }
   return parsed;
 }
+
+export function validatePlayableState(state: GameState): string | null {
+  try {
+    assertGameStateInvariants(state);
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}

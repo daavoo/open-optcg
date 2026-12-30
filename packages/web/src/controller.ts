@@ -2,6 +2,7 @@ import {
   GameService,
   describeStampMismatch,
   rulesStamp,
+  type GameState,
   type RulesStamp,
 } from "@one-piece-sim/engine-core";
 import { resolveMatchDecks, type DeckManifest } from "@one-piece-sim/decks";
@@ -62,6 +63,8 @@ export interface SavedMatch {
   actions: readonly string[];
   // Optional when loading unstamped legacy saves/traces; always populated when exporting.
   rules?: RulesStamp;
+  // Present when a match starts from a constructed/imported GameState rather than turn 1.
+  initialState?: GameState;
 }
 
 export interface MatchTrace extends SavedMatch {
@@ -78,32 +81,58 @@ export class BrowserGameController {
   // Pin one viewer seat for the match; slicing deltas across varying active-player observe() views corrupts logs after private looks.
   readonly #eventViewer: PlayerId;
   #seenEvents = 0;
+  readonly #initialState: GameState | undefined;
+  readonly #initialRules: RulesStamp | undefined;
 
-  constructor(readonly config: MatchConfig) {
+  constructor(
+    readonly config: MatchConfig,
+    initial?: { state: GameState; rules?: RulesStamp },
+  ) {
     const humans = (["p1", "p2"] as const).filter(
       (player) => config[`${player}Controller`] === "human",
     );
     this.#eventViewer = humans.length === 1 ? humans[0]! : "p1";
+    this.#initialState = initial ? structuredClone(initial.state) : undefined;
+    this.#initialRules = initial?.rules
+      ? structuredClone(initial.rules)
+      : undefined;
     this.#activeObservation = this.#createGame();
     this.#initialEvents = structuredClone(this.#viewerEvents());
     this.#seenEvents = this.#initialEvents.length;
   }
 
+  static fromState(
+    config: MatchConfig,
+    saved: { state: GameState; rules?: RulesStamp },
+  ): BrowserGameController {
+    return new BrowserGameController(config, saved);
+  }
+
   static load(saved: SavedMatch): BrowserGameController {
-    const controller = new BrowserGameController(saved.config);
+    let replayed = 0;
     try {
-      for (const actionId of saved.actions) controller.act(actionId);
+      const initial = saved.initialState
+        ? {
+            state: saved.initialState,
+            ...(saved.rules ? { rules: saved.rules } : {}),
+          }
+        : undefined;
+      const controller = new BrowserGameController(saved.config, initial);
+      for (const actionId of saved.actions) {
+        controller.act(actionId);
+        replayed += 1;
+      }
+      return controller;
     } catch (error) {
       const mismatch = describeStampMismatch(saved.rules);
       if (mismatch) {
         throw new Error(
-          `${mismatch} Replay stopped after ${String(controller.#actions.length)} of ${String(saved.actions.length)} actions. Nothing is wrong with the file -- it records a game this build can no longer replay exactly.`,
+          `${mismatch} Replay stopped after ${String(replayed)} of ${String(saved.actions.length)} actions. Nothing is wrong with the file -- it records a game this build can no longer replay exactly.`,
           { cause: error },
         );
       }
       throw error;
     }
-    return controller;
   }
 
   get activeObservation(): GameObservation {
@@ -163,6 +192,9 @@ export class BrowserGameController {
       config: structuredClone(this.config),
       actions: [...this.#actions],
       rules: rulesStamp(),
+      ...(this.#initialState
+        ? { initialState: structuredClone(this.#initialState) }
+        : {}),
     };
   }
 
@@ -182,6 +214,12 @@ export class BrowserGameController {
   }
 
   #createGame(): GameObservation {
+    if (this.#initialState) {
+      return this.#service.restore({
+        rules: this.#initialRules ?? rulesStamp(),
+        state: structuredClone(this.#initialState),
+      });
+    }
     if ("puzzleId" in this.config) {
       throw new Error(
         "UNKNOWN_PUZZLE: this trace is a puzzle attempt, and this build has no puzzle mode",
