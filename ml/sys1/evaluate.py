@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -150,6 +151,7 @@ def play(
     on_decision=None,
     enough=None,
     stop=None,
+    rust_frozen: bool | None = None,
 ) -> list[dict]:
     """Plays every spec to the end; returns one {spec, winner, truncated} each.
 
@@ -172,6 +174,57 @@ def play(
     `notes`: the probabilities and value the policy gave each of its own
     decisions, in play order, for `write_trace`.
     """
+    use_rust_frozen = (
+        os.environ.get("SYS1_RUST_FROZEN") == "1"
+        if rust_frozen is None
+        else rust_frozen
+    )
+    if (
+        use_rust_frozen
+        and on_decision is None
+        and hasattr(env, "load_policy")
+        and not any(s.get("record") for s in specs)
+        and not any(s.get("rules", "none") not in (None, "", "none") for s in specs)
+    ):
+        scorer_ids: dict[str, int] = {}
+        try:
+            for name, pol in policies.items():
+                scorer_ids[name] = env.load_policy(pol)
+            finished_all: list[dict] = []
+            for start in range(0, len(specs), max(1, concurrent)):
+                chunk = specs[start : start + max(1, concurrent)]
+                batch = []
+                for offset, spec in enumerate(chunk):
+                    gid = start + offset
+                    seats = spec["seats"]
+                    batch.append({
+                        "id": gid,
+                        **{k: spec[k] for k in ("p1", "p2", "seed", "rules", "startingPlayer", "snapshot") if k in spec},
+                        "frozen": {
+                            "p1": {"scorerId": scorer_ids[seats["p1"]], "sample": sample},
+                            "p2": {"scorerId": scorer_ids[seats["p2"]], "sample": sample},
+                        },
+                    })
+                replies = env.reset(batch)
+                by_id = {int(r["id"]): r for r in replies}
+                for offset, spec in enumerate(chunk):
+                    result = by_id[start + offset]
+                    finished_all.append({
+                        "spec": spec,
+                        "winner": result["winner"],
+                        "truncated": result["truncated"] or result["winner"] is None,
+                        "starting": result.get("starting"),
+                        "turn": result.get("turn"),
+                    })
+                if enough and enough(finished_all):
+                    return finished_all
+                if stop and stop():
+                    return finished_all
+            return finished_all
+        finally:
+            for sid in scorer_ids.values():
+                env.drop_scorer(sid)
+
     rng = np.random.default_rng(0)
     queue = list(enumerate(specs))
     live: dict[int, dict] = {}
@@ -394,6 +447,7 @@ def head_to_head(
     margin: float = 0.05,
     decks: str = "all",
     deck_filter: DeckFilter = DeckFilter(),
+    rust_frozen: bool | None = None,
 ) -> dict:
     """Paired games between two checkpoints: `a`'s win rate against `b`.
 
@@ -435,7 +489,8 @@ def head_to_head(
         return sprt(wins, losses, gate - margin, gate + margin) is not None
 
     finished = play(
-        env, specs, {"a": a, "b": b}, concurrent=concurrent, enough=enough if gate is not None else None
+        env, specs, {"a": a, "b": b}, concurrent=concurrent,
+        enough=enough if gate is not None else None, rust_frozen=rust_frozen,
     )
     wins, losses, truncated = tally(finished)
     # `a`'s record by the deck it piloted: whether it holds its own on every
@@ -488,8 +543,13 @@ def main() -> None:
     parser.add_argument(
         "--baseline", action="store_true", help="the rules agents on both seats of the same games, no checkpoint"
     )
+    parser.add_argument(
+        "--rust-frozen", action="store_true",
+        help="run model-vs-model head-to-head games purely inside Rust worker threads (0 Python step round-trips)",
+    )
     args = parser.parse_args()
     deck_filter = DeckFilter.from_files(args.only_decks, args.exclude_decks, args.both_decks)
+    rust_frozen = bool(args.rust_frozen or os.environ.get("SYS1_RUST_FROZEN") == "1")
 
     if args.baseline:
         env = VectorEnv(args.workers)
@@ -507,7 +567,7 @@ def main() -> None:
     if args.against:
         other = CompactPolicy(Path(args.against))
         result = head_to_head(policy, other, env, args.games, args.seed, args.concurrent, decks=args.decks,
-                              deck_filter=deck_filter)
+                              deck_filter=deck_filter, rust_frozen=rust_frozen)
         env.close()
         if args.out:
             Path(args.out).write_text(

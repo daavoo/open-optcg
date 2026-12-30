@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+  CompactScorerAgent,
+  type CompactPack,
+} from "@one-piece-sim/agents/scorer";
 import { GameService, getEngineBackend } from "@one-piece-sim/engine-core";
 import { cardRegistry } from "@one-piece-sim/cards";
 import { resolveDeck, SELECTABLE_DECK_IDS } from "@one-piece-sim/decks";
@@ -116,6 +120,36 @@ describe("GameService zero-copy scorer and determinized tactical search", () => 
       expect(service.drop(obs.gameId)).toBe(true);
     } finally {
       backend.scorerDrop(handle);
+    }
+  });
+
+  it("supports CompactScorerAgent.chooseFromService with search and cleans up cleanly", () => {
+    const pack = JSON.parse(buildZeroCompactPackJson()) as CompactPack;
+    const agent = new CompactScorerAgent(pack);
+    const service = new GameService();
+    let gameId: string | undefined;
+    try {
+      const obs = service.create({
+        p1: resolveDeck(SELECTABLE_DECK_IDS[0]),
+        p2: resolveDeck(SELECTABLE_DECK_IDS[1]),
+        seed: "svc-agent-search-test",
+        startingPlayer: "p1",
+      });
+      gameId = obs.gameId;
+      expect(typeof agent.rustHandleId).toBe("number");
+
+      const legalIds = new Set(obs.legalActions.map((a) => a.actionId));
+      const choice = agent.chooseFromService(service, obs.gameId, {
+        playerId: obs.activePlayer,
+        search: { determinizations: 2, topK: 2, maxDepth: 1 },
+      });
+      expect(choice).toBeDefined();
+      expect(legalIds.has(choice!.actionId)).toBe(true);
+      expect(agent.lastProbabilities?.length).toBe(2);
+      expect(typeof agent.lastValue).toBe("number");
+    } finally {
+      if (gameId) service.drop(gameId);
+      agent.dispose();
     }
   });
 });

@@ -25,7 +25,12 @@ import {
 } from "@one-piece-sim/agents/scorer";
 import { createCompactScorerAgent } from "./compact-loader.js";
 import { findDeckManifest, type DeckManifest } from "@one-piece-sim/decks";
-import { initEngine } from "@one-piece-sim/engine-core";
+import {
+  GameService,
+  initEngine,
+  type SavedGame,
+  type SearchConfig,
+} from "@one-piece-sim/engine-core";
 import type { GameObservation } from "@one-piece-sim/protocol";
 import type { ControllerKind } from "./controller.js";
 import { rulesSeatLeader } from "./rules-seat.js";
@@ -56,12 +61,41 @@ interface ChooseRequest {
   deckManifest?: DeckManifest;
   seed: string;
   observation: GameObservation;
+  saved?: SavedGame;
+  search?: boolean | SearchConfig;
 }
 
 type WorkerMessage =
   ChooseRequest | LearnedModelMessage | EngineBootstrapMessage;
 
 const agents = new Map<string, Agent>();
+const searchService = new GameService();
+
+async function chooseActionId(request: ChooseRequest): Promise<string> {
+  if (request.controller === "scorer" && request.saved !== undefined) {
+    const manifest = request.deckManifest ?? findDeckManifest(request.deckId);
+    const { pack, adapters } = await learnedModel();
+    const adapter = manifest ? adapterFor(adapters, manifest) : undefined;
+    const scorer = await loadedScorer(pack, adapter);
+    const seat = manifest ? scorer.withDeck(manifest.cards) : scorer;
+    if (seat.rustHandleId !== undefined) {
+      const restored = searchService.restore(request.saved);
+      try {
+        const choice = seat.chooseFromService(searchService, restored.gameId, {
+          playerId: request.observation.activePlayer,
+          search: request.search ?? true,
+        });
+        if (choice) return choice.actionId;
+      } finally {
+        searchService.drop(restored.gameId);
+      }
+    }
+    return (await seat.chooseAction(request.observation)).actionId;
+  }
+  const agent = agents.get(request.agentKey) ?? createAgent(request);
+  agents.set(request.agentKey, agent);
+  return (await agent.chooseAction(request.observation)).actionId;
+}
 
 function createAgent(request: ChooseRequest): Agent {
   if (request.controller === "first") return new FirstLegalAgent();
@@ -95,12 +129,10 @@ self.addEventListener("message", (event: MessageEvent<WorkerMessage>) => {
     return;
   }
   const request = event.data;
-  const agent = agents.get(request.agentKey) ?? createAgent(request);
-  agents.set(request.agentKey, agent);
   void initEngine()
-    .then(() => agent.chooseAction(request.observation))
-    .then((action) => {
-      self.postMessage({ id: request.id, actionId: action.actionId });
+    .then(() => chooseActionId(request))
+    .then((actionId) => {
+      self.postMessage({ id: request.id, actionId });
     })
     .catch((error: unknown) => {
       self.postMessage({

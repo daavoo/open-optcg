@@ -1,8 +1,14 @@
-import { getEngineBackend } from "@one-piece-sim/engine-core";
+import {
+  getEngineBackend,
+  type GameService,
+  type SearchConfig,
+  type ServiceScorerChoice,
+} from "@one-piece-sim/engine-core";
 import type {
   Agent,
   GameObservation,
   LegalAction,
+  PlayerId,
 } from "@one-piece-sim/protocol";
 import {
   COMPACT_FEATURES,
@@ -96,11 +102,36 @@ export class CompactScorerAgent implements Agent {
     return new CompactScorerAgent(this.#batcher ?? this.#model!, { ownDeck });
   }
 
+  get rustHandleId(): number | undefined {
+    return this.#rustHandle && !this.#disposed
+      ? this.#rustHandle.id
+      : undefined;
+  }
+
   dispose(): void {
     if (this.#disposed || !this.#rustHandle) return;
     this.#disposed = true;
     rustHandleRegistry?.unregister(this);
     releaseRustHandle(this.#rustHandle);
+  }
+
+  chooseFromService(
+    service: GameService,
+    gameId: string,
+    options?: { playerId?: PlayerId; search?: boolean | SearchConfig },
+  ): ServiceScorerChoice | undefined {
+    if (!this.#rustHandle) return undefined;
+    if (this.#disposed) throw new Error("SCORER_DISPOSED");
+    ensureLeaderPriorsSynced();
+    const choice = service.chooseAction(gameId, this.#rustHandle.id, {
+      ...(options?.playerId ? { playerId: options.playerId } : {}),
+      ...(this.#context.ownDeck ? { ownDeck: this.#context.ownDeck } : {}),
+      features: COMPACT_FEATURES,
+      ...(options?.search !== undefined ? { search: options.search } : {}),
+    });
+    this.lastValue = choice.value;
+    this.lastProbabilities = choice.probs;
+    return choice;
   }
 
   #score(decision: CompactDecision): CompactScore | Promise<CompactScore> {

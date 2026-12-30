@@ -9,6 +9,7 @@ layout. TypeScript heuristic `rules` seats lazily spawn `env.RulesNodeEnv`.
 
 from __future__ import annotations
 
+import base64
 import ctypes
 import hashlib
 import json
@@ -387,6 +388,10 @@ class RustVectorEnv:
     def drop_scorer(self, scorer_id: int) -> bool:
         return bool(self._lib.optcg_env_drop_scorer(self._env, int(scorer_id)))
 
+    def load_policy(self, policy) -> int:
+        """Pack an in-memory MLX CompactPolicy and load it into Rust for frozen seats."""
+        return self.load_scorer(pack_policy_to_dict(policy))
+
     def decks_info(self) -> dict:
         """Return deck catalog metadata matching bridge `cmd: \"decks\"`."""
         if not hasattr(self, "_decks_info"):
@@ -412,6 +417,45 @@ class RustVectorEnv:
 
     def __del__(self) -> None:
         self.close()
+
+
+def pack_policy_to_dict(policy, cards_path: Path | None = None) -> dict:
+    """Serialize an in-memory MLX CompactPolicy into a float16 CompactPack dict."""
+    from .export_compact import tensors_of
+
+    config = policy.config
+    tensors = tensors_of(policy)
+    blob, entries, offset = [], {}, 0
+    for name in sorted(tensors):
+        value = tensors[name].astype(np.float16)
+        entries[name] = {"offset": offset, "shape": list(value.shape)}
+        blob.append(value.ravel())
+        offset += value.size
+    data = np.concatenate(blob).astype("<f2").tobytes()
+    resolved_cards_path = cards_path or (REPO / "ml" / "data" / "cards.json")
+    cards = sorted(json.loads(resolved_cards_path.read_text()))
+    if len(cards) != config["cards"]:
+        raise RuntimeError(
+            f"{resolved_cards_path} has {len(cards)} cards; policy was trained on {config['cards']}"
+        )
+    return {
+        "kind": "compact",
+        "version": 1,
+        "compactVersion": config.get("compact_version", 1),
+        "source": str(getattr(policy, "checkpoint", "in-memory")),
+        "config": {
+            "d": config["d"],
+            "layers": config["layers"],
+            "heads": config["heads"],
+            "cards": config["cards"],
+            **({"leaderAdaln": True} if config.get("leader_adaln") else {}),
+            **({"oppLeaderAdaln": True} if config.get("opp_leader_adaln") else {}),
+            **({"playPayoff": True} if config.get("play_payoff") else {}),
+        },
+        "cards": cards,
+        "tensors": entries,
+        "data": base64.b64encode(data).decode("ascii"),
+    }
 
 
 def _needs_node_backend(spec: dict) -> bool:
@@ -454,6 +498,9 @@ class HybridVectorEnv:
 
     def drop_scorer(self, scorer_id: int) -> bool:
         return self._rust.drop_scorer(scorer_id)
+
+    def load_policy(self, policy) -> int:
+        return self._rust.load_policy(policy)
 
     def decks_info(self) -> dict:
         return self._rust.decks_info()

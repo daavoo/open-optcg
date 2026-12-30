@@ -140,22 +140,45 @@ export async function playAnalyticsGame(
       matchup.agents?.second ??
       new RegistryRulesAgent(leaderOf(secondDeck, custom)),
   };
+  const hasChooseFromService = (
+    candidate: Agent,
+  ): candidate is Agent & {
+    chooseFromService: (
+      svc: GameService,
+      gid: string,
+      opts?: { playerId?: PlayerId },
+    ) => { actionId: string } | undefined;
+  } =>
+    "chooseFromService" in candidate &&
+    typeof candidate.chooseFromService === "function";
+
   let actions = 0;
   const actionIds: string[] = [];
   const held: Record<PlayerId, Set<string>> = { p1: new Set(), p2: new Set() };
-  while (observation.phase !== "finished" && actions < maxActions) {
-    if (observation.phase !== "mulligan")
-      for (const card of observation.self.hand)
-        held[observation.activePlayer].add(card.cardNumber);
-    const action =
-      await agents[observation.activePlayer].chooseAction(observation);
-    observation = service.act(
-      observation.gameId,
-      observation.revision,
-      action.actionId,
-    );
-    actions += 1;
-    if (matchup.recordActions) actionIds.push(action.actionId);
+  try {
+    while (observation.phase !== "finished" && actions < maxActions) {
+      if (observation.phase !== "mulligan")
+        for (const card of observation.self.hand)
+          held[observation.activePlayer].add(card.cardNumber);
+      const agent = agents[observation.activePlayer];
+      const serviceChoice = hasChooseFromService(agent)
+        ? agent.chooseFromService(service, observation.gameId, {
+            playerId: observation.activePlayer,
+          })
+        : undefined;
+      const actionId =
+        serviceChoice?.actionId ??
+        (await agent.chooseAction(observation)).actionId;
+      observation = service.act(
+        observation.gameId,
+        observation.revision,
+        actionId,
+      );
+      actions += 1;
+      if (matchup.recordActions) actionIds.push(actionId);
+    }
+  } finally {
+    service.drop(observation.gameId);
   }
   const decided =
     observation.phase === "finished" && observation.winner !== null;
