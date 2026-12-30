@@ -131,7 +131,6 @@ export const formatMechanics: SetMechanics = {
                 kind: "selector-count",
                 player: "self",
                 selector: {
-                  player: "self",
                   zone: [],
                   includeLeader: true,
                   includeActiveDon: true,
