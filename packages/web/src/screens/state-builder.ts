@@ -640,31 +640,39 @@ function renderPlayerHalf(
   </section>`;
 }
 
-function renderTopbar(
+function renderSidebar(
   state: StateBuilderScreenState,
   synthesis: SynthesisResult,
 ): string {
   const { draft } = state;
-  return `<header class="topbar sb-topbar" aria-label="State builder controls">
-    <span class="spectator-tag">Builder</span>
-    <span class="sb-tb-stepper" title="Combined turn count (both players' turns). Controls turn-1/2 no-attack rule, Auto DON!!, and the model's turn input.">
-      <button type="button" data-sb-turn-delta="-1" aria-label="Previous turn">−</button>
-      <span>Turn ${draft.turn}</span>
-      <button type="button" data-sb-turn-delta="1" aria-label="Next turn">+</button>
-    </span>
-    <span class="sb-tb-seg" role="group" aria-label="Turn player">
-      <button type="button" class="${draft.turnPlayer === "p1" ? "active" : ""}" data-sb-turn-player="p1">P1</button>
-      <button type="button" class="${draft.turnPlayer === "p2" ? "active" : ""}" data-sb-turn-player="p2">P2</button>
-    </span>
-    <button class="text-button" type="button" id="sb-swap-players" title="Swap P1 and P2">${icon("arrow-left-right", "Swap P1/P2")}<span>Swap</span></button>
-    <button class="text-button" type="button" id="sb-quick-midgame" title="Randomize a midgame board">${icon("shuffle", "Random Board")}<span>Random Board</span></button>
-    <button class="text-button" type="button" id="sb-reset-blank" title="Clear board">${icon("rotate-ccw", "Clear")}<span>Clear</span></button>
-    <button class="text-button" type="button" id="sb-import-btn" title="Import state JSON">${icon("file-up", "Import")}<span>Import</span></button>
-    <input type="file" id="sb-import-input" accept=".json,application/json" hidden />
-    <button class="text-button" type="button" id="sb-export-state" ${synthesis.ok ? "" : "disabled"} title="Export current state JSON">${icon("download", "Export JSON")}<span>Export .json</span></button>
-    <button class="text-button sb-play-btn" type="button" id="sb-play-state" ${synthesis.ok ? "" : "disabled"} title="Play from this state">${icon("play", "Play")}<span>Play</span></button>
-    <button class="text-button" type="button" id="sb-back-tournament" title="Back to Tournament">${icon("arrow-left", "Tournament")}</button>
-  </header>`;
+  return `<aside class="sb-rail" aria-label="State builder controls">
+    <div class="sb-rail-head">
+      <span class="spectator-tag">Builder</span>
+      <button class="text-button" type="button" id="sb-back-tournament" title="Back to Tournament">${icon("arrow-left", "Tournament")}</button>
+    </div>
+    <div class="sb-rail-group">
+      <span class="sb-tb-stepper" title="Combined turn count (both players' turns). Controls turn-1/2 no-attack rule, Auto DON!!, and the model's turn input.">
+        <button type="button" data-sb-turn-delta="-1" aria-label="Previous turn">−</button>
+        <span>Turn ${draft.turn}</span>
+        <button type="button" data-sb-turn-delta="1" aria-label="Next turn">+</button>
+      </span>
+      <span class="sb-tb-seg" role="group" aria-label="Turn player">
+        <button type="button" class="${draft.turnPlayer === "p1" ? "active" : ""}" data-sb-turn-player="p1">P1</button>
+        <button type="button" class="${draft.turnPlayer === "p2" ? "active" : ""}" data-sb-turn-player="p2">P2</button>
+      </span>
+    </div>
+    <div class="sb-rail-group">
+      <button class="text-button" type="button" id="sb-swap-players" title="Swap P1 and P2">${icon("arrow-left-right", "Swap P1/P2")}<span>Swap</span></button>
+      <button class="text-button" type="button" id="sb-quick-midgame" title="Randomize a midgame board">${icon("shuffle", "Random Board")}<span>Random Board</span></button>
+      <button class="text-button" type="button" id="sb-reset-blank" title="Clear board">${icon("rotate-ccw", "Clear")}<span>Clear</span></button>
+    </div>
+    <div class="sb-rail-group sb-rail-footer">
+      <button class="text-button" type="button" id="sb-import-btn" title="Import state JSON">${icon("file-up", "Import")}<span>Import</span></button>
+      <input type="file" id="sb-import-input" accept=".json,application/json" hidden />
+      <button class="text-button" type="button" id="sb-export-state" ${synthesis.ok ? "" : "disabled"} title="Export current state JSON">${icon("download", "Export JSON")}<span>Export .json</span></button>
+      <button class="text-button sb-play-btn" type="button" id="sb-play-state" ${synthesis.ok ? "" : "disabled"} title="Play from this state">${icon("play", "Play")}<span>Play</span></button>
+    </div>
+  </aside>`;
 }
 
 function renderSeamStatus(state: StateBuilderScreenState): string {
@@ -1296,7 +1304,7 @@ export function render(
   );
 
   return `<div class="game-shell sb-board-shell">
-    ${renderTopbar(state, synthesis)}
+    ${renderSidebar(state, synthesis)}
     <div class="sb-table-stage">
       <main class="table" aria-label="Board State Builder">
         ${renderPlayerHalf("p2", true, state, synthesis, ctx)}
