@@ -40,7 +40,12 @@ export type {
   RngState,
 } from "./model.js";
 
-export { GameService, type SavedGame } from "./service.js";
+export {
+  GameService,
+  type SavedGame,
+  type SearchConfig,
+  type ServiceScorerChoice,
+} from "./service.js";
 export { DON_RETURNED_REACTIONS } from "./don-reactions.js";
 export {
   type MechanicInvocation,

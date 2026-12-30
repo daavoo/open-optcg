@@ -1,5 +1,5 @@
 [workspace]
-members = ["engine-core", "compact-encoder", "scorer", "server", "native-env", "node-binding", "wasm-binding"]
+members = ["engine-core", "compact-encoder", "scorer", "search", "server", "native-env", "node-binding", "wasm-binding"]
 resolver = "2"
 
 [workspace.package]

@@ -152,6 +152,15 @@ function wrapWasm(): NativeEngineBinding {
     scorerScoreDecision: (h, d) => wasm.scorer_score_decision(h, d),
     scorerChooseFromObs: (h, o, deck, feat) =>
       wasm.scorer_choose_from_obs(h, o, deck ?? undefined, feat ?? undefined),
+    serviceScorerChoose: (g, h, p, deck, feat, search) =>
+      wasm.service_scorer_choose(
+        g,
+        h,
+        p ?? undefined,
+        deck ?? undefined,
+        feat ?? undefined,
+        search ?? undefined,
+      ),
   };
 }
 

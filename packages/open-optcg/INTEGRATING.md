@@ -273,4 +273,4 @@ checked with `pnpm protocol:schema:check`). Supported methods:
 - `game.act` — submit `{ gameId, revision, actionId }`
 - `game.save` / `game.restore` — rules-stamp-checked JSON checkpoints
 - `game.drop` — release a finished or abandoned game handle
-- `scorer.choose` — run the in-process Rust `open-optcg-scorer` directly on the live state
+- `scorer.choose` — run the in-process Rust `open-optcg-scorer` directly on the live state (pass `"search": true` or `"search": { "determinizations": 2, "topK": 3, "maxDepth": 2 }` for `open-optcg-search` determinized tactical lookahead)

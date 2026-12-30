@@ -37,13 +37,29 @@ fn encode_base64(bytes: &[u8]) -> String {
     let mut i = 0;
     while i < bytes.len() {
         let b0 = bytes[i] as u32;
-        let b1 = if i + 1 < bytes.len() { bytes[i + 1] as u32 } else { 0 };
-        let b2 = if i + 2 < bytes.len() { bytes[i + 2] as u32 } else { 0 };
+        let b1 = if i + 1 < bytes.len() {
+            bytes[i + 1] as u32
+        } else {
+            0
+        };
+        let b2 = if i + 2 < bytes.len() {
+            bytes[i + 2] as u32
+        } else {
+            0
+        };
         let n = (b0 << 16) | (b1 << 8) | b2;
         out.push(ALPHA[((n >> 18) & 63) as usize] as char);
         out.push(ALPHA[((n >> 12) & 63) as usize] as char);
-        out.push(if i + 1 < bytes.len() { ALPHA[((n >> 6) & 63) as usize] as char } else { '=' });
-        out.push(if i + 2 < bytes.len() { ALPHA[(n & 63) as usize] as char } else { '=' });
+        out.push(if i + 1 < bytes.len() {
+            ALPHA[((n >> 6) & 63) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if i + 2 < bytes.len() {
+            ALPHA[(n & 63) as usize] as char
+        } else {
+            '='
+        });
         i += 3;
     }
     out
@@ -63,7 +79,13 @@ fn zero_pack(cards: Vec<String>) -> String {
     push("zone.weight", vec![28, d]);
     push("type.weight", vec![11, d]);
     push("kind.weight", vec![13, d]);
-    for (name, inp) in [("glob", 43usize), ("card_num", 38), ("option_num", 130), ("policy", d), ("value", d)] {
+    for (name, inp) in [
+        ("glob", 43usize),
+        ("card_num", 38),
+        ("option_num", 130),
+        ("policy", d),
+        ("value", d),
+    ] {
         push(&format!("{name}.layers.0.w"), vec![inp, d]);
         push(&format!("{name}.layers.0.b"), vec![d]);
         push(&format!("{name}.layers.2.w"), vec![d, d]);
@@ -128,11 +150,17 @@ fn server_handles_full_lifecycle_save_restore_and_errors() {
     // Invalid JSON and version checks
     let bad_json: Value = serde_json::from_str(&server.handle_line("{bad")).unwrap();
     assert_eq!(bad_json["error"]["code"], "INVALID_REQUEST");
-    let bad_ver = send(&mut server, json!({ "v": "99", "id": "1", "method": "server.info" }));
+    let bad_ver = send(
+        &mut server,
+        json!({ "v": "99", "id": "1", "method": "server.info" }),
+    );
     assert_eq!(bad_ver["error"]["code"], "INVALID_REQUEST");
 
     // server.info
-    let info = send(&mut server, json!({ "v": "1", "id": "info", "method": "server.info" }));
+    let info = send(
+        &mut server,
+        json!({ "v": "1", "id": "info", "method": "server.info" }),
+    );
     assert_eq!(info["result"]["protocolVersion"], "1");
     assert_eq!(info["result"]["scorerLoaded"], false);
     assert!(info["result"]["cardCount"].as_u64().unwrap() > 1000);
@@ -209,7 +237,10 @@ fn server_handles_full_lifecycle_save_restore_and_errors() {
             "params": { "saved": saved["result"], "gameId": "copy-1" }
         }),
     );
-    assert_eq!(restored["result"]["revision"], created["result"]["revision"]);
+    assert_eq!(
+        restored["result"]["revision"],
+        created["result"]["revision"]
+    );
 
     // Inline-deck game.create and play to finish
     let mut view = send(
@@ -224,7 +255,8 @@ fn server_handles_full_lifecycle_save_restore_and_errors() {
                 "seed": "srv-test-inline"
             }
         }),
-    )["result"].clone();
+    )["result"]
+        .clone();
     let inline_id = view["gameId"].as_str().unwrap().to_string();
     for step in 0..2000 {
         if view["phase"] == "finished" {
@@ -269,7 +301,10 @@ fn server_scorer_choose_and_subprocess_stdio() {
     cards.sort();
     let model = load_compact(&zero_pack(cards), None).unwrap();
     let mut server = Server::new(db, Some(assets), Some(model));
-    let info = send(&mut server, json!({ "v": "1", "id": "i", "method": "server.info" }));
+    let info = send(
+        &mut server,
+        json!({ "v": "1", "id": "i", "method": "server.info" }),
+    );
     assert_eq!(info["result"]["scorerLoaded"], true);
     let created = send(
         &mut server,
@@ -292,6 +327,23 @@ fn server_scorer_choose_and_subprocess_stdio() {
     );
     let action_id = chosen["result"]["actionId"].as_str().unwrap();
     assert!(action_id.starts_with("r0:"));
+
+    let searched = send(
+        &mut server,
+        json!({
+            "v": "1",
+            "id": "ch-search",
+            "method": "scorer.choose",
+            "params": {
+                "gameId": game_id,
+                "search": { "determinizations": 2, "topK": 2, "maxDepth": 1 }
+            }
+        }),
+    );
+    let searched_id = searched["result"]["actionId"].as_str().unwrap();
+    assert!(searched_id.starts_with("r0:"));
+    assert!(searched["result"]["qValues"].is_array());
+    assert!(searched["result"]["rootValue"].is_number());
 
     // Subprocess smoke test via real binary stdio
     let root = repo_root();

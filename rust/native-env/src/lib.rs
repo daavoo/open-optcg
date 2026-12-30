@@ -12,7 +12,9 @@ use open_optcg_engine::engine::apply_action_id;
 use open_optcg_engine::fx::FxHashMap;
 use open_optcg_engine::mechanic_dsl::PlayerId;
 use open_optcg_engine::model::{GameState, Phase};
-use serde::Deserialize;
+use open_optcg_scorer::{load_compact, CompactModel};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::ffi::CStr;
 use std::os::raw::c_char;
 use std::slice;
@@ -53,10 +55,72 @@ pub struct CResultEntry {
     pub p2_len: u32,
     pub err_off: u32,
     pub err_len: u32,
+    pub trace_off: u32,
+    pub trace_len: u32,
     pub next_idx: i32, // -1 if none, else index into EnvResult.entries
 }
 
 type SlotOutput = (Option<GameSlot>, ResultEntry, Vec<f32>);
+
+pub struct LoadedScorer {
+    model: CompactModel,
+    bound_assets: CompactAssets,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct FrozenSeat {
+    scorer_id: u32,
+    sample: bool,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FrozenSeatObj {
+    scorer_id: u32,
+    #[serde(default)]
+    sample: bool,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(untagged)]
+enum FrozenSeatInput {
+    Id(u32),
+    Obj(FrozenSeatObj),
+}
+
+impl FrozenSeatInput {
+    fn into_seat(self) -> Option<FrozenSeat> {
+        match self {
+            Self::Id(0) => None,
+            Self::Id(scorer_id) => Some(FrozenSeat {
+                scorer_id,
+                sample: false,
+            }),
+            Self::Obj(obj) if obj.scorer_id == 0 => None,
+            Self::Obj(obj) => Some(FrozenSeat {
+                scorer_id: obj.scorer_id,
+                sample: obj.sample,
+            }),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+struct FrozenSeatsSpec {
+    p1: Option<FrozenSeatInput>,
+    p2: Option<FrozenSeatInput>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RecordedAction {
+    revision: u32,
+    action_id: String,
+    turn: u32,
+    player: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offered: Option<Vec<String>>,
+}
 
 struct GameSlot {
     id: u64,
@@ -67,6 +131,9 @@ struct GameSlot {
     own_decks: [FxHashMap<String, i32>; 2],
     p1_id: String,
     p2_id: String,
+    frozen: [Option<FrozenSeat>; 2],
+    rng_state: u64,
+    log: Option<Vec<RecordedAction>>,
 }
 
 pub struct EnvPool {
@@ -76,6 +143,8 @@ pub struct EnvPool {
     include_privileged: bool,
     num_threads: usize,
     slots: FxHashMap<u64, GameSlot>,
+    scorers: FxHashMap<u32, Arc<LoadedScorer>>,
+    next_scorer_id: u32,
 }
 
 pub struct EnvResult {
@@ -94,6 +163,10 @@ struct ResetSpec {
     p2: String,
     seed: String,
     starting_player: Option<String>,
+    #[serde(default)]
+    record: bool,
+    #[serde(default)]
+    frozen: Option<FrozenSeatsSpec>,
 }
 
 #[derive(Deserialize)]
@@ -126,6 +199,7 @@ struct ResultEntry {
     p_off: Option<usize>,
     p_len: Option<usize>,
     error: Option<String>,
+    trace: Option<String>,
     next: Option<Box<ResultEntry>>,
 }
 
@@ -157,6 +231,45 @@ fn parse_features(csv: &str) -> CompactFeatures {
     }
 }
 
+fn fnv1a_64(seed: &str, salt: u64) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325 ^ salt;
+    for b in seed.as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    if h == 0 {
+        0x9e3779b97f4a7c15
+    } else {
+        h
+    }
+}
+
+fn sample_probs(probs: &[f32], rng: &mut u64) -> usize {
+    if probs.len() <= 1 {
+        return 0;
+    }
+    // SplitMix64 step -> uniform f64 in [0, 1)
+    *rng = rng.wrapping_add(0x9e3779b97f4a7c15);
+    let mut z = *rng;
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+    z ^= z >> 31;
+    let u = ((z >> 11) as f64) * (1.0 / ((1u64 << 53) as f64));
+    let sum: f64 = probs.iter().map(|&p| (p.max(0.0)) as f64).sum();
+    if sum <= 0.0 {
+        return (z as usize) % probs.len();
+    }
+    let target = u * sum;
+    let mut acc = 0.0;
+    for (idx, &p) in probs.iter().enumerate() {
+        acc += (p.max(0.0)) as f64;
+        if target <= acc {
+            return idx;
+        }
+    }
+    probs.len() - 1
+}
+
 fn pick_deck<'a>(assets: &'a CompactAssets, seed: &str, salt: u32, other: Option<&str>) -> &'a str {
     let mut hash = salt;
     for ch in seed.encode_utf16() {
@@ -171,7 +284,12 @@ fn pick_deck<'a>(assets: &'a CompactAssets, seed: &str, salt: u32, other: Option
     pool[(hash as usize) % pool.len()]
 }
 
-fn make_slot(db: &CardDb, assets: &CompactAssets, spec: &ResetSpec) -> Result<GameSlot, String> {
+fn make_slot(
+    db: &CardDb,
+    assets: &CompactAssets,
+    scorers: &FxHashMap<u32, Arc<LoadedScorer>>,
+    spec: &ResetSpec,
+) -> Result<GameSlot, String> {
     let p1_id = if spec.p1 == "random" {
         pick_deck(assets, &spec.seed, 1, None).to_string()
     } else {
@@ -190,6 +308,18 @@ fn make_slot(db: &CardDb, assets: &CompactAssets, spec: &ResetSpec) -> Result<Ga
         .decks
         .get(&p2_id)
         .ok_or_else(|| format!("unknown p2 deck: {p2_id}"))?;
+    let frozen = match spec.frozen {
+        Some(f) => [
+            f.p1.and_then(FrozenSeatInput::into_seat),
+            f.p2.and_then(FrozenSeatInput::into_seat),
+        ],
+        None => [None, None],
+    };
+    for seat in frozen.into_iter().flatten() {
+        if !scorers.contains_key(&seat.scorer_id) {
+            return Err(format!("unknown frozen scorer_id: {}", seat.scorer_id));
+        }
+    }
     let p1_res = p1_asset.as_resolved();
     let p2_res = p2_asset.as_resolved();
     let starting_player = match spec.starting_player.as_deref() {
@@ -222,13 +352,42 @@ fn make_slot(db: &CardDb, assets: &CompactAssets, spec: &ResetSpec) -> Result<Ga
         own_decks: [p1_asset.counts.clone(), p2_asset.counts.clone()],
         p1_id,
         p2_id,
+        frozen,
+        rng_state: fnv1a_64(&spec.seed, spec.id),
+        log: if spec.record { Some(Vec::new()) } else { None },
     })
+}
+
+fn record_step(slot: &mut GameSlot, action_id: &str, offered: Option<Vec<String>>) {
+    if let Some(ref mut log) = slot.log {
+        log.push(RecordedAction {
+            revision: slot.state.revision,
+            action_id: action_id.to_string(),
+            turn: slot.state.turn,
+            player: slot.state.active_player.as_str(),
+            offered,
+        });
+    }
+}
+
+fn build_trace_json(db: &CardDb, actions: &[RecordedAction]) -> String {
+    json!({
+        "rules": {
+            "rulesVersion": db.rules_version,
+            "cardDataHash": db.card_data_hash,
+            "programHash": db.program_hash,
+        },
+        "timeLimit": { "turns": TRAINING_TIME_LIMIT_TURNS },
+        "actions": actions,
+    })
+    .to_string()
 }
 
 fn advance_slot(
     slot: &mut GameSlot,
     db: &CardDb,
     assets: &CompactAssets,
+    scorers: &FxHashMap<u32, Arc<LoadedScorer>>,
     features: CompactFeatures,
     include_privileged: bool,
     floats: &mut Vec<f32>,
@@ -240,13 +399,54 @@ fn advance_slot(
         let offered = filter_pruned_actions(&rich, &slot.state, &obs, db, assets);
         if offered.len() == 1 {
             let aid = offered[0].action_id().to_string();
+            record_step(slot, &aid, None);
             apply_action_id(&mut slot.state, db, &aid)
                 .map_err(|e| format!("auto-step error on {aid}: {e:?}"))?;
             slot.actions += 1;
             continue;
         }
-        slot.pending = offered.iter().map(|a| a.action_id().to_string()).collect();
         let deck_idx = if seat == PlayerId::P1 { 0 } else { 1 };
+        if let Some(frozen_seat) = slot.frozen[deck_idx] {
+            let loaded = scorers
+                .get(&frozen_seat.scorer_id)
+                .ok_or_else(|| format!("missing frozen scorer {}", frozen_seat.scorer_id))?;
+            let enc = encode_compact_decision(
+                &slot.state,
+                &obs,
+                &offered,
+                Some(&slot.own_decks[deck_idx]),
+                db,
+                &loaded.bound_assets,
+                features,
+            );
+            let score = loaded
+                .model
+                .score_encoded(&enc)
+                .map_err(|e| format!("frozen scorer error: {e}"))?;
+            let pick = if frozen_seat.sample {
+                sample_probs(&score.probs, &mut slot.rng_state)
+            } else {
+                let mut best = 0usize;
+                for i in 1..score.probs.len() {
+                    if score.probs[i] > score.probs[best] {
+                        best = i;
+                    }
+                }
+                best
+            };
+            let aid = offered[pick].action_id().to_string();
+            let offered_ids = if slot.log.is_some() {
+                Some(offered.iter().map(|a| a.action_id().to_string()).collect())
+            } else {
+                None
+            };
+            record_step(slot, &aid, offered_ids);
+            apply_action_id(&mut slot.state, db, &aid)
+                .map_err(|e| format!("frozen apply error on {aid}: {e:?}"))?;
+            slot.actions += 1;
+            continue;
+        }
+        slot.pending = offered.iter().map(|a| a.action_id().to_string()).collect();
         let enc = encode_compact_decision(
             &slot.state,
             &obs,
@@ -290,6 +490,10 @@ fn advance_slot(
     }
     slot.pending.clear();
     let truncated = slot.state.phase != Phase::Finished;
+    let trace = slot
+        .log
+        .as_ref()
+        .map(|actions| build_trace_json(db, actions));
     Ok(ResultEntry {
         id: slot.id,
         done: true,
@@ -302,6 +506,7 @@ fn advance_slot(
             None
         },
         turn: slot.state.turn,
+        trace,
         ..Default::default()
     })
 }
@@ -362,6 +567,10 @@ fn flatten_entry(
         Some(s) => push_str(str_buf, s),
         None => (0, 0),
     };
+    let (trace_off, trace_len) = match entry.trace.as_deref() {
+        Some(s) => push_str(str_buf, s),
+        None => (0, 0),
+    };
     CResultEntry {
         id: entry.id,
         flags,
@@ -386,6 +595,8 @@ fn flatten_entry(
         p2_len,
         err_off,
         err_len,
+        trace_off,
+        trace_len,
         next_idx,
     }
 }
@@ -480,6 +691,8 @@ pub unsafe extern "C" fn optcg_env_new(
         include_privileged: include_privileged != 0,
         num_threads: threads,
         slots: FxHashMap::default(),
+        scorers: FxHashMap::default(),
+        next_scorer_id: 1,
     }))
 }
 
@@ -488,6 +701,54 @@ pub unsafe extern "C" fn optcg_env_free(env: *mut EnvPool) {
     if !env.is_null() {
         drop(Box::from_raw(env));
     }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn optcg_env_load_scorer(
+    env: *mut EnvPool,
+    pack_ptr: *const u8,
+    pack_len: usize,
+    adapter_ptr: *const u8,
+    adapter_len: usize,
+) -> u32 {
+    if env.is_null() || pack_ptr.is_null() || pack_len == 0 {
+        return 0;
+    }
+    let pool = &mut *env;
+    let Ok(pack_json) = std::str::from_utf8(slice::from_raw_parts(pack_ptr, pack_len)) else {
+        return 0;
+    };
+    let adapter_json = if adapter_ptr.is_null() || adapter_len == 0 {
+        None
+    } else {
+        match std::str::from_utf8(slice::from_raw_parts(adapter_ptr, adapter_len)) {
+            Ok(s) => Some(s),
+            Err(_) => return 0,
+        }
+    };
+    let Ok(model) = load_compact(pack_json, adapter_json) else {
+        return 0;
+    };
+    let bound_assets = pool.assets.clone_with_card_rows(model.card_rows().clone());
+    let id = pool.next_scorer_id;
+    pool.next_scorer_id = pool.next_scorer_id.wrapping_add(1).max(1);
+    pool.scorers.insert(
+        id,
+        Arc::new(LoadedScorer {
+            model,
+            bound_assets,
+        }),
+    );
+    id
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn optcg_env_drop_scorer(env: *mut EnvPool, scorer_id: u32) -> u8 {
+    if env.is_null() {
+        return 0;
+    }
+    let pool = &mut *env;
+    u8::from(pool.scorers.remove(&scorer_id).is_some())
 }
 
 #[no_mangle]
@@ -510,6 +771,7 @@ pub unsafe extern "C" fn optcg_env_reset(
     let chunk_size = n.div_ceil(threads).max(1);
     let db = &pool.db;
     let assets = &pool.assets;
+    let scorers = &pool.scorers;
     let features = pool.features;
     let include_privileged = pool.include_privileged;
 
@@ -521,7 +783,7 @@ pub unsafe extern "C" fn optcg_env_reset(
                 let mut local = Vec::with_capacity(chunk.len());
                 for spec in chunk {
                     let mut floats = Vec::new();
-                    match make_slot(db, assets, spec) {
+                    match make_slot(db, assets, scorers, spec) {
                         Ok(mut slot) => {
                             let p1 = slot.p1_id.clone();
                             let p2 = slot.p2_id.clone();
@@ -529,6 +791,7 @@ pub unsafe extern "C" fn optcg_env_reset(
                                 &mut slot,
                                 db,
                                 assets,
+                                scorers,
                                 features,
                                 include_privileged,
                                 &mut floats,
@@ -536,7 +799,8 @@ pub unsafe extern "C" fn optcg_env_reset(
                                 Ok(mut entry) => {
                                     entry.p1 = Some(p1);
                                     entry.p2 = Some(p2);
-                                    local.push((Some(slot), entry, floats));
+                                    let keep = if entry.done { None } else { Some(slot) };
+                                    local.push((keep, entry, floats));
                                 }
                                 Err(e) => {
                                     local.push((
@@ -604,6 +868,7 @@ fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult
     let chunk_size = n.div_ceil(threads).max(1);
     let db = &pool.db;
     let assets = &pool.assets;
+    let scorers = &pool.scorers;
     let features = pool.features;
     let include_privileged = pool.include_privileged;
 
@@ -646,6 +911,12 @@ fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult
                         ));
                         continue;
                     };
+                    let offered_for_log = if slot.log.is_some() {
+                        Some(slot.pending.clone())
+                    } else {
+                        None
+                    };
+                    record_step(&mut slot, &chosen, offered_for_log);
                     if let Err(e) = apply_action_id(&mut slot.state, db, &chosen) {
                         local.push((
                             None,
@@ -665,6 +936,7 @@ fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult
                         &mut slot,
                         db,
                         assets,
+                        scorers,
                         features,
                         include_privileged,
                         &mut floats,
@@ -672,7 +944,7 @@ fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult
                         Ok(mut entry) => {
                             if entry.done {
                                 if let Some(ref next_spec) = req.next {
-                                    match make_slot(db, assets, next_spec) {
+                                    match make_slot(db, assets, scorers, next_spec) {
                                         Ok(mut next_slot) => {
                                             let p1 = next_slot.p1_id.clone();
                                             let p2 = next_slot.p2_id.clone();
@@ -680,6 +952,7 @@ fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult
                                                 &mut next_slot,
                                                 db,
                                                 assets,
+                                                scorers,
                                                 features,
                                                 include_privileged,
                                                 &mut floats,
@@ -687,8 +960,13 @@ fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult
                                                 Ok(mut ne) => {
                                                     ne.p1 = Some(p1);
                                                     ne.p2 = Some(p2);
+                                                    let keep = if ne.done {
+                                                        None
+                                                    } else {
+                                                        Some(next_slot)
+                                                    };
                                                     entry.next = Some(Box::new(ne));
-                                                    local.push((Some(next_slot), entry, floats));
+                                                    local.push((keep, entry, floats));
                                                 }
                                                 Err(e) => {
                                                     entry.next = Some(Box::new(ResultEntry {
@@ -888,12 +1166,12 @@ mod tests {
 
     #[test]
     fn c_result_entry_layout() {
-        assert_eq!(std::mem::size_of::<CResultEntry>(), 88);
+        assert_eq!(std::mem::size_of::<CResultEntry>(), 96);
         assert_eq!(std::mem::align_of::<CResultEntry>(), 8);
     }
 
     #[test]
-    fn binary_reset_step_fast_and_next_reset_smoke() {
+    fn binary_reset_step_fast_trace_and_next_reset_smoke() {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let bundle = root.join("dist/mechanics-bundle.json");
         let assets = root.join("dist/compact-assets.json");
@@ -907,7 +1185,8 @@ mod tests {
             let env = optcg_env_new(bp.as_ptr(), ap.as_ptr(), 2, 1, feat.as_ptr());
             assert!(!env.is_null());
 
-            let reset_req = br#"[{"id":1,"p1":"random","p2":"random","seed":"native-bin-test"}]"#;
+            let reset_req =
+                br#"[{"id":1,"p1":"random","p2":"random","seed":"native-bin-test","record":true}]"#;
             let res = optcg_env_reset(env, reset_req.as_ptr(), reset_req.len());
             assert_eq!(optcg_result_batch_err_len(res), 0);
             assert_eq!(optcg_result_top_len(res), 1);
@@ -928,6 +1207,17 @@ mod tests {
                 assert_eq!(optcg_result_batch_err_len(r), 0);
                 let cur = *optcg_result_entries_ptr(r);
                 done = (cur.flags & FLAG_DONE) != 0;
+                if done {
+                    assert!(cur.trace_len > 0, "expected recorded trace JSON on done");
+                    let sbuf =
+                        slice::from_raw_parts(optcg_result_str_ptr(r), optcg_result_str_len(r));
+                    let trace_raw = std::str::from_utf8(
+                        &sbuf[cur.trace_off as usize..(cur.trace_off + cur.trace_len) as usize],
+                    )
+                    .unwrap();
+                    let parsed: serde_json::Value = serde_json::from_str(trace_raw).unwrap();
+                    assert!(parsed["actions"].as_array().unwrap().len() >= 2);
+                }
                 optcg_result_free(r);
                 if done {
                     break;
@@ -942,10 +1232,8 @@ mod tests {
             for _ in 0..2000 {
                 let step_req = br#"[{"id":1,"action":0,"next":{"id":1,"p1":"random","p2":"random","seed":"native-bin-next"}}]"#;
                 let r = optcg_env_step(env, step_req.as_ptr(), step_req.len());
-                let entries = slice::from_raw_parts(
-                    optcg_result_entries_ptr(r),
-                    optcg_result_entries_len(r),
-                );
+                let entries =
+                    slice::from_raw_parts(optcg_result_entries_ptr(r), optcg_result_entries_len(r));
                 let cur = entries[0];
                 if (cur.flags & FLAG_DONE) != 0 {
                     assert!(cur.next_idx >= 1);

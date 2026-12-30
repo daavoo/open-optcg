@@ -1,9 +1,9 @@
 """Multi-threaded native Rust VectorEnv backed by libopen_optcg_native.
 
-Drops in for `env.VectorEnv` when `SYS1_BACKEND=rust` is set (and games do not
-use TypeScript rules agents). All stepping and compact v10 feature encoding run
-in parallel on Rust threads with the Python GIL released, returning NumPy arrays
-in the exact layout produced by `env.unpack`.
+Default backend for `env.VectorEnv` (set `SYS1_BACKEND=node` to force the legacy
+Node subprocess bridge). All stepping, trace recording, optional in-process frozen
+opponent scoring, and compact v10 feature encoding run in parallel on Rust threads
+with the Python GIL released, returning NumPy arrays in `env.unpack` layout.
 """
 
 from __future__ import annotations
@@ -61,11 +61,13 @@ class _CResultEntry(ctypes.Structure):
         ("p2_len", ctypes.c_uint32),
         ("err_off", ctypes.c_uint32),
         ("err_len", ctypes.c_uint32),
+        ("trace_off", ctypes.c_uint32),
+        ("trace_len", ctypes.c_uint32),
         ("next_idx", ctypes.c_int32),
     ]
 
 
-assert ctypes.sizeof(_CResultEntry) == 88, f"unexpected size {ctypes.sizeof(_CResultEntry)}"
+assert ctypes.sizeof(_CResultEntry) == 96, f"unexpected size {ctypes.sizeof(_CResultEntry)}"
 
 
 def _bind_lib(lib_path: Path) -> ctypes.CDLL:
@@ -81,6 +83,18 @@ def _bind_lib(lib_path: Path) -> ctypes.CDLL:
 
     lib.optcg_env_free.argtypes = [ctypes.c_void_p]
     lib.optcg_env_free.restype = None
+
+    lib.optcg_env_load_scorer.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+    ]
+    lib.optcg_env_load_scorer.restype = ctypes.c_uint32
+
+    lib.optcg_env_drop_scorer.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    lib.optcg_env_drop_scorer.restype = ctypes.c_uint8
 
     lib.optcg_env_reset.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
     lib.optcg_env_reset.restype = ctypes.c_void_p
@@ -159,6 +173,8 @@ def _decode_c_entry(
     if e.err_len:
         msg = str_buf[e.err_off : e.err_off + e.err_len].decode("utf-8")
         out["failed"] = {"error": msg, "spec": {"id": int(e.id)}, "taken": []}
+    if e.trace_len:
+        out["trace"] = json.loads(str_buf[e.trace_off : e.trace_off + e.trace_len].decode("utf-8"))
     if blob is not None and (flags & _FLAG_HAS_COMPACT):
         g_off, g_len = int(e.g_off), int(e.g_len)
         c_off, c_count, c_w = int(e.c_off), int(e.c_count), int(e.c_w)
@@ -324,6 +340,43 @@ class RustVectorEnv:
             results.extend(fut.result())
         return results
 
+    def load_scorer(
+        self,
+        pack: str | Path | dict,
+        adapter: str | Path | dict | None = None,
+    ) -> int:
+        """Load a CompactPack (+ optional LoRA adapter) into Rust for frozen seats."""
+        if isinstance(pack, dict):
+            pack_bytes = json.dumps(pack).encode("utf-8")
+        else:
+            p = Path(pack)
+            pack_bytes = p.read_bytes() if p.is_file() else str(pack).encode("utf-8")
+        if adapter is None:
+            adapter_bytes = None
+            adapter_len = 0
+        elif isinstance(adapter, dict):
+            adapter_bytes = json.dumps(adapter).encode("utf-8")
+            adapter_len = len(adapter_bytes)
+        else:
+            ap = Path(adapter)
+            adapter_bytes = ap.read_bytes() if ap.is_file() else str(adapter).encode("utf-8")
+            adapter_len = len(adapter_bytes)
+        scorer_id = int(
+            self._lib.optcg_env_load_scorer(
+                self._env,
+                pack_bytes,
+                len(pack_bytes),
+                adapter_bytes,
+                adapter_len,
+            )
+        )
+        if scorer_id == 0:
+            raise RuntimeError("Failed to load CompactPack into RustVectorEnv")
+        return scorer_id
+
+    def drop_scorer(self, scorer_id: int) -> bool:
+        return bool(self._lib.optcg_env_drop_scorer(self._env, int(scorer_id)))
+
     def decks_info(self) -> dict:
         """Return deck catalog metadata matching bridge `cmd: \"decks\"`."""
         if not hasattr(self, "_decks_info"):
@@ -351,16 +404,24 @@ class RustVectorEnv:
         self.close()
 
 
-def _uses_rules_agent(spec: dict) -> bool:
-    return spec.get("rules", "none") not in (None, "", "none")
+def _needs_node_backend(spec: dict) -> bool:
+    if spec.get("rules", "none") not in (None, "", "none"):
+        return True
+    if "snapshot" in spec or "lookahead" in spec:
+        return True
+    if os.environ.get("SYS1_SNAPSHOTS") == "1":
+        return True
+    return False
 
 
 class HybridVectorEnv:
-    """Routes non-rules games to RustVectorEnv and lazily sends rules games to Node.
+    """Routes games to RustVectorEnv and lazily sends rules/snapshot games to Node.
 
-    Pure model-vs-model runs never spawn Node workers. Mixed PPO rollouts send
-    `rules == \"none\"` slots to Rust and `rules in (\"p1\", \"p2\")` slots to a small
-    fallback Node `VectorEnv`, handling cross-backend `next` resets transparently.
+    Pure model-vs-model runs (including `record=True` trace exports and frozen
+    in-process Rust scorers) never spawn Node workers. Mixed PPO rollouts send
+    `rules == \"none\"` slots to Rust and `rules in (\"p1\", \"p2\")` or
+    `TableSnapshot` slots to a fallback Node `VectorEnv`, handling cross-backend
+    `next` resets transparently.
     """
 
     def __init__(self, workers: int = 8):
@@ -382,6 +443,16 @@ class HybridVectorEnv:
             self._node = node_env
         return self._node
 
+    def load_scorer(
+        self,
+        pack: str | Path | dict,
+        adapter: str | Path | dict | None = None,
+    ) -> int:
+        return self._rust.load_scorer(pack, adapter)
+
+    def drop_scorer(self, scorer_id: int) -> bool:
+        return self._rust.drop_scorer(scorer_id)
+
     def decks_info(self) -> dict:
         return self._rust.decks_info()
 
@@ -389,7 +460,7 @@ class HybridVectorEnv:
         rust_specs: list[dict] = []
         node_specs: list[dict] = []
         for spec in specs:
-            if _uses_rules_agent(spec):
+            if _needs_node_backend(spec):
                 self._slot_backend[int(spec["id"])] = "node"
                 node_specs.append(spec)
             else:
@@ -421,7 +492,7 @@ class HybridVectorEnv:
                 rust_actions[gid] = action
             if nexts and game_id in nexts:
                 spec = nexts[game_id]
-                target = "node" if _uses_rules_agent(spec) else "rust"
+                target = "node" if _needs_node_backend(spec) else "rust"
                 if target == backend:
                     if backend == "node":
                         node_nexts[gid] = spec

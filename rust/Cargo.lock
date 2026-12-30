@@ -220,6 +220,7 @@ version = "0.1.0"
 dependencies = [
  "open-optcg-compact",
  "open-optcg-engine",
+ "open-optcg-scorer",
  "serde",
  "serde_json",
 ]
@@ -234,6 +235,7 @@ dependencies = [
  "open-optcg-compact",
  "open-optcg-engine",
  "open-optcg-scorer",
+ "open-optcg-search",
  "serde_json",
 ]
 
@@ -248,12 +250,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "open-optcg-search"
+version = "0.1.0"
+dependencies = [
+ "open-optcg-compact",
+ "open-optcg-engine",
+ "open-optcg-scorer",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "open-optcg-server"
 version = "0.1.0"
 dependencies = [
  "open-optcg-compact",
  "open-optcg-engine",
  "open-optcg-scorer",
+ "open-optcg-search",
  "serde",
  "serde_json",
 ]
@@ -265,6 +279,7 @@ dependencies = [
  "open-optcg-compact",
  "open-optcg-engine",
  "open-optcg-scorer",
+ "open-optcg-search",
  "serde_json",
  "wasm-bindgen",
 ]

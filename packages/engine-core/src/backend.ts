@@ -91,6 +91,14 @@ export interface NativeEngineBinding {
     ownDeckJson?: string | null,
     featuresJson?: string | null,
   ): string;
+  serviceScorerChoose(
+    gameId: string,
+    handle: number,
+    playerId?: string | null,
+    ownDeckJson?: string | null,
+    featuresJson?: string | null,
+    searchJson?: string | null,
+  ): string;
 }
 
 export interface CompactLeaderPriorsSetter {

@@ -116,7 +116,7 @@ class VectorEnv:
     """Game `i` lives on worker `i % workers`."""
 
     def __new__(cls, workers: int):
-        if os.environ.get("SYS1_BACKEND") == "rust":
+        if os.environ.get("SYS1_BACKEND", "rust") != "node":
             from .rust_env import HybridVectorEnv
 
             return HybridVectorEnv(workers)

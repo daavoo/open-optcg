@@ -126,23 +126,88 @@ fn matmul(a: &[f32], m: usize, w: &Tensor, bias: &[f32]) -> Vec<f32> {
     let k = w.shape[0];
     let n = w.shape[1];
     let b = &w.data;
+    if m == 0 || n == 0 {
+        return Vec::new();
+    }
     let mut out = vec![0.0f32; m * n];
-    for i in 0..m {
-        let row = i * n;
-        out[row..row + n].copy_from_slice(bias);
+    for row_dst in out.chunks_exact_mut(n) {
+        row_dst.copy_from_slice(&bias[..n]);
+    }
+    const N_TILE: usize = 256;
+    let mut i = 0usize;
+    while i + 8 <= m {
+        let a_base = i * k;
+        let (head, rest) = out[i * n..(i + 8) * n].split_at_mut(4 * n);
+        let (r01, r23) = head.split_at_mut(2 * n);
+        let (r0, r1) = r01.split_at_mut(n);
+        let (r2, r3) = r23.split_at_mut(n);
+        let (r45, r67) = rest.split_at_mut(2 * n);
+        let (r4, r5) = r45.split_at_mut(n);
+        let (r6, r7) = r67.split_at_mut(n);
+
+        let mut j0 = 0usize;
+        while j0 < n {
+            let j1 = (j0 + N_TILE).min(n);
+            let len = j1 - j0;
+            let d0 = &mut r0[j0..j1];
+            let d1 = &mut r1[j0..j1];
+            let d2 = &mut r2[j0..j1];
+            let d3 = &mut r3[j0..j1];
+            let d4 = &mut r4[j0..j1];
+            let d5 = &mut r5[j0..j1];
+            let d6 = &mut r6[j0..j1];
+            let d7 = &mut r7[j0..j1];
+            for p in 0..k {
+                let a0 = a[a_base + p];
+                let a1 = a[a_base + k + p];
+                let a2 = a[a_base + 2 * k + p];
+                let a3 = a[a_base + 3 * k + p];
+                let a4 = a[a_base + 4 * k + p];
+                let a5 = a[a_base + 5 * k + p];
+                let a6 = a[a_base + 6 * k + p];
+                let a7 = a[a_base + 7 * k + p];
+                if (a0 == 0.0)
+                    & (a1 == 0.0)
+                    & (a2 == 0.0)
+                    & (a3 == 0.0)
+                    & (a4 == 0.0)
+                    & (a5 == 0.0)
+                    & (a6 == 0.0)
+                    & (a7 == 0.0)
+                {
+                    continue;
+                }
+                let src = &b[p * n + j0..p * n + j1];
+                for idx in 0..len {
+                    let s = src[idx];
+                    d0[idx] += a0 * s;
+                    d1[idx] += a1 * s;
+                    d2[idx] += a2 * s;
+                    d3[idx] += a3 * s;
+                    d4[idx] += a4 * s;
+                    d5[idx] += a5 * s;
+                    d6[idx] += a6 * s;
+                    d7[idx] += a7 * s;
+                }
+            }
+            j0 = j1;
+        }
+        i += 8;
+    }
+    while i < m {
+        let dst = &mut out[i * n..(i + 1) * n];
         let ao = i * k;
         for p in 0..k {
             let av = a[ao + p];
             if av == 0.0 {
                 continue;
             }
-            let bo = p * n;
-            let dst = &mut out[row..row + n];
-            let src = &b[bo..bo + n];
-            for j in 0..n {
-                dst[j] += av * src[j];
+            let src = &b[p * n..(p + 1) * n];
+            for (d, &s) in dst.iter_mut().zip(src.iter()) {
+                *d += av * s;
             }
         }
+        i += 1;
     }
     out
 }
@@ -220,9 +285,8 @@ impl CompactModel {
             || adaln_weight
                 .and_then(|t| t.shape.first().copied())
                 .is_some_and(|s| s == config.d * 2);
-        let leader_adaln = config.leader_adaln.unwrap_or(false)
-            || opp_leader_adaln
-            || adaln_weight.is_some();
+        let leader_adaln =
+            config.leader_adaln.unwrap_or(false) || opp_leader_adaln || adaln_weight.is_some();
         let play_payoff = config.play_payoff.unwrap_or(false);
         let mut card_rows = FxHashMap::default();
         for (row, number) in cards.into_iter().enumerate() {
@@ -513,35 +577,36 @@ impl CompactModel {
         };
         let always_true = |_: &[f32]| -> bool { true };
 
-        let gather_named = |use_searched: bool, v10_mode: Option<bool>| -> Result<Vec<f32>, ScorerError> {
-            let mut table = vec![0.0f32; k_count * d];
-            for (k, row) in options_rows.iter().enumerate() {
-                let idx_val = if !use_searched {
-                    row[4]
-                } else {
-                    let s = row[OPTION_INDEX + OPTION_ROW_COLUMN];
-                    match v10_mode {
-                        None => s,
-                        Some(false) => {
-                            if is_v10_searched(row) {
-                                -1.0
-                            } else {
-                                s
+        let gather_named =
+            |use_searched: bool, v10_mode: Option<bool>| -> Result<Vec<f32>, ScorerError> {
+                let mut table = vec![0.0f32; k_count * d];
+                for (k, row) in options_rows.iter().enumerate() {
+                    let idx_val = if !use_searched {
+                        row[4]
+                    } else {
+                        let s = row[OPTION_INDEX + OPTION_ROW_COLUMN];
+                        match v10_mode {
+                            None => s,
+                            Some(false) => {
+                                if is_v10_searched(row) {
+                                    -1.0
+                                } else {
+                                    s
+                                }
+                            }
+                            Some(true) => {
+                                if is_v10_searched(row) {
+                                    s
+                                } else {
+                                    -1.0
+                                }
                             }
                         }
-                        Some(true) => {
-                            if is_v10_searched(row) {
-                                s
-                            } else {
-                                -1.0
-                            }
-                        }
-                    }
-                };
-                self.embed_add("card", self.card_row_index(idx_val), &mut table, k * d)?;
-            }
-            Ok(table)
-        };
+                    };
+                    self.embed_add("card", self.card_row_index(idx_val), &mut table, k * d)?;
+                }
+                Ok(table)
+            };
 
         let mut pool_sums: Vec<f32> = Vec::new();
         let mut pool_count: usize = 0;
@@ -657,7 +722,8 @@ impl CompactModel {
             self.embed_add("kind", row[1].max(0.0) as usize, &mut x, to)?;
             let has_card = row[4] >= 0.0;
             let v10_searched_active = self.has_v10_ptrs && is_v10_searched(row);
-            let has_v9_searched = !v10_searched_active && row[OPTION_INDEX + OPTION_ROW_COLUMN] >= 0.0;
+            let has_v9_searched =
+                !v10_searched_active && row[OPTION_INDEX + OPTION_ROW_COLUMN] >= 0.0;
             let v10_p1_active = self.has_v10_ptrs && is_v10_p1(row) && row[2] >= 0.0;
             let v10_p2_active = self.has_v10_ptrs && is_v10_p2(row) && row[3] >= 0.0;
             let dst = &mut x[to..to + d];
@@ -847,7 +913,8 @@ impl CompactModel {
                 value: None,
             });
         }
-        let encoded = encode_compact_decision(state, &obs, &offered, own_deck, db, assets, features);
+        let encoded =
+            encode_compact_decision(state, &obs, &offered, own_deck, db, assets, features);
         let score = self.score_encoded(&encoded)?;
         let mut best = 0usize;
         for k in 1..score.probs.len() {
@@ -870,8 +937,8 @@ impl CompactModel {
         own_deck: Option<&FxHashMap<String, i32>>,
         features: CompactFeatures,
     ) -> Result<ScorerChoice, ScorerError> {
-        let obs: Value = serde_json::from_str(obs_json)
-            .map_err(|e| ScorerError(format!("OBS_PARSE: {e}")))?;
+        let obs: Value =
+            serde_json::from_str(obs_json).map_err(|e| ScorerError(format!("OBS_PARSE: {e}")))?;
         let legal = obs
             .get("legalActions")
             .and_then(Value::as_array)

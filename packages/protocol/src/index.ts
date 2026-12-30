@@ -135,6 +135,18 @@ export const requestSchema = z.discriminatedUnion("method", [
     params: z.object({
       gameId: z.string(),
       playerId: z.enum(["p1", "p2"]).optional(),
+      search: z
+        .union([
+          z.boolean(),
+          z.object({
+            determinizations: z.number().int().min(0).optional(),
+            topK: z.number().int().min(1).optional(),
+            maxDepth: z.number().int().min(0).optional(),
+            priorWeight: z.number().optional(),
+            checkTactics: z.boolean().optional(),
+          }),
+        ])
+        .optional(),
     }),
   }),
 ]);

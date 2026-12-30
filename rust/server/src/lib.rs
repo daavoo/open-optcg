@@ -9,6 +9,7 @@ use open_optcg_engine::invariants::assert_game_state_invariants;
 use open_optcg_engine::mechanic_dsl::PlayerId;
 use open_optcg_engine::model::{GameState, PendingEffect};
 use open_optcg_scorer::CompactModel;
+use open_optcg_search::{search_choose_from_state, SearchConfig};
 use serde_json::{json, Value};
 
 pub const PROTOCOL_VERSION: &str = "1";
@@ -125,7 +126,12 @@ fn parse_inline_deck(v: &Value, label: &str) -> Result<ResolvedDeck, (&'static s
     let leader = v
         .get("leader")
         .and_then(Value::as_str)
-        .ok_or_else(|| ("INVALID_REQUEST", format!("{label}.leader must be a string")))?
+        .ok_or_else(|| {
+            (
+                "INVALID_REQUEST",
+                format!("{label}.leader must be a string"),
+            )
+        })?
         .to_string();
     let cards_arr = v
         .get("cards")
@@ -133,9 +139,12 @@ fn parse_inline_deck(v: &Value, label: &str) -> Result<ResolvedDeck, (&'static s
         .ok_or_else(|| ("INVALID_REQUEST", format!("{label}.cards must be an array")))?;
     let mut cards = Vec::with_capacity(cards_arr.len());
     for item in cards_arr {
-        let cn = item
-            .as_str()
-            .ok_or_else(|| ("INVALID_REQUEST", format!("{label}.cards must hold strings")))?;
+        let cn = item.as_str().ok_or_else(|| {
+            (
+                "INVALID_REQUEST",
+                format!("{label}.cards must hold strings"),
+            )
+        })?;
         cards.push(cn.to_string());
     }
     let seed_key = v.get("seedKey").and_then(Value::as_str).map(str::to_string);
@@ -212,7 +221,11 @@ impl Server {
             .and_then(Value::as_str)
             .filter(|s| !s.is_empty());
         let Some(id_str) = id else {
-            return err_response(None, "INVALID_REQUEST", "Request id must be a non-empty string");
+            return err_response(
+                None,
+                "INVALID_REQUEST",
+                "Request id must be a non-empty string",
+            );
         };
         if parsed.get("v").and_then(Value::as_str) != Some(PROTOCOL_VERSION) {
             return err_response(
@@ -222,7 +235,11 @@ impl Server {
             );
         }
         let Some(method) = parsed.get("method").and_then(Value::as_str) else {
-            return err_response(Some(id_str), "INVALID_REQUEST", "Request method is required");
+            return err_response(
+                Some(id_str),
+                "INVALID_REQUEST",
+                "Request method is required",
+            );
         };
         let empty = Value::Object(serde_json::Map::new());
         let params = parsed.get("params").unwrap_or(&empty);
@@ -249,7 +266,10 @@ impl Server {
             "game.restore" => self.handle_restore(params),
             "game.drop" => self.handle_drop(params),
             "scorer.choose" => self.handle_scorer_choose(params),
-            other => Err(("INVALID_REQUEST".to_string(), format!("Unknown method: {other}"))),
+            other => Err((
+                "INVALID_REQUEST".to_string(),
+                format!("Unknown method: {other}"),
+            )),
         }
     }
 
@@ -260,10 +280,12 @@ impl Server {
         let p2 = self
             .resolve_deck(params, "p2", "p2Deck")
             .map_err(|(c, m)| (c.to_string(), m))?;
-        let seed = params
-            .get("seed")
-            .and_then(Value::as_str)
-            .ok_or_else(|| ("INVALID_REQUEST".to_string(), "seed is required".to_string()))?;
+        let seed = params.get("seed").and_then(Value::as_str).ok_or_else(|| {
+            (
+                "INVALID_REQUEST".to_string(),
+                "seed is required".to_string(),
+            )
+        })?;
         let game_id = match params.get("gameId").and_then(Value::as_str) {
             Some(id) if !id.is_empty() => id.to_string(),
             _ => {
@@ -331,8 +353,10 @@ impl Server {
         );
         let active = state.active_player;
         let obs = observe_protocol(&mut state, active, &self.db, None);
-        self.game_deck_counts
-            .insert(game_id.clone(), [count_cards(&p1.cards), count_cards(&p2.cards)]);
+        self.game_deck_counts.insert(
+            game_id.clone(),
+            [count_cards(&p1.cards), count_cards(&p2.cards)],
+        );
         self.games.insert(game_id, state);
         Ok(obs)
     }
@@ -341,11 +365,21 @@ impl Server {
         let game_id = params
             .get("gameId")
             .and_then(Value::as_str)
-            .ok_or_else(|| ("INVALID_REQUEST".to_string(), "gameId is required".to_string()))?;
+            .ok_or_else(|| {
+                (
+                    "INVALID_REQUEST".to_string(),
+                    "gameId is required".to_string(),
+                )
+            })?;
         let pid_str = params
             .get("playerId")
             .and_then(Value::as_str)
-            .ok_or_else(|| ("INVALID_REQUEST".to_string(), "playerId is required".to_string()))?;
+            .ok_or_else(|| {
+                (
+                    "INVALID_REQUEST".to_string(),
+                    "playerId is required".to_string(),
+                )
+            })?;
         let pid = parse_player_id(pid_str).map_err(|(c, m)| (c.to_string(), m))?;
         let state = self.games.get_mut(game_id).ok_or_else(|| {
             (
@@ -360,7 +394,12 @@ impl Server {
         let game_id = params
             .get("gameId")
             .and_then(Value::as_str)
-            .ok_or_else(|| ("INVALID_REQUEST".to_string(), "gameId is required".to_string()))?;
+            .ok_or_else(|| {
+                (
+                    "INVALID_REQUEST".to_string(),
+                    "gameId is required".to_string(),
+                )
+            })?;
         let revision = params
             .get("revision")
             .and_then(Value::as_u64)
@@ -373,16 +412,20 @@ impl Server {
         let action_id = params
             .get("actionId")
             .and_then(Value::as_str)
-            .ok_or_else(|| ("INVALID_REQUEST".to_string(), "actionId is required".to_string()))?;
+            .ok_or_else(|| {
+                (
+                    "INVALID_REQUEST".to_string(),
+                    "actionId is required".to_string(),
+                )
+            })?;
         let current = self.games.get(game_id).ok_or_else(|| {
             (
                 "ILLEGAL_ACTION".to_string(),
                 format!("Unknown game: {game_id}"),
             )
         })?;
-        let (mut next, _events) =
-            apply_action_checked(current, revision, "", action_id, &self.db)
-                .map_err(parse_engine_error)?;
+        let (mut next, _events) = apply_action_checked(current, revision, "", action_id, &self.db)
+            .map_err(parse_engine_error)?;
         let active = next.active_player;
         let obs = observe_protocol(&mut next, active, &self.db, None);
         self.games.insert(game_id.to_string(), next);
@@ -393,7 +436,12 @@ impl Server {
         let game_id = params
             .get("gameId")
             .and_then(Value::as_str)
-            .ok_or_else(|| ("INVALID_REQUEST".to_string(), "gameId is required".to_string()))?;
+            .ok_or_else(|| {
+                (
+                    "INVALID_REQUEST".to_string(),
+                    "gameId is required".to_string(),
+                )
+            })?;
         let state = self.games.get(game_id).ok_or_else(|| {
             (
                 "ILLEGAL_ACTION".to_string(),
@@ -409,9 +457,12 @@ impl Server {
     }
 
     fn handle_restore(&mut self, params: &Value) -> Result<Value, (String, String)> {
-        let saved = params
-            .get("saved")
-            .ok_or_else(|| ("INVALID_REQUEST".to_string(), "saved is required".to_string()))?;
+        let saved = params.get("saved").ok_or_else(|| {
+            (
+                "INVALID_REQUEST".to_string(),
+                "saved is required".to_string(),
+            )
+        })?;
         let rules = saved.get("rules").ok_or_else(|| {
             (
                 "INCOMPATIBLE_SAVE".to_string(),
@@ -469,7 +520,12 @@ impl Server {
         let game_id = params
             .get("gameId")
             .and_then(Value::as_str)
-            .ok_or_else(|| ("INVALID_REQUEST".to_string(), "gameId is required".to_string()))?;
+            .ok_or_else(|| {
+                (
+                    "INVALID_REQUEST".to_string(),
+                    "gameId is required".to_string(),
+                )
+            })?;
         let dropped = self.games.remove(game_id).is_some();
         self.game_deck_counts.remove(game_id);
         Ok(json!({ "dropped": dropped }))
@@ -486,7 +542,12 @@ impl Server {
         let game_id = params
             .get("gameId")
             .and_then(Value::as_str)
-            .ok_or_else(|| ("INVALID_REQUEST".to_string(), "gameId is required".to_string()))?;
+            .ok_or_else(|| {
+                (
+                    "INVALID_REQUEST".to_string(),
+                    "gameId is required".to_string(),
+                )
+            })?;
         let state = self.games.get_mut(game_id).ok_or_else(|| {
             (
                 "ILLEGAL_ACTION".to_string(),
@@ -501,17 +562,51 @@ impl Server {
             PlayerId::P1 => &pair[0],
             PlayerId::P2 => &pair[1],
         });
-        let choice = scorer
-            .choose_from_state(
+        let search_cfg: Option<SearchConfig> = match params.get("search") {
+            None | Some(Value::Null) | Some(Value::Bool(false)) => None,
+            Some(Value::Bool(true)) => Some(SearchConfig::default()),
+            Some(obj @ Value::Object(_)) => {
+                Some(serde_json::from_value(obj.clone()).map_err(|e| {
+                    (
+                        "INVALID_REQUEST".to_string(),
+                        format!("Invalid search config: {e}"),
+                    )
+                })?)
+            }
+            Some(_) => {
+                return Err((
+                    "INVALID_REQUEST".to_string(),
+                    "search must be a boolean or object".to_string(),
+                ));
+            }
+        };
+        if let Some(cfg) = search_cfg {
+            let choice = search_choose_from_state(
                 state,
                 seat,
+                scorer,
                 &self.db,
                 bound_assets,
                 own_deck,
                 CompactFeatures::default(),
+                cfg,
             )
             .map_err(|e| ("SCORER_ERROR".to_string(), e.to_string()))?;
-        serde_json::to_value(&choice)
-            .map_err(|e| ("INTERNAL_ERROR".to_string(), format!("SCORER_SER: {e}")))
+            serde_json::to_value(&choice)
+                .map_err(|e| ("INTERNAL_ERROR".to_string(), format!("SCORER_SER: {e}")))
+        } else {
+            let choice = scorer
+                .choose_from_state(
+                    state,
+                    seat,
+                    &self.db,
+                    bound_assets,
+                    own_deck,
+                    CompactFeatures::default(),
+                )
+                .map_err(|e| ("SCORER_ERROR".to_string(), e.to_string()))?;
+            serde_json::to_value(&choice)
+                .map_err(|e| ("INTERNAL_ERROR".to_string(), format!("SCORER_SER: {e}")))
+        }
     }
 }

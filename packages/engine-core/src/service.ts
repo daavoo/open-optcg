@@ -33,6 +33,23 @@ export interface SavedGame {
   state: GameState;
 }
 
+export interface SearchConfig {
+  determinizations?: number;
+  topK?: number;
+  maxDepth?: number;
+  priorWeight?: number;
+  checkTactics?: boolean;
+}
+
+export interface ServiceScorerChoice {
+  actionId: string;
+  probs?: number[];
+  value?: number;
+  rootValue?: number;
+  qValues?: Array<number | null>;
+  tacticalOverride?: string;
+}
+
 let nextServiceInstance = 0;
 
 export class GameService {
@@ -190,6 +207,32 @@ export class GameService {
     if (!this.#games.delete(gameId)) return false;
     getEngineBackend().serviceDrop(this.#slotKey(gameId));
     return true;
+  }
+
+  chooseAction(
+    gameId: string,
+    scorerHandle: number,
+    options?: {
+      playerId?: PlayerId;
+      ownDeck?: Record<string, number>;
+      features?: Record<string, boolean>;
+      search?: boolean | SearchConfig;
+    },
+  ): ServiceScorerChoice {
+    this.#requireGame(gameId);
+    try {
+      const raw = getEngineBackend().serviceScorerChoose(
+        this.#slotKey(gameId),
+        scorerHandle,
+        options?.playerId ?? null,
+        options?.ownDeck ? JSON.stringify(options.ownDeck) : null,
+        options?.features ? JSON.stringify(options.features) : null,
+        options?.search !== undefined ? JSON.stringify(options.search) : null,
+      );
+      return JSON.parse(raw) as ServiceScorerChoice;
+    } catch (error) {
+      rethrowEngineError(error);
+    }
   }
 
   #requireGame(gameId: string): void {

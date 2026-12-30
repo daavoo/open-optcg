@@ -11,5 +11,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 open-optcg-engine = { path = "../engine-core" }
 open-optcg-compact = { path = "../compact-encoder" }
+open-optcg-scorer = { path = "../scorer" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -31,6 +31,7 @@ use open_optcg_engine::static_eval::{
     play_cost_from_hand as rust_play_cost_from_hand,
 };
 use open_optcg_scorer::{load_compact as rust_load_compact, CompactModel};
+use open_optcg_search::{search_choose_from_state, SearchConfig};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::{OnceLock, RwLock};
@@ -39,7 +40,7 @@ struct EngineRuntime {
     db: CardDb,
     assets: Option<CompactAssets>,
     games: FxHashMap<String, GameState>,
-    scorers: FxHashMap<u32, CompactModel>,
+    scorers: FxHashMap<u32, (CompactModel, Option<CompactAssets>)>,
     next_scorer_id: u32,
 }
 
@@ -134,8 +135,14 @@ fn create_state_from_json(db: &CardDb, input_json: &str) -> Result<GameState> {
         .get("seed")
         .and_then(Value::as_str)
         .ok_or_else(|| Error::from_reason("CREATE_GAME: missing seed"))?;
-    let p1 = parse_deck(v.get("p1").ok_or_else(|| Error::from_reason("missing p1"))?)?;
-    let p2 = parse_deck(v.get("p2").ok_or_else(|| Error::from_reason("missing p2"))?)?;
+    let p1 = parse_deck(
+        v.get("p1")
+            .ok_or_else(|| Error::from_reason("missing p1"))?,
+    )?;
+    let p2 = parse_deck(
+        v.get("p2")
+            .ok_or_else(|| Error::from_reason("missing p2"))?,
+    )?;
     let seed_mode = match v.get("seedMode").and_then(Value::as_str) {
         Some("matchup") => SeedMode::Matchup,
         _ => SeedMode::Seat,
@@ -151,9 +158,7 @@ fn create_state_from_json(db: &CardDb, input_json: &str) -> Result<GameState> {
         .and_then(Value::as_u64)
         .map(|t| t as u32);
     if time_limit == Some(0) {
-        return Err(Error::from_reason(
-            "INVALID_TIME_LIMIT: turns must be >= 1",
-        ));
+        return Err(Error::from_reason("INVALID_TIME_LIMIT: turns must be >= 1"));
     }
     let recorded_shuffles = parse_recorded_shuffles(v.get("recordedShuffles"));
     if let Some(ref rs) = recorded_shuffles {
@@ -176,8 +181,7 @@ fn create_state_from_json(db: &CardDb, input_json: &str) -> Result<GameState> {
 }
 
 fn parse_state(state_json: &str) -> Result<GameState> {
-    serde_json::from_str(state_json)
-        .map_err(|e| Error::from_reason(format!("STATE_PARSE: {e}")))
+    serde_json::from_str(state_json).map_err(|e| Error::from_reason(format!("STATE_PARSE: {e}")))
 }
 
 fn serialize_state(state: &GameState) -> Result<String> {
@@ -216,6 +220,9 @@ pub fn set_compact_assets(compact_assets_json: String) -> Result<()> {
     let assets = CompactAssets::from_json_str(&compact_assets_json)
         .map_err(|e| Error::from_reason(format!("COMPACT_ASSETS_PARSE: {e}")))?;
     let mut rt = runtime_lock()?.write().unwrap();
+    for (model, bound) in rt.scorers.values_mut() {
+        *bound = Some(assets.clone_with_card_rows(model.card_rows().clone()));
+    }
     rt.assets = Some(assets);
     Ok(())
 }
@@ -278,7 +285,11 @@ pub fn get_legal_actions(state_json: String, player_id: String) -> Result<String
 }
 
 #[napi]
-pub fn observe(state_json: String, viewer: String, legal_actions_json: Option<String>) -> Result<String> {
+pub fn observe(
+    state_json: String,
+    viewer: String,
+    legal_actions_json: Option<String>,
+) -> Result<String> {
     let rt = runtime_lock()?.read().unwrap();
     let mut state = parse_state(&state_json)?;
     let precomputed = match legal_actions_json {
@@ -343,9 +354,11 @@ pub fn service_create(input_json: String, slot_key: Option<String>) -> Result<St
 pub fn service_observe(game_id: String, viewer: String) -> Result<String> {
     let mut rt = runtime_lock()?.write().unwrap();
     let EngineRuntime { db, games, .. } = &mut *rt;
-    let state = games
-        .get_mut(&game_id)
-        .ok_or_else(|| Error::from_reason(format!("ENGINE_ERROR:ILLEGAL_ACTION:Unknown game: {game_id}")))?;
+    let state = games.get_mut(&game_id).ok_or_else(|| {
+        Error::from_reason(format!(
+            "ENGINE_ERROR:ILLEGAL_ACTION:Unknown game: {game_id}"
+        ))
+    })?;
     let obs = observe_protocol(state, parse_pid(&viewer), db, None);
     serde_json::to_string(&obs).map_err(|e| Error::from_reason(format!("OBS_SER: {e}")))
 }
@@ -354,11 +367,13 @@ pub fn service_observe(game_id: String, viewer: String) -> Result<String> {
 pub fn service_act(game_id: String, revision: u32, action_id: String) -> Result<String> {
     let mut rt = runtime_lock()?.write().unwrap();
     let EngineRuntime { db, games, .. } = &mut *rt;
-    let current = games
-        .get(&game_id)
-        .ok_or_else(|| Error::from_reason(format!("ENGINE_ERROR:ILLEGAL_ACTION:Unknown game: {game_id}")))?;
-    let (mut next, events) = apply_action_checked(current, revision, "", &action_id, db)
-        .map_err(Error::from_reason)?;
+    let current = games.get(&game_id).ok_or_else(|| {
+        Error::from_reason(format!(
+            "ENGINE_ERROR:ILLEGAL_ACTION:Unknown game: {game_id}"
+        ))
+    })?;
+    let (mut next, events) =
+        apply_action_checked(current, revision, "", &action_id, db).map_err(Error::from_reason)?;
     let active = next.active_player;
     let obs = observe_protocol(&mut next, active, db, None);
     let out = json!({
@@ -372,12 +387,14 @@ pub fn service_act(game_id: String, revision: u32, action_id: String) -> Result<
 #[napi]
 pub fn service_simulate(game_id: String, viewer: String, action_id: String) -> Result<String> {
     let rt = runtime_lock()?.read().unwrap();
-    let current = rt
-        .games
-        .get(&game_id)
-        .ok_or_else(|| Error::from_reason(format!("ENGINE_ERROR:ILLEGAL_ACTION:Unknown game: {game_id}")))?;
-    let (mut next, events) = apply_action_checked(current, current.revision, "", &action_id, &rt.db)
-        .map_err(Error::from_reason)?;
+    let current = rt.games.get(&game_id).ok_or_else(|| {
+        Error::from_reason(format!(
+            "ENGINE_ERROR:ILLEGAL_ACTION:Unknown game: {game_id}"
+        ))
+    })?;
+    let (mut next, events) =
+        apply_action_checked(current, current.revision, "", &action_id, &rt.db)
+            .map_err(Error::from_reason)?;
     let obs = observe_protocol(&mut next, parse_pid(&viewer), &rt.db, None);
     let out = json!({ "obs": obs, "events": events });
     serde_json::to_string(&out).map_err(|e| Error::from_reason(format!("SIM_SER: {e}")))
@@ -386,10 +403,11 @@ pub fn service_simulate(game_id: String, viewer: String, action_id: String) -> R
 #[napi]
 pub fn service_save(game_id: String) -> Result<String> {
     let rt = runtime_lock()?.read().unwrap();
-    let state = rt
-        .games
-        .get(&game_id)
-        .ok_or_else(|| Error::from_reason(format!("ENGINE_ERROR:ILLEGAL_ACTION:Unknown game: {game_id}")))?;
+    let state = rt.games.get(&game_id).ok_or_else(|| {
+        Error::from_reason(format!(
+            "ENGINE_ERROR:ILLEGAL_ACTION:Unknown game: {game_id}"
+        ))
+    })?;
     serialize_state(state)
 }
 
@@ -439,11 +457,7 @@ pub fn current_power(
 }
 
 #[napi]
-pub fn effective_cost(
-    state_json: String,
-    player_id: String,
-    instance_id: String,
-) -> Result<i64> {
+pub fn effective_cost(state_json: String, player_id: String, instance_id: String) -> Result<i64> {
     let rt = runtime_lock()?.read().unwrap();
     let state = parse_state(&state_json)?;
     let pid = parse_pid(&player_id);
@@ -494,11 +508,7 @@ pub fn has_keyword(
 }
 
 #[napi]
-pub fn can_attack(
-    state_json: String,
-    player_id: String,
-    instance_id: String,
-) -> Result<bool> {
+pub fn can_attack(state_json: String, player_id: String, instance_id: String) -> Result<bool> {
     let rt = runtime_lock()?.read().unwrap();
     let state = parse_state(&state_json)?;
     let pid = parse_pid(&player_id);
@@ -672,7 +682,10 @@ pub fn compact_decision_json(
             let fv: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
             CompactFeatures {
                 next_don: fv.get("nextDon").and_then(Value::as_bool).unwrap_or(false),
-                life_order: fv.get("lifeOrder").and_then(Value::as_bool).unwrap_or(false),
+                life_order: fv
+                    .get("lifeOrder")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
                 replacements: fv
                     .get("replacements")
                     .and_then(Value::as_bool)
@@ -716,9 +729,13 @@ pub fn scorer_load(pack_json: String, adapter_json: Option<String>) -> Result<u3
     let model = rust_load_compact(&pack_json, adapter_json.as_deref())
         .map_err(|e| Error::from_reason(e.to_string()))?;
     let mut rt = runtime_lock()?.write().unwrap();
+    let bound = rt
+        .assets
+        .as_ref()
+        .map(|a| a.clone_with_card_rows(model.card_rows().clone()));
     let id = rt.next_scorer_id;
     rt.next_scorer_id = rt.next_scorer_id.wrapping_add(1).max(1);
-    rt.scorers.insert(id, model);
+    rt.scorers.insert(id, (model, bound));
     Ok(id)
 }
 
@@ -732,7 +749,7 @@ pub fn scorer_drop(handle: u32) -> Result<()> {
 #[napi]
 pub fn scorer_score_decision(handle: u32, decision_json: String) -> Result<String> {
     let rt = runtime_lock()?.read().unwrap();
-    let model = rt
+    let (model, _) = rt
         .scorers
         .get(&handle)
         .ok_or_else(|| Error::from_reason(format!("SCORER_NOT_FOUND: {handle}")))?;
@@ -742,30 +759,8 @@ pub fn scorer_score_decision(handle: u32, decision_json: String) -> Result<Strin
     serde_json::to_string(&score).map_err(|e| Error::from_reason(format!("SCORER_SER: {e}")))
 }
 
-#[napi]
-pub fn scorer_choose_from_obs(
-    handle: u32,
-    obs_json: String,
-    own_deck_json: Option<String>,
-    features_json: Option<String>,
-) -> Result<String> {
-    let rt = runtime_lock()?.read().unwrap();
-    let model = rt
-        .scorers
-        .get(&handle)
-        .ok_or_else(|| Error::from_reason(format!("SCORER_NOT_FOUND: {handle}")))?;
-    let assets = rt
-        .assets
-        .as_ref()
-        .ok_or_else(|| Error::from_reason("COMPACT_ASSETS_NOT_INITIALIZED"))?;
-    let own_deck: Option<FxHashMap<String, i32>> = match own_deck_json {
-        Some(raw) => Some(
-            serde_json::from_str(&raw)
-                .map_err(|e| Error::from_reason(format!("DECK_PARSE: {e}")))?,
-        ),
-        None => None,
-    };
-    let features = match features_json {
+fn parse_compact_features_json(features_json: Option<String>) -> CompactFeatures {
+    match features_json {
         Some(raw) => {
             let fv: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
             CompactFeatures {
@@ -782,9 +777,122 @@ pub fn scorer_choose_from_obs(
             }
         }
         None => CompactFeatures::default(),
+    }
+}
+
+#[napi]
+pub fn scorer_choose_from_obs(
+    handle: u32,
+    obs_json: String,
+    own_deck_json: Option<String>,
+    features_json: Option<String>,
+) -> Result<String> {
+    let rt = runtime_lock()?.read().unwrap();
+    let (model, _) = rt
+        .scorers
+        .get(&handle)
+        .ok_or_else(|| Error::from_reason(format!("SCORER_NOT_FOUND: {handle}")))?;
+    let assets = rt
+        .assets
+        .as_ref()
+        .ok_or_else(|| Error::from_reason("COMPACT_ASSETS_NOT_INITIALIZED"))?;
+    let own_deck: Option<FxHashMap<String, i32>> = match own_deck_json {
+        Some(raw) => Some(
+            serde_json::from_str(&raw)
+                .map_err(|e| Error::from_reason(format!("DECK_PARSE: {e}")))?,
+        ),
+        None => None,
     };
+    let features = parse_compact_features_json(features_json);
     let choice = model
         .choose_from_observation_json(&obs_json, &rt.db, assets, own_deck.as_ref(), features)
         .map_err(|e| Error::from_reason(e.to_string()))?;
     serde_json::to_string(&choice).map_err(|e| Error::from_reason(format!("SCORER_SER: {e}")))
+}
+
+#[napi]
+pub fn service_scorer_choose(
+    game_id: String,
+    handle: u32,
+    player_id: Option<String>,
+    own_deck_json: Option<String>,
+    features_json: Option<String>,
+    search_json: Option<String>,
+) -> Result<String> {
+    let own_deck: Option<FxHashMap<String, i32>> = match own_deck_json {
+        Some(raw) => Some(
+            serde_json::from_str(&raw)
+                .map_err(|e| Error::from_reason(format!("DECK_PARSE: {e}")))?,
+        ),
+        None => None,
+    };
+    let features = parse_compact_features_json(features_json);
+    let search_cfg: Option<SearchConfig> = match search_json {
+        None => None,
+        Some(raw) => {
+            let v: Value = serde_json::from_str(&raw)
+                .map_err(|e| Error::from_reason(format!("SEARCH_PARSE: {e}")))?;
+            match v {
+                Value::Null | Value::Bool(false) => None,
+                Value::Bool(true) => Some(SearchConfig::default()),
+                Value::Object(_) => Some(
+                    serde_json::from_value(v)
+                        .map_err(|e| Error::from_reason(format!("SEARCH_PARSE: {e}")))?,
+                ),
+                _ => {
+                    return Err(Error::from_reason(
+                        "SEARCH_PARSE: expected boolean or object",
+                    ))
+                }
+            }
+        }
+    };
+
+    let mut rt = runtime_lock()?.write().unwrap();
+    let EngineRuntime {
+        db,
+        assets,
+        games,
+        scorers,
+        ..
+    } = &mut *rt;
+    let state = games.get_mut(&game_id).ok_or_else(|| {
+        Error::from_reason(format!(
+            "ENGINE_ERROR:ILLEGAL_ACTION:Unknown game: {game_id}"
+        ))
+    })?;
+    let (model, cached_bound) = scorers
+        .get_mut(&handle)
+        .ok_or_else(|| Error::from_reason(format!("SCORER_NOT_FOUND: {handle}")))?;
+    if cached_bound.is_none() {
+        let base = assets
+            .as_ref()
+            .ok_or_else(|| Error::from_reason("COMPACT_ASSETS_NOT_INITIALIZED"))?;
+        *cached_bound = Some(base.clone_with_card_rows(model.card_rows().clone()));
+    }
+    let bound = cached_bound.as_ref().unwrap();
+    let seat = player_id
+        .as_deref()
+        .map(parse_pid)
+        .unwrap_or(state.active_player);
+
+    if let Some(cfg) = search_cfg {
+        let choice = search_choose_from_state(
+            state,
+            seat,
+            model,
+            db,
+            bound,
+            own_deck.as_ref(),
+            features,
+            cfg,
+        )
+        .map_err(|e| Error::from_reason(e.to_string()))?;
+        serde_json::to_string(&choice).map_err(|e| Error::from_reason(format!("SCORER_SER: {e}")))
+    } else {
+        let choice = model
+            .choose_from_state(state, seat, db, bound, own_deck.as_ref(), features)
+            .map_err(|e| Error::from_reason(e.to_string()))?;
+        serde_json::to_string(&choice).map_err(|e| Error::from_reason(format!("SCORER_SER: {e}")))
+    }
 }
