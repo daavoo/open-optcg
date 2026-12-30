@@ -96,7 +96,10 @@
     "mechanics:export": "tsx tools/export-mechanics-bundle.ts",
     "audit:mechanics": "tsx tools/audit-mechanics.ts",
     "rust:build": "pnpm mechanics:export && tsx tools/build-rust.ts && tsx tools/export-compact-assets.ts",
-    "rust:build:wasm": "pnpm mechanics:export && tsx tools/build-rust.ts --wasm-only"
+    "rust:build:wasm": "pnpm mechanics:export && tsx tools/build-rust.ts --wasm-only",
+    "rust:build:server": "cargo build --release --manifest-path rust/Cargo.toml -p open-optcg-server",
+    "protocol:schema": "tsx tools/export-protocol-schema.ts",
+    "protocol:schema:check": "tsx tools/export-protocol-schema.ts --check"
   },
   "dependencies": {
     "zod": "^4.6.7"

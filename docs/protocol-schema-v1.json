@@ -1,0 +1,406 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Open OPTCG RPC Protocol v1",
+  "description": "Versioned JSONL request/response contract shared by open-optcg-server (Rust) and packages/cli/src/jsonl.ts (Node).",
+  "$defs": {
+    "ProtocolRequest": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "string",
+              "const": "1"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "type": "string",
+              "const": "server.info"
+            },
+            "params": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          },
+          "required": ["v", "id", "method"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "string",
+              "const": "1"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "type": "string",
+              "const": "game.create"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "gameId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "p1Deck": {
+                  "type": "string"
+                },
+                "p2Deck": {
+                  "type": "string"
+                },
+                "p1": {
+                  "type": "object",
+                  "properties": {
+                    "leader": {
+                      "type": "string"
+                    },
+                    "cards": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "seedKey": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["leader", "cards"],
+                  "additionalProperties": false
+                },
+                "p2": {
+                  "type": "object",
+                  "properties": {
+                    "leader": {
+                      "type": "string"
+                    },
+                    "cards": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "seedKey": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["leader", "cards"],
+                  "additionalProperties": false
+                },
+                "seed": {
+                  "type": "string"
+                },
+                "seedMode": {
+                  "type": "string",
+                  "enum": ["seat", "matchup"]
+                },
+                "startingPlayer": {
+                  "type": "string",
+                  "enum": ["p1", "p2", "random"]
+                },
+                "timeLimit": {
+                  "type": "object",
+                  "properties": {
+                    "turns": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["turns"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["seed"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["v", "id", "method", "params"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "string",
+              "const": "1"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "type": "string",
+              "const": "game.observe"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "gameId": {
+                  "type": "string"
+                },
+                "playerId": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                }
+              },
+              "required": ["gameId", "playerId"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["v", "id", "method", "params"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "string",
+              "const": "1"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "type": "string",
+              "const": "game.act"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "gameId": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "actionId": {
+                  "type": "string"
+                }
+              },
+              "required": ["gameId", "revision", "actionId"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["v", "id", "method", "params"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "string",
+              "const": "1"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "type": "string",
+              "const": "game.save"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "gameId": {
+                  "type": "string"
+                }
+              },
+              "required": ["gameId"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["v", "id", "method", "params"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "string",
+              "const": "1"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "type": "string",
+              "const": "game.restore"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "saved": {
+                  "type": "object",
+                  "properties": {
+                    "rules": {
+                      "type": "object",
+                      "properties": {
+                        "rulesVersion": {
+                          "type": "string"
+                        },
+                        "cardDataHash": {
+                          "type": "string"
+                        },
+                        "programHash": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "rulesVersion",
+                        "cardDataHash",
+                        "programHash"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "state": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": ["rules", "state"],
+                  "additionalProperties": false
+                },
+                "gameId": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["saved"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["v", "id", "method", "params"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "string",
+              "const": "1"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "type": "string",
+              "const": "game.drop"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "gameId": {
+                  "type": "string"
+                }
+              },
+              "required": ["gameId"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["v", "id", "method", "params"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "string",
+              "const": "1"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "type": "string",
+              "const": "scorer.choose"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "gameId": {
+                  "type": "string"
+                },
+                "playerId": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                }
+              },
+              "required": ["gameId"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["v", "id", "method", "params"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ProtocolResponse": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "string",
+              "const": "1"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "result": {}
+          },
+          "required": ["v", "id", "result"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "string",
+              "const": "1"
+            },
+            "id": {
+              "type": ["string", "null"]
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": ["code", "message"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["v", "id", "error"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

@@ -44,17 +44,52 @@ export interface TimeLimitObservation {
   decidedBy: TimeLimitProcedure | null;
 }
 
+export const resolvedDeckSchema = z.object({
+  leader: z.string(),
+  cards: z.array(z.string()),
+  seedKey: z.string().optional(),
+});
+
+export const rulesStampSchema = z.object({
+  rulesVersion: z.string(),
+  cardDataHash: z.string(),
+  programHash: z.string(),
+});
+
+export const savedGameSchema = z.object({
+  rules: rulesStampSchema,
+  state: z.record(z.string(), z.unknown()),
+});
+
 export const requestSchema = z.discriminatedUnion("method", [
   z.object({
     v: z.literal(PROTOCOL_VERSION),
     id: z.string().min(1),
+    method: z.literal("server.info"),
+    params: z.object({}).optional(),
+  }),
+  z.object({
+    v: z.literal(PROTOCOL_VERSION),
+    id: z.string().min(1),
     method: z.literal("game.create"),
-    params: z.object({
-      p1Deck: z.string(),
-      p2Deck: z.string(),
-      seed: z.string(),
-      timeLimit: timeLimitSchema.optional(),
-    }),
+    params: z
+      .object({
+        gameId: z.string().min(1).optional(),
+        p1Deck: z.string().optional(),
+        p2Deck: z.string().optional(),
+        p1: resolvedDeckSchema.optional(),
+        p2: resolvedDeckSchema.optional(),
+        seed: z.string(),
+        seedMode: z.enum(["seat", "matchup"]).optional(),
+        startingPlayer: z.enum(["p1", "p2", "random"]).optional(),
+        timeLimit: timeLimitSchema.optional(),
+      })
+      .refine((p) => Boolean(p.p1Deck || p.p1), {
+        message: "game.create requires p1Deck or p1",
+      })
+      .refine((p) => Boolean(p.p2Deck || p.p2), {
+        message: "game.create requires p2Deck or p2",
+      }),
   }),
   z.object({
     v: z.literal(PROTOCOL_VERSION),
@@ -72,9 +107,57 @@ export const requestSchema = z.discriminatedUnion("method", [
       actionId: z.string(),
     }),
   }),
+  z.object({
+    v: z.literal(PROTOCOL_VERSION),
+    id: z.string().min(1),
+    method: z.literal("game.save"),
+    params: z.object({ gameId: z.string() }),
+  }),
+  z.object({
+    v: z.literal(PROTOCOL_VERSION),
+    id: z.string().min(1),
+    method: z.literal("game.restore"),
+    params: z.object({
+      saved: savedGameSchema,
+      gameId: z.string().min(1).optional(),
+    }),
+  }),
+  z.object({
+    v: z.literal(PROTOCOL_VERSION),
+    id: z.string().min(1),
+    method: z.literal("game.drop"),
+    params: z.object({ gameId: z.string() }),
+  }),
+  z.object({
+    v: z.literal(PROTOCOL_VERSION),
+    id: z.string().min(1),
+    method: z.literal("scorer.choose"),
+    params: z.object({
+      gameId: z.string(),
+      playerId: z.enum(["p1", "p2"]).optional(),
+    }),
+  }),
 ]);
 
 export type ProtocolRequest = z.infer<typeof requestSchema>;
+
+export const responseSchema = z.union([
+  z.object({
+    v: z.literal(PROTOCOL_VERSION),
+    id: z.string().min(1),
+    result: z.unknown(),
+  }),
+  z.object({
+    v: z.literal(PROTOCOL_VERSION),
+    id: z.string().nullable(),
+    error: z.object({
+      code: z.string(),
+      message: z.string(),
+    }),
+  }),
+]);
+
+export type ProtocolResponse = z.infer<typeof responseSchema>;
 
 export type CardZoneName =
   | "hand"

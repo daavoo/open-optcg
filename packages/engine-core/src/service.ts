@@ -113,11 +113,7 @@ export class GameService {
       simulateLine(this.save(gameId).state, actionId, playerId);
   }
 
-  act(
-    gameId: string,
-    revision: number,
-    actionId: string,
-  ): GameObservation {
+  act(gameId: string, revision: number, actionId: string): GameObservation {
     this.#requireGame(gameId);
     const key = this.#slotKey(gameId);
     const needCallbacks = this.#callbacks.length > 0;
@@ -188,6 +184,12 @@ export class GameService {
     } catch (error) {
       rethrowEngineError(error);
     }
+  }
+
+  drop(gameId: string): boolean {
+    if (!this.#games.delete(gameId)) return false;
+    getEngineBackend().serviceDrop(this.#slotKey(gameId));
+    return true;
   }
 
   #requireGame(gameId: string): void {

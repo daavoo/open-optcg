@@ -248,6 +248,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "open-optcg-server"
+version = "0.1.0"
+dependencies = [
+ "open-optcg-compact",
+ "open-optcg-engine",
+ "open-optcg-scorer",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "open-optcg-wasm"
 version = "0.1.0"
 dependencies = [

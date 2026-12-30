@@ -248,3 +248,29 @@ clause. A card number the engine already ships is refused rather than replaced.
 
 Contributions are welcome, and that includes new cards once they are
 officially released.
+
+## Non-JavaScript backends (`open-optcg-server`)
+
+Apps written in Python, Go, C#, Rust, Godot, or Unity can embed the engine with
+zero Node.js dependency by spawning the standalone Rust binary
+`open-optcg-server` and speaking newline-delimited JSON over `stdin`/`stdout`:
+
+```sh
+pnpm rust:build:server
+./rust/target/release/open-optcg-server \
+  --bundle dist/mechanics-bundle.json \
+  --assets dist/compact-assets.json \
+  --model scorer-model.json   # optional: enables scorer.choose
+```
+
+The versioned v1 contract is published as JSON Schema at
+`docs/protocol-schema-v1.json` (regenerated with `pnpm protocol:schema` and
+checked with `pnpm protocol:schema:check`). Supported methods:
+
+- `server.info` — protocol version, rules stamp, card/deck counts, scorer state
+- `game.create` — named decks (`p1Deck`, `p2Deck`) or inline (`p1`, `p2`)
+- `game.observe` — hidden-information-filtered view for `"p1"` or `"p2"`
+- `game.act` — submit `{ gameId, revision, actionId }`
+- `game.save` / `game.restore` — rules-stamp-checked JSON checkpoints
+- `game.drop` — release a finished or abandoned game handle
+- `scorer.choose` — run the in-process Rust `open-optcg-scorer` directly on the live state

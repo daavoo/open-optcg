@@ -1,20 +1,48 @@
 import { createInterface } from "node:readline";
-import { requestSchema, type ProtocolRequest } from "@one-piece-sim/protocol";
-import { EngineError, GameService } from "@one-piece-sim/engine-core";
-import { resolveMatchDecks } from "@one-piece-sim/decks";
+import {
+  PROTOCOL_VERSION,
+  requestSchema,
+  type ProtocolRequest,
+} from "@one-piece-sim/protocol";
+import {
+  EngineError,
+  GameService,
+  rulesStamp,
+  type SavedGame,
+} from "@one-piece-sim/engine-core";
+import { cardRegistry } from "@one-piece-sim/cards";
+import { deckManifests, resolveDeck } from "@one-piece-sim/decks";
 
 const service = new GameService();
 
 function dispatch(request: ProtocolRequest): unknown {
   switch (request.method) {
-    case "game.create":
+    case "server.info":
+      return {
+        protocolVersion: PROTOCOL_VERSION,
+        rules: rulesStamp(),
+        cardCount: cardRegistry.size,
+        deckCount: Object.keys(deckManifests).length,
+        scorerLoaded: false,
+      };
+    case "game.create": {
+      const p1 = request.params.p1 ?? resolveDeck(request.params.p1Deck!);
+      const p2 = request.params.p2 ?? resolveDeck(request.params.p2Deck!);
       return service.create({
-        ...resolveMatchDecks(request.params),
+        p1,
+        p2,
         seed: request.params.seed,
+        ...(request.params.seedMode
+          ? { seedMode: request.params.seedMode }
+          : {}),
+        ...(request.params.startingPlayer
+          ? { startingPlayer: request.params.startingPlayer }
+          : {}),
         ...(request.params.timeLimit
           ? { timeLimit: request.params.timeLimit }
           : {}),
       });
+    }
     case "game.observe":
       return service.observe(request.params.gameId, request.params.playerId);
     case "game.act":
@@ -22,6 +50,17 @@ function dispatch(request: ProtocolRequest): unknown {
         request.params.gameId,
         request.params.revision,
         request.params.actionId,
+      );
+    case "game.save":
+      return service.save(request.params.gameId);
+    case "game.restore":
+      return service.restore(request.params.saved as unknown as SavedGame);
+    case "game.drop":
+      return { dropped: service.drop(request.params.gameId) };
+    case "scorer.choose":
+      throw new EngineError(
+        "ILLEGAL_ACTION",
+        "scorer.choose requires the standalone Rust server (open-optcg-server --model ...)",
       );
   }
 }
