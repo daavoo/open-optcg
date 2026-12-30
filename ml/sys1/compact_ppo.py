@@ -372,7 +372,7 @@ class Rollouts:
             theirs = self.pick_build(their_leader, self.pilot_exact if (kind == "self" and self.pilot_exact) else None)
             decks = {seat: mine, other: theirs}
 
-            if kind in ("league", "exploiter") and (specialist := self.specialist_for(their_leader)):
+            if (kind == "exploiter" or (kind == "league" and self.pilot_leader)) and (specialist := self.specialist_for(their_leader)):
                 opponent = (other, *specialist)
             spec = {"id": slot, **decks, "rules": "none", "seed": f"{self.seed}-{slot}-{self.generation[slot]}"}
             self.generation[slot] += 1
@@ -775,7 +775,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--opponent-adapters",
-        help="JSON mapping Leader codes to specialist checkpoints: a league opponent plays that specialist when its Leader has one, so the opponent is the model we ship",
+        help="JSON mapping Leader codes to specialist checkpoints: used for --exploiter-share games (and as rival opponents in --leader adapter runs)",
     )
     parser.add_argument("--kick", type=float, default=1.0, help="weight of the --teacher cross-entropy")
     parser.add_argument(
