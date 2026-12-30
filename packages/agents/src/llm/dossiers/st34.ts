@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st34Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple) Charlotte Katakuri - Starter Deck 34",
+  deckId: "OP11-062#10",
   archetype:
     "Base ST34 Purple Big Mom Pirates: the Leader's top-of-deck peek turns every cost-guess effect into a certainty, funded by DON!! ramp",
   gamePlan: [

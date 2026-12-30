@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op11ShirahoshiTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green/Yellow) Shirahoshi - 3rd Place ChinoizeCup #125",
+  deckId: "OP11-022#3",
   archetype:
     "Green/Yellow {Neptunian} midrange behind OP11-022, as the EB-05 field builds it: a Leader that cannot attack and plays a {Neptunian} or [Megalo] for one DON!! every turn, with Life-adding cards that put a fresh face-down card on top to pay for it again, and OP17-022 Shanks to rest the opposing board for the removal to finish.",
   gamePlan: [

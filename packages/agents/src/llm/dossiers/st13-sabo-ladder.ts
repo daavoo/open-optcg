@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st13SaboLadderDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Yellow) Sabo - OP18 Ladder List",
+  deckId: "ST13-001#7",
   archetype:
     "Red/Yellow Big Mom / Life-control midrange: pairs ST13-001 Sabo's ability to tuck a cost 3+, 7000+ power Character face-up into Life for a +2000 defensive/offensive buff with high-value top-end Characters and Yellow life triggers.",
   gamePlan: [

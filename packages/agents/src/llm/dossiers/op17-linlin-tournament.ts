@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17LinlinTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Yellow) Charlotte Linlin - ChinoizeCup #121",
+  deckId: "OP17-099#7",
   archetype:
     "Yellow OP17-099 Charlotte Linlin as a Life-bank with a yellow toolbox: the {Big Mom Pirates} 4000 [Trigger] bodies and the 10-cost OP17-112 that makes them 8000, plus OP15-113 Zoro, EB04-058 Borsalino and OP16-119 Teach adding Life cards off the top of the deck, OP11-106 Zeus as removal, and OP14-104 Gecko Moria and Teach as Triggers that answer an attack.",
   gamePlan: [

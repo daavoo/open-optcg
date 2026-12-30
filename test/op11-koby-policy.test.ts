@@ -4,9 +4,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-const KOBY = "(Red/Black) Koby - Top 16 Wolverhampton Regional 2026-07-19";
+const KOBY = "OP11-001#5";
 // Katakuri prevents matchup modules from intercepting Koby's own rules.
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP11-001";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op16LuffyTcgplayerDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green/Blue) Monkey.D.Luffy - TCGplayer EB-05 Heroines Vol.2",
+  deckId: "OP16-022#7",
   archetype:
     "Green/Blue OP16-022 Monkey.D.Luffy as an {Impel Down} draw-and-develop deck: cheap Characters that draw or dig for another {Impel Down} card fill the board, the Leader's once-per-turn [Activate: Main] sets 2 rested DON!! active while every Character you control is {Impel Down}, and the refunded DON!! go into 6000-power Prisoners, Buggy and Crocodile, with OP16-032 Boa Hancock's Unblockable 9000 to close.",
   gamePlan: [

@@ -5,14 +5,12 @@ import {
   type BlockIcon,
   type DeckFormat,
 } from "@one-piece-sim/cards";
-import { formatDeckManifests } from "./generated.js";
+import { validateDeck } from "./legality.js";
 import {
-  COMMUNITY_DECK_IDS,
-  communityDeckManifests,
-  type CommunityDeckId,
-} from "./community-manifests.js";
-import { deckFormat, type DeckManifest } from "./index.js";
-export { COMMUNITY_DECK_IDS, type CommunityDeckId };
+  DEFAULT_DECK_INDEX,
+  LEADER_DECKS,
+  LEADER_IDS,
+} from "./leaders/index.js";
 
 export interface DeckCardRow {
   deckId: string;
@@ -25,9 +23,36 @@ export interface DeckCardRow {
   blocks: readonly BlockIcon[];
 }
 
-export const SECONDARY_SOURCE_ONLY: readonly string[] = ["P-163"];
+export const SECONDARY_SOURCE_ONLY: readonly string[] = ["P-163", "P-149"];
 
-function rowsFor(deckId: string, deck: DeckManifest): DeckCardRow[] {
+interface DefaultDeck {
+  deckId: string;
+  leader: string;
+  cards: Readonly<Record<string, number>>;
+  format: DeckFormat;
+}
+
+const defaultDecks: readonly DefaultDeck[] = LEADER_IDS.map((leader) => {
+  const decks = LEADER_DECKS[leader] ?? [];
+  const rawIdx = DEFAULT_DECK_INDEX[leader] ?? 0;
+  const idx = rawIdx >= 0 && rawIdx < decks.length ? rawIdx : 0;
+  const cards = decks[idx] ?? {};
+  const format: DeckFormat =
+    validateDeck({ leader, cards: { ...cards }, format: "standard" }).errors
+      .length === 0
+      ? "standard"
+      : "extra";
+  return {
+    deckId: `${leader}#${String(idx)}`,
+    leader,
+    cards,
+    format,
+  };
+});
+
+const defaultDeckById = new Map(defaultDecks.map((d) => [d.deckId, d]));
+
+function rowsFor(deck: DefaultDeck): DeckCardRow[] {
   return [
     [deck.leader, "leader", 1] as const,
     ...Object.entries(deck.cards).map(
@@ -36,41 +61,20 @@ function rowsFor(deckId: string, deck: DeckManifest): DeckCardRow[] {
   ].map(([cardNumber, role, quantity]) => {
     const card = requireKnownCard(cardNumber);
     return {
-      deckId,
+      deckId: deck.deckId,
       cardNumber,
       role,
       quantity,
       officialTextHash: card.officialTextHash ?? "",
       sourceMatch: card.sourceMatch ?? false,
-      format: deckFormat(deck),
+      format: deck.format,
       blocks: cardBlockIcons(cardNumber),
     };
   });
 }
 
-export const formatDeckCardRows: readonly DeckCardRow[] =
-  formatDeckManifests.flatMap((deck) => rowsFor(deck.id, deck as DeckManifest));
-
-export const communityDeckCardRows: readonly DeckCardRow[] =
-  COMMUNITY_DECK_IDS.flatMap((deckId) =>
-    rowsFor(deckId, communityDeckManifests[deckId]),
-  );
-
-export const deckCardRows: readonly DeckCardRow[] = [
-  ...formatDeckCardRows,
-  ...communityDeckCardRows,
-];
-
-const shippedDecks = new Map<string, DeckManifest>([
-  ...formatDeckManifests.map((deck): [string, DeckManifest] => [
-    deck.id,
-    deck as DeckManifest,
-  ]),
-  ...COMMUNITY_DECK_IDS.map((deckId): [string, DeckManifest] => [
-    deckId,
-    communityDeckManifests[deckId],
-  ]),
-]);
+export const deckCardRows: readonly DeckCardRow[] =
+  defaultDecks.flatMap(rowsFor);
 
 export function validateDeckCardRows(
   rows: readonly DeckCardRow[] = deckCardRows,
@@ -79,7 +83,7 @@ export function validateDeckCardRows(
   const rowKeys = new Set<string>();
 
   for (const deckId of new Set(rows.map((row) => row.deckId))) {
-    const deck = shippedDecks.get(deckId);
+    const deck = defaultDeckById.get(deckId);
     const deckRows = rows.filter((row) => row.deckId === deckId);
     const leaders = deckRows.filter((row) => row.role === "leader");
     const deckSize = deckRows
@@ -89,7 +93,7 @@ export function validateDeckCardRows(
       errors.push(`${deckId}: expected leader ${deck?.leader ?? "(unknown)"}`);
     }
     if (deckSize !== 50)
-      errors.push(`${deckId}: expected 50 cards, got ${deckSize}`);
+      errors.push(`${deckId}: expected 50 cards, got ${String(deckSize)}`);
   }
 
   for (const row of rows) {

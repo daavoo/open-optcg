@@ -13,8 +13,8 @@ import { scenario, type Game } from "./support/index.js";
 function xebecTurn(): Game {
   return scenario()
     .decks(
-      "(Blue) Rocks.D.Xebec - Official Feature Deck",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP17-039#30",
+      "ST21-001#20",
     )
     .seed("xebec-when-attacking-0")
     .keepBothHands()

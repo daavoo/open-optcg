@@ -12,34 +12,34 @@ import { deckManifests, SELECTABLE_DECK_IDS } from "@one-piece-sim/decks";
 
 describe("LLM deck dossiers", () => {
   it("lists exactly the decks the LLM seat may pilot", () => {
-    expect(DOSSIER_DECK_IDS.has("(Red) Monkey.D.Luffy - Starter Deck 31")).toBe(
+    expect(DOSSIER_DECK_IDS.has("ST21-001#20")).toBe(
       true,
     );
-    expect(DOSSIER_DECK_IDS.has("(Green) Roronoa Zoro - Starter Deck 32")).toBe(
+    expect(DOSSIER_DECK_IDS.has("OP12-020#11")).toBe(
       true,
     );
-    expect(DOSSIER_DECK_IDS.has("(Yellow) Eustass Kid - Starter Deck 36")).toBe(
+    expect(DOSSIER_DECK_IDS.has("OP10-099#12")).toBe(
       true,
     );
     expect(
-      DOSSIER_DECK_IDS.has("(Blue/Yellow) Nami - Official Feature Deck"),
+      DOSSIER_DECK_IDS.has("OP11-041#14"),
     ).toBe(true);
-    expect(DOSSIER_DECK_IDS.has("(Purple) Enel - Official Feature Deck")).toBe(
+    expect(DOSSIER_DECK_IDS.has("OP15-058#25")).toBe(
       true,
     );
-    expect(DOSSIER_DECK_IDS.has("(Green) Shanks - Official Feature Deck")).toBe(
+    expect(DOSSIER_DECK_IDS.has("OP17-020#19")).toBe(
       true,
     );
     expect(
       DOSSIER_DECK_IDS.has(
-        "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
+        "OP16-022#18",
       ),
     ).toBe(true);
     for (const deckId of DOSSIER_DECK_IDS) {
       expect(deckManifests[deckId]).toBeDefined();
     }
     for (const deckId of SELECTABLE_DECK_IDS) {
-      expect(DOSSIER_DECK_IDS.has(deckId)).toBe(true);
+      expect(deckStrategyDossier(deckId).archetype.length).toBeGreaterThan(0);
     }
     expect(DOSSIER_DECK_IDS.has("CUSTOM-1")).toBe(false);
   });
@@ -62,9 +62,9 @@ describe("LLM deck dossiers", () => {
   });
 
   it("describes the exact base ST31 manifest", () => {
-    const manifest = deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!;
+    const manifest = deckManifests["ST21-001#20"]!;
     const dossier = deckDossierPrompt(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "ST21-001#20",
       manifest,
     ) as {
       strategy: {
@@ -77,7 +77,7 @@ describe("LLM deck dossiers", () => {
     };
 
     expect(dossier.strategy.deckId).toBe(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "ST21-001#20",
     );
     expect(dossier.strategy.archetype).toContain("Base ST31");
     expect(dossier.cards.reduce((total, card) => total + card.count, 0)).toBe(
@@ -97,8 +97,8 @@ describe("LLM deck dossiers", () => {
 
   it("labels the seat's own weaknesses rather than nesting them in its plan", () => {
     const dossier = deckDossierPrompt(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
+      "ST21-001#20",
+      deckManifests["ST21-001#20"]!,
     ) as {
       strategy: { priorities: string[]; counterplay?: unknown };
       howOpponentsBeatThisDeck: string[];
@@ -109,16 +109,16 @@ describe("LLM deck dossiers", () => {
       "Remove or rest Sanji",
     );
     expect(dossier.strategy.priorities.join(" ")).not.toContain(
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "OP10-099#12",
     );
   });
 
   it("carries ST36 matchup guidance on ST36's own counterplay", () => {
     const context = llmMatchContext(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      deckManifests["(Yellow) Eustass Kid - Starter Deck 36"]!,
+      "ST21-001#20",
+      deckManifests["ST21-001#20"]!,
+      "OP10-099#12",
+      deckManifests["OP10-099#12"]!,
     ) as { opponentScouting: { counterplay: string[] } };
 
     expect(context.opponentScouting.counterplay.join(" ")).toContain(
@@ -128,10 +128,10 @@ describe("LLM deck dossiers", () => {
 
   it("gives the LLM its exact deck but only public opponent scouting", () => {
     const context = llmMatchContext(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
-      "(Green) Roronoa Zoro - Starter Deck 32",
-      deckManifests["(Green) Roronoa Zoro - Starter Deck 32"]!,
+      "ST21-001#20",
+      deckManifests["ST21-001#20"]!,
+      "OP12-020#11",
+      deckManifests["OP12-020#11"]!,
     ) as {
       selfDeck: { cards: Array<{ count: number }> };
       opponentScouting: {
@@ -164,7 +164,7 @@ describe("LLM deck dossiers", () => {
 
   it("tells both seats which constructed format a list is built for", () => {
     const standardDeckId =
-      "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10";
+      "OP13-004#7";
     const standard = deckDossierPrompt(
       standardDeckId,
       deckManifests[standardDeckId]!,
@@ -172,7 +172,7 @@ describe("LLM deck dossiers", () => {
     expect(standard.format).toContain("Standard");
 
     const extraManifest = {
-      ...deckManifests["(Green) Roronoa Zoro - OP17 Post-Ban List"]!,
+      ...deckManifests["OP12-020#6"]!,
       format: "extra" as const,
     };
     const extra = deckDossierPrompt(extraManifest.id, extraManifest) as {
@@ -191,7 +191,7 @@ describe("LLM deck dossiers", () => {
   });
 
   it("provides exact deck context and curated scouting for OP16 Nami", () => {
-    const deckId = "(Blue/Yellow) Nami - Official Feature Deck";
+    const deckId = "OP11-041#14";
     const manifest = deckManifests[deckId]!;
     const dossier = deckDossierPrompt(deckId, manifest) as {
       strategy: {
@@ -229,7 +229,7 @@ describe("LLM deck dossiers", () => {
   });
 
   it("describes Enel's playable gift and finisher sequence", () => {
-    const deckId = "(Purple) Enel - Official Feature Deck";
+    const deckId = "OP15-058#25";
     const dossier = deckDossierPrompt(deckId, deckManifests[deckId]!) as {
       strategy: {
         gamePlan: string[];
@@ -254,7 +254,7 @@ describe("LLM deck dossiers", () => {
 });
 
 describe("the dossier a deck the player built borrows", () => {
-  const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
+  const ST31 = "ST21-001#20";
 
   it("finds the shipped decks that play one Leader", () => {
     const leader = deckManifests[ST31]!.leader;

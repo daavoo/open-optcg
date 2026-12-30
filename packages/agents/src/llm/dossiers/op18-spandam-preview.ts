@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op18SpandamPreviewDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+  deckId: "OP18-079#4",
   archetype:
     "Black/Yellow OP18-079 Spandam as an all-yellow {CP9} Trigger deck. Almost every card carries a [Trigger] that turns on with a CP Leader, Kaku, Kalifa and Kumadori put CP cards from hand into Life face-up, and the Leader buys extra Life off the deck, so each hit the opponent lands pays you a card or a removal. Rob Lucci and Jabra take the opponent's Life without attacking.",
   gamePlan: [

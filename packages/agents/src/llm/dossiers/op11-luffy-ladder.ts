@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op11LuffyLadderDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue/Purple) Monkey.D.Luffy - OP18 Ladder List",
+  deckId: "OP11-040#0",
   archetype:
     "Blue/Purple 6000-power ramp control: ramps to 8+ DON!! quickly to turn on OP11-040 Monkey.D.Luffy's [Start of Your Turn] top-5 {Straw Hat Crew} search, then chains 9-cost bosses.",
   gamePlan: [

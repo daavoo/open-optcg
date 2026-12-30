@@ -3,8 +3,8 @@ import { currentPower, hasKeyword } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Green/Yellow) Shirahoshi - Official Feature Deck";
-const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
+const DECK = "OP11-022#14";
+const OPPONENT = "OP12-020#11";
 
 const COST_2 = "ST31-003";
 const COST_3 = "OP10-054";

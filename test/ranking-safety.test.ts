@@ -8,8 +8,8 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 
 import { instance, scenario } from "./support/index.js";
 
-const DECK = "(Red/Green) Luffy & Ace - Starter Deck 30";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const DECK = "ST30-001#25";
+const OPPONENT = "OP11-062#10";
 
 function searchOptions() {
   const game = scenario()

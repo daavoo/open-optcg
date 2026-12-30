@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17ShanksDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green) Shanks - Official Feature Deck",
+  deckId: "OP17-020#19",
   archetype: "OP-17 Green Shanks rest-lock control",
   gamePlan: [
     "Rest an opposing Character with a Character effect, then spend the Leader's [Activate: Main] -- trash 1 card from hand or rest 1 DON!! -- to stop that Character becoming active in the opponent's next Refresh Phase. A Character that never wakes is a body removed without removal.",

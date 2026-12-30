@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op12KoalaTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black/Yellow) Koala - 30th Place ChinoizeCup #113",
+  deckId: "OP12-081#7",
   archetype:
     "Black/Yellow {Revolutionary Army} midrange behind OP12-081, as the OP-17 field builds it: the 4-cost bodies that count as cost 8, a Yellow package that refills your own Life and plays bodies off [Trigger]s, and two 8-cost Characters that only a multicolored Leader gets the most from.",
   gamePlan: [

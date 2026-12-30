@@ -13,8 +13,8 @@ describe("a play veto and a development veto in the same turn", () => {
   function deadlockedTurn() {
     return scenario()
       .decks(
-        "(Black/Yellow) Marshall.D.Teach - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP16-080#14",
+        "ST21-001#20",
       )
       .seed("format-veto-deadlock")
       .bareTable()
@@ -67,8 +67,8 @@ describe("a play veto and a development veto in the same turn", () => {
   it("keeps reserving it while the play is one the seat would actually make", () => {
     const game = scenario()
       .decks(
-        "(Black/Yellow) Marshall.D.Teach - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP16-080#14",
+        "ST21-001#20",
       )
       .seed("format-veto-deadlock-open")
       .bareTable()

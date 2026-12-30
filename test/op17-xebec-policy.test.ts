@@ -48,8 +48,8 @@ function submit(state: GameState, action: LegalAction): GameState {
 function xebecState(): GameState {
   let state = createGame({
     gameId: "op17-xebec-policy",
-    p1: resolveDeck("(Purple) Charlotte Katakuri - Starter Deck 34"),
-    p2: resolveDeck("(Blue) Rocks.D.Xebec - Official Feature Deck"),
+    p1: resolveDeck("OP11-062#10"),
+    p2: resolveDeck("OP17-039#30"),
     seed: "op17-xebec-policy-seed",
   });
   for (let seat = 0; seat < 2; seat += 1) {

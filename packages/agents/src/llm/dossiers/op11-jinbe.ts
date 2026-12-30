@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op11JinbeDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green) Jinbe - Official Feature Deck",
+  deckId: "OP11-021#4",
   archetype:
     "Green {Fish-Man} midrange behind OP11-021: a Leader whose [End of Your Turn] sets one of your {Fish-Man} or {Merfolk} Characters and one DON!! active while you hold 6 or fewer cards, so you block and pay on your opponent's turn, in a fifty that rests the opposing board and attacks rested Characters.",
   gamePlan: [

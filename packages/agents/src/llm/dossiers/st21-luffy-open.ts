@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st21LuffyOpenDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Monkey.D.Luffy - Open OPTCG",
+  deckId: "ST21-001#7",
   archetype:
     "Red ST21-001 Monkey.D.Luffy as a Rush deck: the Leader, Thousand Sunny, ST21-014 Luffy, OP15-012 Buggy and P-101 Chopper hand out rested DON!!, and given DON!! is what switches on [Rush] for Zoro, Sanji and ST31-004 Luffy.",
   gamePlan: [

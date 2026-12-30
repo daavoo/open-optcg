@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op13LuffyHiroshimaDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12",
+  deckId: "OP13-001#0",
   archetype:
     "Red/Green OP13-001 Monkey.D.Luffy as a Straw Hat Crew DON!!-refresh tempo deck: searchers (EB04-002 Jewelry Bonney, OP01-016 Nami, ST31-005 Thousand Sunny) assemble bodies that stand DON!! back up at end of turn (OP13-027 Sanji, OP14-022 Usopp, OP14-031 Nami, OP18-031 Nico Robin, OP18-118 Monkey.D.Luffy) so the Leader's [On Your Opponent's Attack] stays funded behind removal protection from OP15-009 Koby, OP18-026 Sanji and OP18-031 Nico Robin.",
   gamePlan: [

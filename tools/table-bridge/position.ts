@@ -13,9 +13,8 @@ import {
 } from "@one-piece-sim/engine-core";
 import { cards } from "@one-piece-sim/cards";
 import {
-  deckBuildsFor,
+  defaultDeckId,
   deckManifests,
-  recommendedDeckFor,
 } from "@one-piece-sim/decks";
 import type { PlayerId, ResolvedDeck } from "@one-piece-sim/protocol";
 import type {
@@ -69,18 +68,11 @@ function syntheticDeckForLeader(leader: string): string[] {
 function deckListFor(side: SimSide): string[] {
   if (side.deckList) return side.deckList;
   const leader = side.leader.cardNumber;
-  const deckId = recommendedDeckFor(leader);
   const manifest =
-    (deckId ? deckManifests[deckId] : undefined) ??
+    deckManifests[defaultDeckId(leader)] ??
     Object.values(deckManifests).find((list) => list.leader === leader);
   if (manifest) {
     return Object.entries(manifest.cards).flatMap(([card, copies]) =>
-      Array<string>(copies).fill(card),
-    );
-  }
-  const build = deckBuildsFor(leader)[0];
-  if (build) {
-    return Object.entries(build.cards).flatMap(([card, copies]) =>
       Array<string>(copies).fill(card),
     );
   }

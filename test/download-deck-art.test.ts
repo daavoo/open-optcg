@@ -26,8 +26,8 @@ describe("deck art downloader", () => {
 
   it("creates an import-safe default and needs a target", () => {
     expect(() => parseOptions([])).toThrow("Usage:");
-    const options = parseOptions(["(Red) Monkey.D.Luffy - Starter Deck 31"]);
-    expect(options.deckIds).toEqual(["(Red) Monkey.D.Luffy - Starter Deck 31"]);
+    const options = parseOptions(["ST21-001#20"]);
+    expect(options.deckIds).toEqual(["ST21-001#20"]);
     expect(options.all).toBe(false);
     expect(options.output).toMatch(/local-art$/);
     expect(options.force).toBe(false);
@@ -36,7 +36,7 @@ describe("deck art downloader", () => {
 
   it("stores WebP by default and the source format with --raw", () => {
     expect(
-      parseOptions(["(Red) Monkey.D.Luffy - Starter Deck 31", "--raw"]).raw,
+      parseOptions(["ST21-001#20", "--raw"]).raw,
     ).toBe(true);
 
     expect(artExtension("ST31-001")).toBe(".webp");
@@ -70,7 +70,7 @@ describe("deck art downloader", () => {
     expect(options.all).toBe(true);
     expect(options.deckIds).toEqual([]);
     expect(() =>
-      parseOptions(["(Red) Monkey.D.Luffy - Starter Deck 31", "--all"]),
+      parseOptions(["ST21-001#20", "--all"]),
     ).toThrow("Usage:");
   });
 

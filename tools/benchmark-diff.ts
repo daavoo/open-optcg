@@ -28,10 +28,10 @@ function parse(argv: string[]): Options {
   const [before, after] = positional;
   if (!before || !after)
     throw new Error(
-      'Usage: benchmark:diff --deck "(Green) Roronoa Zoro - Starter Deck 32" before.json after.json',
+      'Usage: benchmark:diff --deck "OP12-020#11" before.json after.json',
     );
   return {
-    deck: flags.get("deck") ?? "(Green) Roronoa Zoro - Starter Deck 32",
+    deck: flags.get("deck") ?? "OP12-020#11",
     before,
     after,
   };

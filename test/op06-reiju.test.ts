@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
+import { deckManifests, loadDeck } from "@one-piece-sim/decks";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const LIST = "(Blue/Purple) Vinsmoke Reiju - Top 32 Regional 2025-09-27";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const LIST = "OP06-042#1";
+const OPPONENT = "ST21-001#20";
 const OTHER_LEADER = "OP12-081";
 
 const LOOK = [
@@ -48,7 +48,6 @@ describe("the Regional Reiju list", () => {
   it("is a legal 50 under the OP06-042 Leader, shelved under Tournaments", () => {
     expect(loadDeck(LIST)).toHaveLength(50);
     expect(deckManifests[LIST]?.leader).toBe("OP06-042");
-    expect(deckShelf(LIST)).toBe("tournament");
   });
 });
 

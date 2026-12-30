@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op10SugarLadderDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Purple) Sugar - OP18 Ladder List",
+  deckId: "OP10-003#8",
   archetype:
     "Red/Purple Donquixote Pirates control: reacts on the opponent's turn with defensive Events, ramping active DON!! with Sugar's Leader ability when an Event fires and keeping DON!! up at End of Turn.",
   gamePlan: [

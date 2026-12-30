@@ -76,8 +76,8 @@ describe("Node/browser replay parity", () => {
       version: 1,
       seed: "browser-parity-v1",
       decks: {
-        p1: "(Red) Monkey.D.Luffy - Starter Deck 31",
-        p2: "(Green) Roronoa Zoro - Starter Deck 32",
+        p1: "ST21-001#20",
+        p2: "OP12-020#11",
       },
       actions: [],
       rules: {

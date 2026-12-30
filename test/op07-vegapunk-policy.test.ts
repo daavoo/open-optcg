@@ -4,9 +4,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-const VEGAPUNK = "(Yellow) Vegapunk - 1st Place Store Battle 2026-06-19";
+const VEGAPUNK = "OP07-097#1";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP07-097";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

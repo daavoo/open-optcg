@@ -9,8 +9,8 @@ describe("a rested DON!! gift goes where it can still be spent", () => {
   function afterTheLeaderSwung() {
     return scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red/Black) Sabo - Starter Deck 35",
+        "ST21-001#20",
+        "OP13-004#34",
       )
       .seed("rested-don-gift")
       .atTurn(7, { active: "p1" })
@@ -97,8 +97,8 @@ describe("the ST31 Leader's gift goes to a Character that can still attack", () 
     return (
       scenario()
         .decks(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Green) Shanks - Official Feature Deck",
+          "ST21-001#20",
+          "OP17-020#19",
         )
         .seed("st31-gift-locked")
         .atTurn(7, { active: "p1" })
@@ -166,8 +166,8 @@ describe("a Stage is not trashed for DON!! no attack can read", () => {
   function mobyDickInPlay(turn: number) {
     return scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Portgas.D.Ace - Official Feature Deck",
+        "ST21-001#20",
+        "OP16-001#23",
       )
       .seed("moby-dick-gift")
       .atTurn(turn, { active: "p2" })

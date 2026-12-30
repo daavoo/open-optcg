@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op14JinbeTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Jinbe - 11th Place ChinoizeCup #120",
+  deckId: "OP14-040#0",
   archetype:
     "Blue OP14-040 Jinbe as a Seven Warlords bounce deck: the Leader is both {Fish-Man} and {The Seven Warlords of the Sea}, so OP07-045 Jinbe, ST17-002 Trafalgar Law and ST17-004 Boa Hancock all work under it, and Jozu, Law, Gloriosa and OP14-049 Jinbe return or bottom the opponent's board while the Leader's discard hands DON!! to the {Fish-Man} attackers.",
   gamePlan: [

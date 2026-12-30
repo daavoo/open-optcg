@@ -12,8 +12,8 @@ import {
 const table = (seed: string) =>
   scenario()
     .decks(
-      "(Blue) Rebecca - Official Feature Deck",
-      "(Red/Blue) Lucy - Official Feature Deck",
+      "OP15-039#4",
+      "OP15-002#6",
     )
     .seed(seed)
     .atTurn(11, { active: "p1" })

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st23Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Shanks - Starter Deck 23",
+  deckId: "OP09-001#8",
   archetype:
     "ST-23 Red Red-Haired Pirates: a curve of 3-to-5-cost bodies that wins its battles with power cuts, topped by a 10000 Shanks that buffs the Leader",
   gamePlan: [

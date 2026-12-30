@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op18KarooPreviewDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release",
+  deckId: "OP18-001#5",
   archetype:
     "Red/Blue OP18-001 Karoo as a [Rush] aggro deck: the Leader gives every Character that is both {Animal} and {Alabasta} [Rush] and +1000 power, so most of the list attacks the turn it lands, and it draws a card the first time each turn one of your {Alabasta} Characters is K.O.'d. The Nefeltari Vivis find, cheat out and pump the bodies; Chaka and Pell turn spare cards into draws.",
   gamePlan: [

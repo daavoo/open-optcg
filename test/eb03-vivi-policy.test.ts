@@ -4,9 +4,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-const VIVI = "(Red/Blue) Nefeltari Vivi - Official Feature Deck";
+const VIVI = "EB03-001#16";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "EB03-001";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

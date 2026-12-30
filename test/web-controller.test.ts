@@ -6,6 +6,7 @@ import {
 } from "../packages/web/src/controller.js";
 import { rulesSeatLeader } from "../packages/web/src/rules-seat.js";
 import { deckManifests, SEALED_LEADER } from "@one-piece-sim/decks";
+import { formatDeckManifests } from "../packages/decks/src/generated.js";
 import { registeredDecks } from "@one-piece-sim/agents/local";
 import { rulesStamp } from "@one-piece-sim/engine-core";
 import {
@@ -15,8 +16,8 @@ import {
 import type { MatchConfig } from "../packages/web/src/controller.js";
 
 const config = {
-  p1Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-  p2Deck: "(Yellow) Eustass Kid - Starter Deck 36",
+  p1Deck: "ST21-001#20",
+  p2Deck: "OP10-099#12",
   p1Controller: "human",
   p2Controller: "rules",
   seed: "web-controller-test",
@@ -96,9 +97,40 @@ describe("BrowserGameController", () => {
       .filter((line) => line["kind"] === "decision")
       .map((line) => line["actionId"] as string);
 
+    const rawConfig = header["config"] as MatchConfig;
+    const st31 = formatDeckManifests[0];
+    const enel = {
+      id: "(Purple) Enel - Official Feature Deck",
+      format: "standard" as const,
+      leader: "OP15-058",
+      cards: {
+        "OP12-071": 4,
+        "OP15-061": 4,
+        "OP15-066": 2,
+        "OP15-067": 4,
+        "OP09-072": 4,
+        "OP12-063": 4,
+        "OP10-067": 1,
+        "OP15-118": 4,
+        "OP15-074": 4,
+        "OP15-075": 4,
+        "OP15-076": 4,
+        "OP15-077": 4,
+        "OP15-078": 4,
+        "OP05-077": 3,
+      },
+    };
     const controller = BrowserGameController.load({
       version: 1,
-      config: header["config"] as MatchConfig,
+      config: {
+        ...rawConfig,
+        p1CustomDeck: {
+          id: st31.id,
+          leader: st31.leader,
+          cards: { ...st31.cards },
+        },
+        p2CustomDeck: enel,
+      },
       actions,
     });
     const trace = controller.trace();
@@ -171,8 +203,8 @@ describe("the time limit a match is played under", () => {
 describe("saved match provenance", () => {
   it("stamps the rules a save was made under", () => {
     const controller = new BrowserGameController({
-      p1Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-      p2Deck: "(Green) Roronoa Zoro - Starter Deck 32",
+      p1Deck: "ST21-001#20",
+      p2Deck: "OP12-020#11",
       p1Controller: "human",
       p2Controller: "rules",
       seed: "provenance",
@@ -187,8 +219,8 @@ describe("saved match provenance", () => {
       BrowserGameController.load({
         version: 1,
         config: {
-          p1Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-          p2Deck: "(Green) Roronoa Zoro - Starter Deck 32",
+          p1Deck: "ST21-001#20",
+          p2Deck: "OP12-020#11",
           p1Controller: "human",
           p2Controller: "rules",
           seed: "provenance",

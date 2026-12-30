@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op12SanjiDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue/Purple) Sanji - Official Feature Deck",
+  deckId: "OP12-041#5",
   archetype:
     "Blue/Purple Event midrange behind OP12-041: a {Straw Hat Crew} Leader that activates a cheap Event from hand for one DON!!, in a fifty where half the cards are Events and the Characters grow with the Events in your trash.",
   gamePlan: [

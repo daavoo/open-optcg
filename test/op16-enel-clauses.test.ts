@@ -15,7 +15,7 @@ import {
   scenario,
 } from "./support/index.js";
 
-const DECK = "(Purple) Enel - Official Feature Deck";
+const DECK = "OP15-058#25";
 
 function effectOptions(state: GameState): string[] {
   return getLegalActions(state, state.activePlayer)
@@ -25,7 +25,7 @@ function effectOptions(state: GameState): string[] {
 
 function enel() {
   return scenario()
-    .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+    .decks(DECK, "ST21-001#20")
     .atTurn(5, { active: "p1" })
     .bareTable();
 }
@@ -38,7 +38,7 @@ describe("OP-16 Enel printed Blockers", () => {
     "%s blocks a declared attack and rests doing it",
     (cardNumber) => {
       const game = scenario()
-        .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+        .decks("ST21-001#20", DECK)
         .seed(`enel-blocker-${cardNumber}`)
         .atTurn(5, { active: "p1" })
         .bareTable()
@@ -248,7 +248,7 @@ describe("OP-16 Enel Counter Events", () => {
     "%s gives an [Enel] card +2000 during the battle",
     (cardNumber) => {
       const game = scenario()
-        .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+        .decks(DECK, "ST21-001#20")
         .seed(`enel-counter-${cardNumber}`)
         .atTurn(4, { active: "p2" })
         .bareTable()
@@ -376,7 +376,7 @@ describe("OP05-077 Gamma Knife", () => {
 
   it("OP05-077:positive adds an active DON!! from its Life Trigger", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op05-077-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [character("attacker", "OP11-003", { playedTurn: 1 })])

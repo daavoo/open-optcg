@@ -53,8 +53,8 @@ function st31Turn(options: {
     copies(count, "OP11-003", `${player}-life`);
   return scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Blue) Kuzan - Starter Deck 33",
+      "ST21-001#20",
+      "OP12-040#9",
     )
     .seed("archetype-rules")
     .bareTable()
@@ -266,12 +266,12 @@ describe("role reversal", () => {
 
 function posedTurn(
   self:
-    | "(Blue) Kuzan - Starter Deck 33"
-    | "(Purple) Charlotte Katakuri - Starter Deck 34"
-    | "(Red/Black) Sabo - Starter Deck 35"
-    | "(Yellow) Eustass Kid - Starter Deck 36",
+    | "OP12-040#9"
+    | "OP11-062#10"
+    | "OP13-004#34"
+    | "OP10-099#12",
   opponent:
-    "(Red) Monkey.D.Luffy - Starter Deck 31" | "(Blue) Kuzan - Starter Deck 33",
+    "ST21-001#20" | "OP12-040#9",
   options: {
     selfLife?: number;
     opponentLife?: number;
@@ -314,8 +314,8 @@ function playScore(
 describe("midrange archetype rules", () => {
   it("plays the biggest body the curve allows against a deck that is not control", () => {
     const game = posedTurn(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       {
         hand: [instance("small", "ST36-004"), instance("big", "OP10-101")],
       },
@@ -333,8 +333,8 @@ describe("midrange archetype rules", () => {
 
   it("says nothing against a control deck, where going wide was measured worse", () => {
     const game = posedTurn(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Blue) Kuzan - Starter Deck 33",
+      "OP10-099#12",
+      "OP12-040#9",
       {
         hand: [instance("small", "ST36-004"), instance("big", "OP10-101")],
       },
@@ -347,8 +347,8 @@ describe("midrange archetype rules", () => {
 
   it("refuses to spend DON!! on power while the board is still being built", () => {
     const game = posedTurn(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       {
         hand: [instance("body", "OP10-101")],
       },
@@ -366,8 +366,8 @@ describe("midrange archetype rules", () => {
 
   it("exempts a unit still waiting on its own [DON!! xN] condition", () => {
     const game = posedTurn(
-      "(Red/Black) Sabo - Starter Deck 35",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP13-004#34",
+      "ST21-001#20",
       {
         hand: [instance("body", "ST35-002")],
       },
@@ -386,8 +386,8 @@ describe("midrange archetype rules", () => {
 
   it("converts the board into Life once it is built and the clock is won", () => {
     const game = posedTurn(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       {
         selfBoard: [
           character("a", "OP10-101"),
@@ -412,8 +412,8 @@ describe("midrange archetype rules", () => {
 
   it("has no opinion about attacks before the board is built", () => {
     const game = posedTurn(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       {
         selfBoard: [character("a", "OP10-101")],
         opponentBoard: [character("chip", "OP11-003")],
@@ -431,8 +431,8 @@ describe("midrange archetype rules", () => {
 describe("control archetype rules", () => {
   it("no longer narrows development to [Blocker]s while losing the race", () => {
     const game = posedTurn(
-      "(Blue) Kuzan - Starter Deck 33",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP12-040#9",
+      "ST21-001#20",
       {
         opponentBoard: [
           character("big-a", "OP12-045"),
@@ -465,8 +465,8 @@ describe("control archetype rules", () => {
 
   it("blocks a survivable hit at its Life floor rather than absorbing it", () => {
     const game = posedTurn(
-      "(Blue) Kuzan - Starter Deck 33",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP12-040#9",
+      "ST21-001#20",
       {
         selfLife: 3,
         selfBoard: [character("blocker", "OP12-050")],
@@ -492,8 +492,8 @@ describe("control archetype rules", () => {
 
   it("leaves the Blocker alone once the hit has already been stopped", () => {
     const game = posedTurn(
-      "(Blue) Kuzan - Starter Deck 33",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP12-040#9",
+      "ST21-001#20",
       {
         selfLife: 3,
         selfBoard: [character("blocker", "OP12-050")],
@@ -519,8 +519,8 @@ describe("control archetype rules", () => {
 
   it("leaves a Character-targeted attack alone at the Life floor", () => {
     const game = posedTurn(
-      "(Blue) Kuzan - Starter Deck 33",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP12-040#9",
+      "ST21-001#20",
       {
         selfLife: 3,
         selfBoard: [
@@ -549,8 +549,8 @@ describe("control archetype rules", () => {
 
   it("leaves the Blocker alone above the Life floor", () => {
     const game = posedTurn(
-      "(Blue) Kuzan - Starter Deck 33",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP12-040#9",
+      "ST21-001#20",
       {
         selfLife: 4,
         selfBoard: [character("blocker", "OP12-050")],
@@ -578,8 +578,8 @@ describe("control archetype rules", () => {
 describe("deck profiles for ST33 to ST36", () => {
   it("ST33 stops an attacker rather than trading with it", () => {
     const game = posedTurn(
-      "(Blue) Kuzan - Starter Deck 33",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP12-040#9",
+      "ST21-001#20",
       {
         opponentBoard: [character("attacker", "OP12-045")],
         hand: [instance("freeze", "OP12-043"), instance("body", "OP12-045")],
@@ -603,8 +603,8 @@ describe("deck profiles for ST33 to ST36", () => {
 
   it("ST34 buys the DON!! refund before the bigger body", () => {
     const game = posedTurn(
-      "(Purple) Charlotte Katakuri - Starter Deck 34",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP11-062#10",
+      "ST21-001#20",
       {
         hand: [instance("ramp", "ST34-002"), instance("body", "OP11-068")],
       },
@@ -625,8 +625,8 @@ describe("deck profiles for ST33 to ST36", () => {
 
   it("ST35 reaches cost 8 through printed text, not printed cost", () => {
     const game = posedTurn(
-      "(Red/Black) Sabo - Starter Deck 35",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP13-004#34",
+      "ST21-001#20",
       {
         hand: [instance("kuma", "ST35-005"), instance("lindbergh", "ST35-002")],
       },
@@ -650,8 +650,8 @@ describe("deck profiles for ST33 to ST36", () => {
 
   it("ST35 puts the aura's DON!! on the Leader once the condition is met", () => {
     const game = posedTurn(
-      "(Red/Black) Sabo - Starter Deck 35",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP13-004#34",
+      "ST21-001#20",
       {
         selfBoard: [character("kuma", "ST35-005")],
       },
@@ -667,8 +667,8 @@ describe("deck profiles for ST33 to ST36", () => {
     );
     expect(leaderAttachment?.reason).toContain("for the whole board");
     const withoutEnabler = posedTurn(
-      "(Red/Black) Sabo - Starter Deck 35",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP13-004#34",
+      "ST21-001#20",
       {},
     ).build();
     expect(
@@ -682,8 +682,8 @@ describe("deck profiles for ST33 to ST36", () => {
   it("ST35 declines to pay for Life its own Leader is charging it for", () => {
     // Opponent must stay at 1 Life so mustStabilise does not turn off the tested rule.
     const game = posedTurn(
-      "(Red/Black) Sabo - Starter Deck 35",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP13-004#34",
+      "ST21-001#20",
       {
         selfLife: 4,
         opponentLife: 1,
@@ -716,8 +716,8 @@ describe("deck profiles for ST33 to ST36", () => {
 
   it("ST35 pays again once Life is below the penalty", () => {
     const game = posedTurn(
-      "(Red/Black) Sabo - Starter Deck 35",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP13-004#34",
+      "ST21-001#20",
       {
         selfLife: 3,
         opponentLife: 1,
@@ -748,8 +748,8 @@ describe("deck profiles for ST33 to ST36", () => {
 
   it("ST36 keeps a body inside the Leader's restand band", () => {
     const game = posedTurn(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       {
         selfBoard: [character("tiny", "ST36-004")],
         hand: [
@@ -777,8 +777,8 @@ describe("deck profiles for ST33 to ST36", () => {
 
   it("ST36 stops wanting one once the band is occupied", () => {
     const game = posedTurn(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       {
         selfBoard: [character("in-band", "ST36-002")],
         hand: [instance("another", "P-088")],
@@ -795,8 +795,8 @@ describe("deck profiles for ST33 to ST36", () => {
 
   it("ST36 absorbs a hit while ahead on Life, because its own cards read parity", () => {
     const game = posedTurn(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       {
         selfLife: 4,
         opponentLife: 2,
@@ -829,8 +829,8 @@ describe("deck profiles for ST33 to ST36", () => {
 
   it("ST36 defends once Life is level", () => {
     const game = posedTurn(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       {
         selfLife: 3,
         opponentLife: 3,

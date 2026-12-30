@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op12RayleighTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Silvers Rayleigh - 4th Place ChinoizeCup #124",
+  deckId: "OP12-001#0",
   archetype:
     "Red Event-reveal tempo behind OP12-001, as the first EB-05 field builds it: no card costs 5 or more, eighteen red Events feed every reveal, and cheap searchers and EB-05's Baby 5 and Nami keep a board of small bodies attacking above their size.",
   gamePlan: [

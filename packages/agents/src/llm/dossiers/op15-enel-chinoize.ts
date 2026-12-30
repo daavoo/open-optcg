@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op15EnelChinoizeDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple) Enel - 2nd Place ChinoizeCup 2026-08-25",
+  deckId: "OP15-058#9",
   archetype:
     "Purple Enel DON!! ramp behind OP15-058: a six-card DON!! deck spent on turn 2 to arm a 1-cost body, Holly giving every Ohm [Double Attack], four removal-proof OP15-118 Enels, the 0-cost thunder Events as both removal and Counters, and Franky and Vinsmoke Reiju as the Blockers.",
   gamePlan: [
@@ -33,9 +33,9 @@ export const op15EnelChinoizeDossier: DeckStrategyDossier = {
     "Franky's [On Play] costs DON!! −2 and a card from hand to draw 2. Pay it on a turn the DON!! were not going to attack; Senor Pink's DON!! −1 is cheaper and buys back the Event you need most.",
   ],
   commonVariants: [
-    '"(Purple) Enel - 1st Place Store Battle 2026-04-11" plays four OP07-064 Sanji, three OP15-060 Enel and four OP15-066 Satori where this list plays Gamma Knife, Franky and Senor Pink, with fewer Pudding. Expect more Blockers and 6-cost bodies from it and less removal.',
+    '"OP15-058#8" plays four OP07-064 Sanji, three OP15-060 Enel and four OP15-066 Satori where this list plays Gamma Knife, Franky and Senor Pink, with fewer Pudding. Expect more Blockers and 6-cost bodies from it and less removal.',
     "The EU Championship 26-27 S1 winning list runs ST10-010 Trafalgar Law and OP09-077 Gum-Gum Lightning, with fewer Holly and OP15-118, and no Vinsmoke Reiju.",
-    '"(Purple) Enel - Official Feature Deck", Bandai\'s build, runs Franky and Reiju as Blockers and no Holly. Against it, expect a finisher on turn 3 and a Blocker wall rather than Double Attack pressure.',
+    '"OP15-058#25", Bandai\'s build, runs Franky and Reiju as Blockers and no Holly. Against it, expect a finisher on turn 3 and a Blocker wall rather than Double Attack pressure.',
   ],
   commonCombos: [
     "Holly plus an Ohm that receives the Leader's four rested DON!!: a [Double Attack] swing on turn 2 or 3 that takes two Life through a 5000-power Leader, with Ohm's [When Attacking] −1000 on the way in.",

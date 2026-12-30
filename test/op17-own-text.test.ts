@@ -12,9 +12,9 @@ import {
 
 // Bandai OP-17 Q&A rulings (issue #405).
 
-const ELBAPH = "(Black) Monkey.D.Luffy - Official Feature Deck";
-const XEBEC = "(Blue) Rocks.D.Xebec - Official Feature Deck";
-const RED = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const ELBAPH = "OP17-079#24";
+const XEBEC = "OP17-039#30";
+const RED = "ST21-001#20";
 
 const elbaphTable = (seed: string) =>
   scenario()

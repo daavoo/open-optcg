@@ -9,8 +9,8 @@ import {
   scenario,
 } from "./support/index.js";
 
-const DECK = "(Blue/Black) Usopp - Official Feature Deck";
-const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
+const DECK = "OP10-042#0";
+const OPPONENT = "OP12-020#11";
 
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()

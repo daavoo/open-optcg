@@ -4,9 +4,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-const USOPP = "(Blue/Black) Usopp - Official Feature Deck";
+const USOPP = "OP10-042#0";
 // Katakuri has no matchup module that intercepts Usopp's own rules.
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP10-042";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op07VegapunkStoreBattleDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Yellow) Vegapunk - 1st Place Store Battle 2026-06-19",
+  deckId: "OP07-097#1",
   archetype:
     "Yellow {Egghead} Trigger midrange behind OP07-097: the Leader never attacks, it plays an {Egghead} body for one DON!! each turn or banks it face-up on Life, where a [Trigger] plays it again when it is turned over; this build adds Life-gain Characters and big Yellow finishers.",
   gamePlan: [

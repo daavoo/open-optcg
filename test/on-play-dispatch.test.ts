@@ -17,8 +17,8 @@ describe("[On Play] across play paths", () => {
   it("fires an imperative clause for a card an effect put on the field", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "ST21-001#20",
+        "ST21-001#20",
       )
       .seed("on-play-dispatch")
       .atTurn(3, { active: "p1" })
@@ -45,8 +45,8 @@ describe("[On Play] across play paths", () => {
   it("reaches every imperative clause from a card-played signal", () => {
     const state = createGame({
       gameId: "on-play-dispatch-registry",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "registry",
     });
     const unreachable = onPlayHandlerCards().filter((cardNumber) => {
@@ -67,8 +67,8 @@ describe("[On Play] across play paths", () => {
   it("keeps the nested [On Play] with the player whose card it is", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "ST21-001#20",
+        "ST21-001#20",
       )
       .seed("nested-on-play-chooser")
       .atTurn(4, { active: "p2" })

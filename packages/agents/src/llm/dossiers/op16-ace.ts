@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op16AceDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Portgas.D.Ace - Official Feature Deck",
+  deckId: "OP16-001#23",
   archetype: "OP-16 Red Portgas.D.Ace Whitebeard Pirates aggro",
   gamePlan: [
     'The Leader is the whole deck: "[Activate: Main] [Once Per Turn] Up to 1 of your [Monkey.D.Luffy] Characters or up to 1 of your Characters with a type including \\"Whitebeard Pirates\\", with 8000 power or more, gains [Rush] during this turn." Play a big body and attack with it the same turn, every turn. Never spend the activation on a Character that could already attack -- the whole value is unlocking one that could not.',

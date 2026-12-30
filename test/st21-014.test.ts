@@ -5,7 +5,7 @@ import { character, scenario, type Game } from "./support/index.js";
 
 function table(options: { rested?: number; board?: string[] } = {}): Game {
   let builder = scenario()
-    .decks("(Red) Monkey.D.Luffy - Starter Deck 31", "FIXTURE-BLUE")
+    .decks("ST21-001#20", "FIXTURE-BLUE")
     .seed("st21-014-seed")
     .atTurn(3, { active: "p1" })
     .bareTable()

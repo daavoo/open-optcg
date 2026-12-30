@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op15RebeccaDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Rebecca - Official Feature Deck",
+  deckId: "OP15-039#4",
   archetype:
     "Mono-Blue {Dressrosa} tempo behind OP15-039: a Leader that cannot attack, but rests once a turn to bounce one of your {Dressrosa} Characters and play a cost-3 {Dressrosa} Character from hand for free. Cheap bodies that dig when replayed, a wide board of 3-cost attackers, and bounce removal.",
   gamePlan: [

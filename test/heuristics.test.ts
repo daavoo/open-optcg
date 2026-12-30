@@ -57,8 +57,8 @@ const alwaysPlaysFirst: PolicyModule = decideModule("greedy", (observation) => {
 
 describe("heuristic ranking", () => {
   const observation = firstMultiPlayState(
-    "(Red) Monkey.D.Luffy - Starter Deck 31",
-    "(Blue) Kuzan - Starter Deck 33",
+    "ST21-001#20",
+    "OP12-040#9",
     "heuristics-seed-1",
   );
 
@@ -267,8 +267,8 @@ describe("heuristic ranking", () => {
 
 describe("tactics vocabulary", () => {
   const observation = firstMultiPlayState(
-    "(Red) Monkey.D.Luffy - Starter Deck 31",
-    "(Blue) Kuzan - Starter Deck 33",
+    "ST21-001#20",
+    "OP12-040#9",
     "heuristics-seed-1",
   );
   const t = tactics(observation);
@@ -300,8 +300,8 @@ describe("tactics vocabulary", () => {
 describe("the veto tier resolves development first", () => {
   // Regression (open-optcg-trace(19).jsonl): single-pass veto hid attachments even when plays were already vetoed.
   const observation = firstMultiPlayState(
-    "(Red) Monkey.D.Luffy - Starter Deck 31",
-    "(Blue) Kuzan - Starter Deck 33",
+    "ST21-001#20",
+    "OP12-040#9",
     "heuristics-seed-1",
   );
 
@@ -419,8 +419,8 @@ function observationsByActionType(
 
 describe("typed terminals", () => {
   const found = observationsByActionType(
-    "(Red) Monkey.D.Luffy - Starter Deck 31",
-    "(Blue) Kuzan - Starter Deck 33",
+    "ST21-001#20",
+    "OP12-040#9",
     "heuristics-seed-1",
   );
 
@@ -480,8 +480,8 @@ describe("typed terminals", () => {
 
 describe("rule gates", () => {
   const observation = firstMultiPlayState(
-    "(Red) Monkey.D.Luffy - Starter Deck 31",
-    "(Blue) Kuzan - Starter Deck 33",
+    "ST21-001#20",
+    "OP12-040#9",
     "heuristics-seed-1",
   );
   const context = policyContext(observation);

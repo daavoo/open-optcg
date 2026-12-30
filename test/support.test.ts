@@ -6,8 +6,8 @@ describe("test/support scenario builder", () => {
   it("starts in mulligan and keeps both hands through legal actions", () => {
     const raw = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("support")
       .build();
@@ -15,8 +15,8 @@ describe("test/support scenario builder", () => {
 
     const kept = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("support")
       .keepBothHands()
@@ -29,8 +29,8 @@ describe("test/support scenario builder", () => {
   it("reaches a later turn by passing, so DON!! matches real play", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("support-turn")
       .atTurn(3, { active: "p1" })
@@ -46,8 +46,8 @@ describe("test/support scenario builder", () => {
   it("keeps the ten-DON!! total when a scenario places DON!! on the field", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("support-don")
       .keepBothHands()
@@ -68,8 +68,8 @@ describe("test/support scenario builder", () => {
     expect(() =>
       scenario()
         .decks(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Green) Roronoa Zoro - Starter Deck 32",
+          "ST21-001#20",
+          "OP12-020#11",
         )
         .seed("support-invalid")
         .keepBothHands()
@@ -86,8 +86,8 @@ describe("test/support scenario builder", () => {
   it("matches play-card by printed card number", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("support-play")
       .atTurn(3, { active: "p1" })
@@ -108,8 +108,8 @@ describe("test/support scenario builder", () => {
   it("names the offered actions when nothing matches", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("support-miss")
       .keepBothHands()

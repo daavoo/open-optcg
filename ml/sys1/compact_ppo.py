@@ -394,7 +394,7 @@ class Rollouts:
         self.replay_pool: list[tuple[dict, tuple[str, ...]]] = []
         if replay_starts and self.replay_prob > 0.0:
             pilot_leaders = {
-                self.leaders_map.get(d) or self.leaders_map.get(d.split(" ~ ", 1)[0], "")
+                self.leaders_map.get(d) or self.leaders_map.get(d.split("#", 1)[0], "")
                 for d in (pilot or ())
             } - {""}
             for snap in replay_starts:
@@ -412,7 +412,7 @@ class Rollouts:
         self.opp_pool_w: dict[str, float] | None = None
         if opponent_weights:
             def _leader_of(d: str) -> str:
-                return self.leaders_map.get(d) or self.leaders_map.get(d.split(" ~ ", 1)[0], "")
+                return self.leaders_map.get(d) or self.leaders_map.get(d.split("#", 1)[0], "")
             if self.opponent_pilot:
                 l_counts: dict[str, int] = {}
                 for d in self.opponent_pilot:
@@ -597,7 +597,7 @@ class Rollouts:
     def specialist_for(self, key: str) -> tuple[str, object] | None:
         """The opponent seat's policy when its Leader has a specialist
         (`--opponent-adapters`), as `(name, policy)`; `key` is a deck or a Leader."""
-        leader = self.leaders_map.get(key) or self.leaders_map.get(key.split(" ~ ", 1)[0], key)
+        leader = self.leaders_map.get(key) or self.leaders_map.get(key.split("#", 1)[0], key.split("#", 1)[0])
         policy = self.specialists.get(leader)
         return (f"specialist:{leader}", policy) if policy is not None else None
 
@@ -626,11 +626,8 @@ class Rollouts:
         return {d: [round(self.deck_rate(d), 3), round(float(p[i]), 4)] for i, d in enumerate(self.pilot_pool)}
 
     def vary(self, deck: str) -> str:
-        ids = self.variants.get(deck)
-        if ids is None and "~ OPlayTCG OP18 " in deck:
-            base = self.base_of.get(deck)
-            if base:
-                ids = [v for v in self.variants.get(base, ()) if "~ OPlayTCG OP18 " in v and v != deck]
+        base = self.base_of.get(deck, deck)
+        ids = self.variants.get(base)
         if ids and self.rng.random() < self.variant_share:
             return str(self.rng.choice(ids))
         return deck
@@ -1602,7 +1599,7 @@ def main() -> None:
                     by_teacher: dict[int, tuple[object, list[dict]]] = {}
                     for r in records:
                         dk = r["deck"]
-                        teacher = teachers.get(dk) or teachers.get(dk.split(" ~ ", 1)[0])
+                        teacher = teachers.get(dk) or teachers.get(dk.split("#", 1)[0])
                         if teacher is not None:
                             by_teacher.setdefault(id(teacher), (teacher, []))[1].append(r)
                     for teacher, group in by_teacher.values():
@@ -1635,7 +1632,7 @@ def main() -> None:
                         if "probs" not in rec:
                             continue
                         dk = rec.get("deck", "")
-                        t_pol = teachers.get(dk) or teachers.get(dk.split(" ~ ", 1)[0])
+                        t_pol = teachers.get(dk) or teachers.get(dk.split("#", 1)[0])
                         if t_pol is None or not getattr(t_pol, "lacks_v10", False):
                             continue
                         opts_rec = rec["compact"]["options"]

@@ -105,42 +105,31 @@ def top_leaders(count: int = 20, stats_obj: dict | None = None) -> list[str]:
     return [row["code"] for row in ranked(stats_obj)[:count]]
 
 
-# The site's own lists, in the order a Leader's most played build is preferred.
-POPULAR = (" ~ OPlayTCG OP18 Popular 1 (Dec 2026)", " ~ OPlayTCG OP18 Average (Dec 2026)")
+def _leader_of(deck: str, leaders: dict[str, str]) -> str:
+    return leaders.get(deck) or deck.split("#", 1)[0]
 
 
 def deck_list(stats_obj: dict | None = None, top: int = 20, tail: float = 0.004) -> list[str]:
-    """One deck per Leader the meta is played with: the site's own popular
-    build where the engine carries it, else its average build, else the base
-    list. The first `top` Leaders are the ones the cycle gives an adapter;
-    every Leader still at or over `tail` play rate is kept after them, which
-    is what leaves the off-meta seats in the pool."""
+    """One default deck per Leader (`<LEADER>#<index>`) the meta is played with:
+    the first `top` Leaders are the ones the cycle gives an adapter; every
+    Leader still at or over `tail` play rate is kept after them."""
     from .env import VectorEnv
-    from .evaluate import catalog, deck_leaders, deck_variants
+    from .evaluate import catalog, deck_leaders
 
     env = VectorEnv(2)
     try:
         decks, _ = catalog(env)
         leaders = deck_leaders(env)
-        variants = deck_variants(env)
     finally:
         env.close()
-    names = list(decks)
-    for extra in variants.values():
-        names += [name for name in extra if name not in names]
 
-    def leader_of(deck: str) -> str:
-        return leaders.get(deck) or leaders.get(deck.split(" ~ ", 1)[0], "")
-
+    by_leader = {_leader_of(deck, leaders): deck for deck in decks}
     picked: list[str] = []
     for rank, row in enumerate(ranked(stats_obj)):
         if rank >= top and row["playRate"] < tail:
             break
-        hits = [name for name in names if leader_of(name) == row["code"]]
-        if not hits:
-            continue
-        pick = next((h for suffix in POPULAR for h in hits if h.endswith(suffix)), hits[0])
-        picked.append(pick)
+        if row["code"] in by_leader:
+            picked.append(by_leader[row["code"]])
     return picked
 
 
@@ -161,44 +150,25 @@ def write_deck_list(path: Path, stats_obj: dict | None = None, top: int = 20,
 
 def deck_weights(stats_obj: dict | None = None, floor: float = 0.008,
                  temper: float = 0.5, meta_floor: float = 0.06) -> dict[str, float]:
-    """The learner's own deck draw: each Leader's primary meta base deck gets
-    its tempered play rate (`playRate ** temper + meta_floor`) so top-share
-    Leaders receive extra training without starving mid-table meta Leaders that
-    whole-format gates weight equally, while non-primary catalog decks stay at
-    `floor`. Scaled to mean 1."""
+    """The learner's own deck draw: each Leader's default deck (`<LEADER>#<index>`)
+    gets its tempered play rate (`playRate ** temper + meta_floor`) when at or
+    over 0.4% play rate, else `floor`. Scaled to mean 1."""
     from .env import VectorEnv
-    from .evaluate import catalog, deck_leaders, deck_variants
+    from .evaluate import catalog, deck_leaders
 
     env = VectorEnv(2)
     try:
         decks, _ = catalog(env)
         leaders = deck_leaders(env)
-        variants = deck_variants(env)
     finally:
         env.close()
-    names = list(decks)
-    for extra in variants.values():
-        names += [name for name in extra if name not in names]
-
-    def leader_of(deck: str) -> str:
-        return leaders.get(deck) or leaders.get(deck.split(" ~ ", 1)[0], "")
 
     play = {row["code"]: row["playRate"] for row in ranked(stats_obj)}
-    primary: dict[str, str] = {}
-    for code, rate in play.items():
-        if rate <= 0:
-            continue
-        hits = [name for name in names if leader_of(name) == code]
-        if hits:
-            pick = next((h for suffix in POPULAR for h in hits if h.endswith(suffix)), hits[0])
-            primary[code] = pick.split(" ~ ", 1)[0]
     weights = {}
     for deck in decks:
-        code = leaders.get(deck, "")
-        if primary.get(code) == deck and play.get(code, 0.0) >= 0.004:
-            weights[deck] = (play[code] ** temper) + meta_floor
-        else:
-            weights[deck] = floor
+        code = _leader_of(deck, leaders)
+        rate = play.get(code, 0.0)
+        weights[deck] = ((rate ** temper) + meta_floor) if rate >= 0.004 else floor
     mean = sum(weights.values()) / max(len(weights), 1)
     return {deck: round(weight / mean, 4) for deck, weight in weights.items()}
 
@@ -226,9 +196,7 @@ def write_deck_leaders(path: Path) -> int:
 
 def write_leader_lists(path: Path, stats_obj: dict | None = None, top: int = 10,
                        per: int = 5) -> int:
-    """The lists the site publishes for each of the most played Leaders -- its
-    Popular 1-4 and its Average build, as the engine names them. An adapter
-    pilots these, so it covers the Leader's decks and not one list of it."""
+    """Each top Leader's default deck followed by its first variants."""
     from .env import VectorEnv
     from .evaluate import catalog, deck_leaders, deck_variants
 
@@ -239,21 +207,13 @@ def write_leader_lists(path: Path, stats_obj: dict | None = None, top: int = 10,
         variants = deck_variants(env)
     finally:
         env.close()
-    names = list(decks)
-    for extra in variants.values():
-        names += [name for name in extra if name not in names]
 
-    def leader_of(deck: str) -> str:
-        return leaders.get(deck) or leaders.get(deck.split(" ~ ", 1)[0], "")
-
-    suffixes = [f" ~ OPlayTCG OP18 Popular {i} (Dec 2026)" for i in range(1, 5)]
-    suffixes.append(" ~ OPlayTCG OP18 Average (Dec 2026)")
+    by_leader = {_leader_of(deck, leaders): deck for deck in decks}
     out: dict[str, list[str]] = {}
     for row in ranked(stats_obj)[:top]:
-        hits = [name for name in names if leader_of(name) == row["code"]]
-        picks = [hit for suffix in suffixes if (hit := next((h for h in hits if h.endswith(suffix)), None))]
-        if picks:
-            out[row["code"]] = picks[:per]
+        base = by_leader.get(row["code"])
+        if base:
+            out[row["code"]] = [base, *variants.get(base, ())][:per]
     Path(path).write_text(json.dumps(out, indent=1) + "\n")
     return len(out)
 

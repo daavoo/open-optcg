@@ -1,9 +1,8 @@
 import { requireKnownCard } from "@one-piece-sim/cards";
 import {
-  SELECTABLE_DECK_IDS,
-  deckBuildsFor,
+  defaultDeckId,
   findDeckManifest,
-  recommendedDeckFor,
+  leaderDeckIds,
 } from "@one-piece-sim/decks";
 import { assetUrl } from "./assets.js";
 import { escapeHtml } from "./card-text.js";
@@ -35,30 +34,18 @@ export function leaderBuildOptions(
   leader: string,
   standings: DeckStandings | null = builtInDeckStandings(),
 ): BuildOption[] {
-  const recommended = recommendedDeckFor(leader);
+  const recommended = defaultDeckId(leader);
   const rates = standings?.builds ?? {};
   const rateOf = (id: string): DeckStanding | undefined =>
     Object.hasOwn(rates, id) ? rates[id] : undefined;
-  const shipped = SELECTABLE_DECK_IDS.filter(
-    (id) => findDeckManifest(id)?.leader === leader,
-  ).sort(
+  const ids = [...leaderDeckIds(leader)].sort(
     (left, right) =>
       Number(right === recommended) - Number(left === recommended),
   );
   const options = new Map<string, BuildOption>();
-  for (const id of shipped) {
+  for (const id of ids) {
     const rate = rateOf(id);
     options.set(id, { id, ...(rate ? { rate } : {}) });
-  }
-  for (const build of deckBuildsFor(leader)) {
-    const rate = rateOf(build.id);
-    const url = /https?:\/\/[^\s)]+/.exec(build.source)?.[0];
-    options.set(build.id, {
-      id: build.id,
-      source: build.source,
-      ...(url ? { sourceUrl: url } : {}),
-      ...(rate ? { rate } : {}),
-    });
   }
   const seen = new Set<string>();
   return orderByWinRate([...options.keys()], {

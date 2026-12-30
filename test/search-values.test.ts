@@ -54,8 +54,8 @@ describe("search tables", () => {
   it("orders by position, best first", () => {
     const game = scenario()
       .decks(
-        "(Red/Green) Luffy & Ace - Starter Deck 30",
-        "(Purple) Charlotte Katakuri - Starter Deck 34",
+        "ST30-001#25",
+        "OP11-062#10",
       )
       .seed("search-values")
       .atTurn(9, { active: "p1" })

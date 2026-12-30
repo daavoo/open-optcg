@@ -166,8 +166,8 @@ describe("inert trigger detection", () => {
   function hogbackFlip(trash: ReturnType<typeof instance>[]) {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Blue/Yellow) Nami - Official Feature Deck",
+        "ST21-001#20",
+        "OP11-041#14",
       )
       .seed("format-inert-trigger")
       .atTurn(3, { active: "p1" })
@@ -245,7 +245,7 @@ describe("inert trigger detection", () => {
     const game = hogbackFlip(TRACED_TRASH);
     const observation = observe(game.state, "p2");
     const action = await createRulesAgent(
-      "(Blue/Yellow) Nami - Official Feature Deck",
+      "OP11-041#14",
     ).chooseAction(observation);
     expect(action).toMatchObject({ type: "resolve-trigger", optionId: "skip" });
 
@@ -260,8 +260,8 @@ describe("dead self-buff trigger detection", () => {
   function newgateFlip(options: { attackerHasMoreAttacks: boolean }) {
     let builder = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Edward.Newgate - Official Feature Deck",
+        "ST21-001#20",
+        "OP17-001#13",
       )
       .seed("format-dead-buff-trigger")
       .bareTable()
@@ -338,7 +338,7 @@ describe("dead self-buff trigger detection", () => {
   it("banks the Life card instead, through the deck's own agent", async () => {
     const game = newgateFlip({ attackerHasMoreAttacks: false });
     const action = await createRulesAgent(
-      "(Red) Edward.Newgate - Official Feature Deck",
+      "OP17-001#13",
     ).chooseAction(observe(game.state, "p2"));
     expect(action).toMatchObject({ type: "resolve-trigger", optionId: "skip" });
 
@@ -356,8 +356,8 @@ describe("dead keyword grant detection", () => {
   ) {
     const game = scenario()
       .decks(
-        "(Blue) Rocks.D.Xebec - Official Feature Deck",
-        "(Purple) Charlotte Katakuri - Starter Deck 34",
+        "OP17-039#30",
+        "OP11-062#10",
       )
       .seed("format-dead-grant")
       .bareTable()
@@ -429,7 +429,7 @@ describe("dead keyword grant detection", () => {
   it("plays something else rather than burning the Event for nothing", async () => {
     const observation = observe(xebecHolding([]).state, "p1");
     const action = await createRulesAgent(
-      "(Blue) Rocks.D.Xebec - Official Feature Deck",
+      "OP17-039#30",
     ).chooseAction(observation);
     expect(action.type).not.toBe("activate-main");
   });

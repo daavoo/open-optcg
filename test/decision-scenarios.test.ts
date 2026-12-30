@@ -22,8 +22,8 @@ function card(instanceId: string, cardNumber: string) {
 function luffyFourDonIntoNami(): GameState {
   const state = createGame({
     gameId: "scenario-luffy-four-don",
-    p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-    p2: resolveDeck("(Blue/Yellow) Nami - Official Feature Deck"),
+    p1: resolveDeck("ST21-001#20"),
+    p2: resolveDeck("OP11-041#14"),
     seed: "scenario-luffy-four-don",
   });
   state.turn = 4;

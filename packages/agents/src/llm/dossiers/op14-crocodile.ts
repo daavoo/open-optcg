@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op14CrocodileDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black) Crocodile - Official Feature Deck",
+  deckId: "OP14-079#33",
   archetype:
     "Black {Baroque Works} midrange behind OP14-079: a Leader that K.O.s one of your own Baroque Works Characters to give an opposing Character -10 cost, in a fifty where most cards pay off either the K.O. or a Character at cost 0.",
   gamePlan: [

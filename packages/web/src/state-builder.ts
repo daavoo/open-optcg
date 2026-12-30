@@ -62,7 +62,7 @@ export const LEADER_KEYWORD_LIST: readonly LeaderKeywordName[] = [
   "Unblockable",
 ];
 
-export const FALLBACK_DECK_ID = "(Red) Monkey.D.Luffy - Starter Deck 31";
+export const FALLBACK_DECK_ID = "ST21-001#20";
 export const MAX_BOARD_SIZE = 5;
 
 export interface BoardCardDraft {

@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
+import { deckManifests, loadDeck } from "@one-piece-sim/decks";
 import { currentPower } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const LIST = "(Red) Portgas.D.Ace - FlameFlame 2026-10-04";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const LIST = "OP16-001#8";
+const OPPONENT = "ST21-001#20";
 
 describe("the Red Ace FlameFlame list", () => {
   it("is a legal 50 under the OP16-001 Leader, shelved under Tournaments", () => {
     expect(loadDeck(LIST)).toHaveLength(50);
     expect(deckManifests[LIST]?.leader).toBe("OP16-001");
-    expect(deckShelf(LIST)).toBe("tournament");
   });
 });
 

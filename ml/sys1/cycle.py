@@ -176,7 +176,7 @@ def meta_decks() -> list:
 
 def leader_of(deck: str) -> str:
     table = json.loads(DECK_LEADERS.read_text())
-    return table.get(deck) or table.get(deck.split(" ~ ", 1)[0], "")
+    return table.get(deck) or table.get(deck.split("#", 1)[0], "")
 
 
 def leaders_with_ranked_deck() -> list:

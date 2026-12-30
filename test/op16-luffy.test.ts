@@ -19,8 +19,8 @@ import { covers, fabricatedAttack, setTurnPlayer } from "./support/index.js";
 function leaderScenario(): GameState {
   const state = createGame({
     gameId: "op16-luffy-leader",
-    p1: resolveDeck("(Green/Blue) Monkey.D.Luffy - Official Feature Deck"),
-    p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+    p1: resolveDeck("OP16-022#18"),
+    p2: resolveDeck("ST21-001#20"),
     seed: "op16-luffy-leader",
   });
   state.phase = "main";
@@ -60,7 +60,7 @@ function submitMatchingResult(
 describe("OP16 Green/Blue Luffy rules", () => {
   it("loads the published 50-card list with eight Prisoners", () => {
     const manifest = requireSupportedDeck(
-      "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
+      "OP16-022#18",
     );
     const deck = loadDeck(manifest.id);
 

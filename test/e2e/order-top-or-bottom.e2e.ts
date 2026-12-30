@@ -15,8 +15,8 @@ test("a top-or-bottom placement offers both ends, in the composed order", async 
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "(Purple) Enel - Official Feature Deck",
-      p2Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
+      p1Deck: "OP15-058#25",
+      p2Deck: "ST21-001#20",
       p1Controller: "human",
       p2Controller: "rules",
       seed: "1",

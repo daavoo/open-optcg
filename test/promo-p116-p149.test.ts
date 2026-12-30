@@ -8,8 +8,8 @@ import {
   type Game,
 } from "./support/index.js";
 
-const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
+const P1 = "ST21-001#20";
+const P2 = "OP12-020#11";
 
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
@@ -35,7 +35,7 @@ function settle(game: Game): void {
 const pick = (game: Game, optionId: string) =>
   game.play({ type: "resolve-effect", optionId });
 
-const CROCODILE_DECK = "(Black) Crocodile - Official Feature Deck";
+const CROCODILE_DECK = "OP14-079#33";
 
 function koByAttack(game: Game, attackerId: string, targetId: string): void {
   game.play({

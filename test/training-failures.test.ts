@@ -8,8 +8,8 @@ import {
   type Game,
 } from "./support/index.js";
 
-const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
+const P1 = "ST21-001#20";
+const P2 = "OP12-020#11";
 
 const ids = (cards: readonly { instanceId: string }[]) =>
   cards.map((card) => card.instanceId);

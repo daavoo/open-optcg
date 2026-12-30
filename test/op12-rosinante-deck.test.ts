@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import {
   deckManifests,
-  deckShelf,
   loadDeck,
   validateDeck,
 } from "@one-piece-sim/decks";
@@ -11,9 +10,9 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 import { instance, scenario } from "./support/index.js";
 
 const LIST =
-  "(Purple/Yellow) Donquixote Rosinante - TCG Match Making EB05 2026-11-12 #9";
+  "OP12-061#8";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP12-061";
 
 describe("the TCG Match Making EB05 Rosinante list", () => {
@@ -26,7 +25,6 @@ describe("the TCG Match Making EB05 Rosinante list", () => {
       format: "standard",
       errors: [],
     });
-    expect(deckShelf(LIST)).toBe("tournament");
   });
 });
 

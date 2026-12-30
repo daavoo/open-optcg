@@ -4,9 +4,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-const IMU = "(Black) Imu - Official Feature Deck";
+const IMU = "OP13-079#10";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP13-079";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

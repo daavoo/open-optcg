@@ -59,8 +59,8 @@ function submit(
 function scenario(donCount = 8): GameState {
   const state = createGame({
     gameId: "op12-rosinante",
-    p1: resolveDeck("(Purple) Charlotte Katakuri - Starter Deck 34"),
-    p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+    p1: resolveDeck("OP11-062#10"),
+    p2: resolveDeck("ST21-001#20"),
     seed: "op12-rosinante-seed",
   });
   state.players.p1.leaderCardNumber = "OP12-061";

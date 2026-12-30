@@ -18,8 +18,8 @@ import {
 const table = (seed: string) =>
   scenario()
     .decks(
-      "(Red) Portgas.D.Ace - Official Feature Deck",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP16-001#23",
+      "ST21-001#20",
     )
     .seed(seed)
     .atTurn(11, { active: "p1" })
@@ -687,8 +687,8 @@ describe("the rules layer prices a hit in Life rather than in swings", () => {
   it("prices the Life it is facing, not the attacks", () => {
     const state = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Portgas.D.Ace - Official Feature Deck",
+        "ST21-001#20",
+        "OP16-001#23",
       )
       .seed("tactics-facing")
       .atTurn(12, { active: "p2" })

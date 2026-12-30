@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17NewgateChinoizeDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Edward.Newgate - ChinoizeCup #115",
+  deckId: "OP17-001#6",
   archetype:
     "Mono-Red {Whitebeard Pirates} defensive grind behind OP17-001, as the OP-17 online field builds it: a Leader that turns any card in hand into +4000 on the opponent's turn, a fifty of 6000-power bodies that feed two draw engines, and two Gol.D.Roger as the closer.",
   gamePlan: [

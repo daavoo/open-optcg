@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op16NamiDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue/Yellow) Nami - Official Feature Deck",
+  deckId: "OP11-041#14",
   archetype:
     "Blue/Yellow Nami hand-and-Life control with Thriller Bark recursion and high-cost Life stabilization",
   gamePlan: [

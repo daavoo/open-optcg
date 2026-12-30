@@ -9,8 +9,8 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, covers, instance, scenario } from "./support/index.js";
 
 const DECKS = [
-  "(Red) Monkey.D.Luffy - Starter Deck 31",
-  "(Green) Roronoa Zoro - Starter Deck 32",
+  "ST21-001#20",
+  "OP12-020#11",
 ] as const;
 
 const table = (seed: string) =>

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op13ImuDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black) Imu - Official Feature Deck",
+  deckId: "OP13-079#10",
   archetype:
     "Mono-Black {Five Elders} behind OP13-079 Imu: the game starts with OP13-099 The Empty Throne already in play, the early turns dig for Elders and fill the trash, and the late game plays 5000-power {Five Elders} Characters out of the trash all at once through OP13-082 Five Elders.",
   gamePlan: [

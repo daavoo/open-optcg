@@ -9,8 +9,8 @@ import {
   type Game,
 } from "./support/index.js";
 
-const P1 = "(Green/Purple) Monkey.D.Luffy - Official Feature Deck";
-const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
+const P1 = "EB02-010#11";
+const P2 = "OP12-020#11";
 
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });

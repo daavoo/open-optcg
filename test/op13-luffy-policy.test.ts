@@ -5,9 +5,9 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
 const LUFFY =
-  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12";
+  "OP13-001#0";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP13-001";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

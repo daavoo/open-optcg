@@ -15,12 +15,12 @@ import {
 import { resolveDeck } from "@one-piece-sim/decks";
 
 const formatDecks = [
-  "(Red) Monkey.D.Luffy - Starter Deck 31",
-  "(Green) Roronoa Zoro - Starter Deck 32",
-  "(Blue) Kuzan - Starter Deck 33",
-  "(Purple) Charlotte Katakuri - Starter Deck 34",
-  "(Red/Black) Sabo - Starter Deck 35",
-  "(Yellow) Eustass Kid - Starter Deck 36",
+  "ST21-001#20",
+  "OP12-020#11",
+  "OP12-040#9",
+  "OP11-062#10",
+  "OP13-004#34",
+  "OP10-099#12",
 ] as const;
 
 describe("Milestone 1 core hardening", () => {
@@ -34,8 +34,8 @@ describe("Milestone 1 core hardening", () => {
   it("rejects duplicate card identities and invalid DON!! conservation", () => {
     const state = createGame({
       gameId: "invalid-invariant",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "invalid-invariant",
     });
     state.players.p1.hand.push(state.players.p1.hand[0]!);
@@ -69,8 +69,8 @@ describe("Milestone 1 core hardening", () => {
   it("resumes nested reactions before later queued effects", () => {
     const state = createGame({
       gameId: "scheduler-continuations",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "scheduler-continuations",
     });
     state.players.p1.leaderCardNumber = "OP11-041";

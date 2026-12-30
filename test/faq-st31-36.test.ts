@@ -17,12 +17,12 @@ import {
 
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
-const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
-const ST33 = "(Blue) Kuzan - Starter Deck 33";
-const ST34 = "(Purple) Charlotte Katakuri - Starter Deck 34";
-const ST35 = "(Red/Black) Sabo - Starter Deck 35";
-const ST36 = "(Yellow) Eustass Kid - Starter Deck 36";
+const ST31 = "ST21-001#20";
+const ST32 = "OP12-020#11";
+const ST33 = "OP12-040#9";
+const ST34 = "OP11-062#10";
+const ST35 = "OP13-004#34";
+const ST36 = "OP10-099#12";
 
 const table = (
   seed: string,

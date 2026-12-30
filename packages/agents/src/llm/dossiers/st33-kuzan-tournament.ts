@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st33KuzanTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Kuzan - 1st Place Bandai Hiroshima",
+  deckId: "OP12-040#4",
   archetype:
     "Blue Navy control, the competitive build of the ST-33 starter: the same trash-from-hand draw engine, with Tashigi as a free opening search, Issho and Sakazuki in place of the vanilla bodies, and two 8-cost finishers on top.",
   gamePlan: [

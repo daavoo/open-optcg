@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op13RogerTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Purple) Gol.D.Roger - 1st Place OPTCGSim 2026-04-22",
+  deckId: "OP13-003#4",
   archetype:
     "Red/Purple DON!! ramp behind OP13-003, as an online event winner builds it: the {Roger Pirates} ramp bodies to reach ten DON!!, then 10000-plus top end -- P-107 and OP09-118 Gol.D.Roger and OP09-004 Shanks -- and Leader buffs in place of OP13-064.",
   gamePlan: [

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17NewgateDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Edward.Newgate - Official Feature Deck",
+  deckId: "OP17-001#13",
   archetype: "OP-17 (Red) Edward.Newgate {Whitebeard Pirates} defensive grind",
   gamePlan: [
     "Your hand is your Counter pile. Once per turn, on either player's attack, the Leader trashes one card from your hand and gives itself or one of your Characters +4000 for that battle. It does not care which card, and it has no board requirement -- so a card that prints no Counter, an Event you cannot afford, a 10-drop you will never cast are all worth exactly 4000 defence. That is why the list can run twenty-six cards that could otherwise do nothing in a battle.",

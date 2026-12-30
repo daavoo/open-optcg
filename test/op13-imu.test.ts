@@ -16,8 +16,8 @@ import {
   scenario,
 } from "./support/index.js";
 
-const IMU = "(Black) Imu - Official Feature Deck";
-const REBECCA = "(Blue) Rebecca - Official Feature Deck";
+const IMU = "OP13-079#10";
+const REBECCA = "OP15-039#4";
 
 const table = (seed: string) =>
   scenario().decks(IMU, REBECCA).seed(seed).atTurn(11, { active: "p1" });
@@ -735,7 +735,7 @@ describe("A Trigger raised while another effect is still resolving", () => {
 
   it("waits for the search, then offers the Trigger to its own player", () => {
     const game = scenario()
-      .decks(IMU, "(Blue/Yellow) Boa Hancock - Official Feature Deck")
+      .decks(IMU, "OP14-041#17")
       .seed("imu-deferred-trigger")
       .atTurn(11, { active: "p1" })
       .bareTable()

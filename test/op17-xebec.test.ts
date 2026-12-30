@@ -13,7 +13,7 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, instance, scenario } from "./support/index.js";
 
-const DECK = "(Blue) Rocks.D.Xebec - Official Feature Deck";
+const DECK = "OP17-039#30";
 
 function effectOptions(state: GameState): string[] {
   return getLegalActions(state, state.activePlayer)
@@ -61,7 +61,7 @@ describe("OP08-051 Buckin", () => {
 
   it("OP08-051:boundary resolves its On Play to nothing with no [Edward Weevil] on the board", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op08-051-boundary")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -84,7 +84,7 @@ describe("the deck plays a full game against the format", () => {
     let state = createGame({
       gameId: "op17-xebec-smoke",
       p1: resolveDeck(DECK),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "op17-xebec-smoke",
     });
     for (let step = 0; step < 4_000 && state.phase !== "finished"; step += 1) {

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st27Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black) Marshall.D.Teach - Starter Deck 27",
+  deckId: "OP09-081#44",
   archetype:
     "ST-27 Black Blackbeard Pirates: a removal-control deck that pays for its interaction with its own hand and gets the cards back out of its trash",
   gamePlan: [

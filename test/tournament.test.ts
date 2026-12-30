@@ -40,7 +40,7 @@ function memoryStorage(): StorageLike {
 }
 
 function buildTournament(count: number, seed = "tourney-seed"): SwissTournament {
-  const yourDeckId = "(Red) Monkey.D.Luffy - Starter Deck 31";
+  const yourDeckId = "ST21-001#20";
   const manifest = findDeckManifest(yourDeckId)!;
   const opponents = sampleTournamentOpponents(count, `${seed}:field`, null);
   return createSwissTournament(seed, { deckId: yourDeckId, manifest }, opponents, {});
@@ -81,7 +81,7 @@ describe("Bandai official Swiss tournament", () => {
   );
 
   it("ranks tied players by Match Points, OMW% (with 33% floor), OOMW%, and random tiebreak", () => {
-    const yourDeckId = "(Red) Monkey.D.Luffy - Starter Deck 31";
+    const yourDeckId = "ST21-001#20";
     const manifest = findDeckManifest(yourDeckId)!;
     const opponents = sampleTournamentOpponents(3, "tb-field", null);
     const event = createSwissTournament(

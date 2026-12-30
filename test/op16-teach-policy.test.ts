@@ -9,11 +9,11 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 
 import { character, instance, scenario, type Game } from "./support/index.js";
 
-const DECK = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
+const DECK = "OP16-080#14";
 
 const defending = (seed: string) =>
   scenario()
-    .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+    .decks("ST21-001#20", DECK)
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable();
@@ -158,7 +158,7 @@ describe("OP16-080's redirect, as the rules seat plays it", () => {
 describe("OP16-104's copy-power target, as the rules seat names it", () => {
   const attacking = (seed: string) =>
     scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed(seed)
       .atTurn(11, { active: "p2" })
       .bareTable();

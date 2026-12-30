@@ -44,8 +44,8 @@ function putOnBoard(
 describe("centralised knock-out", () => {
   it("returns attached DON!! rested and trashes the card once", () => {
     const state = game(
-      "(Green) Roronoa Zoro - Starter Deck 32",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP12-020#11",
+      "ST21-001#20",
     );
     putOnBoard(state, "p1", "ST32-004", "victim");
     state.players.p1.board.at(-1)!.attachedDon = ["don-a", "don-b"];
@@ -66,8 +66,8 @@ describe("centralised knock-out", () => {
 
   it("offers no replacement when a player K.O.s their own Character", () => {
     const state = game(
-      "(Green) Roronoa Zoro - Starter Deck 32",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP12-020#11",
+      "ST21-001#20",
     );
     putOnBoard(state, "p1", "ST32-004", "victim");
     putOnBoard(state, "p1", "OP12-027", "koushirou");
@@ -80,8 +80,8 @@ describe("centralised knock-out", () => {
 
   it("offers Koushirou against an opponent effect on a Slash Character", () => {
     const state = game(
-      "(Green) Roronoa Zoro - Starter Deck 32",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP12-020#11",
+      "ST21-001#20",
     );
     putOnBoard(state, "p1", "ST32-004", "victim");
     putOnBoard(state, "p1", "OP12-027", "koushirou");
@@ -98,8 +98,8 @@ describe("centralised knock-out", () => {
 describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
   it("hands the K.O. to the pending-effect path when a replacement exists", () => {
     const state = game(
-      "(Green) Roronoa Zoro - Starter Deck 32",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "OP12-020#11",
+      "OP10-099#12",
     );
     putOnBoard(state, "p1", "ST32-005", "cheap-zoro");
     putOnBoard(state, "p1", "OP12-027", "koushirou");
@@ -119,8 +119,8 @@ describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
 
   it("asks the target's controller, not the removal's source", () => {
     const state = game(
-      "(Green) Roronoa Zoro - Starter Deck 32",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "OP12-020#11",
+      "OP10-099#12",
     );
     putOnBoard(state, "p1", "ST32-005", "cheap-zoro");
     putOnBoard(state, "p1", "OP12-027", "koushirou");
@@ -164,8 +164,8 @@ describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
 
   it("resolves the replacement the target's controller picks", () => {
     const state = game(
-      "(Green) Roronoa Zoro - Starter Deck 32",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "OP12-020#11",
+      "OP10-099#12",
     );
     putOnBoard(state, "p1", "ST32-005", "cheap-zoro");
     putOnBoard(state, "p1", "OP12-027", "koushirou");
@@ -213,8 +213,8 @@ describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
 
   it("lets the target's controller decline and take the K.O.", () => {
     const state = game(
-      "(Green) Roronoa Zoro - Starter Deck 32",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "OP12-020#11",
+      "OP10-099#12",
     );
     putOnBoard(state, "p1", "ST32-005", "cheap-zoro");
     putOnBoard(state, "p1", "OP12-027", "koushirou");

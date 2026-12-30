@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Yellow) Vegapunk - 1st Place Store Battle 2026-06-19";
-const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
+const DECK = "OP07-097#1";
+const OPPONENT = "OP12-020#11";
 
 const table = (seed: string) =>
   scenario()

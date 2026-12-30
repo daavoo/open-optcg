@@ -58,8 +58,8 @@ export const NOT_IN_POOL: Readonly<Record<string, string>> = {
   "ST09-010#1": NO_ST09,
 };
 
-const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
+const ST31 = "ST21-001#20";
+const ST32 = "OP12-020#11";
 
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()

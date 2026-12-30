@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17LuffyOpenDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black) Monkey.D.Luffy - Open OPTCG 2026-11-23",
+  deckId: "OP17-079#16",
   archetype:
     "OP-17 Black Elbaph giants midrange with EB-05's giant: the four-of core of cheap enablers and 2-drops, a Thousand Sunny package that turns Pirates Docking Six into one more giant, and four EB05-047 Ripley -- a 4-cost that is a giant with no condition and replays a 2-drop from the trash -- with EB05-046 Yamato and OP17-098 Gum-Gum Kong Gun in the flex slots.",
   gamePlan: [

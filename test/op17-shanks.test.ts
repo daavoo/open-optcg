@@ -14,7 +14,7 @@ import {
 } from "@one-piece-sim/engine-core";
 import { covers, character, instance, scenario } from "./support/index.js";
 
-const DECK = "(Green) Shanks - Official Feature Deck";
+const DECK = "OP17-020#19";
 
 function effectOptions(state: GameState): string[] {
   return getLegalActions(state, state.activePlayer)
@@ -46,7 +46,7 @@ describe("ST16-004 Shanks On Play", () => {
   covers("ST16-004", "[On Play]");
   it("ST16-004:positive K.O.s up to 1 of the opponent's rested Characters", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("st16-004-positive")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -71,7 +71,7 @@ describe("ST16-004 Shanks On Play", () => {
 
   it("ST16-004:boundary offers nothing but done when every opposing Character is active", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("st16-004-boundary")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -92,7 +92,7 @@ describe("OP13-031 Trafalgar Law", () => {
   covers("OP13-031", "[On Play]", "static");
   it("OP13-031:positive pays the bounce and rested-plays a cost-5-or-less Character", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op13-031-positive")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -122,7 +122,7 @@ describe("OP13-031 Trafalgar Law", () => {
 
   it("OP13-031:boundary skips the play entirely when the bounce is declined", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op13-031-boundary")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -146,7 +146,7 @@ describe("OP13-031 Trafalgar Law", () => {
 
   it("gains [Blocker] only at 1 or less Life", () => {
     const atOne = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op13-031-blocker-on")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -156,7 +156,7 @@ describe("OP13-031 Trafalgar Law", () => {
     expect(hasKeyword(atOne.state, "p1", "law", "Blocker")).toBe(true);
 
     const atTwo = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op13-031-blocker-off")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -175,7 +175,7 @@ describe("the deck plays a full game against the format", () => {
     let state = createGame({
       gameId: "op17-shanks-smoke",
       p1: resolveDeck(DECK),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "op17-shanks-smoke",
     });
     for (let step = 0; step < 4_000 && state.phase !== "finished"; step += 1) {

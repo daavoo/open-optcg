@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op09LuffyTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple/Black) Monkey.D.Luffy - 1st Place 2v2 2025-06-13",
+  deckId: "OP09-061#4",
   archetype:
     "Purple/Black OP09-061 Monkey.D.Luffy as a DON!!-return deck: almost every Character returns DON!! for a payoff, and the Leader's once-per-turn refund puts two DON!! back each time, so the returns cost little and the DON!! count climbs to the 8 that ST18-001 Uso-Hachi and ST18-002 O-Nami ask for.",
   gamePlan: [

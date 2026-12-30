@@ -60,8 +60,8 @@ export type ActionMatcher =
 type Setup = (state: GameState) => void;
 
 class Scenario {
-  #p1Deck = "(Red) Monkey.D.Luffy - Starter Deck 31";
-  #p2Deck = "(Green) Roronoa Zoro - Starter Deck 32";
+  #p1Deck = "ST21-001#20";
+  #p2Deck = "OP12-020#11";
   #seed = "scenario";
   #gameId?: string;
   #startingPlayer?: PlayerId;

@@ -61,8 +61,8 @@ function luffyTurn(options: {
   const life = (player: "p1" | "p2") => copies(4, "OP16-042", `${player}-life`);
   const scene = scenario()
     .decks(
-      "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
-      "(Green) Roronoa Zoro - OP17 Post-Ban List",
+      "OP16-022#18",
+      "OP12-020#6",
     )
     .seed("op16-luffy-policy")
     .bareTable()
@@ -272,8 +272,8 @@ function characterUnderAttack(options: {
 }) {
   return scenario()
     .decks(
-      "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
-      "(Blue/Yellow) Nami - Official Feature Deck",
+      "OP16-022#18",
+      "OP11-041#14",
     )
     .seed(`op16-luffy-save-${options.body}-${options.attackPower}`)
     .bareTable()
@@ -334,8 +334,8 @@ function luffyTurnAgainstLife(
 ) {
   return scenario()
     .decks(
-      "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
-      "(Green) Roronoa Zoro - OP17 Post-Ban List",
+      "OP16-022#18",
+      "OP12-020#6",
     )
     .seed("op16-luffy-policy-lethal")
     .bareTable()

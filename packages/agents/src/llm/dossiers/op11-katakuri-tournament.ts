@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op11KatakuriTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple) Charlotte Katakuri - 1st Place Store Battle 2026-08-02",
+  deckId: "OP11-062#4",
   archetype:
     "Purple Big Mom Pirates DON!! ramp as a Store Battle winner builds it behind OP11-062: every DON!! -N cost refunds through ST34-001 Katakuri, and the deck turns that into OP11-067 Katakuri, Charlotte Linlin and K.O. Events.",
   gamePlan: [

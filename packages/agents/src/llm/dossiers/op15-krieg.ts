@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op15KriegDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Green) Krieg - Official Feature Deck",
+  deckId: "OP15-001#11",
   archetype: "OP-15 (Red/Green) Krieg {East Blue} DON!!-giving lock",
   gamePlan: [
     "You win by handing your opponent their own DON!! cards. A DON!! card given to one of their Characters leaves their cost area, so every gift is both a tax on the turn they are about to take and a counter sitting on a body your Leader can then rest. Nothing in this deck removes a Character with an effect; it takes them out of the game by resting them and shrinking them instead.",

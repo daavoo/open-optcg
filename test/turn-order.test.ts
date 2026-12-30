@@ -8,8 +8,8 @@ import {
 
 function config(overrides: Partial<MatchConfig> = {}): MatchConfig {
   return {
-    p1Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-    p2Deck: "(Yellow) Eustass Kid - Starter Deck 36",
+    p1Deck: "ST21-001#20",
+    p2Deck: "OP10-099#12",
     p1Controller: "rules",
     p2Controller: "rules",
     seed: "turn-order-a",
@@ -44,7 +44,7 @@ describe("turn order", () => {
   });
 
   it("sends a rules agent second where the record puts the second seat ahead", async () => {
-    const teach = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
+    const teach = "OP16-080#14";
     expect(
       (await settleTurnOrder(config({ p1Deck: teach }))).startingPlayer,
     ).toBe("p2");
@@ -55,13 +55,13 @@ describe("turn order", () => {
   });
 
   it("sends the learned model second for the same Leader", async () => {
-    const teach = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
+    const teach = "OP16-080#14";
     const scored = config({ p1Deck: teach, p1Controller: "scorer" });
     expect((await settleTurnOrder(scored)).startingPlayer).toBe("p2");
   });
 
   it("leaves a test pilot on first, whatever its Leader's record", async () => {
-    const teach = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
+    const teach = "OP16-080#14";
     const seeded = config({ p1Deck: teach, p1Controller: "random" });
     expect((await settleTurnOrder(seeded)).startingPlayer).toBe("p1");
   });

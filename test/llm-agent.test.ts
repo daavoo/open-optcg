@@ -266,8 +266,8 @@ describe("LLM agent", () => {
   it("sends one bounded request per decision and retains only the latest exchange", async () => {
     const service = new GameService();
     let observation = service.create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-history",
     });
     const client = new RecordingClient();
@@ -361,15 +361,15 @@ describe("LLM agent", () => {
 
   it("formats the automatically loaded dossier as concise Markdown and XML", async () => {
     const observation = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-dossier-format",
     });
     const context = llmMatchContext(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
-      "(Green) Roronoa Zoro - Starter Deck 32",
-      deckManifests["(Green) Roronoa Zoro - Starter Deck 32"]!,
+      "ST21-001#20",
+      deckManifests["ST21-001#20"]!,
+      "OP12-020#11",
+      deckManifests["OP12-020#11"]!,
     );
     const client = new RecordingClient();
     const agent = new LlmAgent(client, context);
@@ -397,21 +397,21 @@ describe("LLM agent", () => {
     try {
       const service = new GameService();
       const created = service.create({
-        p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-        p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+        p1: resolveDeck("ST21-001#20"),
+        p2: resolveDeck("OP12-020#11"),
         seed: "llm-own-deck-text",
       });
       const context = llmMatchContext(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
-        "(Green) Roronoa Zoro - Starter Deck 32",
-        deckManifests["(Green) Roronoa Zoro - Starter Deck 32"]!,
+        "ST21-001#20",
+        deckManifests["ST21-001#20"]!,
+        "OP12-020#11",
+        deckManifests["OP12-020#11"]!,
       );
       const client = new RecordingClient();
       const agent = new LlmAgent(client, context);
       const own = Object.keys(created.cardFacts).find(
         (cardNumber) =>
-          deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!.cards[
+          deckManifests["ST21-001#20"]!.cards[
             cardNumber
           ] !== undefined,
       );
@@ -440,13 +440,13 @@ describe("LLM agent", () => {
     try {
       const service = new GameService();
       const created = service.create({
-        p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-        p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+        p1: resolveDeck("ST21-001#20"),
+        p2: resolveDeck("OP12-020#11"),
         seed: "llm-own-deck-text",
       });
       const own = Object.keys(created.cardFacts).find(
         (cardNumber) =>
-          deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!.cards[
+          deckManifests["ST21-001#20"]!.cards[
             cardNumber
           ] !== undefined,
       )!;
@@ -457,10 +457,10 @@ describe("LLM agent", () => {
       const agent = new LlmAgent(
         client,
         llmMatchContext(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
-          "(Green) Roronoa Zoro - Starter Deck 32",
-          deckManifests["(Green) Roronoa Zoro - Starter Deck 32"]!,
+          "ST21-001#20",
+          deckManifests["ST21-001#20"]!,
+          "OP12-020#11",
+          deckManifests["OP12-020#11"]!,
         ),
       );
 
@@ -478,15 +478,15 @@ describe("LLM agent", () => {
 
   it("has no printed clause left to mark as unresolved", async () => {
     const observation = new GameService().create({
-      p1: resolveDeck("(Blue/Yellow) Nami - Official Feature Deck"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("OP11-041#14"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "llm-unimplemented-clause",
     });
     const context = llmMatchContext(
-      "(Blue/Yellow) Nami - Official Feature Deck",
-      deckManifests["(Blue/Yellow) Nami - Official Feature Deck"]!,
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
+      "OP11-041#14",
+      deckManifests["OP11-041#14"]!,
+      "ST21-001#20",
+      deckManifests["ST21-001#20"]!,
     );
     const client = new RecordingClient();
     const agent = new LlmAgent(client, context);
@@ -506,7 +506,7 @@ describe("LLM agent", () => {
 
   it("provides ST32-specific Zoro sequencing and defense guidance", () => {
     const dossier = deckStrategyDossier(
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "OP12-020#11",
     );
 
     expect(dossier.archetype).toContain("rested-DON!! engine");
@@ -521,8 +521,8 @@ describe("LLM agent", () => {
 
   it("plans multiple hand counters and the final pass in one provider call", async () => {
     const base = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-counter-bundle",
     });
     const firstCardId = base.self.hand[0]!.instanceId;
@@ -589,8 +589,8 @@ describe("LLM agent", () => {
 
   it("plans multiple DON!! attachments to the same target in one provider call", async () => {
     const base = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-don-bundle",
     });
     const targetInstanceId = "leader-p1";
@@ -649,8 +649,8 @@ describe("LLM agent", () => {
 
   it("declares the attack a DON!! plan ends with, without asking again", async () => {
     const base = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-don-then-attack",
     });
     const targetInstanceId = "leader-p1";
@@ -719,8 +719,8 @@ describe("LLM agent", () => {
 
   it("drops a DON!! plan whose attack the board no longer offers", async () => {
     const base = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-don-attack-stale",
     });
     const targetInstanceId = "leader-p1";
@@ -775,8 +775,8 @@ describe("LLM agent", () => {
 
   it("rejects an attack named before the DON!! it would be raised by", async () => {
     const base = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-attack-first",
     });
     const targetInstanceId = "leader-p1";
@@ -827,8 +827,8 @@ describe("LLM agent", () => {
 
   it("spreads one DON!! plan across several targets", async () => {
     const base = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-don-spread",
     });
     const legalActions: LegalAction[] = [
@@ -881,8 +881,8 @@ describe("LLM agent", () => {
 
   it("rejects repeated action IDs outside a DON!! attachment plan and retries", async () => {
     const base = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-don-bundle-invalid",
     });
     const legalActions: LegalAction[] = [
@@ -933,8 +933,8 @@ describe("LLM agent", () => {
 
   it("completes a hand-counter plan when the model omits the final pass", async () => {
     const base = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-counter-pass-omission",
     });
     const cardInstanceId = base.self.hand[0]!.instanceId;
@@ -982,8 +982,8 @@ describe("LLM agent", () => {
 
   it("rejects a counter plan that falls short of the shortfall and retries", async () => {
     const base = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-counter-shortfall",
     });
     const usoppId = base.self.hand[0]!.instanceId;
@@ -1059,8 +1059,8 @@ describe("LLM agent", () => {
   it("keeps reasoning continuation without serializing a turn plan", async () => {
     const service = new GameService();
     const observation = service.create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-plan-carry",
     });
     const payloads: string[] = [];
@@ -1107,8 +1107,8 @@ describe("LLM agent", () => {
 
   it("treats a counter-event effect choice as a normal single action", async () => {
     const base = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-counter-effect-choice",
     });
     const effectAction = (
@@ -1171,8 +1171,8 @@ describe("LLM agent", () => {
 
   it("keeps response continuation when the previous action is still legal", async () => {
     const observation = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-repeated-observation",
     });
     const client = new RecordingClient();
@@ -1191,8 +1191,8 @@ describe("LLM agent", () => {
 
   it("names the reason it gave for the action it took last", async () => {
     const observation = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-previous-reasoning",
     });
     const client = new RecordingClient();
@@ -1212,8 +1212,8 @@ describe("LLM agent", () => {
   it("counts given DON!! into what each seat can spend next turn", async () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("llm-don-next-turn")
       .atTurn(8, { active: "p2" })
@@ -1237,8 +1237,8 @@ describe("LLM agent", () => {
   it("subtracts DON!! an effect holds back from the seat's next Refresh", async () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("llm-don-held")
       .atTurn(11, { active: "p1" })
@@ -1266,8 +1266,8 @@ describe("LLM agent", () => {
 
   it("uses the answer's reasoning when the provider summarises nothing", async () => {
     const observation = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-reasoning-fallback",
     });
     const action = observation.legalActions[0]!;
@@ -1294,8 +1294,8 @@ describe("LLM agent", () => {
   it("still reads the reasoning a conversation wrote as a rationale", async () => {
     const service = new GameService();
     const observation = service.create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-legacy-rationale",
     });
     const action = observation.legalActions[0]!;
@@ -1318,8 +1318,8 @@ describe("LLM agent", () => {
   it("rejects an invented action after spending one correction round", async () => {
     const service = new GameService();
     const observation = service.create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-invalid-action",
     });
     let calls = 0;
@@ -1346,8 +1346,8 @@ describe("LLM agent", () => {
   it("names the legal action IDs in the correction request", async () => {
     const service = new GameService();
     const observation = service.create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-invalid-action",
     });
     const requests: LlmChatRequest[] = [];
@@ -1375,8 +1375,8 @@ describe("LLM agent", () => {
   it("accepts a legal action ID punctuated with the wrong separator", async () => {
     const service = new GameService();
     const observation = service.create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-invalid-action",
     });
     const wanted = observation.legalActions[0]!.actionId;
@@ -1406,8 +1406,8 @@ describe("LLM agent", () => {
     });
     const service = new GameService();
     let observation = service.create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-forced-action",
     });
     observation = {
@@ -1425,8 +1425,8 @@ describe("LLM agent", () => {
 
   it("sends the same two messages however long the game runs", async () => {
     const observation = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-stateless-length",
     });
     const client = new RecordingClient();
@@ -1459,18 +1459,18 @@ describe("LLM agent", () => {
 
   it("leaves out card text the system prompt already carries", async () => {
     const observation = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-card-facts-dedupe",
     });
     const client = new RecordingClient();
     const agent = new LlmAgent(
       client,
       llmMatchContext(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
-        "(Green) Roronoa Zoro - Starter Deck 32",
-        deckManifests["(Green) Roronoa Zoro - Starter Deck 32"]!,
+        "ST21-001#20",
+        deckManifests["ST21-001#20"]!,
+        "OP12-020#11",
+        deckManifests["OP12-020#11"]!,
       ),
     );
     await agent.chooseAction(observation);
@@ -1495,8 +1495,8 @@ describe("LLM agent", () => {
   it("recounts events the way the history modal writes them", async () => {
     const service = new GameService();
     let observation = service.create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-event-prose",
       startingPlayer: "p1",
     });
@@ -1543,8 +1543,8 @@ describe("LLM agent", () => {
   it("sends no derived count of the attacks that reach the Leader", async () => {
     const service = new GameService();
     const observation = service.create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-brief-caveat",
       startingPlayer: "p1",
     });
@@ -1576,8 +1576,8 @@ describe("LLM agent", () => {
   it("says outright that a Character played this turn cannot attack", async () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("llm-summoning-sick")
       .atTurn(3, { active: "p1" })
@@ -1607,8 +1607,8 @@ describe("LLM agent", () => {
   it("names an ability the board holds and cannot use, and the keyword it would switch on", async () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("llm-dormant-leader-gift")
       .atTurn(7, { active: "p1" })
@@ -1636,8 +1636,8 @@ describe("LLM agent", () => {
   it("says outright that a [Rush: Character] body cannot reach the Leader", async () => {
     const game = scenario()
       .decks(
-        "(Red/Yellow) Jewelry Bonney - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "EB04-001#13",
+        "ST21-001#20",
       )
       .seed("llm-rush-character")
       .atTurn(11, { active: "p1" })
@@ -1681,8 +1681,8 @@ describe("LLM agent", () => {
   it("recounts two turns of events, not the whole game", async () => {
     const service = new GameService();
     let observation = service.create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-event-window",
       startingPlayer: "p1",
     });
@@ -1728,8 +1728,8 @@ describe("LLM agent", () => {
 
   it("sends the reasoning effort the phase is configured for", async () => {
     const observation = new GameService().create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "llm-effort",
     });
     const client = new RecordingClient();

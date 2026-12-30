@@ -5,8 +5,8 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 
 import { instance, scenario, type Game } from "./support/index.js";
 
-const DECK = "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DECK = "OP09-062#6";
+const OPPONENT = "ST21-001#20";
 
 const table = (seed: string) =>
   scenario().decks(DECK, OPPONENT).seed(seed).atTurn(11, { active: "p1" });

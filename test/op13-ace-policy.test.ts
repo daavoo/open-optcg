@@ -4,9 +4,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-const ACE = "(Red/Blue) Portgas.D.Ace - Official Feature Deck";
+const ACE = "OP13-002#14";
 // Katakuri has no matchup policy module intercepting Ace's own rules.
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP13-002";
 const GATE = "op13-ace#op13-ace-debuff-gate";
 const PITCH = "op13-ace#op13-ace-pitch";

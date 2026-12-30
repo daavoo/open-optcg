@@ -144,8 +144,8 @@ function persistSavedDecks(): void {
 /** Where each seat starts, and where it falls back to when the deck it was
     set to is deleted. */
 const DEFAULT_SETUP_DECKS: Record<PlayerId, string> = {
-  p1: "(Red) Monkey.D.Luffy - Starter Deck 31",
-  p2: "(Yellow) Eustass Kid - Starter Deck 36",
+  p1: "ST21-001#20",
+  p2: "OP10-099#12",
 };
 
 /**
@@ -325,7 +325,7 @@ function matDecks(): { self: DeckManifest; opponent: DeckManifest } {
     (deckId.startsWith("CUSTOM-") || deckId.startsWith("SEALED-")
       ? store.savedDecks[deckId]?.deck
       : findDeckManifest(deckId)) ??
-    deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!;
+    deckManifests["ST21-001#20"]!;
   if (!store.game) {
     if (store.activeView === "state-builder") {
       return {
@@ -349,9 +349,9 @@ function matDecks(): { self: DeckManifest; opponent: DeckManifest } {
       };
     }
     const p1Deck =
-      valueOfOptional("p1-deck") ?? "(Red) Monkey.D.Luffy - Starter Deck 31";
+      valueOfOptional("p1-deck") ?? "ST21-001#20";
     const p2Deck =
-      valueOfOptional("p2-deck") ?? "(Yellow) Eustass Kid - Starter Deck 36";
+      valueOfOptional("p2-deck") ?? "OP10-099#12";
     return {
       self: deckFor("p1", p1Deck),
       opponent: deckFor("p2", p2Deck),

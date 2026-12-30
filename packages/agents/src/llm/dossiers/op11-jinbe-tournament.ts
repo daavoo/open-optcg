@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op11JinbeTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green) Jinbe - 1st Place Shop Event 2026-09-16",
+  deckId: "OP11-021#0",
   archetype:
     "Green OP11-021 Jinbe as a rest-and-lock deck: most of its Characters rest the opponent's board on play, Megalo and Vander Decken IX K.O. what is rested, Jewelry Bonney and Arlong keep it rested through the next Refresh Phase, and OP17-022 Shanks rests everything for the finish. The Leader stands up one {Fish-Man} or {Merfolk} Character and one DON!! at the end of each of your turns while you hold 6 or fewer cards.",
   gamePlan: [

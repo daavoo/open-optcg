@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op14LawTcgplayerDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Trafalgar Law - TCGplayer EB-05 Heroines Vol.2",
+  deckId: "OP14-001#8",
   archetype:
     "Red go-wide {Supernovas} midrange behind OP14-001, rebuilt around EB-05: a Leader that swaps the base power of two of your {Supernovas} or {Heart Pirates} Characters once a turn, EB05-001 Jewelry Bonney to refill the board, four OP14-009 Trafalgar Law as the [Rush] body whose base the swap lends out, and four each of the cheap bodies that come back -- Basil Hawkins, Bartolomeo, OP14-013 Luffy -- with Koby and Lucky.Roux to hold the board.",
   gamePlan: [

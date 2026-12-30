@@ -10,8 +10,8 @@ import {
 import type { GameState } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Red) Portgas.D.Ace - Official Feature Deck";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DECK = "OP16-001#23";
+const OPPONENT = "ST21-001#20";
 
 const table = (seed: string) =>
   scenario()

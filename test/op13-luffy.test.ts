@@ -9,8 +9,8 @@ import {
 } from "./support/index.js";
 
 const LUFFY =
-  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12";
-const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
+  "OP13-001#0";
+const ZORO = "OP12-020#11";
 
 const table = (seed: string) =>
   scenario()

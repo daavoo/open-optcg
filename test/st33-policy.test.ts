@@ -39,8 +39,8 @@ function st33Turn(
 ) {
   return scenario()
     .decks(
-      "(Blue) Kuzan - Starter Deck 33",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP12-040#9",
+      "ST21-001#20",
     )
     .seed("st33-play-rules")
     .bareTable()
@@ -123,8 +123,8 @@ describe("ST33 Counter window", () => {
   function borsalinoUnderAttack(attackPower: number) {
     return scenario()
       .decks(
-        "(Blue) Kuzan - Starter Deck 33",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP12-040#9",
+        "ST21-001#20",
       )
       .seed("st33-counter")
       .bareTable()

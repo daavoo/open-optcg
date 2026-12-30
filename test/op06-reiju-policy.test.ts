@@ -4,8 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-const REIJU = "(Blue/Purple) Vinsmoke Reiju - Top 32 Regional 2025-09-27";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const REIJU = "OP06-042#1";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP06-042";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op05LuffyStoreBattle2026Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple) Monkey.D.Luffy - 1st Place Store Battle 2026-09-10",
+  deckId: "OP05-060#1",
   archetype:
     "Purple Luffy as a {Big Mom Pirates} ramp deck behind OP05-060: the Leader, Mr.2, Pudding and Yamato add DON!! from the DON!! deck, the 10-cost Kaido and Charlotte Linlin are the payoff, Linlin puts Life back, and Katakuri stands the Big Mom bodies up at the end of the turn so they attack and still block.",
   gamePlan: [
@@ -29,7 +29,7 @@ export const op05LuffyStoreBattle2026Dossier: DeckStrategyDossier = {
     "Counter with the Events and the vanilla OP11-068 Daifuku before a [Blocker]: Pudding, Yamato, Katakuri and Kaido block every turn they stay on the field.",
   ],
   commonVariants: [
-    '"(Purple) Monkey.D.Luffy - 1st Place Store Battle 2025-07-01" is the DON!!-return build: OP09-065 Sanji, OP09-119 Monkey.D.Luffy, OP06-076 Hitokiri Kamazo, OP09-069 Trafalgar Law and the ST18 Wano Straw Hats where this list plays the Big Mom bodies, Kaido and the Linlins. Expect [Rush] attackers and small K.O.s from it.',
+    '"OP05-060#0" is the DON!!-return build: OP09-065 Sanji, OP09-119 Monkey.D.Luffy, OP06-076 Hitokiri Kamazo, OP09-069 Trafalgar Law and the ST18 Wano Straw Hats where this list plays the Big Mom bodies, Kaido and the Linlins. Expect [Rush] attackers and small K.O.s from it.',
     "The starter list for this Leader is the OP05/ST18 Wano Straw Hats, nearly all of it reading 8 or more DON!! on the field.",
   ],
   commonCombos: [

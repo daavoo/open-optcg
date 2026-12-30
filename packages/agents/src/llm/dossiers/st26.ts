@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st26Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple/Black) Monkey.D.Luffy - Starter Deck 26",
+  deckId: "OP09-061#17",
   archetype:
     "ST-26 Purple/Black Straw Hat Crew: a DON!!-return deck whose Leader refunds the DON!! its own cards spend, so almost every body is paid for twice",
   gamePlan: [

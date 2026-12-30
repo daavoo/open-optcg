@@ -4,9 +4,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-const DECK = "(Green/Purple) Monkey.D.Luffy - Official Feature Deck";
+const DECK = "EB02-010#11";
 // Katakuri opponent avoids matchup policy overrides ahead of EB02-010 rules.
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "EB02-010";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

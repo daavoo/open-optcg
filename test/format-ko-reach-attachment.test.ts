@@ -14,8 +14,8 @@ function attachmentTurn(
   const targetCardNumbers = typeof targets === "string" ? [targets] : targets;
   const builder = scenario()
     .decks(
-      "(Yellow) Charlotte Linlin - Official Feature Deck",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "OP17-099#16",
+      "OP12-020#11",
     )
     .seed(
       `ko-reach-${targetCardNumbers.join("-")}-${options.activeDon ?? "all"}`,

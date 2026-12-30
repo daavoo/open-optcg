@@ -62,8 +62,8 @@ describe("[Trigger] offers state what the target can still do", () => {
   function debuffAfterTheAttack(playedTurn: number, leaderRested: boolean) {
     const game = scenario()
       .decks(
-        "(Green) Roronoa Zoro - Starter Deck 32",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP12-020#11",
+        "ST21-001#20",
       )
       .seed("trigger-summary")
       .atTurn(3, { active: "p1" })

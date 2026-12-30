@@ -8,8 +8,8 @@ import { resolveDeck } from "@one-piece-sim/decks";
 function newGame() {
   return createGame({
     gameId: "facts-1",
-    p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-    p2: resolveDeck("(Blue) Kuzan - Starter Deck 33"),
+    p1: resolveDeck("ST21-001#20"),
+    p2: resolveDeck("OP12-040#9"),
     seed: "facts-seed-1",
   });
 }

@@ -16,7 +16,7 @@ import { cardRegistry } from "@one-piece-sim/cards";
 import {
   deckManifests,
   resolveDeck,
-  FORMAT_DECK_IDS,
+  SELECTABLE_DECK_IDS as FORMAT_DECK_IDS,
 } from "@one-piece-sim/decks";
 import { GenericRulesAgent } from "@one-piece-sim/agents/local";
 import referenceManifest from "../fixtures/reference/2026-08-04/manifest.json" with { type: "json" };
@@ -293,16 +293,16 @@ describe("deterministic rules kernel", () => {
   it("keeps deck setup and starting deck stable when matchup seats swap", () => {
     const original = createGame({
       ...input,
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "1",
       seedMode: "matchup",
       startingPlayer: "random",
     });
     const reversed = createGame({
       ...input,
-      p1: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("OP12-020#11"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "1",
       seedMode: "matchup",
       startingPlayer: "random",
@@ -319,12 +319,12 @@ describe("deterministic rules kernel", () => {
     expect(reversed.rngState).toEqual(original.rngState);
     expect(
       reversed.activePlayer === "p1"
-        ? "(Green) Roronoa Zoro - Starter Deck 32"
-        : "(Red) Monkey.D.Luffy - Starter Deck 31",
+        ? "OP12-020#11"
+        : "ST21-001#20",
     ).toBe(
       original.activePlayer === "p1"
-        ? "(Red) Monkey.D.Luffy - Starter Deck 31"
-        : "(Green) Roronoa Zoro - Starter Deck 32",
+        ? "ST21-001#20"
+        : "OP12-020#11",
     );
   });
 
@@ -582,9 +582,9 @@ describe("deterministic rules kernel", () => {
     }
 
     const st35Cards = [
-      deckManifests["(Red/Black) Sabo - Starter Deck 35"]?.leader,
+      deckManifests["OP13-004#34"]?.leader,
       ...Object.keys(
-        deckManifests["(Red/Black) Sabo - Starter Deck 35"]?.cards ?? {},
+        deckManifests["OP13-004#34"]?.cards ?? {},
       ),
     ].filter((cardNumber): cardNumber is string => Boolean(cardNumber));
     expect(st35Cards).toHaveLength(15);
@@ -592,19 +592,19 @@ describe("deterministic rules kernel", () => {
       ...st35Cards,
       "ST21-001",
       ...Object.keys(
-        deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]?.cards ?? {},
+        deckManifests["ST21-001#20"]?.cards ?? {},
       ),
       "OP12-020",
       ...Object.keys(
-        deckManifests["(Green) Roronoa Zoro - Starter Deck 32"]?.cards ?? {},
+        deckManifests["OP12-020#11"]?.cards ?? {},
       ),
       "OP12-040",
       ...Object.keys(
-        deckManifests["(Blue) Kuzan - Starter Deck 33"]?.cards ?? {},
+        deckManifests["OP12-040#9"]?.cards ?? {},
       ),
       "OP10-099",
       ...Object.keys(
-        deckManifests["(Yellow) Eustass Kid - Starter Deck 36"]?.cards ?? {},
+        deckManifests["OP10-099#12"]?.cards ?? {},
       ),
       "ST35-001",
       "ST36-002",

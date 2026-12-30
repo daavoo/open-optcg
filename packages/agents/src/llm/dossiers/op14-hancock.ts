@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op14HancockDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue/Yellow) Boa Hancock - Official Feature Deck",
+  deckId: "OP14-041#17",
   archetype:
     "Blue/Yellow [Trigger] midrange behind OP14-041: a {Kuja Pirates} Leader that draws a card whenever you play a Character on your opponent's turn, in a fifty where most Life cards play a Character when they are taken.",
   gamePlan: [

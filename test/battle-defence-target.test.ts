@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { character, copies, scenario } from "./support/index.js";
 
-const XEBEC = "(Blue) Rocks.D.Xebec - Official Feature Deck";
-const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const XEBEC = "OP17-039#30";
+const ST31 = "ST21-001#20";
 
 function leaderSwingsIntoNewgate() {
   const game = scenario()

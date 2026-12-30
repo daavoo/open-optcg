@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st36Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Yellow) Eustass Kid - Starter Deck 36",
+  deckId: "OP10-099#12",
   archetype: "Black control with cost manipulation and removal",
   gamePlan: [
     "Develop value bodies while making opposing characters valid removal targets.",

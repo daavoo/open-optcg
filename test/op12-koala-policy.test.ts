@@ -4,9 +4,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-const KOALA = "(Black/Yellow) Koala - Official Feature Deck";
+const KOALA = "OP12-081#16";
 // Katakuri avoids matchup modules intercepting the deck's own rules.
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP12-081";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

@@ -28,8 +28,8 @@ function contribution(
 function st34Turn(hand: ReturnType<typeof instance>[]) {
   return scenario()
     .decks(
-      "(Purple) Charlotte Katakuri - Starter Deck 34",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP11-062#10",
+      "ST21-001#20",
     )
     .seed("st34-play-rules")
     .bareTable()

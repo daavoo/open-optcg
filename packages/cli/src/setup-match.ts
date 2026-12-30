@@ -14,7 +14,7 @@ import {
 } from "./agent-factory.js";
 import {
   deckDisplayName,
-  FORMAT_DECK_IDS,
+  SELECTABLE_DECK_IDS,
   resolveDeck,
 } from "@one-piece-sim/decks";
 import { chooseHumanAction } from "./human-seat.js";
@@ -31,7 +31,7 @@ interface MatchController {
 }
 
 const deckOptions: Array<{ label: string; value: FormatDeckId }> =
-  FORMAT_DECK_IDS.map((id) => ({ label: deckDisplayName(id), value: id }));
+  SELECTABLE_DECK_IDS.map((id) => ({ label: deckDisplayName(id), value: id }));
 
 const controllerOptions: Array<{ label: string; value: ControllerKind }> = [
   { label: "Human", value: "human" },

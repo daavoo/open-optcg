@@ -9,9 +9,9 @@ import {
   type Game,
 } from "./support/index.js";
 
-const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
-const MIHAWK_DECK = "(Green) Dracule Mihawk - OP18 Ladder List";
+const P1 = "ST21-001#20";
+const P2 = "OP12-020#11";
+const MIHAWK_DECK = "P-163#6";
 
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()

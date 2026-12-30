@@ -15,8 +15,8 @@ test("an optional effect's buttons say which clause is being decided", async ({
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1",
-      p2Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
+      p1Deck: "OP09-062#6",
+      p2Deck: "ST21-001#20",
       p1Controller: "human",
       p2Controller: "rules",
       seed: "1",

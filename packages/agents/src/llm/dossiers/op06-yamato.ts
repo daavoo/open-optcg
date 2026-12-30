@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op06YamatoDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green/Yellow) Yamato - Official Feature Deck",
+  deckId: "OP06-022#7",
   archetype: "OP-06 (Green/Yellow) Yamato {Land of Wano} threshold aggro",
   gamePlan: [
     'The deck has one number in it: three. Nine of the fifty print "if your opponent has 3 or less Life cards", and until the opponent is there most of your board is doing half of what it says. Getting them there is the first job, and the Leader is built for it: OP06-022 Yamato has [Double Attack], so one connected swing moves them two Life cards, not one.',

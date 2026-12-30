@@ -75,7 +75,7 @@ def main() -> None:
         leaders = deck_leaders(env)
 
         def leader_of(d: str) -> str:
-            return leaders.get(d) or leaders.get(d.split(" ~ ", 1)[0], "")
+            return leaders.get(d) or leaders.get(d.split("#", 1)[0], "")
 
         def policy_for(tag: str, mapping: dict[str, str], deck: str) -> str:
             if deck in mapping:
@@ -149,7 +149,7 @@ def main() -> None:
             losses += 1
         by_pair.setdefault(spec["pair_id"], []).append(won)
         a_deck = spec[a_seat]
-        ldr = leaders.get(a_deck) or leaders.get(a_deck.split(" ~ ", 1)[0], a_deck)
+        ldr = leaders.get(a_deck) or leaders.get(a_deck.split("#", 1)[0], a_deck)
         by_leader.setdefault(ldr, []).append(won)
 
     played = wins + losses

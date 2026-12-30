@@ -36,8 +36,8 @@ function submit(
 function scenario(): GameState {
   const state = createGame({
     gameId: "op16-nami",
-    p1: resolveDeck("(Blue/Yellow) Nami - Official Feature Deck"),
-    p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+    p1: resolveDeck("OP11-041#14"),
+    p2: resolveDeck("ST21-001#20"),
     seed: "op16-nami",
   });
   state.phase = "main";
@@ -54,7 +54,7 @@ function scenario(): GameState {
 describe("OP16 Blue/Yellow Nami profile", () => {
   it("loads LA/Smile's exact 50-card list", () => {
     const manifest = requireSupportedDeck(
-      "(Blue/Yellow) Nami - Official Feature Deck",
+      "OP11-041#14",
     );
     const deck = loadDeck(manifest.id);
 

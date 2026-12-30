@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op05EnelTcgmmDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Yellow) Enel - TCG Match Making EB05 2026-11-12 #6",
+  deckId: "OP05-098#6",
   archetype:
     "OP-05 Yellow Enel Life control with the OP-17 Big Mom Pirates package: 4000-power [Trigger] bodies that Charlotte Linlin re-prices at 8000, searchers that find them, Life refilled from the deck, and a Leader that refills the last Life card once each opponent's turn.",
   gamePlan: [

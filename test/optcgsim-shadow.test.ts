@@ -31,8 +31,8 @@ import type {
 } from "../tools/table-bridge/snapshot.js";
 
 const DECKS = {
-  p1: "(Red) Monkey.D.Luffy - Starter Deck 31",
-  p2: "(Green) Roronoa Zoro - Starter Deck 32",
+  p1: "ST21-001#20",
+  p2: "OP12-020#11",
 } as const;
 
 const simId = (instanceId: string): string => `sim:${instanceId}`;

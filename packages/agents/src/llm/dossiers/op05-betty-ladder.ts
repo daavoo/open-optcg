@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op05BettyLadderDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Yellow) Belo Betty - OP18 Ladder List",
+  deckId: "OP05-002#7",
   archetype:
     "Red/Yellow aggressive go-wide deck: uses OP05-002 Belo Betty's [Activate: Main] to pitch a Revolutionary Army card and give up to 3 Revolutionary Army or [Trigger] Characters +3000 power for the turn.",
   gamePlan: [

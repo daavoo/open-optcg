@@ -316,8 +316,8 @@ test("downloaded trace opens its LLM payloads for inspection", async ({
     version: 2,
     exportedAt: "2026-08-10T00:00:00.000Z",
     config: {
-      p1Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-      p2Deck: "(Yellow) Eustass Kid - Starter Deck 36",
+      p1Deck: "ST21-001#20",
+      p2Deck: "OP10-099#12",
       p1Controller: "human",
       p2Controller: "human",
       seed: "trace-inspector-test",
@@ -619,8 +619,8 @@ test("a turn's failed calls are listed newest first, before any step", async ({
     version: 2,
     exportedAt: "2026-08-10T00:00:00.000Z",
     config: {
-      p1Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-      p2Deck: "(Yellow) Eustass Kid - Starter Deck 36",
+      p1Deck: "ST21-001#20",
+      p2Deck: "OP10-099#12",
       p1Controller: "human",
       p2Controller: "human",
       seed: "trace-history-test",
@@ -1089,7 +1089,7 @@ test("a new deck asks how to start: from a Leader, or from a base deck", async (
     page.getByRole("heading", { name: "Choose a base deck" }),
   ).toBeVisible();
   await page
-    .locator('[data-pick-base="(Blue) Kuzan - Starter Deck 33"]')
+    .locator('[data-pick-base="OP12-040#9"]')
     .click();
   await expect(
     page.getByRole("heading", { name: "Deck editor" }),
@@ -1456,8 +1456,8 @@ test("a restriction on the player is announced, and the cards it silences say so
       if (!field) throw new Error(`no #${id} on the form`);
       field.value = value;
     };
-    write("p1-deck", "(Red) Monkey.D.Luffy - Starter Deck 31");
-    write("p2-deck", "(Black) Marshall.D.Teach - Starter Deck 27");
+    write("p1-deck", "ST21-001#20");
+    write("p2-deck", "OP09-081#44");
   });
   await page.getByRole("button", { name: /Start match/ }).click();
   await expect(page.locator(".decision-modal")).toBeVisible();
@@ -1675,8 +1675,8 @@ test("targeted Main actions show their recipient cards", async ({ page }) => {
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-      p2Deck: "(Green) Roronoa Zoro - Starter Deck 32",
+      p1Deck: "ST21-001#20",
+      p2Deck: "OP12-020#11",
       p1Controller: "human",
       p2Controller: "human",
       seed: "browser-parity-v1",
@@ -1759,8 +1759,8 @@ test("opponent DON attachments name and show their recipient", async ({
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "(Blue/Yellow) Nami - Official Feature Deck",
-      p2Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
+      p1Deck: "OP11-041#14",
+      p2Deck: "ST21-001#20",
       p1Controller: "human",
       p2Controller: "rules",
       seed: "1",
@@ -1820,8 +1820,8 @@ test("an attack picks its target on the board, and can be backed out of", async 
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "(Blue/Yellow) Nami - Official Feature Deck",
-      p2Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
+      p1Deck: "OP11-041#14",
+      p2Deck: "ST21-001#20",
       p1Controller: "human",
       p2Controller: "rules",
       seed: "1",
@@ -1892,8 +1892,8 @@ test("opponent power changes name the source and target cards", async ({
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "(Blue/Yellow) Nami - Official Feature Deck",
-      p2Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
+      p1Deck: "OP11-041#14",
+      p2Deck: "ST21-001#20",
       p1Controller: "human",
       p2Controller: "rules",
       seed: "1-53",

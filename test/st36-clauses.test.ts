@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Yellow) Eustass Kid - Starter Deck 36";
+const DECK = "OP10-099#12";
 
 describe("ST36-002 Killer On Play", () => {
   covers("ST36-002", "[On Play]", "[Your Turn]");
 
   it("ST36-002:positive banks the top card of the deck on Life", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("st36-002-on-play")
       .atTurn(7, { active: "p1" })
       .bareTable()
@@ -32,7 +32,7 @@ describe("ST36-002 Killer On Play", () => {
 
   it("ST36-002:boundary declines the optional Life gain", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("st36-002-declined")
       .atTurn(7, { active: "p1" })
       .bareTable()
@@ -55,7 +55,7 @@ describe("OP13-116 The One Who Is the Most Free Is the Pirate King!!! Main", () 
 
   it("OP13-116:positive reveals a Supernovas Character and bottoms the rest", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op13-116-main")
       .atTurn(7, { active: "p1" })
       .bareTable()

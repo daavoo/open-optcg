@@ -3,9 +3,9 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { observe } from "@one-piece-sim/engine-core";
 import { character, instance, scenario } from "./support/index.js";
 
-const ACE = "(Red) Portgas.D.Ace - Official Feature Deck";
+const ACE = "OP16-001#23";
 // Use Katakuri so no matchup module intercepts ahead of op16-ace-defense.
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP16-001";
 const MODULE = "op16-ace-defense";
 const MAIN_MODULE = "op16-ace";

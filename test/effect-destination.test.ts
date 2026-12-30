@@ -6,11 +6,11 @@ import { character, instance, scenario } from "./support/index.js";
 
 type EffectAction = Extract<LegalAction, { type: "resolve-effect" }>;
 
-const DECK = "(Red/Green) Luffy & Ace - Starter Deck 30";
-const SABO = "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
-const BONNEY = "(Red/Yellow) Jewelry Bonney - Official Feature Deck";
-const LUCY = "(Red/Blue) Lucy - Official Feature Deck";
+const DECK = "ST30-001#25";
+const SABO = "OP13-004#7";
+const OPPONENT = "OP11-062#10";
+const BONNEY = "EB04-001#13";
+const LUCY = "OP15-002#6";
 
 const DECK_TOP = [
   instance("sunny", "ST31-005"),

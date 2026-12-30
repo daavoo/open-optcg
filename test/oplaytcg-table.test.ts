@@ -37,8 +37,8 @@ import { OplaySession } from "../tools/oplaytcg/session.js";
 
 const modelPath = join(process.cwd(), "packages/web/src/scorer-model.json");
 
-const LUFFY = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
+const LUFFY = "ST21-001#20";
+const ZORO = "OP12-020#11";
 
 function list(deckId: string): string[] {
   return Object.entries(deckManifests[deckId]!.cards).flatMap(
@@ -1295,7 +1295,7 @@ describe("a match followed frame by frame", () => {
   it.skipIf(!existsSync(modelPath))(
     "reconstructs OP17-048 Shiki's [On Your Opponent's Attack] target step onto the active attacker even alongside OP17-040 Newgate",
     async () => {
-      const xebecDeck = "(Blue) Rocks.D.Xebec - Official Feature Deck";
+      const xebecDeck = "OP17-039#30";
       const m: OplayMatch = {
         seat: 0,
         ticket: {

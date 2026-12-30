@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op12SanjiTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue/Purple) Sanji - ChinoizeCup #116",
+  deckId: "OP12-041#1",
   archetype:
     "Blue/Purple Event control behind OP12-041, as the OP-17 field builds it: a {Straw Hat Crew} Leader that activates a cheap Event from hand for one DON!!, in a fifty that is mostly Events, with [Sanji] Characters that cost less when your DON!! is behind and Events that put them back on the field.",
   gamePlan: [

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st29LuffyTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Yellow) Monkey.D.Luffy - 1st Place Store Battle 2026-07-15",
+  deckId: "ST29-001#8",
   archetype:
     "Yellow Egghead Luffy as a Store Battle winner builds it: the ST29-001 Leader's low-Life draw, the starter's self-playing [Trigger] Straw Hats, and a refill package of Characters that put cards back on top of your own Life, so the deck sits at 2 Life without dying there.",
   gamePlan: [

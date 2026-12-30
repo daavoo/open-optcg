@@ -3,9 +3,9 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { observe } from "@one-piece-sim/engine-core";
 import { character, instance, scenario } from "./support/index.js";
 
-const KRIEG = "(Red/Green) Krieg - Official Feature Deck";
+const KRIEG = "OP15-001#11";
 // Katakuri has no matchup policy module that intercepts ahead of this deck's rules.
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP15-001";
 
 async function chosen(

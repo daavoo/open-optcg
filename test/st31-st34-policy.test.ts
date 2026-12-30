@@ -42,8 +42,8 @@ function submit(state: GameState, action: LegalAction): GameState {
 function matchupState(): GameState {
   let state = createGame({
     gameId: "st31-st34-policy",
-    p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-    p2: resolveDeck("(Purple) Charlotte Katakuri - Starter Deck 34"),
+    p1: resolveDeck("ST21-001#20"),
+    p2: resolveDeck("OP11-062#10"),
     seed: "st31-st34-policy-seed",
   });
   for (let playerIndex = 0; playerIndex < 2; playerIndex += 1) {

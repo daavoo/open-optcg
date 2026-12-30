@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op15LucyDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Blue) Lucy - Official Feature Deck",
+  deckId: "OP15-002#6",
   archetype: "OP-15 (Red/Blue) Lucy {Dressrosa} free-Event control",
   gamePlan: [
     "Sixteen of the fifty cards are Events and four more are a Stage, and the deck is built so you rarely pay for any of them. OP15-014 Bartolomeo's [On Play] activates a {Dressrosa} Event of base cost 3 or less out of your hand, and OP15-046 Sabo's activates one of any cost. Casting the body and casting the Event are one play, which is what lets a 7-cost removal Event resolve on a turn the DON!! is already spent.",

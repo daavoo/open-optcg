@@ -11,7 +11,7 @@ import {
   saveTournament,
 } from "../packages/web/src/tournament.js";
 
-const DEFAULT_DECK = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DEFAULT_DECK = "ST21-001#20";
 
 function memoryStorage() {
   const data = new Map<string, string>();

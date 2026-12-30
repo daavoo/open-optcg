@@ -11,8 +11,8 @@ import { character, instance, scenario } from "./support/index.js";
 
 type EffectAction = Extract<LegalAction, { type: "resolve-effect" }>;
 
-const DECK = "(Red/Green) Luffy & Ace - Starter Deck 30";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const DECK = "ST30-001#25";
+const OPPONENT = "OP11-062#10";
 
 const DECK_TOP = [
   instance("blocker", "OP10-011"),

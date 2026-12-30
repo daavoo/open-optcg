@@ -34,8 +34,8 @@ describe("attack-order: lead with the smallest connecting attack", () => {
   function twoAttackers() {
     return scenario()
       .decks(
-        "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP13-004#7",
+        "ST21-001#20",
       )
       .seed("attack-order")
       .atTurn(6, { active: "p1" })
@@ -82,8 +82,8 @@ describe("attack-order: lead with the smallest connecting attack", () => {
   it("says nothing about an attack aimed at a Character", () => {
     const game = scenario()
       .decks(
-        "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP13-004#7",
+        "ST21-001#20",
       )
       .seed("attack-order-character")
       .atTurn(6, { active: "p1" })
@@ -106,8 +106,8 @@ describe("attack-order: lead with the smallest connecting attack", () => {
   it("does not apply to the one deck whose own policy does it better", () => {
     const game = scenario()
       .decks(
-        "(Green) Roronoa Zoro - Starter Deck 32",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP12-020#11",
+        "ST21-001#20",
       )
       .seed("attack-order-st32")
       .atTurn(6, { active: "p1" })
@@ -128,8 +128,8 @@ describe("counter-over-dying-block: keep a Blocker the hand can replace", () => 
   }) {
     const built = scenario()
       .decks(
-        "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP13-004#7",
+        "ST21-001#20",
       )
       .seed("dying-block")
       .atTurn(6, { active: "p2" })
@@ -225,8 +225,8 @@ describe("aura-attachment: switch the board-wide aura on before the body", () =>
   function auraTurn(options: { activeDon: number; boardAura: boolean }) {
     return scenario()
       .decks(
-        "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP13-004#7",
+        "ST21-001#20",
       )
       .seed("aura-attachment")
       .atTurn(6, { active: "p1" })
@@ -261,8 +261,8 @@ describe("aura-attachment: switch the board-wide aura on before the body", () =>
   it("says nothing once the DON!! is on the Leader", () => {
     const game = scenario()
       .decks(
-        "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP13-004#7",
+        "ST21-001#20",
       )
       .seed("aura-attached")
       .atTurn(6, { active: "p1" })
@@ -278,8 +278,8 @@ describe("aura-attachment: switch the board-wide aura on before the body", () =>
   it("says nothing while an [Activate: Main] can spend the DON!! first", () => {
     const game = scenario()
       .decks(
-        "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP13-004#7",
+        "ST21-001#20",
       )
       .seed("aura-vs-activation")
       .atTurn(6, { active: "p1" })
@@ -303,8 +303,8 @@ describe("aura-attachment: switch the board-wide aura on before the body", () =>
   it("says nothing for a Leader whose [DON!! xN] clause buys one unit", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
+        "ST21-001#20",
+        "OP13-004#7",
       )
       .seed("aura-st31")
       .atTurn(6, { active: "p1" })

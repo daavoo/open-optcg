@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op14JinbeDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Jinbe - Official Feature Deck",
+  deckId: "OP14-040#6",
   archetype:
     "Blue {Fish-Man} aggro behind OP14-040: a Leader whose [Activate: Main] trashes a card from your hand to give up to 2 rested DON!! to one of your {Fish-Man} or {Merfolk} Leader or Character cards, as often as the hand and the rested DON!! allow, so a board of cheap bodies attacks above its cost.",
   gamePlan: [

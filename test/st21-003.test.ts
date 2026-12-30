@@ -12,7 +12,7 @@ import { setTurnPlayer } from "./support/index.js";
 
 const input = {
   gameId: "st21-003-test",
-  p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+  p1: resolveDeck("ST21-001#20"),
   p2: resolveDeck("FIXTURE-BLUE"),
   seed: "st21-003-seed",
 };

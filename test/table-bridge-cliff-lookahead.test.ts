@@ -104,8 +104,8 @@ describe("table-bridge gated non-cheating cliff lookahead", () => {
   it("determinizes hidden cards while preserving invariants, viewer hand, and face-up Life", () => {
     const game = scenario()
       .decks(
-        "(Blue) Rocks.D.Xebec - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP17-039#30",
+        "ST21-001#20",
       )
       .seed("det-invariants")
       .atTurn(7, { active: "p1" })
@@ -142,8 +142,8 @@ describe("table-bridge gated non-cheating cliff lookahead", () => {
 
   it("overrides 1-ply self-deckout on OP17-039 Rocks.D.Xebec at deck = 2 and deck = 3 to skip", async () => {
     const model = naiveCliffBlindModel();
-    const p1Deck = "(Blue) Rocks.D.Xebec - Official Feature Deck";
-    const p2Deck = "(Red) Monkey.D.Luffy - Starter Deck 31";
+    const p1Deck = "OP17-039#30";
+    const p2Deck = "ST21-001#20";
     const ownDeck = { ...deckManifests[p1Deck]!.cards };
 
     for (const deckLeft of [2, 3] as const) {
@@ -190,8 +190,8 @@ describe("table-bridge gated non-cheating cliff lookahead", () => {
 
   it("overrides 1-ply Do-not-block at 0 Life when conserving Counter is needed against follow-up attackers", async () => {
     const model = naiveCliffBlindModel();
-    const p1Deck = "(Red) Monkey.D.Luffy - Starter Deck 31";
-    const p2Deck = "(Blue) Rocks.D.Xebec - Official Feature Deck";
+    const p1Deck = "ST21-001#20";
+    const p2Deck = "OP17-039#30";
     const ownDeck = { ...deckManifests[p2Deck]!.cards };
 
     const game = scenario()
@@ -245,7 +245,7 @@ describe("table-bridge gated non-cheating cliff lookahead", () => {
     if (!fs.existsSync(modelPath)) return;
     const pack = JSON.parse(fs.readFileSync(modelPath, "utf8")) as CompactPack;
     const decider = new Decider({ pack, adapters: [], release: "test" });
-    const deckId = "(Red) Monkey.D.Luffy - Starter Deck 31";
+    const deckId = "ST21-001#20";
     const deckList = Object.entries(deckManifests[deckId]!.cards).flatMap(
       ([card, count]) => Array<string>(count).fill(card),
     );

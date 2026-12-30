@@ -1,7 +1,6 @@
 import { GameService } from "@one-piece-sim/engine-core";
 import {
-  FORMAT_DECK_IDS,
-  isDeckVariantPair,
+  defaultDeckId,
   resolveDeck,
   SELECTABLE_DECK_IDS,
 } from "@one-piece-sim/decks";
@@ -46,17 +45,15 @@ interface Options {
 function parse(argv: string[]): Options {
   const flags = parseFlags(argv);
   const deck = requireDeck(
-    optionalFlagString(flags, "deck") ??
-      "(Green) Roronoa Zoro - Starter Deck 32",
+    optionalFlagString(flags, "deck") ?? defaultDeckId("OP12-020"),
   );
   const opponentList = optionalFlagString(flags, "opponents");
   const opponent = optionalFlagString(flags, "opponent");
   const disable = (optionalFlagString(flags, "disable") ?? "")
     .split(",")
     .filter(Boolean);
-  const formatOnly = flags.has("format");
-  const field = (formatOnly ? FORMAT_DECK_IDS : SELECTABLE_DECK_IDS).filter(
-    (candidate) => candidate !== deck && !isDeckVariantPair(candidate, deck),
+  const field = SELECTABLE_DECK_IDS.filter(
+    (candidate) => candidate !== deck,
   );
   if (disable.length === 0) {
     throw new Error(

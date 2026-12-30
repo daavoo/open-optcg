@@ -11,8 +11,8 @@ import {
   type Game,
 } from "./support/index.js";
 
-const LINLIN_DECK = "(Purple) Charlotte Katakuri - Starter Deck 34";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const LINLIN_DECK = "OP11-062#10";
+const OPPONENT = "ST21-001#20";
 
 function settle(game: Game) {
   let guard = 0;

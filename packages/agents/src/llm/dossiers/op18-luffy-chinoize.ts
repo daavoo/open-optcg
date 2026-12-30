@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op18LuffyChinoizeDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green) Monkey.D.Luffy - 31st Place ChinoizeCup #136",
+  deckId: "OP18-022#8",
   archetype:
     "Green OP18-022 Monkey.D.Luffy as a reset deck: the Leader stands itself up to attack twice a turn, and {Water Seven} Straw Hats -- OP18-031 Nico Robin, OP18-036 Monkey.D.Luffy and OP18-118 Monkey.D.Luffy -- set it active again at the end of your turn, so it still stands to defend, at 7000 behind OP18-027 Zoro & Sogeking. This build leans on Events: OP16-039 gives the Leader [Double Attack] for the turn, OP18-039 and the [Counter] halves of OP12-037, OP13-040 and OP17-038 defend it, and rest effects open the board for EB04-018 Megalo's K.O.",
   gamePlan: [

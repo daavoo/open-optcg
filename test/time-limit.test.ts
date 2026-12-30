@@ -10,8 +10,8 @@ import type { PublicEvent, TimeLimit } from "@one-piece-sim/protocol";
 import { BrowserGameController } from "../packages/web/src/controller.js";
 import { character, scenario, type Game } from "./support/index.js";
 
-const P1_DECK = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const P2_DECK = "(Green) Roronoa Zoro - Starter Deck 32";
+const P1_DECK = "ST21-001#20";
+const P2_DECK = "OP12-020#11";
 
 function passToTheEnd(game: Game): PublicEvent[] {
   const events: PublicEvent[] = [];

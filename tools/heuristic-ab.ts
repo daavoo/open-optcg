@@ -1,6 +1,5 @@
 import { GameService } from "@one-piece-sim/engine-core";
 import {
-  FORMAT_DECK_IDS,
   SELECTABLE_DECK_IDS,
   resolveDeck,
 } from "@one-piece-sim/decks";
@@ -43,7 +42,6 @@ interface Options {
 function parse(argv: string[]): Options {
   const flags = parseFlags(argv);
   const deck = optionalFlagString(flags, "deck");
-  const formatOnly = flags.has("format");
   const modules = (optionalFlagString(flags, "module") ?? "")
     .split(",")
     .filter(Boolean);
@@ -53,9 +51,7 @@ function parse(argv: string[]): Options {
   }
   const decks = deck
     ? deck.split(",").map(requireDeck)
-    : formatOnly
-      ? [...FORMAT_DECK_IDS]
-      : [...SELECTABLE_DECK_IDS];
+    : [...SELECTABLE_DECK_IDS];
   const shard = parseShard(optionalFlagString(flags, "shard"));
   return {
     modules,

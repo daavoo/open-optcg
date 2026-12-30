@@ -59,8 +59,8 @@ function placeReturnedDon(state: GameState): GameState {
 function scenario(): GameState {
   const state = createGame({
     gameId: "op16-enel",
-    p1: resolveDeck("(Purple) Enel - Official Feature Deck"),
-    p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+    p1: resolveDeck("OP15-058#25"),
+    p2: resolveDeck("ST21-001#20"),
     seed: "op16-enel-seed",
   });
   state.phase = "main";
@@ -86,7 +86,7 @@ function scenario(): GameState {
 describe("OP-16 Purple Enel deck", () => {
   it("loads the published 50-card list", () => {
     const manifest = requireSupportedDeck(
-      "(Purple) Enel - Official Feature Deck",
+      "OP15-058#25",
     );
     expect(manifest.leader).toBe("OP15-058");
     expect(loadDeck(manifest.id)).toHaveLength(50);
@@ -103,8 +103,8 @@ describe("the Leader rewrites the DON!! deck size", () => {
   it("deals Enel six DON!! and everyone else ten", () => {
     const enel = createGame({
       gameId: "don-size",
-      p1: resolveDeck("(Purple) Enel - Official Feature Deck"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("OP15-058#25"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "don-size",
     });
     const total = (state: GameState, playerId: "p1" | "p2") =>
@@ -696,13 +696,13 @@ describe("full-game smoke", () => {
     const { createRulesAgent } =
       await import("../packages/cli/src/agent-factory.js");
     for (const opponent of [
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Purple) Charlotte Katakuri - Starter Deck 34",
-      "(Blue/Yellow) Nami - Official Feature Deck",
+      "ST21-001#20",
+      "OP11-062#10",
+      "OP11-041#14",
     ]) {
       for (const [p1, p2] of [
-        ["(Purple) Enel - Official Feature Deck", opponent],
-        [opponent, "(Purple) Enel - Official Feature Deck"],
+        ["OP15-058#25", opponent],
+        [opponent, "OP15-058#25"],
       ] as const) {
         const service = new GameService();
         let observation = service.create({
@@ -1102,7 +1102,7 @@ describe("OP16-073 Borsalino cannot be cast behind this Leader", () => {
       ),
     ).toHaveLength(0);
     expect(
-      requireSupportedDeck("(Purple) Enel - Official Feature Deck").cards[
+      requireSupportedDeck("OP15-058#25").cards[
         "OP16-073"
       ],
     ).toBe(undefined);

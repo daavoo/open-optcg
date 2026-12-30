@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { requireKnownCard } from "@one-piece-sim/cards";
 import {
   SELECTABLE_DECK_IDS,
-  deckBuildsFor,
   deckManifests,
+  defaultDeckId,
   findDeckManifest,
-  recommendedDeckFor,
+  leaderDeckIds,
 } from "@one-piece-sim/decks";
 import {
   BUILDS_PER_LEADER,
@@ -23,21 +23,23 @@ import { mergeBuildRates, readBuildRates } from "../tools/merge-build-rates.js";
 import { escapeHtml } from "../packages/web/src/card-text.js";
 
 const SPANDAM = "OP18-079";
-const shippedSpandam = recommendedDeckFor(SPANDAM)!;
-const spandamBuilds = deckBuildsFor(SPANDAM);
+const defaultSpandam = defaultDeckId(SPANDAM);
+const spandamBuilds = leaderDeckIds(SPANDAM);
 
 describe("buildCardRows", () => {
   const cost = (cardNumber: string): number =>
     requireKnownCard(cardNumber).cost ?? Number.POSITIVE_INFINITY;
 
   it("puts the cards a build plays differently first, then the shared core, each by cost", () => {
-    const reference = deckManifests[shippedSpandam]!.cards;
-    const build = spandamBuilds.find((candidate) =>
-      Object.keys(reference).some(
-        (card) => (candidate.cards[card] ?? 0) !== reference[card],
-      ),
-    )!;
-    const rows = buildCardRows(build.cards, reference);
+    const reference = deckManifests[defaultSpandam]!.cards;
+    const otherId = spandamBuilds.find((id) => {
+      const cards = deckManifests[id]!.cards;
+      return Object.keys(reference).some(
+        (card) => (cards[card] ?? 0) !== reference[card],
+      );
+    })!;
+    const otherCards = deckManifests[otherId]!.cards;
+    const rows = buildCardRows(otherCards, reference);
     const firstShared = rows.findIndex((row) => !row.differs);
     expect(firstShared).toBeGreaterThan(0);
     expect(rows.slice(firstShared).every((row) => !row.differs)).toBe(true);
@@ -46,7 +48,7 @@ describe("buildCardRows", () => {
       expect(costs).toEqual([...costs].sort((a, b) => a - b));
     }
     for (const row of rows) {
-      expect(row.count).toBe(build.cards[row.cardNumber] ?? 0);
+      expect(row.count).toBe(otherCards[row.cardNumber] ?? 0);
       expect(row.reference).toBe(reference[row.cardNumber] ?? 0);
       expect(row.differs).toBe(row.count !== row.reference);
     }
@@ -78,7 +80,7 @@ describe("buildCardRows", () => {
   });
 
   it("finds nothing different between a list and itself", () => {
-    const cards = deckManifests[shippedSpandam]!.cards;
+    const cards = deckManifests[defaultSpandam]!.cards;
     expect(buildCardRows(cards, cards).some((row) => row.differs)).toBe(false);
   });
 });
@@ -87,61 +89,38 @@ describe("leaderBuildOptions", () => {
   const cardSet = (id: string): string =>
     Object.keys(findDeckManifest(id)!.cards).sort().join();
 
-  it("lists the recommended list, the other shipped lists, then the builds, without rates", () => {
+  it("lists the default build first without rates", () => {
     const ids = leaderBuildOptions(SPANDAM, null).map((option) => option.id);
-    const shipped = SELECTABLE_DECK_IDS.filter(
-      (id) => deckManifests[id]!.leader === SPANDAM,
-    );
-    const everyList = [
-      shippedSpandam,
-      ...shipped.filter((id) => id !== shippedSpandam),
-      ...spandamBuilds.map((build) => build.id),
-    ];
-    expect(ids[0]).toBe(shippedSpandam);
-    expect(ids).toEqual(everyList.filter((id) => ids.includes(id)));
-    expect(defaultDeckFor(SPANDAM, null)).toBe(shippedSpandam);
+    expect(ids[0]).toBe(defaultSpandam);
+    expect(defaultDeckFor(SPANDAM, null)).toBe(defaultSpandam);
   });
 
-  it("keeps one list per set of cards, the better ranked one", () => {
+  it("keeps one list per set of cards", () => {
     for (const leader of [SPANDAM, "OP13-004", "ST21-001"]) {
       const options = leaderBuildOptions(leader, null);
       const sets = options.map((option) => cardSet(option.id));
       expect(new Set(sets).size).toBe(sets.length);
     }
-    const [first, ...rest] = [
-      shippedSpandam,
-      ...spandamBuilds.map((build) => build.id),
-    ];
-    const twin = rest.find((id) => cardSet(id) === cardSet(first));
-    if (twin) {
-      const ids = leaderBuildOptions(SPANDAM, {
-        model: "test",
-        decks: {},
-        builds: { [twin]: { winRate: 0.6, games: 100 } },
-      }).map((option) => option.id);
-      expect(ids[0]).toBe(twin);
-      expect(ids).not.toContain(first);
-    }
   });
 
-  it("puts the rated lists first, best first, and the rest in their order", () => {
+  it("puts the rated lists first, best first", () => {
     const distinct = leaderBuildOptions(SPANDAM, null)
       .map((option) => option.id)
-      .filter((id) => id !== shippedSpandam);
+      .filter((id) => id !== defaultSpandam);
     const [a, b, c] = distinct;
     const standings: DeckStandings = {
       model: "test",
       decks: {},
       builds: {
         [b!]: { winRate: 0.61, games: 200 },
-        [shippedSpandam]: { winRate: 0.55, games: 200 },
+        [defaultSpandam]: { winRate: 0.55, games: 200 },
         [c!]: { winRate: 0.7, games: 200 },
       },
     };
     const ids = leaderBuildOptions(SPANDAM, standings).map(
       (option) => option.id,
     );
-    expect(ids.slice(0, 3)).toEqual([c, b, shippedSpandam]);
+    expect(ids.slice(0, 3)).toEqual([c, b, defaultSpandam]);
     expect(ids.slice(0, 3)).not.toContain(a);
     expect(defaultDeckFor(SPANDAM, standings)).toBe(c);
   });
@@ -150,7 +129,7 @@ describe("leaderBuildOptions", () => {
     expect(spandamBuilds.length).toBeGreaterThan(BUILDS_PER_LEADER);
     const ids = leaderBuildOptions(SPANDAM, null).map((option) => option.id);
     expect(ids).toHaveLength(BUILDS_PER_LEADER);
-    const cut = spandamBuilds.at(-1)!.id;
+    const cut = spandamBuilds.at(-1)!;
     const ranked = leaderBuildOptions(SPANDAM, {
       model: "test",
       decks: {},
@@ -161,29 +140,17 @@ describe("leaderBuildOptions", () => {
     expect(ranked).toHaveLength(BUILDS_PER_LEADER);
   });
 
-  it("offers a Leader with no builds its one list", () => {
+  it("offers a Leader with only one list that list", () => {
     const lonely = SELECTABLE_DECK_IDS.find(
-      (id) => deckBuildsFor(deckManifests[id]!.leader).length === 0,
+      (id) => leaderDeckIds(deckManifests[id]!.leader).length === 1,
     )!;
     const leader = deckManifests[lonely]!.leader;
     expect(leaderBuildOptions(leader, null).map((o) => o.id)).toEqual([lonely]);
   });
 
-  it("defaults ST38-001 to its OP18 Ladder List rather than the Starter Deck 38 precon", () => {
-    const options = leaderBuildOptions("ST38-001", null);
-    expect(defaultDeckFor("ST38-001", null)).toBe(
-      "(Blue/Black) Mr.0(Crocodile) - OP18 Ladder List",
-    );
-    expect(options[0]?.id).toBe(
-      "(Blue/Black) Mr.0(Crocodile) - OP18 Ladder List",
-    );
-    expect(options.map((option) => option.id)).toEqual([
-      "(Blue/Black) Mr.0(Crocodile) - OP18 Ladder List",
-      "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38",
-      "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38 ~ OPlayTCG OP18 Popular 4 (Dec 2026)",
-      "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38 ~ OPlayTCG OP18 Popular 1 (Dec 2026)",
-      "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38 ~ OPlayTCG OP18 Popular 2 (Dec 2026)",
-    ]);
+  it("defaults ST38-001 to index 0 (not the Starter Deck 38 precon)", () => {
+    expect(defaultDeckFor("ST38-001", null)).toBe("ST38-001#0");
+    expect(leaderBuildOptions("ST38-001", null)[0]?.id).toBe("ST38-001#0");
   });
 });
 
@@ -200,14 +167,14 @@ describe("buildSummary", () => {
 });
 
 describe("renderDeckBuilds", () => {
-  it("marks the chosen build and offers to play it or edit a copy, with no title, tag or rate", () => {
+  it("marks the chosen build and offers to play it or edit a copy, with no rate", () => {
     const options = leaderBuildOptions(SPANDAM, null);
     const chosen = options[1]!;
     const html = renderDeckBuilds(SPANDAM, chosen.id, {
       model: "test",
       decks: {},
       builds: {
-        [shippedSpandam]: { winRate: 0.5, games: 100 },
+        [defaultSpandam]: { winRate: 0.5, games: 100 },
         [chosen.id]: { winRate: 0.42, games: 100 },
       },
     });
@@ -222,24 +189,12 @@ describe("renderDeckBuilds", () => {
     }
     expect(html).not.toContain("42%");
     expect(html).not.toContain("Recommended");
-    const build = deckBuildsFor(SPANDAM).find(
-      (entry) => entry.id === chosen.id,
-    );
-    if (build) {
-      expect(html.replace(/"[^"]*"/g, "")).not.toContain(
-        escapeHtml(build.label),
-      );
-    }
   });
 
   it("opens on the first build when the seat plays another Leader", () => {
-    const html = renderDeckBuilds(
-      SPANDAM,
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      null,
-    );
+    const html = renderDeckBuilds(SPANDAM, "ST21-001#0", null);
     expect(html).toContain(
-      `data-build-option="${escapeHtml(shippedSpandam)}" aria-pressed="true"`,
+      `data-build-option="${escapeHtml(defaultSpandam)}" aria-pressed="true"`,
     );
   });
 });

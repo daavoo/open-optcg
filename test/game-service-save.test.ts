@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveDeck, STARTER_DECK_IDS } from "@one-piece-sim/decks";
+import { resolveDeck, SELECTABLE_DECK_IDS } from "@one-piece-sim/decks";
 import {
   EngineError,
   GameService,
@@ -9,8 +9,8 @@ import {
 function startedGame(seed: string, moves: number) {
   const service = new GameService();
   let view = service.create({
-    p1: resolveDeck(STARTER_DECK_IDS[0]),
-    p2: resolveDeck(STARTER_DECK_IDS[1]),
+    p1: resolveDeck(SELECTABLE_DECK_IDS[0]!),
+    p2: resolveDeck(SELECTABLE_DECK_IDS[1]!),
     seed,
   });
   for (let step = 0; step < moves; step++) {
@@ -60,8 +60,8 @@ describe("GameService save and restore", () => {
     host.restore(saved);
     expect(() => host.restore(saved)).toThrow(/already running/);
     const next = host.create({
-      p1: resolveDeck(STARTER_DECK_IDS[0]),
-      p2: resolveDeck(STARTER_DECK_IDS[1]),
+      p1: resolveDeck(SELECTABLE_DECK_IDS[0]!),
+      p2: resolveDeck(SELECTABLE_DECK_IDS[1]!),
       seed: "after-restore",
     });
     expect(next.gameId).not.toBe(view.gameId);

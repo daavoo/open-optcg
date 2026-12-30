@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op11ShirahoshiDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green/Yellow) Shirahoshi - Official Feature Deck",
+  deckId: "OP11-022#14",
   archetype:
     "Green/Yellow {Neptunian} midrange behind OP11-022: a Leader that cannot attack and instead plays a 7000-8000 body for one DON!! every turn, while the deck's own cards turn its Life back face-down to pay for it again.",
   gamePlan: [

@@ -74,8 +74,8 @@ describe("off-field replacement protection on non-K.O. removal", () => {
     covers("OP14-016", "[Opponent's Turn]");
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("op14-016-off-field")
       .atTurn(9, { active: "p2" })

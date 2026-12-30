@@ -13,8 +13,8 @@ function defensiveDecision(): Game {
   return (
     scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Portgas.D.Ace - Official Feature Deck",
+        "ST21-001#20",
+        "OP16-001#23",
       )
       .seed("turn-brief-defence")
       .atTurn(7, { active: "p1" })

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op16BuggyLadderDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Buggy - OP18 Ladder List",
+  deckId: "OP16-041#9",
   archetype:
     "Blue Impel Down midrange: floods the board with [Prisoner of Impel Down] and Baroque Works support, using OP16-041 Buggy's Leader ability to deploy another [Prisoner of Impel Down] from hand whenever an Impel Down Character is removed.",
   gamePlan: [

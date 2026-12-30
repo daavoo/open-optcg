@@ -69,23 +69,23 @@ describe("archetype coverage", () => {
 describe("derived tactics facts", () => {
   const pairs: ReadonlyArray<readonly [string, string, string]> = [
     [
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Purple) Charlotte Katakuri - Starter Deck 34",
+      "ST21-001#20",
+      "OP11-062#10",
       "tactics-ST31",
     ],
     [
-      "(Blue) Kuzan - Starter Deck 33",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "OP12-040#9",
+      "OP10-099#12",
       "tactics-ST33",
     ],
     [
-      "(Purple) Enel - Official Feature Deck",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "OP15-058#25",
+      "OP12-020#11",
       "tactics-OP16-ENEL-SHONEN",
     ],
     [
-      "(Blue/Yellow) Nami - Official Feature Deck",
-      "(Red/Black) Sabo - Starter Deck 35",
+      "OP11-041#14",
+      "OP13-004#34",
       "tactics-OP16-NAMI-6738",
     ],
   ];
@@ -168,8 +168,8 @@ describe("hand, board and activation vocabulary", () => {
   it("counts copies and offered activations off the observation", () => {
     let checked = 0;
     sweep(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Blue) Kuzan - Starter Deck 33",
+      "ST21-001#20",
+      "OP12-040#9",
       "tactics-vocabulary-1",
       (observation) => {
         const t = tactics(observation);
@@ -205,8 +205,8 @@ describe("hand, board and activation vocabulary", () => {
 
   it("derives Tactics once per observation object", () => {
     sweep(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Blue) Kuzan - Starter Deck 33",
+      "ST21-001#20",
+      "OP12-040#9",
       "tactics-vocabulary-2",
       (observation) => {
         expect(tacticsFor(observation)).toBe(tacticsFor(observation));

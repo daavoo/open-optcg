@@ -22,8 +22,8 @@ import { fabricatedAttack, setTurnPlayer } from "./support/index.js";
 function blankState(): GameState {
   const state = createGame({
     gameId: "policy-fix-1",
-    p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-    p2: resolveDeck("(Blue/Yellow) Nami - Official Feature Deck"),
+    p1: resolveDeck("ST21-001#20"),
+    p2: resolveDeck("OP11-041#14"),
     seed: "policy-fix-seed",
   });
   state.phase = "main";
@@ -521,8 +521,8 @@ describe("threat-removal: which body pays for the removal", () => {
   } {
     const state = createGame({
       gameId: "threat-removal-double-attack",
-      p1: resolveDeck("(Red) Portgas.D.Ace - Official Feature Deck"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("OP16-001#23"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "double-attack-seed",
     });
     state.phase = "main";

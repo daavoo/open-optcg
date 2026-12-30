@@ -9,8 +9,8 @@ const appUrl = pathToFileURL(
 const savedMatch = {
   version: 1,
   config: {
-    p1Deck: "(Green/Yellow) Yamato - Official Feature Deck",
-    p2Deck: "(Red/Yellow) Jewelry Bonney - Official Feature Deck",
+    p1Deck: "OP06-022#7",
+    p2Deck: "EB04-001#13",
     p1Controller: "rules",
     p2Controller: "rules",
     seed: "replay-e2e",

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op06YamatoTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green/Yellow) Yamato - 1st Place Pirates Party 2026-09-20",
+  deckId: "OP06-022#4",
   archetype:
     "Green/Yellow Life-stacking [Trigger] midrange behind OP06-022, as the OP-17 field builds it: a [Double Attack] Leader in front of the OP-17 {Big Mom Pirates} [Trigger] Characters, cards that add to your own Life so there are more of them to flip, and OP17-112 Charlotte Linlin to turn the 4000 bodies into 8000s on your turn.",
   gamePlan: [

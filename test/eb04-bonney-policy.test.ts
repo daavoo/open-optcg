@@ -17,8 +17,8 @@ describe("EB04-001 holds its Life floor at 1 instead of Countering to 2", () => 
   }) {
     return scenario()
       .decks(
-        "(Red/Yellow) Jewelry Bonney - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "EB04-001#13",
+        "ST21-001#20",
       )
       .seed(
         `bonney-life-floor-${options.life}-${options.doubleAttack ?? false}`,
@@ -91,8 +91,8 @@ describe("EB04-001 declines the dying block but not the surviving one", () => {
   function blockWindow(options: { life: number; attackPower: number }) {
     return scenario()
       .decks(
-        "(Red/Yellow) Jewelry Bonney - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "EB04-001#13",
+        "ST21-001#20",
       )
       .seed(`bonney-dying-block-${options.life}-${options.attackPower}`)
       .atTurn(6, { active: "p2" })
@@ -139,8 +139,8 @@ describe("EB04-001 pays a hand cost with the card that defends nothing", () => {
   function handCostWindow() {
     return scenario()
       .decks(
-        "(Red/Yellow) Jewelry Bonney - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "EB04-001#13",
+        "ST21-001#20",
       )
       .seed("bonney-hand-cost-choice")
       .atTurn(13, { active: "p1" })
@@ -179,8 +179,8 @@ describe("EB04-001 keeps its Pacifista wall at 1 Life", () => {
   function fullBoard(life: number) {
     return scenario()
       .decks(
-        "(Red/Yellow) Jewelry Bonney - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "EB04-001#13",
+        "ST21-001#20",
       )
       .seed(`bonney-wall-${life}`)
       .atTurn(13, { active: "p1" })

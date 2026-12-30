@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op14MoriaTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black/Yellow) Gecko Moria - 5th Place ChinoizeCup #120",
+  deckId: "OP14-080#8",
   archetype:
     "Black/Yellow {Thriller Bark Pirates} midrange behind OP14-080, as the OP-EGB field builds it: 1-cost bodies that trash five cards on entry, [Trigger] Characters that play Thriller Bark bodies back from the trash, and Life-gain to give those [Trigger]s more chances to flip.",
   gamePlan: [

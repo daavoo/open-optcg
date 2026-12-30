@@ -38,8 +38,8 @@ describe("generic mechanic programs", () => {
   it("reads an anyOf branch's zone only against cards from that zone", () => {
     const state = createGame({
       gameId: "mechanic-anyof-zone",
-      p1: resolveDeck("(Black) Imu - Official Feature Deck"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("OP13-079#10"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "mechanic-anyof-zone",
     });
     const body = (instanceId: string, cardNumber: string) => ({
@@ -92,8 +92,8 @@ describe("generic mechanic programs", () => {
   it("composes a Life cost with Hiyori's replacement-Life choice", () => {
     const state = createGame({
       gameId: "mechanic-hiyori",
-      p1: resolveDeck("(Blue/Yellow) Nami - Official Feature Deck"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("OP11-041#14"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "mechanic-hiyori",
     });
     const source = { instanceId: "hiyori", cardNumber: "OP06-106" };
@@ -141,8 +141,8 @@ describe("generic mechanic programs", () => {
   it("composes the same Life cost with Zeus's opponent K.O.", () => {
     const state = createGame({
       gameId: "mechanic-zeus",
-      p1: resolveDeck("(Blue/Yellow) Nami - Official Feature Deck"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("OP11-041#14"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "mechanic-zeus",
     });
     const source = { instanceId: "zeus", cardNumber: "OP11-106" };
@@ -187,8 +187,8 @@ describe("generic mechanic programs", () => {
   it("filters by current power floor, counting attached DON!!", () => {
     const state = createGame({
       gameId: "mechanic-min-power",
-      p1: resolveDeck("(Blue/Yellow) Nami - Official Feature Deck"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("OP11-041#14"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "mechanic-min-power",
     });
     const source = { instanceId: "sanji", cardNumber: "ST21-003" };
@@ -257,8 +257,8 @@ describe("generic mechanic programs", () => {
   it("measures a Leader against a power bound at the power it has, not the power it prints", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("mechanic-leader-current-power")
       .atTurn(11, { active: "p1" })
@@ -311,8 +311,8 @@ describe("generic mechanic programs", () => {
   it("gives rested DON!! to a chosen Leader or Character, or declines", () => {
     const state = createGame({
       gameId: "mechanic-give-rested-don",
-      p1: resolveDeck("(Blue/Yellow) Nami - Official Feature Deck"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("OP11-041#14"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "mechanic-give-rested-don",
     });
     const source = { instanceId: "luffy", cardNumber: "ST21-014" };
@@ -371,8 +371,8 @@ describe("generic mechanic programs", () => {
   it("skips give-rested-don on decline or with no rested DON!!", () => {
     const state = createGame({
       gameId: "mechanic-give-rested-don-skip",
-      p1: resolveDeck("(Blue/Yellow) Nami - Official Feature Deck"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("OP11-041#14"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "mechanic-give-rested-don-skip",
     });
     const source = { instanceId: "luffy", cardNumber: "ST21-014" };
@@ -414,8 +414,8 @@ describe("generic mechanic programs", () => {
   it("filters give-rested-don targets by type, including the Leader", () => {
     const state = createGame({
       gameId: "mechanic-give-rested-don-type",
-      p1: resolveDeck("(Blue/Yellow) Nami - Official Feature Deck"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("OP11-041#14"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "mechanic-give-rested-don-type",
     });
     const source = { instanceId: "wyper", cardNumber: "OP15-114" };
@@ -468,8 +468,8 @@ describe("generic mechanic programs", () => {
   it("filters give-rested-don targets by any of several attributes, granted ones included", () => {
     const state = createGame({
       gameId: "mechanic-give-rested-don-attribute",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "mechanic-give-rested-don-attribute",
     });
     const source = { instanceId: "nojiko", cardNumber: "EB05-057" };
@@ -524,8 +524,8 @@ describe("generic mechanic programs", () => {
   it("asks the damaged player about a damage replacement before deal-damage moves a Life card", () => {
     const state = createGame({
       gameId: "mechanic-damage-replacement",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "mechanic-damage-replacement",
     });
     state.players.p2.board = [
@@ -570,8 +570,8 @@ describe("field-don-versus with a margin", () => {
   const drawsAt = (own: number, other: number, by?: number): boolean => {
     const state = createGame({
       gameId: "mechanic-don-margin",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "mechanic-don-margin",
     });
     for (const [playerId, count] of [

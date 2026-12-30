@@ -9,8 +9,8 @@ import { resolveDeck } from "@one-piece-sim/decks";
 import type { RecordedShuffles } from "@one-piece-sim/protocol";
 import { BrowserGameController } from "../packages/web/src/controller.js";
 
-const P1_DECK = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const P2_DECK = "(Green) Roronoa Zoro - Starter Deck 32";
+const P1_DECK = "ST21-001#20";
+const P2_DECK = "OP12-020#11";
 
 function game(recordedShuffles?: RecordedShuffles): GameState {
   return createGame({

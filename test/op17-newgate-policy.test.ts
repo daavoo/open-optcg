@@ -3,8 +3,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { character, instance, scenario } from "./support/index.js";
 
-const DECK = "(Red) Edward.Newgate - Official Feature Deck";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const DECK = "OP17-001#13";
+const OPPONENT = "OP11-062#10";
 
 function attackedBy(
   seed: string,

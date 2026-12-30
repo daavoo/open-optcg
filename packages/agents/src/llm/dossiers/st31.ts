@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st31Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Monkey.D.Luffy - Starter Deck 31",
+  deckId: "ST21-001#20",
   archetype: "Base ST31 Red Straw Hat chain and Rush deck",
   gamePlan: [
     "Use Thousand Sunny and the deck's searchers to assemble the base starter's Straw Hat play chains.",

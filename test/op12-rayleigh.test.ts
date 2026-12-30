@@ -8,8 +8,8 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const RAYLEIGH = "(Red) Silvers Rayleigh - Official Feature Deck";
-const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
+const RAYLEIGH = "OP12-001#4";
+const ZORO = "OP12-020#11";
 
 const table = (seed: string) =>
   scenario()

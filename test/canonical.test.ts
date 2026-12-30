@@ -63,8 +63,8 @@ describe("canonicalJson", () => {
   it("matches the reference on every state and observation of a played game", () => {
     let state = createGame({
       gameId: "canonical",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "canonical-json",
     });
     let steps = 0;
@@ -85,8 +85,8 @@ describe("canonicalJson", () => {
   it("digests the same whichever SHA-256 the runtime supplies", () => {
     const state = createGame({
       gameId: "digest",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "digest-parity",
     });
     for (const text of ["", "a", "héllo ✓ 🏴‍☠️", canonicalJson(state)]) {

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { observe } from "@one-piece-sim/engine-core";
-import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
+import { deckManifests, loadDeck } from "@one-piece-sim/decks";
 import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 
 import { character, copies, instance, scenario } from "./support/index.js";
 
 const LEADER = "OP17-058";
-const DECK = "(Purple) Kaido - TCG Match Making EB05 2026-11-12 #5";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const DECK = "OP17-058#8";
+const OPPONENT = "OP11-062#10";
 
 const agent = () => new RegistryRulesAgent(LEADER);
 
@@ -25,7 +25,6 @@ describe("the TCG Match Making EB05 Kaido list", () => {
   it("is a fifty under the feature deck's Leader, on the Tournaments shelf", () => {
     expect(loadDeck(DECK)).toHaveLength(50);
     expect(deckManifests[DECK]?.leader).toBe(LEADER);
-    expect(deckShelf(DECK)).toBe("tournament");
   });
 });
 

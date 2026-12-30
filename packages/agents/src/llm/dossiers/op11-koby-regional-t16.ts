@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op11KobyRegionalT16Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Black) Koby - Top 16 Wolverhampton Regional 2026-07-19",
+  deckId: "OP11-001#5",
   archetype:
     "Red/Black {Navy} {SWORD} tempo behind OP11-001: every body you play attacks an opposing Character the turn it lands, after a power cut shrinks the target, and four PRB02-001 Koby K.O. a small Character every time they attack. The trash fuels both your recursion and your Leader's protection.",
   gamePlan: [

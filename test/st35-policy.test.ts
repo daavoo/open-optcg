@@ -27,12 +27,12 @@ import { resolveDeck } from "@one-piece-sim/decks";
 import { setTurnPlayer } from "./support/index.js";
 
 const opponents = [
-  "(Red) Monkey.D.Luffy - Starter Deck 31",
-  "(Green) Roronoa Zoro - Starter Deck 32",
-  "(Blue) Kuzan - Starter Deck 33",
-  "(Purple) Charlotte Katakuri - Starter Deck 34",
-  "(Red/Black) Sabo - Starter Deck 35",
-  "(Yellow) Eustass Kid - Starter Deck 36",
+  "ST21-001#20",
+  "OP12-020#11",
+  "OP12-040#9",
+  "OP11-062#10",
+  "OP13-004#34",
+  "OP10-099#12",
 ] as const;
 type DeckId = (typeof opponents)[number];
 
@@ -59,8 +59,8 @@ function submit(state: GameState, actionId: string): GameState {
 function policyState(): GameState {
   let state = createGame({
     gameId: "st35-policy",
-    p1: resolveDeck("(Red/Black) Sabo - Starter Deck 35"),
-    p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+    p1: resolveDeck("OP13-004#34"),
+    p2: resolveDeck("ST21-001#20"),
     seed: "st35-policy",
   });
   for (let index = 0; index < 2; index += 1) {
@@ -96,14 +96,14 @@ function offering(
 }
 
 function agentFor(deckId: DeckId): Agent {
-  if (deckId === "(Red) Monkey.D.Luffy - Starter Deck 31")
+  if (deckId === "ST21-001#20")
     return new St31RulesAgent();
-  if (deckId === "(Green) Roronoa Zoro - Starter Deck 32")
+  if (deckId === "OP12-020#11")
     return new St32RulesAgent();
-  if (deckId === "(Blue) Kuzan - Starter Deck 33") return new St33RulesAgent();
-  if (deckId === "(Purple) Charlotte Katakuri - Starter Deck 34")
+  if (deckId === "OP12-040#9") return new St33RulesAgent();
+  if (deckId === "OP11-062#10")
     return new St34RulesAgent();
-  if (deckId === "(Red/Black) Sabo - Starter Deck 35")
+  if (deckId === "OP13-004#34")
     return new St35RulesAgent();
   return new St36RulesAgent();
 }
@@ -379,11 +379,11 @@ describe("ST35 matchup smoke tests", () => {
     for (const opponent of opponents) {
       for (const st35First of [true, false]) {
         const p1Deck = st35First
-          ? "(Red/Black) Sabo - Starter Deck 35"
+          ? "OP13-004#34"
           : opponent;
         const p2Deck = st35First
           ? opponent
-          : "(Red/Black) Sabo - Starter Deck 35";
+          : "OP13-004#34";
         const seed = `st35-${opponent}-${st35First ? "first" : "second"}`;
         const { observation, actions } = await runMatch(p1Deck, p2Deck, seed);
         expect(observation.phase, seed).toBe("finished");

@@ -61,8 +61,8 @@ function luffyTurn(options: {
   const life = (player: "p1" | "p2") => copies(4, "OP16-042", `${player}-life`);
   return scenario()
     .decks(
-      "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
-      "(Green) Roronoa Zoro - OP17 Post-Ban List",
+      "OP16-022#18",
+      "OP12-020#6",
     )
     .seed("op16-luffy-don-tempo")
     .bareTable()

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const eb03ViviDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Blue) Nefeltari Vivi - Official Feature Deck",
+  deckId: "EB03-001#16",
   archetype:
     "Red/Blue removal midrange behind EB03-001: a Leader that rests to give an opposing Character −2000 and one of your Characters without a [When Attacking] effect [Rush] -- which is every Character in this fifty -- and trashes a card from hand once a turn to keep a base-cost-4-or-more Character from being K.O.'d.",
   gamePlan: [

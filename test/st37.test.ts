@@ -10,8 +10,8 @@ import {
   type Game,
 } from "./support/index.js";
 
-const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
+const P1 = "ST21-001#20";
+const P2 = "OP12-020#11";
 
 const table = (seed: string) =>
   scenario()
@@ -84,7 +84,7 @@ describe("ST37-001 Monkey.D.Luffy", () => {
 
   it("restricts the deck to {Alabasta} cards", () => {
     const manifest =
-      deckManifests["(Red/Blue) Monkey.D.Luffy - Starter Deck 37"]!;
+      deckManifests["ST37-001#14"]!;
     const { errors } = validateDeck({
       leader: manifest.leader,
       cards: { ...manifest.cards, "ST37-004": 3, "ST21-014": 1 },

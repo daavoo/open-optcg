@@ -3,8 +3,8 @@ import { currentPower } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Yellow) Charlotte Linlin - Official Feature Deck";
-const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DECK = "OP17-099#16";
+const ST31 = "ST21-001#20";
 
 const linlin = (seed: string, turn = 9) =>
   scenario().decks(DECK, ST31).seed(seed).atTurn(turn, { active: "p1" });

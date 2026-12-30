@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st38Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38",
+  deckId: "ST38-001#30",
   archetype:
     "Base ST38 Blue/Black Baroque Works: every body is worth more in the trash than on the board, and the Leader trades its own for cards, so the deck wins by making the opponent answer things that pay when answered.",
   gamePlan: [

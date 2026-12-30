@@ -40,12 +40,12 @@ describe("analytics records", () => {
     expect(
       matchupSeed(
         "analytics",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Yellow) Eustass Kid - Starter Deck 36",
+        "ST21-001#20",
+        "OP10-099#12",
         2,
       ),
     ).toBe(
-      "analytics-(Red) Monkey.D.Luffy - Starter Deck 31-(Yellow) Eustass Kid - Starter Deck 36-2",
+      "analytics-ST21-001#20-OP10-099#12-2",
     );
   });
 
@@ -53,30 +53,30 @@ describe("analytics records", () => {
     const report = summarizeGames(
       [
         game(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Yellow) Eustass Kid - Starter Deck 36",
+          "ST21-001#20",
+          "OP10-099#12",
           "first",
         ),
         game(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Yellow) Eustass Kid - Starter Deck 36",
+          "ST21-001#20",
+          "OP10-099#12",
           "first",
         ),
         game(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Yellow) Eustass Kid - Starter Deck 36",
+          "ST21-001#20",
+          "OP10-099#12",
           "second",
         ),
         game(
-          "(Yellow) Eustass Kid - Starter Deck 36",
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "OP10-099#12",
+          "ST21-001#20",
           "second",
         ),
       ],
       {
         decks: [
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Yellow) Eustass Kid - Starter Deck 36",
+          "ST21-001#20",
+          "OP10-099#12",
         ],
       },
     );
@@ -84,8 +84,8 @@ describe("analytics records", () => {
     expect(
       matchupRecord(
         report,
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Yellow) Eustass Kid - Starter Deck 36",
+        "ST21-001#20",
+        "OP10-099#12",
       ),
     ).toMatchObject({
       games: 3,
@@ -97,8 +97,8 @@ describe("analytics records", () => {
     expect(
       matchupRecord(
         report,
-        "(Yellow) Eustass Kid - Starter Deck 36",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP10-099#12",
+        "ST21-001#20",
       ),
     ).toMatchObject({
       games: 1,
@@ -110,13 +110,13 @@ describe("analytics records", () => {
   it("leaves undecided games out of every rate but not the game count", () => {
     const report = summarizeGames([
       game(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Yellow) Eustass Kid - Starter Deck 36",
+        "ST21-001#20",
+        "OP10-099#12",
         "first",
       ),
       game(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Yellow) Eustass Kid - Starter Deck 36",
+        "ST21-001#20",
+        "OP10-099#12",
         null,
         { reason: null },
       ),
@@ -124,8 +124,8 @@ describe("analytics records", () => {
     expect(
       matchupRecord(
         report,
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Yellow) Eustass Kid - Starter Deck 36",
+        "ST21-001#20",
+        "OP10-099#12",
       ),
     ).toMatchObject({
       games: 2,
@@ -148,50 +148,50 @@ describe("analytics records", () => {
 describe("head to head", () => {
   const report = summarizeGames([
     game(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "ST21-001#20",
+      "OP10-099#12",
       "first",
       { turns: 8 },
     ),
     game(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "ST21-001#20",
+      "OP10-099#12",
       "first",
       { turns: 8 },
     ),
     game(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "ST21-001#20",
+      "OP10-099#12",
       "first",
       { turns: 8 },
     ),
     game(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "ST21-001#20",
+      "OP10-099#12",
       "second",
       { turns: 8, reason: "deck-exhaustion" },
     ),
     game(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       "first",
       { turns: 12 },
     ),
     game(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       "first",
       { turns: 12 },
     ),
     game(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       "second",
       { turns: 12 },
     ),
     game(
-      "(Yellow) Eustass Kid - Starter Deck 36",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP10-099#12",
+      "ST21-001#20",
       "second",
       { turns: 12 },
     ),
@@ -200,8 +200,8 @@ describe("head to head", () => {
   it("counts the reverse record's losses as this deck's wins", () => {
     const head = headToHead(
       report,
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "ST21-001#20",
+      "OP10-099#12",
     );
     expect(head).toMatchObject({
       mirror: false,
@@ -219,8 +219,8 @@ describe("head to head", () => {
     expect(
       headToHead(
         report,
-        "(Yellow) Eustass Kid - Starter Deck 36",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP10-099#12",
+        "ST21-001#20",
       ),
     ).toMatchObject({
       selfWins: 3,
@@ -234,31 +234,31 @@ describe("head to head", () => {
   it("collapses a mirror to what taking the first turn is worth", () => {
     const mirror = summarizeGames([
       game(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "ST21-001#20",
+        "ST21-001#20",
         "first",
       ),
       game(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "ST21-001#20",
+        "ST21-001#20",
         "first",
       ),
       game(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "ST21-001#20",
+        "ST21-001#20",
         "second",
       ),
       game(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "ST21-001#20",
+        "ST21-001#20",
         "second",
       ),
     ]);
     expect(
       headToHead(
         mirror,
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "ST21-001#20",
+        "ST21-001#20",
       ),
     ).toMatchObject({
       mirror: true,
@@ -273,8 +273,8 @@ describe("head to head", () => {
   it("reads a pairing with no games as null rather than even", () => {
     const head = headToHead(
       summarizeGames([]),
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "ST21-001#20",
+      "OP10-099#12",
     );
     expect(head).toMatchObject({
       games: 0,
@@ -299,30 +299,30 @@ describe("head to head", () => {
     const pooled = headToHead(
       summarizeGames([
         used(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Yellow) Eustass Kid - Starter Deck 36",
+          "ST21-001#20",
+          "OP10-099#12",
           "first",
           "first",
         ),
         game(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Yellow) Eustass Kid - Starter Deck 36",
+          "ST21-001#20",
+          "OP10-099#12",
           "second",
         ),
         used(
-          "(Yellow) Eustass Kid - Starter Deck 36",
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "OP10-099#12",
+          "ST21-001#20",
           "second",
           "second",
         ),
         game(
-          "(Yellow) Eustass Kid - Starter Deck 36",
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "OP10-099#12",
+          "ST21-001#20",
           "first",
         ),
       ]),
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "ST21-001#20",
+      "OP10-099#12",
     );
     expect(pooled.cards.self).toEqual([
       {
@@ -379,8 +379,8 @@ describe("card impact", () => {
     overrides: Partial<AnalyticsGame> = {},
   ) =>
     game(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "ST21-001#20",
+      "OP10-099#12",
       winner,
       { cardsUsed: { first: cards, second: [] }, ...overrides },
     );
@@ -394,8 +394,8 @@ describe("card impact", () => {
   ];
   const record = matchupRecord(
     summarizeGames(games),
-    "(Red) Monkey.D.Luffy - Starter Deck 31",
-    "(Yellow) Eustass Kid - Starter Deck 36",
+    "ST21-001#20",
+    "OP10-099#12",
   );
 
   it("splits a seat's win rate by whether the card was used", () => {
@@ -424,8 +424,8 @@ describe("card impact", () => {
           },
         })),
       ),
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "ST21-001#20",
+      "OP10-099#12",
     );
     expect(usageRows(staples.cards.first)[0]).toMatchObject({
       cardNumber: "ST31-004",
@@ -461,8 +461,8 @@ describe("card impact", () => {
           ),
           tracked("second", ["ST31-001", "ST31-002"], []),
         ]),
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Yellow) Eustass Kid - Starter Deck 36",
+        "ST21-001#20",
+        "OP10-099#12",
       ).cards.first;
       expect(
         cards.find((card) => card.cardNumber === "ST31-002"),
@@ -490,8 +490,8 @@ describe("card impact", () => {
           tracked("first", ["ST31-001"], ["ST31-001"]),
           withCard("second", ["ST31-001"]),
         ]),
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Yellow) Eustass Kid - Starter Deck 36",
+        "ST21-001#20",
+        "OP10-099#12",
       ).cards.first;
       expect(cards[0]!.gamesHeld).toBeUndefined();
       expect(useWhenHeld(cards[0]!)).toBeNull();
@@ -569,8 +569,8 @@ describe("card impact", () => {
 describe("analytics games", () => {
   it("plays a deterministic game with the row deck on the play", async () => {
     const matchup = {
-      firstDeck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-      secondDeck: "(Yellow) Eustass Kid - Starter Deck 36",
+      firstDeck: "ST21-001#20",
+      secondDeck: "OP10-099#12",
       seed: "analytics-test-0",
     };
     const first = await playAnalyticsGame(matchup);
@@ -584,8 +584,8 @@ describe("analytics games", () => {
 
   it("records the cards each seat held, and which uses were Counters", async () => {
     const played = await playAnalyticsGame({
-      firstDeck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-      secondDeck: "(Yellow) Eustass Kid - Starter Deck 36",
+      firstDeck: "ST21-001#20",
+      secondDeck: "OP10-099#12",
       seed: "analytics-test-0",
     });
     for (const seat of ["first", "second"] as const) {
@@ -608,7 +608,7 @@ describe("analytics games", () => {
   it("sweeps a deck the deck registry has never heard of", async () => {
     const swept = await playAnalyticsGame({
       firstDeck: "CUSTOM",
-      secondDeck: "(Yellow) Eustass Kid - Starter Deck 36",
+      secondDeck: "OP10-099#12",
       seed: "sweep-test-0",
       customDecks: {
         CUSTOM: {
@@ -647,8 +647,8 @@ describe("analytics games", () => {
       },
     };
     const game = await playAnalyticsGame({
-      firstDeck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-      secondDeck: "(Yellow) Eustass Kid - Starter Deck 36",
+      firstDeck: "ST21-001#20",
+      secondDeck: "OP10-099#12",
       seed: "analytics-agents",
       maxActions: 40,
       agents: { first: counting },
@@ -659,8 +659,8 @@ describe("analytics games", () => {
 
   it("stops at the action ceiling instead of running forever", async () => {
     const stalled = await playAnalyticsGame({
-      firstDeck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-      secondDeck: "(Yellow) Eustass Kid - Starter Deck 36",
+      firstDeck: "ST21-001#20",
+      secondDeck: "OP10-099#12",
       seed: "analytics-cap",
       maxActions: 4,
     });

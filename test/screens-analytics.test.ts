@@ -14,8 +14,8 @@ import {
   type AnalyticsContext,
 } from "../packages/web/src/screens/analytics.js";
 
-const LUFFY = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const KID = "(Yellow) Eustass Kid - Starter Deck 36";
+const LUFFY = "ST21-001#20";
+const KID = "OP10-099#12";
 
 function stubContext(
   overrides: Partial<AnalyticsContext> = {},

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op14HancockTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue/Yellow) Boa Hancock - 25th Place ChinoizeCup #105",
+  deckId: "OP14-041#8",
   archetype:
     "Blue/Yellow [Trigger] midrange behind OP14-041, as the OP-17 field builds it: the self-playing Kuja [Trigger] Characters, {The Seven Warlords of the Sea} support, and Characters that add cards to your own Life so there are more [Trigger]s to flip.",
   gamePlan: [

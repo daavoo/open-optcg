@@ -37,8 +37,8 @@ import {
   parseReplayTicketFromHtml,
 } from "../tools/extension/replay-tickets.js";
 
-const LUFFY = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
+const LUFFY = "ST21-001#20";
+const ZORO = "OP12-020#11";
 
 function deckList(deckId: string): string[] {
   return Object.entries(deckManifests[deckId]!.cards).flatMap(

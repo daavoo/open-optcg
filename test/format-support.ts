@@ -10,8 +10,8 @@ import { setTurnPlayer } from "./support/index.js";
 export function blankState(): GameState {
   const state = createGame({
     gameId: "format-1",
-    p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-    p2: resolveDeck("(Blue) Kuzan - Starter Deck 33"),
+    p1: resolveDeck("ST21-001#20"),
+    p2: resolveDeck("OP12-040#9"),
     seed: "format-seed-1",
   });
   state.phase = "main";

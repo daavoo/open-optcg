@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
+import { deckManifests, loadDeck } from "@one-piece-sim/decks";
 import { hasKeyword } from "@one-piece-sim/engine-core";
 import { character, covers, scenario } from "./support/index.js";
 
-const LIST = "(Purple/Yellow) Charlotte Pudding - Open OPTCG";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const LIST = "OP08-058#9";
+const OPPONENT = "ST21-001#20";
 
 describe("the Charlotte Pudding Open OPTCG list", () => {
   it("is a legal 50 under the OP08-058 Leader, shelved under Tournaments", () => {
     expect(loadDeck(LIST)).toHaveLength(50);
     expect(deckManifests[LIST]?.leader).toBe("OP08-058");
-    expect(deckShelf(LIST)).toBe("tournament");
   });
 });
 

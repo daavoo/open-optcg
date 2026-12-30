@@ -4,9 +4,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, instance, scenario } from "./support/index.js";
 
-const CROCODILE = "(Black) Crocodile - Official Feature Deck";
+const CROCODILE = "OP14-079#33";
 // Katakuri has no matchup module that would intercept ahead of Crocodile's own rules.
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP14-079";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

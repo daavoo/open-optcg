@@ -15,11 +15,11 @@ import {
   scenario,
 } from "./support/index.js";
 
-const DECK = "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10";
+const DECK = "OP13-004#7";
 
 const table = (seed: string) =>
   scenario()
-    .decks(DECK, "(Green) Roronoa Zoro - Starter Deck 32")
+    .decks(DECK, "OP12-020#11")
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable();

@@ -1,6 +1,5 @@
 import { GameService } from "@one-piece-sim/engine-core";
 import {
-  isDeckVariantPair,
   resolveDeck,
   SELECTABLE_DECK_IDS,
 } from "@one-piece-sim/decks";
@@ -38,7 +37,7 @@ function parse(argv: string[]): Options {
   }
   const opponentList = optionalFlagString(flags, "opponents");
   const field = SELECTABLE_DECK_IDS.filter(
-    (candidate) => candidate !== deck && !isDeckVariantPair(candidate, deck),
+    (candidate) => candidate !== deck,
   );
   return {
     deck,

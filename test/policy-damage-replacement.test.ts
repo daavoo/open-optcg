@@ -16,8 +16,8 @@ describe("a damage replacement is paid only when the damage is lethal", () => {
   const gloriosa = (seed: string, life: number) =>
     scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed(seed)
       .atTurn(12, { active: "p2" })

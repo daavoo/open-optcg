@@ -5,8 +5,8 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { character, copies, instance, scenario } from "./support/index.js";
 
 const ENEL_LEADER = "OP15-058";
-const ENEL_DECK = "(Purple) Enel - Official Feature Deck";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const ENEL_DECK = "OP15-058#25";
+const OPPONENT = "OP11-062#10";
 
 const FINISHER = "OP15-118";
 const VARIE = "OP15-074";

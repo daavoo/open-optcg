@@ -5,8 +5,8 @@ import { character, scenario } from "./support/index.js";
 function trapPosition() {
   return scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "ST21-001#20",
+      "OP12-020#11",
     )
     .seed("dormant-leader-gift")
     .atTurn(7, { active: "p1" })

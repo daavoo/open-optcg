@@ -11,8 +11,8 @@ import { resolveDeck } from "@one-piece-sim/decks";
 function openingObservation() {
   const state = createGame({
     gameId: "policy-chain",
-    p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-    p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+    p1: resolveDeck("ST21-001#20"),
+    p2: resolveDeck("OP12-020#11"),
     seed: "policy-chain-seed",
   });
   return observe(state, state.activePlayer);

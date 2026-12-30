@@ -175,7 +175,7 @@ def main() -> None:
     leaders_table = json.loads((ML / args.deck_leaders).read_text())
 
     def deck_leader(d: str) -> str:
-        return leaders_table.get(d) or leaders_table.get(d.split(" ~ ", 1)[0], "")
+        return leaders_table.get(d) or leaders_table.get(d.split("#", 1)[0], "")
 
     by_leader: dict[str, list[str]] = collections.defaultdict(list)
     for d in decks:

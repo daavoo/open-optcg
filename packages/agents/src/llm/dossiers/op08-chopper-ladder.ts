@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op08ChopperLadderDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Green) Tony Tony.Chopper - OP18 Ladder List",
+  deckId: "OP08-001#0",
   archetype:
     "Red/Green Animal / Straw Hat aggro: floods low-cost {Animal} and {Drum Kingdom} Characters and uses OP08-001 Tony Tony.Chopper's [Activate: Main] to attach rested DON!! to up to 3 of them every turn.",
   gamePlan: [

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op14DoflamingoTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple) Donquixote Doflamingo - 1st Place Store Battle 2026-01-30",
+  deckId: "OP14-060#4",
   archetype:
     "Purple {Donquixote Pirates} control behind OP14-060, as a Store Battle winner builds it: the Leader's once-per-turn redirect onto [On K.O.] bodies, DON!! −1 Counter Events that OP14-068 Trebol pays back, and big Blockers in place of Pica.",
   gamePlan: [

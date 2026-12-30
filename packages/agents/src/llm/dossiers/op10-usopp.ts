@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op10UsoppDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue/Black) Usopp - Official Feature Deck",
+  deckId: "OP10-042#0",
   archetype:
     "Blue/Black {Dressrosa} control behind OP10-042: a Leader that makes your {Dressrosa} Characters harder to remove and draws when one is taken on your opponent's turn, in a fifty that rests the Leader or its Stage to dig and to K.O., and keeps its bodies on the board.",
   gamePlan: [

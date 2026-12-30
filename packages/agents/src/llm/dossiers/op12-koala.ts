@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op12KoalaDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black/Yellow) Koala - Official Feature Deck",
+  deckId: "OP12-081#16",
   archetype:
     "Black/Yellow {Revolutionary Army} midrange behind OP12-081: land two Characters that count as cost 8, draw a card on every Leader attack, and make the opponent's big plays cost them a Life card.",
   gamePlan: [

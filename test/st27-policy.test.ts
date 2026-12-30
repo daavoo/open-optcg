@@ -3,8 +3,8 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { observe } from "@one-piece-sim/engine-core";
 import { character, instance, scenario } from "./support/index.js";
 
-const ST27 = "(Black) Marshall.D.Teach - Starter Deck 27";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const ST27 = "OP09-081#44";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP09-081";
 
 async function chosen(

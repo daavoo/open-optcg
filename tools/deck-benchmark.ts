@@ -247,14 +247,11 @@ function printSummary(report: BenchmarkReport): void {
 }
 
 function requireDeck(value: string | boolean): BenchmarkDeckId {
-  if (
-    typeof value !== "string" ||
-    !BENCHMARK_DECK_IDS.includes(value as BenchmarkDeckId)
-  )
+  if (typeof value !== "string" || !BENCHMARK_DECK_IDS.includes(value))
     throw new Error(
       `Unknown deck '${String(value)}'; use ${BENCHMARK_DECK_IDS.join(", ")}`,
     );
-  return value as BenchmarkDeckId;
+  return value;
 }
 
 function requireSeat(value: string | boolean): "p1" | "p2" {
@@ -278,10 +275,10 @@ function isBenchmarkReport(value: unknown): value is BenchmarkReport {
 function printUsage(error?: string): void {
   if (error) process.stderr.write(`${error}\n\n`);
   process.stderr.write(`Usage:
-  pnpm deck:benchmark run --deck "(Red) Monkey.D.Luffy - Starter Deck 31" [--seeds 100] [--field roster|format]
+  pnpm deck:benchmark run --deck "ST21-001#20" [--seeds 100] [--field roster|format]
     [--opponents ID,ID] [--rules-version v1] [--output report.json]
   pnpm deck:benchmark run --all [--seeds 100] [--jobs 4] [--output report.json]
-  pnpm deck:benchmark report <report.json> [--deck "(Red) Monkey.D.Luffy - Starter Deck 31"] [--opponent "(Green) Roronoa Zoro - Starter Deck 32"] [--seat p1|p2]
-    [--winner "(Red) Monkey.D.Luffy - Starter Deck 31"] [--incomplete] [--output filtered.json] [--json]\n`);
+  pnpm deck:benchmark report <report.json> [--deck "ST21-001#20"] [--opponent "OP12-020#11"] [--seat p1|p2]
+    [--winner "ST21-001#20"] [--incomplete] [--output filtered.json] [--json]\n`);
   process.exitCode = 1;
 }

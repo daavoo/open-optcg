@@ -4,8 +4,8 @@ import { character, copies, covers, scenario } from "./support/index.js";
 
 // Bandai OP16 Q&A & CR 10-1-4-1: a wildcard Leader can gain [Blocker] and rest to redirect an attack on another card.
 
-const DECK = "(Green/Blue) Monkey.D.Luffy - Official Feature Deck";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DECK = "OP16-022#18";
+const OPPONENT = "ST21-001#20";
 const WILDCARD = "SEALED-LUFFY";
 
 const defending = (seed: string, leader?: string) => {

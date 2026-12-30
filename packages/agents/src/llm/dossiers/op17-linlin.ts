@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17LinlinDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Yellow) Charlotte Linlin - Official Feature Deck",
+  deckId: "OP17-099#16",
   archetype: "OP-17 (Yellow) Charlotte Linlin {Big Mom Pirates} Life-bank",
   gamePlan: [
     'You do not win the board, you outlast it and then re-price it. Nine of the thirteen slots are 4000-power Characters printing "[Trigger] Play this card", which every Leader in the format beats by attacking. OP17-112 Charlotte Linlin\'s [Your Turn] makes the base power of all of your Characters with a [Trigger] and 4000 base power 8000, so the turn the 10-drop lands the whole board becomes a threat at once. Everything before that turn is buying the time to reach it.',

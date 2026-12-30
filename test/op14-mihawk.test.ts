@@ -13,7 +13,7 @@ import {
   scenario,
 } from "./support/index.js";
 
-const DECK = "(Green) Roronoa Zoro - OP17 Post-Ban List";
+const DECK = "OP12-020#6";
 
 const declineDefence = (game: {
   state: { phase: string };
@@ -26,7 +26,7 @@ const declineDefence = (game: {
 
 const table = (seed: string) =>
   scenario()
-    .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+    .decks(DECK, "ST21-001#20")
     .withLeader("p1", "OP14-020")
     .seed(seed)
     .atTurn(11, { active: "p1" })
@@ -34,7 +34,7 @@ const table = (seed: string) =>
 
 const defending = (seed: string) =>
   scenario()
-    .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+    .decks(DECK, "ST21-001#20")
     .withLeader("p1", "OP14-020")
     .seed(seed)
     .atTurn(12, { active: "p2" })

@@ -17,14 +17,14 @@ import {
 
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
-const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
+const ST31 = "ST21-001#20";
+const ZORO = "OP12-020#11";
 const LUFFY =
-  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12";
-const ACE = "(Red/Blue) Portgas.D.Ace - Official Feature Deck";
-const ROGER = "(Red/Purple) Gol.D.Roger - Official Feature Deck";
-const IMU = "(Black) Imu - Official Feature Deck";
-const REBECCA = "(Blue) Rebecca - Official Feature Deck";
+  "OP13-001#0";
+const ACE = "OP13-002#14";
+const ROGER = "OP13-003#8";
+const IMU = "OP13-079#10";
+const REBECCA = "OP15-039#4";
 
 function effectOptions(game: Game, player = game.player): string[] {
   return game

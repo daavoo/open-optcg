@@ -1,7 +1,5 @@
 import {
-  communityDeckCardRows,
   deckCardRows,
-  formatDeckCardRows,
   validateDeckCardRows,
 } from "@one-piece-sim/decks";
 
@@ -12,9 +10,8 @@ if (!checkOnly) {
   process.stdout.write(
     `${JSON.stringify(
       {
-        schemaVersion: 2,
-        rows: formatDeckCardRows,
-        communityRows: communityDeckCardRows,
+        schemaVersion: 3,
+        rows: deckCardRows,
         errors,
       },
       null,
@@ -23,7 +20,7 @@ if (!checkOnly) {
   );
 } else if (errors.length === 0) {
   process.stdout.write(
-    `Deck provenance valid: ${deckCardRows.length} identities\n`,
+    `Deck provenance valid: ${String(deckCardRows.length)} identities\n`,
   );
 } else {
   process.stderr.write(`${errors.join("\n")}\n`);

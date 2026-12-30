@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17XebecDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Rocks.D.Xebec - Official Feature Deck",
+  deckId: "OP17-039#30",
   archetype: "OP-17 Blue Rocks D. Xebec draw engine",
   gamePlan: [
     "Attack every turn the Leader can, and pay its [When Attacking] cost: trash 1 card from hand, reveal the top card, and draw 2 if the revealed card's type includes {Rocks Pirates}. Every one of the 50 slots is on the tribe, so the reveal cannot miss and the trade is always profitable.",
