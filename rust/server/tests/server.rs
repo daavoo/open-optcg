@@ -375,3 +375,54 @@ fn server_scorer_choose_and_subprocess_stdio() {
     assert_eq!(r1["result"]["protocolVersion"], "1");
     assert_eq!(r2["result"]["phase"], "mulligan");
 }
+
+#[test]
+fn cli_flags_and_temp_cwd() {
+    let bin = env!("CARGO_BIN_EXE_open-optcg-server");
+
+    let version_out = Command::new(bin)
+        .arg("--version")
+        .output()
+        .expect("run --version");
+    assert!(version_out.status.success());
+    let version_stdout = String::from_utf8(version_out.stdout).unwrap();
+    assert!(
+        version_stdout.starts_with("open-optcg-server "),
+        "unexpected --version output: {version_stdout:?}"
+    );
+
+    let help_out = Command::new(bin).arg("--help").output().expect("run --help");
+    assert!(help_out.status.success());
+    let help_stdout = String::from_utf8(help_out.stdout).unwrap();
+    assert!(help_stdout.contains("--bundle"));
+    assert!(help_stdout.contains("--model"));
+
+    let root = repo_root();
+    let bundle_path = root.join("dist/mechanics-bundle.json");
+    let assets_path = root.join("dist/compact-assets.json");
+    if !bundle_path.exists() || !assets_path.exists() {
+        return;
+    }
+
+    let mut child = Command::new(bin)
+        .current_dir(std::env::temp_dir())
+        .arg("--bundle")
+        .arg(bundle_path)
+        .arg("--assets")
+        .arg(assets_path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("spawn open-optcg-server from temp dir");
+    let mut stdin = child.stdin.take().unwrap();
+    writeln!(stdin, r#"{{"v":"1","id":"1","method":"server.info"}}"#).unwrap();
+    drop(stdin);
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    assert!(child.wait().unwrap().success());
+    let reply: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(reply["result"]["protocolVersion"], "1");
+    assert!(reply["result"]["cardCount"].as_u64().unwrap() > 0);
+}

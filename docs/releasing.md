@@ -27,6 +27,17 @@ A tag that does not match the committed versions fails before anything is
 published. A version that is already on npm can never be published again, so a
 bad release is fixed with a new one, not by re-tagging.
 
+## Standalone `open-optcg-server` binaries
+
+Pushing a `v*` tag also triggers `.github/workflows/release-server.yml`, which
+builds standalone `open-optcg-server` archives for `darwin-arm64`, `linux-x64`,
+`linux-arm64`, and `win32-x64` (each bundling `mechanics-bundle.json`,
+`compact-assets.json`, `protocol-schema-v1.json`, and `LICENSE`) and attaches
+them — along with `protocol-schema-v1.json` and `SHA256SUMS.txt` — to the GitHub
+Release for that tag. It is kept separate from `publish.yml` so npm OIDC
+publishing retains `contents: read` least privilege. You can also trigger it
+manually via `workflow_dispatch` for a dry-run build.
+
 ## Why this is safe
 
 - **No npm token exists.** The workflow proves its identity to npm with a GitHub

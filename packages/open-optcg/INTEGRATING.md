@@ -253,7 +253,22 @@ officially released.
 
 Apps written in Python, Go, C#, Rust, Godot, or Unity can embed the engine with
 zero Node.js dependency by spawning the standalone Rust binary
-`open-optcg-server` and speaking newline-delimited JSON over `stdin`/`stdout`:
+`open-optcg-server` and speaking newline-delimited JSON over `stdin`/`stdout`.
+
+### Download a prebuilt release binary
+
+Grab the archive for your platform (`darwin-arm64`, `linux-x64`, `linux-arm64`,
+or `win32-x64`) from the GitHub Releases page and extract it. Each archive
+bundles `mechanics-bundle.json`, `compact-assets.json`,
+`protocol-schema-v1.json`, and `LICENSE` beside the executable, so no flags
+are required:
+
+```sh
+./open-optcg-server                         # loads bundled JSONs beside the binary
+./open-optcg-server --model scorer-model.json  # optional: enables scorer.choose
+```
+
+### Build from source
 
 ```sh
 pnpm rust:build:server
