@@ -240,94 +240,8 @@ def load_replay_starts(path: Path) -> list[dict]:
     return snapshots
 
 
-class Schedule:
-    """Which decks meet, as a plan rather than a draw (`--schedule N`).
-
-    A cycle is every ordered pairing (the learner's deck, the deck across
-    from it) of the pilot pool against the whole pool, each played `repeats`
-    times or more, in an order shuffled with the run's generator; when it
-    runs out the next is built. A deck the weights favour gets its pairings
-    played more often in the next cycle rather than drawn more often, so
-    every pairing is still met at least `repeats` times a cycle, and the
-    weights are read again at each cycle's start (`weights`), which is when
-    `--deck-power`'s training win rates move them.
-
-    With `mirror`, each deck also meets itself, repeated so that mirrors are
-    about that share of its games, as `--mirror` makes them when drawn.
-
-    A game in flight when the run stops is dropped, and its pairing would
-    be with it: `state` records the pairings started but not finished, and
-    a resumed run plays those first, so the plan is kept to the game.
-    """
-
-    def __init__(self, rng, pilots: list[str], decks: list[str], repeats: int, mirror: float):
-        self.rng, self.pilots, self.decks, self.repeats, self.mirror = rng, pilots, decks, repeats, mirror
-        self.column = {d: j for j, d in enumerate(decks)}
-        self.cycle, self.order, self.cursor = 0, [], 0
-        self.requeue: list[tuple[int, int]] = []
-        # Games finished per (pilot row, deck column), over the run.
-        self.played = np.zeros((len(pilots), len(decks)), dtype=np.int64)
-
-    def plan(self, weights: np.ndarray | None) -> np.ndarray:
-        """Games per (pilot, deck) cell this cycle: `repeats` times each
-        pilot's weight (`Rollouts.cycle_weights`), rounded, and never fewer
-        than `repeats`."""
-        scale = np.ones(len(self.pilots)) if weights is None else weights
-        per_pilot = np.maximum(self.repeats, np.rint(self.repeats * scale)).astype(np.int64)
-        counts = np.repeat(per_pilot[:, None], len(self.decks), axis=1)
-        for i, deck in enumerate(self.pilots):
-            j = self.column[deck]
-            # A mirror share m of a deck's games: m / (1 - m) times its other pairings.
-            counts[i, j] = round(per_pilot[i] * (len(self.decks) - 1) * self.mirror / (1 - self.mirror)) if self.mirror else 0
-        return counts
-
-    def build(self, weights: np.ndarray | None) -> None:
-        counts = self.plan(weights)
-        cells = np.repeat(np.arange(counts.size), counts.ravel())
-        self.rng.shuffle(cells)
-        self.order = [divmod(int(c), len(self.decks)) for c in cells]
-        self.cursor = 0
-        self.cycle += 1
-
-    def next(self, weights) -> tuple[int, int]:
-        """The next pairing as (pilot row, deck column); `weights` is called
-        for the pilots' weights only when a new cycle is built."""
-        if self.requeue:
-            return self.requeue.pop(0)
-        if self.cursor >= len(self.order):
-            self.build(weights())
-        pairing = self.order[self.cursor]
-        self.cursor += 1
-        return pairing
-
-    def names(self, pairing: tuple[int, int]) -> tuple[str, str]:
-        return self.pilots[pairing[0]], self.decks[pairing[1]]
-
-    def record(self, pairing: tuple[int, int]) -> None:
-        self.played[pairing] += 1
-
-    def log(self) -> dict:
-        planned = self.played[self.cells()]
-        return {"cycle": self.cycle, "cursor": self.cursor, "length": len(self.order),
-                "played_min": int(planned.min()), "played_max": int(planned.max())}
-
-    def cells(self) -> np.ndarray:
-        """The cells a cycle plans games in."""
-        mask = np.ones(self.played.shape, dtype=bool)
-        if not self.mirror:
-            for i, deck in enumerate(self.pilots):
-                mask[i, self.column[deck]] = False
-        return mask
-
-    def state(self, unfinished: list[tuple[int, int]]) -> dict:
-        return {"cycle": self.cycle, "order": [list(p) for p in self.order], "cursor": self.cursor,
-                "requeue": [list(p) for p in unfinished + self.requeue], "played": self.played.tolist()}
-
-    def restore(self, state: dict) -> None:
-        self.cycle, self.cursor = state["cycle"], state["cursor"]
-        self.order = [tuple(p) for p in state["order"]]
-        self.requeue = [tuple(p) for p in state["requeue"]]
-        self.played = np.array(state["played"], dtype=np.int64)
+META_TEMPER = 0.8
+META_FLOOR = 0.05
 
 
 class Rollouts:
@@ -338,22 +252,22 @@ class Rollouts:
     sent while the other group's step is in flight. A slot whose replacement
     fails to start is relaunched by `relaunch`, once nothing is in flight.
 
-    `league` (with a `league_share` of games) and `pilot` are optional: with
-    neither, every game is self-play or against a rules agent on decks the
-    server draws. `deck_ids` is the whole pool, needed only with `pilot`.
+    Both seats draw Leaders symmetrically from `meta_weights` (tempered with
+    `META_TEMPER = 0.8` and mixed with `META_FLOOR = 0.05`, or uniform if
+    omitted) and pick a variant uniformly at random from that Leader's builds.
+    Passing `leader` (as `<LEADER>` or `<LEADER>#<index>`) pins the learner
+    seat for single-Leader adapter training.
     """
 
     def __init__(
         self, env, concurrent: int, workers: int, rules: float, rng, seed: str,
         league: League | None = None, league_share: float = 0.0,
-        pilot: list[str] | None = None, deck_ids: list[str] | None = None,
-        mirror: float = 0.0, close: float = 0.0, opponent_pilot: list[str] | None = None,
-        deck_weights: dict[str, float] | None = None, matchup_power: float = 0.0, deck_power: float = 0.0,
+        leader: str | None = None, deck_ids: list[str] | None = None,
+        mirror: float = 0.0, matchup_power: float = 0.0,
         teachers: dict[str, object] | None = None,
         specialists: dict[str, object] | None = None, exploiter_share: float = 0.0,
-        variants: dict[str, list[str]] | None = None, variant_share: float = 0.0,
-        schedule: int = 0,
-        opponent_weights: dict[str, float] | None = None, opponent_temper: float = 0.7, opponent_floor: float = 0.15,
+        variants: dict[str, list[str]] | None = None,
+        meta_weights: dict[str, float] | None = None,
         leaders_map: dict[str, str] | None = None,
         replay_starts: list[dict] | None = None, replay_prob: float = 0.0,
         explore_eps: float = 0.0,
@@ -361,134 +275,91 @@ class Rollouts:
         self.env, self.concurrent, self.workers, self.rules, self.rng, self.seed = env, concurrent, workers, rules, rng, seed
         self.explore_eps = float(explore_eps)
         self.league, self.league_share = league, league_share if league else 0.0
-        self.pilot, self.deck_ids = pilot, deck_ids
-        self.mirror, self.close = mirror, close
-        # A league opponent pilots only these (a deck-specific exploiter's target).
-        self.opponent_pilot = opponent_pilot
-        # Opponent deck -> [learner wins, games] in league games, decayed:
-        # with `matchup_power`, a target deck is drawn with weight
-        # (1 - P[learner beats it]) ** power, PFSP over decks rather than pilots.
+        self.deck_ids = list(deck_ids or [])
+        self.mirror = mirror
         self.matchup_power = matchup_power
         self.vs_deck: dict[str, list[float]] = {}
-        # Deck -> the specialist whose policy the learner is pulled toward
-        # whenever it pilots that deck (`--teacher`).
         self.teachers = teachers or {}
-        # Leader -> the specialist the opponent seat plays when its Leader is
-        # one (`--opponent-adapters`): the opponent is the model we ship.
         self.specialists = specialists or {}
-        # Python draws both decks (rather than the server) whenever the pairing
-        # is chosen, so every trajectory knows the deck it piloted.
-        # A drawn deck is played as one of its variants (`--variant-share`):
-        # another real build of it. Everything that keys on a deck -- weights,
-        # teachers, matchup rates, per-deck normalisation -- keeps the base.
-        self.variants = {base: ids for base, ids in (variants or {}).items() if ids}
-        self.variant_share = variant_share if self.variants else 0.0
-        self.base_of = {v: base for base, ids in self.variants.items() for v in ids}
-        # Slots whose game in flight plays a variant, counted when it ends.
-        self.varied: set[int] = set()
-        self.replayed: set[int] = set()
-        self.draws = bool(pilot or mirror or close or opponent_pilot or deck_weights or deck_power or teachers
-                          or self.variant_share or schedule or opponent_weights or self.specialists)
+        self.variants = {base: list(ids) for base, ids in (variants or {}).items() if ids}
         self.leaders_map = leaders_map or {}
+
+        # Leader -> all unique builds (`[default, *variants]`), and build -> Leader.
+        self.leader_decks: dict[str, list[str]] = {}
+        self.leader_of_deck: dict[str, str] = {}
+        for base in self.deck_ids:
+            ldr = self.leaders_map.get(base) or base.split("#", 1)[0]
+            builds = self.leader_decks.setdefault(ldr, [])
+            for d in (base, *self.variants.get(base, ())):
+                if d not in builds:
+                    builds.append(d)
+                self.leader_of_deck[d] = ldr
+        self.leaders = sorted(self.leader_decks)
+        if not self.leaders:
+            raise ValueError("Rollouts requires a non-empty deck pool")
+
+        # Optional single-Leader or single-build pin (`--leader OP18-060` or `OP18-060#0`).
+        self.pilot_leader: str | None = None
+        self.pilot_exact: str | None = None
+        if leader:
+            if "#" in leader:
+                ldr = self.leader_of_deck.get(leader)
+                if ldr is None:
+                    raise SystemExit(f"--leader {leader}: unknown deck build")
+                self.pilot_leader = ldr
+                self.pilot_exact = leader
+            else:
+                if leader not in self.leader_decks:
+                    raise SystemExit(f"--leader {leader}: unknown Leader")
+                self.pilot_leader = leader
+
+        # Single symmetric Leader distribution shared identically by both seats.
+        if meta_weights:
+            raw = np.array([max(float(meta_weights.get(ldr, 0.0)), 0.0) ** META_TEMPER for ldr in self.leaders], dtype=np.float64)
+            total = raw.sum()
+            if total <= 0:
+                self.leader_p = np.full(len(self.leaders), 1.0 / len(self.leaders), dtype=np.float64)
+            else:
+                norm = raw / total
+                self.leader_p = (1.0 - META_FLOOR) * norm + META_FLOOR / len(self.leaders)
+        else:
+            self.leader_p = np.full(len(self.leaders), 1.0 / len(self.leaders), dtype=np.float64)
+        self.leader_w = {ldr: float(self.leader_p[i]) for i, ldr in enumerate(self.leaders)}
+
+        self.exploiter_share = exploiter_share if (self.specialists and self.leaders) else 0.0
+        self.specialist_leaders = (
+            [ldr for ldr in self.leaders if ldr in self.specialists]
+            if self.exploiter_share else []
+        )
+
+        self.replayed: set[int] = set()
         self.replay_prob = float(replay_prob) if replay_starts else 0.0
         self.replay_pool: list[tuple[dict, tuple[str, ...]]] = []
         if replay_starts and self.replay_prob > 0.0:
-            pilot_leaders = {
-                self.leaders_map.get(d) or self.leaders_map.get(d.split("#", 1)[0], "")
-                for d in (pilot or ())
-            } - {""}
             for snap in replay_starts:
                 p1_leader = snap.get("players", {}).get("p1", {}).get("leader", {}).get("cardNumber", "")
                 p2_leader = snap.get("players", {}).get("p2", {}).get("leader", {}).get("cardNumber", "")
-                if pilot_leaders:
+                if self.pilot_leader:
                     matching = tuple(
-                        s for s, ldr in (("p1", p1_leader), ("p2", p2_leader)) if ldr in pilot_leaders
+                        s for s, ldr in (("p1", p1_leader), ("p2", p2_leader)) if ldr == self.pilot_leader
                     )
                     if matching:
                         self.replay_pool.append((snap, matching))
                 else:
                     self.replay_pool.append((snap, ("p1", "p2")))
-        self.opp_pilot_base_p: np.ndarray | None = None
-        self.opp_pool_w: dict[str, float] | None = None
-        if opponent_weights:
-            def _leader_of(d: str) -> str:
-                return self.leaders_map.get(d) or self.leaders_map.get(d.split("#", 1)[0], "")
-            if self.opponent_pilot:
-                l_counts: dict[str, int] = {}
-                for d in self.opponent_pilot:
-                    L = _leader_of(d)
-                    l_counts[L] = l_counts.get(L, 0) + 1
-                raw = np.array([
-                    (opponent_weights.get(d, opponent_weights.get(_leader_of(d), 0.001)) ** opponent_temper)
-                    / max(l_counts.get(_leader_of(d), 1), 1)
-                    for d in self.opponent_pilot
-                ], dtype=np.float64)
-                norm = raw / raw.sum()
-                self.opp_pilot_base_p = (1.0 - opponent_floor) * norm + opponent_floor / len(self.opponent_pilot)
-            if deck_ids:
-                l_counts_all: dict[str, int] = {}
-                for d in deck_ids:
-                    L = _leader_of(d)
-                    l_counts_all[L] = l_counts_all.get(L, 0) + 1
-                raw_all = np.array([
-                    (opponent_weights.get(d, opponent_weights.get(_leader_of(d), 0.001)) ** opponent_temper)
-                    / max(l_counts_all.get(_leader_of(d), 1), 1)
-                    for d in deck_ids
-                ], dtype=np.float64)
-                norm_all = raw_all / raw_all.sum()
-                mixed_all = (1.0 - opponent_floor) * norm_all + opponent_floor / len(deck_ids)
-                self.opp_pool_w = {d: float(mixed_all[i]) for i, d in enumerate(deck_ids)}
-        # `--exploiter-share`: a share of games against a specialist on a deck
-        # of its own Leader -- the opponent the adapter was trained to be,
-        # drawn where the meta plays it rather than waiting for the league to
-        # draw that deck (`--opponent-adapters`). The pool is the decks the
-        # specialists cover, weighted like any other opponent.
-        self.exploiter_share = exploiter_share if (self.specialists and deck_ids) else 0.0
-        self.specialist_decks = (
-            [d for d in (deck_ids or []) if self.specialist_for(d) is not None]
-            if self.exploiter_share else []
-        )
-        # How often each deck is the learner's: weighted where it is piloted
-        # furthest behind (`--deck-weights`), otherwise uniform.
-        # With `deck_power` the weights follow training instead: each draw
-        # multiplies a deck's fixed weight by (1 - its win rate in training
-        # games) ** power, so the decks losing most are piloted most, and one
-        # stops being favoured as soon as it starts winning.
-        self.pilot_p = None
-        self.deck_power = deck_power
-        self.pilot_pool = pilot or deck_ids
-        self.pilot_w = None
-        if deck_weights or deck_power:
-            self.pilot_w = np.array([(deck_weights or {}).get(d, 1.0) for d in self.pilot_pool], dtype=np.float64)
-            self.pilot_p = self.pilot_w / self.pilot_w.sum()
-        if self.draws and not deck_ids:
-            raise ValueError("drawing decks needs the whole pool")
-        # With `schedule`, which decks meet is planned rather than drawn
-        # (`Schedule`); `slot -> pairing` holds each scheduled game's from its
-        # start to its end, when it is counted played.
-        self.schedule = Schedule(rng, list(self.pilot_pool), list(deck_ids), schedule, mirror) if schedule else None
-        self.pairing: dict[int, tuple[int, int]] = {}
-        # deck -> [wins, games], decayed: how the deck fares in training games,
-        # whoever pilots it, for choosing close matchups (`--close`).
-        self.strength: dict[str, list[float]] = {}
+
         self.generation = [0] * concurrent
-        # slot -> seats the learner plays; trajectories per (slot, seat)
         self.learner: dict[int, set[str]] = {}
         self.steps: dict[tuple[int, str], list[dict]] = {}
         self.open: dict[int, dict] = {}
-        # slot -> the game to start there next ({seats, spec, kind, opponent}), made once and kept until used
         self.upcoming: dict[int, dict] = {}
         self.dead: list[int] = []
-        # slot -> the seed of the game in it, carried on its decisions
         self.game: dict[int, str] = {}
-        # slot -> "self", "rules" or "league"
         self.kind: dict[int, str] = {}
-        # slot -> seat -> the deck id the spec named ("random": the server draws)
         self.decks: dict[int, dict[str, str]] = {}
-        # slot -> (seat, member name, policy) of a league game's frozen opponent
         self.opponent: dict[int, tuple[str, str, object]] = {}
         self.results = {"self_games": 0, "rules_games": 0, "rules_won": 0, "league_games": 0, "league_won": 0,
-                        "truncated": 0, "failed": 0, "variant_games": 0, "replay_games": 0,
+                        "truncated": 0, "failed": 0, "replay_games": 0,
                         "specialist_games": 0, "specialist_won": 0,
                         "exploiter_games": 0, "exploiter_won": 0}
 
@@ -496,22 +367,20 @@ class Rollouts:
         # Each worker holds games of both groups, so neither phase idles half of them.
         return (slot // self.workers) % 2
 
-    def next_spec(self, slot: int) -> dict:
-        """The game to start in `slot` next.
+    def pick_build(self, leader: str, pinned: str | None = None) -> str:
+        if pinned is not None:
+            return pinned
+        builds = self.leader_decks[leader]
+        if len(builds) == 1:
+            return builds[0]
+        return str(self.rng.choice(builds))
 
-        With `pilot`, the learner's seat gets one of those decks and the other
-        seat any deck of the pool: the specialist is trained piloting only the
-        lists it is for, against everything it may meet. A self-play game's
-        other seat is still played by the learner, but is trained on only if
-        its deck is a pilot deck too.
-        """
+    def next_spec(self, slot: int) -> dict:
+        """The game to start in `slot` next."""
         if slot not in self.upcoming:
             draw = self.rng.random()
             share = self.rules + self.league_share + self.exploiter_share
-            if draw < share or self.draws:
-                seat = "p1" if self.rng.random() < 0.5 else "p2"
-            else:
-                seat = "p1"
+            seat = "p1" if self.rng.random() < 0.5 else "p2"
             other = "p2" if seat == "p1" else "p1"
             opponent = None
             if draw < self.rules:
@@ -523,46 +392,29 @@ class Rollouts:
                 kind, seats, rules = "exploiter", {seat}, "none"
             else:
                 kind, seats, rules = "self", {"p1", "p2"}, "none"
-            decks = {"p1": "random", "p2": "random"}
-            pairing = None
-            if self.draws and kind in ("league", "rules") and self.opponent_pilot:
-                # The frozen/rules opponent pilots a target deck; the learner pilots its own.
-                base_w = self.opp_pilot_base_p if self.opp_pilot_base_p is not None else np.ones(len(self.opponent_pilot), dtype=np.float64)
+
+            mine_leader = self.pilot_leader or str(self.rng.choice(self.leaders, p=self.leader_p))
+            if kind == "self" and self.pilot_leader:
+                their_leader = self.pilot_leader
+            elif kind == "exploiter" and self.specialist_leaders:
+                pool = self.specialist_leaders
+                pw = np.array([self.leader_w[ldr] for ldr in pool], dtype=np.float64)
                 if self.matchup_power:
-                    w = base_w * np.array([(1 - self.vs_rate(self.base_of.get(d, d))) ** self.matchup_power for d in self.opponent_pilot])
-                else:
-                    w = base_w
-                p = w / w.sum()
-                theirs = str(self.rng.choice(self.opponent_pilot, p=p))
-                decks = {seat: str(self.rng.choice(self.pilot_pool, p=self.pilot_probs())), other: theirs}
-            elif self.draws:
-                if self.schedule:
-                    pairing = self.schedule.next(self.cycle_weights)
-                    mine, theirs = self.schedule.names(pairing)
-                elif self.pilot and kind == "self":
-                    # An adapter's self-play stays within its own builds so the
-                    # adapter never pilots an out-of-distribution opponent deck,
-                    # and both seats produce valid training trajectories.
-                    mine = str(self.rng.choice(self.pilot_pool, p=self.pilot_probs()))
-                    theirs = str(self.rng.choice(self.pilot))
-                elif kind == "exploiter" and self.specialist_decks:
-                    mine = str(self.rng.choice(self.pilot_pool, p=self.pilot_probs()))
-                    pool = self.specialist_decks
-                    pw = np.array([(self.opp_pool_w or {}).get(d, 1e-6) for d in pool], dtype=np.float64)
-                    if self.matchup_power:
-                        pw = pw * np.array([(1 - self.vs_rate(self.base_of.get(d, d))) ** self.matchup_power for d in pool])
-                    theirs = str(self.rng.choice(pool, p=pw / pw.sum()))
-                else:
-                    mine = str(self.rng.choice(self.pilot_pool, p=self.pilot_probs()))
-                    theirs = self.opponent_deck(mine)
-                decks = {seat: mine, other: theirs}
-                if self.pilot and kind == "self" and decks[other] not in self.pilot:
-                    seats = {seat}
-            if self.variant_share:
-                decks = {seat: self.vary(deck) for seat, deck in decks.items()}
-            # The opponent is the model we ship: on a deck whose Leader has a
-            # specialist, the specialist plays that seat (`--opponent-adapters`).
-            if kind in ("league", "exploiter") and (specialist := self.specialist_for(decks[other])):
+                    pw = pw * np.array([(1 - self.vs_rate(ldr)) ** self.matchup_power for ldr in pool])
+                their_leader = str(self.rng.choice(pool, p=pw / pw.sum()))
+            elif self.mirror > 0 and self.rng.random() < self.mirror:
+                their_leader = mine_leader
+            elif self.pilot_leader and kind in ("league", "rules") and self.matchup_power:
+                pw = self.leader_p * np.array([(1 - self.vs_rate(ldr)) ** self.matchup_power for ldr in self.leaders])
+                their_leader = str(self.rng.choice(self.leaders, p=pw / pw.sum()))
+            else:
+                their_leader = str(self.rng.choice(self.leaders, p=self.leader_p))
+
+            mine = self.pick_build(mine_leader, self.pilot_exact)
+            theirs = self.pick_build(their_leader, self.pilot_exact if (kind == "self" and self.pilot_exact) else None)
+            decks = {seat: mine, other: theirs}
+
+            if kind in ("league", "exploiter") and (specialist := self.specialist_for(their_leader)):
                 opponent = (other, *specialist)
             spec = {"id": slot, **decks, "rules": rules, "seed": f"{self.seed}-{slot}-{self.generation[slot]}"}
             if (self.replay_pool and self.replay_prob > 0.0 and kind != "exploiter"
@@ -570,14 +422,14 @@ class Rollouts:
                 snap, matching_seats = self.replay_pool[int(self.rng.integers(len(self.replay_pool)))]
                 r_seat = matching_seats[int(self.rng.integers(len(matching_seats)))]
                 r_other = "p2" if r_seat == "p1" else "p1"
-                if kind == "rules" or (kind == "self" and self.pilot and len(matching_seats) < 2 and not self.league):
+                if kind == "rules" or (kind == "self" and self.pilot_leader and len(matching_seats) < 2 and not self.league):
                     kind, seats, rules = "rules", {r_seat}, r_other
-                elif kind == "league" or (kind == "self" and self.pilot and len(matching_seats) < 2 and self.league):
+                elif kind == "league" or (kind == "self" and self.pilot_leader and len(matching_seats) < 2 and self.league):
                     kind, seats, rules = "league", {r_seat}, "none"
                     their_leader = snap["players"][r_other]["leader"]["cardNumber"]
                     opponent = (r_other, *(self.specialist_for(their_leader) or self.league.pick()))
                 else:
-                    seats = set(matching_seats) if self.pilot else {"p1", "p2"}
+                    seats = set(matching_seats) if self.pilot_leader else {"p1", "p2"}
                     rules = "none"
                 p1_l = snap["players"]["p1"]["leader"]["cardNumber"]
                 p2_l = snap["players"]["p2"]["leader"]["cardNumber"]
@@ -589,87 +441,23 @@ class Rollouts:
                     "seed": f"{self.seed}-{slot}-{self.generation[slot]}",
                     "snapshot": snap,
                 }
-                pairing = None
             self.generation[slot] += 1
-            self.upcoming[slot] = {"seats": seats, "spec": spec, "kind": kind, "opponent": opponent, "pairing": pairing}
+            self.upcoming[slot] = {"seats": seats, "spec": spec, "kind": kind, "opponent": opponent}
         return self.upcoming[slot]
 
     def specialist_for(self, key: str) -> tuple[str, object] | None:
         """The opponent seat's policy when its Leader has a specialist
         (`--opponent-adapters`), as `(name, policy)`; `key` is a deck or a Leader."""
-        leader = self.leaders_map.get(key) or self.leaders_map.get(key.split("#", 1)[0], key.split("#", 1)[0])
+        leader = self.leader_of_deck.get(key) or self.leaders_map.get(key) or key.split("#", 1)[0]
         policy = self.specialists.get(leader)
         return (f"specialist:{leader}", policy) if policy is not None else None
 
-    def pilot_probs(self) -> np.ndarray | None:
-        if not self.deck_power:
-            return self.pilot_p
-        w = self.pilot_w * np.array([(1 - self.deck_rate(d)) ** self.deck_power for d in self.pilot_pool])
-        return w / w.sum()
-
-    def cycle_weights(self) -> np.ndarray | None:
-        """Each pilot deck's weight for a new `Schedule` cycle, 1 for the
-        least: its `--deck-weights` weight over the smallest, times, with
-        `deck_power`, (1 - its training win rate) ** power over the mean of
-        those, so the decks losing most get the most extra games."""
-        if self.pilot_w is None:
-            return None
-        weights = self.pilot_w / self.pilot_w.min()
-        if self.deck_power:
-            losing = np.array([(1 - self.deck_rate(d)) ** self.deck_power for d in self.pilot_pool])
-            weights = weights * losing / losing.mean()
-        return weights
-
-    def pilot_table(self) -> dict[str, list[float]]:
-        """Each pilot deck's training win rate and its share of the learner's draws."""
-        p = self.pilot_probs()
-        return {d: [round(self.deck_rate(d), 3), round(float(p[i]), 4)] for i, d in enumerate(self.pilot_pool)}
-
-    def vary(self, deck: str) -> str:
-        base = self.base_of.get(deck, deck)
-        ids = self.variants.get(base)
-        if ids and self.rng.random() < self.variant_share:
-            return str(self.rng.choice(ids))
-        return deck
-
-    def vs_rate(self, deck: str) -> float:
-        wins, games = self.vs_deck.get(deck, (0.0, 0.0))
+    def vs_rate(self, leader: str) -> float:
+        wins, games = self.vs_deck.get(leader, (0.0, 0.0))
         return (wins + 1) / (games + 2)
 
     def vs_table(self) -> dict[str, list[float]]:
         return {d: [round(self.vs_rate(d), 3), round(g[1], 1)] for d, g in sorted(self.vs_deck.items())}
-
-    def deck_rate(self, deck: str) -> float:
-        wins, games = self.strength.get(deck, (0.0, 0.0))
-        return (wins + 1) / (games + 2)
-
-    def opponent_deck(self, mine: str) -> str:
-        """The deck across from `mine`: itself (`--mirror`), the closest of
-        eight in training win rate (`--close`), or any other.
-
-        A game whose result the value head can already call -- a weak deck
-        against a strong one -- gives its decisions advantages near zero; a
-        mirror or an even matchup is open by construction, so every pilot's
-        decisions carry signal there."""
-        draw = self.rng.random()
-        if draw < self.mirror:
-            return mine
-        pool = [d for d in self.deck_ids if d != mine]
-        if draw < self.mirror + self.close:
-            candidates = [str(d) for d in self.rng.choice(pool, size=min(8, len(pool)), replace=False)]
-            return min(candidates, key=lambda d: abs(self.deck_rate(d) - self.deck_rate(mine)))
-        if self.opp_pool_w is not None:
-            pw = np.array([self.opp_pool_w.get(d, 1e-6) for d in pool], dtype=np.float64)
-            return str(self.rng.choice(pool, p=pw / pw.sum()))
-        return str(self.rng.choice(pool))
-
-    def record_decks(self, decks: dict[str, str] | None, winner: str | None, decay: float = 0.999) -> None:
-        if not decks or decks["p1"] == decks["p2"] or "random" in decks.values() or winner is None:
-            return
-        for seat, deck in decks.items():
-            entry = self.strength.setdefault(deck, [0.0, 0.0])
-            entry[0] = entry[0] * decay + (winner == seat)
-            entry[1] = entry[1] * decay + 1
 
     def begin(self, slot: int) -> None:
         """The slot's upcoming game has started: its seats and trajectories begin."""
@@ -678,15 +466,14 @@ class Rollouts:
         self.game[slot] = upcoming["spec"]["seed"]
         self.kind[slot] = upcoming["kind"]
         played = {seat: upcoming["spec"][seat] for seat in ("p1", "p2")}
-        self.decks[slot] = {seat: self.base_of.get(deck, deck) for seat, deck in played.items()}
-        if self.variant_share and any(deck in self.base_of for deck in played.values()):
-            self.varied.add(slot)
+        self.decks[slot] = {
+            seat: deck if deck.startswith("replay:") else self.leader_of_deck.get(deck, deck.split("#", 1)[0])
+            for seat, deck in played.items()
+        }
         if "snapshot" in upcoming["spec"]:
             self.replayed.add(slot)
         if upcoming["opponent"]:
             self.opponent[slot] = upcoming["opponent"]
-        if upcoming["pairing"]:
-            self.pairing[slot] = upcoming["pairing"]
         for seat in upcoming["seats"]:
             self.steps[(slot, seat)] = []
 
@@ -712,18 +499,10 @@ class Rollouts:
             seats = self.learner.pop(slot, set())
             kind = self.kind.pop(slot, None)
             decks = self.decks.pop(slot, None)
-            if slot in self.varied:
-                self.varied.discard(slot)
-                self.results["variant_games"] += 1
             if slot in self.replayed:
                 self.replayed.discard(slot)
                 self.results["replay_games"] += 1
-            if "failed" not in r and not r["truncated"]:
-                self.record_decks(decks, r["winner"])
             opponent = self.opponent.pop(slot, None)
-            pairing = self.pairing.pop(slot, None)
-            if pairing:
-                self.schedule.record(pairing)
             trajectories = [self.steps.pop((slot, seat), []) for seat in seats]
             if "failed" in r:
                 self.results["failed"] += 1
@@ -855,23 +634,12 @@ class Rollouts:
         part of it: a resumed run starts fresh ones, and since each slot's
         generation counter carries on, no seed is played twice. The generator
         is the trainer's own and is saved with it."""
-        out = {"generation": self.generation, "results": self.results, "strength": self.strength,
-               "vs_deck": self.vs_deck}
-        if self.schedule:
-            # Games in flight, and those drawn for a slot but not yet started,
-            # are dropped if the run stops here: their pairings are replayed.
-            unfinished = [self.pairing[slot] for slot in sorted(self.pairing)]
-            unfinished += [u["pairing"] for _, u in sorted(self.upcoming.items()) if u["pairing"]]
-            out["schedule"] = self.schedule.state(unfinished)
-        return out
+        return {"generation": self.generation, "results": self.results, "vs_deck": self.vs_deck}
 
     def restore(self, state: dict) -> None:
         self.generation = list(state["generation"])
         self.results = dict(state["results"])
-        self.strength = {d: list(v) for d, v in state["strength"].items()}
-        self.vs_deck = {d: list(v) for d, v in state["vs_deck"].items()}
-        if self.schedule and state.get("schedule"):
-            self.schedule.restore(state["schedule"])
+        self.vs_deck = {d: list(v) for d, v in state.get("vs_deck", {}).items()}
 
 
 class Collector:
@@ -961,17 +729,13 @@ MAX_STALENESS = 2
 RESUME_ARGS = ("init", "out", "iterations", "lr", "lr_final", "lr_schedule", "warmup", "lr_div",
                "new_layers_lr",
                "kick", "kick_final", "kick_horizon", "concurrent", "lora", "lora_alpha", "aux_hidden",
-               "league", "league_seed", "schedule", "gamma", "entropy_final", "lr_kl")
+               "league", "league_seed", "gamma", "entropy_final", "lr_kl")
 
 
 def resume_identity(args: argparse.Namespace, schedule: str, lr_final: float) -> dict:
     """`RESUME_ARGS` as this command gives them, with the schedule's defaults
     resolved and paths made absolute, so the same run named another way matches."""
     values = {k: getattr(args, k) for k in RESUME_ARGS}
-    if not args.schedule:
-        # Recorded only for a scheduled run: a run from before the flag
-        # existed resumes as it would have.
-        del values["schedule"]
     if args.gamma == 1.0:
         del values["gamma"]
     if args.entropy_final is None:
@@ -1071,8 +835,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--league-size", type=int, default=16, help="members kept; past it the most-beaten one leaves")
     parser.add_argument("--league-power", type=float, default=2.0, help="PFSP weight (1 - win rate) ** this")
     parser.add_argument(
-        "--pilot-decks",
-        help="a deck list (one id a line): the learner is trained only piloting these, against the whole pool",
+        "--leader",
+        help="pin the learner seat for adapter training: <LEADER> (uniform across all variants) or <LEADER>#<index> (exact build)",
     )
     parser.add_argument(
         "--stop-league-win", type=float, default=None,
@@ -1080,12 +844,8 @@ def build_parser() -> argparse.ArgumentParser:
              "(an exploiter's target: AlphaStar's 70%%)",
     )
     parser.add_argument("--stop-window", type=int, default=5)
-    parser.add_argument("--mirror", type=float, default=0.0, help="share of games with the same deck on both seats")
-    parser.add_argument(
-        "--close", type=float, default=0.0,
-        help="share of games against the deck, of eight drawn, closest in training win rate to the pilot's",
-    )
-    parser.add_argument("--deck-norm", action="store_true", help="normalise advantages within each pilot deck")
+    parser.add_argument("--mirror", type=float, default=0.0, help="share of games with the same Leader on both seats")
+    parser.add_argument("--deck-norm", action="store_true", help="normalise advantages within each Leader")
     parser.add_argument(
         "--aux-hidden", type=float, default=0.0,
         help="weight of an auxiliary loss predicting what the seat cannot see (the opponent's hand and Life, its own "
@@ -1097,44 +857,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--lora-alpha", type=float, default=32.0, help="the update's scale is this over --lora")
     parser.add_argument(
-        "--deck-weights",
-        help="a JSON {deck: weight}: how often each deck is the learner's (default 1); the decks it pilots worst",
-    )
-    parser.add_argument(
-        "--opponent-decks",
-        help="a deck list: league/rules opponents pilot only these (a deck-specific exploiter: the main on its weak decks)",
-    )
-    parser.add_argument(
-        "--opponent-weights",
-        help="JSON opponent play-share weights ({leaders: [{code, playRate}]} or {deck_or_leader: weight}) for weighted opponent sampling",
-    )
-    parser.add_argument(
-        "--opponent-temper", type=float, default=0.7,
-        help="exponent applied to --opponent-weights play shares before mixing with --opponent-floor (1.0: raw share)",
-    )
-    parser.add_argument(
-        "--opponent-floor", type=float, default=0.15,
-        help="uniform mixture floor blended with tempered --opponent-weights so rare opponents stay covered",
-    )
-    parser.add_argument(
-        "--deck-power", type=float, default=0.0,
-        help="draw the learner's deck with its --deck-weights weight times (1 - its training win rate) ** this (0: fixed weights)",
+        "--meta-weights",
+        help=f"JSON Leader play shares (oplay-meta-stats.json or {{leader: weight}}), shared identically by both seats "
+             f"(temper={META_TEMPER}, floor={META_FLOOR})",
     )
     parser.add_argument(
         "--matchup-power", type=float, default=0.0,
-        help="with --opponent-decks: draw a target deck with weight (1 - learner's win rate against it) ** this (0: uniform)",
+        help="PFSP exponent over opponent Leaders for exploiter and --leader runs: weight *= (1 - win rate) ** this",
     )
     parser.add_argument(
         "--teacher", nargs="*", default=[],
-        help="deck=checkpoint or leader=checkpoint (a Leader card number: every deck of that Leader): whenever the learner pilots that deck, pull it toward that specialist's policy (kickstarting)",
+        help="deck=checkpoint or leader=checkpoint (a Leader card number: every build of that Leader): whenever the learner pilots that Leader, pull it toward that specialist's policy (kickstarting)",
     )
     parser.add_argument(
         "--opponent-adapters",
         help="JSON mapping Leader codes to specialist checkpoints: a league opponent plays that specialist when its Leader has one, so the opponent is the model we ship",
-    )
-    parser.add_argument(
-        "--variant-share", type=float, default=0.0,
-        help="share of drawn decks played as one of their variants (bridge/deck-variants.ts), where a deck has any",
     )
     parser.add_argument("--kick", type=float, default=1.0, help="weight of the --teacher cross-entropy")
     parser.add_argument(
@@ -1147,11 +884,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="fraction of --iterations over which --kick reaches --kick-final (e.g. 0.45 frees the second half for pure self-play)",
     )
     parser.add_argument("--resume-every", type=int, default=1, help="iterations between resume checkpoints in <out>/resume")
-    parser.add_argument(
-        "--schedule", type=int, default=0, metavar="N",
-        help="play every ordered pairing of the pool at least N times a cycle, in a shuffled order, rather than "
-             "drawing each game's decks; --deck-weights and --deck-power add repeats, --mirror adds mirrors (0: draw)",
-    )
     parser.add_argument(
         "--pause-after", type=int, default=None, metavar="K",
         help="stop after iteration K, resumable, without changing the schedules --iterations sets",
@@ -1177,8 +909,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
-    if args.schedule and (args.close or args.opponent_decks):
-        raise SystemExit("--schedule plays every pairing in turn; --close and --opponent-decks choose the deck across instead")
     schedule = args.lr_schedule or ("linear" if args.lr_final is not None else "constant")
     lr_final = args.lr_final if args.lr_final is not None else args.lr
 
@@ -1371,15 +1101,6 @@ def main() -> None:
     env = VectorEnv(args.workers)
     eval_env = VectorEnv(args.eval_workers)
     deck_ids, _ = catalog(env)
-    pilot = None
-    if args.pilot_decks:
-        pilot = sorted(read_deck_list(Path(args.pilot_decks)))
-        # A variant is piloted as itself: an adapter can be trained across
-        # every build of its Leader.
-        builds = {v for ids in deck_variants(env).values() for v in ids}
-        unknown = set(pilot) - set(deck_ids) - builds
-        if unknown:
-            raise SystemExit(f"not training decks: {sorted(unknown)}")
     league = None
     if args.league > 0:
         league = League(np.random.default_rng(2), args.league_power, size=args.league_size)
@@ -1397,23 +1118,18 @@ def main() -> None:
                     continue
                 league.add(f"{seed_path.parent.name}/{seed_path.name}", CompactPolicy(seed_path), seed_path)
     teachers = {}
-    # A key is a training deck or a Leader card number, which stands for every
-    # training deck of that Leader (and so every build drawn as one of their
-    # variants); a checkpoint named twice is loaded once.
-    leaders = deck_leaders(env) if (args.teacher or args.opponent_weights or args.replay_starts or args.opponent_adapters) else {}
-    opp_weights_map: dict[str, float] | None = None
-    if args.opponent_weights:
-        raw_ow = json.loads(Path(args.opponent_weights).read_text())
-        if isinstance(raw_ow, dict) and "leaders" in raw_ow:
-            opp_weights_map = {row["code"]: float(row["playRate"]) for row in raw_ow["leaders"]}
+    leaders = deck_leaders(env) if (args.teacher or args.meta_weights or args.replay_starts or args.opponent_adapters) else {}
+    meta_weights_map: dict[str, float] | None = None
+    if args.meta_weights:
+        raw_mw = json.loads(Path(args.meta_weights).read_text())
+        if isinstance(raw_mw, dict) and "leaders" in raw_mw:
+            meta_weights_map = {row["code"]: float(row["playRate"]) for row in raw_mw["leaders"]}
         else:
-            opp_weights_map = {k: float(v) for k, v in raw_ow.items()}
+            meta_weights_map = {k.split("#", 1)[0]: float(v) for k, v in raw_mw.items()}
     loaded: dict[str, object] = {}
     for spec in args.teacher:
         key, _, path = spec.partition("=")
-        decks = [key] if key in deck_ids else [d for d in deck_ids if leaders.get(d) == key]
-        if not decks:
-            raise SystemExit(f"--teacher {spec}: {key} is neither a training deck nor a training deck's Leader")
+        leader_key = key.split("#", 1)[0]
         if path not in loaded:
             teacher_policy = CompactPolicy(Path(path))
             merge_lora(teacher_policy.model)
@@ -1425,15 +1141,8 @@ def main() -> None:
             )
             teacher_policy.refresh()
             loaded[path] = teacher_policy
-        for deck in decks:
-            teachers[deck] = loaded[path]
-        if key not in deck_ids:
-            teachers[f"replay:{key}"] = loaded[path]
-        elif (ldr := leaders.get(key)) and f"replay:{ldr}" not in teachers:
-            teachers[f"replay:{ldr}"] = loaded[path]
-    # `--opponent-adapters`: Leader -> the specialist that plays the opponent
-    # seat on that Leader's decks. Folded and materialised on this thread,
-    # which is where the collector thread's forwards expect them.
+        teachers[leader_key] = loaded[path]
+        teachers[f"replay:{leader_key}"] = loaded[path]
     specialists: dict[str, object] = {}
     for leader, ckpt in (json.loads(Path(args.opponent_adapters).read_text()) if args.opponent_adapters else {}).items():
         specialist = CompactPolicy(Path(ckpt))
@@ -1443,24 +1152,16 @@ def main() -> None:
         specialist.refresh()
         specialists[leader] = specialist
     if specialists:
-        # The learner's policy is the model being trained; a specialist is a
-        # frozen opponent. They are never the same object, and the loop above
-        # must not have shadowed `policy` with one of them.
         assert all(spec is not policy for spec in specialists.values()), "a specialist became the learner"
         print(f"opponent-adapters: {len(specialists)} Leaders -> {sorted(specialists)}", flush=True)
     replay_starts = load_replay_starts(Path(args.replay_starts)) if args.replay_starts else None
     if replay_starts is not None:
         print(f"replay-starts: {len(replay_starts)} snapshots from {args.replay_starts} (prob={args.replay_prob})", flush=True)
     rollouts = Rollouts(env, args.concurrent, args.workers, args.rules, rng, "cppo",
-                        league=league, league_share=args.league, pilot=pilot, deck_ids=deck_ids,
-                        mirror=args.mirror, close=args.close,
-                        opponent_pilot=sorted(read_deck_list(Path(args.opponent_decks))) if args.opponent_decks else None,
-                        deck_weights=json.loads(Path(args.deck_weights).read_text()) if args.deck_weights else None,
-                        matchup_power=args.matchup_power, deck_power=args.deck_power, teachers=teachers,
+                        league=league, league_share=args.league, leader=args.leader, deck_ids=deck_ids,
+                        mirror=args.mirror, matchup_power=args.matchup_power, teachers=teachers,
                         specialists=specialists, exploiter_share=args.exploiter_share,
-                        variants=deck_variants(env), variant_share=args.variant_share,
-                        schedule=args.schedule,
-                        opponent_weights=opp_weights_map, opponent_temper=args.opponent_temper, opponent_floor=args.opponent_floor,
+                        variants=deck_variants(env), meta_weights=meta_weights_map,
                         leaders_map=leaders, replay_starts=replay_starts, replay_prob=args.replay_prob,
                         explore_eps=args.explore_eps)
 
@@ -1705,8 +1406,6 @@ def main() -> None:
                 **({"kick_loss": sums[6] / n, "kick": kick, "taught": sum("probs" in r for r in records),
                     "teacher_s": round(teacher_s, 1)} if args.teacher else {}),
                 **({"vs_deck": rollouts.vs_table()} if args.matchup_power else {}),
-                **({"pilot_deck": rollouts.pilot_table()} if args.deck_power else {}),
-                **({"schedule": rollouts.schedule.log()} if rollouts.schedule else {}),
                 "steps": n, "stopped_early": stopped,
                 "collect_s": round(t1 - t0, 1), "train_s": round(t2 - t1, 1),
                 "iter_s": round(elapsed, 1),
@@ -1728,10 +1427,8 @@ def main() -> None:
                 gain, se, _ = paired_difference(now["outcomes"], start["outcomes"])
                 entry.update({"eval_win_rate": now["win_rate"], "start_eval_win_rate": start["win_rate"],
                               "gain_vs_start": gain, "gain_vs_start_se": se})
-                if pilot:
-                    # The same games, only those the learner piloted a pilot deck in:
-                    # the specialist's own claim, beside the whole-pool one above.
-                    keys = {k for k, deck in now["piloted"].items() if deck in pilot}
+                if rollouts.pilot_leader:
+                    keys = {k for k, deck in now["piloted"].items() if deck.split("#", 1)[0] == rollouts.pilot_leader}
                     mine = {k: now["outcomes"][k] for k in keys}
                     gain, se, _ = paired_difference(mine, {k: start["outcomes"][k] for k in keys & start["outcomes"].keys()})
                     entry.update({"pilot_eval_win_rate": float(np.mean(list(mine.values()))) if mine else None,

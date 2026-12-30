@@ -78,11 +78,6 @@ ADAPTER_TEACHER_HORIZON = float(RECIPES.get("cycle", {}).get("adapter_teacher_ho
 _P = RECIPES["paths"]
 META = ML / _P["meta"]
 META_STATS = ML / _P["meta_stats"]
-DECK_LEADERS = ML / _P["deck_leaders"]
-DECK_WEIGHTS = ML / _P["deck_weights"]
-# The lists the site publishes for each of the most played Leaders: an adapter
-# pilots all of them, not one (`python -m sys1.meta --leader-lists`).
-LEADER_LISTS = ML / _P.get("leader_lists", "meta-leader-lists.json")
 REPLAY_STARTS = ML / _P["replay_starts"]
 LATE_STARTS = ML / _P["late_starts"]
 PARITY_SAMPLES = ML / _P["parity_samples"]
@@ -90,9 +85,8 @@ PARITY_SAMPLES = ML / _P["parity_samples"]
 # Flags the cycle splices itself, so a recipe that names them would be a
 # collision rather than a setting.
 SPLICED = {
-    "init", "out", "pilot-decks", "opponent-decks", "opponent-weights",
-    "opponent-adapters", "league-seed", "replay-starts", "deck-weights",
-    "guard-decks", "teacher", "pause-after",
+    "init", "out", "leader", "meta-weights", "opponent-adapters",
+    "league-seed", "replay-starts", "guard-decks", "teacher", "pause-after",
 }
 
 
@@ -175,8 +169,7 @@ def meta_decks() -> list:
 
 
 def leader_of(deck: str) -> str:
-    table = json.loads(DECK_LEADERS.read_text())
-    return table.get(deck) or table.get(deck.split("#", 1)[0], "")
+    return deck.split("#", 1)[0]
 
 
 def leaders_with_ranked_deck() -> list:
@@ -196,12 +189,6 @@ def top_list(leader: str) -> str:
 
 
 def top_lists(leader: str) -> list:
-    """The Leader's most played lists: the site's own builds of it where the
-    engine carries them, else the single deck the meta list names."""
-    if LEADER_LISTS.exists():
-        picks = json.loads(LEADER_LISTS.read_text()).get(leader)
-        if picks:
-            return picks[:PILOT_LISTS] if PILOT_LISTS > 0 else picks
     return [top_list(leader)]
 
 
@@ -371,8 +358,8 @@ def run_adapter_wave(leader: str, state: dict, base: Path, opponents_map: dict,
     plan = prepare_adapter_plan(leader, state, base, out, dry_run)
 
     command = py("sys1.compact_ppo", "--init", plan["init"], "--out", out / "adapter",
-                 "--pilot-decks", best, "--opponent-decks", META,
-                 "--opponent-weights", META_STATS, "--opponent-adapters", opponents)
+                 "--leader", leader, "--meta-weights", META_STATS,
+                 "--opponent-adapters", opponents)
     command += plan["extra_flags"]
     starts = LATE_STARTS / f"{leader}-train.jsonl"
     if starts.exists() and sum(1 for line in starts.read_text().splitlines() if line.strip()) >= 20:
@@ -486,8 +473,7 @@ def train_generalist(
     opponents_file = out / "opponent-adapters.json" if dry_run else write_map(specialists, out / "opponent-adapters.json")
     if not (out / "train.ok").exists():
         command = py("sys1.compact_ppo", "--init", init, "--out", out,
-                     "--league-seed", prev_base, "--deck-weights", DECK_WEIGHTS,
-                     "--opponent-weights", META_STATS,
+                     "--league-seed", prev_base, "--meta-weights", META_STATS,
                      "--opponent-adapters", opponents_file,
                      "--replay-starts", REPLAY_STARTS,
                      "--guard-decks", META)

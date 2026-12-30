@@ -148,91 +148,14 @@ def write_deck_list(path: Path, stats_obj: dict | None = None, top: int = 20,
     return len(decks)
 
 
-def deck_weights(stats_obj: dict | None = None, floor: float = 0.008,
-                 temper: float = 0.5, meta_floor: float = 0.06) -> dict[str, float]:
-    """The learner's own deck draw: each Leader's default deck (`<LEADER>#<index>`)
-    gets its tempered play rate (`playRate ** temper + meta_floor`) when at or
-    over 0.4% play rate, else `floor`. Scaled to mean 1."""
-    from .env import VectorEnv
-    from .evaluate import catalog, deck_leaders
-
-    env = VectorEnv(2)
-    try:
-        decks, _ = catalog(env)
-        leaders = deck_leaders(env)
-    finally:
-        env.close()
-
-    play = {row["code"]: row["playRate"] for row in ranked(stats_obj)}
-    weights = {}
-    for deck in decks:
-        code = _leader_of(deck, leaders)
-        rate = play.get(code, 0.0)
-        weights[deck] = ((rate ** temper) + meta_floor) if rate >= 0.004 else floor
-    mean = sum(weights.values()) / max(len(weights), 1)
-    return {deck: round(weight / mean, 4) for deck, weight in weights.items()}
-
-
-def write_deck_weights(path: Path, stats_obj: dict | None = None, floor: float = 0.002) -> int:
-    weights = deck_weights(stats_obj, floor)
-    Path(path).write_text(json.dumps(weights, indent=1) + "\n")
-    return len(weights)
-
-
-def write_deck_leaders(path: Path) -> int:
-    """The Leader of every catalog deck, as the engine knows them: the cycle
-    orders Leaders by the meta table without starting the engine itself."""
-    from .env import VectorEnv
-    from .evaluate import deck_leaders
-
-    env = VectorEnv(2)
-    try:
-        leaders = deck_leaders(env)
-    finally:
-        env.close()
-    Path(path).write_text(json.dumps(leaders, indent=1, sort_keys=True) + "\n")
-    return len(leaders)
-
-
-def write_leader_lists(path: Path, stats_obj: dict | None = None, top: int = 10,
-                       per: int = 5) -> int:
-    """Each top Leader's default deck followed by its first variants."""
-    from .env import VectorEnv
-    from .evaluate import catalog, deck_leaders, deck_variants
-
-    env = VectorEnv(2)
-    try:
-        decks, _ = catalog(env)
-        leaders = deck_leaders(env)
-        variants = deck_variants(env)
-    finally:
-        env.close()
-
-    by_leader = {_leader_of(deck, leaders): deck for deck in decks}
-    out: dict[str, list[str]] = {}
-    for row in ranked(stats_obj)[:top]:
-        base = by_leader.get(row["code"])
-        if base:
-            out[row["code"]] = [base, *variants.get(base, ())][:per]
-    Path(path).write_text(json.dumps(out, indent=1) + "\n")
-    return len(out)
-
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="refresh the OPlayTCG meta table")
     parser.add_argument("--top", type=int, default=20, help="how many Leaders the cycle covers")
     parser.add_argument("--out", default=str(STATS))
     parser.add_argument("--decks", default=None,
-                        help="also write the meta opponent pool (a deck list file) for these stats")
+                        help="also write the meta eval pool (a deck list file) for these stats")
     parser.add_argument("--tail", type=float, default=0.004,
                         help="play rate a Leader outside --top must still hold to stay in the pool")
-    parser.add_argument("--weights", default=None,
-                        help="also write the learner's deck draw weights for these stats")
-    parser.add_argument("--leaders", default=None,
-                        help="also write the Leader of every catalog deck, as the engine knows them")
-    parser.add_argument("--leader-lists", default=None,
-                        help="also write, per top Leader, the lists the site publishes for it")
     args = parser.parse_args()
 
     previous = {}
@@ -248,15 +171,6 @@ def main() -> None:
     if args.decks:
         count = write_deck_list(Path(args.decks), fresh, top=args.top, tail=args.tail)
         print(f"{args.decks}: {count} decks (the {args.top} most played Leaders first)")
-    if args.weights:
-        count = write_deck_weights(Path(args.weights), fresh)
-        print(f"{args.weights}: {count} deck weights (play rate + 0.2pp floor)")
-    if args.leaders:
-        count = write_deck_leaders(Path(args.leaders))
-        print(f"{args.leaders}: {count} decks with their Leader")
-    if args.leader_lists:
-        count = write_leader_lists(Path(args.leader_lists), fresh, top=args.top)
-        print(f"{args.leader_lists}: {count} Leaders with their published lists")
 
 
 if __name__ == "__main__":

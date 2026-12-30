@@ -74,13 +74,13 @@ cd ml
 ### 2. Deck adapters (LoRA)
 
 Freeze the base model and train small LoRA adapters (~582k params each, blocks and heads only) on
-specific Leaders (`--lora 16 --lora-alpha 32`) via `sys1.cycle adapters`, or solo with `--pilot-decks`:
+specific Leaders (`--lora 16 --lora-alpha 32`) via `sys1.cycle adapters`, or solo with `--leader`:
 
 ```sh
 .venv/bin/python -m sys1.compact_ppo \
   --init checkpoints/<base> --out checkpoints/<adapter> \
-  --lora 16 --lora-alpha 32 --pilot-decks <list.txt> \
-  --opponent-decks ranked-meta-decks.txt \
+  --lora 16 --lora-alpha 32 --leader OP18-060 \
+  --meta-weights oplay-meta-stats.json \
   --iterations 24 --lr 4e-4 --lr-final 2e-5 \
   --league 0.8 --matchup-power 1
 ```
@@ -103,15 +103,16 @@ reaches zero:
 ```sh
 .venv/bin/python -m sys1.compact_ppo \
   --init checkpoints/<init> --out checkpoints/<run> \
-  --teacher <deck1>=checkpoints/<adapter1>/final ... \
+  --teacher <leader1>=checkpoints/<adapter1>/final ... \
   --kick 1.0 --kick-final 0.0 \
+  --meta-weights oplay-meta-stats.json \
   --iterations 40 --lr 3e-5 --lr-final 5e-6 \
-  --aux-hidden 0.1 --mirror 0.15 --deck-norm \
-  --variant-share 0.5 --schedule 2
+  --aux-hidden 0.1 --mirror 0.15 --deck-norm
 ```
 
-- `--schedule N` cycles through every ordered deck pairing at least `N` times in
-  shuffled order instead of random draws.
+- `--meta-weights` applies the same Leader play-rate distribution (`temper=0.8`,
+  `floor=0.05`) to both seats; each seat samples uniformly from that Leader's
+  deduplicated variants in `packages/decks/src/leaders/<LEADER>.json`.
 - `--aux-hidden` adds an auxiliary prediction head for hidden cards to improve
   internal representations.
 - The next iteration's games play on a collector thread while the update
