@@ -16,8 +16,11 @@ export function createCompactScorerAgent(
   if (adapter) {
     console.info(`Learned model: the ${adapter.deck.id} deck adapter`);
   }
+  if (!device) {
+    return new CompactScorerAgent(pack, {}, adapter);
+  }
   const model = loadCompact(pack, adapter);
   return new CompactScorerAgent(
-    device ? new CompactBatcher(model, new CompactGpu(device, model)) : model,
+    new CompactBatcher(model, new CompactGpu(device, model)),
   );
 }

@@ -1,7 +1,6 @@
 import {
   adapterFor,
   CompactScorerAgent,
-  loadCompact,
   type CompactAdapter,
   type CompactPack,
 } from "@one-piece-sim/agents/scorer";
@@ -26,7 +25,7 @@ export async function loadModel(
   const modelFor = (adapter: CompactAdapter | undefined) => {
     let model = models.get(adapter);
     if (!model) {
-      model = new CompactScorerAgent(loadCompact(base, adapter));
+      model = new CompactScorerAgent(base, {}, adapter);
       models.set(adapter, model);
     }
     return model;

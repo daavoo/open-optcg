@@ -117,4 +117,27 @@ impl CompactAssets {
     pub fn deck_counts(&self, deck_id: &str) -> Option<&FxHashMap<String, i32>> {
         self.decks.get(deck_id).map(|d| &d.counts)
     }
+
+    pub fn clone_with_card_rows(&self, card_rows: FxHashMap<String, i32>) -> Self {
+        Self {
+            compact_version: self.compact_version,
+            card_rows,
+            leader_priors: self.leader_priors.clone(),
+            decks: FxHashMap::default(),
+            training_deck_ids: Vec::new(),
+            selectable_deck_ids: Vec::new(),
+            dominance: DominanceSets {
+                on_opponent_attack_cards: self.dominance.on_opponent_attack_cards.clone(),
+                leader_watcher_cards: self.dominance.leader_watcher_cards.clone(),
+                self_when_rested_cards: self.dominance.self_when_rested_cards.clone(),
+                damage_replacement_cards: self.dominance.damage_replacement_cards.clone(),
+                don_count_readers: DonCountReaders {
+                    reactions: self.dominance.don_count_readers.reactions.clone(),
+                    ceilings: self.dominance.don_count_readers.ceilings.clone(),
+                    ramps: self.dominance.don_count_readers.ramps.clone(),
+                    opponent: self.dominance.don_count_readers.opponent.clone(),
+                },
+            },
+        }
+    }
 }

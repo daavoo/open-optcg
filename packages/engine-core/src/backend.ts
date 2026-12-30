@@ -82,6 +82,15 @@ export interface NativeEngineBinding {
     featuresJson?: string | null,
   ): string;
   privilegedFeatures(stateJson: string, seat: string): number[];
+  scorerLoad(packJson: string, adapterJson?: string | null): number;
+  scorerDrop(handle: number): void;
+  scorerScoreDecision(handle: number, decisionJson: string): string;
+  scorerChooseFromObs(
+    handle: number,
+    obsJson: string,
+    ownDeckJson?: string | null,
+    featuresJson?: string | null,
+  ): string;
 }
 
 export interface CompactLeaderPriorsSetter {

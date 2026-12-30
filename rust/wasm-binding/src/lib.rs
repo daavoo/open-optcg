@@ -28,6 +28,7 @@ use open_optcg_engine::static_eval::{
     has_leader_keyword, leader_effects_negated as rust_leader_effects_negated,
     play_cost_from_hand as rust_play_cost_from_hand,
 };
+use open_optcg_scorer::{load_compact as rust_load_compact, CompactModel};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -37,6 +38,8 @@ struct EngineRuntime {
     db: CardDb,
     assets: Option<CompactAssets>,
     games: FxHashMap<String, GameState>,
+    scorers: FxHashMap<u32, CompactModel>,
+    next_scorer_id: u32,
 }
 
 thread_local! {
@@ -220,6 +223,8 @@ pub fn init(bundle_json: &str, compact_assets_json: Option<String>) -> Result<()
                 db,
                 assets,
                 games: FxHashMap::default(),
+                scorers: FxHashMap::default(),
+                next_scorer_id: 1,
             });
         }
     });
@@ -742,5 +747,86 @@ pub fn privileged_features(state_json: &str, seat: &str) -> Result<Vec<f64>, JsE
             .into_iter()
             .map(f64::from)
             .collect())
+    })
+}
+
+#[wasm_bindgen]
+pub fn scorer_load(pack_json: &str, adapter_json: Option<String>) -> Result<u32, JsError> {
+    let model = rust_load_compact(pack_json, adapter_json.as_deref())
+        .map_err(|e| jserr(e.to_string()))?;
+    with_runtime_mut(|rt| {
+        let id = rt.next_scorer_id;
+        rt.next_scorer_id = rt.next_scorer_id.wrapping_add(1).max(1);
+        rt.scorers.insert(id, model);
+        Ok(id)
+    })
+}
+
+#[wasm_bindgen]
+pub fn scorer_drop(handle: u32) -> Result<(), JsError> {
+    with_runtime_mut(|rt| {
+        rt.scorers.remove(&handle);
+        Ok(())
+    })
+}
+
+#[wasm_bindgen]
+pub fn scorer_score_decision(handle: u32, decision_json: &str) -> Result<String, JsError> {
+    with_runtime(|rt| {
+        let model = rt
+            .scorers
+            .get(&handle)
+            .ok_or_else(|| jserr(format!("SCORER_NOT_FOUND: {handle}")))?;
+        let score = model
+            .score_decision_json(decision_json)
+            .map_err(|e| jserr(e.to_string()))?;
+        serde_json::to_string(&score).map_err(|e| jserr(format!("SCORER_SER: {e}")))
+    })
+}
+
+#[wasm_bindgen]
+pub fn scorer_choose_from_obs(
+    handle: u32,
+    obs_json: &str,
+    own_deck_json: Option<String>,
+    features_json: Option<String>,
+) -> Result<String, JsError> {
+    with_runtime(|rt| {
+        let model = rt
+            .scorers
+            .get(&handle)
+            .ok_or_else(|| jserr(format!("SCORER_NOT_FOUND: {handle}")))?;
+        let assets = rt
+            .assets
+            .as_ref()
+            .ok_or_else(|| jserr("COMPACT_ASSETS_NOT_INITIALIZED"))?;
+        let own_deck: Option<FxHashMap<String, i32>> = match own_deck_json {
+            Some(raw) => Some(
+                serde_json::from_str(&raw).map_err(|e| jserr(format!("DECK_PARSE: {e}")))?,
+            ),
+            None => None,
+        };
+        let features = match features_json {
+            Some(raw) => {
+                let fv: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
+                CompactFeatures {
+                    next_don: fv.get("nextDon").and_then(Value::as_bool).unwrap_or(false),
+                    life_order: fv
+                        .get("lifeOrder")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                    replacements: fv
+                        .get("replacements")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                    v8_inputs: fv.get("v8Inputs").and_then(Value::as_bool).unwrap_or(false),
+                }
+            }
+            None => CompactFeatures::default(),
+        };
+        let choice = model
+            .choose_from_observation_json(obs_json, &rt.db, assets, own_deck.as_ref(), features)
+            .map_err(|e| jserr(e.to_string()))?;
+        serde_json::to_string(&choice).map_err(|e| jserr(format!("SCORER_SER: {e}")))
     })
 }

@@ -258,7 +258,7 @@ function serializeRows(rows: Map<string, number>): string {
 
 let leaderPriorsLoaded = false;
 
-function ensureLeaderPriorsSynced(): void {
+export function ensureLeaderPriorsSynced(): void {
   if (leaderPriorsLoaded) return;
   const allLeaders = new Set<string>(Object.keys(LEADER_PRIORS));
   for (const manifest of Object.values(deckManifests)) {

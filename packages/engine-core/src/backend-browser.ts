@@ -145,6 +145,13 @@ function wrapWasm(): NativeEngineBinding {
       ),
     privilegedFeatures: (s, seat) =>
       Array.from(wasm.privileged_features(s, seat)),
+    scorerLoad: (p, a) => wasm.scorer_load(p, a ?? undefined),
+    scorerDrop: (h) => {
+      wasm.scorer_drop(h);
+    },
+    scorerScoreDecision: (h, d) => wasm.scorer_score_decision(h, d),
+    scorerChooseFromObs: (h, o, deck, feat) =>
+      wasm.scorer_choose_from_obs(h, o, deck ?? undefined, feat ?? undefined),
   };
 }
 

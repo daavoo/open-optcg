@@ -233,6 +233,17 @@ dependencies = [
  "napi-derive",
  "open-optcg-compact",
  "open-optcg-engine",
+ "open-optcg-scorer",
+ "serde_json",
+]
+
+[[package]]
+name = "open-optcg-scorer"
+version = "0.1.0"
+dependencies = [
+ "open-optcg-compact",
+ "open-optcg-engine",
+ "serde",
  "serde_json",
 ]
 
@@ -242,6 +253,7 @@ version = "0.1.0"
 dependencies = [
  "open-optcg-compact",
  "open-optcg-engine",
+ "open-optcg-scorer",
  "serde_json",
  "wasm-bindgen",
 ]
