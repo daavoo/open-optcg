@@ -8,7 +8,20 @@ import {
   type ReplayFixture,
   type ResolvedDeck,
 } from "@one-piece-sim/engine-core";
-import { resolveDeck } from "@one-piece-sim/decks";
+import { resolveDeck, type DeckManifest } from "@one-piece-sim/decks";
+import { formatDeckManifests } from "../packages/decks/src/generated.js";
+
+const LEGACY_FIXTURE_DECKS = new Map<string, DeckManifest>(
+  formatDeckManifests.map((manifest) => [
+    manifest.id,
+    manifest as unknown as DeckManifest,
+  ]),
+);
+
+function resolveFixtureDeck(deckId: string): ResolvedDeck {
+  const legacy = LEGACY_FIXTURE_DECKS.get(deckId);
+  return legacy ? resolveDeck(deckId, legacy) : resolveDeck(deckId);
+}
 
 interface StoredReplayFixture extends ReplayFixture {
   final: {
@@ -63,8 +76,8 @@ describe("Node/browser replay parity", () => {
       ),
     ) as StoredReplayFixture;
     const browserReplay = await loadBrowserReplay();
-    const nodeCheckpoints = replayInNode(fixture, resolveDeck);
-    const browserCheckpoints = browserReplay(fixture, resolveDeck);
+    const nodeCheckpoints = replayInNode(fixture, resolveFixtureDeck);
+    const browserCheckpoints = browserReplay(fixture, resolveFixtureDeck);
 
     expect(browserCheckpoints).toEqual(nodeCheckpoints);
     expect(nodeCheckpoints).toHaveLength(fixture.actions.length);

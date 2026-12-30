@@ -97,8 +97,8 @@ describe("GameService zero-copy scorer and determinized tactical search", () => 
     const service = new GameService();
     try {
       const obs = service.create({
-        p1: resolveDeck(SELECTABLE_DECK_IDS[0]),
-        p2: resolveDeck(SELECTABLE_DECK_IDS[1]),
+        p1: resolveDeck(SELECTABLE_DECK_IDS[0]!),
+        p2: resolveDeck(SELECTABLE_DECK_IDS[1]!),
         seed: "svc-search-test",
         startingPlayer: "p1",
       });
@@ -130,8 +130,8 @@ describe("GameService zero-copy scorer and determinized tactical search", () => 
     let gameId: string | undefined;
     try {
       const obs = service.create({
-        p1: resolveDeck(SELECTABLE_DECK_IDS[0]),
-        p2: resolveDeck(SELECTABLE_DECK_IDS[1]),
+        p1: resolveDeck(SELECTABLE_DECK_IDS[0]!),
+        p2: resolveDeck(SELECTABLE_DECK_IDS[1]!),
         seed: "svc-agent-search-test",
         startingPlayer: "p1",
       });

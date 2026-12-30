@@ -45,10 +45,7 @@ function submit(
 }
 
 function triggerOp12_113(): GameState {
-  let state = game(
-    "OP12-020#11",
-    "OP10-099#12",
-  );
+  let state = game("OP12-020#11", "OP10-099#12");
   putOnBoard(state, "p1", "ST32-005", "cheap-zoro");
   putOnBoard(state, "p1", "OP12-027", "koushirou");
   state.phase = "trigger";
@@ -82,10 +79,7 @@ function triggerOp12_113(): GameState {
 
 describe("centralised knock-out", () => {
   it("returns attached DON!! rested and trashes the card once", () => {
-    let state = game(
-      "OP12-020#11",
-      "ST21-001#20",
-    );
+    let state = game("OP12-020#11", "ST21-001#20");
     putOnBoard(state, "p1", "ST32-004", "victim", true);
     state.players.p1.board.at(-1)!.attachedDon = ["don-a", "don-b"];
     putOnBoard(state, "p2", "ST31-004", "attacker");
