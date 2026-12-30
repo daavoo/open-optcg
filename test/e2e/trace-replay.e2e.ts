@@ -17,32 +17,32 @@ const savedMatch = {
     startingPlayer: "p1",
   },
   actions: [
-    "r0:mulligan:mulligan",
-    "r1:mulligan:mulligan",
+    "r0:mulligan:keep",
+    "r1:mulligan:keep",
     "r2:pass",
-    "r3:activate:mechanic-event:p2-card-35",
-    "r4:effect:p2-card-45",
-    "r5:effect:order:0,1,2,3",
-    "r6:activate:mechanic-main:p2-leader",
-    "r7:effect:apply",
-    "r8:pass",
-    "r9:play:1:p1-card-11",
-    "r10:activate:mechanic-main:p1-leader",
-    "r11:effect:p1-card-11",
-    "r12:attach:p1-leader",
-    "r13:attack:p1-leader:p2-leader",
-    "r14:pass-block",
-    "r15:pass-counter",
-    "r16:pass",
-    "r17:play:7:p2-card-15",
-    "r18:activate:mechanic-main:p2-leader",
-    "r19:effect:p1-card-11",
-    "r20:attach:p2-leader",
-    "r21:attach:p2-leader",
-    "r22:attach:p2-leader",
-    "r23:attack:p2-leader:p1-leader",
-    "r24:pass-block",
-    "r25:pass-counter",
+    "r3:pass",
+    "r4:attack:p1-leader:p2-leader",
+    "r5:pass-block",
+    "r6:pass-counter",
+    "r7:pass",
+    "r8:attack:p2-leader:p1-leader",
+    "r9:pass-block",
+    "r10:pass-counter",
+    "r11:pass",
+    "r12:attack:p1-leader:p2-leader",
+    "r13:pass-block",
+    "r14:pass-counter",
+    "r15:pass",
+    "r16:attack:p2-leader:p1-leader",
+    "r17:pass-block",
+    "r18:pass-counter",
+    "r19:pass",
+    "r20:attack:p1-leader:p2-leader",
+    "r21:pass-block",
+    "r22:pass-counter",
+    "r23:pass",
+    "r24:attack:p2-leader:p1-leader",
+    "r25:pass-block",
   ],
   initialEvents: [],
   checkpoints: [],
@@ -93,7 +93,12 @@ test("a watched trace starts before its first action, with both hands up", async
   await expect(
     page.locator(".opponent-hand-zone .physical-card-back"),
   ).toHaveCount(0);
-  await expect(page.locator(".decision-modal")).toHaveCount(0);
+  await expect(
+    page.locator(".decision-modal:not(.replay-choice-modal)"),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(".replay-choice-modal .replay-chosen-badge"),
+  ).toHaveText("Chosen");
 });
 
 test("a watched trace steps, plays and jumps through the file", async ({
@@ -153,4 +158,24 @@ test("a seat can be taken over from the position being watched", async ({
   await page.locator("#history-toggle").click();
   await expect(page.locator(".history-reset").first()).toContainText("Reset");
   expect(position).not.toBeNull();
+});
+
+test("the dedicated replay route and replay.html open the trace loader", async ({
+  page,
+}) => {
+  await page.goto(`${appUrl}#replay`);
+  await expect(page.locator("#replay-loader-title")).toBeVisible();
+  await page.locator("#replay-file-input").setInputFiles({
+    name: "agents.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(savedMatch)),
+  });
+  await expect(page.locator(".replay-bar")).toBeVisible();
+  await expect(page.locator(".replay-position")).toHaveText("0 / 26");
+
+  const replayUrl = pathToFileURL(
+    resolve(process.cwd(), "dist/replay.html"),
+  ).href;
+  await page.goto(replayUrl);
+  await expect(page.locator("#replay-loader-title")).toBeVisible();
 });

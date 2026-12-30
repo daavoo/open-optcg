@@ -164,6 +164,27 @@ export function createBattleScreen(
     return state.replay ?? state.simulation;
   }
 
+  function bothSeatsHuman(): boolean {
+    const cfg = ctx.match.game?.config;
+    return cfg?.p1Controller === "human" && cfg.p2Controller === "human";
+  }
+
+  function downloadMatchTrace(): void {
+    if (!ctx.match.game) return;
+    // The trace is the single artefact for saving a match: the engine trace
+    // with every model call joined onto the decision that produced it.
+    // Loading that file back from the lobby resumes the match from this one
+    // file.
+    downloadText(
+      "open-optcg-trace.jsonl",
+      buildDiagnosticsJsonl({
+        trace: ctx.match.game.trace(),
+        llmRecords: structuredClone(state.llmDebugRecords),
+        exportedAt: new Date().toISOString(),
+      }),
+    );
+  }
+
   function viewerFor(controller: BrowserGameController): PlayerId {
     // Shared with the theme, which paints the two halves of the table for the
     // same two seats: see `viewer.ts` for the rule and why it lives there.
@@ -258,10 +279,28 @@ export function createBattleScreen(
       spectating() && state.spectatorNotice
         ? renderSpectatorNotice(state.spectatorNotice, viewer, observation)
         : "";
+    const replayLook =
+      state.replay && decisionMode ? replayLookNotice(active, actions) : null;
+    const isForcedSinglePass =
+      actions.length === 1 && actions[0]?.type === "pass";
+    const renderReplayChoiceModal = (): string => {
+      if (!state.replay || !decisionMode || isForcedSinglePass) return "";
+      const prevLook = state.lookNotice;
+      state.lookNotice = replayLook;
+      try {
+        const body = renderActions(actions, true, active);
+        const strip = replayLook ? renderLookNotice(replayLook) : "";
+        return `<aside class="command-surface decision-modal replay-choice-modal" aria-label="Replay choice">${strip}${body}</aside>`;
+      } finally {
+        state.lookNotice = prevLook;
+      }
+    };
     const commandSurface = spectating()
       ? active.phase === "finished"
         ? `<aside class="command-surface decision-modal">${renderActions(actions, playerIsActive, active)}</aside>`
-        : renderReplayReview()
+        : state.replay && state.replay.flagging !== null
+          ? renderReplayReview()
+          : `${renderReplayChoiceModal()}${renderReplayReview()}`
       : state.opponentNotice
         ? `<aside class="command-surface decision-modal opponent-action-modal" role="dialog" aria-modal="true" aria-labelledby="opponent-action-title">${renderOpponentNotice(state.opponentNotice, viewer, observation, "Opponent action")}</aside>`
         : state.automaticNotice
@@ -319,6 +358,7 @@ export function createBattleScreen(
       ${renderRewindConfirmDialog()}
     </div>`;
     bindGameEvents();
+    if (state.replay) annotateReplayChoices();
     ctx.applyTheme();
     hydrateIcons();
     restoreHistoryScroll();
@@ -409,6 +449,72 @@ export function createBattleScreen(
    * A strip rather than a modal: the file makes the move, so there is nothing
    * to answer, and the board it is judged on has to stay in view.
    */
+  function replayLookNotice(
+    active: GameObservation,
+    actions: readonly LegalAction[],
+  ): LookNotice | null {
+    const effectAction = actions.find(
+      (action) => action.type === "resolve-effect",
+    );
+    if (!effectAction) return null;
+    const look = lookedAtCards(
+      active.publicEvents.slice(-24),
+      active.activePlayer,
+    );
+    if (!look || look.sourceCardNumber !== effectAction.sourceCardNumber) {
+      return null;
+    }
+    return look;
+  }
+
+  function annotateReplayChoices(): void {
+    const replay = state.replay;
+    if (!replay) return;
+    const index = appliedActionCount();
+    const chosenId = replay.actions[index];
+    const note = replay.review?.notes[index] ?? null;
+    const probById = new Map(
+      note?.options.map((option) => [option.actionId, option.p]) ?? [],
+    );
+    document
+      .querySelectorAll<HTMLElement>(".replay-choice-modal [data-action]")
+      .forEach((button) => {
+        const id = button.dataset.action;
+        if (!id) return;
+        if (id === chosenId) {
+          button.classList.add("replay-chosen-option");
+          const badge = document.createElement("span");
+          badge.className = "replay-chosen-badge";
+          badge.textContent = "Chosen";
+          button.append(badge);
+        }
+        const p = probById.get(id);
+        if (p !== undefined) {
+          const prob = document.createElement("span");
+          prob.className = "replay-option-prob";
+          prob.textContent = `${Math.round(p * 100)}%`;
+          button.append(prob);
+        }
+      });
+  }
+
+  function conciseSummary(
+    action: LegalAction | undefined,
+    fallbackId: string,
+    activeObs: GameObservation,
+  ): string {
+    const raw = action ? actionSummary(action, activeObs) : fallbackId;
+    return raw
+      .replace(/\s*\(\d+\s+attack\s+vs\s+\d+\s+defense:[^)]*\)/gi, "")
+      .replace(/\s*\(which expire unspent[^)]*\)/gi, "")
+      .replace(
+        /,\s*\d+\s+cards?\s+playable(?:,\s*\d+\s+abilit(?:y|ies)\s+activatable)?/gi,
+        "",
+      )
+      .replace(/\s+from\s+any\s+number\s+of\s+cards/gi, "")
+      .trim();
+  }
+
   function renderReplayReview(): string {
     const replay = state.replay;
     const game = ctx.match.game;
@@ -418,9 +524,16 @@ export function createBattleScreen(
     if (!actionId) return "";
     if (replay.flagging === index) return renderFlagDialog(index, actionId);
     const player = game.activeObservation.activePlayer;
-    const legal = game.observe(player).legalActions;
-    const summary = (id: string) =>
+    const activeObs = game.observe(player);
+    const legal = activeObs.legalActions;
+    const fullSummary = (id: string) =>
       legal.find((action) => action.actionId === id)?.summary ?? id;
+    const shortSummary = (id: string) =>
+      conciseSummary(
+        legal.find((action) => action.actionId === id),
+        id,
+        activeObs,
+      );
     const note = replay.review?.notes[index] ?? null;
     const flag = replay.flags.find((entry) => entry.actionIndex === index);
     const percent = (p: number) => `${Math.round(p * 100)}%`;
@@ -433,10 +546,10 @@ export function createBattleScreen(
           .slice(0, 5)
           .map(
             (option) =>
-              `<li class="${option.actionId === actionId ? "chosen" : ""}"><span>${escapeHtml(summary(option.actionId))}</span><b>${percent(option.p)}</b></li>`,
+              `<li class="${option.actionId === actionId ? "chosen" : ""}" title="${escapeHtml(fullSummary(option.actionId))}"><span>${escapeHtml(shortSummary(option.actionId))}</span><b>${percent(option.p)}</b></li>`,
           )
           .join("")}</ol>`
-      : `<p class="replay-review-move">${escapeHtml(summary(actionId))}</p>`;
+      : `<p class="replay-review-move" title="${escapeHtml(fullSummary(actionId))}">${escapeHtml(shortSummary(actionId))}</p>`;
     const download = replay.flags.length
       ? `<button class="text-button" type="button" id="replay-feedback">${icon("download", "")}Download ${replay.flags.length} flag${replay.flags.length === 1 ? "" : "s"}</button>`
       : "";
@@ -706,7 +819,7 @@ export function createBattleScreen(
       ${renderHubSecondary()}
       <div class="hub-command">${command}</div>
     </div>
-    <p class="turn-status"><span>Turn ${active.turn}</span><b>${active.activePlayer === viewer ? "Your turn" : "Opponent turn"}</b>${timeLimitLine(active)}</p>`;
+    <p class="turn-status"><span>Turn ${active.turn}</span><b>${bothSeatsHuman() ? `${viewer.toUpperCase()} · ` : ""}${active.activePlayer === viewer ? "Your turn" : "Opponent turn"}</b>${timeLimitLine(active)}</p>`;
   }
 
   /* A timed game says so from its first turn, under the turn it is on: the
@@ -856,11 +969,13 @@ export function createBattleScreen(
     const slots = [
       ...Array.from(
         { length: activeDon },
-        () => `<span class="don-slot active"><span class="don-card"></span></span>`,
+        () =>
+          `<span class="don-slot active"><span class="don-card"></span></span>`,
       ),
       ...Array.from(
         { length: restedDon },
-        () => `<span class="don-slot rested"><span class="don-card"></span></span>`,
+        () =>
+          `<span class="don-slot rested"><span class="don-card"></span></span>`,
       ),
     ].join("");
     const empty = `<span class="don-slot active"><span class="don-card pile-empty"></span></span>`;
@@ -1411,19 +1526,26 @@ export function createBattleScreen(
     playerIsActive: boolean,
     active: GameObservation,
   ): string {
-    if (active.phase === "finished")
-      return `<div class="result"><p class="eyebrow">Match complete</p><h2>${active.winner?.toUpperCase()} wins</h2><p>${active.resultReason ? `Won ${gameEndText(active.resultReason, active.timeLimit?.decidedBy)}` : ""}</p><button class="primary" id="result-new">${ctx.exitLabel?.() ?? "New match"}</button></div>`;
+    if (active.phase === "finished") {
+      const saveReplay = state.replay
+        ? ""
+        : `<button class="primary" id="result-trace" type="button">${icon("download", "")}Save replay (.jsonl)</button>`;
+      return `<div class="result"><p class="eyebrow">Match complete</p><h2>${active.winner?.toUpperCase()} wins</h2><p>${active.resultReason ? `Won ${gameEndText(active.resultReason, active.timeLimit?.decidedBy)}` : ""}</p><div class="result-actions">${saveReplay}<button class="${state.replay ? "primary" : "secondary"}" id="result-new" type="button">${ctx.exitLabel?.() ?? "New match"}</button></div></div>`;
+    }
     if (!playerIsActive)
       return `<div class="waiting"><span class="compass"></span><h2>Opponent thinking</h2><p>The board will advance automatically.</p></div>`;
     const effectAction = actions.find(
       (action) => action.type === "resolve-effect",
     );
     const composing = donReturnComposition(actions, active);
+    const selfPlay = bothSeatsHuman();
     const title =
       active.phase === "mulligan"
-        ? active.viewer === active.turnPlayer
-          ? "Keep this opening hand? (You go first)"
-          : "Keep this opening hand? (You go second)"
+        ? selfPlay
+          ? `Keep ${active.viewer.toUpperCase()}'s opening hand? (${active.viewer === active.turnPlayer ? "Goes first" : "Goes second"})`
+          : active.viewer === active.turnPlayer
+            ? "Keep this opening hand? (You go first)"
+            : "Keep this opening hand? (You go second)"
         : composing
           ? "Return DON!! to your DON!! deck"
           : effectAction?.optionId.startsWith("reaction:")
@@ -2818,6 +2940,9 @@ export function createBattleScreen(
     document.querySelector("#result-new")?.addEventListener("click", () => {
       ctx.goHome();
     });
+    document.querySelector("#result-trace")?.addEventListener("click", () => {
+      downloadMatchTrace();
+    });
     if (ctx.match.game) {
       // Hovering or focusing a Reset marks everything it would discard, so the
       // cost of the click is on screen before it is paid rather than in a
@@ -3151,19 +3276,7 @@ export function createBattleScreen(
         });
       });
     document.querySelector("#trace")?.addEventListener("click", () => {
-      if (!ctx.match.game) return;
-      // The trace is the single artefact for saving a match: the engine trace
-      // with every model call joined onto the decision that produced it.
-      // Loading that file back from the lobby resumes the match from this one
-      // file.
-      downloadText(
-        "open-optcg-trace.jsonl",
-        buildDiagnosticsJsonl({
-          trace: ctx.match.game.trace(),
-          llmRecords: structuredClone(state.llmDebugRecords),
-          exportedAt: new Date().toISOString(),
-        }),
-      );
+      downloadMatchTrace();
     });
     document
       .querySelector("#clear-selection")
@@ -3321,6 +3434,19 @@ export function createBattleScreen(
       .querySelectorAll<HTMLElement>("[data-action]")
       .forEach((button) => {
         button.addEventListener("click", () => {
+          if (state.replay) {
+            const cardEl = button.matches("[data-card]")
+              ? button
+              : button.querySelector<HTMLElement>("[data-card]");
+            const cardNumber = cardEl?.dataset.card;
+            if (cardNumber) {
+              ctx.cardDetail.cardDetailCard = cardNumber;
+              ctx.cardDetail.cardDetailInstance =
+                cardEl.dataset.instance ?? null;
+              renderGame();
+            }
+            return;
+          }
           performAction(button.dataset.action!);
         });
       });
