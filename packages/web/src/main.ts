@@ -4,6 +4,7 @@ import {
   SEALED_LEADER,
   type DeckManifest,
 } from "@one-piece-sim/decks";
+import type { GameState } from "@one-piece-sim/engine-core";
 import type { PlayerId } from "@one-piece-sim/protocol";
 import { closeCatalogMenus, EMPTY_CATALOG_FILTER } from "./catalog.js";
 import { hydrateIcons } from "./icons.js";
@@ -431,6 +432,10 @@ function goHome(): void {
     showSealedLobby();
     return;
   }
+  if (store.activeView === "state-builder") {
+    showStateBuilder();
+    return;
+  }
   showHome();
 }
 
@@ -451,7 +456,9 @@ const battleDeps: BattleContext = {
   exitLabel: () =>
     tournamentScreen.playingTournamentRound(store.tournament)
       ? "Back to tournament"
-      : "New match",
+      : store.activeView === "state-builder"
+        ? "Back to builder"
+        : "New match",
   takeSeat,
   onBoardPainted: () => {
     // After the paint, not before: the board may still take a forced pass or
@@ -461,6 +468,7 @@ const battleDeps: BattleContext = {
     if (
       store.game &&
       !store.battle.replay &&
+      store.activeView !== "state-builder" &&
       !tournamentScreen.playingTournamentRound(store.tournament)
     )
       rememberMatch(localStorage, store.game);
@@ -610,6 +618,7 @@ function showHome(): void {
 
 const stateBuilderDeps: StateBuilderContext = {
   savedDecks: store.savedDecks,
+  scorerAvailable: learnedModelAvailable,
   applyTheme,
   rerender: renderStateBuilder,
   goToTournament: () => {
@@ -621,6 +630,7 @@ const stateBuilderDeps: StateBuilderContext = {
     }
     showTournament();
   },
+  playFromState: startMatchFromState,
   openCardDetail: (cardNumber) => {
     store.cardDetailCard = cardNumber;
     store.cardDetailInstance = null;
@@ -750,6 +760,13 @@ function beginMatch(config: MatchConfig): void {
 
 function startMatch(config: MatchConfig): void {
   store.game = new BrowserGameController(config);
+  resetBattleState([], { simulation: beginSimulation(config) });
+  applyTheme();
+  battle.render();
+}
+
+function startMatchFromState(config: MatchConfig, state: GameState): void {
+  store.game = BrowserGameController.fromState(config, { state });
   resetBattleState([], { simulation: beginSimulation(config) });
   applyTheme();
   battle.render();
@@ -1102,9 +1119,18 @@ function takeSeat(seat: PlayerId): void {
   const game = store.game;
   if (!game) return;
   if (!store.battle.replay && !store.battle.simulation) return;
-  const played = game.save().actions;
-  const resumed = new BrowserGameController(takeoverConfig(game.config, seat));
-  for (const actionId of played) resumed.act(actionId);
+  const saved = game.save();
+  const initial = saved.initialState
+    ? {
+        state: saved.initialState,
+        ...(saved.rules ? { rules: saved.rules } : {}),
+      }
+    : undefined;
+  const resumed = new BrowserGameController(
+    takeoverConfig(game.config, seat),
+    initial,
+  );
+  for (const actionId of saved.actions) resumed.act(actionId);
   store.game = resumed;
   resetBattleState();
   applyTheme();

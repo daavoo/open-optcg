@@ -1,7 +1,9 @@
 import { cardRegistry, type CardDefinition } from "@one-piece-sim/cards";
+import { findDeckManifest } from "@one-piece-sim/decks";
 import {
   formatCompactStat,
   GRANTED_KEYWORD_CONSEQUENCE,
+  type GameState,
 } from "@one-piece-sim/engine-core";
 import type {
   GameObservation,
@@ -27,6 +29,7 @@ import {
   deckPickerDialog,
   pickerDeckLabel,
 } from "../deck-select.js";
+import type { MatchConfig } from "../controller.js";
 import { bindAppDialogDismissal, toggleAppDialog } from "../dialogs.js";
 import { downloadText } from "../dom.js";
 import { hydrateIcons, icon } from "../icons.js";
@@ -54,6 +57,7 @@ import {
   synthesizeEngineState,
   totalPlacedCards,
   totalPlacedDon,
+  validatePlayableState,
   type BoardBuilderDraft,
   type BoardCardDraft,
   type BuilderZone,
@@ -77,6 +81,11 @@ export type ActiveModal =
   | { kind: "stage"; seat: PlayerId }
   | { kind: "export"; name: string }
   | {
+      kind: "play";
+      humanSeat: PlayerId;
+      opponent: "scorer" | "rules" | "human";
+    }
+  | {
       kind: "picker";
       seat: PlayerId;
       target: BuilderZone;
@@ -98,9 +107,11 @@ export interface StateBuilderScreenState {
 
 export interface StateBuilderContext {
   savedDecks: Record<string, SavedDeck>;
+  scorerAvailable(): boolean;
   applyTheme(): void;
   rerender(): void;
   goToTournament(): void;
+  playFromState(config: MatchConfig, state: GameState): void;
   openCardDetail(cardNumber: string): void;
   renderCardDetailDialog(): string;
   bindCardDetailDialog(rerender: () => void): void;
@@ -651,6 +662,7 @@ function renderTopbar(
     <button class="text-button" type="button" id="sb-import-btn" title="Import state JSON">${icon("file-up", "Import")}<span>Import</span></button>
     <input type="file" id="sb-import-input" accept=".json,application/json" hidden />
     <button class="text-button" type="button" id="sb-export-state" ${synthesis.ok ? "" : "disabled"} title="Export current state JSON">${icon("download", "Export JSON")}<span>Export .json</span></button>
+    <button class="text-button sb-play-btn" type="button" id="sb-play-state" ${synthesis.ok ? "" : "disabled"} title="Play from this state">${icon("play", "Play")}<span>Play</span></button>
     <button class="text-button" type="button" id="sb-back-tournament" title="Back to Tournament">${icon("arrow-left", "Tournament")}</button>
   </header>`;
 }
@@ -688,6 +700,9 @@ function renderActiveModal(
   }
   if (modal.kind === "stage") {
     return renderStageModal(state, modal.seat);
+  }
+  if (modal.kind === "play") {
+    return renderPlayModal(modal, synthesis, ctx);
   }
   return renderExportModal(modal, synthesis);
 }
@@ -1121,6 +1136,41 @@ function renderExportModal(
     </div>
   </form>`;
   return modalShell("Export State", body);
+}
+
+function renderPlayModal(
+  modal: Extract<ActiveModal, { kind: "play" }>,
+  synthesis: SynthesisResult,
+  ctx: StateBuilderContext,
+): string {
+  const scorerReady = ctx.scorerAvailable();
+  const playError = synthesis.ok
+    ? validatePlayableState(synthesis.state)
+    : synthesis.error;
+  const body = `<form id="sb-play-form" class="sb-export-form">
+    <div class="sb-play-row">
+      <span>Play as</span>
+      <span class="sb-modal-seg" role="group" aria-label="Your seat">
+        <button type="button" class="${modal.humanSeat === "p1" ? "active" : ""}" data-sb-play-seat="p1">P1</button>
+        <button type="button" class="${modal.humanSeat === "p2" ? "active" : ""}" data-sb-play-seat="p2">P2</button>
+      </span>
+    </div>
+    <div class="sb-play-row">
+      <span>Opponent</span>
+      <span class="sb-modal-seg" role="group" aria-label="Opponent">
+        <button type="button" class="${modal.opponent === "scorer" ? "active" : ""}" data-sb-play-opp="scorer" ${scorerReady ? "" : `disabled title="Learned model is not available in this build"`}>Learned Model</button>
+        <button type="button" class="${modal.opponent === "rules" ? "active" : ""}" data-sb-play-opp="rules">Rules AI</button>
+        <button type="button" class="${modal.opponent === "human" ? "active" : ""}" data-sb-play-opp="human">Human (2P)</button>
+      </span>
+    </div>
+    ${renderStatusSummary(synthesis)}
+    ${playError ? `<p class="sb-status-err">${icon("alert-triangle", "")} ${escapeHtml(playError)}</p>` : ""}
+    <div class="sb-modal-toolbar sb-export-actions">
+      <button type="button" class="action-button secondary sb-sm-btn" data-sb-close-modal>Cancel</button>
+      <button type="submit" class="action-button sb-sm-btn" id="sb-confirm-play" ${playError ? "disabled" : ""}>${icon("play", "")}Start Match</button>
+    </div>
+  </form>`;
+  return modalShell("Play From State", body);
 }
 
 function zoneCategoryAllowed(
@@ -2078,6 +2128,83 @@ export function bind(
     rerender();
     document.querySelector<HTMLInputElement>("#sb-export-name")?.focus();
   });
+
+  document.querySelector("#sb-play-state")?.addEventListener("click", () => {
+    if (!currentSynthesis.ok) return;
+    state.activeModal = {
+      kind: "play",
+      humanSeat: "p1",
+      opponent: ctx.scorerAvailable() ? "scorer" : "rules",
+    };
+    rerender();
+    document.querySelector<HTMLButtonElement>("#sb-confirm-play")?.focus();
+  });
+
+  if (state.activeModal?.kind === "play") {
+    const playModal = state.activeModal;
+    document
+      .querySelectorAll<HTMLButtonElement>("[data-sb-play-seat]")
+      .forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const seat = btn.dataset.sbPlaySeat;
+          if (seat !== "p1" && seat !== "p2") return;
+          playModal.humanSeat = seat;
+          rerender();
+        });
+      });
+    document
+      .querySelectorAll<HTMLButtonElement>("[data-sb-play-opp]")
+      .forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const opp = btn.dataset.sbPlayOpp;
+          if (opp !== "scorer" && opp !== "rules" && opp !== "human") return;
+          playModal.opponent = opp;
+          rerender();
+        });
+      });
+    document
+      .querySelector<HTMLFormElement>("#sb-play-form")
+      ?.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        if (!currentSynthesis.ok) return;
+        const playError = validatePlayableState(currentSynthesis.state);
+        if (playError) return;
+        const p1Deck = state.draft.players.p1.deckId;
+        const p2Deck = state.draft.players.p2.deckId;
+        const startingPlayer: PlayerId =
+          state.draft.turn % 2 === 1
+            ? state.draft.turnPlayer
+            : otherPlayer(state.draft.turnPlayer);
+        const config: MatchConfig = {
+          p1Deck,
+          p2Deck,
+          ...(!findDeckManifest(p1Deck)
+            ? {
+                p1CustomDeck: resolvePlayerDeck(
+                  state.draft.players.p1,
+                  ctx.savedDecks,
+                ),
+              }
+            : {}),
+          ...(!findDeckManifest(p2Deck)
+            ? {
+                p2CustomDeck: resolvePlayerDeck(
+                  state.draft.players.p2,
+                  ctx.savedDecks,
+                ),
+              }
+            : {}),
+          p1Controller:
+            playModal.humanSeat === "p1" ? "human" : playModal.opponent,
+          p2Controller:
+            playModal.humanSeat === "p2" ? "human" : playModal.opponent,
+          seed: state.draft.seed || "state-builder",
+          startingPlayer,
+        };
+        state.activeModal = null;
+        ctx.playFromState(config, currentSynthesis.state);
+      });
+  }
 
   if (state.activeModal?.kind === "export") {
     const exportModal = state.activeModal;

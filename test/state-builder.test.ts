@@ -12,6 +12,7 @@ import {
   createStageDraft,
   createZoneCardDraft,
   fillRemainingDeck,
+  otherPlayer,
   parseImportedEvalState,
   randomFillSection,
   randomizeMidgameBoard,
@@ -21,8 +22,10 @@ import {
   swapPlayers,
   synthesizeEngineState,
   totalPlacedCards,
+  validatePlayableState,
   type BuilderPhase,
 } from "../packages/web/src/state-builder.js";
+import { BrowserGameController } from "../packages/web/src/controller.js";
 
 const P1_DECK = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const P2_DECK = "(Yellow) Eustass Kid - Starter Deck 36";
@@ -259,5 +262,59 @@ describe("state-builder", () => {
 
     const parsed = parseImportedEvalState(serializeEvalStateJson(exported));
     expect(parsed.id).toBe("test-case-1");
+  });
+
+  it("validates playability and resumes constructed states with undo and save/load", () => {
+    const draft = randomizeMidgameBoard(
+      createDefaultDraft(P1_DECK, P2_DECK, {}),
+      {},
+      11,
+    );
+    const synth = synthesizeEngineState(draft, {});
+    expect(synth.ok).toBe(true);
+    if (!synth.ok) return;
+
+    expect(validatePlayableState(synth.state)).toBeNull();
+
+    const overDonDraft = structuredClone(draft);
+    overDonDraft.players.p1.activeDon = 10;
+    overDonDraft.players.p1.restedDon = 1;
+    const overDonSynth = synthesizeEngineState(overDonDraft, {});
+    expect(overDonSynth.ok).toBe(true);
+    if (!overDonSynth.ok) return;
+    expect(validatePlayableState(overDonSynth.state)).toBeTruthy();
+
+    const config = {
+      p1Deck: P1_DECK,
+      p2Deck: P2_DECK,
+      p1Controller: "human" as const,
+      p2Controller: "scorer" as const,
+      seed: draft.seed,
+      startingPlayer:
+        draft.turn % 2 === 1 ? draft.turnPlayer : otherPlayer(draft.turnPlayer),
+    };
+    const controller = BrowserGameController.fromState(config, {
+      state: synth.state,
+    });
+    const startObs = controller.activeObservation;
+    expect(startObs.turn).toBe(synth.state.turn);
+    expect(startObs.phase).toBe(synth.state.phase);
+    expect(startObs.activePlayer).toBe(synth.state.activePlayer);
+    expect(startObs.stateHash).toBe(synth.observation.stateHash);
+    expect(controller.canUndo).toBe(false);
+
+    const actionId = startObs.legalActions[0]!.actionId;
+    const afterObs = controller.act(actionId);
+    expect(afterObs.revision).toBeGreaterThan(startObs.revision);
+    expect(controller.canUndo).toBe(true);
+
+    const saved = controller.save();
+    expect(saved.initialState).toBeDefined();
+    const reloaded = BrowserGameController.load(saved);
+    expect(reloaded.activeObservation.stateHash).toBe(afterObs.stateHash);
+
+    const rewoundObs = controller.undo();
+    expect(rewoundObs.stateHash).toBe(startObs.stateHash);
+    expect(controller.canUndo).toBe(false);
   });
 });

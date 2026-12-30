@@ -118,8 +118,7 @@
 }
 
 .sb-board-shell .deck-pile .sb-pile-btn,
-.sb-board-shell .trash-zone-button .sb-pile-btn,
-.sb-board-shell .don-deck-zone .sb-pile-btn {
+.sb-board-shell .trash-zone-button .sb-pile-btn {
   width: 100%;
   height: 100%;
 }
@@ -589,4 +588,53 @@
 
 .sb-export-actions {
   justify-content: flex-end;
+}
+
+.sb-play-btn {
+  border-color: var(--ember);
+  background: rgba(199, 106, 56, 0.22);
+  color: var(--parchment);
+}
+
+.sb-play-btn:hover:not(:disabled) {
+  background: rgba(199, 106, 56, 0.36);
+}
+
+.sb-play-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.sb-modal-seg {
+  display: inline-flex;
+  border: 1px solid var(--editor-border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--editor-field);
+}
+
+.sb-modal-seg button {
+  padding: 0.28rem 0.62rem;
+  border: 0;
+  background: transparent;
+  color: var(--editor-ink);
+  font: 600 0.74rem var(--font-body);
+  cursor: pointer;
+}
+
+.sb-modal-seg button + button {
+  border-left: 1px solid var(--editor-border);
+}
+
+.sb-modal-seg button.active {
+  background: var(--editor-ink);
+  color: var(--parchment);
+}
+
+.sb-modal-seg button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
