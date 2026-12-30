@@ -5,9 +5,8 @@
 The text scorer trains on a few hundred decisions a second against a policy
 gradient whose noise scale is tens of thousands of decisions; this trainer
 exists to spend samples instead. The small model plays both seats of most
-games (`--rules` is the share against a rules agent, kept so the evaluations'
-opponent stays in the mix), and both seats' decisions are trained on, so a
-self-play game gives twice the data of a game against a frozen opponent.
+games, and both seats' decisions are trained on, so a self-play game gives
+twice the data of a game against a frozen opponent.
 
 Games are split into two groups that alternate: the GPU scores one group's
 decisions while the bridge workers play the other's forward. Each decision
@@ -15,10 +14,9 @@ keeps the probability and value of the weights that chose it, so a game can
 span an update; decisions more than `MAX_STALENESS` versions old are not
 trained on. Rewards are the result alone, +1 or -1: see `outcome`.
 
-Three game kinds share the slots: self-play, `--rules` against a rules agent,
-and `--league` against a frozen checkpoint (`League`), the learner's seat
-only. `--pilot-decks` narrows the decks the learner is trained piloting while
-its opponents keep drawing from the whole pool: see `Rollouts.next_spec`.
+Self-play and `--league` (against a frozen checkpoint in `League` or a
+specialist adapter) share the slots; `--leader` narrows the learner seat for
+single-Leader adapter training.
 
 A run can be stopped and continued: it writes `<out>/resume` after every
 `--resume-every` iterations, and after the iteration in progress when it is
@@ -246,7 +244,7 @@ class Rollouts:
     """
 
     def __init__(
-        self, env, concurrent: int, workers: int, rules: float, rng, seed: str,
+        self, env, concurrent: int, workers: int, rng, seed: str,
         league: League | None = None, league_share: float = 0.0,
         leader: str | None = None, deck_ids: list[str] | None = None,
         mirror: float = 0.0,
@@ -257,7 +255,7 @@ class Rollouts:
         leaders_map: dict[str, str] | None = None,
         explore_eps: float = 0.0,
     ):
-        self.env, self.concurrent, self.workers, self.rules, self.rng, self.seed = env, concurrent, workers, rules, rng, seed
+        self.env, self.concurrent, self.workers, self.rng, self.seed = env, concurrent, workers, rng, seed
         self.explore_eps = float(explore_eps)
         self.league, self.league_share = league, league_share if league else 0.0
         self.deck_ids = list(deck_ids or [])
@@ -325,7 +323,7 @@ class Rollouts:
         self.kind: dict[int, str] = {}
         self.decks: dict[int, dict[str, str]] = {}
         self.opponent: dict[int, tuple[str, str, object]] = {}
-        self.results = {"self_games": 0, "rules_games": 0, "rules_won": 0, "league_games": 0, "league_won": 0,
+        self.results = {"self_games": 0, "league_games": 0, "league_won": 0,
                         "truncated": 0, "failed": 0,
                         "specialist_games": 0, "specialist_won": 0,
                         "exploiter_games": 0, "exploiter_won": 0}
@@ -346,19 +344,17 @@ class Rollouts:
         """The game to start in `slot` next."""
         if slot not in self.upcoming:
             draw = self.rng.random()
-            share = self.rules + self.league_share + self.exploiter_share
+            share = self.league_share + self.exploiter_share
             seat = "p1" if self.rng.random() < 0.5 else "p2"
             other = "p2" if seat == "p1" else "p1"
             opponent = None
-            if draw < self.rules:
-                kind, seats, rules = "rules", {seat}, other
-            elif draw < self.rules + self.league_share:
-                kind, seats, rules = "league", {seat}, "none"
+            if draw < self.league_share:
+                kind, seats = "league", {seat}
                 opponent = (other, *self.league.pick())
             elif draw < share:
-                kind, seats, rules = "exploiter", {seat}, "none"
+                kind, seats = "exploiter", {seat}
             else:
-                kind, seats, rules = "self", {"p1", "p2"}, "none"
+                kind, seats = "self", {"p1", "p2"}
 
             mine_leader = self.pilot_leader or str(self.rng.choice(self.leaders, p=self.leader_p))
             if kind == "self" and self.pilot_leader:
@@ -378,7 +374,7 @@ class Rollouts:
 
             if kind in ("league", "exploiter") and (specialist := self.specialist_for(their_leader)):
                 opponent = (other, *specialist)
-            spec = {"id": slot, **decks, "rules": rules, "seed": f"{self.seed}-{slot}-{self.generation[slot]}"}
+            spec = {"id": slot, **decks, "rules": "none", "seed": f"{self.seed}-{slot}-{self.generation[slot]}"}
             self.generation[slot] += 1
             self.upcoming[slot] = {"seats": seats, "spec": spec, "kind": kind, "opponent": opponent}
         return self.upcoming[slot]
@@ -717,7 +713,6 @@ def build_parser() -> argparse.ArgumentParser:
              "(the measured KL over the target, gain 0.5, clamped to [0.5, 2] a step and [lr/10, lr*10] overall); "
              "0: use --lr-schedule. The rate the iteration used is logged as `lr`",
     )
-    parser.add_argument("--rules", type=float, default=0.15, help="share of games against a rules agent")
     parser.add_argument("--concurrent", type=int, default=1024)
     parser.add_argument("--workers", type=int, default=14)
     parser.add_argument("--eval-every", type=int, default=10, help="0: no checks, not even the start's")
@@ -757,12 +752,6 @@ def build_parser() -> argparse.ArgumentParser:
         "--leader",
         help="pin the learner seat for adapter training: <LEADER> (uniform across all variants) or <LEADER>#<index> (exact build)",
     )
-    parser.add_argument(
-        "--stop-league-win", type=float, default=None,
-        help="end the run once the league win rate over the last --stop-window iterations reaches this "
-             "(an exploiter's target: AlphaStar's 70%%)",
-    )
-    parser.add_argument("--stop-window", type=int, default=5)
     parser.add_argument("--mirror", type=float, default=0.0, help="share of games with the same Leader on both seats")
     parser.add_argument("--deck-norm", action="store_true", help="normalise advantages within each Leader")
     parser.add_argument(
@@ -1068,7 +1057,7 @@ def main() -> None:
     if specialists:
         assert all(spec is not policy for spec in specialists.values()), "a specialist became the learner"
         print(f"opponent-adapters: {len(specialists)} Leaders -> {sorted(specialists)}", flush=True)
-    rollouts = Rollouts(env, args.concurrent, args.workers, args.rules, rng, "cppo",
+    rollouts = Rollouts(env, args.concurrent, args.workers, rng, "cppo",
                         league=league, league_share=args.league, leader=args.leader, deck_ids=deck_ids,
                         mirror=args.mirror, teachers=teachers,
                         specialists=specialists, exploiter_share=args.exploiter_share,
@@ -1304,7 +1293,6 @@ def main() -> None:
             entry = {
                 "iteration": iteration, "decisions": len(records), "stale_dropped": int((behind > MAX_STALENESS).sum()),
                 **results,
-                "rules_win_rate": results["rules_won"] / max(results["rules_games"], 1),
                 **({"specialist_win_rate": results["specialist_won"] / max(results["specialist_games"], 1),
                     "specialist_games": results["specialist_games"]} if rollouts.specialists else {}),
                 **({"exploiter_win_rate": results["exploiter_won"] / max(results["exploiter_games"], 1),
@@ -1381,12 +1369,6 @@ def main() -> None:
             print(json.dumps(entry), flush=True)
             (out / "config.json").write_text(json.dumps({**config, "init": args.init, "compact_ppo": history}))
             model.save_weights(str(out / "weights.safetensors"))
-            if args.stop_league_win is not None and len(history) >= args.stop_window:
-                recent = history[-args.stop_window:]
-                won, games = sum(e["league_won"] for e in recent), sum(e["league_games"] for e in recent)
-                if games and won / games >= args.stop_league_win:
-                    print(json.dumps({"stopped": iteration, "league_win_rate": won / games}), flush=True)
-                    break
             if stop["asked"] or iteration % args.resume_every == 0:
                 save_resume(iteration)
             if (stop["asked"] or iteration == args.pause_after) and iteration < args.iterations:
