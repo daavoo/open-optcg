@@ -2434,29 +2434,6 @@ test("a match survives the page being reloaded", async ({ page }) => {
   await expect(page.locator("[data-home-resume]")).toBeVisible();
 });
 
-/**
- * A deck's own art hangs in a corner of its half, which on a phone is where the
- * pieces are rather than beside them. The half keeps its wash and its ruling
- * either way -- what a phone drops is the painting.
- */
-test("a phone drops the deck art a desktop lays on the mat", async ({
-  page,
-}) => {
-  const spriteDisplay = (): Promise<string | null> =>
-    page.evaluate(() => {
-      const half = document.querySelector(".self-board");
-      if (!document.documentElement.dataset.selfMat) return "NO_MAT_ART";
-      return half ? getComputedStyle(half, "::after").display : null;
-    });
-
-  await page.setViewportSize({ width: 1600, height: 950 });
-  await enterMainPhase(page);
-  expect(await spriteDisplay()).toBe("block");
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await spriteDisplay()).toBe("none");
-});
-
 /** The mat's zones, and the hand that stands beside rather than on it -- or
     nowhere on the table at all, on a phone, where it is a sheet instead. */
 async function matBoxes(

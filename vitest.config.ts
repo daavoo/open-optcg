@@ -5,6 +5,7 @@ export default defineConfig({
     exclude: [
       ...configDefaults.exclude,
       "dist-tsc/**",
+      ".pnpm-store/**",
       ".claude/worktrees/**",
       "worktrees/**",
     ],

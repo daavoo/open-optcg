@@ -9,6 +9,7 @@ export default tseslint.config(
       "dist-tsc/**",
       "packages/*/dist/**",
       "node_modules/**",
+      ".pnpm-store/**",
       "ml/.venv/**",
       "ml/checkpoints/**",
       "ml/data/**",

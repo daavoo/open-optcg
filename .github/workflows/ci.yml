@@ -74,6 +74,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm protocol:schema:check
 
   test:
     name: unit + scenario tests

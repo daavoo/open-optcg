@@ -41,6 +41,25 @@ describe("the page's learned model", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     delete (globalThis as Globals).__LEARNED_MODEL__;
+    delete (globalThis as Globals).__INLINE_LEARNED_MODEL__;
+  });
+
+  it("sends an inlined model pack immediately without fetching", async () => {
+    (globalThis as Globals).__LEARNED_MODEL__ = null;
+    (globalThis as Globals).__INLINE_LEARNED_MODEL__ =
+      '{"pack":{"kind":"inline"},"adapters":[]}';
+    vi.resetModules();
+    const loader = await import("../packages/web/src/learned-model.js");
+    expect(loader.learnedModelIsFetched()).toBe(false);
+    expect(await loader.learnedModelText()).toBe(
+      '{"pack":{"kind":"inline"},"adapters":[]}',
+    );
+    const postMessage = vi.fn();
+    loader.sendLearnedModel({ postMessage } as unknown as Worker);
+    expect(postMessage).toHaveBeenCalledWith({
+      learnedModel: '{"pack":{"kind":"inline"},"adapters":[]}',
+    });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("is fetched once, beside the page, under its version", async () => {

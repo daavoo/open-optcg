@@ -1,14 +1,23 @@
 declare const __LEARNED_MODEL__: { url: string; version: string } | null;
+declare const __INLINE_LEARNED_MODEL__: string | null | undefined;
 
 const CACHE_NAME = "open-optcg-learned-model";
 
 let loading: Promise<string | null> | null = null;
+
+function inlineModelText(): string | null {
+  return typeof __INLINE_LEARNED_MODEL__ === "string"
+    ? __INLINE_LEARNED_MODEL__
+    : null;
+}
 
 export function learnedModelIsFetched(): boolean {
   return __LEARNED_MODEL__ !== null;
 }
 
 export function learnedModelText(): Promise<string | null> {
+  const inline = inlineModelText();
+  if (inline !== null) return Promise.resolve(inline);
   loading ??= load();
   return loading;
 }
@@ -54,6 +63,11 @@ async function dropOlderVersions(cache: Cache, current: URL): Promise<void> {
 }
 
 export function sendLearnedModel(worker: Worker): void {
+  const inline = inlineModelText();
+  if (inline !== null) {
+    worker.postMessage({ learnedModel: inline });
+    return;
+  }
   if (!learnedModelIsFetched()) return;
   void learnedModelText().then((text) => {
     worker.postMessage({ learnedModel: text });

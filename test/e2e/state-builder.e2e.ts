@@ -179,9 +179,14 @@ test("full-bleed main-phase board: click any zone to edit, step turn to update D
 
   await page.locator("#sb-play-state").click();
   await expect(page.locator(".sb-modal")).toBeVisible();
-  await expect(page.locator('[data-sb-play-opp="scorer"]')).toHaveClass(
-    /active/,
-  );
+  const scorerBtn = page.locator('[data-sb-play-opp="scorer"]');
+  if (await scorerBtn.isEnabled()) {
+    await expect(scorerBtn).toHaveClass(/active/);
+  } else {
+    await expect(page.locator('[data-sb-play-opp="rules"]')).toHaveClass(
+      /active/,
+    );
+  }
   await page.locator("#sb-confirm-play").click();
 
   await expect(page.locator(".game-shell:not(.sb-board-shell)")).toBeVisible();

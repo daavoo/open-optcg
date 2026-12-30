@@ -310,10 +310,11 @@ for (const file of (await readdir(adaptersRoot).catch(() => [])).sort()) {
   );
 }
 
-const learnedModelFile =
-  scorerPack && externalModel
-    ? `{"pack":${scorerPack},"adapters":[${scorerAdapters.join(",")}]}`
-    : null;
+const learnedModelPayload = scorerPack
+  ? `{"pack":${scorerPack},"adapters":[${scorerAdapters.join(",")}]}`
+  : null;
+const learnedModelFile = externalModel ? learnedModelPayload : null;
+const inlineLearnedModel = externalModel ? null : learnedModelPayload;
 const learnedModel = learnedModelFile
   ? {
       url: "learned-model.json",
@@ -323,8 +324,6 @@ const learnedModel = learnedModelFile
         .slice(0, 16),
     }
   : null;
-const inlinePack = learnedModel ? null : scorerPack;
-const inlineAdapters = learnedModel ? [] : scorerAdapters;
 
 const deckStandingsText = await readFile(
   join(webRoot, "deck-standings.json"),
@@ -345,18 +344,18 @@ if (deckStandingsText) {
 }
 
 const workerSource = await buildWorker("worker.ts", "EMPTY_WEB_WORKER_BUNDLE", {
-  __SCORER_PACK__: inlinePack ?? "null",
-  __SCORER_ADAPTERS__: `[${inlineAdapters.join(",")}]`,
-  __SCORER_PACK_BY_MESSAGE__: learnedModel ? "true" : "false",
+  __SCORER_PACK__: "null",
+  __SCORER_ADAPTERS__: "[]",
+  __SCORER_PACK_BY_MESSAGE__: scorerPack ? "true" : "false",
   __ENGINE_BY_MESSAGE__: "true",
 });
 const analyticsWorkerSource = await buildWorker(
   "analytics-worker.ts",
   "EMPTY_ANALYTICS_WORKER_BUNDLE",
   {
-    __SCORER_PACK__: inlinePack ?? "null",
-    __SCORER_ADAPTERS__: `[${inlineAdapters.join(",")}]`,
-    __SCORER_PACK_BY_MESSAGE__: learnedModel ? "true" : "false",
+    __SCORER_PACK__: "null",
+    __SCORER_ADAPTERS__: "[]",
+    __SCORER_PACK_BY_MESSAGE__: scorerPack ? "true" : "false",
     __ENGINE_BY_MESSAGE__: "true",
   },
 );
@@ -383,6 +382,7 @@ const appBuild = await build({
     __BUILT_IN_PRINTED_TEXT__: JSON.stringify(builtInPrintedText),
     __SCORER_AVAILABLE__: scorerPack ? "true" : "false",
     __LEARNED_MODEL__: JSON.stringify(learnedModel),
+    __INLINE_LEARNED_MODEL__: JSON.stringify(inlineLearnedModel),
     __DECK_STANDINGS__: JSON.stringify(deckStandings),
     __TEST_HOOKS__: testHooks ? "true" : "false",
     __ENGINE_BY_MESSAGE__: "false",
