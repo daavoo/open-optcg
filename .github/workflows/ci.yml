@@ -46,7 +46,7 @@ jobs:
           if [ -d fixtures/shadow ]; then
             rust/target/release/open_optcg_diff --bundle dist/mechanics-bundle.json --shadow-replay fixtures/shadow
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rust-engine-artifacts
           path: |
