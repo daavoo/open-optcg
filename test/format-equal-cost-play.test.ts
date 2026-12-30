@@ -4,8 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 
 import { instance, scenario } from "./support/index.js";
 
-const DECK = "(Red/Yellow) Jewelry Bonney - Official Feature Deck";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DECK = "EB04-001#13";
+const OPPONENT = "ST21-001#20";
 
 function tiedBand(firstInHand: string, secondInHand: string) {
   return scenario()

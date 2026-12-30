@@ -12,8 +12,8 @@ import type {
   BenchmarkDeckId,
 } from "../packages/cli/src/deck-benchmark.js";
 
-const DECK = "(Green) Roronoa Zoro - Starter Deck 32" as BenchmarkDeckId;
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31" as BenchmarkDeckId;
+const DECK = "OP12-020#11" as BenchmarkDeckId;
+const OPPONENT = "ST21-001#20" as BenchmarkDeckId;
 
 const scopes = new Map(
   Object.entries({

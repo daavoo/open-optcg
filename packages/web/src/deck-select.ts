@@ -2,7 +2,7 @@ import { requireKnownCard } from "@one-piece-sim/cards";
 import {
   deckDisplayName,
   findDeckManifest,
-  isDeckBuildId,
+  parseDeckId,
   SELECTABLE_DECK_IDS,
 } from "@one-piece-sim/decks";
 import { assetUrl } from "./assets.js";
@@ -47,7 +47,7 @@ export function pickerDeckLabel(
   deckId: string,
 ): string {
   const saved = savedDecks[deckId];
-  if (!saved && isDeckBuildId(deckId)) {
+  if (!saved && parseDeckId(deckId)) {
     return leaderTitle(findDeckManifest(deckId)!.leader);
   }
   const name = saved ? saved.name : deckDisplayName(deckId);

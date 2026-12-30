@@ -42,8 +42,8 @@ function blockWindow(options: {
   return rest(
     scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Blue) Kuzan - Starter Deck 33",
+        "ST21-001#20",
+        "OP12-040#9",
       )
       .seed("format-block")
       .bareTable()

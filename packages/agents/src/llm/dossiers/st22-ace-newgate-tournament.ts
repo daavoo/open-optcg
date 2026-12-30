@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st22AceNewgateTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Ace & Newgate - 1st Place Patriot Games 2025-09-07",
+  deckId: "ST22-001#0",
   archetype:
     "Blue ST22-001 Ace & Newgate as a bounce-and-tempo Whitebeard Pirates deck: every card in the fifty has the type, the Leader puts a card you chose on top of the deck once a turn, and OP08-052 Portgas.D.Ace and OP12-058 turn that known top card into a free body -- a cheap Character at 5 DON!!, or ST22-003 Edward.Newgate with [Rush] at 9. Atmos, Jozu and OP10-055 Marco return the opponent's Characters to hand along the way.",
   gamePlan: [

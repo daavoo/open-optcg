@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { currentPower, hasKeyword, observe } from "@one-piece-sim/engine-core";
-import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
+import { deckManifests, loadDeck } from "@one-piece-sim/decks";
 import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import {
   character,
@@ -10,8 +10,8 @@ import {
   scenario,
 } from "./support/index.js";
 
-const LIST = "(Purple) Enel - 2nd Place ChinoizeCup 2026-08-25";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const LIST = "OP15-058#9";
+const OPPONENT = "OP11-062#10";
 
 const board = (active: "p1" | "p2") =>
   scenario()
@@ -30,7 +30,6 @@ describe("the Community Enel list", () => {
   it("is a legal 50 shelved under Tournaments", () => {
     expect(loadDeck(LIST)).toHaveLength(50);
     expect(deckManifests[LIST]?.leader).toBe("OP15-058");
-    expect(deckShelf(LIST)).toBe("tournament");
   });
 });
 

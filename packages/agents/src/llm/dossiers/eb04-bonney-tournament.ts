@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const eb04BonneyTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Yellow) Jewelry Bonney - 13th Place ChinoizeCup #104",
+  deckId: "EB04-001#6",
   archetype:
     "Red/Yellow EB04-001 Jewelry Bonney as a yellow [Trigger] deck: the OP-17 Big Mom Pirates package, whose 4000-power [Trigger] bodies OP17-112 Charlotte Linlin turns into 8000s on your turn, plus Egghead and multicolour [Trigger] draws, with Life spent by the Leader and put back by Teach, Smoothie, Sweet 3 Generals and Linlin.",
   gamePlan: [

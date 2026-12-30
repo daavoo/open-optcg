@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const p163MihawkLadderDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green) Dracule Mihawk - OP18 Ladder List",
+  deckId: "P-163#6",
   archetype:
     "Green Slash / Seven Warlords midrange: uses P-163 Dracule Mihawk's [Activate: Main] to rest a card and attach up to 3 rested DON!! to the Leader whenever a cost-5-or-more Character is on board.",
   gamePlan: [

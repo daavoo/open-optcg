@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op09ShanksStoreBattleDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Shanks - 1st Place Store Battle 2026-06-13",
+  deckId: "OP09-001#4",
   archetype:
     "Red Shanks midrange behind OP09-001, as a Store Battle winner builds it: cheap power cuts and Blockers that cut the attacker, OP16-012 Benn.Beckman cheating a 10-cost Shanks out at ten DON!!, [On Play] removal on the top end, and OP16-018 Rockstar turning the spare 6000-plus bodies in hand into protection for the board.",
   gamePlan: [

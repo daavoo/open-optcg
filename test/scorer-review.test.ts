@@ -10,8 +10,8 @@ import { replayViewer } from "../packages/web/src/replay.js";
 import type { MatchConfig } from "../packages/web/src/controller.js";
 
 const config: MatchConfig = {
-  p1Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-  p2Deck: "(Yellow) Eustass Kid - Starter Deck 36",
+  p1Deck: "ST21-001#20",
+  p2Deck: "OP10-099#12",
   p1Controller: "scorer",
   p2Controller: "rules",
   seed: "scorer-review-test",

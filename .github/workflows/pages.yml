@@ -110,6 +110,7 @@ jobs:
       - run: |
           mkdir -p site
           cp dist/open-optcg.html site/index.html
+          if [ -f dist/replay.html ]; then cp dist/replay.html site/replay.html; fi
           if [ -d dist/art ]; then cp -r dist/art site/art; fi
           if [ -f dist/learned-model.json ]; then cp dist/learned-model.json site/; fi
       - uses: actions/configure-pages@v6

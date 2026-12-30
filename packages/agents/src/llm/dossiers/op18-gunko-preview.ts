@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op18GunkoPreviewDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release",
+  deckId: "OP18-060#8",
   archetype:
     "Purple/Black OP18-060 Saint Gunko as a {Holy Knights of God} trash-recursion deck: fill the trash early, then play Characters back out of it with OP18-084 Gunko, I'll Make the Call, Saint Shamrock and the 10-cost Gunko, and replay the Knights that are K.O.'d. The Leader draws 2 and trashes 1 the first time each turn one of your Characters comes back from the trash, and once you have a big body on the board it turns a card from hand into an active DON!!.",
   gamePlan: [

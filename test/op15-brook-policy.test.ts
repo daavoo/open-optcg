@@ -4,9 +4,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-const BROOK = "(Green/Black) Brook - Official Feature Deck";
+const BROOK = "OP15-022#13";
 // Katakuri has no matchup policy module that intercepts ahead of this deck's rules.
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP15-022";
 const BUDGET = "op15-brook-deck-budget";
 

@@ -5,8 +5,8 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { character, copies, instance, scenario } from "./support/index.js";
 
 const LEADER = "OP17-058";
-const DECK = "(Purple) Kaido - Official Feature Deck";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const DECK = "OP17-058#25";
+const OPPONENT = "OP11-062#10";
 
 const agent = () => new RegistryRulesAgent(LEADER);
 

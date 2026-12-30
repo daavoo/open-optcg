@@ -10,12 +10,12 @@ const flags = parseFlags(process.argv.slice(2));
 const p1Deck = flagString(
   flags,
   "p1",
-  "(Blue/Yellow) Nami - Official Feature Deck",
+  "OP11-041#14",
 );
 const p2Deck = flagString(
   flags,
   "p2",
-  "(Green) Roronoa Zoro - Starter Deck 32",
+  "OP12-020#11",
 );
 const seed = flagString(flags, "seed", "trace-0");
 const eventsOnly = flags.has("events-only");

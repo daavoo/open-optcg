@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st29Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Yellow) Monkey.D.Luffy - Starter Deck 29",
+  deckId: "ST29-001#16",
   archetype:
     "ST-29 Yellow Egghead Straw Hat Crew: a low-Life deck whose Leader and best cards only switch on once it is behind on Life, and which deploys off its own [Trigger]s while getting there",
   gamePlan: [

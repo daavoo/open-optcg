@@ -18,8 +18,8 @@ import {
 const table = (seed: string) =>
   scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "ST21-001#20",
+      "OP12-020#11",
     )
     .seed(seed)
     .atTurn(11, { active: "p1" })

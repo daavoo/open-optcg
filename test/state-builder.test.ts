@@ -27,8 +27,8 @@ import {
 } from "../packages/web/src/state-builder.js";
 import { BrowserGameController } from "../packages/web/src/controller.js";
 
-const P1_DECK = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const P2_DECK = "(Yellow) Eustass Kid - Starter Deck 36";
+const P1_DECK = "ST21-001#20";
+const P2_DECK = "OP10-099#12";
 
 describe("state-builder", () => {
   it("synthesizes a valid GameState from the default draft", () => {

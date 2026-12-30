@@ -318,8 +318,8 @@ function tinyModel(
 function battlePosition() {
   const game = scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "ST21-001#20",
+      "OP12-020#11",
     )
     .seed("scorer-compact")
     .atTurn(5, { active: "p1" })
@@ -385,7 +385,7 @@ function listOf(deckId: string): Record<string, number> {
 const zoneOf = (name: (typeof ZONES)[number]) => ZONES.indexOf(name);
 
 describe("compact scorer encoding, version 2", () => {
-  const own = listOf("(Red) Monkey.D.Luffy - Starter Deck 31");
+  const own = listOf("ST21-001#20");
 
   it("appends its zones after every version-1 token, and no option points at them", () => {
     const { observation, offered } = battlePosition();
@@ -446,8 +446,8 @@ describe("compact scorer encoding, version 2", () => {
   it("names the opponent's attackers since their turn began, and the hits on my Leader", async () => {
     let state = createGame({
       gameId: "scorer-compact-history",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "scorer-compact-history",
       startingPlayer: "p1",
     });
@@ -523,8 +523,8 @@ describe("compact scorer encoding, version 2", () => {
 function secondLuffyPayment() {
   const game = scenario()
     .decks(
-      "(Purple/Black) Monkey.D.Luffy - Starter Deck 26",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "OP09-061#17",
+      "OP12-020#11",
     )
     .seed("scorer-compact-luffy")
     .atTurn(11, { active: "p1" })
@@ -687,8 +687,8 @@ describe("compact scorer encoding, version 3", () => {
 function luffyRestand() {
   const game = scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "ST21-001#20",
+      "OP12-020#11",
     )
     .seed("scorer-compact-restand")
     .atTurn(11, { active: "p1" })
@@ -781,8 +781,8 @@ function cardNumbersOf(
 function sunnyPosition() {
   return scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "ST21-001#20",
+      "OP12-020#11",
     )
     .seed("scorer-compact-sunny")
     .atTurn(7, { active: "p1" })
@@ -869,8 +869,8 @@ describe("compact scorer encoding, version 5", () => {
   it("writes a hand card's granted Counter as its change from the printed one", () => {
     const game = scenario()
       .decks(
-        "(Red) Edward.Newgate - Official Feature Deck",
-        "(Purple) Charlotte Katakuri - Starter Deck 34",
+        "OP17-001#13",
+        "OP11-062#10",
       )
       .seed("scorer-compact-counter")
       .atTurn(12, { active: "p2" })
@@ -893,9 +893,6 @@ describe("compact scorer encoding, version 5", () => {
   });
 
   it("expects a list for a Leader the catalog has no deck for", () => {
-    expect(
-      Object.values(deckManifests).some((m) => m.leader === "OP09-022"),
-    ).toBe(false);
     expect(leaderPrior("OP09-022").size).toBeGreaterThan(10);
     const game = scenario()
       .withLeader("p2", "OP09-022")
@@ -966,8 +963,8 @@ describe("compact scorer encoding, version 5", () => {
 function lifeTopPosition(life: ReturnType<typeof instance>[]) {
   return scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+      "ST21-001#20",
+      "OP18-079#4",
     )
     .seed("scorer-compact-life-top")
     .atTurn(7, { active: "p1" })
@@ -1110,8 +1107,8 @@ describe("compact scorer encoding, version 6", () => {
 });
 
 describe("compact scorer encoding, version 8", () => {
-  const LUFFY = "(Green/Blue) Monkey.D.Luffy - Official Feature Deck";
-  const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
+  const LUFFY = "OP16-022#18";
+  const ZORO = "OP12-020#11";
   function lockedPosition() {
     const game = scenario()
       .decks(LUFFY, ZORO)
@@ -1148,7 +1145,7 @@ describe("compact scorer encoding, version 8", () => {
 
   it("keeps a negation on a Character that is not summoning sick", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", ZORO)
+      .decks("ST21-001#20", ZORO)
       .seed("compact-v8-negated")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -1168,7 +1165,7 @@ describe("compact scorer encoding, version 8", () => {
 
   it("writes every token's printed cost, power, Counter and category", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", ZORO)
+      .decks("ST21-001#20", ZORO)
       .seed("compact-v8-printed")
       .atTurn(5, { active: "p1" })
       .build();
@@ -1391,8 +1388,8 @@ describe("compact scorer seat", () => {
     const agent = new CompactScorerAgent(tinyModel());
     let state = createGame({
       gameId: "scorer-compact-seat",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+      p1: resolveDeck("ST21-001#20"),
+      p2: resolveDeck("OP12-020#11"),
       seed: "scorer-compact-seat",
       startingPlayer: "p1",
     });
@@ -1454,7 +1451,7 @@ describe("compact scorer deck adapter", () => {
   const adapter = (over: Partial<CompactAdapter> = {}): CompactAdapter => ({
     kind: "compact-adapter",
     version: 1,
-    deck: { id: "mon", ...MON },
+    deck: { id: "OP09-061#9", ...MON },
     base: "base",
     source: "lora-mon",
     rank: 1,
@@ -1718,7 +1715,7 @@ describe("compact scorer deck adapter", () => {
     });
     const wide: CompactAdapter = adapter({
       deck: {
-        id: "mon",
+        id: "OP09-061#9",
         leader: mon.leader,
         cards: { "OP09-069": 4, "OP09-072": 46 },
       },
@@ -1742,7 +1739,7 @@ describe("compact scorer deck adapter", () => {
     const mon = adapter().deck;
     const own = { "OP09-069": 4, "OP09-072": 46 };
     const scoped: CompactAdapter = adapter({
-      deck: { id: "mon", leader: mon.leader, cards: own },
+      deck: { id: "OP09-061#9", leader: mon.leader, cards: own },
       scope: "list",
     });
     expect(adapterFor([scoped], { leader: mon.leader, cards: own })).toBe(
@@ -1777,8 +1774,8 @@ describe("compact scorer deck adapter", () => {
   it("distinguishes activating an untargeted [Trigger] from adding the Life card to hand", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("compact-trigger-kind")
       .atTurn(3, { active: "p1" })
@@ -1816,8 +1813,8 @@ describe("compact scorer encoding, version 9", () => {
   it("marks [On K.O.] cards in CARD_ON_KO_COLUMN and encodes nonlinear low-deck cliff globals", () => {
     const game = scenario()
       .decks(
-        "(Blue) Rocks.D.Xebec - Official Feature Deck",
-        "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38",
+        "OP17-039#30",
+        "ST38-001#30",
       )
       .seed("compact-v9-features")
       .atTurn(11, { active: "p1" })
@@ -1856,8 +1853,8 @@ describe("compact scorer encoding, version 9", () => {
   it("is read by a version-8 model identically to the sliced version-8 decision", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("compact-v9-backcompat")
       .atTurn(5, { active: "p1" })
@@ -1899,8 +1896,8 @@ describe("compact scorer encoding, version 9", () => {
   it("reads version-10 modal, counter, and replacement decisions identically on a version-9 pack", () => {
     const game = scenario()
       .decks(
-        "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release",
-        "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+        "OP18-060#8",
+        "OP18-079#4",
       )
       .seed("compact-v10-v9-backcompat")
       .atTurn(9, { active: "p1" })
@@ -1953,8 +1950,8 @@ describe("compact scorer encoding, experimental version 7", () => {
     () => {
       const game = scenario()
         .decks(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Green) Roronoa Zoro - Starter Deck 32",
+          "ST21-001#20",
+          "OP12-020#11",
         )
         .seed("compact-v7-backcompat")
         .atTurn(5, { active: "p1" })
@@ -2000,8 +1997,8 @@ describe("play-card live combo annotations", () => {
     const build = (boardCard: string) =>
       scenario()
         .decks(
-          "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release",
-          "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+          "OP18-060#8",
+          "OP18-079#4",
         )
         .seed(`play-payoff-cerb-${boardCard}`)
         .atTurn(9, { active: "p1" })
@@ -2023,8 +2020,8 @@ describe("play-card live combo annotations", () => {
     const build = (given: number) => {
       const g = scenario()
         .decks(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+          "ST21-001#20",
+          "OP18-079#4",
         )
         .seed(`play-payoff-sanji-${given}`)
         .atTurn(7, { active: "p1" })
@@ -2050,8 +2047,8 @@ describe("play-card live combo annotations", () => {
     const build = (extra: string) =>
       scenario()
         .decks(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+          "ST21-001#20",
+          "OP18-079#4",
         )
         .seed(`play-payoff-nami-${extra}`)
         .atTurn(3, { active: "p1" })
@@ -2079,8 +2076,8 @@ describe("play-card live combo annotations", () => {
     const build = (handExtras: string[]) =>
       scenario()
         .decks(
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
-          "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+          "ST21-001#20",
+          "OP18-079#4",
         )
         .seed(`play-payoff-luffy4-${handExtras.join("-")}`)
         .atTurn(5, { active: "p1" })
@@ -2108,8 +2105,8 @@ describe("play-card live combo annotations", () => {
     const build = (myRested: number, oppRested: number) => {
       const g = scenario()
         .decks(
-          "(Red/Purple) Monkey.D.Luffy - OP18 Ladder List",
-          "(Blue) Rocks.D.Xebec - TCG Match Making EB05 2026-11-12 #1",
+          "ST10-002#11",
+          "OP17-039#5",
         )
         .seed(`play-payoff-robin-${myRested}-${oppRested}`)
         .atTurn(5, { active: "p1" })
@@ -2140,8 +2137,8 @@ describe("play-card live combo annotations", () => {
     const build = (myRested: number, oppRested: number) => {
       const g = scenario()
         .decks(
-          "(Red/Purple) Monkey.D.Luffy - OP18 Ladder List",
-          "(Blue) Rocks.D.Xebec - TCG Match Making EB05 2026-11-12 #1",
+          "ST10-002#11",
+          "OP17-039#5",
         )
         .seed(`compact-default-play-payoff-${myRested}-${oppRested}`)
         .atTurn(5, { active: "p1" })

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op13ImuTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black) Imu - 1st Place 3on3 2026-11-23",
+  deckId: "OP13-079#5",
   archetype:
     "Mono-Black {Five Elders} behind OP13-079 Imu, as a Japanese 3on3 winner builds it with OP-18's {Holy Knights of God}: the game starts with OP13-099 The Empty Throne in play, OP18-084 Saint Gunko and OP13-096 dig and fill the trash, OP18-088 Saint Sommers is K.O. removal that comes back out of the trash, and the late game plays 5000-power {Five Elders} Characters out of the trash all at once through OP13-082 Five Elders.",
   gamePlan: [

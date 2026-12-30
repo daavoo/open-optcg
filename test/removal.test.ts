@@ -46,8 +46,8 @@ function submit(
 
 function triggerOp12_113(): GameState {
   let state = game(
-    "(Green) Roronoa Zoro - Starter Deck 32",
-    "(Yellow) Eustass Kid - Starter Deck 36",
+    "OP12-020#11",
+    "OP10-099#12",
   );
   putOnBoard(state, "p1", "ST32-005", "cheap-zoro");
   putOnBoard(state, "p1", "OP12-027", "koushirou");
@@ -83,8 +83,8 @@ function triggerOp12_113(): GameState {
 describe("centralised knock-out", () => {
   it("returns attached DON!! rested and trashes the card once", () => {
     let state = game(
-      "(Green) Roronoa Zoro - Starter Deck 32",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP12-020#11",
+      "ST21-001#20",
     );
     putOnBoard(state, "p1", "ST32-004", "victim", true);
     state.players.p1.board.at(-1)!.attachedDon = ["don-a", "don-b"];

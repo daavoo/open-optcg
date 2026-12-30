@@ -513,6 +513,20 @@ if (wasmB64Match?.[1] && wasmB64Match[1].length >= 64) {
 }
 
 const output = join(outputDir, "open-optcg.html");
+const replayOutput = join(outputDir, "replay.html");
+const replayHtml = html
+  .replace("<title>Open OPTCG</title>", "<title>Open OPTCG — Replay</title>")
+  .replace(
+    '<div id="app"></div>',
+    '<div id="app" data-default-view="replay"></div>',
+  );
+const selfplayOutput = join(outputDir, "selfplay.html");
+const selfplayHtml = html
+  .replace("<title>Open OPTCG</title>", "<title>Open OPTCG — Self-Play</title>")
+  .replace(
+    '<div id="app"></div>',
+    '<div id="app" data-default-view="selfplay"></div>',
+  );
 const stateBuilderOutput = join(outputDir, "state-builder.html");
 const stateBuilderHtml = html
   .replace(
@@ -525,7 +539,15 @@ const stateBuilderHtml = html
   );
 await mkdir(outputDir, { recursive: true });
 await writeFile(output, html);
+await writeFile(replayOutput, replayHtml);
+await writeFile(selfplayOutput, selfplayHtml);
 await writeFile(stateBuilderOutput, stateBuilderHtml);
+console.log(
+  `Built ${replayOutput} (${Buffer.byteLength(replayHtml).toLocaleString()} bytes)`,
+);
+console.log(
+  `Built ${selfplayOutput} (${Buffer.byteLength(selfplayHtml).toLocaleString()} bytes)`,
+);
 console.log(
   `Built ${stateBuilderOutput} (${Buffer.byteLength(stateBuilderHtml).toLocaleString()} bytes)`,
 );

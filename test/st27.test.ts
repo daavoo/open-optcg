@@ -15,8 +15,8 @@ import {
   type Game,
 } from "./support/index.js";
 
-const ST27 = "(Black) Marshall.D.Teach - Starter Deck 27";
-const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
+const ST27 = "OP09-081#44";
+const OPPONENT = "OP12-020#11";
 
 const table = (seed: string) =>
   scenario().decks(ST27, OPPONENT).seed(seed).atTurn(11, { active: "p1" });

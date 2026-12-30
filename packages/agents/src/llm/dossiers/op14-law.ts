@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op14LawDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Trafalgar Law - Official Feature Deck",
+  deckId: "OP14-001#24",
   archetype:
     "Red {Supernovas} midrange behind OP14-001: a Leader whose [Activate: Main] swaps the base power of two of your {Supernovas} or {Heart Pirates} Characters for the turn, once a turn, so a small body can attack with a heavy hitter's power.",
   gamePlan: [

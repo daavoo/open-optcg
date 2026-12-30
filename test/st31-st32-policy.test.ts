@@ -47,8 +47,8 @@ function submit(state: GameState, action: LegalAction): GameState {
 function matchupState(activePlayer: "p1" | "p2"): GameState {
   let state = createGame({
     gameId: "policy-game",
-    p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-    p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+    p1: resolveDeck("ST21-001#20"),
+    p2: resolveDeck("OP12-020#11"),
     seed: "policy-seed",
   });
   for (const playerId of ["p1", "p2"] as const) {
@@ -416,8 +416,8 @@ describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
     for (let index = 0; index < 20; index += 1) {
       const service = new GameService();
       let observation = service.create({
-        p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-        p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+        p1: resolveDeck("ST21-001#20"),
+        p2: resolveDeck("OP12-020#11"),
         seed: `matchup-policy-${index}`,
       });
       const agents = {

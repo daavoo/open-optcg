@@ -1,21 +1,13 @@
 import { requireKnownCard, type DeckFormat } from "@one-piece-sim/cards";
 import type { RecordedShuffles, ResolvedDeck } from "@one-piece-sim/protocol";
-import { formatDeckManifests } from "./generated.js";
-import { deckBuild, deckBuildManifest } from "./deck-builds.js";
+import { validateDeck } from "./legality.js";
 import {
-  STARTER_DECK_IDS,
-  TOURNAMENT_DECK_IDS,
-  starterDecks,
-  tournamentDecks,
-  type StarterDeckId,
-  type TournamentDeckId,
-} from "./community-manifests.js";
-export {
-  STARTER_DECK_IDS,
-  TOURNAMENT_DECK_IDS,
-  type StarterDeckId,
-  type TournamentDeckId,
-};
+  DEFAULT_DECK_INDEX,
+  LEADER_DECKS,
+  LEADER_IDS,
+} from "./leaders/index.js";
+
+export { DEFAULT_DECK_INDEX, LEADER_DECKS, LEADER_IDS };
 
 export type { DeckFormat } from "@one-piece-sim/cards";
 export {
@@ -26,33 +18,14 @@ export {
   type EditableDeck,
 } from "./legality.js";
 export { exportDeckList, parseDeckList } from "./decklist.js";
-export {
-  CURATED_BUILDS,
-  DECK_BUILDS,
-  EVENT_BUILDS,
-  LADDER_BUILDS,
-  META_TOP20_BUILDS,
-  SCANNED_BUILDS,
-  deckBuild,
-  deckBuildId,
-  deckBuildManifest,
-  deckBuildsFor,
-  isDeckBuildId,
-  type DeckBuild,
-  type DeckBuildEntry,
-} from "./deck-builds.js";
 
 export {
   deckCardRows,
-  formatDeckCardRows,
-  communityDeckCardRows,
   validateDeckCardRows,
-  COMMUNITY_DECK_IDS,
   SECONDARY_SOURCE_ONLY,
   deckFormatReport,
   type DeckFormatReport,
   type DeckCardRow,
-  type CommunityDeckId,
 } from "./deck-provenance.js";
 
 export {
@@ -99,88 +72,79 @@ export {
   SEALED_CARD_VALUES,
 } from "./sealed-values.js";
 
-export const FORMAT_DECK_IDS = [
-  "(Red) Monkey.D.Luffy - Starter Deck 31",
-  "(Green) Roronoa Zoro - Starter Deck 32",
-  "(Blue) Kuzan - Starter Deck 33",
-  "(Purple) Charlotte Katakuri - Starter Deck 34",
-  "(Red/Black) Sabo - Starter Deck 35",
-  "(Yellow) Eustass Kid - Starter Deck 36",
-] as const;
-export type FormatDeckId = (typeof FORMAT_DECK_IDS)[number];
-
-export const HAND_BUILT_DECK_IDS = [
-  "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
-] as const;
-export type HandBuiltDeckId = (typeof HAND_BUILT_DECK_IDS)[number];
-
-export type DeckShelf = "starter" | "official" | "tournament";
-
-const STARTER_DECK_SUFFIX = / - Starter Deck (\d+)$/;
-
-export function deckShelf(deckId: string): DeckShelf {
-  if (STARTER_DECK_SUFFIX.test(deckId)) return "starter";
-  if (deckId.endsWith(" - Official Feature Deck")) return "official";
-  return "tournament";
-}
-
-export type DeckDivision = "featured" | "starter";
-
-export function deckDivision(deckId: string): DeckDivision {
-  return deckShelf(deckId) === "starter" ? "starter" : "featured";
-}
-
-export function starterDeckNumber(deckId: string): number | undefined {
-  const match = STARTER_DECK_SUFFIX.exec(deckId);
-  return match ? Number(match[1]) : undefined;
-}
-
-export interface FeaturePageEntry {
-  page: number;
-  posted: string;
-}
-
 export interface DeckManifest {
   id: string;
   leader: string;
   cards: Record<string, number>;
   deckSize?: number;
-  featuredOn?: FeaturePageEntry;
   format?: DeckFormat;
-  recommended?: true;
 }
+
+export type SelectableDeckId = string;
 
 export function deckFormat(manifest: DeckManifest): DeckFormat {
   return manifest.format ?? "standard";
 }
 
-const handBuiltDecks: Record<HandBuiltDeckId, DeckManifest> = {
-  "(Green/Blue) Monkey.D.Luffy - Official Feature Deck": {
-    id: "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
-    format: "standard",
-    leader: "OP16-022",
-    cards: {
-      "OP16-034": 4,
-      "OP16-054": 4,
-      "OP16-055": 4,
-      "ST30-014": 2,
-      "OP16-027": 1,
-      "OP16-045": 4,
-      "OP16-056": 4,
-      "OP16-026": 3,
-      "OP16-048": 4,
-      "OP16-042": 8,
-      "OP15-032": 1,
-      "OP16-032": 3,
-      "OP12-057": 1,
-      "OP16-038": 2,
-      "OP12-037": 1,
-      "OP13-040": 1,
-      "OP11-061": 1,
-      "OP06-058": 2,
-    },
-  },
-};
+export function deckIdOf(leader: string, index: number): string {
+  return `${leader}#${String(index)}`;
+}
+
+export function parseDeckId(
+  deckId: string,
+): { leader: string; index: number } | undefined {
+  const hash = deckId.indexOf("#");
+  if (hash <= 0 || hash === deckId.length - 1) return undefined;
+  const leader = deckId.slice(0, hash);
+  const rawIndex = deckId.slice(hash + 1);
+  if (!/^\d+$/.test(rawIndex)) return undefined;
+  const decks = LEADER_DECKS[leader];
+  if (!decks) return undefined;
+  const index = Number(rawIndex);
+  if (index < 0 || index >= decks.length) return undefined;
+  return { leader, index };
+}
+
+export function defaultDeckId(leader: string): string {
+  const decks = LEADER_DECKS[leader];
+  if (!decks || decks.length === 0) {
+    throw new Error(`UNKNOWN_LEADER: ${leader}`);
+  }
+  const index = DEFAULT_DECK_INDEX[leader] ?? 0;
+  return deckIdOf(leader, index >= 0 && index < decks.length ? index : 0);
+}
+
+const LEADER_DECK_IDS: Readonly<Record<string, readonly string[]>> =
+  Object.fromEntries(
+    LEADER_IDS.map((leader) => [
+      leader,
+      (LEADER_DECKS[leader] ?? []).map((_, index) => deckIdOf(leader, index)),
+    ]),
+  );
+
+export function leaderDeckIds(leader: string): readonly string[] {
+  return LEADER_DECK_IDS[leader] ?? [];
+}
+
+export const SELECTABLE_DECK_IDS: readonly string[] = LEADER_IDS.map(
+  (leader) => defaultDeckId(leader),
+);
+
+export const ALL_DECK_IDS: readonly string[] = LEADER_IDS.flatMap(
+  (leader) => LEADER_DECK_IDS[leader] ?? [],
+);
+
+export function deckFingerprint(
+  leader: string,
+  cards: Readonly<Record<string, number>>,
+): string {
+  const body = Object.entries(cards)
+    .filter(([, count]) => count > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([card, count]) => `${card}:${String(count)}`)
+    .join(",");
+  return `${leader}|${body}`;
+}
 
 const fixtureDecks: Record<string, DeckManifest> = {
   "FIXTURE-RED": {
@@ -195,23 +159,18 @@ const fixtureDecks: Record<string, DeckManifest> = {
   },
 };
 
-export const SELECTABLE_DECK_IDS = [
-  ...FORMAT_DECK_IDS,
-  ...HAND_BUILT_DECK_IDS,
-  ...TOURNAMENT_DECK_IDS,
-  ...STARTER_DECK_IDS,
-] as const;
-export type SelectableDeckId = (typeof SELECTABLE_DECK_IDS)[number];
-
-export const DECK_VARIANT_OF: Partial<
-  Record<SelectableDeckId, SelectableDeckId>
-> = {};
-
-export function isDeckVariantPair(left: string, right: string): boolean {
-  return (
-    DECK_VARIANT_OF[left as SelectableDeckId] === right ||
-    DECK_VARIANT_OF[right as SelectableDeckId] === left
-  );
+function buildManifest(
+  leader: string,
+  index: number,
+  rawCards: Readonly<Record<string, number>>,
+): DeckManifest {
+  const id = deckIdOf(leader, index);
+  const cards = { ...rawCards };
+  const format: DeckFormat =
+    validateDeck({ leader, cards, format: "standard" }).errors.length === 0
+      ? "standard"
+      : "extra";
+  return { id, leader, cards, format };
 }
 
 export const deckManifests: Record<string, DeckManifest> = Object.fromEntries([
@@ -219,91 +178,43 @@ export const deckManifests: Record<string, DeckManifest> = Object.fromEntries([
     deck.id,
     deck,
   ]),
-  ...Object.values(handBuiltDecks).map((deck): [string, DeckManifest] => [
-    deck.id,
-    deck,
-  ]),
-  ...Object.values(tournamentDecks).map((deck): [string, DeckManifest] => [
-    deck.id,
-    deck,
-  ]),
-  ...Object.values(starterDecks).map((deck): [string, DeckManifest] => [
-    deck.id,
-    deck,
-  ]),
-  ...formatDeckManifests.map((deck): [string, DeckManifest] => [
-    deck.id,
-    {
-      ...deck,
-      cards: { ...deck.cards },
-    },
-  ]),
+  ...LEADER_IDS.flatMap((leader) =>
+    (LEADER_DECKS[leader] ?? []).map((cards, index): [string, DeckManifest] => [
+      deckIdOf(leader, index),
+      buildManifest(leader, index, cards),
+    ]),
+  ),
 ]);
-
-export function recommendedDeckFor(
-  leader: string,
-): SelectableDeckId | undefined {
-  const lists = SELECTABLE_DECK_IDS.filter(
-    (deckId) => deckManifests[deckId]?.leader === leader,
-  );
-  return (
-    lists.find((deckId) => deckManifests[deckId]?.recommended) ??
-    (lists.length === 1 ? lists[0] : undefined)
-  );
-}
-
-export function isRecommendedDeck(deckId: string): boolean {
-  return deckManifests[deckId]?.recommended === true;
-}
-
-export function deckDisplayName(deckId: string): string {
-  const shipped = displayNames.get(deckId);
-  if (shipped) return shipped;
-  const build = deckBuild(deckId);
-  return build ? `${leaderTitle(build.leader)} · ${build.label}` : deckId;
-}
 
 function leaderTitle(leaderNumber: string): string {
   const leader = requireKnownCard(leaderNumber);
   return `${leader.name} (${leader.colors?.join("/") ?? "No colour"})`;
 }
 
-export interface NamedDeckList {
-  id: string;
-  leader: string;
-  shelf: DeckShelf;
-  recommended?: boolean;
-}
-
-export function nameDeckLists(
-  lists: readonly NamedDeckList[],
-): Map<string, string> {
-  const names = new Map<string, string>();
-  const seen = new Map<string, number>();
-  const ordered = [...lists].sort(
-    (left, right) => Number(!!right.recommended) - Number(!!left.recommended),
-  );
-  for (const list of ordered) {
-    const title = leaderTitle(list.leader);
-    const key = `${list.shelf}|${title}`;
-    const count = (seen.get(key) ?? 0) + 1;
-    seen.set(key, count);
-    names.set(list.id, count === 1 ? title : `${title} (${String(count)})`);
+const TITLE_COUNTS: ReadonlyMap<string, number> = (() => {
+  const counts = new Map<string, number>();
+  for (const leader of LEADER_IDS) {
+    const title = leaderTitle(leader);
+    counts.set(title, (counts.get(title) ?? 0) + 1);
   }
-  return names;
-}
+  return counts;
+})();
 
-const displayNames: ReadonlyMap<string, string> = nameDeckLists(
-  SELECTABLE_DECK_IDS.map((id) => ({
-    id,
-    leader: deckManifests[id]!.leader,
-    shelf: deckShelf(id),
-    recommended: isRecommendedDeck(id),
-  })),
-);
+export function deckDisplayName(deckId: string): string {
+  const parsed = parseDeckId(deckId);
+  if (!parsed) return deckId;
+  const rawTitle = leaderTitle(parsed.leader);
+  const title =
+    (TITLE_COUNTS.get(rawTitle) ?? 0) > 1
+      ? `${rawTitle} [${parsed.leader}]`
+      : rawTitle;
+  return deckId === defaultDeckId(parsed.leader)
+    ? title
+    : `${title} #${String(parsed.index)}`;
+}
 
 export function findDeckManifest(deckId: string): DeckManifest | undefined {
-  return deckManifests[deckId] ?? deckBuildManifest(deckId);
+  return deckManifests[deckId];
 }
 
 export function requireSupportedDeck(deckId: string): DeckManifest {
@@ -327,7 +238,7 @@ export function loadDeckManifest(manifest: DeckManifest): string[] {
   const expected = manifest.deckSize ?? 50;
   if (cards.length !== expected) {
     throw new Error(
-      `INVALID_DECK_SIZE: ${manifest.id} contains ${cards.length} cards, expected ${expected}`,
+      `INVALID_DECK_SIZE: ${manifest.id} contains ${String(cards.length)} cards, expected ${String(expected)}`,
     );
   }
   return cards;

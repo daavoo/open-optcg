@@ -10,8 +10,8 @@ describe("playing a Stage over a live copy of itself", () => {
   function withStageInPlay(stage: string | null) {
     return scenario()
       .decks(
-        "(Black/Yellow) Marshall.D.Teach - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP16-080#14",
+        "ST21-001#20",
       )
       .seed("format-stage-replacement")
       .bareTable()

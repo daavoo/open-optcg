@@ -10,8 +10,8 @@ import {
   type Game,
 } from "./support/index.js";
 
-const HANCOCK = "(Blue/Yellow) Boa Hancock - Official Feature Deck";
-const VIVI = "(Red/Blue) Nefeltari Vivi - Official Feature Deck";
+const HANCOCK = "OP14-041#17";
+const VIVI = "EB03-001#16";
 
 const table = (seed: string) =>
   scenario()

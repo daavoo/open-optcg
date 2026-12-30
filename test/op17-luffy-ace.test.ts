@@ -8,10 +8,10 @@ import {
 import type { GameState } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Red/Green) Luffy & Ace - Starter Deck 30";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DECK = "ST30-001#25";
+const OPPONENT = "ST21-001#20";
 const COMMUNITY_LIST =
-  "(Red/Green) Luffy & Ace - 2nd Place CDMX Regional 2026-09-19";
+  "ST30-001#6";
 
 const table = (seed: string) =>
   scenario()
@@ -57,7 +57,7 @@ describe("OP-17 Red/Green Luffy & Ace deck list", () => {
   });
 });
 
-describe("(Red/Green) Luffy & Ace - 2nd Place CDMX Regional 2026-09-19", () => {
+describe("ST30-001#6", () => {
   it("loads a 50-card list behind ST30-001", () => {
     const manifest = requireSupportedDeck(COMMUNITY_LIST);
     expect(manifest.leader).toBe("ST30-001");

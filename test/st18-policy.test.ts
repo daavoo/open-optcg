@@ -3,8 +3,8 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { observe } from "@one-piece-sim/engine-core";
 import { instance, scenario } from "./support/index.js";
 
-const ST18 = "(Purple) Monkey.D.Luffy - Starter Deck 18";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const ST18 = "OP05-060#7";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP05-060";
 
 const posed = (seed: string, life: number, hand: string[] = ["OP05-068"]) =>

@@ -286,8 +286,8 @@ describe("OP-18 Q&A: OP18-119 Saint Shamrock", () => {
   it("Q1540: played from the trash by its [On K.O.] on its own turn, it may [Activate: Main] that turn", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("q1540")
       .atTurn(11, { active: "p1" })

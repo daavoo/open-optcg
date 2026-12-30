@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op15BrookDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green/Black) Brook - Official Feature Deck",
+  deckId: "OP15-022#13",
   archetype:
     "Green/Black {Straw Hat Crew} self-mill behind OP15-022: trash your own deck to power bodies that scale with the trash, then empty the deck on the turn you win. The Leader moves the deck-out loss to the end of the turn the deck reaches 0.",
   gamePlan: [

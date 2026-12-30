@@ -30,7 +30,7 @@ describe("deck editor rules", () => {
   });
 
   it("round-trips an official deck list", () => {
-    const deck = deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31");
+    const deck = deckFromBase("ST21-001#20");
     const imported = parseDeckList(exportDeckList(deck));
     expect(imported).toEqual(deck);
     expect(validateDeck(imported)).toEqual({
@@ -42,7 +42,7 @@ describe("deck editor rules", () => {
 
   it("rejects a rotated-out printing in Standard and takes it in Extra", () => {
     // OP04-016 is the control: block 1 in PRB-02 and block 4 in ST-31, proving Standard legality checks printings, not card number.
-    const deck = deckFromBase("(Red/Black) Sabo - Starter Deck 35");
+    const deck = deckFromBase("OP13-004#34");
     deck.cards["ST35-001"] = 1;
     deck.cards["OP01-025"] = 2;
     deck.cards["OP04-016"] = 1;
@@ -54,13 +54,13 @@ describe("deck editor rules", () => {
   });
 
   it("holds a deck with no declared format to Standard", () => {
-    const deck = deckFromBase("(Red/Black) Sabo - Starter Deck 35");
+    const deck = deckFromBase("OP13-004#34");
     delete deck.format;
     expect(validateDeck(deck).format).toBe("standard");
   });
 
   it("rejects off-color cards and excessive copies", () => {
-    const deck = deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31");
+    const deck = deckFromBase("ST21-001#20");
     deck.cards["ST31-001"] = 5;
     deck.cards["ST32-001"] = 1;
     expect(validateDeck(deck).errors).toEqual(
@@ -92,7 +92,7 @@ describe("deck editor rules", () => {
   });
 
   it("enforces the current official banned list and banned pairs", () => {
-    const deck = deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31");
+    const deck = deckFromBase("ST21-001#20");
     deck.cards["OP06-047"] = 1;
     deck.cards["OP07-115"] = 1;
     deck.cards["EB04-058"] = 1;
@@ -106,7 +106,7 @@ describe("deck editor rules", () => {
   });
 
   it("rejects a banned Leader as it does a banned deck card", () => {
-    const deck = deckFromBase("(Green) Roronoa Zoro - Starter Deck 32");
+    const deck = deckFromBase("OP12-020#11");
     expect(validateDeck(deck).errors).toEqual([]);
     expect(validateDeck({ ...deck, leader: "OP14-020" }).errors).toEqual([
       "OP14-020 is currently banned from official decks. Choose another Leader.",
@@ -114,14 +114,14 @@ describe("deck editor rules", () => {
   });
 
   it("enforces banned pairs involving Leaders and leaves legal pairings alone", () => {
-    const green = deckFromBase("(Green) Roronoa Zoro - Starter Deck 32");
+    const green = deckFromBase("OP12-020#11");
     delete green.cards["ST32-001"];
     green.cards["EB05-001"] = 1;
     expect(validateDeck({ ...green, leader: "OP13-001" }).errors).toContain(
       "OP13-001 and EB05-001 cannot be included in the same deck.",
     );
 
-    const extraBonney = deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31");
+    const extraBonney = deckFromBase("ST21-001#20");
     extraBonney.cards["ST31-001"] = 1;
     extraBonney.cards["EB05-001"] = 1;
     expect(
@@ -130,7 +130,7 @@ describe("deck editor rules", () => {
     ).toContain("OP01-002 and EB05-001 cannot be included in the same deck.");
 
     const upLuffy =
-      deckManifests["(Blue/Purple) Monkey.D.Luffy - OP18 Ladder List"]!;
+      deckManifests["OP11-040#0"]!;
     const withKatakuri = { ...upLuffy.cards };
     delete withKatakuri["EB01-061"];
     withKatakuri["OP11-067"] = 1;
@@ -154,7 +154,7 @@ describe("deck editor rules", () => {
     ).toContain("OP11-040 and OP08-069 cannot be included in the same deck.");
 
     const redLaw =
-      deckManifests["(Red) Trafalgar Law - TCGplayer EB-05 Heroines Vol.2"]!;
+      deckManifests["OP14-001#8"]!;
     expect(validateDeck(redLaw).errors).toEqual([]);
   });
 });
@@ -167,7 +167,7 @@ function editableDeck(deckId: string) {
 describe("deck overview analytics", () => {
   it("counts a shipped deck's curve, types, Counters and abilities", () => {
     const analytics = deckAnalytics(
-      deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      deckFromBase("ST21-001#20"),
     );
 
     expect(analytics.total).toBe(50);
@@ -191,9 +191,9 @@ describe("deck overview analytics", () => {
 
   it("splits every card into exactly one cost bucket and one category", () => {
     for (const deckId of [
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Red/Black) Sabo - Starter Deck 35",
-      "(Yellow) Eustass Kid - Starter Deck 36",
+      "ST21-001#20",
+      "OP13-004#34",
+      "OP10-099#12",
     ] as const) {
       const analytics = deckAnalytics(deckFromBase(deckId));
       const { plus1000, plus2000 } = analytics.counters;
@@ -207,7 +207,7 @@ describe("deck overview analytics", () => {
   });
 
   it("buckets everything at or above the curve's cap together", () => {
-    const deck = deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31");
+    const deck = deckFromBase("ST21-001#20");
     const analytics = deckAnalytics({ ...deck, cards: { "OP13-042": 3 } });
     const last = analytics.curve.at(-1)!;
     expect(last.label).toBe("7+");
@@ -216,38 +216,38 @@ describe("deck overview analytics", () => {
 
   it("separates a deck built on the Leader's types from a pile of good cards", () => {
     const tribal = deckAnalytics(
-      deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      deckFromBase("ST21-001#20"),
     );
     expect(tribal.leaderTypes).toContain("Straw Hat Crew");
     expect(tribal.sharedType).toBe(50);
 
     const pile = deckAnalytics(
-      editableDeck("(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10"),
+      editableDeck("OP13-004#7"),
     );
     expect(pile.sharedType).toBe(0);
   });
 
   it("counts a name link to the Leader from either end", () => {
     expect(
-      deckAnalytics(editableDeck("(Red) Portgas.D.Ace - Official Feature Deck"))
+      deckAnalytics(editableDeck("OP16-001#23"))
         .named,
     ).toBeGreaterThan(0);
     expect(
       deckAnalytics(
-        editableDeck("(Red) Edward.Newgate - Official Feature Deck"),
+        editableDeck("OP17-001#13"),
       ).named,
     ).toBeGreaterThan(0);
   });
 
   it("splits a two-coloured deck by its Leader's colours, and a mono deck not at all", () => {
     const dual = deckAnalytics(
-      deckFromBase("(Red/Black) Sabo - Starter Deck 35"),
+      deckFromBase("OP13-004#34"),
     );
     expect(dual.colors.map(({ color }) => color)).toEqual(["Red", "Black"]);
     expect(dual.colors.reduce((sum, { count }) => sum + count, 0)).toBe(50);
 
     const mono = deckAnalytics(
-      deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      deckFromBase("ST21-001#20"),
     );
     expect(mono.colors).toHaveLength(1);
   });

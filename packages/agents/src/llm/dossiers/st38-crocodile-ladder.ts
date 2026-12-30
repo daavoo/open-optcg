@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st38CrocodileLadderDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue/Black) Mr.0(Crocodile) - OP18 Ladder List",
+  deckId: "ST38-001#1",
   archetype:
     "Blue/Black Baroque Works trash-recursion control-midrange: stocks the trash with OP14-099 Disappointed?, OP14-087 Miss.Valentine, and OP18-059 I Pray For Your Success to power up EB01-027 Mr.1, OP17-095 Zoro, and +4000 Counters while looping [On K.O.] chains through ST38-001's [Activate: Main].",
   gamePlan: [

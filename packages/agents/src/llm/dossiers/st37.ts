@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st37Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Blue) Monkey.D.Luffy - Starter Deck 37",
+  deckId: "ST37-001#14",
   archetype:
     "Base ST37 Red/Blue Alabasta: the Leader's attack is the deck's draw engine, over a cheap {Alabasta} curve that clears its own path with -power and low-power K.O.",
   gamePlan: [

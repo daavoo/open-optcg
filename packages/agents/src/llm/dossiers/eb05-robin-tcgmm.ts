@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const eb05RobinTcgmmDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green/Yellow) Nico Robin - TCG Match Making EB05 2026-11-12 #4",
+  deckId: "EB05-010#7",
   archetype:
     "Green/Yellow Nico Robin behind EB05-010: a <Wisdom> core the Leader stands back up for a second attack, cheap 1- and 2-costs that dig and power the Leader, and a smaller OP-17 Big Mom Pirates [Trigger] package -- Pudding, Sweet 3 Generals and two Charlotte Linlin -- that plays bodies off Life and puts cards back on it.",
   gamePlan: [
@@ -29,8 +29,8 @@ export const eb05RobinTcgmmDossier: DeckStrategyDossier = {
     "Linlin's other mode takes the top card of the opponent's Life to their hand. Use it when that Life card is the last one between you and the game; otherwise add to your own Life.",
   ],
   commonVariants: [
-    '"(Green/Yellow) Nico Robin - TCG Match Making EB05 #6", ranked 6th the week before, plays the full Big Mom [Trigger] package -- OP17-107 Charlotte Daifuku, OP17-102 Charlotte Oven, OP12-112 Baby 5 and four Linlin -- where this list plays Olvia, Nojiko, Lilith and Law.',
-    '"(Green/Yellow) Nico Robin - EB05 Wisdom List" is the all-<Wisdom> build, with OP14-108 Silvers Rayleigh and no Big Mom cards. Expect more stand-up attacks and fewer bodies off Life from it.',
+    '"EB05-010#6", ranked 6th the week before, plays the full Big Mom [Trigger] package -- OP17-107 Charlotte Daifuku, OP17-102 Charlotte Oven, OP12-112 Baby 5 and four Linlin -- where this list plays Olvia, Nojiko, Lilith and Law.',
+    '"EB05-010#30" is the all-<Wisdom> build, with OP14-108 Silvers Rayleigh and no Big Mom cards. Expect more stand-up attacks and fewer bodies off Life from it.',
   ],
   commonCombos: [
     "EB05-016 Robin plays EB05-055 Nami from hand; Nami adds a Life card. Two 6000 bodies and a Life card for one 6-cost.",

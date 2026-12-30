@@ -13,7 +13,7 @@ import { resolveDeck } from "@one-piece-sim/decks";
 import { fabricatedAttack, setTurnPlayer } from "./support/index.js";
 
 const KAIDO_LEADER = "OP17-058";
-const KAIDO_DECK = "(Purple) Kaido - Official Feature Deck";
+const KAIDO_DECK = "OP17-058#25";
 
 const card = (instanceId: string, cardNumber: string) => ({
   instanceId,
@@ -49,7 +49,7 @@ function submit(state: GameState, action: LegalAction): GameState {
 function kaidoState(): GameState {
   let state = createGame({
     gameId: "op17-kaido-policy",
-    p1: resolveDeck("(Purple) Charlotte Katakuri - Starter Deck 34"),
+    p1: resolveDeck("OP11-062#10"),
     p2: resolveDeck(KAIDO_DECK),
     seed: "op17-kaido-policy-seed",
   });
@@ -144,7 +144,7 @@ describe("OP17 Kaido deck policy", () => {
   it("keeps an opening hand of 3-cost ramp bodies", async () => {
     let state = createGame({
       gameId: "op17-kaido-mulligan",
-      p1: resolveDeck("(Purple) Charlotte Katakuri - Starter Deck 34"),
+      p1: resolveDeck("OP11-062#10"),
       p2: resolveDeck(KAIDO_DECK),
       seed: "op17-kaido-mulligan-seed",
     });

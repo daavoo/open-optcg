@@ -64,8 +64,8 @@ function board(p1Deck: string, p2Deck: string): GameState {
 describe("[When Attacking] programs", () => {
   it("gives Ohm's target -1000 power under the DON!! ceiling", () => {
     let state = board(
-      "(Purple) Enel - Official Feature Deck",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP15-058#25",
+      "ST21-001#20",
     );
     state.players.p1.board = [character("ohm", "OP15-061")];
     state.players.p1.activeDon = ["d1"];
@@ -90,8 +90,8 @@ describe("[When Attacking] programs", () => {
 
   it("does nothing above the ceiling", () => {
     let state = board(
-      "(Purple) Enel - Official Feature Deck",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP15-058#25",
+      "ST21-001#20",
     );
     state.players.p1.board = [character("ohm", "OP15-061")];
     state.players.p1.activeDon = Array.from(
@@ -115,8 +115,8 @@ describe("[When Attacking] programs", () => {
 
   it("does not prompt for an optional target when the opponent has no Characters", () => {
     let state = board(
-      "(Purple) Enel - Official Feature Deck",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP15-058#25",
+      "ST21-001#20",
     );
     state.players.p1.board = [character("ohm", "OP15-061")];
     state.players.p1.activeDon = ["d1"];
@@ -138,8 +138,8 @@ describe("[When Attacking] programs", () => {
 describe("[Activate: Main] programs", () => {
   it("lets P-096 Girl give a rested DON!! to a [Nami] Character", () => {
     let state = board(
-      "(Blue/Yellow) Nami - Official Feature Deck",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP11-041#14",
+      "ST21-001#20",
     );
     state.players.p1.board = [
       character("girl", "P-096"),
@@ -174,8 +174,8 @@ describe("[Activate: Main] programs", () => {
 
   it("names the source on every Main activation, Leader ones included", () => {
     const state = board(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "ST21-001#20",
+      "OP12-020#11",
     );
     state.players.p1.board = [character("brook", "ST31-003")];
     state.players.p1.restedDon = ["r1", "r2"];
@@ -195,8 +195,8 @@ describe("[Activate: Main] programs", () => {
 describe("a Trigger is only offered when it can act", () => {
   it("withholds Rayleigh's Trigger above three opposing Life", () => {
     const state = board(
-      "(Blue/Yellow) Nami - Official Feature Deck",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP11-041#14",
+      "ST21-001#20",
     );
     state.players.p2.board = [character("brook", "ST31-003")];
     state.players.p1.life = state.players.p1.deck.splice(0, 1);
@@ -226,8 +226,8 @@ describe("a Trigger is only offered when it can act", () => {
 describe("removal immunity covers every way off the field", () => {
   const immuneBoard = (): GameState => {
     const state = board(
-      "(Purple) Enel - Official Feature Deck",
-      "(Blue) Kuzan - Starter Deck 33",
+      "OP15-058#25",
+      "OP12-040#9",
     );
     state.players.p1.activeDon = ["e1"];
     state.players.p1.board = [
@@ -307,8 +307,8 @@ describe("removal immunity covers every way off the field", () => {
 describe("Counter Events respect their own target restriction", () => {
   const attackedBy = (blocker?: BoardCard): GameState => {
     const state = board(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Purple) Enel - Official Feature Deck",
+      "ST21-001#20",
+      "OP15-058#25",
     );
     setTurnPlayer(state, "p1");
     state.players.p1.activeDon = ["d1", "d2"];
@@ -355,8 +355,8 @@ describe("Counter Events respect their own target restriction", () => {
 describe("Divine Departure has a [Main] half", () => {
   it("rests five DON!! and strips 8000 power once DON!! has been given", () => {
     let state = board(
-      "(Purple) Enel - Official Feature Deck",
-      "(Blue) Kuzan - Starter Deck 33",
+      "OP15-058#25",
+      "OP12-040#9",
     );
     state.players.p1.activeDon = ["a", "b", "c", "d", "e"];
     state.players.p1.board = [
@@ -389,8 +389,8 @@ describe("Divine Departure has a [Main] half", () => {
 
   it("is not offered without five active DON!!", () => {
     const state = board(
-      "(Purple) Enel - Official Feature Deck",
-      "(Blue) Kuzan - Starter Deck 33",
+      "OP15-058#25",
+      "OP12-040#9",
     );
     state.players.p1.activeDon = ["a", "b", "c", "d"];
     state.players.p1.hand = [
@@ -410,8 +410,8 @@ describe("Divine Departure has a [Main] half", () => {
 describe("a program can name its own card", () => {
   it("plays Belo Betty off her own Trigger under the right Leader", () => {
     const state = board(
-      "(Red/Black) Sabo - Starter Deck 35",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP13-004#34",
+      "ST21-001#20",
     );
     state.players.p1.life = state.players.p1.deck.splice(0, 2);
     state.players.p2.life = state.players.p2.deck.splice(0, 2);

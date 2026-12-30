@@ -16,7 +16,7 @@ test("simultaneous DON!!-returned clauses ask which resolves first", async ({
     version: 1,
     config: {
       p1Deck: "custom",
-      p2Deck: "(Green) Roronoa Zoro - Starter Deck 32",
+      p2Deck: "OP12-020#11",
       p1CustomDeck: {
         id: "Luffy Pudding Kid",
         leader: "OP09-061",

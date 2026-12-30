@@ -42,7 +42,7 @@ function submit(state: GameState, action: LegalAction): GameState {
 function scenario(): GameState {
   let state = createGame({
     gameId: "st33-scenario",
-    p1: resolveDeck("(Blue) Kuzan - Starter Deck 33"),
+    p1: resolveDeck("OP12-040#9"),
     p2: resolveDeck("FIXTURE-RED"),
     seed: "st33-fixed-seed",
   });

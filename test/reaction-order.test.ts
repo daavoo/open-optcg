@@ -4,8 +4,8 @@ import type { GameState } from "@one-piece-sim/engine-core";
 import type { PublicEvent } from "@one-piece-sim/protocol";
 import { character, instance, scenario, type Game } from "./support/index.js";
 
-const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
+const P1 = "ST21-001#20";
+const P2 = "OP12-020#11";
 
 function effectOptions(state: GameState): string[] {
   return getLegalActions(state, state.activePlayer)

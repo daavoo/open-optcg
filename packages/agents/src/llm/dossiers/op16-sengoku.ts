@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op16SengokuDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple) Sengoku - Official Feature Deck",
+  deckId: "OP16-060#4",
   archetype: "OP-16 (Purple) Sengoku {Navy} DON!! ramp",
   gamePlan: [
     "This is the field's only ramp deck, and it ramps in one direction: onto the field. Twelve of the fifty slots add DON!! cards from your DON!! deck, and the whole point of them is a turn that has more DON!! than the turn number allows. Nothing here races; the deck buys turns and then spends them all at once.",

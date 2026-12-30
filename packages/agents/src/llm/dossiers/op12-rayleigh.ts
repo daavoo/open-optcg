@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op12RayleighDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Silvers Rayleigh - Official Feature Deck",
+  deckId: "OP12-001#4",
   archetype:
     "Red low-cost aggro behind OP12-001: a Leader that bans cards of cost 5 or more and, once a turn, gives +2000 to a 4000-base-power-or-less Character if you reveal 2 Events from your hand.",
   gamePlan: [

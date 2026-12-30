@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op16EnelDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple) Enel - Official Feature Deck",
+  deckId: "OP15-058#25",
   archetype:
     "Purple Enel DON!! ramp: a six-card DON!! deck spent early to put a 14000-power finisher on the board, then Event recursion once the DON!! deck is empty. Tier 1 in OP-16 and one of the format's fastest, most aggressive decks: it races Life on a 5-to-7-turn clock rather than grinding.",
   gamePlan: [

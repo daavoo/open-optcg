@@ -55,7 +55,7 @@ function submitWithEvents(
 function scenario(): GameState {
   let state = createGame({
     gameId: "st32-scenario",
-    p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+    p1: resolveDeck("ST21-001#20"),
     p2: resolveDeck("FIXTURE-BLUE"),
     seed: "st32-fixed-seed",
   });
@@ -662,8 +662,8 @@ describe("implemented ST32 rules", () => {
     async (seed) => {
       const service = new GameService();
       let observation = service.create({
-        p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-        p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+        p1: resolveDeck("ST21-001#20"),
+        p2: resolveDeck("OP12-020#11"),
         seed,
       });
       const agents = {

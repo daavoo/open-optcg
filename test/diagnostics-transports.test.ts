@@ -25,8 +25,8 @@ const DECISION = '{"reasoning":"Nothing to gain.","actionIds":["r5:pass"]}';
 const trace: MatchTrace = {
   version: 1,
   config: {
-    p1Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-    p2Deck: "(Purple) Enel - Official Feature Deck",
+    p1Deck: "ST21-001#20",
+    p2Deck: "OP15-058#25",
     p1Controller: "llm",
     p2Controller: "llm",
     seed: "s",

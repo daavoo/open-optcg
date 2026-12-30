@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st30Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Green) Luffy & Ace - Starter Deck 30",
+  deckId: "ST30-001#25",
   archetype:
     "ST-30 Red/Green Impel Down: a deck whose tribe is a number -- nine of its identities read 'Character with 6000 base power', and its Leader punishes it for playing anything bigger",
   gamePlan: [

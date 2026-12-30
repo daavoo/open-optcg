@@ -43,7 +43,7 @@ function submit(state: GameState, action: LegalAction): GameState {
 function scenario(): GameState {
   let state = createGame({
     gameId: "st34-scenario",
-    p1: resolveDeck("(Purple) Charlotte Katakuri - Starter Deck 34"),
+    p1: resolveDeck("OP11-062#10"),
     p2: resolveDeck("FIXTURE-RED"),
     seed: "st34-fixed-seed",
   });

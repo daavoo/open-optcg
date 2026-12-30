@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op09RobinDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1",
+  deckId: "OP09-062#6",
   archetype:
     "OP-17 (Purple/Yellow) Nico Robin {Big Mom Pirates} Life-stack midrange",
   gamePlan: [

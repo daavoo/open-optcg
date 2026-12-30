@@ -78,7 +78,7 @@ def main() -> None:
             "ref": CompactPolicy(Path(args.reference or args.baseline)),
         }
         def _leader_of(d: str) -> str:
-            return leaders.get(d) or leaders.get(d.split(" ~ ", 1)[0], "")
+            return leaders.get(d) or leaders.get(d.split("#", 1)[0], "")
 
         ref_map: dict[str, str] = {}
         if args.reference_adapters:

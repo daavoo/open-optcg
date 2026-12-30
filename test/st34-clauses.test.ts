@@ -3,7 +3,7 @@ import { getLegalActions, type GameState } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const DECK = "OP11-062#10";
 
 function effectOptions(state: GameState): string[] {
   return getLegalActions(state, state.activePlayer)
@@ -16,7 +16,7 @@ describe("ST34-001 Charlotte Katakuri On K.O.", () => {
 
   it("ST34-001:positive free-plays an 8000-power body when it is K.O.'d in battle", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("st34-001-on-ko")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -47,7 +47,7 @@ describe("ST34-001 Charlotte Katakuri On K.O.", () => {
 
   it("ST34-001:boundary offers nothing playable when the hand is all oversized", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("st34-001-boundary")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -77,7 +77,7 @@ describe("P-090 Charlotte Smoothie Opponent's Turn On K.O.", () => {
 
   it("P-090:positive returns a DON!! to play a body within the opponent's DON!! count", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("p-090-on-ko")
       .atTurn(5, { active: "p1" })
       .bareTable()

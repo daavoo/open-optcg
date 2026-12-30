@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const eb03ViviTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Blue) Nefeltari Vivi - 1st Place Store Battle 2026-05-28",
+  deckId: "EB03-001#8",
   archetype:
     "Red/Blue removal midrange behind EB03-001, as a Store Battle winner builds it: a Leader that rests to give an opposing Character −2000 and one of your Characters without a [When Attacking] effect [Rush], with draw-heavy {Alabasta} bodies, Blockers, and 8-to-10-cost removal at the top.",
   gamePlan: [

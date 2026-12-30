@@ -4,9 +4,9 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 
 import { character, copies, instance, scenario } from "./support/index.js";
 
-const ELBAPH = "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10";
-const ST35 = "(Red/Black) Sabo - Starter Deck 35";
-const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
+const ELBAPH = "OP13-004#7";
+const ST35 = "OP13-004#34";
+const OPPONENT = "OP12-020#11";
 
 const decideFor = async (
   game: ReturnType<ReturnType<typeof scenario>["build"]>,

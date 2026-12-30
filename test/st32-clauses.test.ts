@@ -3,7 +3,7 @@ import { getLegalActions, type GameState } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Green) Roronoa Zoro - Starter Deck 32";
+const DECK = "OP12-020#11";
 
 function effectOptions(state: GameState): string[] {
   return getLegalActions(state, state.activePlayer)
@@ -16,7 +16,7 @@ describe("ST32-005 Roronoa Zoro", () => {
 
   it("ST32-005:positive rests a cost-2 Character and can attack Characters at once", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("st32-005-positive")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -48,7 +48,7 @@ describe("ST32-005 Roronoa Zoro", () => {
 
   it("ST32-005:boundary offers no rest target when every Character costs more than 2", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("st32-005-boundary")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -70,7 +70,7 @@ describe("OP12-027 Koushirou Blocker", () => {
 
   it("OP12-027:positive becomes the target of the attack and rests", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op12-027-blocker")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -95,7 +95,7 @@ describe("OP12-027 Koushirou Blocker", () => {
 
   it("OP12-027:boundary cannot block again once it is rested", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op12-027-rested")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -119,7 +119,7 @@ describe("OP15-036 Ryuma When Attacking", () => {
 
   it("OP15-036:positive K.O.s a rested cost-4 Character on the attack", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op15-036-attacking")
       .atTurn(5, { active: "p1" })
       .bareTable()

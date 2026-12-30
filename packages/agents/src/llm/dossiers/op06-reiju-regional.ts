@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op06ReijuRegionalDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue/Purple) Vinsmoke Reiju - Top 32 Regional 2025-09-27",
+  deckId: "OP06-042#1",
   archetype:
     "Blue/Purple {GERMA 66} value behind OP06-042: return DON!! cards to draw off the Leader, swap the small Reiju and Ichiji for their bigger namesakes, and keep your DON!! count at or under the opponent's so those [On Play]s work -- or two under it, where OP06-072 Cosette becomes a [Blocker].",
   gamePlan: [

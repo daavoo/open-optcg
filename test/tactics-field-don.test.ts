@@ -8,8 +8,8 @@ describe("Tactics counts DON!! the way the cards do", () => {
   it("includes DON!! given to the Leader and to Characters in fieldDon only", () => {
     const game = scenario()
       .decks(
-        "(Purple) Enel - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP15-058#25",
+        "ST21-001#20",
       )
       .seed("tactics-field-don")
       .bareTable()

@@ -2,11 +2,11 @@ import { cardRegistry, type CardDefinition } from "@one-piece-sim/cards";
 import {
   deckFormat,
   deckManifests,
-  FORMAT_DECK_IDS,
   isEventRestricted,
+  SELECTABLE_DECK_IDS,
   type DeckManifest,
   type EditableDeck,
-  type FormatDeckId,
+  type SelectableDeckId,
 } from "@one-piece-sim/decks";
 
 export {
@@ -40,7 +40,7 @@ export function cardsForLeader(leaderCardNumber: string): CardDefinition[] {
   );
 }
 
-export function deckFromBase(deckId: FormatDeckId): EditableDeck {
+export function deckFromBase(deckId: SelectableDeckId): EditableDeck {
   const manifest = deckManifests[deckId]!;
   return {
     leader: manifest.leader,
@@ -165,4 +165,4 @@ export function deckAnalytics(deck: EditableDeck): DeckAnalytics {
   return analytics;
 }
 
-export { FORMAT_DECK_IDS };
+export { SELECTABLE_DECK_IDS as FORMAT_DECK_IDS };

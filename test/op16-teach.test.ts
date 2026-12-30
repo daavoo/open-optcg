@@ -17,18 +17,18 @@ import {
   scenario,
 } from "./support/index.js";
 
-const DECK = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
+const DECK = "OP16-080#14";
 
 const defending = (seed: string) =>
   scenario()
-    .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+    .decks("ST21-001#20", DECK)
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable();
 
 const piloting = (seed: string) =>
   scenario()
-    .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+    .decks(DECK, "ST21-001#20")
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable();
@@ -234,8 +234,8 @@ describe("OP09-093 Marshall.D.Teach", () => {
 
     const wrongLeader = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("op09-093-wrong-leader")
       .atTurn(11, { active: "p1" })
@@ -298,7 +298,7 @@ describe("OP09-096 My Era...Begins!!", () => {
 
   it("runs the same search off its own Trigger", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op09-096-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [character("attacker", "OP11-003", { playedTurn: 1 })])
@@ -452,7 +452,7 @@ describe("EB04-059 Black Rope Dragon Twister", () => {
 
   it("draws 2 and trashes 1 off its Trigger", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("eb04-059-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [character("attacker", "OP11-003", { playedTurn: 1 })])
@@ -576,7 +576,7 @@ describe("OP16-103 Van Augur", () => {
 
   it("activates the same [On K.O.] off its Trigger", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op16-103-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [character("attacker", "OP11-003", { playedTurn: 1 })])
@@ -628,7 +628,7 @@ describe("OP16-106 Sanjuan.Wolf", () => {
 
   it("activates the same [On K.O.] off its Trigger", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op16-106-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [character("attacker", "OP11-003", { playedTurn: 1 })])
@@ -683,7 +683,7 @@ describe("OP16-108 Shiryu", () => {
 
   it("draws 2 off its Trigger", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op16-108-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [character("attacker", "OP11-003", { playedTurn: 1 })])
@@ -737,7 +737,7 @@ describe("OP16-109 Doc Q", () => {
 
   it("activates the same [On K.O.] off its Trigger", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op16-109-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [

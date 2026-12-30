@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op13AceDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Blue) Portgas.D.Ace - Official Feature Deck",
+  deckId: "OP13-002#14",
   archetype:
     "Red/Blue midrange behind OP13-002, a 3-Life Leader: draw off the damage you take and the 6000s you lose, wall with [Blocker]s, and break through with OP13-057 once both sides are low.",
   gamePlan: [

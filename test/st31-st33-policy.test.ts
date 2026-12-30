@@ -50,8 +50,8 @@ function submit(state: GameState, action: LegalAction): GameState {
 function matchupState(): GameState {
   let state = createGame({
     gameId: "st31-st33-policy",
-    p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-    p2: resolveDeck("(Blue) Kuzan - Starter Deck 33"),
+    p1: resolveDeck("ST21-001#20"),
+    p2: resolveDeck("OP12-040#9"),
     seed: "st31-st33-policy-seed",
   });
   for (const playerId of ["p1", "p2"] as const) {

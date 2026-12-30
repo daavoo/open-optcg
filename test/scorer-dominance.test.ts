@@ -27,8 +27,8 @@ import {
 function position(attacker: string, defenders: Parameters<typeof character>[]) {
   const game = scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "ST21-001#20",
+      "OP12-020#11",
     )
     .seed("scorer-dominance")
     .atTurn(5, { active: "p1" })
@@ -132,8 +132,8 @@ describe("scorer dominance pruning", () => {
 function counterStep(hand: string[]) {
   const game = scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "ST21-001#20",
+      "OP12-020#11",
     )
     .seed("scorer-dominance-counter")
     .atTurn(5, { active: "p1" })
@@ -196,8 +196,8 @@ describe("ST26-005's DON!! −2 once the Leader is already 7000", () => {
   function secondPayment(board: Parameters<typeof character>[] = []) {
     const game = scenario()
       .decks(
-        "(Purple/Black) Monkey.D.Luffy - Starter Deck 26",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "OP09-061#17",
+        "OP12-020#11",
       )
       .seed("scorer-dominance-st26")
       .atTurn(11, { active: "p1" })
@@ -262,8 +262,8 @@ function secondLuffyPayment(options: {
 }) {
   const game = scenario()
     .decks(
-      "(Purple/Black) Monkey.D.Luffy - Starter Deck 26",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "OP09-061#17",
+      "OP12-020#11",
     )
     .seed("scorer-dominance-luffy")
     .atTurn(11, { active: "p1" })
@@ -371,8 +371,8 @@ describe("OP17-058's −2000 on a battle it cannot change", () => {
   ): Game {
     const game = scenario()
       .decks(
-        "(Purple) Kaido - Official Feature Deck",
-        "(Red) Portgas.D.Ace - Official Feature Deck",
+        "OP17-058#25",
+        "OP16-001#23",
       )
       .seed("scorer-dominance-kaido")
       .bareTable()
@@ -477,8 +477,8 @@ describe("a [When Attacking] gated on the attacker's power", () => {
   function gated(given: number) {
     const game = scenario()
       .decks(
-        "(Red) Trafalgar Law - TCGplayer EB-05 Heroines Vol.2",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "OP14-001#8",
+        "OP12-020#11",
       )
       .seed("scorer-dominance-gated")
       .atTurn(5, { active: "p1" })
@@ -545,8 +545,8 @@ describe("OP14-001 Trafalgar Law's swap when no pairing changes anything", () =>
   function lawBoard(board: Parameters<typeof character>[]) {
     const game = scenario()
       .decks(
-        "(Red) Trafalgar Law - TCGplayer EB-05 Heroines Vol.2",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "OP14-001#8",
+        "OP12-020#11",
       )
       .seed("scorer-dominance-swap")
       .atTurn(5, { active: "p1" })
@@ -618,8 +618,8 @@ describe("scorer dominance pruning: 0-Life lethal Counter pass", () => {
   }) {
     let builder = scenario()
       .decks(
-        "(Green) Roronoa Zoro - Starter Deck 32",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP12-020#11",
+        "ST21-001#20",
       )
       .seed("scorer-dominance-0life-pass")
       .atTurn(7, { active: "p1" })
@@ -684,8 +684,8 @@ describe("scorer dominance pruning: 0-Life lethal Counter pass", () => {
   it("prunes pass on 0 Life when a single legal [Counter] Event stops the hit", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Blue) Rocks.D.Xebec - Official Feature Deck",
+        "ST21-001#20",
+        "OP17-039#30",
       )
       .seed("scorer-dominance-0life-event")
       .atTurn(7, { active: "p1" })
@@ -755,8 +755,8 @@ describe("isRedundantModalKeywordGrant", () => {
   it("prunes duplicate modal keyword choices when target already holds those keywords and another choice adds a new one", () => {
     const game = scenario()
       .decks(
-        "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release",
-        "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release",
+        "OP18-060#8",
+        "OP18-079#4",
       )
       .seed("scorer-dominance-modal-kw")
       .atTurn(9, { active: "p1" })

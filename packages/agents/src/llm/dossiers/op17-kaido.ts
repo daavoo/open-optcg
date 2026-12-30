@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17KaidoDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple) Kaido - Official Feature Deck",
+  deckId: "OP17-058#25",
   archetype: "OP-17 Purple Kaido DON!! ramp",
   gamePlan: [
     "Ramp, then out-scale. The curve, counting only this deck's own turns: turn 1 nothing or a 1-DON!! attach; turn 2 EB04-032 Queen or OP17-075 X.Drake; turn 3 a 3-cost ramp body -- OP17-073 Basil Hawkins or OP17-074 Yamato -- or Queen's [Activate: Main] for a fifth DON!!; turn 4-5 EB04-031 King; turn 6-7 you are at 10 DON!! and pick the Kaido the board asks for. Going first is this deck's best start.",

@@ -48,8 +48,8 @@ function submit(state: GameState, action: LegalAction): GameState {
 function shanksState(): GameState {
   let state = createGame({
     gameId: "op17-shanks-policy",
-    p1: resolveDeck("(Purple) Charlotte Katakuri - Starter Deck 34"),
-    p2: resolveDeck("(Green) Shanks - Official Feature Deck"),
+    p1: resolveDeck("OP11-062#10"),
+    p2: resolveDeck("OP17-020#19"),
     seed: "op17-shanks-policy-seed",
   });
   for (let seat = 0; seat < 2; seat += 1) {

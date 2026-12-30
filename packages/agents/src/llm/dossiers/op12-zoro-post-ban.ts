@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op12ZoroPostBanDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green) Roronoa Zoro - OP17 Post-Ban List",
+  deckId: "OP12-020#6",
   archetype:
     "OP12-020 Green Zoro midrange for the OP-17 field: Tashigi loads the Leader with three rested DON!! so it can attack a Character, restand, and attack the Leader, behind a wide curve of Slash bodies that put further bodies into play.",
   gamePlan: [

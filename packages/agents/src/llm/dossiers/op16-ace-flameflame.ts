@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op16AceFlameflameDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red) Portgas.D.Ace - FlameFlame 2026-10-04",
+  deckId: "OP16-001#8",
   archetype:
     "OP-16 Red Portgas.D.Ace Whitebeard Pirates aggro: a wall of 8000-power bodies that the Leader gives [Rush], two 1-cost searchers and a search Stage to find them, two Edward.Newgate top ends, and Counter Events instead of cheap removal Characters.",
   gamePlan: [

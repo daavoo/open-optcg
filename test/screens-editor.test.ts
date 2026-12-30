@@ -17,7 +17,7 @@ import {
 } from "../packages/web/src/screens/editor.js";
 
 function stateFor(
-  deck = deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31"),
+  deck = deckFromBase("ST21-001#20"),
 ): EditorState {
   return {
     target: "p1",
@@ -46,8 +46,8 @@ function stubContext(overrides: Partial<EditorContext> = {}): EditorContext {
   return {
     savedDecks: {},
     setupDecks: {
-      p1: "(Red) Monkey.D.Luffy - Starter Deck 31",
-      p2: "(Yellow) Eustass Kid - Starter Deck 36",
+      p1: "ST21-001#20",
+      p2: "OP10-099#12",
     },
     renderCardDetailDialog: () => "",
     bindCardDetailDialog: () => {},
@@ -174,7 +174,7 @@ describe("deck editor screen render", () => {
     );
     expect(html).toContain("<h1>Choose a base deck</h1>");
     expect(html).toContain(
-      'data-pick-base="(Red) Monkey.D.Luffy - Starter Deck 31"',
+      'data-pick-base="ST21-001#20"',
     );
     expect(html).toContain('data-pick-base="CUSTOM-1"');
     expect(html).toContain("Mine");
@@ -211,7 +211,7 @@ describe("deck editor screen render", () => {
   });
 
   it("spells out what an illegal deck is missing", () => {
-    const deck = deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31");
+    const deck = deckFromBase("ST21-001#20");
     const [overCopied] = Object.keys(deck.cards);
     deck.cards[overCopied!] = 9;
     const html = render(stateFor(deck), stubContext());
@@ -258,7 +258,7 @@ describe("deck overview panel", () => {
     expect(html).toContain("<dt>Named</dt><dd>6</dd>");
 
     const byTypeOnly = render(
-      stateFor(deckFromBase("(Blue) Kuzan - Starter Deck 33")),
+      stateFor(deckFromBase("OP12-040#9")),
       stubContext(),
     );
     expect(byTypeOnly).not.toContain("<dt>None</dt>");
@@ -271,7 +271,7 @@ describe("deck overview panel", () => {
       "</b> Black</span>",
     );
     const dual = render(
-      stateFor(deckFromBase("(Red/Black) Sabo - Starter Deck 35")),
+      stateFor(deckFromBase("OP13-004#34")),
       stubContext(),
     );
     expect(dual).toContain("<span><b>22</b> Red</span>");
@@ -448,7 +448,7 @@ describe("catalog filters", () => {
 });
 
 describe("deck editor save target", () => {
-  const manifest = deckFromBase("(Red) Monkey.D.Luffy - Starter Deck 31");
+  const manifest = deckFromBase("ST21-001#20");
   const saved = {
     "CUSTOM-1": { name: "Red Rush", deck: { id: "CUSTOM-1", ...manifest } },
     "CUSTOM-2": { name: "Red Control", deck: { id: "CUSTOM-2", ...manifest } },

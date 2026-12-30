@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op13AceTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Blue) Portgas.D.Ace - 1st Place OPTCGSim 2026-06-01",
+  deckId: "OP13-002#7",
   archetype:
     "Red/Blue {Whitebeard Pirates} midrange behind OP13-002, as an online event winner builds it: dig and draw early, then land the two Edward.Newgates -- OP16-003 makes the Leader a [Double Attack] -- behind 8000 and 6000 [Blocker]s, with OP09-118 Gol.D.Roger as the finisher.",
   gamePlan: [

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op16YamatoDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black) Yamato - Official Feature Deck",
+  deckId: "OP16-079#18",
   archetype:
     "Black {Land of Wano} trash recursion behind OP16-079: a Leader that gives every {Land of Wano} Character played from your trash [Rush] for the turn, so the deck fills its trash early and plays 8-cost bodies back out of it that attack the turn they land.",
   gamePlan: [

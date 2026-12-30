@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import {
   deckManifests,
-  deckShelf,
   loadDeck,
   validateDeck,
 } from "@one-piece-sim/decks";
@@ -10,9 +9,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { instance, scenario } from "./support/index.js";
 
-const LIST = "(Red) Trafalgar Law - TCGplayer EB-05 Heroines Vol.2";
+const LIST = "OP14-001#8";
 // Katakuri avoids matchup modules intercepting ahead of the deck's own rules.
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP14-001";
 
 describe("the TCGplayer EB-05 Law list", () => {
@@ -25,7 +24,6 @@ describe("the TCGplayer EB-05 Law list", () => {
       format: "standard",
       errors: [],
     });
-    expect(deckShelf(LIST)).toBe("tournament");
   });
 });
 

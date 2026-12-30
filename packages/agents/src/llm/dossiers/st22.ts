@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st22Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Ace & Newgate - Starter Deck 22",
+  deckId: "ST22-001#3",
   archetype:
     "ST-22 Blue Whitebeard Pirates: a card-flow midrange deck whose payoffs reveal the top of its own deck, closing with a 7-cost Oden that refuses removal and a 9-cost Double Attack Newgate",
   gamePlan: [

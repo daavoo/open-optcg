@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st10LuffyLadderDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Purple) Monkey.D.Luffy - OP18 Ladder List",
+  deckId: "ST10-002#11",
   archetype:
     "Red/Purple Straw Hat 6000-power ramp midrange: leverages ST10-002 Monkey.D.Luffy's 6000 base power and free ramp at 0 or 8+ DON!! to race into OP05-119 Luffy, P-107 Roger, and EB04-007 Zoro.",
   gamePlan: [

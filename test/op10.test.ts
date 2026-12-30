@@ -13,8 +13,8 @@ import { character, covers, instance, scenario } from "./support/index.js";
 const table = (seed: string) =>
   scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "ST21-001#20",
+      "OP12-020#11",
     )
     .seed(seed)
     .atTurn(11, { active: "p1" })
@@ -23,8 +23,8 @@ const table = (seed: string) =>
 const defending = (seed: string) =>
   scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "ST21-001#20",
+      "OP12-020#11",
     )
     .seed(seed)
     .atTurn(12, { active: "p2" })
@@ -861,8 +861,8 @@ describe("OP10-079 God Thread and OP10-080 Little Black Bears", () => {
   function triggered(seed: string, cardNumber: string) {
     return scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed(seed)
       .atTurn(5, { active: "p2" })
@@ -997,8 +997,8 @@ describe("OP10 Dressrosa Events", () => {
   function triggeredDressrosa(seed: string, cardNumber: string) {
     return scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed(seed)
       .atTurn(5, { active: "p2" })

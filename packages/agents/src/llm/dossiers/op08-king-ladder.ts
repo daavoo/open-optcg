@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op08KingLadderDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple/Black) King - OP18 Ladder List",
+  deckId: "OP08-057#0",
   archetype:
     "Purple/Black Animal Kingdom Pirates big-body ramp/control: uses OP08-057 King's optional DON!! -2 to draw when low on hand or reduce an opposing Character's cost, bridging into 9- and 10-cost bosses.",
   gamePlan: [

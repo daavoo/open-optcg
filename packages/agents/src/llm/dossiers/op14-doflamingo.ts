@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op14DoflamingoDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple) Donquixote Doflamingo - Official Feature Deck",
+  deckId: "OP14-060#11",
   archetype:
     "Purple {Donquixote Pirates} control behind OP14-060: a Leader whose [On Your Opponent's Attack] [Once Per Turn] returns 1 DON!! to change the attack's target to your Leader or one of your {Donquixote Pirates} Characters, with a board of [On K.O.] bodies that pay back what the redirect costs.",
   gamePlan: [

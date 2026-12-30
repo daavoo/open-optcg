@@ -17,7 +17,7 @@ import { resolveDeck } from "@one-piece-sim/decks";
 
 const input = {
   gameId: "st31-test",
-  p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+  p1: resolveDeck("ST21-001#20"),
   p2: resolveDeck("FIXTURE-BLUE"),
   seed: "st31-fixed-seed",
 };
@@ -1038,7 +1038,7 @@ describe("ST31 rules", () => {
   it("plays a complete ST31 game through external observations", async () => {
     const service = new GameService();
     let observation = service.create({
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p1: resolveDeck("ST21-001#20"),
       p2: resolveDeck("FIXTURE-BLUE"),
       seed: "st31-fixed-seed",
     });

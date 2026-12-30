@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st14LuffyLadderDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black) Monkey.D.Luffy - OP18 Ladder List",
+  deckId: "ST14-001#0",
   archetype:
     "Black Straw Hat / Elbaph midrange: uses ST14-001 Monkey.D.Luffy's attached-DON!! cost boost to keep your Characters out of low-cost removal range and buff the Leader once an 8-cost body lands.",
   gamePlan: [

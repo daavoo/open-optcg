@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cards, registerCards, type CardRecord } from "@one-piece-sim/cards";
-import { resolveDeck, STARTER_DECK_IDS } from "@one-piece-sim/decks";
+import { resolveDeck, SELECTABLE_DECK_IDS } from "@one-piece-sim/decks";
 import { GameService } from "@one-piece-sim/engine-core";
 
 const hostBlocker: CardRecord = {
@@ -25,7 +25,7 @@ describe("registerCards", () => {
   });
 
   it("refuses a card number the engine already ships", () => {
-    const deck = resolveDeck(STARTER_DECK_IDS[0]);
+    const deck = resolveDeck(SELECTABLE_DECK_IDS[0]!);
     const shipped = deck.cards[0]!;
     const before = cards.require(shipped);
     expect(() => {
@@ -35,7 +35,7 @@ describe("registerCards", () => {
   });
 
   it("plays a registered card through GameService, Blocker included", () => {
-    const opponent = resolveDeck(STARTER_DECK_IDS[0]);
+    const opponent = resolveDeck(SELECTABLE_DECK_IDS[0]!);
     const host = {
       ...opponent,
       cards: opponent.cards.map((card, index) =>

@@ -5,8 +5,8 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { character, copies, instance, scenario } from "./support/index.js";
 
 const SENGOKU_LEADER = "OP16-060";
-const SENGOKU_DECK = "(Purple) Sengoku - Official Feature Deck";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const SENGOKU_DECK = "OP16-060#4";
+const OPPONENT = "OP11-062#10";
 
 const KUZAN = "OP16-063";
 const SAKAZUKI = "OP16-065";

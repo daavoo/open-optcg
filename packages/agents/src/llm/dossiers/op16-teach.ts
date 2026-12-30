@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op16TeachDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black/Yellow) Marshall.D.Teach - Official Feature Deck",
+  deckId: "OP16-080#14",
   archetype:
     "Black/Yellow Marshall.D.Teach attack-redirection control: raise your own Characters out of removal range, then choose which of them each attack hits, paying with a [Trigger] card from hand and cashing the K.O. for cards",
   gamePlan: [

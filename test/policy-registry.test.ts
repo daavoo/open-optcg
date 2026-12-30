@@ -140,8 +140,8 @@ describe("policy registry", () => {
     const play = async (): Promise<GameObservation> => {
       const service = new GameService();
       let observation = service.create({
-        p1: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
-        p2: resolveDeck("(Purple) Charlotte Katakuri - Starter Deck 34"),
+        p1: resolveDeck("OP12-020#11"),
+        p2: resolveDeck("OP11-062#10"),
         seed: "registry-isolation",
         startingPlayer: "p1",
       });

@@ -59,8 +59,8 @@ for (let index = 0; index < process.argv.length; index += 1) {
   else flags.set(key, "true");
 }
 
-let leftDeck = flags.get("left") ?? "(Red) Monkey.D.Luffy - Starter Deck 31";
-let rightDeck = flags.get("right") ?? "(Purple) Enel - Official Feature Deck";
+let leftDeck = flags.get("left") ?? "ST21-001#20";
+let rightDeck = flags.get("right") ?? "OP15-058#25";
 const selectedIndices = flags.get("indices")
   ? flags
       .get("indices")!

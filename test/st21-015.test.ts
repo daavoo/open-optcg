@@ -18,7 +18,7 @@ import {
 
 const input = {
   gameId: "st21-015-test",
-  p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+  p1: resolveDeck("ST21-001#20"),
   p2: resolveDeck("FIXTURE-BLUE"),
   seed: "st21-015-seed",
 };
@@ -269,8 +269,8 @@ describe("ST21-015 Roronoa Zoro gains [Rush] from the Leader's gift", () => {
   function zoroPlayed() {
     const game = position()
       .decks(
-        "(Red) Monkey.D.Luffy - Open OPTCG",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#7",
+        "OP12-020#11",
       )
       .seed("st21-015-rush")
       .atTurn(3, { active: "p1" })

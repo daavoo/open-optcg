@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st35Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Black) Sabo - Starter Deck 35",
+  deckId: "OP13-004#34",
   archetype:
     "Base ST35 Red/Black Revolutionary Army: inflate a Character's cost to 8 to switch on a field-wide +1000, fed by rested DON!! gifts and protected by redirection effects",
   gamePlan: [

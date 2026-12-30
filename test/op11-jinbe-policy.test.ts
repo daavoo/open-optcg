@@ -4,9 +4,9 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-const JINBE = "(Green) Jinbe - Official Feature Deck";
+const JINBE = "OP11-021#4";
 // Teach (control) prevents matchup modules or aggro gates from intercepting.
-const OPPONENT = "(Black/Yellow) Marshall.D.Teach - Official Feature Deck";
+const OPPONENT = "OP16-080#14";
 const LEADER = "OP11-021";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

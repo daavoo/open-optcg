@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17KaidoTcgmmDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple) Kaido - TCG Match Making EB05 2026-11-12 #5",
+  deckId: "OP17-058#8",
   archetype:
     "OP-17 Purple Kaido DON!! ramp as the EB-05 field builds it: the King, Queen, Basil Hawkins and Yamato ramp core, two 1-cost searches (OP07-077 and EB05-037 Black Maria) to find King, and a top end of 9-costs -- OP17-061 Lead Performers and OP17-065 Queen -- with four EB04-030 Kaido as the 7-cost swing. No cost-10 body.",
   gamePlan: [
@@ -26,7 +26,7 @@ export const op17KaidoTcgmmDossier: DeckStrategyDossier = {
     "OP17-061 Lead Performers is late-game value, not a way to reach King early: its free play is for the second King or the 9-cost Queen once the 9 DON!! are there.",
   ],
   commonVariants: [
-    'The OP-17 tournament field\'s Kaido lists ("(Purple) Kaido - Open OPTCG", now a training list) play four OP17-062 and three OP17-063 Kaido and three ST34-004 Charlotte Linlin as cost-10 finishers, OP08-074 Black Maria and OP08-077 Conquest of the Sea, where this list runs the 9-costs, Nola, X.Drake and EB05-037 Black Maria.',
+    'The OP-17 tournament field\'s Kaido lists ("OP17-058#20", now a training list) play four OP17-062 and three OP17-063 Kaido and three ST34-004 Charlotte Linlin as cost-10 finishers, OP08-074 Black Maria and OP08-077 Conquest of the Sea, where this list runs the 9-costs, Nola, X.Drake and EB05-037 Black Maria.',
     "Bandai's feature deck under the same Leader cuts the search and the off-set cards for four OP17-060 Ulti & Page One, four OP17-068 Sasaki, three OP17-069 Jack and two OP17-078 Drunken Dragon Bagua. Against it expect more cost-9 bodies and X.Drake's discard, and no search.",
   ],
   commonCombos: [

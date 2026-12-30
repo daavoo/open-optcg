@@ -28,10 +28,10 @@ const ROWS = new Map(
 );
 
 const GUNKO_DECK =
-  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release";
-const SPANDAM_DECK = "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release";
-const RED_DECK = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const GREEN_DECK = "(Green) Roronoa Zoro - Starter Deck 32";
+  "OP18-060#8";
+const SPANDAM_DECK = "OP18-079#4";
+const RED_DECK = "ST21-001#20";
+const GREEN_DECK = "OP12-020#11";
 
 describe("rules-complete v10 option semantics & encoding", () => {
   it("encodes OP18-085 Cerberus + OP18-119 Saint Shamrock across play, activate, target, and modal choice", () => {
@@ -213,7 +213,7 @@ describe("rules-complete v10 option semantics & encoding", () => {
 
   it("distinguishes top vs bottom stack placement on order-to-bottom with alternate destination (ST38-005)", () => {
     const game = scenario()
-      .decks("(Blue/Black) Mr.0(Crocodile) - Starter Deck 38", GREEN_DECK)
+      .decks("ST38-001#30", GREEN_DECK)
       .seed("order-alternate-v10")
       .atTurn(7, { active: "p1" })
       .bareTable()
@@ -275,8 +275,8 @@ describe("rules-complete v10 option semantics & encoding", () => {
   it("computes candidate-specific powerDelta on set-base-power (EB04-010) and splits active vs rested DON!! ramp", () => {
     const game = scenario()
       .decks(
-        "(Purple) Kaido - Official Feature Deck",
-        "(Purple) Charlotte Katakuri - Starter Deck 34",
+        "OP17-058#25",
+        "OP11-062#10",
       )
       .seed("base-power-and-ramp-v10")
       .atTurn(9, { active: "p1" })
@@ -341,7 +341,7 @@ describe("rules-complete v10 option semantics & encoding", () => {
   it("never leaks hidden opponent deck-top cost across OP11-081 cost-guess branches", () => {
     const buildWithOpponentTop = (topCard: string) => {
       const g = scenario()
-        .decks("(Purple) Charlotte Katakuri - Starter Deck 34", GREEN_DECK)
+        .decks("OP11-062#10", GREEN_DECK)
         .seed("hidden-deck-top-guard-op11-081")
         .atTurn(9, { active: "p1" })
         .bareTable()

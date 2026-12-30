@@ -15,8 +15,8 @@ import {
   type Game,
 } from "./support/index.js";
 
-const P1 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const P2 = "(Green) Roronoa Zoro - Starter Deck 32";
+const P1 = "ST21-001#20";
+const P2 = "OP12-020#11";
 
 const table = (seed: string) =>
   scenario().decks(P1, P2).seed(seed).atTurn(11, { active: "p1" });
@@ -2473,7 +2473,7 @@ describe("EB04-055 Bartholomew Kuma's Trigger", () => {
 
   it("plays itself behind a Revolutionary Army Leader at five combined Life", () => {
     const game = scenario()
-      .decks(P1, "(Red/Black) Sabo - Starter Deck 35")
+      .decks(P1, "OP13-004#34")
       .seed("eb04-055-trigger")
       .atTurn(11, { active: "p1" })
       .withBoard("p1", [character("attacker", "ST31-002", { playedTurn: 1 })])
@@ -2489,7 +2489,7 @@ describe("EB04-055 Bartholomew Kuma's Trigger", () => {
 
   it("stays in hand while the two Life totals are still high", () => {
     const game = scenario()
-      .decks(P1, "(Red/Black) Sabo - Starter Deck 35")
+      .decks(P1, "OP13-004#34")
       .seed("eb04-055-trigger-high")
       .atTurn(11, { active: "p1" })
       .withBoard("p1", [character("attacker", "ST31-002", { playedTurn: 1 })])

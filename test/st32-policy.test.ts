@@ -51,8 +51,8 @@ function submit(state: GameState, action: LegalAction): GameState {
 function st32State(): GameState {
   let state = createGame({
     gameId: "st32-policy",
-    p1: resolveDeck("(Purple) Charlotte Katakuri - Starter Deck 34"),
-    p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
+    p1: resolveDeck("OP11-062#10"),
+    p2: resolveDeck("OP12-020#11"),
     seed: "st32-policy-seed",
   });
   for (let seat = 0; seat < 2; seat += 1) {

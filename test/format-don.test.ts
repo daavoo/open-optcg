@@ -59,8 +59,8 @@ describe("spending DON!! on a Character that cannot use it", () => {
   function attachmentTurn(selfBoard: ReturnType<typeof character>[]) {
     return scenario()
       .decks(
-        "(Purple) Charlotte Katakuri - Starter Deck 34",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "OP11-062#10",
+        "OP12-020#11",
       )
       .seed("format-dead-attachment")
       .bareTable()
@@ -93,8 +93,8 @@ describe("spending DON!! on a Character that cannot use it", () => {
     const leaderOnly = (activeDon: number) =>
       scenario()
         .decks(
-          "(Purple) Charlotte Katakuri - Starter Deck 34",
-          "(Green) Roronoa Zoro - Starter Deck 32",
+          "OP11-062#10",
+          "OP12-020#11",
         )
         .seed(`format-dead-attachment-2-${activeDon}`)
         .bareTable()
@@ -122,8 +122,8 @@ describe("spending DON!! on a Character that cannot use it", () => {
   it("vetoes the DON!! on a body that is offered no attack at all", () => {
     const game = scenario()
       .decks(
-        "(Purple) Charlotte Katakuri - Starter Deck 34",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "OP11-062#10",
+        "OP12-020#11",
       )
       .seed("format-dead-attachment-3")
       .bareTable()
@@ -139,8 +139,8 @@ describe("dead opening play", () => {
   function openingHand(turn: number, active: "p1" | "p2", cardNumber: string) {
     return scenario()
       .decks(
-        "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "OP09-062#6",
+        "OP12-020#11",
       )
       .seed("format-dead-opening-play")
       .bareTable()
@@ -195,8 +195,8 @@ describe("pre-combat attachment", () => {
   function openingTurn(turn: number, active: "p1" | "p2") {
     return scenario()
       .decks(
-        "(Purple) Charlotte Katakuri - Starter Deck 34",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "OP11-062#10",
+        "OP12-020#11",
       )
       .seed("format-pre-combat-attachment")
       .bareTable()
@@ -247,8 +247,8 @@ describe("pre-combat attachment", () => {
   it("leaves an opening Character attachment alone", () => {
     const game = scenario()
       .decks(
-        "(Purple) Charlotte Katakuri - Starter Deck 34",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "OP11-062#10",
+        "OP12-020#11",
       )
       .seed("format-pre-combat-attachment-2")
       .bareTable()
@@ -264,8 +264,8 @@ describe("dead ramp", () => {
   function robinAttacks(donDeck: number) {
     const game = scenario()
       .decks(
-        "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP09-062#6",
+        "ST21-001#20",
       )
       .seed("format-dead-ramp")
       .bareTable()
@@ -326,8 +326,8 @@ describe("capped ramp", () => {
   function robinAttacks(donDeck: number) {
     const game = scenario()
       .decks(
-        "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP09-062#6",
+        "ST21-001#20",
       )
       .seed("format-capped-ramp")
       .bareTable()
@@ -401,8 +401,8 @@ describe("inert activation detection", () => {
   function rageTurn(opponentBoard: ReturnType<typeof character>[] = []) {
     return scenario()
       .decks(
-        "(Black) Monkey.D.Luffy - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP17-079#24",
+        "ST21-001#20",
       )
       .seed("format-inert-rage")
       .bareTable()
@@ -444,8 +444,8 @@ describe("inert activation detection", () => {
   function bounceInto(opponentBoard: ReturnType<typeof character>[]) {
     return scenario()
       .decks(
-        "(Blue) Rocks.D.Xebec - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP17-039#30",
+        "ST21-001#20",
       )
       .seed("format-inert-bounce")
       .bareTable()
@@ -479,8 +479,8 @@ describe("inert activation detection", () => {
     return (
       scenario()
         .decks(
-          "(Black) Monkey.D.Luffy - Official Feature Deck",
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "OP17-079#24",
+          "ST21-001#20",
         )
         .seed("format-inert-durable")
         .bareTable()
@@ -517,8 +517,8 @@ describe("inert activation detection", () => {
   function kongGun(opponentBoard: ReturnType<typeof character>[]) {
     return scenario()
       .decks(
-        "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP13-004#7",
+        "ST21-001#20",
       )
       .seed("format-inert-kong")
       .bareTable()
@@ -552,7 +552,7 @@ describe("inert activation detection", () => {
   it("plays something else rather than burning the Event for nothing", async () => {
     const observation = observe(rageTurn().state, "p1");
     const action = await createRulesAgent(
-      "(Black) Monkey.D.Luffy - Official Feature Deck",
+      "OP17-079#24",
     ).chooseAction(observation);
     expect(action.type).not.toBe("activate-main");
   });
@@ -561,8 +561,8 @@ describe("inert activation detection", () => {
     function aslTurn(opponentBoard: ReturnType<typeof character>[] = []) {
       return scenario()
         .decks(
-          "(Red) Portgas.D.Ace - Official Feature Deck",
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "OP16-001#23",
+          "ST21-001#20",
         )
         .seed("format-inert-asl")
         .bareTable()
@@ -604,8 +604,8 @@ describe("inert activation detection", () => {
     it("does not flag a price whose neighbour gives a rested DON!!", () => {
       const built = scenario()
         .decks(
-          "(Red) Portgas.D.Ace - Official Feature Deck",
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "OP16-001#23",
+          "ST21-001#20",
         )
         .seed("format-inert-camie")
         .bareTable()
@@ -623,8 +623,8 @@ describe("inert activation detection", () => {
     it("does not flag a price whose neighbour draws", () => {
       const built = scenario()
         .decks(
-          "(Red) Portgas.D.Ace - Official Feature Deck",
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "OP16-001#23",
+          "ST21-001#20",
         )
         .seed("format-inert-mr3")
         .bareTable()
@@ -645,8 +645,8 @@ describe("don-reservation: the last payable DON!! and the ability it completes",
   const lastPayableDon = (leaderAttached: number) =>
     scenario()
       .decks(
-        "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "OP13-004#7",
+        "OP12-020#11",
       )
       .seed("don-reservation-aura")
       .atTurn(5, { active: "p1" })
@@ -690,8 +690,8 @@ describe("don-reservation: the last payable DON!! and the ability it completes",
   it("reserves it for a Leader whose [DON!! xN] buys one unit", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("don-reservation-single-unit")
       .atTurn(5, { active: "p1" })
@@ -721,8 +721,8 @@ describe("dead ramp trigger detection", () => {
   function gammaKnifeFlip(donDeck: number) {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Purple) Enel - Official Feature Deck",
+        "ST21-001#20",
+        "OP15-058#25",
       )
       .seed("format-dead-ramp-trigger")
       .bareTable()
@@ -784,7 +784,7 @@ describe("dead ramp trigger detection", () => {
   it("takes the Life card into hand instead, through the deck's own agent", async () => {
     const game = gammaKnifeFlip(0);
     const action = await createRulesAgent(
-      "(Purple) Enel - Official Feature Deck",
+      "OP15-058#25",
     ).chooseAction(observe(game.state, "p2"));
     expect(action).toMatchObject({ type: "resolve-trigger", optionId: "skip" });
 
@@ -797,7 +797,7 @@ describe("dead ramp trigger detection", () => {
   it("still activates the Trigger when a DON!! is there to add", async () => {
     const game = gammaKnifeFlip(1);
     const action = await createRulesAgent(
-      "(Purple) Enel - Official Feature Deck",
+      "OP15-058#25",
     ).chooseAction(observe(game.state, "p2"));
     expect(action).toMatchObject({
       type: "resolve-trigger",
@@ -813,8 +813,8 @@ describe("a [DON!! xN] the turn cannot reach", () => {
     return (
       scenario()
         .decks(
-          "(Green/Yellow) Yamato - Official Feature Deck",
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "OP06-022#7",
+          "ST21-001#20",
         )
         .seed("don-shortfall-yamato")
         .bareTable()
@@ -870,7 +870,7 @@ describe("a [DON!! xN] the turn cannot reach", () => {
   it("puts the last DON!! on the Leader instead, through the deck's own agent", async () => {
     const game = yamatoTurn(1);
     const agent = createRulesAgent(
-      "(Green/Yellow) Yamato - Official Feature Deck",
+      "OP06-022#7",
     );
     const attachments: string[] = [];
     for (let step = 0; step < 12; step += 1) {

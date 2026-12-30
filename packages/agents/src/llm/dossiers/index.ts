@@ -131,161 +131,161 @@ import { st38CrocodileLadderDossier } from "./st38-crocodile-ladder.js";
 import type { DeckStrategyDossier } from "./types.js";
 
 const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
-  "(Red) Monkey.D.Luffy - Starter Deck 31": st31Dossier,
-  "(Green) Roronoa Zoro - Starter Deck 32": st32Dossier,
-  "(Blue) Kuzan - Starter Deck 33": st33Dossier,
-  "(Purple) Charlotte Katakuri - Starter Deck 34": st34Dossier,
-  "(Red/Black) Sabo - Starter Deck 35": st35Dossier,
-  "(Yellow) Eustass Kid - Starter Deck 36": st36Dossier,
-  "(Red/Blue) Monkey.D.Luffy - Starter Deck 37": st37Dossier,
-  "(Blue/Black) Mr.0(Crocodile) - Starter Deck 38": st38Dossier,
-  "(Blue/Yellow) Nami - Official Feature Deck": op16NamiDossier,
-  "(Black/Yellow) Marshall.D.Teach - Official Feature Deck": op16TeachDossier,
-  "(Purple) Enel - Official Feature Deck": op16EnelDossier,
-  "(Purple) Sengoku - Official Feature Deck": op16SengokuDossier,
-  "(Red/Green) Krieg - Official Feature Deck": op15KriegDossier,
-  "(Yellow) Charlotte Linlin - Official Feature Deck": op17LinlinDossier,
-  "(Red/Blue) Lucy - Official Feature Deck": op15LucyDossier,
-  "(Blue) Rebecca - Official Feature Deck": op15RebeccaDossier,
-  "(Black) Imu - Official Feature Deck": op13ImuDossier,
-  "(Green/Black) Brook - Official Feature Deck": op15BrookDossier,
-  "(Yellow) Monkey.D.Luffy - Official Feature Deck": op15LuffyDossier,
-  "(Red/Blue) Nefeltari Vivi - Official Feature Deck": eb03ViviDossier,
-  "(Red) Trafalgar Law - Official Feature Deck": op14LawDossier,
-  "(Blue/Yellow) Boa Hancock - Official Feature Deck": op14HancockDossier,
-  "(Blue) Jinbe - Official Feature Deck": op14JinbeDossier,
-  "(Black) Yamato - Official Feature Deck": op16YamatoDossier,
-  "(Black) Crocodile - Official Feature Deck": op14CrocodileDossier,
-  "(Black/Yellow) Gecko Moria - Official Feature Deck": op14MoriaDossier,
-  "(Black/Yellow) Koala - Official Feature Deck": op12KoalaDossier,
-  "(Green/Purple) Monkey.D.Luffy - Official Feature Deck": eb02LuffyDossier,
-  "(Green/Yellow) Shirahoshi - Official Feature Deck": op11ShirahoshiDossier,
-  "(Blue/Purple) Vinsmoke Reiju - Top 32 Regional 2025-09-27":
+  "ST21-001#20": st31Dossier,
+  "OP12-020#11": st32Dossier,
+  "OP12-040#9": st33Dossier,
+  "OP11-062#10": st34Dossier,
+  "OP13-004#34": st35Dossier,
+  "OP10-099#12": st36Dossier,
+  "ST37-001#14": st37Dossier,
+  "ST38-001#30": st38Dossier,
+  "OP11-041#14": op16NamiDossier,
+  "OP16-080#14": op16TeachDossier,
+  "OP15-058#25": op16EnelDossier,
+  "OP16-060#4": op16SengokuDossier,
+  "OP15-001#11": op15KriegDossier,
+  "OP17-099#16": op17LinlinDossier,
+  "OP15-002#6": op15LucyDossier,
+  "OP15-039#4": op15RebeccaDossier,
+  "OP13-079#10": op13ImuDossier,
+  "OP15-022#13": op15BrookDossier,
+  "OP15-098#11": op15LuffyDossier,
+  "EB03-001#16": eb03ViviDossier,
+  "OP14-001#24": op14LawDossier,
+  "OP14-041#17": op14HancockDossier,
+  "OP14-040#6": op14JinbeDossier,
+  "OP16-079#18": op16YamatoDossier,
+  "OP14-079#33": op14CrocodileDossier,
+  "OP14-080#15": op14MoriaDossier,
+  "OP12-081#16": op12KoalaDossier,
+  "EB02-010#11": eb02LuffyDossier,
+  "OP11-022#14": op11ShirahoshiDossier,
+  "OP06-042#1":
     op06ReijuRegionalDossier,
-  "(Red/Blue) Portgas.D.Ace - Official Feature Deck": op13AceDossier,
-  "(Blue/Purple) Sanji - Official Feature Deck": op12SanjiDossier,
-  "(Blue/Black) Usopp - Official Feature Deck": op10UsoppDossier,
-  "(Green) Jinbe - Official Feature Deck": op11JinbeDossier,
-  "(Blue) Buggy - Official Feature Deck": op09BuggyDossier,
-  "(Red) Silvers Rayleigh - Official Feature Deck": op12RayleighDossier,
-  "(Purple) Donquixote Doflamingo - Official Feature Deck":
+  "OP13-002#14": op13AceDossier,
+  "OP12-041#5": op12SanjiDossier,
+  "OP10-042#0": op10UsoppDossier,
+  "OP11-021#4": op11JinbeDossier,
+  "OP09-042#28": op09BuggyDossier,
+  "OP12-001#4": op12RayleighDossier,
+  "OP14-060#11":
     op14DoflamingoDossier,
-  "(Red/Purple) Gol.D.Roger - Official Feature Deck": op13RogerDossier,
-  "(Green/Blue) Monkey.D.Luffy - Official Feature Deck": op16LuffyDossier,
-  "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10":
+  "OP13-003#8": op13RogerDossier,
+  "OP16-022#18": op16LuffyDossier,
+  "OP13-004#7":
     op13SaboTcgmmDossier,
-  "(Green) Shanks - Official Feature Deck": op17ShanksDossier,
-  "(Red) Portgas.D.Ace - Official Feature Deck": op16AceDossier,
-  "(Blue) Rocks.D.Xebec - TCG Match Making EB05 2026-11-12 #1":
+  "OP17-020#19": op17ShanksDossier,
+  "OP16-001#23": op16AceDossier,
+  "OP17-039#5":
     op17XebecTcgmmDossier,
-  "(Purple/Yellow) Charlotte Pudding - Open OPTCG": op08PuddingDossier,
-  "(Green) Roronoa Zoro - OP17 Post-Ban List": op12ZoroPostBanDossier,
-  "(Blue) Kuzan - 1st Place Bandai Hiroshima": st33KuzanTournamentDossier,
-  "(Blue/Yellow) Boa Hancock - 25th Place ChinoizeCup #105":
+  "OP08-058#9": op08PuddingDossier,
+  "OP12-020#6": op12ZoroPostBanDossier,
+  "OP12-040#4": st33KuzanTournamentDossier,
+  "OP14-041#8":
     op14HancockTournamentDossier,
-  "(Blue) Buggy - TCG Match Making EB05 2026-11-12 #3": op09BuggyTcgmmDossier,
-  "(Red) Trafalgar Law - TCGplayer EB-05 Heroines Vol.2":
+  "OP09-042#7": op09BuggyTcgmmDossier,
+  "OP14-001#8":
     op14LawTcgplayerDossier,
-  "(Green/Yellow) Nico Robin - TCG Match Making EB05 2026-11-12 #4":
+  "EB05-010#7":
     eb05RobinTcgmmDossier,
-  "(Purple/Yellow) Donquixote Rosinante - TCG Match Making EB05 2026-11-12 #9":
+  "OP12-061#8":
     op12RosinanteTcgmmDossier,
-  "(Blue) Rocks.D.Xebec - Official Feature Deck": op17XebecDossier,
-  "(Black) Monkey.D.Luffy - Official Feature Deck": op17LuffyDossier,
-  "(Black) Monkey.D.Luffy - Open OPTCG 2026-11-23": op17LuffyOpenDossier,
-  "(Purple) Kaido - Official Feature Deck": op17KaidoDossier,
-  "(Purple) Kaido - TCG Match Making EB05 2026-11-12 #5": op17KaidoTcgmmDossier,
-  "(Green/Yellow) Yamato - Official Feature Deck": op06YamatoDossier,
-  "(Red/Yellow) Jewelry Bonney - Official Feature Deck": eb04BonneyDossier,
-  "(Red) Edward.Newgate - Official Feature Deck": op17NewgateDossier,
-  "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1":
+  "OP17-039#30": op17XebecDossier,
+  "OP17-079#24": op17LuffyDossier,
+  "OP17-079#16": op17LuffyOpenDossier,
+  "OP17-058#25": op17KaidoDossier,
+  "OP17-058#8": op17KaidoTcgmmDossier,
+  "OP06-022#7": op06YamatoDossier,
+  "EB04-001#13": eb04BonneyDossier,
+  "OP17-001#13": op17NewgateDossier,
+  "OP09-062#6":
     op09RobinDossier,
-  "(Purple) Monkey.D.Luffy - Starter Deck 18": st18Dossier,
-  "(Blue) Ace & Newgate - Starter Deck 22": st22Dossier,
-  "(Red) Shanks - Starter Deck 23": st23Dossier,
-  "(Purple/Black) Monkey.D.Luffy - Starter Deck 26": st26Dossier,
-  "(Black) Marshall.D.Teach - Starter Deck 27": st27Dossier,
-  "(Yellow) Monkey.D.Luffy - Starter Deck 29": st29Dossier,
-  "(Red/Green) Luffy & Ace - Starter Deck 30": st30Dossier,
-  "(Red/Green) Luffy & Ace - 2nd Place CDMX Regional 2026-09-19":
+  "OP05-060#7": st18Dossier,
+  "ST22-001#3": st22Dossier,
+  "OP09-001#8": st23Dossier,
+  "OP09-061#17": st26Dossier,
+  "OP09-081#44": st27Dossier,
+  "ST29-001#16": st29Dossier,
+  "ST30-001#25": st30Dossier,
+  "ST30-001#6":
     st30LuffyAceCdmxDossier,
-  "(Yellow) Monkey.D.Luffy - 1st Place Store Battle 2026-07-15":
+  "ST29-001#8":
     st29LuffyTournamentDossier,
-  "(Purple) Charlotte Katakuri - 1st Place Store Battle 2026-08-02":
+  "OP11-062#4":
     op11KatakuriTournamentDossier,
-  "(Purple) Monkey.D.Luffy - 1st Place Store Battle 2026-09-10":
+  "OP05-060#1":
     op05LuffyStoreBattle2026Dossier,
-  "(Yellow) Eustass Kid - 1st Place ChinoizeCup #94": op10KidChinoizeDossier,
-  "(Green/Yellow) Shirahoshi - 3rd Place ChinoizeCup #125":
+  "OP10-099#4": op10KidChinoizeDossier,
+  "OP11-022#3":
     op11ShirahoshiTournamentDossier,
-  "(Blue/Purple) Sanji - ChinoizeCup #116": op12SanjiTournamentDossier,
-  "(Green/Yellow) Yamato - 1st Place Pirates Party 2026-09-20":
+  "OP12-041#1": op12SanjiTournamentDossier,
+  "OP06-022#4":
     op06YamatoTournamentDossier,
-  "(Yellow) Vegapunk - 1st Place Store Battle 2026-06-19":
+  "OP07-097#1":
     op07VegapunkStoreBattleDossier,
-  "(Red) Shanks - 1st Place Store Battle 2026-06-13":
+  "OP09-001#4":
     op09ShanksStoreBattleDossier,
-  "(Red/Purple) Gol.D.Roger - 1st Place OPTCGSim 2026-04-22":
+  "OP13-003#4":
     op13RogerTournamentDossier,
-  "(Red/Blue) Nefeltari Vivi - 1st Place Store Battle 2026-05-28":
+  "EB03-001#8":
     eb03ViviTournamentDossier,
-  "(Purple) Donquixote Doflamingo - 1st Place Store Battle 2026-01-30":
+  "OP14-060#4":
     op14DoflamingoTournamentDossier,
-  "(Black/Yellow) Koala - 30th Place ChinoizeCup #113":
+  "OP12-081#7":
     op12KoalaTournamentDossier,
-  "(Black/Yellow) Gecko Moria - 5th Place ChinoizeCup #120":
+  "OP14-080#8":
     op14MoriaTournamentDossier,
-  "(Green) Shanks - 16th Place Rumble League #9": op17ShanksTournamentDossier,
-  "(Purple) Enel - 2nd Place ChinoizeCup 2026-08-25": op15EnelChinoizeDossier,
-  "(Red) Silvers Rayleigh - 4th Place ChinoizeCup #124":
+  "OP17-020#7": op17ShanksTournamentDossier,
+  "OP15-058#9": op15EnelChinoizeDossier,
+  "OP12-001#0":
     op12RayleighTournamentDossier,
-  "(Red/Yellow) Jewelry Bonney - 13th Place ChinoizeCup #104":
+  "EB04-001#6":
     eb04BonneyTournamentDossier,
-  "(Blue) Jinbe - 11th Place ChinoizeCup #120": op14JinbeTournamentDossier,
-  "(Red/Blue) Portgas.D.Ace - 1st Place OPTCGSim 2026-06-01":
+  "OP14-040#0": op14JinbeTournamentDossier,
+  "OP13-002#7":
     op13AceTournamentDossier,
-  "(Yellow) Enel - TCG Match Making EB05 2026-11-12 #6": op05EnelTcgmmDossier,
-  "(Green/Purple) Monkey.D.Luffy - 1st Place Store Championship 2026-04-25":
+  "OP05-098#6": op05EnelTcgmmDossier,
+  "EB02-010#4":
     eb02LuffyTournamentDossier,
-  "(Green) Jinbe - 1st Place Shop Event 2026-09-16": op11JinbeTournamentDossier,
-  "(Purple/Black) Monkey.D.Luffy - 1st Place 2v2 2025-06-13":
+  "OP11-021#0": op11JinbeTournamentDossier,
+  "OP09-061#4":
     op09LuffyTournamentDossier,
-  "(Red) Monkey.D.Luffy - Open OPTCG": st21LuffyOpenDossier,
-  "(Yellow) Charlotte Linlin - ChinoizeCup #121": op17LinlinTournamentDossier,
-  "(Red/Green) Monkey.D.Luffy - 1st Place Hiroshima CS S2 2026-12-12":
+  "ST21-001#7": st21LuffyOpenDossier,
+  "OP17-099#7": op17LinlinTournamentDossier,
+  "OP13-001#0":
     op13LuffyHiroshimaDossier,
-  "(Green/Blue) Monkey.D.Luffy - TCGplayer EB-05 Heroines Vol.2":
+  "OP16-022#7":
     op16LuffyTcgplayerDossier,
-  "(Red/Black) Koby - Top 16 Wolverhampton Regional 2026-07-19":
+  "OP11-001#5":
     op11KobyRegionalT16Dossier,
-  "(Red) Edward.Newgate - ChinoizeCup #115": op17NewgateChinoizeDossier,
-  "(Red) Portgas.D.Ace - FlameFlame 2026-10-04": op16AceFlameflameDossier,
-  "(Blue) Ace & Newgate - 1st Place Patriot Games 2025-09-07":
+  "OP17-001#6": op17NewgateChinoizeDossier,
+  "OP16-001#8": op16AceFlameflameDossier,
+  "ST22-001#0":
     st22AceNewgateTournamentDossier,
-  "(Blue) Rebecca - 1st Place Store Battle 2026-04-04":
+  "OP15-039#0":
     op15RebeccaTournamentDossier,
-  "(Black) Imu - 1st Place 3on3 2026-11-23": op13ImuTournamentDossier,
-  "(Red/Blue) Karoo - VersusTCG OP-18 Pre-release": op18KarooPreviewDossier,
-  "(Green/Purple) Franky - Open OPTCG": op18FrankyOpenDossier,
-  "(Green) Monkey.D.Luffy - 31st Place ChinoizeCup #136":
+  "OP13-079#5": op13ImuTournamentDossier,
+  "OP18-001#5": op18KarooPreviewDossier,
+  "OP18-021#7": op18FrankyOpenDossier,
+  "OP18-022#8":
     op18LuffyChinoizeDossier,
-  "(Blue) Ms. All Sunday - 4th Place ChinoizeCup #136":
+  "OP18-041#0":
     op18AllSundayTournamentDossier,
-  "(Purple/Black) Saint Gunko - heartpiratestcg OP-18 Pre-release":
+  "OP18-060#8":
     op18GunkoPreviewDossier,
-  "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release":
+  "OP18-079#4":
     op18SpandamPreviewDossier,
-  "(Red/Purple) Sugar - OP18 Ladder List": op10SugarLadderDossier,
-  "(Black) Monkey.D.Luffy - OP18 Ladder List": st14LuffyLadderDossier,
-  "(Red/Green) Tony Tony.Chopper - OP18 Ladder List": op08ChopperLadderDossier,
-  "(Purple/Black) King - OP18 Ladder List": op08KingLadderDossier,
-  "(Red/Purple) Monkey.D.Luffy - OP18 Ladder List": st10LuffyLadderDossier,
-  "(Blue/Purple) Monkey.D.Luffy - OP18 Ladder List": op11LuffyLadderDossier,
-  "(Green) Dracule Mihawk - OP18 Ladder List": p163MihawkLadderDossier,
-  "(Red/Yellow) Belo Betty - OP18 Ladder List": op05BettyLadderDossier,
-  "(Blue) Buggy - OP18 Ladder List": op16BuggyLadderDossier,
-  "(Red/Yellow) Sabo - OP18 Ladder List": st13SaboLadderDossier,
-  "(Blue/Black) Mr.0(Crocodile) - OP18 Ladder List": st38CrocodileLadderDossier,
+  "OP10-003#8": op10SugarLadderDossier,
+  "ST14-001#0": st14LuffyLadderDossier,
+  "OP08-001#0": op08ChopperLadderDossier,
+  "OP08-057#0": op08KingLadderDossier,
+  "ST10-002#11": st10LuffyLadderDossier,
+  "OP11-040#0": op11LuffyLadderDossier,
+  "P-163#6": p163MihawkLadderDossier,
+  "OP05-002#7": op05BettyLadderDossier,
+  "OP16-041#9": op16BuggyLadderDossier,
+  "ST13-001#7": st13SaboLadderDossier,
+  "ST38-001#1": st38CrocodileLadderDossier,
 };
 
 export const DOSSIER_DECK_IDS: ReadonlySet<string> = new Set(
@@ -293,7 +293,16 @@ export const DOSSIER_DECK_IDS: ReadonlySet<string> = new Set(
 );
 
 export function deckStrategyDossier(deckId: string): DeckStrategyDossier {
-  return dossiers[deckId] ?? genericDossier(deckId);
+  const exact = dossiers[deckId];
+  if (exact) return exact;
+  const leader = deckManifests[deckId]?.leader;
+  if (leader) {
+    const byLeader = Object.entries(dossiers).find(
+      ([id]) => deckManifests[id]?.leader === leader,
+    );
+    if (byLeader) return byLeader[1];
+  }
+  return genericDossier(deckId);
 }
 
 export function dossierDeckIdsForLeader(leader: string): readonly string[] {

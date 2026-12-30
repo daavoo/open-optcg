@@ -15,7 +15,7 @@ import {
 } from "@one-piece-sim/engine-core";
 import { character, scenario } from "./support/index.js";
 
-const DECK = "(Black) Monkey.D.Luffy - Official Feature Deck";
+const DECK = "OP17-079#24";
 
 describe("OP-17 Black Luffy deck list", () => {
   it("loads the 50-card guide list behind the playtest gate", () => {
@@ -48,7 +48,7 @@ describe("OP-17 Black Luffy deck list", () => {
 describe("one giant switches the curve on", () => {
   it("turns a 4-cost Saul into a 16-cost body that buffs the 2-drops and blocks", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op17-luffy-curve")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -74,7 +74,7 @@ describe("one giant switches the curve on", () => {
 
   it("leaves the same board flat with no giant on it", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op17-luffy-flat")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -94,7 +94,7 @@ describe("one giant switches the curve on", () => {
 describe("OP17-094 Rodo's conditional cost layer", () => {
   it("OP17-094:positive reaches 13 cost under this deck's {Elbaph} Leader", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op17-094-positive")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -108,7 +108,7 @@ describe("OP17-094 Rodo's conditional cost layer", () => {
 
   it("OP17-094:boundary stays at its printed 1 under a Leader without {Elbaph}", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op17-094-boundary")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -127,7 +127,7 @@ describe("the deck plays a full game against the format", () => {
     let state = createGame({
       gameId: "op17-luffy-smoke",
       p1: resolveDeck(DECK),
-      p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+      p2: resolveDeck("ST21-001#20"),
       seed: "op17-luffy-smoke",
     });
     for (let step = 0; step < 4_000 && state.phase !== "finished"; step += 1) {

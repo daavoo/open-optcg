@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op08PuddingDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple/Yellow) Charlotte Pudding - Open OPTCG",
+  deckId: "OP08-058#9",
   archetype:
     "OP-08 Purple/Yellow Charlotte Pudding Big Mom Pirates ramp: DON!! off the Leader and purple bodies on one side, the OP-17 yellow [Trigger] package that banks the deck onto Life on the other, finishing with OP17-112 Charlotte Linlin.",
   gamePlan: [

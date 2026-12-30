@@ -56,6 +56,7 @@ import {
 import { createMainWorker } from "./worker-sources.js";
 import * as setupScreen from "./screens/setup.js";
 import type { SeatPilot, SetupContext } from "./screens/setup.js";
+import * as replayScreen from "./screens/replay-screen.js";
 import * as stateBuilderScreen from "./screens/state-builder.js";
 import type {
   StateBuilderContext,
@@ -146,8 +147,8 @@ function persistSavedDecks(): void {
 /** Where each seat starts, and where it falls back to when the deck it was
     set to is deleted. */
 const DEFAULT_SETUP_DECKS: Record<PlayerId, string> = {
-  p1: "(Red) Monkey.D.Luffy - Starter Deck 31",
-  p2: "(Yellow) Eustass Kid - Starter Deck 36",
+  p1: "ST21-001#20",
+  p2: "OP10-099#12",
 };
 
 /**
@@ -246,6 +247,7 @@ interface Store {
     | "sealed"
     | "editor"
     | "analytics"
+    | "replay"
     | "state-builder";
 }
 
@@ -275,7 +277,11 @@ const store: Store = {
   worker: mainWorker,
   savedDecks: initialSavedDecks,
   setupDecks: initialSetupDecks,
-  seatPilots: { p1: "you", p2: "ai" },
+  seatPilots:
+    app.dataset.defaultView === "selfplay" ||
+    window.location.hash === "#selfplay"
+      ? { p1: "you", p2: "you" }
+      : { p1: "you", p2: "ai" },
   cardDetailCard: null,
   cardDetailInstance: null,
   importDialogOpen: false,
@@ -323,7 +329,7 @@ function matDecks(): { self: DeckManifest; opponent: DeckManifest } {
     (deckId.startsWith("CUSTOM-") || deckId.startsWith("SEALED-")
       ? store.savedDecks[deckId]?.deck
       : findDeckManifest(deckId)) ??
-    deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!;
+    deckManifests["ST21-001#20"]!;
   if (!store.game) {
     if (store.activeView === "state-builder") {
       return {
@@ -346,10 +352,8 @@ function matDecks(): { self: DeckManifest; opponent: DeckManifest } {
         opponent: deckFor("p2", oppDeck),
       };
     }
-    const p1Deck =
-      valueOfOptional("p1-deck") ?? "(Red) Monkey.D.Luffy - Starter Deck 31";
-    const p2Deck =
-      valueOfOptional("p2-deck") ?? "(Yellow) Eustass Kid - Starter Deck 36";
+    const p1Deck = valueOfOptional("p1-deck") ?? "ST21-001#20";
+    const p2Deck = valueOfOptional("p2-deck") ?? "OP10-099#12";
     return {
       self: deckFor("p1", p1Deck),
       opponent: deckFor("p2", p2Deck),
@@ -454,9 +458,11 @@ const battleDeps: BattleContext = {
   exitLabel: () =>
     tournamentScreen.playingTournamentRound(store.tournament)
       ? "Back to tournament"
-      : store.activeView === "state-builder"
-        ? "Back to builder"
-        : "New match",
+      : store.activeView === "replay"
+        ? "Back to replay"
+        : store.activeView === "state-builder"
+          ? "Back to builder"
+          : "New match",
   takeSeat,
   onBoardPainted: () => {
     // After the paint, not before: the board may still take a forced pass or
@@ -604,6 +610,24 @@ function showHome(): void {
     return;
   }
   if (
+    window.location.hash === "#selfplay" ||
+    (!window.location.hash && app.dataset.defaultView === "selfplay")
+  ) {
+    if (window.location.hash === "#selfplay") {
+      store.seatPilots.p1 = "you";
+      store.seatPilots.p2 = "you";
+    }
+    showSetup();
+    return;
+  }
+  if (
+    window.location.hash === "#replay" ||
+    (!window.location.hash && app.dataset.defaultView === "replay")
+  ) {
+    showReplayLoader();
+    return;
+  }
+  if (
     window.location.hash === "#state-builder" ||
     window.location.hash === "#sandbox" ||
     (!window.location.hash && app.dataset.defaultView === "state-builder")
@@ -612,6 +636,43 @@ function showHome(): void {
     return;
   }
   showTournament();
+}
+
+let replayLoaderError: string | null = null;
+
+function renderReplayLoader(): void {
+  const ctx: replayScreen.ReplayScreenContext = {
+    error: replayLoaderError,
+    loadTraceText: (text) => {
+      try {
+        const imported = {
+          ...inspectExportedMatch(text),
+          review: parseScorerReview(text),
+        };
+        replayLoaderError = null;
+        loadReplay(imported.match, imported.llmRecords, imported.review);
+      } catch (error) {
+        replayLoaderError =
+          error instanceof Error ? error.message : String(error);
+        renderReplayLoader();
+      }
+    },
+    goToTournament: () => {
+      if (window.location.hash === "#replay") window.location.hash = "";
+      showTournament();
+    },
+  };
+  app.innerHTML = replayScreen.render(ctx);
+  hydrateIcons();
+  replayScreen.bind(ctx);
+  applyTheme();
+}
+
+function showReplayLoader(): void {
+  store.activeView = "replay";
+  leaveMatch();
+  replayLoaderError = null;
+  renderReplayLoader();
 }
 
 const stateBuilderDeps: StateBuilderContext = {

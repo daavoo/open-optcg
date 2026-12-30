@@ -4,8 +4,8 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { character, copies, instance, scenario } from "./support/index.js";
 
 const LUFFY_LEADER = "OP17-079";
-const LUFFY_DECK = "(Black) Monkey.D.Luffy - Official Feature Deck";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const LUFFY_DECK = "OP17-079#24";
+const OPPONENT = "OP11-062#10";
 const SAUL = "OP17-089";
 const LOKI = "OP17-119";
 const ZORO = "OP17-095";
@@ -127,7 +127,7 @@ describe("the Counter window", () => {
 });
 
 describe("the Community list's conditional giant", () => {
-  const TOURNAMENT = "(Black) Monkey.D.Luffy - Open OPTCG 2026-11-23";
+  const TOURNAMENT = "OP17-079#16";
   const DOCKING_SIX = "OP15-088";
   const SUNNY = "ST14-017";
 

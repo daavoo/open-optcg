@@ -146,7 +146,7 @@ describe("home screen render", () => {
       ctx({
         resumable: () => ({
           turn: 7,
-          p1Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
+          p1Deck: "ST21-001#20",
           p2Deck: "My <Kid> list",
         }),
       }),

@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
+import { deckManifests, loadDeck } from "@one-piece-sim/decks";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const LIST = "(Green) Roronoa Zoro - OP17 Post-Ban List";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const LIST = "OP12-020#6";
+const OPPONENT = "ST21-001#20";
 
 describe("the Green Zoro OP17 post-ban list", () => {
   it("is a legal 50 under the OP12-020 Leader, shelved under Community", () => {
     expect(loadDeck(LIST)).toHaveLength(50);
     expect(deckManifests[LIST]?.leader).toBe("OP12-020");
-    expect(deckShelf(LIST)).toBe("tournament");
   });
 });
 

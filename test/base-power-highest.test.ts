@@ -12,8 +12,8 @@ import {
 
 // CR 4-9-2-1 & Bandai OP17 Q&A: highest live base-power setter applies; Character case tests shorter-vs-longer duration overlap.
 
-const DECK = "(Red) Edward.Newgate - Official Feature Deck";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DECK = "OP17-001#13";
+const OPPONENT = "ST21-001#20";
 
 const table = (seed: string) =>
   scenario()

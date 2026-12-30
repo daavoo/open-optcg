@@ -11,7 +11,7 @@ import { character, scenario } from "./support/index.js";
 
 function board(cardNumber: string, turn: number): GameState {
   return scenario()
-    .decks("(Red) Monkey.D.Luffy - Starter Deck 31", "FIXTURE-BLUE")
+    .decks("ST21-001#20", "FIXTURE-BLUE")
     .seed("st31-upgrades-seed")
     .atTurn(turn)
     .withBoard("p1", [character("upgrade", cardNumber)])

@@ -4,8 +4,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-const DOFLAMINGO = "(Purple) Donquixote Doflamingo - Official Feature Deck";
-const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
+const DOFLAMINGO = "OP14-060#11";
+const OPPONENT = "OP12-020#11";
 const LEADER = "OP14-060";
 const MODULE = "op14-doflamingo-redirect";
 

@@ -14,7 +14,7 @@ import {
   type Game,
 } from "./support/index.js";
 
-const DECK = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const DECK = "OP11-062#10";
 const LEADER = "OP12-061";
 
 function effectOptions(state: GameState): string[] {
@@ -29,7 +29,7 @@ function settle(game: Game) {
 
 function law() {
   return scenario()
-    .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+    .decks(DECK, "ST21-001#20")
     .withLeader("p1", LEADER)
     .atTurn(9, { active: "p1" })
     .bareTable();
@@ -43,7 +43,7 @@ describe("OP-12 Rosinante printed Blockers", () => {
     "%s blocks a declared attack and rests doing it",
     (cardNumber) => {
       const game = scenario()
-        .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+        .decks("ST21-001#20", DECK)
         .withLeader("p2", LEADER)
         .seed(`rosinante-blocker-${cardNumber}`)
         .atTurn(5, { active: "p1" })
@@ -71,7 +71,7 @@ describe("EB04-038 Rosinante & Law", () => {
 
   const rosinante = (seed: string) =>
     scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .withLeader("p1", LEADER)
       .seed(seed)
       .atTurn(9, { active: "p1" })
@@ -260,7 +260,7 @@ describe("OP12-077 Extinguishes All Sound", () => {
 
   it("OP12-077:positive draws 1 off its Life Trigger", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .withLeader("p2", LEADER)
       .seed("op12-077-trigger")
       .atTurn(3, { active: "p1" })
@@ -289,7 +289,7 @@ describe("OP12-112 Baby 5 Trigger", () => {
 
   it("draws 2 under a multicolored Leader", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .withLeader("p2", LEADER)
       .seed("op12-112-trigger")
       .atTurn(3, { active: "p1" })
@@ -338,7 +338,7 @@ describe("OP13-076 Divine Departure", () => {
 
   it("OP13-076:positive trashes a hand card for +3000 in a battle", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op13-076-counter")
       .atTurn(4, { active: "p2" })
       .bareTable()
@@ -405,7 +405,7 @@ describe("OP14-061 Vergo", () => {
 
   it("OP14-061:positive returns a DON!! instead of losing a Donquixote Pirates Character", () => {
     const game = scenario()
-      .decks("(Red/Black) Sabo - Starter Deck 35", DECK)
+      .decks("OP13-004#34", DECK)
       .withLeader("p2", LEADER)
       .seed("op14-061-replacement")
       .atTurn(9, { active: "p1" })

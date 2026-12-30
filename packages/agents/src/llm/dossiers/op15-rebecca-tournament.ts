@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op15RebeccaTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Rebecca - 1st Place Store Battle 2026-04-04",
+  deckId: "OP15-039#0",
   archetype:
     "Mono-Blue {Dressrosa} bounce tempo behind OP15-039, as a Store Battle winner builds it: a Leader that cannot attack but rests once a turn to return one of your {Dressrosa} Characters and play a cost-3 {Dressrosa} Character from hand for free, cheap diggers to feed it, and a top end of off-type bounce -- OP07-051 Boa Hancock, OP14-049 Jinbe and OP08-047 Jozu -- that returns the opponent's board to hand or the bottom of their deck while OP08-046 Shakuyaku trims their hand.",
   gamePlan: [

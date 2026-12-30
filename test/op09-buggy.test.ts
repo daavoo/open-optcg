@@ -14,8 +14,8 @@ import {
   scenario,
 } from "./support/index.js";
 
-const DECK = "(Blue) Buggy - Official Feature Deck";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DECK = "OP09-042#28";
+const OPPONENT = "ST21-001#20";
 
 const table = (seed: string) =>
   scenario().decks(DECK, OPPONENT).seed(seed).atTurn(11, { active: "p1" });

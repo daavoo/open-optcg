@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  deckBuildsFor,
   deckDisplayName,
   deckManifests,
+  defaultDeckId,
   findDeckManifest,
-  recommendedDeckFor,
+  leaderDeckIds,
   SELECTABLE_DECK_IDS,
 } from "@one-piece-sim/decks";
 import {
@@ -17,8 +17,8 @@ import { escapeHtml } from "../packages/web/src/card-text.js";
 import type { SavedDeck } from "../packages/web/src/deck-labels.js";
 import { META_LEADER_SHARES } from "../packages/web/src/meta-distribution.js";
 
-const LUFFY_ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const KID_ST36 = "(Yellow) Eustass Kid - Starter Deck 36";
+const LUFFY_ST31 = "ST21-001#20";
+const KID_ST36 = "OP10-099#12";
 
 const savedDecks: Record<string, SavedDeck> = {
   "CUSTOM-1": { name: "MyST31", deck: deckManifests[LUFFY_ST31]! },
@@ -42,8 +42,8 @@ describe("deck labels", () => {
   });
 
   it("names a build by its Leader alone", () => {
-    const build = deckBuildsFor("OP18-079")[0]!;
-    expect(pickerDeckLabel({}, build.id)).toBe(leaderTitle("OP18-079"));
+    const buildId = leaderDeckIds("OP18-079")[0]!;
+    expect(pickerDeckLabel({}, buildId)).toBe(leaderTitle("OP18-079"));
   });
 
   it("names a Leader by its printed name, nickname and all", () => {
@@ -85,7 +85,7 @@ describe("the picker's two sections", () => {
       expect(findDeckManifest(deckId)).toBeDefined();
     }
     const luffy = deckManifests[LUFFY_ST31]!.leader;
-    expect(group!.deckIds).toContain(recommendedDeckFor(luffy));
+    expect(group!.deckIds).toContain(defaultDeckId(luffy));
     expect(group!.deckIds).not.toContain(LUFFY_ST31);
   });
 
@@ -120,8 +120,8 @@ describe("the picker's two sections", () => {
   });
 
   it("marks the Leader the seat plays, whichever of its lists that is", () => {
-    const build = deckBuildsFor("OP18-079")[0]!;
-    const html = deckPickerDialog({}, "p1", "Your deck", build.id);
+    const buildId = leaderDeckIds("OP18-079")[0]!;
+    const html = deckPickerDialog({}, "p1", "Your deck", buildId);
     expect(html).toMatch(
       /class="deck-tile picked"[^>]*data-leader="OP18-079" aria-pressed="true"/,
     );

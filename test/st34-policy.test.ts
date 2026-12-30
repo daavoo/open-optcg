@@ -12,8 +12,8 @@ describe("ST34 sizes the Leader's swing before taking it", () => {
   const table = (leaderDon: number) => {
     const build = scenario()
       .decks(
-        "(Purple) Charlotte Katakuri - Starter Deck 34",
-        "(Blue) Kuzan - Starter Deck 33",
+        "OP11-062#10",
+        "OP12-040#9",
       )
       .seed(`st34-leader-don-${leaderDon}`)
       .atTurn(5, { active: "p1" })
@@ -55,8 +55,8 @@ describe("ST34 buys the Leader's +1000 when it changes the battle", () => {
   function underAttack(attackerDon: number): GameState {
     const build = scenario()
       .decks(
-        "(Purple) Charlotte Katakuri - Starter Deck 34",
-        "(Blue) Kuzan - Starter Deck 33",
+        "OP11-062#10",
+        "OP12-040#9",
       )
       .seed(`st34-leader-defence-${attackerDon}`)
       .atTurn(6, { active: "p2" })
@@ -108,8 +108,8 @@ describe("ST34 guesses a cost it knows, and ramps when it does not", () => {
   }) => {
     const build = scenario()
       .decks(
-        "(Purple) Charlotte Katakuri - Starter Deck 34",
-        "(Blue) Kuzan - Starter Deck 33",
+        "OP11-062#10",
+        "OP12-040#9",
       )
       .seed(`st34-guess-${options.board.join("-")}-${String(options.knowsTop)}`)
       .atTurn(7, { active: "p1" })

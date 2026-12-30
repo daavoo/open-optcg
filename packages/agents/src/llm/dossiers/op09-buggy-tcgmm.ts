@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op09BuggyTcgmmDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Buggy - TCG Match Making EB05 2026-11-12 #3",
+  deckId: "OP09-042#7",
   archetype:
     "Blue {Cross Guild} midrange behind OP09-042, as the EB-05 field builds it: the Leader plays big {Cross Guild} Characters from hand for five DON!!, EB05-021 Alvida turns one of those plays into two bodies, P-084 Buggy stops every Character of cost 3 or 4 from attacking, and four OP06-058 clear two Characters at once.",
   gamePlan: [

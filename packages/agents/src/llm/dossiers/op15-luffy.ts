@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op15LuffyDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Yellow) Monkey.D.Luffy - Official Feature Deck",
+  deckId: "OP15-098#11",
   archetype:
     "Mono-Yellow {Sky Island} midrange behind OP15-098: a Leader that spends your Life to keep your big bodies on the field. When the opponent would remove one of your {Sky Island} Characters with 6000 base power or more, by an effect or in battle, you may add the top card of your Life to your hand instead. The deck refills its Life and closes with OP15-119 Luffy's [Rush].",
   gamePlan: [

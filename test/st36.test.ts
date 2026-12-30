@@ -45,7 +45,7 @@ function submit(state: GameState, legalAction: LegalAction): GameState {
 function scenario(): GameState {
   let state = createGame({
     gameId: "st36-scenario",
-    p1: resolveDeck("(Yellow) Eustass Kid - Starter Deck 36"),
+    p1: resolveDeck("OP10-099#12"),
     p2: resolveDeck("FIXTURE-RED"),
     seed: "st36-seed",
   });

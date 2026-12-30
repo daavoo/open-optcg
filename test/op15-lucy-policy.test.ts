@@ -3,8 +3,8 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { observe } from "@one-piece-sim/engine-core";
 import { character, instance, scenario } from "./support/index.js";
 
-const LUCY = "(Red/Blue) Lucy - Official Feature Deck";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const LUCY = "OP15-002#6";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP15-002";
 
 async function chosen(
@@ -760,7 +760,7 @@ describe("Lucy casts OP15-054 before paying for the body it plays", () => {
 });
 
 describe("Lucy spends the turn on attacks once they are on their last Life", () => {
-  const BONNEY = "(Red/Yellow) Jewelry Bonney - Official Feature Deck";
+  const BONNEY = "EB04-001#13";
 
   const pressTurn = (seed: string, opponentLife: number) =>
     scenario()

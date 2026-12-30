@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const eb04BonneyDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Yellow) Jewelry Bonney - Official Feature Deck",
+  deckId: "EB04-001#13",
   archetype: "EB-04 Red/Yellow Jewelry Bonney Egghead low-Life midrange",
   gamePlan: [
     "Read this deck backwards from every other one in the format: a low Life total is where it wants to be, not where it is losing. The Leader prints \"[Opponent's Turn] If you have 1 or less Life cards, this Leader gains +2000 power\", so a Leader the opponent has spent four attacks getting to one Life is a 7000 Leader on defence -- and a further +2000 from EB04-007 or EB04-061 makes it 9000, which is the number Bandai's own guide tells you to draw the game out behind.",

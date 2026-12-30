@@ -3,8 +3,8 @@ import { observe } from "@one-piece-sim/engine-core";
 import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const YAMATO = "(Green/Yellow) Yamato - Official Feature Deck";
-const OPPONENT = "(Blue) Kuzan - Starter Deck 33";
+const YAMATO = "OP06-022#7";
+const OPPONENT = "OP12-040#9";
 
 function thresholdOpen() {
   return scenario()

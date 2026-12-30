@@ -10,8 +10,8 @@ import { character, covers, instance, scenario } from "./support/index.js";
 function rules(): ReturnType<typeof scenario> {
   return scenario()
     .decks(
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
-      "(Green) Roronoa Zoro - Starter Deck 32",
+      "ST21-001#20",
+      "OP12-020#11",
     )
     .seed("st35-rules")
     .withLeader("p1", "OP13-004");
@@ -20,8 +20,8 @@ function rules(): ReturnType<typeof scenario> {
 function playable(): ReturnType<typeof scenario> {
   return scenario()
     .decks(
-      "(Red/Black) Sabo - Starter Deck 35",
-      "(Red) Monkey.D.Luffy - Starter Deck 31",
+      "OP13-004#34",
+      "ST21-001#20",
     )
     .seed("st35-playable")
     .atTurn(3, { active: "p1" });
@@ -436,8 +436,8 @@ describe("ST35 rules", () => {
   it("ST35-005:positive gives a rested DON!! then free-plays a 4000-power body", () => {
     const game = scenario()
       .decks(
-        "(Red/Black) Sabo - Starter Deck 35",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP13-004#34",
+        "ST21-001#20",
       )
       .seed("st35-005-on-play")
       .atTurn(5, { active: "p1" })
@@ -468,8 +468,8 @@ describe("ST35 rules", () => {
   it("OP13-019:positive gives the Leader +3000 in the battle it is played in", () => {
     const game = scenario()
       .decks(
-        "(Red/Black) Sabo - Starter Deck 35",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP13-004#34",
+        "ST21-001#20",
       )
       .seed("st35-ace-counter")
       .atTurn(4, { active: "p2" })
@@ -503,8 +503,8 @@ describe("ST35 rules", () => {
   it("OP13-019:positive is not offered while a Character is the target", () => {
     const game = scenario()
       .decks(
-        "(Red/Black) Sabo - Starter Deck 35",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP13-004#34",
+        "ST21-001#20",
       )
       .seed("st35-ace-counter-character")
       .atTurn(4, { active: "p2" })

@@ -14,8 +14,8 @@ import { character, instance, scenario } from "./support/index.js";
 
 type EffectAction = Extract<LegalAction, { type: "resolve-effect" }>;
 
-const DECK = "(Green/Blue) Monkey.D.Luffy - Official Feature Deck";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DECK = "OP16-022#18";
+const OPPONENT = "ST21-001#20";
 
 function fullBoard(handCard: string) {
   return scenario()
@@ -186,7 +186,7 @@ describe("area-replacement-choice", () => {
 
 describe("replacement-blocker", () => {
   const ROBIN =
-    "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1";
+    "OP09-062#6";
   const YAMATO = "OP17-074";
   const BRULEE = "ST34-003";
   const DAIFUKU = "OP17-107";
@@ -298,7 +298,7 @@ describe("replacement-blocker", () => {
 
 describe("board-replacement-cost prices the body the choice will give up", () => {
   const ROBIN =
-    "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1";
+    "OP09-062#6";
   const YAMATO = "OP17-074";
   const BRULEE = "ST34-003";
   const LINLIN = "OP17-112";
@@ -353,7 +353,7 @@ describe("board-replacement-cost prices the body the choice will give up", () =>
 
 describe("a replacement raised by a card program", () => {
   const ROBIN =
-    "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1";
+    "OP09-062#6";
 
   function afterPerospero(): {
     observation: GameObservation;

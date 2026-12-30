@@ -37,8 +37,8 @@ function submit(
 function scenario(): GameState {
   const state = createGame({
     gameId: "don-return-choice",
-    p1: resolveDeck("(Purple) Enel - Official Feature Deck"),
-    p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+    p1: resolveDeck("OP15-058#25"),
+    p2: resolveDeck("ST21-001#20"),
     seed: "don-return-choice",
   });
   state.phase = "main";

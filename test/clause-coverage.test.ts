@@ -39,7 +39,7 @@ describe("clause coverage", () => {
         cardNumber: "ST31-003",
         name: "Brook",
         clause: "[Opponent's Turn]",
-        deckIds: ["(Red) Monkey.D.Luffy - Starter Deck 31"],
+        deckIds: ["ST21-001#20"],
         coveredBy: [],
       },
     ]);
@@ -50,7 +50,7 @@ describe("clause coverage", () => {
         cardNumber: "ST31-003",
         name: "Brook",
         clause: "[Opponent's Turn]",
-        deckIds: ["(Red) Monkey.D.Luffy - Starter Deck 31"],
+        deckIds: ["ST21-001#20"],
         coveredBy: ["test/st31.test.ts"],
         acceptedGap: "left untested on purpose",
       },

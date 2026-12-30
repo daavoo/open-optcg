@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st18Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Purple) Monkey.D.Luffy - Starter Deck 18",
+  deckId: "OP05-060#7",
   archetype:
     'ST-18 Purple Land of Wano Straw Hats: a DON!!-count deck whose payoffs all read "8 or more DON!! on your field", and whose Leader buys that count with Life cards',
   gamePlan: [

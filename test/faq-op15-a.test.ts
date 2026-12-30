@@ -15,8 +15,8 @@ import {
 
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
-const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
+const ST31 = "ST21-001#20";
+const ST32 = "OP12-020#11";
 
 const table = (seed: string, active: "p1" | "p2" = "p1") =>
   scenario()
@@ -900,7 +900,7 @@ describe("FAQ OP15-056 Would You Let Me Eat the Flame-Flame Fruit?", () => {
 });
 
 describe("FAQ OP15-058 Enel (Leader)", () => {
-  const ENEL = "(Purple) Enel - Official Feature Deck";
+  const ENEL = "OP15-058#25";
   const totalDon = (game: Game) =>
     fieldDonCount(game.state, "p1") + game.state.players.p1.donDeck.length;
 

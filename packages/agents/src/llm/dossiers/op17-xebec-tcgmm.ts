@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17XebecTcgmmDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Rocks.D.Xebec - TCG Match Making EB05 2026-11-12 #1",
+  deckId: "OP17-039#5",
   archetype:
     "OP-17 Blue Rocks D. Xebec draw engine as the EB-05 field builds it: the feature deck's tribe core with four OP17-052 Don Marlon, two EB05-028 Boa Hancock against a full hand, and no Stage.",
   gamePlan: [

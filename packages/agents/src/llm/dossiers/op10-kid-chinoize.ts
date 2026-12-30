@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op10KidChinoizeDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Yellow) Eustass Kid - 1st Place ChinoizeCup #94",
+  deckId: "OP10-099#4",
   archetype:
     "Yellow {Supernovas} Life-control midrange behind OP10-099: the Leader stands a {Supernovas} Character back up as a [Blocker] each turn, Characters that add Life cards keep the Life total and its [Trigger]s high, and OP11-106 Zeus and OP15-105 Jewelry Bonney cash a Life card into removal or protection. OP10-112 Kid and OP10-109 Basil Hawkins trash the opponent's Life without giving them the card.",
   gamePlan: [

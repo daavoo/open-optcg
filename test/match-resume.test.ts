@@ -9,8 +9,8 @@ import {
 } from "../packages/web/src/match-resume.js";
 
 const config = {
-  p1Deck: "(Red) Monkey.D.Luffy - Starter Deck 31",
-  p2Deck: "(Yellow) Eustass Kid - Starter Deck 36",
+  p1Deck: "ST21-001#20",
+  p2Deck: "OP10-099#12",
   p1Controller: "human",
   p2Controller: "rules",
   seed: "match-resume-test",

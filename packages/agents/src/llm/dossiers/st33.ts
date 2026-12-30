@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st33Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Kuzan - Starter Deck 33",
+  deckId: "OP12-040#9",
   archetype:
     "Base ST33 Blue Navy control: trash-from-hand as a draw engine, cost- and power-gated removal, and large Blockers that win a long game",
   gamePlan: [

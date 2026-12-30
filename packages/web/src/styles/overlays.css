@@ -1205,6 +1205,13 @@
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
 
 .hand-toggle,
 .opponent-hand-count {

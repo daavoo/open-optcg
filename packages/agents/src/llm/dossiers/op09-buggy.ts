@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op09BuggyDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Buggy - Official Feature Deck",
+  deckId: "OP09-042#28",
   archetype:
     "Blue {Cross Guild} midrange behind OP09-042: put Characters of cost 5 or more on the field, then play the 10-cost OP09-051 Buggy through the Leader for five DON!! and keep it.",
   gamePlan: [

@@ -17,8 +17,8 @@ const TRIGGER = "OP04-016";
 function newGame(): GameState {
   return createGame({
     gameId: "knowledge-1",
-    p1: resolveDeck("(Purple) Charlotte Katakuri - Starter Deck 34"),
-    p2: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+    p1: resolveDeck("OP11-062#10"),
+    p2: resolveDeck("ST21-001#20"),
     seed: "knowledge-seed-1",
   });
 }
@@ -107,8 +107,8 @@ describe("a Trigger offer is the damaged player's secret", () => {
   function damaged(): Game {
     const game = scenario()
       .decks(
-        "(Blue) Rocks.D.Xebec - Official Feature Deck",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "OP17-039#30",
+        "ST21-001#20",
       )
       .seed("trigger-privacy")
       .keepBothHands()

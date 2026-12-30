@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st32Dossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green) Roronoa Zoro - Starter Deck 32",
+  deckId: "OP12-020#11",
   archetype:
     "Green Roronoa Zoro midrange: rested-DON!! engine, board control, and repeated Leader pressure",
   gamePlan: [

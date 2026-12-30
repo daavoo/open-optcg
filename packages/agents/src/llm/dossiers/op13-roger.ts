@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op13RogerDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Purple) Gol.D.Roger - Official Feature Deck",
+  deckId: "OP13-003#8",
   archetype:
     "Red/Purple {Roger Pirates} DON!! ramp behind OP13-003: a 5-Life Leader that is a 5000 until your field holds ten DON!!, so the deck adds DON!! from the DON!! deck every turn it can and lands the 10-cost OP13-064 Gol.D.Roger at ten.",
   gamePlan: [

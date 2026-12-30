@@ -15,25 +15,25 @@ import {
 const savedDecks: Record<string, SavedDeck> = {
   "CUSTOM-1": {
     name: "My Zoro deck",
-    deck: deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
+    deck: deckManifests["ST21-001#20"]!,
   },
 };
 
 describe("deck labels", () => {
   it("resolves a saved deck's manifest before falling back to the format list", () => {
     expect(deckManifestFor("CUSTOM-1", savedDecks)).toBe(
-      deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"],
+      deckManifests["ST21-001#20"],
     );
-    expect(deckManifestFor("(Red) Monkey.D.Luffy - Starter Deck 31", {})).toBe(
-      deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"],
+    expect(deckManifestFor("ST21-001#20", {})).toBe(
+      deckManifests["ST21-001#20"],
     );
     expect(deckManifestFor("CUSTOM-unknown", {})).toBeUndefined();
   });
 
   it("labels a saved deck by its name, a format deck by its Leader", () => {
     expect(deckLabel("CUSTOM-1", savedDecks)).toBe("My Zoro deck");
-    expect(deckLabel("(Red) Monkey.D.Luffy - Starter Deck 31", {})).toBe(
-      "Monkey.D.Luffy (Red)",
+    expect(deckLabel("ST21-001#20", {})).toBe(
+      "Monkey.D.Luffy (Red) #20",
     );
   });
 
@@ -43,7 +43,7 @@ describe("deck labels", () => {
 
   it("reads the leader's name and card line from the resolved manifest", () => {
     const leader =
-      deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!.leader;
+      deckManifests["ST21-001#20"]!.leader;
     expect(deckLeaderName("CUSTOM-1", savedDecks)).not.toBe("—");
     expect(deckLeaderLine("CUSTOM-1", savedDecks)).toContain(leader);
     expect(deckLeaderLine("CUSTOM-unknown", {})).toBe("No deck");
@@ -52,7 +52,7 @@ describe("deck labels", () => {
   it("says which constructed format a shipped list is built for", () => {
     expect(
       deckLeaderLine(
-        "(Red/Black) Sabo - TCG Match Making EB05 2026-11-12 #10",
+        "OP13-004#7",
         {},
       ),
     ).toContain("Standard");
@@ -73,7 +73,7 @@ describe("deck labels", () => {
 
   it("accents an unresolvable deck as neutral", () => {
     expect(deckAccent("CUSTOM-unknown", {})).toBe("neutral");
-    expect(deckAccent("(Red) Monkey.D.Luffy - Starter Deck 31", {})).not.toBe(
+    expect(deckAccent("ST21-001#20", {})).not.toBe(
       "neutral",
     );
   });
@@ -85,23 +85,23 @@ describe("deck labels", () => {
   });
 
   it("shortens a deck to its starter number or its Leader, for a chip", () => {
-    expect(deckShortName("(Red) Monkey.D.Luffy - Starter Deck 31", {})).toBe(
-      "ST31",
+    expect(deckShortName("ST21-001#20", {})).toBe(
+      "Monkey.D.Luffy",
     );
-    expect(deckShortName("(Purple) Enel - Official Feature Deck", {})).toBe(
+    expect(deckShortName("OP15-058#25", {})).toBe(
       "Enel",
     );
     expect(deckShortName("CUSTOM-1", savedDecks)).toBe("My Zoro deck");
-    const chip = deckChip("(Purple) Enel - Official Feature Deck", {});
-    expect(chip).toContain('title="Enel (Purple)">Enel<');
+    const chip = deckChip("OP15-058#25", {});
+    expect(chip).toContain('title="Enel (Purple) #25">Enel<');
   });
 
   it("names the deck by its own colours, red as the shared fallback", () => {
     expect(
-      leaderColors(deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!)[0],
+      leaderColors(deckManifests["ST21-001#20"]!)[0],
     ).not.toBe("");
     const [primary, secondary] = leaderColors(
-      deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
+      deckManifests["ST21-001#20"]!,
     );
     expect(primary).toBeTruthy();
     expect(secondary).toBeTruthy();

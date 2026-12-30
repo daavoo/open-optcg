@@ -3,7 +3,7 @@ import { getLegalActions, type GameState } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Blue/Yellow) Nami - Official Feature Deck";
+const DECK = "OP11-041#14";
 
 function effectOptions(state: GameState): string[] {
   return getLegalActions(state, state.activePlayer)
@@ -20,7 +20,7 @@ describe("OP-16 Nami printed Blockers", () => {
     "%s blocks a declared attack and rests doing it",
     (cardNumber) => {
       const game = scenario()
-        .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+        .decks("ST21-001#20", DECK)
         .seed(`nami-blocker-${cardNumber}`)
         .atTurn(5, { active: "p1" })
         .bareTable()
@@ -46,7 +46,7 @@ describe("OP14-110 Dr. Hogback", () => {
 
   it("OP14-110:positive plays a cost-4 [Trigger] Character from the trash when it dies", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op14-110-on-ko")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -75,7 +75,7 @@ describe("OP14-110 Dr. Hogback", () => {
 
   it("OP14-110:positive plays a Thriller Bark body rested off its own Trigger", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op14-110-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [character("attacker", "OP11-003", { playedTurn: 1 })])
@@ -108,7 +108,7 @@ describe("OP14-104 Gecko Moria Trigger", () => {
 
   it("OP14-104:positive plays a cost-4-or-less Character from the trash", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op14-104-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [character("attacker", "OP11-003", { playedTurn: 1 })])

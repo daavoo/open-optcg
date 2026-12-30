@@ -24,8 +24,8 @@ describe("lethal close", () => {
   ) {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("format-lethal-close")
       .bareTable()
@@ -103,8 +103,8 @@ describe("lethal close", () => {
   it("leaves the opponent's own turn alone while they still hold Life", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("format-lethal-close-life")
       .bareTable()
@@ -126,8 +126,8 @@ describe("lethal close", () => {
   it("closes the game rather than ending the turn one DON!! short", async () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("format-lethal-close-turn")
       .bareTable()
@@ -156,8 +156,8 @@ describe("pressing the Leader through the Blockers", () => {
   const pressTurn = (life: number) =>
     scenario()
       .decks(
-        "(Purple/Black) Monkey.D.Luffy - Starter Deck 26",
-        "(Red) Edward.Newgate - Official Feature Deck",
+        "OP09-061#17",
+        "OP17-001#13",
       )
       .seed("format-press-through")
       .atTurn(10, { active: "p2" })
@@ -211,7 +211,7 @@ describe("pressing the Leader through the Blockers", () => {
   it("presses the Leader instead of K.O.ing the rested Blocker", async () => {
     const observation = observe(pressTurn(2).state, "p2");
     const action = await createRulesAgent(
-      "(Red) Edward.Newgate - Official Feature Deck",
+      "OP17-001#13",
     ).chooseAction(observation);
     expect(action).toMatchObject({
       type: "attack",

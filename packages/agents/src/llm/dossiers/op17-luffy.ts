@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17LuffyDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black) Monkey.D.Luffy - Official Feature Deck",
+  deckId: "OP17-079#24",
   archetype: "OP-17 Black Elbaph giants midrange",
   gamePlan: [
     "Land any giant. Every one of them prints 'this Character gains +12 cost', so a printed 4-cost OP17-089 Jaguar.D.Saul sits on the board at 16 and satisfies 'if there is a Character with a cost of 12 or more' for the whole team at once.",

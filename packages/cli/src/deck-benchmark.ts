@@ -8,9 +8,6 @@ import {
   type GameTransitionEvent,
 } from "@one-piece-sim/engine-core";
 import {
-  DECK_VARIANT_OF,
-  FORMAT_DECK_IDS,
-  isDeckVariantPair,
   requireSupportedDeck,
   resolveDeck,
   SELECTABLE_DECK_IDS,
@@ -219,7 +216,7 @@ export async function runBenchmark(
 }
 
 function seedDeckId(deck: BenchmarkDeckId): string {
-  return DECK_VARIANT_OF[deck] ?? deck;
+  return deck;
 }
 
 export function filterReport(
@@ -289,15 +286,10 @@ export function defaultBenchmarkDecks(
   focusDeck?: BenchmarkDeckId,
   field: BenchmarkField = "roster",
 ): readonly BenchmarkDeckId[] {
-  if (mode === "all-vs-all") return BENCHMARK_DECK_IDS;
-  const opponents = field === "format" ? FORMAT_DECK_IDS : BENCHMARK_DECK_IDS;
-  if (!focusDeck) return opponents;
-  return [
-    focusDeck,
-    ...opponents.filter(
-      (deck) => deck !== focusDeck && !isDeckVariantPair(deck, focusDeck),
-    ),
-  ];
+  const pool =
+    field === "format" ? BENCHMARK_DECK_IDS : BENCHMARK_DECK_IDS;
+  if (mode === "all-vs-all" || !focusDeck) return pool;
+  return [focusDeck, ...pool.filter((deck) => deck !== focusDeck)];
 }
 
 export type BenchmarkField = "format" | "roster";
@@ -353,7 +345,7 @@ function buildPairs(
   const pairs: Array<[BenchmarkDeckId, BenchmarkDeckId]> = [];
   for (let left = 0; left < decks.length; left += 1) {
     for (let right = left + 1; right < decks.length; right += 1) {
-      if (isDeckVariantPair(decks[left]!, decks[right]!)) continue;
+      if (decks[left] === decks[right]) continue;
       pairs.push([decks[left]!, decks[right]!]);
     }
   }

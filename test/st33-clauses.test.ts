@@ -7,7 +7,7 @@ import {
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Blue) Kuzan - Starter Deck 33";
+const DECK = "OP12-040#9";
 
 function effectOptions(state: GameState): string[] {
   return getLegalActions(state, state.activePlayer)
@@ -20,7 +20,7 @@ describe("EB04-026 Bluegrass On Play", () => {
 
   it("EB04-026:positive bottom-decks a cost-1 Character", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("eb04-026-positive")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -46,7 +46,7 @@ describe("EB04-026 Bluegrass On Play", () => {
 
   it("EB04-026:boundary leaves a cost-2 Character alone", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("eb04-026-boundary")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -67,7 +67,7 @@ describe("OP12-043 Kuzan", () => {
 
   it("OP12-043:positive trashes a card to stop a Character attacking", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op12-043-positive")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -101,7 +101,7 @@ describe("OP12-043 Kuzan", () => {
   it("OP12-043:boundary gains its +1 field cost only at five cards in hand", () => {
     const boardCost = (hand: number): number | undefined => {
       const game = scenario()
-        .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+        .decks(DECK, "ST21-001#20")
         .seed(`op12-043-hand-${hand}`)
         .atTurn(5, { active: "p1" })
         .bareTable()
@@ -127,7 +127,7 @@ describe("OP12-057 Ice Block Pheasant Peck", () => {
 
   it("OP12-057:positive adds +4000 in the battle and trashes a card", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op12-057-counter")
       .atTurn(4, { active: "p2" })
       .bareTable()
@@ -163,7 +163,7 @@ describe("OP12-057 Ice Block Pheasant Peck", () => {
 
   it("OP12-057:positive trashes a card to draw one off the Life Trigger", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op12-057-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [character("attacker", "OP11-003", { playedTurn: 1 })])
@@ -201,7 +201,7 @@ describe("OP12-057 Ice Block Pheasant Peck", () => {
 
   it("OP12-057:positive declining the trash also hands the turn back", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("op12-057-trigger-skip")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [character("attacker", "OP11-003", { playedTurn: 1 })])
@@ -229,7 +229,7 @@ describe("EB04-028 Ice Time Trigger", () => {
 
   it("EB04-028:positive returns a cost-5 Character to its owner's hand", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("eb04-028-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [character("jinbe", "ST31-002", { playedTurn: 1 })])
@@ -259,7 +259,7 @@ describe("ST33-002 Sakazuki On K.O.", () => {
 
   it("ST33-002:positive free-plays a cost-4 Navy body when it is K.O.'d in battle", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", DECK)
+      .decks("ST21-001#20", DECK)
       .seed("st33-002-on-ko")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -294,7 +294,7 @@ describe("OP12-046 Zephyr(Navy) Activate: Main", () => {
 
   it("OP12-046:positive trashes itself to return a cost-5 Character", () => {
     const game = scenario()
-      .decks(DECK, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(DECK, "ST21-001#20")
       .seed("op12-046-activate")
       .atTurn(5, { active: "p1" })
       .bareTable()

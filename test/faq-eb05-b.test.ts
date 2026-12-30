@@ -9,8 +9,8 @@ import {
   type Game,
 } from "./support/index.js";
 
-const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
+const ST31 = "ST21-001#20";
+const ST32 = "OP12-020#11";
 
 const PLAIN_LEADER = "FIX-LEADER-B";
 const STRAW_HAT_LEADER = "OP05-060";

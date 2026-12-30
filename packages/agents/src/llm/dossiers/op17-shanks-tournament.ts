@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op17ShanksTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green) Shanks - 16th Place Rumble League #9",
+  deckId: "OP17-020#7",
   archetype:
     "Green Shanks rest-lock control behind OP17-020, as the OP-17 field builds it: rest the opponent's Characters, keep them rested with the Leader and OP08-036 Electrical Luna, K.O. them while they are down, and protect your own board with OP15-035 Laboon and OP17-021 Crone Oli.",
   gamePlan: [

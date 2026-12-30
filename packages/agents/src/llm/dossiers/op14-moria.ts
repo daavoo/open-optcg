@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op14MoriaDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Black/Yellow) Gecko Moria - Official Feature Deck",
+  deckId: "OP14-080#15",
   archetype:
     "Black/Yellow {Thriller Bark Pirates} midrange behind OP14-080: fill the trash with cheap Thriller Bark Characters, then play them back out through [Trigger]s, [On K.O.]s and two Gecko Morias.",
   gamePlan: [

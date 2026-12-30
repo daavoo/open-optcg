@@ -8,9 +8,9 @@ import { requireKnownCard } from "@one-piece-sim/cards";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const SHANKS = "(Green) Shanks - Official Feature Deck";
-const XEBEC = "(Blue) Rocks.D.Xebec - Official Feature Deck";
-const ELBAPH = "(Black) Monkey.D.Luffy - Official Feature Deck";
+const SHANKS = "OP17-020#19";
+const XEBEC = "OP17-039#30";
+const ELBAPH = "OP17-079#24";
 
 describe("OP17 printed Blockers", () => {
   covers("OP17-029", "[Blocker]");
@@ -23,7 +23,7 @@ describe("OP17 printed Blockers", () => {
     ["OP17-046", XEBEC],
   ])("%s blocks a declared attack and rests doing it", (cardNumber, deck) => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", deck)
+      .decks("ST21-001#20", deck)
       .seed(`op17-blocker-${cardNumber}`)
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -49,7 +49,7 @@ describe("OP17-022 Shanks Rush", () => {
 
   it("attacks the Leader on the turn it is played", () => {
     const game = scenario()
-      .decks(SHANKS, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(SHANKS, "ST21-001#20")
       .seed("op17-022-rush")
       .atTurn(11, { active: "p1" })
       .bareTable()
@@ -80,7 +80,7 @@ describe("OP17 printed Rush: Character", () => {
     "%s attacks a rested Character, but not the Leader, on the turn it is played",
     (cardNumber, deck) => {
       const game = scenario()
-        .decks(deck, "(Red) Monkey.D.Luffy - Starter Deck 31")
+        .decks(deck, "ST21-001#20")
         .seed(`op17-rush-character-${cardNumber}`)
         .atTurn(9, { active: "p1" })
         .bareTable()
@@ -113,7 +113,7 @@ describe("OP17-026 Fugar On K.O.", () => {
 
   it("draws 1 card when it is K.O.'d in battle", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", SHANKS)
+      .decks("ST21-001#20", SHANKS)
       .seed("op17-026-on-ko")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -148,7 +148,7 @@ describe("OP17 Elbaph +12 cost layer", () => {
     seed: string,
   ): number => {
     const game = scenario()
-      .decks(p1Deck, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(p1Deck, "ST21-001#20")
       .seed(seed)
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -167,7 +167,7 @@ describe("OP17 Elbaph +12 cost layer", () => {
       expect(
         boardCost(
           cardNumber,
-          "(Red) Monkey.D.Luffy - Starter Deck 31",
+          "ST21-001#20",
           `op17-cost-red-${cardNumber}`,
         ),
       ).toBe(printed + 12);
@@ -180,7 +180,7 @@ describe("OP17 Elbaph +12 cost layer", () => {
     expect(
       boardCost(
         "OP17-081",
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "ST21-001#20",
         "op17-081-red",
       ),
     ).toBe(printed);
@@ -192,7 +192,7 @@ describe("OP17-119 Loki cost and defensive power", () => {
 
   it("gains +12 cost always and +3000 power only on the opponent's turn", () => {
     const game = scenario()
-      .decks(ELBAPH, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(ELBAPH, "ST21-001#20")
       .seed("op17-119-static")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -218,7 +218,7 @@ describe("OP17-118 Rocks.D.Xebec hand Counter", () => {
 
   it("is usable as a +2000 Counter while your Characters all lack one", () => {
     const counterless = scenario()
-      .decks(XEBEC, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(XEBEC, "ST21-001#20")
       .seed("op17-118-counter")
       .atTurn(4, { active: "p2" })
       .bareTable()
@@ -248,7 +248,7 @@ describe("OP17-118 Rocks.D.Xebec hand Counter", () => {
 
   it("is not a Counter card once a Character with a printed Counter is out", () => {
     const game = scenario()
-      .decks(XEBEC, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(XEBEC, "ST21-001#20")
       .seed("op17-118-gated")
       .atTurn(4, { active: "p2" })
       .bareTable()
@@ -279,7 +279,7 @@ describe("OP17-040 Edward.Newgate On Play", () => {
 
   it("draws 1 card when it is played", () => {
     const game = scenario()
-      .decks(XEBEC, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(XEBEC, "ST21-001#20")
       .seed("op17-040-on-play")
       .atTurn(11, { active: "p1" })
       .bareTable()
@@ -302,7 +302,7 @@ describe("OP08-051 Buckin On Play", () => {
 
   it("resolves to nothing in a list that runs no [Edward Weevil], without stalling", () => {
     const game = scenario()
-      .decks(XEBEC, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(XEBEC, "ST21-001#20")
       .seed("op08-051-on-play")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -328,7 +328,7 @@ describe("OP17-037 Are You That Afraid of the New Era?!! Main", () => {
 
   it("reveals a Red-Haired Pirates card from the top five and bottoms the rest", () => {
     const game = scenario()
-      .decks(SHANKS, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(SHANKS, "ST21-001#20")
       .seed("op17-037-main")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -361,7 +361,7 @@ describe("OP17-038 I Think He's Seen an Ugly Future... Counter", () => {
 
   it("trashes a card from hand for +3000 during the battle", () => {
     const game = scenario()
-      .decks(SHANKS, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(SHANKS, "ST21-001#20")
       .seed("op17-038-counter")
       .atTurn(4, { active: "p2" })
       .bareTable()
@@ -403,7 +403,7 @@ describe("OP17-084 Tony Tony.Chopper On Play", () => {
 
   it("grants [Unblockable] for the turn while a cost-12 Character is out", () => {
     const game = scenario()
-      .decks(ELBAPH, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(ELBAPH, "ST21-001#20")
       .seed("op17-084-on-play")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -428,7 +428,7 @@ describe("OP17-084 Tony Tony.Chopper On Play", () => {
 
   it("offers nothing without a cost-12 Character on the field", () => {
     const game = scenario()
-      .decks(ELBAPH, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(ELBAPH, "ST21-001#20")
       .seed("op17-084-boundary")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -453,7 +453,7 @@ describe("OP17 Elbaph Leader-power Counter Events", () => {
     "%s gives the Leader +3000 during the battle",
     (cardNumber) => {
       const game = scenario()
-        .decks(ELBAPH, "(Red) Monkey.D.Luffy - Starter Deck 31")
+        .decks(ELBAPH, "ST21-001#20")
         .seed(`op17-counter-${cardNumber}`)
         .atTurn(4, { active: "p2" })
         .bareTable()
@@ -487,7 +487,7 @@ describe("OP17-097 I'll Feed on This Rage Main", () => {
 
   it("gives every opponent Character -1 cost for the turn", () => {
     const game = scenario()
-      .decks(ELBAPH, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(ELBAPH, "ST21-001#20")
       .seed("op17-097-main")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -513,7 +513,7 @@ describe("OP17-098 Gum-Gum Kong Gun Main", () => {
 
   it("rests 6 DON!! to K.O. up to 2 cost-6-or-less Characters behind a giant", () => {
     const game = scenario()
-      .decks(ELBAPH, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(ELBAPH, "ST21-001#20")
       .seed("op17-098-main")
       .atTurn(11, { active: "p1" })
       .bareTable()
@@ -544,7 +544,7 @@ describe("OP17-085 Dorry / OP17-092 Brogy: the restriction half of the clause", 
   // Requires full board plus copies in hand and trash so area-replacement trashing would create an infinite play loop if unguarded.
   const giantChain = () =>
     scenario()
-      .decks(ELBAPH, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(ELBAPH, "ST21-001#20")
       .seed("op17-giant-chain")
       .atTurn(11, { active: "p1" })
       .bareTable()
@@ -596,7 +596,7 @@ describe("OP17-057 Fullalead", () => {
 
   it("rests itself and trashes a card to add +1000 to the battle", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", XEBEC)
+      .decks("ST21-001#20", XEBEC)
       .seed("op17-057-fullalead")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -625,7 +625,7 @@ describe("OP17-057 Fullalead", () => {
 
   it("is not offered with an empty hand, since the trash is a cost", () => {
     const game = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", XEBEC)
+      .decks("ST21-001#20", XEBEC)
       .seed("op17-057-no-hand")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -649,7 +649,7 @@ describe("OP17-053 Barbell Activate: Main", () => {
 
   const table = (seed: string) =>
     scenario()
-      .decks(XEBEC, "(Red) Monkey.D.Luffy - Starter Deck 31")
+      .decks(XEBEC, "ST21-001#20")
       .seed(seed)
       .atTurn(11, { active: "p1" })
       .bareTable()

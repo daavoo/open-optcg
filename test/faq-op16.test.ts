@@ -17,8 +17,8 @@ import {
 
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
-const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const ST32 = "(Green) Roronoa Zoro - Starter Deck 32";
+const ST31 = "ST21-001#20";
+const ST32 = "OP12-020#11";
 
 const ALL_NAMES = "SEALED-LUFFY";
 

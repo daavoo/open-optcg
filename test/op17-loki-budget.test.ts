@@ -7,8 +7,8 @@ describe("OP17-119 Loki's budget reads current cost", () => {
   it("excludes a Character OP09-061 raised past the budget", () => {
     const game = scenario()
       .decks(
-        "(Black) Monkey.D.Luffy - Official Feature Deck",
-        "(Purple/Black) Monkey.D.Luffy - Starter Deck 26",
+        "OP17-079#24",
+        "OP09-061#17",
       )
       .atTurn(4, { active: "p2" })
       .bareTable()

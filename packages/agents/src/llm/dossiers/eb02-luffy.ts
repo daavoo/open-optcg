@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const eb02LuffyDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green/Purple) Monkey.D.Luffy - Official Feature Deck",
+  deckId: "EB02-010#11",
   archetype:
     "Green/Purple {Straw Hat Crew} midrange behind EB02-010: return DON!! through the Leader and Sanji & Pudding to keep DON!! active, build ST-18's eight-DON!! board, and close with EB02-061 Monkey.D.Luffy attacking twice.",
   gamePlan: [

@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op18FrankyOpenDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green/Purple) Franky - Open OPTCG",
+  deckId: "OP18-021#7",
   archetype:
     "Green/Purple OP18-021 Franky as a Japanese Flagship winner builds it: fourteen 5-cost {Straw Hat Crew} Stages that each draw a card and add a rested DON!! when played, put out by the Leader for one returned DON!! and spent in hand as +3000 Counters; 5- and 6-cost Straw Hat bodies -- EB02-035 Sanji & Pudding, OP18-027 Zoro & Sogeking, OP18-034 Franky -- that refund, ready or play more of the board, OP18-072 The Franky Family as the [Blocker], and OP09-078 Gum-Gum Giant and OP15-078 Mamaragan as the Events.",
   gamePlan: [

@@ -14,8 +14,8 @@ import {
   type Game,
 } from "./support/index.js";
 
-const DECK = "(Red/Black) Koby - Top 16 Wolverhampton Regional 2026-07-19";
-const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
+const DECK = "OP11-001#5";
+const OPPONENT = "OP12-020#11";
 const LEADER = "OP11-001";
 const OTHER_LEADER = "ST32-001";
 

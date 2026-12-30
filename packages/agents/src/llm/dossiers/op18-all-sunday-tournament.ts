@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op18AllSundayTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Blue) Ms. All Sunday - 4th Place ChinoizeCup #136",
+  deckId: "OP18-041#0",
   archetype:
     "Mono-blue OP18-041 Ms. All Sunday as a {Baroque Works} attrition deck: a wide board of cheap partner pairs that each cost the opponent a card when they are K.O.'d, chain-plays from Mr.1 & Miss Doublefinger, Mr.5 & Miss.Valentine and OP16-045 Crocodile, attack locks from Mr.3 & Miss.Goldenweek and OP16-056 Mr.3, and the OP-16 Impel Down Mr.1 and Mr.2 that draw a card as they land, so the hand stays stocked for counters and protection.",
   gamePlan: [

@@ -3,9 +3,9 @@ import type { LegalAction } from "@one-piece-sim/protocol";
 
 import { character, instance, scenario } from "./support/index.js";
 
-const KAIDO_DECK = "(Purple) Kaido - Official Feature Deck";
-const ENEL_DECK = "(Purple) Enel - Official Feature Deck";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const KAIDO_DECK = "OP17-058#25";
+const ENEL_DECK = "OP15-058#25";
+const OPPONENT = "OP11-062#10";
 
 type EffectAction = Extract<LegalAction, { type: "resolve-effect" }>;
 
@@ -158,8 +158,8 @@ describe("what an accepted optional buys is on the option that accepts it", () =
   it("says EB02-061 Luffy's DON!! −2 sets it active and adds a Life card to hand", () => {
     const game = scenario()
       .decks(
-        "(Red) Monkey.D.Luffy - Starter Deck 31",
-        "(Green) Roronoa Zoro - Starter Deck 32",
+        "ST21-001#20",
+        "OP12-020#11",
       )
       .seed("action-payoff-luffy")
       .atTurn(11, { active: "p1" })

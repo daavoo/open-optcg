@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { effectiveCost, hasKeyword } from "@one-piece-sim/engine-core";
-import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
+import { deckManifests, loadDeck } from "@one-piece-sim/decks";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const LIST = "(Black) Monkey.D.Luffy - Open OPTCG 2026-11-23";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const LIST = "OP17-079#16";
+const OPPONENT = "OP11-062#10";
 
 const table = (seed: string) =>
   scenario()
@@ -18,7 +18,6 @@ describe("the OP17 Community list", () => {
   it("is a legal 50 under the OP17-079 Leader, shelved under Tournaments", () => {
     expect(loadDeck(LIST)).toHaveLength(50);
     expect(deckManifests[LIST]?.leader).toBe("OP17-079");
-    expect(deckShelf(LIST)).toBe("tournament");
   });
 });
 

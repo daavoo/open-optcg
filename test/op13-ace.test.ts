@@ -8,8 +8,8 @@ import { loadDeck, requireSupportedDeck } from "@one-piece-sim/decks";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Red/Blue) Portgas.D.Ace - Official Feature Deck";
-const OPPONENT = "(Green) Roronoa Zoro - Starter Deck 32";
+const DECK = "OP13-002#14";
+const OPPONENT = "OP12-020#11";
 
 const life = (player: "p1" | "p2", count: number) =>
   Array.from({ length: count }, (_, index) =>

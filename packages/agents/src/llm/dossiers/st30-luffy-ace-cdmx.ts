@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const st30LuffyAceCdmxDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Red/Green) Luffy & Ace - 2nd Place CDMX Regional 2026-09-19",
+  deckId: "ST30-001#6",
   archetype:
     "Red/Green Luffy & Ace Straw Hat rush: [Monkey.D.Luffy] bodies that attack the turn they land and wall at 9000 on the opponent's turn, found by twenty 1-cost looks at the top of the deck, with a hand of Counter Events behind them.",
   gamePlan: [
@@ -32,7 +32,7 @@ export const st30LuffyAceCdmxDossier: DeckStrategyDossier = {
     "ST31-005 Thousand Sunny's [Activate: Main] rests itself to give a rested DON!! to a [Monkey.D.Luffy] every turn. Use it after deciding the turn's attacks, on the Luffy that swings next.",
   ],
   commonVariants: [
-    '"(Red/Green) Luffy & Ace - Open OPTCG" is the same shell with one ST21-003 Sanji and one ST21-017 Gum-Gum Mole Pistol where this list plays OP12-018, and only two OP14-019. Expect one removal and a Blocker-silencer from it.',
+    '"ST30-001#17" is the same shell with one ST21-003 Sanji and one ST21-017 Gum-Gum Mole Pistol where this list plays OP12-018, and only two OP14-019. Expect one removal and a Blocker-silencer from it.',
     "The ST-30 starter under the same Leader is a different deck: it plays [Portgas.D.Ace] Characters for the other half of the +3000 clause and searches 6000-power bodies. Against it expect Ace, Newgate's +1000 and Blockers that come back.",
     "Other OP-17 lists under this Leader run P-135 Monkey.D.Luffy as a [Blocker], OP06-018 or OP15-032 in the flex slots.",
   ],

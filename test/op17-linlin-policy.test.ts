@@ -3,9 +3,9 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { observe } from "@one-piece-sim/engine-core";
 import { instance, scenario } from "./support/index.js";
 
-const LINLIN = "(Yellow) Charlotte Linlin - Official Feature Deck";
+const LINLIN = "OP17-099#16";
 // OPPONENT must be Katakuri so no matchup module intercepts ahead of the deck's own rules.
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const OPPONENT = "OP11-062#10";
 const LEADER = "OP17-099";
 
 type Game = ReturnType<ReturnType<typeof scenario>["build"]>;

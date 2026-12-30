@@ -10,8 +10,8 @@ function stubContext(overrides: Partial<SetupContext> = {}): SetupContext {
   return {
     savedDecks: {},
     setupDecks: {
-      p1: "(Red) Monkey.D.Luffy - Starter Deck 31",
-      p2: "(Yellow) Eustass Kid - Starter Deck 36",
+      p1: "ST21-001#20",
+      p2: "OP10-099#12",
     },
     persistSetupDecks: () => {},
     seatPilots: { p1: "you", p2: "ai" },
@@ -114,7 +114,7 @@ describe("setup screen render", () => {
     expect(html).toContain('data-edit-deck="p1"');
     expect(html).toContain("Build and save your own deck");
     expect(html).not.toContain(
-      'data-edit-deck="p1" data-deck-id="(Red) Monkey.D.Luffy - Starter Deck 31"',
+      'data-edit-deck="p1" data-deck-id="ST21-001#20"',
     );
     expect(html).toContain('data-builds-deck="p1" data-leader="ST21-001"');
     const picker = html.slice(html.indexOf('id="p1-deck-picker"'));
@@ -130,7 +130,7 @@ describe("setup screen render", () => {
         savedDecks: {
           "CUSTOM-1": {
             name: "My Zoro deck",
-            deck: deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!,
+            deck: deckManifests["ST21-001#20"]!,
           },
         },
       }),

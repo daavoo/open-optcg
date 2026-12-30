@@ -3,7 +3,6 @@ import {
   deckDisplayName,
   deckFormat,
   findDeckManifest,
-  starterDeckNumber,
   type DeckManifest,
 } from "@one-piece-sim/decks";
 import { escapeHtml } from "./card-text.js";
@@ -71,8 +70,6 @@ export function deckShortName(
 ): string {
   const saved = savedDecks[deck];
   if (saved) return saved.name;
-  const starter = starterDeckNumber(deck);
-  if (starter !== undefined) return `ST${String(starter).padStart(2, "0")}`;
   const leader = deckLeaderName(deck, savedDecks);
   return leader === "—" ? deckLabel(deck, savedDecks) : leader;
 }

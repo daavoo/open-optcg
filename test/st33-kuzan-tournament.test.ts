@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { deckManifests, deckShelf, loadDeck } from "@one-piece-sim/decks";
+import { deckManifests, loadDeck } from "@one-piece-sim/decks";
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const LIST = "(Blue) Kuzan - 1st Place Bandai Hiroshima";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const LIST = "OP12-040#4";
+const OPPONENT = "ST21-001#20";
 
 const table = (seed: string) =>
   scenario()
@@ -24,7 +24,6 @@ describe("the Bandai Hiroshima Kuzan list", () => {
   it("is a legal 50 under the OP12-040 Leader, shelved under Tournaments", () => {
     expect(loadDeck(LIST)).toHaveLength(50);
     expect(deckManifests[LIST]?.leader).toBe("OP12-040");
-    expect(deckShelf(LIST)).toBe("tournament");
   });
 });
 

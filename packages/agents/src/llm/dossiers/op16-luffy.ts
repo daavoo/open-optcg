@@ -2,7 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op16LuffyDossier: DeckStrategyDossier = {
   version: 1,
-  deckId: "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
+  deckId: "OP16-022#18",
   archetype:
     "Green/Blue Monkey.D.Luffy mono-Impel Down DON!! engine: untap 2 DON!! per turn by keeping the board 100% {Impel Down} type, then out-develop the opponent",
   gamePlan: [

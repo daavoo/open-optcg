@@ -12,14 +12,14 @@ import {
 
 export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
-const RAYLEIGH = "(Red) Silvers Rayleigh - Official Feature Deck";
-const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
-const ZORO = "(Green) Roronoa Zoro - Starter Deck 32";
-const KUZAN = "(Blue) Kuzan - Starter Deck 33";
-const SANJI = "(Blue/Purple) Sanji - Official Feature Deck";
-const KOALA = "(Black/Yellow) Koala - Official Feature Deck";
-const KATAKURI_DECK = "(Purple) Charlotte Katakuri - Starter Deck 34";
-const NEWGATE = "(Red) Edward.Newgate - Official Feature Deck";
+const RAYLEIGH = "OP12-001#4";
+const ST31 = "ST21-001#20";
+const ZORO = "OP12-020#11";
+const KUZAN = "OP12-040#9";
+const SANJI = "OP12-041#5";
+const KOALA = "OP12-081#16";
+const KATAKURI_DECK = "OP11-062#10";
+const NEWGATE = "OP17-001#13";
 
 function effectOptions(game: Game, player = game.player): string[] {
   return game

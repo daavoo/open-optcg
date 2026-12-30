@@ -4,9 +4,12 @@ import {
   SeededRandomAgent,
   type Agent,
 } from "@one-piece-sim/agents/local";
-import { requireSupportedDeck, type FormatDeckId } from "@one-piece-sim/decks";
+import {
+  requireSupportedDeck,
+  type SelectableDeckId,
+} from "@one-piece-sim/decks";
 
-export type { FormatDeckId };
+export type FormatDeckId = SelectableDeckId;
 export type ControllerKind = "human" | "rules" | "first" | "random";
 
 export function createRulesAgent(deckId: string): Agent {
@@ -15,7 +18,7 @@ export function createRulesAgent(deckId: string): Agent {
 
 export function createAgent(
   kind: Exclude<ControllerKind, "human">,
-  deckId: FormatDeckId,
+  deckId: string,
   seed: string,
 ): Agent {
   switch (kind) {

@@ -5,8 +5,8 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { character, copies, scenario } from "./support/index.js";
 
 const KAIDO_LEADER = "OP17-058";
-const KAIDO_DECK = "(Purple) Kaido - Official Feature Deck";
-const ACE_DECK = "(Red) Portgas.D.Ace - Official Feature Deck";
+const KAIDO_DECK = "OP17-058#25";
+const ACE_DECK = "OP16-001#23";
 
 function luffySwingsPastNewgate() {
   const game = scenario()

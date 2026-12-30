@@ -25,8 +25,8 @@ import {
   scenario,
 } from "./support/index.js";
 
-const DECK = "(Purple) Kaido - Official Feature Deck";
-const ST31 = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DECK = "OP17-058#25";
+const ST31 = "ST21-001#20";
 
 function kaido(seed: string, turn = 10) {
   return scenario().decks(DECK, ST31).seed(seed).atTurn(turn, { active: "p1" });
@@ -443,7 +443,7 @@ describe("the deck's printed keywords", () => {
     (cardNumber) => {
       const game = scenario()
         // Use ST31 decks instead of Kaido so the Leader's [On Your Opponent's Attack] does not open a choice before Block.
-        .decks(ST31, "(Green) Roronoa Zoro - Starter Deck 32")
+        .decks(ST31, "OP12-020#11")
         .seed(`kaido-blocker-${cardNumber}`)
         .atTurn(5, { active: "p1" })
         .bareTable()

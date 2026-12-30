@@ -1,7 +1,7 @@
 import {
-  SELECTABLE_DECK_IDS,
+  LEADER_IDS,
+  defaultDeckId,
   findDeckManifest,
-  recommendedDeckFor,
 } from "@one-piece-sim/decks";
 import { nextInt, seedRng, type RngState } from "@one-piece-sim/protocol";
 import { defaultDeckFor } from "./deck-builds-view.js";
@@ -100,26 +100,15 @@ export function metaSharePercent(leader: string): number {
 }
 
 export function supportedLeadersList(): string[] {
-  const seen = new Set<string>();
-  const leaders: string[] = [];
-  for (const deckId of SELECTABLE_DECK_IDS) {
-    const manifest = findDeckManifest(deckId);
-    if (!manifest || seen.has(manifest.leader)) continue;
-    seen.add(manifest.leader);
-    leaders.push(manifest.leader);
-  }
-  return leaders;
+  return [...LEADER_IDS];
 }
 
 export function bestDeckForLeader(
   leader: string,
   standings: DeckStandings | null = builtInDeckStandings(),
 ): string {
-  const deckId =
-    defaultDeckFor(leader, standings) ??
-    recommendedDeckFor(leader) ??
-    SELECTABLE_DECK_IDS.find((id) => findDeckManifest(id)?.leader === leader);
-  if (!deckId) {
+  const deckId = defaultDeckFor(leader, standings) ?? defaultDeckId(leader);
+  if (!findDeckManifest(deckId)) {
     throw new Error(`No selectable deck found for leader ${leader}.`);
   }
   return deckId;

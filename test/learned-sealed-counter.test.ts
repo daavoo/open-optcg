@@ -11,7 +11,7 @@ import { setTurnPlayer } from "./support/index.js";
 
 const input = {
   gameId: "learned-counter-test",
-  p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
+  p1: resolveDeck("ST21-001#20"),
   p2: resolveDeck("FIXTURE-BLUE"),
   seed: "learned-counter-seed",
 };

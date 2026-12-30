@@ -3,8 +3,8 @@ import { currentPower } from "@one-piece-sim/engine-core";
 
 import { character, covers, instance, scenario } from "./support/index.js";
 
-const DECK = "(Green/Blue) Monkey.D.Luffy - Official Feature Deck";
-const OPPONENT = "(Red) Monkey.D.Luffy - Starter Deck 31";
+const DECK = "OP16-022#18";
+const OPPONENT = "ST21-001#20";
 
 function luffy() {
   return scenario().decks(DECK, OPPONENT).atTurn(9, { active: "p1" });

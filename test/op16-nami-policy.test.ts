@@ -5,8 +5,8 @@ import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import { character, copies, instance, scenario } from "./support/index.js";
 
 const NAMI_LEADER = "OP11-041";
-const NAMI_DECK = "(Blue/Yellow) Nami - Official Feature Deck";
-const OPPONENT = "(Purple) Charlotte Katakuri - Starter Deck 34";
+const NAMI_DECK = "OP11-041#14";
+const OPPONENT = "OP11-062#10";
 
 const KUMACY = "OP14-102";
 const PERONA = "OP14-111";
