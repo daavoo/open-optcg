@@ -492,8 +492,22 @@ if (!html.includes(analyticsWorkerSource.slice(0, 80))) {
 }
 
 const output = join(outputDir, "open-optcg.html");
+const stateBuilderOutput = join(outputDir, "state-builder.html");
+const stateBuilderHtml = html
+  .replace(
+    "<title>Open OPTCG</title>",
+    "<title>Open OPTCG — State Builder</title>",
+  )
+  .replace(
+    '<div id="app"></div>',
+    '<div id="app" data-default-view="state-builder"></div>',
+  );
 await mkdir(outputDir, { recursive: true });
 await writeFile(output, html);
+await writeFile(stateBuilderOutput, stateBuilderHtml);
+console.log(
+  `Built ${stateBuilderOutput} (${Buffer.byteLength(stateBuilderHtml).toLocaleString()} bytes)`,
+);
 if (externalArtFiles.length > 0) {
   const artDir = join(outputDir, "art");
   await mkdir(artDir, { recursive: true });

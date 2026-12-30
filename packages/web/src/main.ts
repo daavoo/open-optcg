@@ -53,6 +53,12 @@ import {
 } from "./learned-model.js";
 import * as setupScreen from "./screens/setup.js";
 import type { SeatPilot, SetupContext } from "./screens/setup.js";
+import * as stateBuilderScreen from "./screens/state-builder.js";
+import type {
+  StateBuilderContext,
+  StateBuilderScreenState,
+} from "./screens/state-builder.js";
+import { resolvePlayerDeck } from "./state-builder.js";
 import * as tournamentScreen from "./screens/tournament.js";
 import type {
   TournamentContext,
@@ -229,7 +235,15 @@ interface Store {
   sealed: SealedState;
   analytics: AnalyticsState;
   tournament: TournamentState;
-  activeView: "tournament" | "setup" | "modes" | "sealed" | "editor" | "analytics";
+  stateBuilder: StateBuilderScreenState;
+  activeView:
+    | "tournament"
+    | "setup"
+    | "modes"
+    | "sealed"
+    | "editor"
+    | "analytics"
+    | "state-builder";
 }
 
 type EditorReturnTarget =
@@ -289,6 +303,11 @@ const store: Store = {
   sealed: sealedScreen.emptyState(),
   analytics: analyticsScreen.emptyState(),
   tournament: tournamentScreen.emptyState(initialSetupDecks.p1),
+  stateBuilder: stateBuilderScreen.emptyState(
+    initialSetupDecks.p1,
+    initialSetupDecks.p2,
+    initialSavedDecks,
+  ),
   activeView: "tournament",
 };
 
@@ -307,6 +326,18 @@ function matDecks(): { self: DeckManifest; opponent: DeckManifest } {
       : findDeckManifest(deckId)) ??
     deckManifests["(Red) Monkey.D.Luffy - Starter Deck 31"]!;
   if (!store.game) {
+    if (store.activeView === "state-builder") {
+      return {
+        self: resolvePlayerDeck(
+          store.stateBuilder.draft.players.p1,
+          store.savedDecks,
+        ),
+        opponent: resolvePlayerDeck(
+          store.stateBuilder.draft.players.p2,
+          store.savedDecks,
+        ),
+      };
+    }
     if (store.activeView === "tournament") {
       const oppDeck =
         tournamentScreen.activeOpponentDeckId(store.tournament) ??
@@ -566,7 +597,54 @@ function showHome(): void {
     showSetup();
     return;
   }
+  if (
+    window.location.hash === "#state-builder" ||
+    window.location.hash === "#sandbox" ||
+    (!window.location.hash && app.dataset.defaultView === "state-builder")
+  ) {
+    showStateBuilder();
+    return;
+  }
   showTournament();
+}
+
+const stateBuilderDeps: StateBuilderContext = {
+  savedDecks: store.savedDecks,
+  applyTheme,
+  rerender: renderStateBuilder,
+  goToTournament: () => {
+    if (
+      window.location.hash === "#state-builder" ||
+      window.location.hash === "#sandbox"
+    ) {
+      window.location.hash = "";
+    }
+    showTournament();
+  },
+  openCardDetail: (cardNumber) => {
+    store.cardDetailCard = cardNumber;
+    store.cardDetailInstance = null;
+  },
+  renderCardDetailDialog: () => renderCardDetailDialog(store),
+  bindCardDetailDialog: (rerender) => {
+    bindCardDetailDialog(store, rerender);
+  },
+};
+
+function renderStateBuilder(): void {
+  app.innerHTML = stateBuilderScreen.render(
+    store.stateBuilder,
+    stateBuilderDeps,
+  );
+  hydrateIcons();
+  stateBuilderScreen.bind(store.stateBuilder, stateBuilderDeps);
+  applyTheme();
+}
+
+function showStateBuilder(): void {
+  store.activeView = "state-builder";
+  leaveMatch();
+  renderStateBuilder();
 }
 
 const tournamentDeps: TournamentContext = {
@@ -1042,6 +1120,7 @@ document.addEventListener("keydown", (event) => {
 
 onPrintedTextChange(() => {
   if (store.game) battle.render();
+  else if (store.activeView === "state-builder") renderStateBuilder();
 });
 
 // The learned model, where this page fetches it rather than carrying it

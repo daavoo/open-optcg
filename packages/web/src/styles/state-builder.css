@@ -1,0 +1,592 @@
+/* ============================================================================
+   BOARD STATE BUILDER — full-bleed Open OPTCG board, click any zone to edit
+   ========================================================================= */
+.sb-board-shell {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.sb-table-stage {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.sb-board-shell .topbar.sb-topbar {
+  position: relative;
+  top: auto;
+  right: auto;
+  grid-row: 1;
+  grid-column: 1;
+  z-index: 40;
+  border-radius: 0;
+  border-width: 0 0 1px;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  padding: 0.34rem 0.8rem;
+  background: rgba(10, 10, 12, 0.96);
+  box-shadow: none;
+}
+
+.sb-topbar .spectator-tag {
+  margin-right: auto;
+}
+
+.sb-topbar .text-button {
+  padding: 0.24rem 0.42rem;
+  font-size: 0.72rem;
+}
+
+.sb-topbar .text-button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.sb-board-shell .player-board {
+  padding: 0.85rem clamp(1rem, 3.2vw, 3rem);
+}
+
+.sb-board-shell .opponent-hand-fan {
+  pointer-events: auto;
+  padding: 0.35rem 0.5rem 0;
+}
+
+.sb-zone-host {
+  position: relative;
+}
+
+/* Keep every mat zone above the center seam scrim so clicks always hit the zone. */
+.sb-board-shell .player-mat > .sb-zone-host {
+  z-index: 5;
+}
+
+.sb-clickable-slot {
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease,
+    outline-color 140ms ease;
+}
+
+.sb-board-shell .empty-slot.character.sb-clickable-slot {
+  color: rgba(255, 255, 255, 0.32);
+}
+
+.sb-board-shell .empty-slot.sb-clickable-slot:hover,
+.sb-board-shell .empty-slot.sb-clickable-slot:focus-visible {
+  border-color: var(--ember-bright);
+  background: rgba(199, 106, 56, 0.16);
+  color: var(--parchment);
+}
+
+.sb-empty-pile-slot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: var(--card-h);
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.4);
+  font: 600 0.5rem var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sb-pile-btn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.sb-board-shell .deck-pile b,
+.sb-board-shell .deck-pile small,
+.sb-board-shell .trash-zone-button b,
+.sb-board-shell .trash-zone-button small,
+.sb-board-shell .don-deck-zone > b,
+.sb-board-shell .don-deck-zone small {
+  pointer-events: none;
+}
+
+.sb-board-shell .deck-pile .sb-pile-btn,
+.sb-board-shell .trash-zone-button .sb-pile-btn,
+.sb-board-shell .don-deck-zone .sb-pile-btn {
+  width: 100%;
+  height: 100%;
+}
+
+.sb-board-shell .deck-pile .sb-pile-btn .physical-card-back {
+  height: var(--slot-h);
+  max-height: 100%;
+  width: auto;
+  aspect-ratio: 0.71;
+}
+
+.sb-pile-btn:hover .physical-card-back,
+.sb-pile-btn:hover .don-card,
+.sb-pile-btn:hover .trash-top-face,
+.sb-pile-btn:hover .trash-empty-slot {
+  outline: 2px solid var(--ember-bright);
+  outline-offset: 2px;
+}
+
+.sb-board-shell .life-stack.sb-clickable-slot {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.sb-board-shell .life-stack.sb-clickable-slot:hover .physical-card-back,
+.sb-board-shell .life-stack.sb-clickable-slot:hover .sb-empty-pile-slot,
+.sb-board-shell .life-stack.sb-clickable-slot:hover .sb-life-face {
+  outline: 2px solid var(--ember-bright);
+  outline-offset: 2px;
+}
+
+.sb-life-face {
+  width: 100%;
+  height: var(--card-h);
+}
+
+.sb-cost-area {
+  padding: 0;
+}
+
+.sb-cost-click {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(var(--card-h) * 0.06);
+  width: 100%;
+  height: 100%;
+  padding: calc(var(--card-h) * 0.02) calc(var(--card-h) * 0.06);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sb-cost-area:hover {
+  border-color: var(--ember-bright);
+}
+
+.sb-hand-clickable {
+  cursor: pointer;
+}
+
+.sb-hand-empty {
+  align-self: center;
+  justify-self: center;
+  min-width: 7rem;
+  height: calc(var(--hand-h) * 0.72);
+  padding: 0.7rem 1.1rem;
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  color: rgba(255, 255, 255, 0.55);
+  font: 600 0.72rem var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.sb-hand-empty:hover {
+  border-color: var(--ember-bright);
+  background: rgba(199, 106, 56, 0.16);
+  color: var(--parchment);
+}
+
+.sb-tb-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  font: 600 0.7rem var(--font-mono);
+  color: var(--parchment);
+}
+
+.sb-tb-stepper button {
+  padding: 0.18rem 0.38rem;
+  border: 0;
+  background: transparent;
+  color: var(--parchment);
+  cursor: pointer;
+}
+
+.sb-tb-stepper button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.sb-tb-stepper span {
+  padding: 0 0.28rem;
+}
+
+.sb-tb-seg {
+  display: inline-flex;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.sb-tb-seg button {
+  padding: 0.2rem 0.48rem;
+  border: 0;
+  background: transparent;
+  color: var(--mist);
+  font: 700 0.68rem var(--font-mono);
+  cursor: pointer;
+}
+
+.sb-tb-seg button.active {
+  background: var(--ember);
+  color: #1f0e07;
+}
+
+.sb-toast {
+  position: absolute;
+  bottom: 0.65rem;
+  left: 50%;
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.32rem 0.7rem;
+  border: 1px solid var(--ember);
+  border-radius: 999px;
+  background: rgba(14, 14, 18, 0.94);
+  color: var(--parchment);
+  font-size: 0.74rem;
+  transform: translateX(-50%);
+}
+
+.sb-toast.is-error {
+  border-color: var(--state-damage);
+  color: #ffd5d0;
+}
+
+.sb-toast button {
+  display: inline-flex;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sb-toast svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+/* Parchment Modals (below deckPickerDialog & card-detail-backdrop at z-index: 120) */
+.sb-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(10, 10, 12, 0.62);
+}
+
+.sb-picker-layer {
+  z-index: 65;
+}
+
+.sb-modal {
+  display: grid;
+  gap: 0.75rem;
+  width: min(32rem, 100%);
+  max-height: min(44rem, calc(100dvh - 2rem));
+  overflow-y: auto;
+}
+
+.sb-modal-wide {
+  width: min(56rem, 100%);
+}
+
+.sb-modal > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0;
+}
+
+.sb-modal > header .card-detail-close {
+  position: static;
+}
+
+.sb-modal .action-button.secondary {
+  border: 1px solid var(--editor-border);
+  background: var(--editor-field);
+  color: var(--editor-ink);
+}
+
+.sb-modal .action-button.secondary:hover {
+  background: var(--editor-border);
+}
+
+.sb-modal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sb-sm-btn {
+  min-height: 0;
+  padding: 0.34rem 0.6rem;
+  font-size: 0.72rem;
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.sb-sm-btn svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.sb-num-input {
+  width: 3.4rem;
+  padding: 0.28rem 0.4rem;
+  border: 1px solid var(--editor-border);
+  border-radius: 5px;
+  background: var(--editor-field);
+  color: var(--editor-ink);
+  font: 600 0.74rem var(--font-mono);
+}
+
+.sb-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sb-thumb-card {
+  width: 3.5rem;
+  height: 4.9rem;
+  flex-shrink: 0;
+  cursor: default;
+}
+
+.sb-thumb-card:hover {
+  transform: none;
+}
+
+.sb-controls-grid {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.sb-ctl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.sb-p-step {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--editor-border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--editor-field);
+}
+
+.sb-p-step button {
+  padding: 0.25rem 0.55rem;
+  border: 0;
+  background: transparent;
+  color: var(--editor-ink);
+  font: 700 0.76rem var(--font-mono);
+  cursor: pointer;
+}
+
+.sb-p-step button:hover {
+  background: var(--editor-border);
+}
+
+.sb-p-step b {
+  min-width: 2.8rem;
+  text-align: center;
+  font: 700 0.78rem var(--font-mono);
+}
+
+.sb-toggle-btn {
+  padding: 0.42rem 0.7rem;
+  border: 1px solid var(--editor-border);
+  border-radius: 6px;
+  background: var(--editor-field);
+  color: var(--editor-ink);
+  font: 700 0.76rem var(--font-display);
+  cursor: pointer;
+  text-align: left;
+}
+
+.sb-toggle-btn.active {
+  border-color: var(--ember);
+  background: color-mix(in srgb, var(--ember) 18%, var(--editor-paper));
+  color: var(--ember-deep);
+}
+
+.sb-flag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.85rem;
+  font-size: 0.76rem;
+}
+
+.sb-flag-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  cursor: pointer;
+}
+
+.sb-sep {
+  border: 0;
+  border-top: 1px solid var(--editor-border);
+  margin: 0.1rem 0;
+}
+
+.sb-muted {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--editor-muted);
+}
+
+.sb-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font: 600 0.72rem var(--font-mono);
+}
+
+.sb-status-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #1f6b47;
+}
+
+.sb-status-ok svg,
+.sb-status-err svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.sb-status-err {
+  margin: 0;
+  color: #a62632;
+  font-size: 0.76rem;
+}
+
+.sb-warn-pill {
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: #f5dfb0;
+  color: #6b4506;
+  cursor: help;
+}
+
+.sb-zcard {
+  cursor: default;
+}
+
+.sb-zcard.is-face-up {
+  border-color: var(--ember);
+  background: #fff6e5;
+}
+
+.sb-zcard-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  margin-top: 0.15rem;
+}
+
+.sb-mini-btn {
+  padding: 0.12rem 0.34rem;
+  border: 1px solid var(--editor-border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--editor-ink);
+  font: 600 0.64rem var(--font-mono);
+  cursor: pointer;
+}
+
+.sb-mini-btn:hover {
+  border-color: var(--ember);
+}
+
+.sb-pick-click {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.sb-pick-click > span {
+  display: grid;
+  min-width: 0;
+  gap: 0.18rem;
+}
+
+.sb-picker-scroll {
+  display: grid;
+  gap: 0.55rem;
+  max-height: 62dvh;
+  overflow-y: auto;
+}
+
+.sb-export-form {
+  display: grid;
+  gap: 0.65rem;
+  font-size: 0.82rem;
+}
+
+.sb-export-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.sb-export-form input {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--editor-border);
+  border-radius: 6px;
+  background: var(--editor-field);
+  color: var(--editor-ink);
+  font: inherit;
+}
+
+.sb-export-form code {
+  font: 600 0.76rem var(--font-mono);
+}
+
+.sb-export-actions {
+  justify-content: flex-end;
+}
