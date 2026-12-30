@@ -176,11 +176,163 @@ class RustVectorEnv:
             results.extend(fut.result())
         return results
 
+    def decks_info(self) -> dict:
+        """Return deck catalog metadata matching bridge `cmd: \"decks\"`."""
+        if not hasattr(self, "_decks_info"):
+            assets = json.loads(self._assets.read_text())
+            decks = assets["decks"]
+            training_ids = list(assets["trainingDeckIds"])
+            self._decks_info = {
+                "decks": training_ids,
+                "divisions": dict(assets.get("trainingDeckDivisions", {})),
+                "variants": dict(assets.get("trainingDeckVariants", {})),
+                "leaders": {
+                    deck: decks[deck]["leader"] for deck in training_ids if deck in decks
+                },
+                "selectable": list(assets["selectableDeckIds"]),
+            }
+        return self._decks_info
+
     def close(self) -> None:
         self._exec.shutdown(wait=True)
         if getattr(self, "_env", None):
             self._lib.optcg_env_free(self._env)
             self._env = None
+
+    def __del__(self) -> None:
+        self.close()
+
+
+def _uses_rules_agent(spec: dict) -> bool:
+    return spec.get("rules", "none") not in (None, "", "none")
+
+
+class HybridVectorEnv:
+    """Routes non-rules games to RustVectorEnv and lazily sends rules games to Node.
+
+    Pure model-vs-model runs never spawn Node workers. Mixed PPO rollouts send
+    `rules == \"none\"` slots to Rust and `rules in (\"p1\", \"p2\")` slots to a small
+    fallback Node `VectorEnv`, handling cross-backend `next` resets transparently.
+    """
+
+    def __init__(self, workers: int = 8):
+        self._workers = max(1, workers)
+        self._rust = RustVectorEnv(self._workers)
+        self._node = None
+        self._slot_backend: dict[int, str] = {}
+        self._next_token = 1
+        self._pending: dict[int, tuple[list[tuple[str, list[int]]], dict[int, tuple[dict, str]]]] = {}
+
+    def _ensure_node(self):
+        if self._node is None:
+            from .env import VectorEnv
+
+            raw = os.environ.get("SYS1_RULES_WORKERS")
+            node_workers = int(raw) if raw else max(1, min(self._workers, 2))
+            node_env = object.__new__(VectorEnv)
+            VectorEnv.__init__(node_env, max(1, node_workers))
+            self._node = node_env
+        return self._node
+
+    def decks_info(self) -> dict:
+        return self._rust.decks_info()
+
+    def reset(self, specs: list[dict]) -> list[dict]:
+        rust_specs: list[dict] = []
+        node_specs: list[dict] = []
+        for spec in specs:
+            if _uses_rules_agent(spec):
+                self._slot_backend[int(spec["id"])] = "node"
+                node_specs.append(spec)
+            else:
+                self._slot_backend[int(spec["id"])] = "rust"
+                rust_specs.append(spec)
+        results: list[dict] = []
+        if rust_specs:
+            results.extend(self._rust.reset(rust_specs))
+        if node_specs:
+            results.extend(self._ensure_node().reset(node_specs))
+        return results
+
+    def step(self, actions: dict[int, int]) -> list[dict]:
+        return self.receive(self.send_step(actions))
+
+    def send_step(self, actions: dict[int, int], nexts: dict[int, dict] | None = None) -> list[int]:
+        rust_actions: dict[int, int] = {}
+        node_actions: dict[int, int] = {}
+        rust_nexts: dict[int, dict] = {}
+        node_nexts: dict[int, dict] = {}
+        cross_nexts: dict[int, tuple[dict, str]] = {}
+
+        for game_id, action in actions.items():
+            gid = int(game_id)
+            backend = self._slot_backend.get(gid, "rust")
+            if backend == "node":
+                node_actions[gid] = action
+            else:
+                rust_actions[gid] = action
+            if nexts and game_id in nexts:
+                spec = nexts[game_id]
+                target = "node" if _uses_rules_agent(spec) else "rust"
+                if target == backend:
+                    if backend == "node":
+                        node_nexts[gid] = spec
+                    else:
+                        rust_nexts[gid] = spec
+                else:
+                    cross_nexts[gid] = (spec, target)
+
+        sub_tokens: list[tuple[str, list[int]]] = []
+        if rust_actions:
+            sub_tokens.append(("rust", self._rust.send_step(rust_actions, rust_nexts or None)))
+        if node_actions:
+            sub_tokens.append(("node", self._ensure_node().send_step(node_actions, node_nexts or None)))
+        token = self._next_token
+        self._next_token += 1
+        self._pending[token] = (sub_tokens, cross_nexts)
+        return [token]
+
+    def receive(self, workers: list[int]) -> list[dict]:
+        results: list[dict] = []
+        for token in workers:
+            sub_tokens, cross_nexts = self._pending.pop(token)
+            batch: list[dict] = []
+            for backend, inner in sub_tokens:
+                if backend == "rust":
+                    batch.extend(self._rust.receive(inner))
+                else:
+                    batch.extend(self._ensure_node().receive(inner))
+            if cross_nexts:
+                rust_resets: list[dict] = []
+                node_resets: list[dict] = []
+                by_id = {int(r["id"]): r for r in batch}
+                for gid, (spec, target) in cross_nexts.items():
+                    entry = by_id.get(gid)
+                    if entry is None or not entry.get("done"):
+                        continue
+                    self._slot_backend[gid] = target
+                    if target == "node":
+                        node_resets.append(spec)
+                    else:
+                        rust_resets.append(spec)
+                reset_map: dict[int, dict] = {}
+                if rust_resets:
+                    for item in self._rust.reset(rust_resets):
+                        reset_map[int(item["id"])] = item
+                if node_resets:
+                    for item in self._ensure_node().reset(node_resets):
+                        reset_map[int(item["id"])] = item
+                for gid, reset_entry in reset_map.items():
+                    if gid in by_id:
+                        by_id[gid]["next"] = reset_entry
+            results.extend(batch)
+        return results
+
+    def close(self) -> None:
+        self._rust.close()
+        if self._node is not None:
+            self._node.close()
+            self._node = None
 
     def __del__(self) -> None:
         self.close()

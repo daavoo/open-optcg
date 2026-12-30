@@ -12,6 +12,7 @@ import {
 import { leaderPrior } from "../packages/agents/src/scorer/compact.js";
 import {
   resolveTrainingDeck,
+  trainingDeckDivision,
   TRAINING_DECK_IDS,
   TRAINING_DECK_VARIANTS,
 } from "../ml/bridge/decks.js";
@@ -74,6 +75,10 @@ const payload = {
   leaderPriors,
   decks,
   trainingDeckIds: [...TRAINING_DECK_IDS],
+  trainingDeckDivisions: Object.fromEntries(
+    TRAINING_DECK_IDS.map((deck) => [deck, trainingDeckDivision(deck)]),
+  ),
+  trainingDeckVariants: TRAINING_DECK_VARIANTS,
   selectableDeckIds: [...SELECTABLE_DECK_IDS],
   dominance: {
     onOpponentAttackCards: [...onOpponentAttackCards()].sort(),

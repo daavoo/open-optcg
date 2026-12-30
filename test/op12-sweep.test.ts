@@ -1054,8 +1054,8 @@ describe("OP12-040 Kuzan's Leader and a {Navy} replacement's hand trash", () => 
     game.play({ type: "play-card", cardNumber: "OP15-036" });
     game.play({ type: "resolve-effect", optionId: "borsalino" });
     expect(game.state.pendingEffect?.playerId).toBe("p1");
-    const replace = effectOptions(game.state).find(
-      (option) => option !== "skip" && option.includes("borsalino"),
+    const replace = effectOptions(game.state).find((option) =>
+      option.startsWith("replace:"),
     );
     expect(replace).toBeDefined();
     game.play({ type: "resolve-effect", optionId: replace! });

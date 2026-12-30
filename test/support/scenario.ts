@@ -100,6 +100,18 @@ export type ActionMatcher =
 
 type Setup = (state: GameState) => void;
 
+function toCardInstance(card: CardInstance): CardInstance {
+  return {
+    instanceId: card.instanceId,
+    cardNumber: card.cardNumber,
+    ...(card.faceUp !== undefined ? { faceUp: card.faceUp } : {}),
+  };
+}
+
+function toStageCard(stage: CardInstance & { rested?: boolean }) {
+  return { ...toCardInstance(stage), rested: stage.rested ?? false };
+}
+
 class Scenario {
   #p1Deck = "(Red) Monkey.D.Luffy - Starter Deck 31";
   #p2Deck = "(Green) Roronoa Zoro - Starter Deck 32";
@@ -173,26 +185,25 @@ class Scenario {
     stage: (CardInstance & { rested?: boolean }) | null,
   ): this {
     return this.#setup((state) => {
-      state.players[player].stage =
-        stage === null ? null : { rested: false, ...stage };
+      state.players[player].stage = stage === null ? null : toStageCard(stage);
     });
   }
 
   withHand(player: PlayerId, hand: CardInstance[]): this {
     return this.#setup((state) => {
-      state.players[player].hand = hand;
+      state.players[player].hand = hand.map(toCardInstance);
     });
   }
 
   withTrash(player: PlayerId, trash: CardInstance[]): this {
     return this.#setup((state) => {
-      state.players[player].trash = trash;
+      state.players[player].trash = trash.map(toCardInstance);
     });
   }
 
   withDeckTop(player: PlayerId, cards: CardInstance[]): this {
     return this.#setup((state) => {
-      state.players[player].deck.unshift(...cards);
+      state.players[player].deck.unshift(...cards.map(toCardInstance));
     });
   }
 
@@ -209,7 +220,7 @@ class Scenario {
       target.life =
         typeof life === "number"
           ? target.deck.splice(0, life).reverse()
-          : [...life];
+          : life.map(toCardInstance);
     });
   }
 

@@ -1503,7 +1503,6 @@ describe("EB03-031 Vinsmoke Reiju", () => {
 describe("EB03-033 Charlotte Brulee", () => {
   covers("EB03-033", "[Opponent's Turn]");
 
-  // Triggers via EB03-034's return-don [On K.O.] because OP11-062's DON!! -1 is an imperative branch.
   const koLinlin = (game: Game) => {
     game.play({
       type: "attack",
@@ -1517,8 +1516,8 @@ describe("EB03-033 Charlotte Brulee", () => {
         game.state.activePlayer,
       ).filter((action) => action.type === "resolve-effect");
       if (offered.length > 0) {
-        const leaderOffer = offered.some((action) =>
-          /Leader effect/.test(action.summary),
+        const leaderOffer = offered.some(
+          (action) => action.sourceCardNumber === "OP11-062",
         );
         game.play({
           type: "resolve-effect",

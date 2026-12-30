@@ -83,11 +83,16 @@ describe("the Leader's gift once Holly is on the board", () => {
       .build();
 
     const action = await agent().chooseAction(observe(game.state, "p1"));
-
     expect(action).toMatchObject({
       type: "activate-main",
       sourceCardNumber: ENEL_LEADER,
-      targetInstanceId: "ohm",
+    });
+    game.submit(action);
+    const gift = await agent().chooseAction(observe(game.state, "p1"));
+    expect(gift).toMatchObject({
+      type: "resolve-effect",
+      sourceCardNumber: ENEL_LEADER,
+      optionId: "ohm",
     });
   });
 });
