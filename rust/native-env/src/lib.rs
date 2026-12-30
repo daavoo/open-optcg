@@ -12,7 +12,7 @@ use open_optcg_engine::engine::apply_action_id;
 use open_optcg_engine::fx::FxHashMap;
 use open_optcg_engine::mechanic_dsl::PlayerId;
 use open_optcg_engine::model::{GameState, Phase};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::ffi::CStr;
 use std::os::raw::c_char;
 use std::slice;
@@ -20,6 +20,41 @@ use std::sync::Arc;
 
 const MAX_ACTIONS: usize = 1500;
 const TRAINING_TIME_LIMIT_TURNS: u32 = 20;
+
+pub const FLAG_DONE: u32 = 1 << 0;
+pub const FLAG_HAS_TRUNCATED: u32 = 1 << 1;
+pub const FLAG_TRUNCATED: u32 = 1 << 2;
+pub const FLAG_HAS_COMPACT: u32 = 1 << 3;
+pub const FLAG_HAS_PRIV: u32 = 1 << 4;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CResultEntry {
+    pub id: u64,
+    pub flags: u32,
+    pub turn: u32,
+    pub seat: u8,     // 0=none, 1=p1, 2=p2
+    pub winner: u8,   // 0=none, 1=p1, 2=p2
+    pub starting: u8, // 0=none, 1=p1, 2=p2
+    pub capped: u8,   // 0=none, 1=p1, 2=p2
+    pub g_off: u32,
+    pub g_len: u32,
+    pub c_off: u32,
+    pub c_count: u32,
+    pub c_w: u32,
+    pub o_off: u32,
+    pub o_count: u32,
+    pub o_w: u32,
+    pub p_off: u32,
+    pub p_len: u32,
+    pub p1_off: u32,
+    pub p1_len: u32,
+    pub p2_off: u32,
+    pub p2_len: u32,
+    pub err_off: u32,
+    pub err_len: u32,
+    pub next_idx: i32, // -1 if none, else index into EnvResult.entries
+}
 
 type SlotOutput = (Option<GameSlot>, ResultEntry, Vec<f32>);
 
@@ -44,7 +79,10 @@ pub struct EnvPool {
 }
 
 pub struct EnvResult {
-    meta_json: Vec<u8>,
+    entries: Vec<CResultEntry>,
+    top_len: usize,
+    str_buf: Vec<u8>,
+    batch_err_len: usize,
     floats: Vec<f32>,
 }
 
@@ -65,50 +103,45 @@ struct StepEntry {
     next: Option<ResetSpec>,
 }
 
-#[derive(Serialize, Default)]
-#[serde(rename_all = "camelCase")]
+#[derive(Default)]
 struct ResultEntry {
     id: u64,
     done: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
     seat: Option<&'static str>,
     turn: u32,
-    #[serde(skip_serializing_if = "Option::is_none")]
     winner: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     starting: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     truncated: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     capped: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     p1: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     p2: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     g_off: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     g_len: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     c_off: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     c_count: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     c_w: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     o_off: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     o_count: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     o_w: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     p_off: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     p_len: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     next: Option<Box<ResultEntry>>,
+}
+
+fn encode_seat(s: Option<&str>) -> u8 {
+    match s {
+        Some("p1") => 1,
+        Some("p2") => 2,
+        _ => 0,
+    }
+}
+
+fn push_str(buf: &mut Vec<u8>, s: &str) -> (u32, u32) {
+    let off = buf.len() as u32;
+    let bytes = s.as_bytes();
+    buf.extend_from_slice(bytes);
+    (off, bytes.len() as u32)
 }
 
 fn parse_features(csv: &str) -> CompactFeatures {
@@ -273,47 +306,130 @@ fn advance_slot(
     })
 }
 
-fn shift_offsets(entry: &mut ResultEntry, delta: usize) {
-    if let Some(ref mut v) = entry.g_off {
-        *v += delta;
+fn flatten_entry(
+    entry: &ResultEntry,
+    float_delta: usize,
+    str_buf: &mut Vec<u8>,
+    next_idx: i32,
+) -> CResultEntry {
+    let mut flags = 0u32;
+    if entry.done {
+        flags |= FLAG_DONE;
     }
-    if let Some(ref mut v) = entry.c_off {
-        *v += delta;
+    if let Some(t) = entry.truncated {
+        flags |= FLAG_HAS_TRUNCATED;
+        if t {
+            flags |= FLAG_TRUNCATED;
+        }
     }
-    if let Some(ref mut v) = entry.o_off {
-        *v += delta;
+    let (mut g_off, mut g_len, mut c_off, mut c_count, mut c_w, mut o_off, mut o_count, mut o_w) =
+        (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+    if let (Some(go), Some(gl), Some(co), Some(cc), Some(cw), Some(oo), Some(oc), Some(ow)) = (
+        entry.g_off,
+        entry.g_len,
+        entry.c_off,
+        entry.c_count,
+        entry.c_w,
+        entry.o_off,
+        entry.o_count,
+        entry.o_w,
+    ) {
+        flags |= FLAG_HAS_COMPACT;
+        g_off = (go + float_delta) as u32;
+        g_len = gl as u32;
+        c_off = (co + float_delta) as u32;
+        c_count = cc as u32;
+        c_w = cw as u32;
+        o_off = (oo + float_delta) as u32;
+        o_count = oc as u32;
+        o_w = ow as u32;
     }
-    if let Some(ref mut v) = entry.p_off {
-        *v += delta;
+    let (mut p_off, mut p_len) = (0u32, 0u32);
+    if let (Some(po), Some(pl)) = (entry.p_off, entry.p_len) {
+        flags |= FLAG_HAS_PRIV;
+        p_off = (po + float_delta) as u32;
+        p_len = pl as u32;
     }
-    if let Some(ref mut n) = entry.next {
-        shift_offsets(n, delta);
+    let (p1_off, p1_len) = match entry.p1.as_deref() {
+        Some(s) => push_str(str_buf, s),
+        None => (0, 0),
+    };
+    let (p2_off, p2_len) = match entry.p2.as_deref() {
+        Some(s) => push_str(str_buf, s),
+        None => (0, 0),
+    };
+    let (err_off, err_len) = match entry.error.as_deref() {
+        Some(s) => push_str(str_buf, s),
+        None => (0, 0),
+    };
+    CResultEntry {
+        id: entry.id,
+        flags,
+        turn: entry.turn,
+        seat: encode_seat(entry.seat),
+        winner: encode_seat(entry.winner),
+        starting: encode_seat(entry.starting),
+        capped: encode_seat(entry.capped),
+        g_off,
+        g_len,
+        c_off,
+        c_count,
+        c_w,
+        o_off,
+        o_count,
+        o_w,
+        p_off,
+        p_len,
+        p1_off,
+        p1_len,
+        p2_off,
+        p2_len,
+        err_off,
+        err_len,
+        next_idx,
     }
 }
 
 fn make_error_result(msg: String) -> *mut EnvResult {
-    let meta = serde_json::to_vec(&serde_json::json!({ "error": msg })).unwrap_or_default();
+    let bytes = msg.into_bytes();
+    let batch_err_len = bytes.len();
     Box::into_raw(Box::new(EnvResult {
-        meta_json: meta,
+        entries: Vec::new(),
+        top_len: 0,
+        str_buf: bytes,
+        batch_err_len,
         floats: Vec::new(),
     }))
 }
 
-fn pack_batch(
-    results_and_floats: Vec<(ResultEntry, Vec<f32>)>,
-) -> *mut EnvResult {
+fn pack_batch(results_and_floats: Vec<(ResultEntry, Vec<f32>)>) -> *mut EnvResult {
+    let top_len = results_and_floats.len();
     let total_floats: usize = results_and_floats.iter().map(|(_, f)| f.len()).sum();
     let mut floats = Vec::with_capacity(total_floats);
-    let mut entries = Vec::with_capacity(results_and_floats.len());
-    for (mut entry, chunk) in results_and_floats {
+    let mut entries = Vec::with_capacity(top_len);
+    let mut children: Vec<CResultEntry> = Vec::new();
+    let mut str_buf = Vec::new();
+
+    for (entry, chunk) in results_and_floats {
         let delta = floats.len();
-        shift_offsets(&mut entry, delta);
         floats.extend_from_slice(&chunk);
-        entries.push(entry);
+        let next_idx = if let Some(ref child) = entry.next {
+            let idx = (top_len + children.len()) as i32;
+            children.push(flatten_entry(child, delta, &mut str_buf, -1));
+            idx
+        } else {
+            -1
+        };
+        entries.push(flatten_entry(&entry, delta, &mut str_buf, next_idx));
     }
-    let meta_json = serde_json::to_vec(&serde_json::json!({ "results": entries }))
-        .unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}").into_bytes());
-    Box::into_raw(Box::new(EnvResult { meta_json, floats }))
+    entries.extend(children);
+    Box::into_raw(Box::new(EnvResult {
+        entries,
+        top_len,
+        str_buf,
+        batch_err_len: 0,
+        floats,
+    }))
 }
 
 unsafe fn cstr_to_str<'a>(ptr: *const c_char) -> Result<&'a str, String> {
@@ -397,8 +513,7 @@ pub unsafe extern "C" fn optcg_env_reset(
     let features = pool.features;
     let include_privileged = pool.include_privileged;
 
-    let mut chunk_outputs: Vec<Vec<SlotOutput>> =
-        Vec::with_capacity(threads);
+    let mut chunk_outputs: Vec<Vec<SlotOutput>> = Vec::with_capacity(threads);
     std::thread::scope(|scope| {
         let mut handles = Vec::new();
         for chunk in specs.chunks(chunk_size) {
@@ -475,21 +590,7 @@ pub unsafe extern "C" fn optcg_env_reset(
     pack_batch(packed)
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn optcg_env_step(
-    env: *mut EnvPool,
-    req_ptr: *const u8,
-    req_len: usize,
-) -> *mut EnvResult {
-    if env.is_null() || req_ptr.is_null() {
-        return make_error_result("null pointer".to_string());
-    }
-    let pool = &mut *env;
-    let bytes = slice::from_raw_parts(req_ptr, req_len);
-    let actions: Vec<StepEntry> = match serde_json::from_slice(bytes) {
-        Ok(a) => a,
-        Err(e) => return make_error_result(format!("step parse error: {e}")),
-    };
+fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult {
     let n = actions.len();
     let mut work: Vec<(StepEntry, Option<GameSlot>)> = actions
         .into_iter()
@@ -506,8 +607,7 @@ pub unsafe extern "C" fn optcg_env_step(
     let features = pool.features;
     let include_privileged = pool.include_privileged;
 
-    let mut chunk_outputs: Vec<Vec<SlotOutput>> =
-        Vec::with_capacity(threads);
+    let mut chunk_outputs: Vec<Vec<SlotOutput>> = Vec::with_capacity(threads);
     std::thread::scope(|scope| {
         let mut handles = Vec::new();
         for chunk in work.chunks_mut(chunk_size) {
@@ -656,20 +756,102 @@ pub unsafe extern "C" fn optcg_env_step(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn optcg_result_meta_ptr(res: *const EnvResult) -> *const u8 {
+pub unsafe extern "C" fn optcg_env_step(
+    env: *mut EnvPool,
+    req_ptr: *const u8,
+    req_len: usize,
+) -> *mut EnvResult {
+    if env.is_null() || req_ptr.is_null() {
+        return make_error_result("null pointer".to_string());
+    }
+    let pool = &mut *env;
+    let bytes = slice::from_raw_parts(req_ptr, req_len);
+    let actions: Vec<StepEntry> = match serde_json::from_slice(bytes) {
+        Ok(a) => a,
+        Err(e) => return make_error_result(format!("step parse error: {e}")),
+    };
+    run_step_batch(pool, actions)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn optcg_env_step_fast(
+    env: *mut EnvPool,
+    ids_ptr: *const u64,
+    actions_ptr: *const u32,
+    count: usize,
+) -> *mut EnvResult {
+    if env.is_null() || (count > 0 && (ids_ptr.is_null() || actions_ptr.is_null())) {
+        return make_error_result("null pointer".to_string());
+    }
+    let pool = &mut *env;
+    let actions = if count == 0 {
+        Vec::new()
+    } else {
+        let ids = slice::from_raw_parts(ids_ptr, count);
+        let acts = slice::from_raw_parts(actions_ptr, count);
+        ids.iter()
+            .zip(acts.iter())
+            .map(|(&id, &action)| StepEntry {
+                id,
+                action: action as usize,
+                next: None,
+            })
+            .collect()
+    };
+    run_step_batch(pool, actions)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn optcg_result_entries_ptr(res: *const EnvResult) -> *const CResultEntry {
     if res.is_null() {
         std::ptr::null()
     } else {
-        (*res).meta_json.as_ptr()
+        (*res).entries.as_ptr()
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn optcg_result_meta_len(res: *const EnvResult) -> usize {
+pub unsafe extern "C" fn optcg_result_entries_len(res: *const EnvResult) -> usize {
     if res.is_null() {
         0
     } else {
-        (*res).meta_json.len()
+        (*res).entries.len()
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn optcg_result_top_len(res: *const EnvResult) -> usize {
+    if res.is_null() {
+        0
+    } else {
+        (*res).top_len
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn optcg_result_str_ptr(res: *const EnvResult) -> *const u8 {
+    if res.is_null() {
+        std::ptr::null()
+    } else {
+        (*res).str_buf.as_ptr()
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn optcg_result_str_len(res: *const EnvResult) -> usize {
+    if res.is_null() {
+        0
+    } else {
+        (*res).str_buf.len()
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn optcg_result_batch_err_len(res: *const EnvResult) -> usize {
+    if res.is_null() {
+        0
+    } else {
+        (*res).batch_err_len
     }
 }
 
@@ -695,5 +877,90 @@ pub unsafe extern "C" fn optcg_result_f32_len(res: *const EnvResult) -> usize {
 pub unsafe extern "C" fn optcg_result_free(res: *mut EnvResult) {
     if !res.is_null() {
         drop(Box::from_raw(res));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::CString;
+    use std::path::PathBuf;
+
+    #[test]
+    fn c_result_entry_layout() {
+        assert_eq!(std::mem::size_of::<CResultEntry>(), 88);
+        assert_eq!(std::mem::align_of::<CResultEntry>(), 8);
+    }
+
+    #[test]
+    fn binary_reset_step_fast_and_next_reset_smoke() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let bundle = root.join("dist/mechanics-bundle.json");
+        let assets = root.join("dist/compact-assets.json");
+        if !bundle.exists() || !assets.exists() {
+            return;
+        }
+        let bp = CString::new(bundle.to_str().unwrap()).unwrap();
+        let ap = CString::new(assets.to_str().unwrap()).unwrap();
+        let feat = CString::new("").unwrap();
+        unsafe {
+            let env = optcg_env_new(bp.as_ptr(), ap.as_ptr(), 2, 1, feat.as_ptr());
+            assert!(!env.is_null());
+
+            let reset_req = br#"[{"id":1,"p1":"random","p2":"random","seed":"native-bin-test"}]"#;
+            let res = optcg_env_reset(env, reset_req.as_ptr(), reset_req.len());
+            assert_eq!(optcg_result_batch_err_len(res), 0);
+            assert_eq!(optcg_result_top_len(res), 1);
+            let e = *optcg_result_entries_ptr(res);
+            assert_eq!(e.id, 1);
+            assert_eq!(e.flags & FLAG_DONE, 0);
+            assert_ne!(e.flags & FLAG_HAS_COMPACT, 0);
+            assert_ne!(e.flags & FLAG_HAS_PRIV, 0);
+            assert!(e.p1_len > 0 && e.p2_len > 0);
+            assert!(optcg_result_f32_len(res) > 0);
+            optcg_result_free(res);
+
+            let mut done = false;
+            for _ in 0..2000 {
+                let ids = [1u64];
+                let acts = [0u32];
+                let r = optcg_env_step_fast(env, ids.as_ptr(), acts.as_ptr(), 1);
+                assert_eq!(optcg_result_batch_err_len(r), 0);
+                let cur = *optcg_result_entries_ptr(r);
+                done = (cur.flags & FLAG_DONE) != 0;
+                optcg_result_free(r);
+                if done {
+                    break;
+                }
+            }
+            assert!(done, "game should finish");
+
+            // Reset with next child via optcg_env_step
+            let r2 = optcg_env_reset(env, reset_req.as_ptr(), reset_req.len());
+            optcg_result_free(r2);
+            let mut saw_child = false;
+            for _ in 0..2000 {
+                let step_req = br#"[{"id":1,"action":0,"next":{"id":1,"p1":"random","p2":"random","seed":"native-bin-next"}}]"#;
+                let r = optcg_env_step(env, step_req.as_ptr(), step_req.len());
+                let entries = slice::from_raw_parts(
+                    optcg_result_entries_ptr(r),
+                    optcg_result_entries_len(r),
+                );
+                let cur = entries[0];
+                if (cur.flags & FLAG_DONE) != 0 {
+                    assert!(cur.next_idx >= 1);
+                    let child = entries[cur.next_idx as usize];
+                    assert_eq!(child.id, 1);
+                    assert_ne!(child.flags & FLAG_HAS_COMPACT, 0);
+                    assert!(child.p1_len > 0 && child.p2_len > 0);
+                    saw_child = true;
+                    optcg_result_free(r);
+                    break;
+                }
+                optcg_result_free(r);
+            }
+            assert!(saw_child, "expected next child entry on done");
+            optcg_env_free(env);
+        }
     }
 }

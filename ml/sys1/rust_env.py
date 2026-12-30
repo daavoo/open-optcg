@@ -28,6 +28,46 @@ def _default_lib_path() -> Path:
     return REPO / "rust" / "target" / "release" / f"libopen_optcg_native.{ext}"
 
 
+_FLAG_DONE = 1 << 0
+_FLAG_HAS_TRUNCATED = 1 << 1
+_FLAG_TRUNCATED = 1 << 2
+_FLAG_HAS_COMPACT = 1 << 3
+_FLAG_HAS_PRIV = 1 << 4
+_SEAT_NAMES = (None, "p1", "p2")
+
+
+class _CResultEntry(ctypes.Structure):
+    _fields_ = [
+        ("id", ctypes.c_uint64),
+        ("flags", ctypes.c_uint32),
+        ("turn", ctypes.c_uint32),
+        ("seat", ctypes.c_uint8),
+        ("winner", ctypes.c_uint8),
+        ("starting", ctypes.c_uint8),
+        ("capped", ctypes.c_uint8),
+        ("g_off", ctypes.c_uint32),
+        ("g_len", ctypes.c_uint32),
+        ("c_off", ctypes.c_uint32),
+        ("c_count", ctypes.c_uint32),
+        ("c_w", ctypes.c_uint32),
+        ("o_off", ctypes.c_uint32),
+        ("o_count", ctypes.c_uint32),
+        ("o_w", ctypes.c_uint32),
+        ("p_off", ctypes.c_uint32),
+        ("p_len", ctypes.c_uint32),
+        ("p1_off", ctypes.c_uint32),
+        ("p1_len", ctypes.c_uint32),
+        ("p2_off", ctypes.c_uint32),
+        ("p2_len", ctypes.c_uint32),
+        ("err_off", ctypes.c_uint32),
+        ("err_len", ctypes.c_uint32),
+        ("next_idx", ctypes.c_int32),
+    ]
+
+
+assert ctypes.sizeof(_CResultEntry) == 88, f"unexpected size {ctypes.sizeof(_CResultEntry)}"
+
+
 def _bind_lib(lib_path: Path) -> ctypes.CDLL:
     lib = ctypes.CDLL(str(lib_path))
     lib.optcg_env_new.argtypes = [
@@ -48,11 +88,31 @@ def _bind_lib(lib_path: Path) -> ctypes.CDLL:
     lib.optcg_env_step.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
     lib.optcg_env_step.restype = ctypes.c_void_p
 
-    lib.optcg_result_meta_ptr.argtypes = [ctypes.c_void_p]
-    lib.optcg_result_meta_ptr.restype = ctypes.POINTER(ctypes.c_uint8)
+    lib.optcg_env_step_fast.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_uint64),
+        ctypes.POINTER(ctypes.c_uint32),
+        ctypes.c_size_t,
+    ]
+    lib.optcg_env_step_fast.restype = ctypes.c_void_p
 
-    lib.optcg_result_meta_len.argtypes = [ctypes.c_void_p]
-    lib.optcg_result_meta_len.restype = ctypes.c_size_t
+    lib.optcg_result_entries_ptr.argtypes = [ctypes.c_void_p]
+    lib.optcg_result_entries_ptr.restype = ctypes.POINTER(_CResultEntry)
+
+    lib.optcg_result_entries_len.argtypes = [ctypes.c_void_p]
+    lib.optcg_result_entries_len.restype = ctypes.c_size_t
+
+    lib.optcg_result_top_len.argtypes = [ctypes.c_void_p]
+    lib.optcg_result_top_len.restype = ctypes.c_size_t
+
+    lib.optcg_result_str_ptr.argtypes = [ctypes.c_void_p]
+    lib.optcg_result_str_ptr.restype = ctypes.POINTER(ctypes.c_uint8)
+
+    lib.optcg_result_str_len.argtypes = [ctypes.c_void_p]
+    lib.optcg_result_str_len.restype = ctypes.c_size_t
+
+    lib.optcg_result_batch_err_len.argtypes = [ctypes.c_void_p]
+    lib.optcg_result_batch_err_len.restype = ctypes.c_size_t
 
     lib.optcg_result_f32_ptr.argtypes = [ctypes.c_void_p]
     lib.optcg_result_f32_ptr.restype = ctypes.POINTER(ctypes.c_float)
@@ -65,27 +125,54 @@ def _bind_lib(lib_path: Path) -> ctypes.CDLL:
     return lib
 
 
-def _decode_entry(entry: dict, blob: np.ndarray | None) -> dict:
-    out: dict = {"id": entry["id"], "done": entry["done"], "turn": entry["turn"]}
-    for key in ("seat", "winner", "starting", "truncated", "capped", "p1", "p2"):
-        if key in entry:
-            out[key] = entry[key]
-    if "error" in entry:
-        out["failed"] = {"error": entry["error"], "spec": {"id": entry["id"]}, "taken": []}
-    if blob is not None and "gOff" in entry:
-        g_off, g_len = entry["gOff"], entry["gLen"]
-        c_off, c_count, c_w = entry["cOff"], entry["cCount"], entry["cW"]
-        o_off, o_count, o_w = entry["oOff"], entry["oCount"], entry["oW"]
+def _decode_c_entry(
+    entries,
+    idx: int,
+    str_buf: bytes,
+    blob: np.ndarray | None,
+) -> dict:
+    e = entries[idx]
+    flags = int(e.flags)
+    out: dict = {
+        "id": int(e.id),
+        "done": bool(flags & _FLAG_DONE),
+        "turn": int(e.turn),
+    }
+    seat = _SEAT_NAMES[e.seat]
+    if seat is not None:
+        out["seat"] = seat
+    winner = _SEAT_NAMES[e.winner]
+    if winner is not None:
+        out["winner"] = winner
+    starting = _SEAT_NAMES[e.starting]
+    if starting is not None:
+        out["starting"] = starting
+    if flags & _FLAG_HAS_TRUNCATED:
+        out["truncated"] = bool(flags & _FLAG_TRUNCATED)
+    capped = _SEAT_NAMES[e.capped]
+    if capped is not None:
+        out["capped"] = capped
+    if e.p1_len:
+        out["p1"] = str_buf[e.p1_off : e.p1_off + e.p1_len].decode("utf-8")
+    if e.p2_len:
+        out["p2"] = str_buf[e.p2_off : e.p2_off + e.p2_len].decode("utf-8")
+    if e.err_len:
+        msg = str_buf[e.err_off : e.err_off + e.err_len].decode("utf-8")
+        out["failed"] = {"error": msg, "spec": {"id": int(e.id)}, "taken": []}
+    if blob is not None and (flags & _FLAG_HAS_COMPACT):
+        g_off, g_len = int(e.g_off), int(e.g_len)
+        c_off, c_count, c_w = int(e.c_off), int(e.c_count), int(e.c_w)
+        o_off, o_count, o_w = int(e.o_off), int(e.o_count), int(e.o_w)
         out["compact"] = {
-            "global": blob[g_off : g_off + g_len].copy(),
-            "cards": blob[c_off : c_off + c_count * c_w].reshape(c_count, c_w).copy(),
-            "options": blob[o_off : o_off + o_count * o_w].reshape(o_count, o_w).copy(),
+            "global": blob[g_off : g_off + g_len],
+            "cards": blob[c_off : c_off + c_count * c_w].reshape(c_count, c_w),
+            "options": blob[o_off : o_off + o_count * o_w].reshape(o_count, o_w),
         }
-    if blob is not None and "pOff" in entry:
-        p_off, p_len = entry["pOff"], entry["pLen"]
-        out["privileged"] = blob[p_off : p_off + p_len].copy()
-    if "next" in entry:
-        out["next"] = _decode_entry(entry["next"], blob)
+    if blob is not None and (flags & _FLAG_HAS_PRIV):
+        p_off, p_len = int(e.p_off), int(e.p_len)
+        out["privileged"] = blob[p_off : p_off + p_len]
+    if e.next_idx >= 0:
+        out["next"] = _decode_c_entry(entries, int(e.next_idx), str_buf, blob)
     return out
 
 
@@ -167,18 +254,26 @@ class RustVectorEnv:
 
     def _unpack_result(self, res_ptr: int) -> list[dict]:
         try:
-            meta_len = self._lib.optcg_result_meta_len(res_ptr)
-            meta_ptr = self._lib.optcg_result_meta_ptr(res_ptr)
-            meta_bytes = ctypes.string_at(meta_ptr, meta_len)
-            payload = json.loads(meta_bytes)
-            if "error" in payload:
-                raise RuntimeError(payload["error"])
+            str_len = self._lib.optcg_result_str_len(res_ptr)
+            str_buf = (
+                ctypes.string_at(self._lib.optcg_result_str_ptr(res_ptr), str_len)
+                if str_len > 0
+                else b""
+            )
+            batch_err_len = self._lib.optcg_result_batch_err_len(res_ptr)
+            if batch_err_len > 0:
+                raise RuntimeError(str_buf[:batch_err_len].decode("utf-8"))
             f32_len = self._lib.optcg_result_f32_len(res_ptr)
             blob: np.ndarray | None = None
             if f32_len > 0:
                 f32_ptr = self._lib.optcg_result_f32_ptr(res_ptr)
-                blob = np.ctypeslib.as_array(f32_ptr, shape=(f32_len,))
-            results = [_decode_entry(entry, blob) for entry in payload.get("results", [])]
+                blob = np.ctypeslib.as_array(f32_ptr, shape=(f32_len,)).copy()
+            top_len = self._lib.optcg_result_top_len(res_ptr)
+            entries_ptr = self._lib.optcg_result_entries_ptr(res_ptr)
+            results = [
+                _decode_c_entry(entries_ptr, i, str_buf, blob)
+                for i in range(top_len)
+            ]
             return record_failures(results)
         finally:
             self._lib.optcg_result_free(res_ptr)
@@ -189,10 +284,21 @@ class RustVectorEnv:
         return self._unpack_result(res)
 
     def _call_step(self, actions: dict[int, int], nexts: dict[int, dict] | None) -> list[dict]:
+        if not nexts:
+            count = len(actions)
+            ids = np.fromiter((int(k) for k in actions.keys()), dtype=np.uint64, count=count)
+            acts = np.fromiter((int(v) for v in actions.values()), dtype=np.uint32, count=count)
+            res = self._lib.optcg_env_step_fast(
+                self._env,
+                ids.ctypes.data_as(ctypes.POINTER(ctypes.c_uint64)),
+                acts.ctypes.data_as(ctypes.POINTER(ctypes.c_uint32)),
+                count,
+            )
+            return self._unpack_result(res)
         entries = []
         for game_id, action_idx in actions.items():
             item: dict = {"id": int(game_id), "action": int(action_idx)}
-            if nexts and game_id in nexts:
+            if game_id in nexts:
                 item["next"] = nexts[game_id]
             entries.append(item)
         raw = json.dumps(entries).encode("utf-8")

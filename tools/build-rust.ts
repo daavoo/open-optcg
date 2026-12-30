@@ -109,5 +109,14 @@ function buildWasm(): void {
   );
 }
 
+function buildNativeEnv(): void {
+  execFileSync("cargo", ["build", "--release", "-p", "open-optcg-native"], {
+    cwd: rustDir,
+    stdio: "inherit",
+  });
+  console.log(`Built native-env library in ${join(rustDir, "target/release")}`);
+}
+
+if (!wasmOnly && !nodeOnly) buildNativeEnv();
 if (!wasmOnly) buildNode();
 if (!nodeOnly) buildWasm();
