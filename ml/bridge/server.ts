@@ -42,14 +42,14 @@ import {
 import { prunedActions } from "../../packages/agents/src/scorer/dominance.js";
 import { historyFacts } from "../../packages/agents/src/scorer/render.js";
 import { privilegedFeatures } from "./privileged.js";
-import { importPosition } from "../../tools/table-bridge/position.js";
+import { importPosition } from "./position.js";
 import {
   SNAPSHOT_VERSION,
   type SimFieldCard,
   type SimKeyword,
   type SimSide,
   type TableSnapshot,
-} from "../../tools/table-bridge/snapshot.js";
+} from "./snapshot.js";
 
 const PRIVILEGED = process.env.SYS1_PRIVILEGED === "1";
 const SNAPSHOTS = process.env.SYS1_SNAPSHOTS === "1";

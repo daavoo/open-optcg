@@ -7,8 +7,8 @@ scores every legal move in one pass. It only ever chooses from the engine's
 
 Training runs locally on Apple silicon with
 [MLX](https://github.com/ml-explore/mlx). In play, the exported model runs
-directly in the browser, in Node (`open-optcg-model`), or behind a local
-simulator bridge (`tools/table-bridge/`).
+directly in the browser, in Node (`open-optcg-model`), or in Rust
+(`open-optcg-scorer` / `open-optcg-server`).
 
 ## Architecture
 
