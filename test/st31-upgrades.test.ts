@@ -60,7 +60,10 @@ describe("ST31 online upgrade card support", () => {
     const state = built.state;
     const handCount = state.players.p1.hand.length;
     const pass = getLegalActions(state, "p1").find((a) => a.type === "pass")!;
-    const after = applyAction(state, { ...pass, revision: state.revision }).state;
+    const after = applyAction(state, {
+      ...pass,
+      revision: state.revision,
+    }).state;
 
     expect(after.pendingEffect).toBeNull();
     expect(after.players.p1.hand).toHaveLength(handCount + 1);

@@ -352,7 +352,9 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     let state = scenario();
     state.turn = 6;
     setTurnPlayer(state, "p2");
-    state.players.p1.board = [{ ...character("nami", "EB03-053"), rested: true }];
+    state.players.p1.board = [
+      { ...character("nami", "EB03-053"), rested: true },
+    ];
     state.players.p2.board = [character("attacker", "ST31-004")];
     state.players.p1.hand = [
       { instanceId: "borsalino", cardNumber: "EB04-058" },
@@ -985,7 +987,9 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     let state = scenario();
     state.turn = 6;
     setTurnPlayer(state, "p2");
-    state.players.p1.board = [{ ...character("marco", "PRB02-008"), rested: true }];
+    state.players.p1.board = [
+      { ...character("marco", "PRB02-008"), rested: true },
+    ];
     state.players.p2.board = [character("attacker", "ST31-004")];
     const handCount = state.players.p1.hand.length;
     state.phase = "counter";
@@ -1017,7 +1021,9 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     let state = scenario();
     state.turn = 6;
     setTurnPlayer(state, "p2");
-    state.players.p1.board = [{ ...character("kikunojo", "OP06-104"), rested: true }];
+    state.players.p1.board = [
+      { ...character("kikunojo", "OP06-104"), rested: true },
+    ];
     state.players.p2.board = [character("attacker", "ST31-004")];
     state.players.p2.life = state.players.p2.life.slice(0, 3);
     const lifeCount = state.players.p1.life.length;
@@ -1044,7 +1050,9 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     let state = scenario();
     state.turn = 6;
     setTurnPlayer(state, "p2");
-    state.players.p1.board = [{ ...character("perona", "OP14-111"), rested: true }];
+    state.players.p1.board = [
+      { ...character("perona", "OP14-111"), rested: true },
+    ];
     state.players.p2.board = [
       character("target", "OP11-012"),
       character("attacker", "ST31-004"),
@@ -1570,7 +1578,9 @@ describe("OP16 Blue/Yellow Nami profile", () => {
     state.turn = 6;
     setTurnPlayer(state, "p2");
     state.negatedEffects = [{ instanceId: "marco", expiresAtTurn: 6 }];
-    state.players.p1.board = [{ ...character("marco", "PRB02-008"), rested: true }];
+    state.players.p1.board = [
+      { ...character("marco", "PRB02-008"), rested: true },
+    ];
     state.players.p2.board = [character("attacker", "ST31-004")];
     const handCount = state.players.p1.hand.length;
     state.phase = "counter";

@@ -3,6 +3,7 @@ import {
   PROTOCOL_VERSION,
   requestSchema,
   type ProtocolRequest,
+  type ResolvedDeck,
 } from "@one-piece-sim/protocol";
 import {
   EngineError,
@@ -15,6 +16,16 @@ import { deckManifests, resolveDeck } from "@one-piece-sim/decks";
 
 const service = new GameService();
 
+function toResolvedDeck(d: {
+  leader: string;
+  cards: readonly string[];
+  seedKey?: string | undefined;
+}): ResolvedDeck {
+  return d.seedKey !== undefined
+    ? { leader: d.leader, cards: d.cards, seedKey: d.seedKey }
+    : { leader: d.leader, cards: d.cards };
+}
+
 function dispatch(request: ProtocolRequest): unknown {
   switch (request.method) {
     case "server.info":
@@ -26,8 +37,12 @@ function dispatch(request: ProtocolRequest): unknown {
         scorerLoaded: false,
       };
     case "game.create": {
-      const p1 = request.params.p1 ?? resolveDeck(request.params.p1Deck!);
-      const p2 = request.params.p2 ?? resolveDeck(request.params.p2Deck!);
+      const p1 = request.params.p1
+        ? toResolvedDeck(request.params.p1)
+        : resolveDeck(request.params.p1Deck!);
+      const p2 = request.params.p2
+        ? toResolvedDeck(request.params.p2)
+        : resolveDeck(request.params.p2Deck!);
       return service.create({
         p1,
         p2,

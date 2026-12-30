@@ -72,8 +72,7 @@ function triggerOp12_113(): GameState {
       action.type === "resolve-trigger" && action.optionId === "activate",
   );
   const apply = getLegalActions(state, "p2").find(
-    (action) =>
-      action.type === "resolve-effect" && action.optionId === "apply",
+    (action) => action.type === "resolve-effect" && action.optionId === "apply",
   );
   if (apply) {
     state = applyAction(state, { ...apply, revision: state.revision }).state;
@@ -194,8 +193,7 @@ describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
     const resolved = submit(
       state,
       (action) =>
-        action.type === "resolve-effect" &&
-        action.optionId === "ko:cheap-zoro",
+        action.type === "resolve-effect" && action.optionId === "ko:cheap-zoro",
     );
 
     expect(

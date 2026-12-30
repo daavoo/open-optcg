@@ -856,11 +856,13 @@ export function createBattleScreen(
     const slots = [
       ...Array.from(
         { length: activeDon },
-        () => `<span class="don-slot active"><span class="don-card"></span></span>`,
+        () =>
+          `<span class="don-slot active"><span class="don-card"></span></span>`,
       ),
       ...Array.from(
         { length: restedDon },
-        () => `<span class="don-slot rested"><span class="don-card"></span></span>`,
+        () =>
+          `<span class="don-slot rested"><span class="don-card"></span></span>`,
       ),
     ].join("");
     const empty = `<span class="don-slot active"><span class="don-card pile-empty"></span></span>`;

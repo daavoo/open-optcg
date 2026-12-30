@@ -291,23 +291,23 @@ describe("ST35 rules", () => {
         character("ivankov", "OP13-008"),
         character("dragon", "OP13-017"),
       ])
+      .withLife("p2", [
+        instance("trigger-1", "OP12-104"),
+        instance("life-2", "ST32-004"),
+      ])
       .withActiveAttack(
         {
           attackerPlayerId: "p1",
           defenderPlayerId: "p2",
           attackerInstanceId: "p1-leader",
           targetInstanceId: "p2-leader",
-          attackPower: 5000,
+          attackPower: 7000,
           counterPower: 0,
         },
-        "trigger",
+        "counter",
       )
       .build();
-    game.state.pendingTrigger = {
-      playerId: "p2",
-      card: { instanceId: "trigger-1", cardNumber: "OP12-104" },
-    };
-    game.state.activePlayer = "p2";
+    game.play({ type: "pass" });
     game.play({ type: "resolve-trigger", optionId: "activate" });
     const apply = getLegalActions(game.state, "p2").find(
       (a) => a.type === "resolve-effect" && a.optionId === "apply",
@@ -360,26 +360,26 @@ describe("ST35 rules", () => {
   covers("OP12-098", "[Trigger]");
   it("draws then trashes the next top card for Hair Removal Fist's Trigger", () => {
     const game = playable()
+      .withLife("p1", [
+        instance("event", "OP12-098"),
+        instance("life-2", "ST35-002"),
+      ])
       .withActiveAttack(
         {
           attackerPlayerId: "p2",
           defenderPlayerId: "p1",
           attackerInstanceId: "p2-leader",
           targetInstanceId: "p1-leader",
-          attackPower: 5000,
+          attackPower: 7000,
           counterPower: 0,
         },
-        "trigger",
+        "counter",
       )
       .build();
-    const state = game.state;
-    state.pendingTrigger = {
-      playerId: "p1",
-      card: { instanceId: "event", cardNumber: "OP12-098" },
-    };
-    const drawn = state.players.p1.deck[0]!;
-    const trashed = state.players.p1.deck[1]!;
+    const drawn = game.state.players.p1.deck[0]!;
+    const trashed = game.state.players.p1.deck[1]!;
 
+    game.play({ type: "pass" });
     game.play({ type: "resolve-trigger", optionId: "activate" });
 
     expect(game.state.pendingEffect).toBeNull();
