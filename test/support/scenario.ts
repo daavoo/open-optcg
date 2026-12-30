@@ -464,7 +464,10 @@ export function setTurnPlayer(state: GameState, playerId: PlayerId): void {
 }
 
 export function submit(state: GameState, action: LegalAction): GameState {
-  const next = applyAction(state, { ...action, revision: state.revision }).state;
+  const next = applyAction(state, {
+    ...action,
+    revision: state.revision,
+  }).state;
   recordShadowStep(state, action.actionId, next);
   return next;
 }

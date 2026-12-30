@@ -98,7 +98,9 @@ function chooseEffect(
   }
 
   if (
-    nonSkip.some((action) => action.optionId === "bottom" || action.optionId === "top") ||
+    nonSkip.some(
+      (action) => action.optionId === "bottom" || action.optionId === "top",
+    ) ||
     (source === "ST36-003" && destination?.zone === "life")
   ) {
     const bottom = nonSkip.find((action) => action.optionId === "bottom");

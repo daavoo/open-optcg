@@ -6,12 +6,7 @@ import {
   restOwnLeaderOrStage,
   trashOpponentLifeTop,
 } from "./op10-shared.js";
-import {
-  donMinus,
-  lifeToHandCost,
-  lookAndAdd,
-  payFromHand,
-} from "./shared.js";
+import { donMinus, lifeToHandCost, lookAndAdd, payFromHand } from "./shared.js";
 
 const twoRestedCharacters = {
   kind: "selector-count",

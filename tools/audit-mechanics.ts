@@ -93,7 +93,14 @@ function collectAstAtoms(
   }
   if (Array.isArray(node)) {
     for (let i = 0; i < node.length; i += 1) {
-      collectAstAtoms(node[i], strings, numbers, keys, nonJson, `${path}[${i}]`);
+      collectAstAtoms(
+        node[i],
+        strings,
+        numbers,
+        keys,
+        nonJson,
+        `${path}[${i}]`,
+      );
     }
     return;
   }
@@ -125,7 +132,10 @@ function indexByCard(bundle: ReturnType<typeof buildMechanicsBundle>) {
 const ALLOWLIST: ReadonlyMap<string, string> = new Map([
   ["EB02-016", "rules alias [Tony Tony.Chopper] stored in card metadata"],
   ["EB02-024", "rules alias [Usopp] stored in card metadata"],
-  ["EB04-038", "rules aliases [Trafalgar Law]/[Donquixote Rosinante] stored in card metadata"],
+  [
+    "EB04-038",
+    "rules aliases [Trafalgar Law]/[Donquixote Rosinante] stored in card metadata",
+  ],
   ["OP11-065", "excludes self via excludeSelf"],
   ["OP13-079", "deckbuilding rule for {Mary Geoise} handled at setup"],
   ["OP17-044", "taunt target [Captain John] encoded via taunt field"],
@@ -138,7 +148,10 @@ const ALLOWLIST: ReadonlyMap<string, string> = new Map([
 
 function main(): void {
   const strict = process.argv.includes("--strict");
-  const printedPath = resolve(process.cwd(), "packages/cards/printed-text.json");
+  const printedPath = resolve(
+    process.cwd(),
+    "packages/cards/printed-text.json",
+  );
   const bundle = buildMechanicsBundle();
   const nonJson: string[] = [];
   collectAstAtoms(bundle, new Set(), new Set(), new Set(), nonJson, "bundle");
@@ -156,7 +169,9 @@ function main(): void {
     process.exit(strict ? 1 : 0);
   }
 
-  const printed = JSON.parse(readFileSync(printedPath, "utf8")) as PrintedTextFile;
+  const printed = JSON.parse(
+    readFileSync(printedPath, "utf8"),
+  ) as PrintedTextFile;
   const byCard = indexByCard(bundle);
 
   let checked = 0;
@@ -197,7 +212,10 @@ function main(): void {
       !keys.has("mandatoryOncePerTurn") &&
       !keys.has("oncePerTurnKey")
     ) {
-      record(qualifierIssues, "printed [Once Per Turn] missing OPT marker in AST");
+      record(
+        qualifierIssues,
+        "printed [Once Per Turn] missing OPT marker in AST",
+      );
     }
 
     const donXMatch = /\[DON!! x(\d+)\]/.exec(text);
@@ -213,13 +231,15 @@ function main(): void {
         keys.has("leaderAttachedDon") ||
         keys.has("donRequirement");
       if (!hasDonRef || !numbers.has(needed)) {
-        record(qualifierIssues, `printed [DON!! x${needed}] missing matching AST check`);
+        record(
+          qualifierIssues,
+          `printed [DON!! x${needed}] missing matching AST check`,
+        );
       }
     }
 
-    const ownTurnByTiming = bundle.mechanics.onPlay.some(
-      ([n]) => n === cardNumber,
-    ) ||
+    const ownTurnByTiming =
+      bundle.mechanics.onPlay.some(([n]) => n === cardNumber) ||
       bundle.mechanics.onEndOfYourTurn.some(([n]) => n === cardNumber) ||
       bundle.mechanics.onStartOfYourTurn.some(([n]) => n === cardNumber) ||
       bundle.mechanics.whenAttacking.some(([n]) => n === cardNumber) ||
@@ -234,7 +254,10 @@ function main(): void {
         keys.has("yourTurnOnly") ||
         strings.has("own");
       if (!hasTurn) {
-        record(qualifierIssues, "printed [Your Turn] missing own-turn marker in AST");
+        record(
+          qualifierIssues,
+          "printed [Your Turn] missing own-turn marker in AST",
+        );
       }
     }
     if (text.includes("[Opponent's Turn]")) {
@@ -257,7 +280,10 @@ function main(): void {
     for (const m of text.matchAll(/[+\-−](\d{1,2}000)\b/g)) {
       const amount = Number(m[1]);
       if (!numbers.has(amount)) {
-        record(numericIssues, `printed power delta ${m[0]} missing ${amount} in AST`);
+        record(
+          numericIssues,
+          `printed power delta ${m[0]} missing ${amount} in AST`,
+        );
       }
     }
     for (const m of text.matchAll(/\bDraw (\d+)\b/g)) {
@@ -277,20 +303,29 @@ function main(): void {
     for (const m of text.matchAll(/\{([^{}]+)\}/g)) {
       const token = m[1]!.trim();
       if (!allStrings.some((s) => s.includes(token))) {
-        record(bracketIssues, `printed type {${token}} missing from AST strings`);
+        record(
+          bracketIssues,
+          `printed type {${token}} missing from AST strings`,
+        );
       }
     }
     for (const m of text.matchAll(/\[([^[\]]+)\]/g)) {
       const token = m[1]!.trim();
-      if (KNOWN_MARKERS.has(token) || /^DON!!\s*[x\-−]\d+$/.test(token)) continue;
+      if (KNOWN_MARKERS.has(token) || /^DON!!\s*[x\-−]\d+$/.test(token))
+        continue;
       if (token.startsWith("Rush")) continue;
       if (!allStrings.some((s) => s.includes(token))) {
-        record(bracketIssues, `printed name [${token}] missing from AST strings`);
+        record(
+          bracketIssues,
+          `printed name [${token}] missing from AST strings`,
+        );
       }
     }
   }
 
-  console.log(`Audited ${checked} cards with printed text and AST registrations.`);
+  console.log(
+    `Audited ${checked} cards with printed text and AST registrations.`,
+  );
   console.log(
     `Issues: qualifier=${qualifierIssues.length}, numeric=${numericIssues.length}, bracket=${bracketIssues.length}`,
   );

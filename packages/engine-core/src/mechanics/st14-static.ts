@@ -15,10 +15,7 @@ export const st14StaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "ST14-001",
     scope: "controller-aura",
-    cost: whenVal(
-      and(notLeader, cmp(leaderAttachedDonNum(), "gte", 1)),
-      1,
-    ),
+    cost: whenVal(and(notLeader, cmp(leaderAttachedDonNum(), "gte", 1)), 1),
   },
   {
     cardNumber: "ST14-001",

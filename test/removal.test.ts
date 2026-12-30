@@ -132,11 +132,15 @@ describe("OP12-113 Trigger no longer bypasses replacement effects", () => {
       cardNumber: "OP12-113",
     });
     state.pendingEffect = launched.pending;
-    if (state.pendingEffect?.kind === "mechanic-choice" && state.pendingEffect.choice.kind === "optional") {
+    if (
+      state.pendingEffect?.kind === "mechanic-choice" &&
+      state.pendingEffect.choice.kind === "optional"
+    ) {
       const next = applyAction(state, {
         type: "resolve-effect",
         actionId: getLegalActions(state, "p2").find(
-          (action) => action.type === "resolve-effect" && action.optionId === "apply",
+          (action) =>
+            action.type === "resolve-effect" && action.optionId === "apply",
         )!.actionId,
         revision: state.revision,
         optionId: "apply",

@@ -36,11 +36,7 @@ import {
 } from "./mechanics.js";
 import { battleAttackPower, currentPower } from "./queries.js";
 import { mechanicPendingEffect, createOnKoResult } from "./effects.js";
-import type {
-  ActiveAttack,
-  CardInstance,
-  GameState,
-} from "./model.js";
+import type { ActiveAttack, CardInstance, GameState } from "./model.js";
 import {
   leaderInstanceId,
   hasKeyword,

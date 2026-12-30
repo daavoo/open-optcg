@@ -375,7 +375,10 @@ export function isRemovalImmune(
             evalCtx(
               state,
               sourcePlayerId,
-              { instanceId: `${sourcePlayerId}-leader`, cardNumber: sourceLeader },
+              {
+                instanceId: `${sourcePlayerId}-leader`,
+                cardNumber: sourceLeader,
+              },
               true,
               db,
             ),
@@ -653,7 +656,11 @@ export function baseEffectiveCost(
     (total, ability) =>
       total +
       (ability.cost !== undefined && selfCostReads(ability, context)
-        ? evalStaticValue(ability.cost, withSourceOwner(ability, context), HOOKS)
+        ? evalStaticValue(
+            ability.cost,
+            withSourceOwner(ability, context),
+            HOOKS,
+          )
         : 0),
     printed,
   );
@@ -686,7 +693,11 @@ function staticCostDelta(
     (total, ability) =>
       total +
       (ability.cost !== undefined && selfCostReads(ability, context)
-        ? evalStaticValue(ability.cost, withSourceOwner(ability, context), HOOKS)
+        ? evalStaticValue(
+            ability.cost,
+            withSourceOwner(ability, context),
+            HOOKS,
+          )
         : 0),
     0,
   );
@@ -707,7 +718,11 @@ export function staticCostDeltaWhere(
       (ability.cost !== undefined &&
       include(ability) &&
       selfCostReads(ability, context)
-        ? evalStaticValue(ability.cost, withSourceOwner(ability, context), HOOKS)
+        ? evalStaticValue(
+            ability.cost,
+            withSourceOwner(ability, context),
+            HOOKS,
+          )
         : 0),
     0,
   );

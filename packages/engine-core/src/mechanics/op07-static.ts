@@ -65,7 +65,11 @@ export const op07StaticAbilities: readonly StaticAbility[] = [
     power: {
       kind: "add",
       value: whenVal(
-        and(notLeader, isOwnTurn, leaderHasType("Foxy Pirates", "source-owner")),
+        and(
+          notLeader,
+          isOwnTurn,
+          leaderHasType("Foxy Pirates", "source-owner"),
+        ),
         -1_000,
       ),
     },

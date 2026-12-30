@@ -29,7 +29,10 @@ export const op14StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Rush",
-      when: and(notLeader, cmp({ kind: "card-power", powerRead: "board" }, "gte", 5000)),
+      when: and(
+        notLeader,
+        cmp({ kind: "card-power", powerRead: "board" }, "gte", 5000),
+      ),
     },
   },
   {
@@ -123,12 +126,10 @@ export const op14StaticAbilities: readonly StaticAbility[] = [
     cardNumber: "OP14-086",
     scope: "board-aura",
     cost: whenVal(
-      and(
-        notLeader,
-        isOnBoard,
-        fullBaroqueTrash,
-        { kind: "card-matches", filter: { typesIncludingAny: ["Baroque Works"] } },
-      ),
+      and(notLeader, isOnBoard, fullBaroqueTrash, {
+        kind: "card-matches",
+        filter: { typesIncludingAny: ["Baroque Works"] },
+      }),
       2,
     ),
   },

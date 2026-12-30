@@ -15,11 +15,7 @@ export type StaticCmp = "eq" | "neq" | "gt" | "gte" | "lt" | "lte";
 export type StaticPlayer = "self" | "opponent" | "source-owner";
 export type StaticCostRead = "printed" | "base-effective" | "effective";
 export type StaticPowerRead =
-  | "printed"
-  | "stored-base"
-  | "base"
-  | "board"
-  | "board-own-turn-don";
+  "printed" | "stored-base" | "base" | "board" | "board-own-turn-don";
 
 export interface StaticDefFilter {
   cardNumber?: string;
@@ -154,7 +150,11 @@ export type StaticCondition =
       delta: number;
     }
   | { kind: "opponent-leader-or-board-base-power-gte"; value: number }
-  | { kind: "event-activated-this-turn"; player: StaticPlayer; minCost?: number }
+  | {
+      kind: "event-activated-this-turn";
+      player: StaticPlayer;
+      minCost?: number;
+    }
   | { kind: "character-koed-this-turn"; player: StaticPlayer };
 
 export type StaticValueExpr =
@@ -273,7 +273,10 @@ export function matchesDefFilter(
   ) {
     return false;
   }
-  if (filter.category !== undefined && definition.category !== filter.category) {
+  if (
+    filter.category !== undefined &&
+    definition.category !== filter.category
+  ) {
     return false;
   }
   if (
@@ -290,9 +293,7 @@ export function matchesDefFilter(
   }
   if (
     filter.typesAny !== undefined &&
-    !filter.typesAny.some((type) =>
-      hasCardType(definition.cardNumber, type),
-    )
+    !filter.typesAny.some((type) => hasCardType(definition.cardNumber, type))
   ) {
     return false;
   }
@@ -342,7 +343,10 @@ export function matchesDefFilter(
   ) {
     return false;
   }
-  if (filter.attributesAny !== undefined || filter.attributesNot !== undefined) {
+  if (
+    filter.attributesAny !== undefined ||
+    filter.attributesNot !== undefined
+  ) {
     const attrs = cardAttributes(definition);
     if (
       filter.attributesAny !== undefined &&
@@ -364,13 +368,22 @@ export function matchesDefFilter(
     return false;
   }
   const printedCost = definition.cost ?? 0;
-  if (filter.minPrintedCost !== undefined && printedCost < filter.minPrintedCost) {
+  if (
+    filter.minPrintedCost !== undefined &&
+    printedCost < filter.minPrintedCost
+  ) {
     return false;
   }
-  if (filter.maxPrintedCost !== undefined && printedCost > filter.maxPrintedCost) {
+  if (
+    filter.maxPrintedCost !== undefined &&
+    printedCost > filter.maxPrintedCost
+  ) {
     return false;
   }
-  if (filter.printedCostEq !== undefined && printedCost !== filter.printedCostEq) {
+  if (
+    filter.printedCostEq !== undefined &&
+    printedCost !== filter.printedCostEq
+  ) {
     return false;
   }
   const printedPower = definition.power ?? 0;
@@ -395,10 +408,16 @@ export function matchesDefFilter(
   if (filter.minBasePower !== undefined || filter.maxBasePower !== undefined) {
     const resolvedBase = basePower ?? definition.power;
     if (resolvedBase === null) return false;
-    if (filter.minBasePower !== undefined && resolvedBase < filter.minBasePower) {
+    if (
+      filter.minBasePower !== undefined &&
+      resolvedBase < filter.minBasePower
+    ) {
       return false;
     }
-    if (filter.maxBasePower !== undefined && resolvedBase > filter.maxBasePower) {
+    if (
+      filter.maxBasePower !== undefined &&
+      resolvedBase > filter.maxBasePower
+    ) {
       return false;
     }
   }
@@ -676,7 +695,9 @@ export function evalStaticNum(
       ).length;
     }
     case "floor-div":
-      return Math.floor(evalStaticNum(expr.expr, context, hooks) / expr.divisor);
+      return Math.floor(
+        evalStaticNum(expr.expr, context, hooks) / expr.divisor,
+      );
     case "mul":
       return evalStaticNum(expr.expr, context, hooks) * expr.factor;
     case "add":
@@ -822,7 +843,9 @@ export function evalStaticCondition(
         context.state.players[resolveStaticPlayer(context, condition.player)];
       return (
         hasCardName(player.leaderCardNumber, condition.name) ||
-        player.board.some((card) => hasCardName(card.cardNumber, condition.name)) ||
+        player.board.some((card) =>
+          hasCardName(card.cardNumber, condition.name),
+        ) ||
         (player.stage !== null &&
           hasCardName(player.stage.cardNumber, condition.name))
       );
@@ -917,7 +940,9 @@ export function evalStaticCondition(
     }
     case "character-koed-this-turn": {
       const playerId = resolveStaticPlayer(context, condition.player);
-      return context.state.characterKoedOnTurn?.[playerId] === context.state.turn;
+      return (
+        context.state.characterKoedOnTurn?.[playerId] === context.state.turn
+      );
     }
   }
 }

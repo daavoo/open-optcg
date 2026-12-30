@@ -248,7 +248,12 @@ describe("ST33 rules", () => {
   it("offers Sakazuki's Navy free-play when it is K.O.'d", () => {
     const state = scenario();
     state.players.p1.hand = [card("koby", "ST33-001")];
-    const ko = createOnKoResult(state, "p1", card("sakazuki", "ST33-002"), "p2");
+    const ko = createOnKoResult(
+      state,
+      "p1",
+      card("sakazuki", "ST33-002"),
+      "p2",
+    );
     expect(ko.pending).toMatchObject({
       kind: "mechanic-choice",
       sourceCardNumber: "ST33-002",
@@ -764,7 +769,8 @@ describe("ST33 rules", () => {
       state = submit(state, accept);
     }
     const payCost = getLegalActions(state, "p1").find(
-      (action) => action.type === "resolve-effect" && action.optionId === "cost",
+      (action) =>
+        action.type === "resolve-effect" && action.optionId === "cost",
     );
     if (payCost) {
       state = submit(state, payCost);

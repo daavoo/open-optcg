@@ -616,20 +616,25 @@ export const promoOnPlayMechanics: SetMechanics = {
       {
         effect: {
           kind: "optional",
-          effect: payFromHand({ player: "self", zone: "hand" }, "p157-cost", 1, {
-            kind: "choose",
-            selector: {
-              player: "self",
-              zone: "trash",
-              category: "character",
-              type: "Elbaph",
-              maxCost: 4,
+          effect: payFromHand(
+            { player: "self", zone: "hand" },
+            "p157-cost",
+            1,
+            {
+              kind: "choose",
+              selector: {
+                player: "self",
+                zone: "trash",
+                category: "character",
+                type: "Elbaph",
+                maxCost: 4,
+              },
+              bind: "p157-play",
+              min: 0,
+              max: 1,
+              effect: { kind: "play", binding: "p157-play" },
             },
-            bind: "p157-play",
-            min: 0,
-            max: 1,
-            effect: { kind: "play", binding: "p157-play" },
-          }),
+          ),
         },
       },
     ],

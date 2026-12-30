@@ -179,7 +179,10 @@ function chooseEffect(
     );
   }
 
-  if (effects[0]?.destination?.zone === "trash" && effects[0].destination.player === "self") {
+  if (
+    effects[0]?.destination?.zone === "trash" &&
+    effects[0].destination.player === "self"
+  ) {
     const discard = [...nonSkip]
       .filter((action) => hand.has(action.optionId))
       .sort((left, right) => {
@@ -191,10 +194,7 @@ function chooseEffect(
           (leftCard?.counter ?? 0) - (rightCard?.counter ?? 0)
         );
       })[0];
-    return decision(
-      discard ?? effects[0],
-      "Trash the lowest-value hand card.",
-    );
+    return decision(discard ?? effects[0], "Trash the lowest-value hand card.");
   }
 
   if (source === "EB03-032") {

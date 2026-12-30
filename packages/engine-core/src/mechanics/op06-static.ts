@@ -28,13 +28,19 @@ export const op06StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Banish",
-      when: and(notLeader, cmp({ kind: "card-power", powerRead: "board" }, "gte", 7_000)),
+      when: and(
+        notLeader,
+        cmp({ kind: "card-power", powerRead: "board" }, "gte", 7_000),
+      ),
     },
   },
   {
     cardNumber: "OP06-010",
     scope: "self",
-    keyword: { keyword: "Blocker", when: and(notLeader, leaderHasType("FILM")) },
+    keyword: {
+      keyword: "Blocker",
+      when: and(notLeader, leaderHasType("FILM")),
+    },
   },
   {
     cardNumber: "OP06-012",
@@ -47,12 +53,19 @@ export const op06StaticAbilities: readonly StaticAbility[] = [
   {
     cardNumber: "OP06-052",
     scope: "self",
-    battleKoImmune: and(notLeader, attachedDonAtLeast(1), cmp(handCount(), "lte", 4)),
+    battleKoImmune: and(
+      notLeader,
+      attachedDonAtLeast(1),
+      cmp(handCount(), "lte", 4),
+    ),
   },
   {
     cardNumber: "OP06-054",
     scope: "self",
-    keyword: { keyword: "Blocker", when: and(notLeader, cmp(handCount(), "lte", 5)) },
+    keyword: {
+      keyword: "Blocker",
+      when: and(notLeader, cmp(handCount(), "lte", 5)),
+    },
   },
   {
     cardNumber: "OP06-067",

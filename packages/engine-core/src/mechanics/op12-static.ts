@@ -103,7 +103,10 @@ export const op12StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: { kind: "expr", expr: mul(floorDiv(trashEventCountNum(), 5), 1000) },
+      value: {
+        kind: "expr",
+        expr: mul(floorDiv(trashEventCountNum(), 5), 1000),
+      },
     },
   },
   {

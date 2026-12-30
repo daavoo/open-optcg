@@ -20,16 +20,14 @@ const DON_ONE_PAIRS = [
 ] as const;
 
 export const op18BlueStaticAbilities: readonly StaticAbility[] = [
-  ...DON_ONE_PAIRS.map(
-    (cardNumber): StaticAbility => ({
-      cardNumber,
-      scope: "self",
-      power: {
-        kind: "add",
-        value: whenVal(and(notLeader, attachedDonAtLeast(1)), 1_000),
-      },
-    }),
-  ),
+  ...DON_ONE_PAIRS.map((cardNumber): StaticAbility => ({
+    cardNumber,
+    scope: "self",
+    power: {
+      kind: "add",
+      value: whenVal(and(notLeader, attachedDonAtLeast(1)), 1_000),
+    },
+  })),
   {
     cardNumber: "OP18-045",
     scope: "self",

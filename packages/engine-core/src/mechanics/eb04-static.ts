@@ -45,7 +45,10 @@ export const eb04StaticAbilities: readonly StaticAbility[] = [
     scope: "board-aura",
     power: {
       kind: "set-base",
-      value: whenBase(and(isLeader, isOpponentTurn, leaderHasType("Navy")), 7000),
+      value: whenBase(
+        and(isLeader, isOpponentTurn, leaderHasType("Navy")),
+        7000,
+      ),
     },
   },
   {

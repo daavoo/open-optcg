@@ -1,5 +1,12 @@
 import type { StaticAbility } from "../static-abilities.js";
-import { and, cmp, isLeader, isOwnTurn, lifeCount, whenVal } from "./static-shared.js";
+import {
+  and,
+  cmp,
+  isLeader,
+  isOwnTurn,
+  lifeCount,
+  whenVal,
+} from "./static-shared.js";
 
 export const st10StaticAbilities: readonly StaticAbility[] = [
   {

@@ -15,7 +15,10 @@ import {
   SELECTABLE_DECK_IDS,
 } from "../packages/decks/src/index.js";
 import { CompactScorerAgent } from "../packages/agents/src/scorer/compact-agent.js";
-import { loadCompact, type CompactPack } from "../packages/agents/src/scorer/pack.js";
+import {
+  loadCompact,
+  type CompactPack,
+} from "../packages/agents/src/scorer/pack.js";
 import { RegistryRulesAgent } from "../packages/agents/src/rules/local.js";
 import type { LegalAction } from "../packages/protocol/src/index.js";
 
@@ -35,11 +38,19 @@ function toGameAction(legal: LegalAction, revision: number): GameAction {
     case "mulligan-decision":
       return { ...base, type: "mulligan-decision", decision: legal.decision };
     case "play-card":
-      return { ...base, type: "play-card", cardInstanceId: legal.cardInstanceId };
+      return {
+        ...base,
+        type: "play-card",
+        cardInstanceId: legal.cardInstanceId,
+      };
     case "resolve-effect":
       return { ...base, type: "resolve-effect", optionId: legal.optionId };
     case "attach-don":
-      return { ...base, type: "attach-don", targetInstanceId: legal.targetInstanceId };
+      return {
+        ...base,
+        type: "attach-don",
+        targetInstanceId: legal.targetInstanceId,
+      };
     case "activate-main":
       return { ...base, type: "activate-main", optionId: legal.optionId };
     case "attack":
@@ -50,7 +61,11 @@ function toGameAction(legal: LegalAction, revision: number): GameAction {
         targetInstanceId: legal.targetInstanceId,
       };
     case "block":
-      return { ...base, type: "block", blockerInstanceId: legal.blockerInstanceId };
+      return {
+        ...base,
+        type: "block",
+        blockerInstanceId: legal.blockerInstanceId,
+      };
     case "counter":
       return {
         ...base,
@@ -90,8 +105,10 @@ function firstJsonDiff(a: unknown, b: unknown, p = "$"): string | null {
     const bo = b as Record<string, unknown>;
     const keys = [...new Set([...Object.keys(ao), ...Object.keys(bo)])].sort();
     for (const k of keys) {
-      if (!(k in ao)) return `${p}.${k}: missing in TS, RUST=${JSON.stringify(bo[k])}`;
-      if (!(k in bo)) return `${p}.${k}: TS=${JSON.stringify(ao[k])}, missing in RUST`;
+      if (!(k in ao))
+        return `${p}.${k}: missing in TS, RUST=${JSON.stringify(bo[k])}`;
+      if (!(k in bo))
+        return `${p}.${k}: TS=${JSON.stringify(ao[k])}, missing in RUST`;
       const d = firstJsonDiff(ao[k], bo[k], `${p}.${k}`);
       if (d) return d;
     }
@@ -129,7 +146,9 @@ class RustClient {
   #queue: ((val: RustResp) => void)[] = [];
 
   constructor(binPath: string, bundlePath: string) {
-    this.#proc = spawn(binPath, [bundlePath], { stdio: ["pipe", "pipe", "inherit"] });
+    this.#proc = spawn(binPath, [bundlePath], {
+      stdio: ["pipe", "pipe", "inherit"],
+    });
     this.#rl = readline.createInterface({ input: this.#proc.stdout });
     this.#rl.on("line", (line) => {
       const resolve = this.#queue.shift();
@@ -157,7 +176,10 @@ function parseArg(flag: string, fallback: string): string {
   return idx >= 0 && process.argv[idx + 1] ? process.argv[idx + 1]! : fallback;
 }
 
-async function runFixtureCheck(rust: RustClient, fixturePath: string): Promise<void> {
+async function runFixtureCheck(
+  rust: RustClient,
+  fixturePath: string,
+): Promise<void> {
   const fix = JSON.parse(fs.readFileSync(fixturePath, "utf8")) as {
     seed: string;
     decks: { p1: string; p2: string };
@@ -175,21 +197,29 @@ async function runFixtureCheck(rust: RustClient, fixturePath: string): Promise<v
   });
   const verify = async (r: RustResp, label: string) => {
     const obs = observe(state, state.activePlayer);
-    const tsLegalIds = getLegalActions(state, state.activePlayer).map((a) => a.actionId);
+    const tsLegalIds = getLegalActions(state, state.activePlayer).map(
+      (a) => a.actionId,
+    );
     if (!r.ok) {
       throw new Error(`Rust error at ${label}: ${r.error}`);
     }
-    const legalMatch = JSON.stringify(r.legalActionIds) === JSON.stringify(tsLegalIds);
+    const legalMatch =
+      JSON.stringify(r.legalActionIds) === JSON.stringify(tsLegalIds);
     const hashMatch = r.stateHash === obs.stateHash;
     if (!hashMatch || !legalMatch) {
       const dump = await rust.send({ cmd: "dump_position" });
       const tsPos = { ...state } as Record<string, unknown>;
       delete tsPos.events;
       console.error(`MISMATCH in fixture ${fixturePath} at ${label}`);
-      console.error(`  hashMatch=${hashMatch} TS=${obs.stateHash} RUST=${r.stateHash}`);
+      console.error(
+        `  hashMatch=${hashMatch} TS=${obs.stateHash} RUST=${r.stateHash}`,
+      );
       if (!legalMatch) {
         console.error(`  TS legal (${tsLegalIds.length}):`, tsLegalIds);
-        console.error(`  RUST legal (${r.legalActionIds?.length}):`, r.legalActionIds);
+        console.error(
+          `  RUST legal (${r.legalActionIds?.length}):`,
+          r.legalActionIds,
+        );
       }
       if (dump.position) {
         const diff = firstJsonDiff(
@@ -206,7 +236,8 @@ async function runFixtureCheck(rust: RustClient, fixturePath: string): Promise<v
     const aid = fix.actions[i]!;
     const legal = getLegalActions(state, state.activePlayer);
     const chosen = legal.find((a) => a.actionId === aid);
-    if (!chosen) throw new Error(`TS missing fixture action ${aid} at index ${i}`);
+    if (!chosen)
+      throw new Error(`TS missing fixture action ${aid} at index ${i}`);
     state = applyAction(state, toGameAction(chosen, state.revision)).state;
     const r = await rust.send({ cmd: "act", actionId: aid });
     await verify(r, `step ${i} (${aid}) -> r${state.revision}`);
@@ -231,11 +262,16 @@ async function main(): Promise<void> {
   );
   const policy = parseArg("--policy", "model");
   if (policy !== "model" && policy !== "rules" && policy !== "random") {
-    throw new Error(`Invalid --policy ${policy}; expected model, rules, or random`);
+    throw new Error(
+      `Invalid --policy ${policy}; expected model, rules, or random`,
+    );
   }
   const gameCount = Number(parseArg("--games", "32"));
   const startIdx = Number(parseArg("--start", "0"));
-  const endIdx = Math.min(gameCount, startIdx + Number(parseArg("--count", String(gameCount - startIdx))));
+  const endIdx = Math.min(
+    gameCount,
+    startIdx + Number(parseArg("--count", String(gameCount - startIdx))),
+  );
   const cacheDir = parseArg("--cache", "");
   const replayOnly = process.argv.includes("--replay-only");
   const continueOnMismatch = process.argv.includes("--continue");
@@ -256,9 +292,13 @@ async function main(): Promise<void> {
     let baseAgent: CompactScorerAgent | null = null;
     if (!replayOnly && policy === "model") {
       console.log(`Loading learned model from ${modelPath} ...`);
-      const pack = JSON.parse(fs.readFileSync(modelPath, "utf8")) as CompactPack;
+      const pack = JSON.parse(
+        fs.readFileSync(modelPath, "utf8"),
+      ) as CompactPack;
       const model = loadCompact(pack);
-      console.log(`Loaded compact model v${pack.compactVersion} (d=${pack.config.d}, layers=${pack.config.layers})`);
+      console.log(
+        `Loaded compact model v${pack.compactVersion} (d=${pack.config.d}, layers=${pack.config.layers})`,
+      );
       baseAgent = new CompactScorerAgent(model);
     }
 
@@ -269,7 +309,10 @@ async function main(): Promise<void> {
     for (let i = 0; i < gameCount; i += 1) {
       const p1Id = deckPool[i % deckPool.length]!;
       const p2Id = deckPool[(i * 7 + 1) % deckPool.length]!;
-      matchups.push([p1Id, p2Id === p1Id ? deckPool[(i + 2) % deckPool.length]! : p2Id]);
+      matchups.push([
+        p1Id,
+        p2Id === p1Id ? deckPool[(i + 2) % deckPool.length]! : p2Id,
+      ]);
     }
 
     const recorded: {
@@ -282,7 +325,9 @@ async function main(): Promise<void> {
 
     for (let g = startIdx; g < endIdx; g += 1) {
       const [p1Id, p2Id] = matchups[g]!;
-      const cacheFile = cacheDir ? path.join(cacheDir, `game-${String(g + 1).padStart(3, "0")}.json`) : "";
+      const cacheFile = cacheDir
+        ? path.join(cacheDir, `game-${String(g + 1).padStart(3, "0")}.json`)
+        : "";
       const cached =
         cacheFile && fs.existsSync(cacheFile)
           ? (JSON.parse(fs.readFileSync(cacheFile, "utf8")) as {
@@ -335,24 +380,43 @@ async function main(): Promise<void> {
 
       const verify = async (label: string): Promise<boolean> => {
         const obs = observe(state, state.activePlayer);
-        const tsLegalIds = getLegalActions(state, state.activePlayer).map((a) => a.actionId);
-        const legalMatch = JSON.stringify(r.legalActionIds) === JSON.stringify(tsLegalIds);
+        const tsLegalIds = getLegalActions(state, state.activePlayer).map(
+          (a) => a.actionId,
+        );
+        const legalMatch =
+          JSON.stringify(r.legalActionIds) === JSON.stringify(tsLegalIds);
         const hashMatch = r.stateHash === obs.stateHash;
-        const winMatch = r.winner === state.winner && r.resultReason === state.resultReason;
+        const winMatch =
+          r.winner === state.winner && r.resultReason === state.resultReason;
         if (!r.ok || !hashMatch || !legalMatch || !winMatch) {
           const dump = await rust.send({ cmd: "dump_position" });
           const tsPos = { ...state } as Record<string, unknown>;
           delete tsPos.events;
-          console.error(`MISMATCH in game ${g + 1} (${p1Id} vs ${p2Id}) at ${label}`);
+          console.error(
+            `MISMATCH in game ${g + 1} (${p1Id} vs ${p2Id}) at ${label}`,
+          );
           if (!r.ok) console.error(`  Rust error: ${r.error}`);
-          console.error(`  hashMatch=${hashMatch} TS=${obs.stateHash} RUST=${r.stateHash}`);
-          console.error(`  winMatch=${winMatch} TS=${state.winner}/${state.resultReason} RUST=${r.winner}/${r.resultReason}`);
+          console.error(
+            `  hashMatch=${hashMatch} TS=${obs.stateHash} RUST=${r.stateHash}`,
+          );
+          console.error(
+            `  winMatch=${winMatch} TS=${state.winner}/${state.resultReason} RUST=${r.winner}/${r.resultReason}`,
+          );
           if (!legalMatch) {
-            console.error(`  TS legal (${tsLegalIds.length}):`, tsLegalIds.slice(0, 30));
-            console.error(`  RUST legal (${r.legalActionIds?.length}):`, r.legalActionIds?.slice(0, 30));
+            console.error(
+              `  TS legal (${tsLegalIds.length}):`,
+              tsLegalIds.slice(0, 30),
+            );
+            console.error(
+              `  RUST legal (${r.legalActionIds?.length}):`,
+              r.legalActionIds?.slice(0, 30),
+            );
           }
           if (dump.position) {
-            const diff = firstJsonDiff(JSON.parse(JSON.stringify(tsPos)), dump.position);
+            const diff = firstJsonDiff(
+              JSON.parse(JSON.stringify(tsPos)),
+              dump.position,
+            );
             console.error(`  First state diff: ${diff}`);
           }
           console.error(`  Last 8 actions:`, actions.slice(-8));
@@ -366,15 +430,24 @@ async function main(): Promise<void> {
 
       gameFailed = !(await verify("r0"));
       if (!gameFailed && cached) {
-        for (let step = 0; step < cached.actions.length && state.phase !== "finished"; step += 1) {
+        for (
+          let step = 0;
+          step < cached.actions.length && state.phase !== "finished";
+          step += 1
+        ) {
           const aid = cached.actions[step]!;
           const legal = getLegalActions(state, state.activePlayer);
           const chosen = legal.find((a) => a.actionId === aid);
           if (!chosen) {
-            throw new Error(`Cached action ${aid} missing in TS game ${g + 1} step ${step}`);
+            throw new Error(
+              `Cached action ${aid} missing in TS game ${g + 1} step ${step}`,
+            );
           }
           actions.push(aid);
-          state = applyAction(state, toGameAction(chosen, state.revision)).state;
+          state = applyAction(
+            state,
+            toGameAction(chosen, state.revision),
+          ).state;
           totalDecisions += 1;
           r = await rust.send({ cmd: "act", actionId: aid });
           if (!(await verify(`r${state.revision} after ${aid}`))) {
@@ -383,7 +456,11 @@ async function main(): Promise<void> {
           }
         }
       } else if (!gameFailed) {
-        for (let step = 0; step < 1500 && state.phase !== "finished"; step += 1) {
+        for (
+          let step = 0;
+          step < 1500 && state.phase !== "finished";
+          step += 1
+        ) {
           let chosen: LegalAction;
           if (policy === "random") {
             const legal = getLegalActions(state, state.activePlayer);
@@ -393,7 +470,10 @@ async function main(): Promise<void> {
             chosen = await agents![state.activePlayer].chooseAction(obs);
           }
           actions.push(chosen.actionId);
-          state = applyAction(state, toGameAction(chosen, state.revision)).state;
+          state = applyAction(
+            state,
+            toGameAction(chosen, state.revision),
+          ).state;
           totalDecisions += 1;
           r = await rust.send({ cmd: "act", actionId: chosen.actionId });
           if (!(await verify(`r${state.revision} after ${chosen.actionId}`))) {
@@ -404,7 +484,11 @@ async function main(): Promise<void> {
       }
 
       const finalHash = observe(state, state.activePlayer).stateHash;
-      const rec = { create: createPayload, actions, expectedFinalHash: finalHash };
+      const rec = {
+        create: createPayload,
+        actions,
+        expectedFinalHash: finalHash,
+      };
       if (cacheFile && !cached && state.phase === "finished") {
         fs.writeFileSync(cacheFile, JSON.stringify(rec));
       }
@@ -417,7 +501,9 @@ async function main(): Promise<void> {
     }
 
     if (mismatches > 0) {
-      console.error(`\nFAILED: ${mismatches} mismatched game(s), ${recorded.length} passed (${totalDecisions} decisions).`);
+      console.error(
+        `\nFAILED: ${mismatches} mismatched game(s), ${recorded.length} passed (${totalDecisions} decisions).`,
+      );
       process.exit(1);
     }
 
@@ -445,7 +531,12 @@ async function main(): Promise<void> {
         p1: { leader: string; cards: string[]; seedKey: string };
         p2: { leader: string; cards: string[]; seedKey: string };
       };
-      let s = createGame({ gameId: c.gameId, seed: c.seed, p1: c.p1, p2: c.p2 });
+      let s = createGame({
+        gameId: c.gameId,
+        seed: c.seed,
+        p1: c.p1,
+        p2: c.p2,
+      });
       for (const aid of rec.actions) {
         const legal = getLegalActions(s, s.activePlayer);
         const chosen = legal.find((a) => a.actionId === aid)!;
@@ -456,20 +547,38 @@ async function main(): Promise<void> {
     const tsSec = (performance.now() - tsStart) / 1000;
     const tsStepsPerSec = tsBenchActions / tsSec;
 
-    const binLabel = binPath.includes("/release/") ? "release" : binPath.includes("/debug/") ? "debug" : path.basename(binPath);
-    console.log(`\nTHROUGHPUT BENCHMARK (${recorded.length} games, ${tsBenchActions} actions):`);
-    console.log(`  Rust (${binLabel}, legal+apply): ${(rustSec * 1000).toFixed(1)} ms | ${rustStepsPerSec.toFixed(0)} steps/sec`);
-    console.log(`  Rust (${binLabel}, apply only):  ${(rustApplySec * 1000).toFixed(1)} ms | ${rustApplyStepsPerSec.toFixed(0)} steps/sec`);
+    const binLabel = binPath.includes("/release/")
+      ? "release"
+      : binPath.includes("/debug/")
+        ? "debug"
+        : path.basename(binPath);
+    console.log(
+      `\nTHROUGHPUT BENCHMARK (${recorded.length} games, ${tsBenchActions} actions):`,
+    );
+    console.log(
+      `  Rust (${binLabel}, legal+apply): ${(rustSec * 1000).toFixed(1)} ms | ${rustStepsPerSec.toFixed(0)} steps/sec`,
+    );
+    console.log(
+      `  Rust (${binLabel}, apply only):  ${(rustApplySec * 1000).toFixed(1)} ms | ${rustApplyStepsPerSec.toFixed(0)} steps/sec`,
+    );
     if (benchResp.fastEventsUs) {
       const fastSec = benchResp.fastEventsUs / 1e6;
-      console.log(`  Rust (${binLabel}, fast_events): ${(fastSec * 1000).toFixed(1)} ms | ${((benchResp.actions ?? 0) / fastSec).toFixed(0)} steps/sec`);
+      console.log(
+        `  Rust (${binLabel}, fast_events): ${(fastSec * 1000).toFixed(1)} ms | ${((benchResp.actions ?? 0) / fastSec).toFixed(0)} steps/sec`,
+      );
     }
     if (benchResp.mtUs) {
       const mtSec = benchResp.mtUs / 1e6;
-      console.log(`  Rust (${binLabel}, ${benchResp.mtThreads ?? "?"}t fast):    ${(mtSec * 1000).toFixed(1)} ms | ${((benchResp.actions ?? 0) / mtSec).toFixed(0)} steps/sec`);
+      console.log(
+        `  Rust (${binLabel}, ${benchResp.mtThreads ?? "?"}t fast):    ${(mtSec * 1000).toFixed(1)} ms | ${((benchResp.actions ?? 0) / mtSec).toFixed(0)} steps/sec`,
+      );
     }
-    console.log(`  TypeScript (legal+apply):        ${(tsSec * 1000).toFixed(1)} ms | ${tsStepsPerSec.toFixed(0)} steps/sec`);
-    console.log(`  Speedup (legal+apply):           ${(rustStepsPerSec / tsStepsPerSec).toFixed(1)}x`);
+    console.log(
+      `  TypeScript (legal+apply):        ${(tsSec * 1000).toFixed(1)} ms | ${tsStepsPerSec.toFixed(0)} steps/sec`,
+    );
+    console.log(
+      `  Speedup (legal+apply):           ${(rustStepsPerSec / tsStepsPerSec).toFixed(1)}x`,
+    );
   } finally {
     rust.close();
   }

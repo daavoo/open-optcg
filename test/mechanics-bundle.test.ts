@@ -17,15 +17,16 @@ describe("mechanics bundle export", () => {
     const firstJson = canonicalJson(first);
     const secondJson = canonicalJson(second);
     expect(firstJson).toBe(secondJson);
-    expect(JSON.parse(firstJson)).toEqual(
-      JSON.parse(JSON.stringify(first)),
-    );
+    expect(JSON.parse(firstJson)).toEqual(JSON.parse(JSON.stringify(first)));
   });
 
   it("never leaks printed effect or trigger text into the bundle", () => {
     const bundle = buildMechanicsBundle();
     const serialized = canonicalJson(bundle);
-    const printedPath = resolve(process.cwd(), "packages/cards/printed-text.json");
+    const printedPath = resolve(
+      process.cwd(),
+      "packages/cards/printed-text.json",
+    );
     if (!existsSync(printedPath)) return;
 
     const printed = JSON.parse(readFileSync(printedPath, "utf8")) as {

@@ -116,7 +116,8 @@ export function chooseSt32Effect(
       );
     }
     const leaderCost = nonSkip.find(
-      (action) => action.option.kind === "card" && action.option.zone === "leader",
+      (action) =>
+        action.option.kind === "card" && action.option.zone === "leader",
     );
     if (leaderCost && observation.self.leader.rested) {
       return decision(

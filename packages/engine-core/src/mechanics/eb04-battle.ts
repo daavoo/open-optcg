@@ -1,6 +1,11 @@
 import { type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
-import { drawAndDiscard, payFromHand, rayleighOrCharacter, donMinus } from "./shared.js";
+import {
+  drawAndDiscard,
+  payFromHand,
+  rayleighOrCharacter,
+  donMinus,
+} from "./shared.js";
 import { restOpponentCharacterUpToCost } from "./eb04-on-play.js";
 
 const setFishManActive: MechanicEffect = {

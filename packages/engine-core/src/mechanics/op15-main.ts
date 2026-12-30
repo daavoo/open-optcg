@@ -60,7 +60,12 @@ export const op15MainMechanics: SetMechanics = {
                 {
                   kind: "all-of",
                   conditions: [
-                    { kind: "rested-don", player: "self", operator: "gte", value: 1 },
+                    {
+                      kind: "rested-don",
+                      player: "self",
+                      operator: "gte",
+                      value: 1,
+                    },
                     {
                       kind: "selector-count",
                       player: "self",

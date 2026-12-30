@@ -111,11 +111,7 @@ export const op16StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     keyword: {
       keyword: "Blocker",
-      when: cmp(
-        { kind: "zone-count", player: "self", zone: "life" },
-        "lte",
-        2,
-      ),
+      when: cmp({ kind: "zone-count", player: "self", zone: "life" }, "lte", 2),
     },
   },
   {
@@ -173,7 +169,10 @@ export const op16StaticAbilities: readonly StaticAbility[] = [
     implementsClause: "[When Attacking]",
     power: {
       kind: "set-base",
-      value: whenBase(and(attachedDonAtLeast(1), isAttacking), opposingLeaderPower),
+      value: whenBase(
+        and(attachedDonAtLeast(1), isAttacking),
+        opposingLeaderPower,
+      ),
     },
   },
 ];

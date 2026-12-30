@@ -1,11 +1,7 @@
 import { SOURCE_BINDING, type MechanicEffect } from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { grantAttackActive } from "./op11-shared.js";
-import {
-  donMinus,
-  guessDeckTopCost,
-  payFromHand,
-} from "./shared.js";
+import { donMinus, guessDeckTopCost, payFromHand } from "./shared.js";
 
 const ownLeaderOrCharacterBuff = (
   amount: number,

@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { cardRegistry } from "../packages/cards/src/index.js";
-import { deckManifests, SELECTABLE_DECK_IDS } from "../packages/decks/src/index.js";
+import {
+  deckManifests,
+  SELECTABLE_DECK_IDS,
+} from "../packages/decks/src/index.js";
 import {
   damageReplacementCards,
   donCountReaders,

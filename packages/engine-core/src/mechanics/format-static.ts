@@ -27,7 +27,10 @@ export const formatStaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: whenVal(and(isOpponentTurn, cmp(totalGivenDonNum(), "gte", 3)), 3000),
+      value: whenVal(
+        and(isOpponentTurn, cmp(totalGivenDonNum(), "gte", 3)),
+        3000,
+      ),
     },
   },
   {

@@ -475,8 +475,7 @@ describe("the Enel Leader ability", () => {
       revision: state.revision,
     }).state;
     const targeted = getLegalActions(afterActivate, "p1").find(
-      (action) =>
-        action.type === "resolve-effect" && action.optionId === "ohm",
+      (action) => action.type === "resolve-effect" && action.optionId === "ohm",
     );
     expect(targeted).toMatchObject({
       donGift: { count: 4, from: "rested" },
@@ -658,8 +657,7 @@ describe("the Enel Leader ability", () => {
     );
     state = submit(
       state,
-      (action) =>
-        action.type === "resolve-effect" && action.optionId === "ohm",
+      (action) => action.type === "resolve-effect" && action.optionId === "ohm",
     );
 
     expect(state.players.p1.activeDon).toHaveLength(1);
@@ -718,8 +716,7 @@ describe("the Enel Leader ability", () => {
     );
     state = submit(
       state,
-      (action) =>
-        action.type === "resolve-effect" && action.optionId === "ohm",
+      (action) => action.type === "resolve-effect" && action.optionId === "ohm",
     );
 
     expect(

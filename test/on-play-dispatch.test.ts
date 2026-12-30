@@ -42,7 +42,9 @@ describe("[On Play] across play paths", () => {
     const missing = [...cardRegistry.values()]
       .filter((card) => card.rules.clauses.includes("[On Play]"))
       .map((card) => card.cardNumber)
-      .filter((cardNumber) => getOnPlayMechanicProgram(cardNumber) === undefined);
+      .filter(
+        (cardNumber) => getOnPlayMechanicProgram(cardNumber) === undefined,
+      );
 
     expect(missing).toEqual([]);
   });

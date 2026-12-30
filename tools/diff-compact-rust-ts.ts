@@ -21,11 +21,19 @@ function toGameAction(legal: LegalAction, revision: number): GameAction {
     case "mulligan-decision":
       return { ...base, type: "mulligan-decision", decision: legal.decision };
     case "play-card":
-      return { ...base, type: "play-card", cardInstanceId: legal.cardInstanceId };
+      return {
+        ...base,
+        type: "play-card",
+        cardInstanceId: legal.cardInstanceId,
+      };
     case "resolve-effect":
       return { ...base, type: "resolve-effect", optionId: legal.optionId };
     case "attach-don":
-      return { ...base, type: "attach-don", targetInstanceId: legal.targetInstanceId };
+      return {
+        ...base,
+        type: "attach-don",
+        targetInstanceId: legal.targetInstanceId,
+      };
     case "activate-main":
       return { ...base, type: "activate-main", optionId: legal.optionId };
     case "attack":
@@ -36,11 +44,19 @@ function toGameAction(legal: LegalAction, revision: number): GameAction {
         targetInstanceId: legal.targetInstanceId,
       };
     case "block":
-      return { ...base, type: "block", blockerInstanceId: legal.blockerInstanceId };
+      return {
+        ...base,
+        type: "block",
+        blockerInstanceId: legal.blockerInstanceId,
+      };
     case "counter":
       return { ...base, type: "counter", cardInstanceId: legal.cardInstanceId };
     case "activate-counter-event":
-      return { ...base, type: "activate-counter-event", eventInstanceId: legal.eventInstanceId };
+      return {
+        ...base,
+        type: "activate-counter-event",
+        eventInstanceId: legal.eventInstanceId,
+      };
     case "resolve-trigger":
       return { ...base, type: "resolve-trigger", optionId: legal.optionId };
     case "pass":
@@ -70,7 +86,9 @@ class Client {
   #queue: ((v: Resp) => void)[] = [];
 
   constructor(bin: string, bundle: string, assets: string) {
-    this.#proc = spawn(bin, [bundle, assets], { stdio: ["pipe", "pipe", "inherit"] });
+    this.#proc = spawn(bin, [bundle, assets], {
+      stdio: ["pipe", "pipe", "inherit"],
+    });
     this.#rl = readline.createInterface({ input: this.#proc.stdout });
     this.#rl.on("line", (line) => {
       const resolve = this.#queue.shift();
@@ -110,7 +128,8 @@ function firstDiff(
   b: number[],
   tol = 1e-5,
 ): string | null {
-  if (a.length !== b.length) return `${label}.length: TS=${a.length} RUST=${b.length}`;
+  if (a.length !== b.length)
+    return `${label}.length: TS=${a.length} RUST=${b.length}`;
   for (let i = 0; i < a.length; i += 1) {
     const d = Math.abs(a[i]! - b[i]!);
     if (!Number.isFinite(d) || d > tol) {
@@ -185,7 +204,9 @@ async function main(): Promise<void> {
   let mismatches = 0;
   try {
     for (const file of files) {
-      const rec = JSON.parse(fs.readFileSync(path.join(cacheDir, file), "utf8")) as {
+      const rec = JSON.parse(
+        fs.readFileSync(path.join(cacheDir, file), "utf8"),
+      ) as {
         create: {
           gameId: string;
           seed: string;
@@ -202,7 +223,11 @@ async function main(): Promise<void> {
       await client.send({ cmd: "create", ...rec.create, fastEvents });
       let failed = false;
 
-      for (let step = 0; step < rec.actions.length && state.phase !== "finished"; step += 1) {
+      for (
+        let step = 0;
+        step < rec.actions.length && state.phase !== "finished";
+        step += 1
+      ) {
         const seat = state.activePlayer;
         const obs = observe(state, seat);
         const pruned = prunedActions(obs);
@@ -218,7 +243,9 @@ async function main(): Promise<void> {
           break;
         }
         if (JSON.stringify(r.offeredIds) !== JSON.stringify(tsOfferedIds)) {
-          console.error(`${file} step ${step} (r${state.revision}, ${seat}): offeredIds mismatch`);
+          console.error(
+            `${file} step ${step} (r${state.revision}, ${seat}): offeredIds mismatch`,
+          );
           console.error("  TS:  ", tsOfferedIds);
           console.error("  RUST:", r.offeredIds);
           mismatches += 1;
@@ -227,16 +254,28 @@ async function main(): Promise<void> {
         }
         if (offered.length > 1) {
           encodedDecisions += 1;
-          const dec = compactDecision(obs, offered, cardRows, { ownDeck: ownDecks[seat] });
+          const dec = compactDecision(obs, offered, cardRows, {
+            ownDeck: ownDecks[seat],
+          });
           const priv = privilegedFeatures(state, seat);
           const gd = firstDiff("global", dec.global, r.global ?? []);
           const cd = cardDiff(dec.cards, r.cards ?? [], r.cardWidth ?? 40);
-          const od = optDiff(dec.options, r.options ?? [], r.optionWidth ?? 135, tsOfferedIds);
+          const od = optDiff(
+            dec.options,
+            r.options ?? [],
+            r.optionWidth ?? 135,
+            tsOfferedIds,
+          );
           const pd = firstDiff("privileged", priv, r.privileged ?? []);
           const err = gd ?? cd ?? od ?? pd;
           if (err) {
-            console.error(`${file} step ${step} (r${state.revision}, ${seat}, phase=${state.phase}): ${err}`);
-            console.error("  last action:", step > 0 ? rec.actions[step - 1] : "<init>");
+            console.error(
+              `${file} step ${step} (r${state.revision}, ${seat}, phase=${state.phase}): ${err}`,
+            );
+            console.error(
+              "  last action:",
+              step > 0 ? rec.actions[step - 1] : "<init>",
+            );
             mismatches += 1;
             failed = true;
             break;
@@ -246,7 +285,8 @@ async function main(): Promise<void> {
         const aid = rec.actions[step]!;
         const legal = getLegalActions(state, seat);
         const chosen = legal.find((a) => a.actionId === aid);
-        if (!chosen) throw new Error(`${file} step ${step}: missing action ${aid}`);
+        if (!chosen)
+          throw new Error(`${file} step ${step}: missing action ${aid}`);
         state = applyAction(state, toGameAction(chosen, state.revision)).state;
         const actR = await client.send({ cmd: "act", actionId: aid });
         if (!actR.ok) {
@@ -262,7 +302,9 @@ async function main(): Promise<void> {
       }
     }
     if (mismatches > 0) {
-      console.error(`\nFAILED: ${mismatches} mismatched game(s) (${checkedDecisions} checked, ${encodedDecisions} encoded).`);
+      console.error(
+        `\nFAILED: ${mismatches} mismatched game(s) (${checkedDecisions} checked, ${encodedDecisions} encoded).`,
+      );
       process.exit(1);
     }
     console.log(

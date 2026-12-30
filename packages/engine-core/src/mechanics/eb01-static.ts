@@ -47,10 +47,7 @@ export const eb01StaticAbilities: readonly StaticAbility[] = [
     scope: "self",
     power: {
       kind: "add",
-      value: whenVal(
-        and(attachedDonAtLeast(1), isOwnTurn, lowLife(2)),
-        2000,
-      ),
+      value: whenVal(and(attachedDonAtLeast(1), isOwnTurn, lowLife(2)), 2000),
     },
   },
   {
