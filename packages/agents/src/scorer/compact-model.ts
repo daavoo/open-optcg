@@ -1,7 +1,9 @@
+import { getEngineBackend } from "@one-piece-sim/engine-core";
 import {
   BLOCK_TYPE,
   BOARD_FIELD_COLUMNS,
   CARD_NUMBERS,
+  COMPACT_VERSION,
   COUNTER_EVENT_TYPE,
   COUNTER_TYPE,
   KIND_CARD,
@@ -25,7 +27,7 @@ import {
   ZONES,
   type CompactDecision,
 } from "./compact.js";
-import { CpuMatmul, type Tensor } from "./model.js";
+import type { Tensor } from "./model.js";
 
 export interface CompactConfig {
   d: number;
@@ -37,10 +39,14 @@ export interface CompactConfig {
   playPayoff?: boolean;
 }
 
+export interface RustScorerSource {
+  readonly packJson: string;
+  readonly adapterJson?: string | null;
+}
+
 const CARD_INDEX = 2;
 const OPTION_INDEX = 5;
 const OPTION_ROW_COLUMN = 22;
-const LAYER_NORM_EPS = 1e-5;
 const BOARD_ZONES: readonly number[] = [
   ZONES.indexOf("my-board"),
   ZONES.indexOf("op-board"),
@@ -49,27 +55,6 @@ const STAGE_ZONES: readonly number[] = [
   ZONES.indexOf("my-stage"),
   ZONES.indexOf("op-stage"),
 ];
-
-export function erf(x: number): number {
-  const sign = x < 0 ? -1 : 1;
-  const t = 1 / (1 + 0.3275911 * Math.abs(x));
-  const y =
-    1 -
-    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) *
-      t +
-      0.254829592) *
-      t *
-      Math.exp(-x * x);
-  return sign * y;
-}
-
-function geluInPlace(x: Float32Array): Float32Array {
-  for (let i = 0; i < x.length; i += 1) {
-    const v = x[i]!;
-    x[i] = 0.5 * v * (1 + erf(v / Math.SQRT2));
-  }
-  return x;
-}
 
 const halfBuffer = new DataView(new ArrayBuffer(4));
 
@@ -91,6 +76,82 @@ export function roundHalf(x: number): number {
   if (dropped > 0x1000 || (dropped === 0x1000 && mantissa & 1)) mantissa += 1;
   const value = (1 + mantissa / 1024) * 2 ** (exponent - 15);
   return sign ? -value : value;
+}
+
+function float32ToHalfBits(x: number): number {
+  halfBuffer.setFloat32(0, x);
+  const bits = halfBuffer.getUint32(0);
+  const sign = (bits >>> 16) & 0x8000;
+  const exp32 = (bits >>> 23) & 0xff;
+  let mant = bits & 0x7fffff;
+  if (exp32 === 0xff) return sign | 0x7c00 | (mant ? 0x0200 : 0);
+  const exponent = exp32 - 127 + 15;
+  if (exponent >= 31) return sign | 0x7bff;
+  if (exponent <= 0) {
+    if (exponent < -10) return sign;
+    mant |= 0x800000;
+    const shift = 14 - exponent;
+    const halfMant = mant >>> shift;
+    const rem = mant & ((1 << shift) - 1);
+    const halfway = 1 << (shift - 1);
+    const rounded =
+      halfMant + (rem > halfway || (rem === halfway && halfMant & 1) ? 1 : 0);
+    return sign | rounded;
+  }
+  const dropped = mant & 0x1fff;
+  let halfMant = mant >>> 13;
+  if (dropped > 0x1000 || (dropped === 0x1000 && halfMant & 1)) halfMant += 1;
+  if (halfMant === 1024) return sign | ((exponent + 1) << 10);
+  return sign | (exponent << 10) | halfMant;
+}
+
+function encodeBytesBase64(bytes: Uint8Array): string {
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(
+      bytes.buffer,
+      bytes.byteOffset,
+      bytes.byteLength,
+    ).toString("base64");
+  }
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function packTensorsToCompactPack(
+  config: CompactConfig,
+  tensors: Map<string, Tensor>,
+  cards: string[],
+  compactVersion: number,
+): string {
+  const entries: Record<string, { offset: number; shape: number[] }> = {};
+  let total = 0;
+  for (const [name, tensor] of tensors) {
+    entries[name] = { offset: total, shape: tensor.shape };
+    total += tensor.data.length;
+  }
+  const halves = new Uint16Array(total);
+  for (const [name, tensor] of tensors) {
+    const start = entries[name]!.offset;
+    for (let i = 0; i < tensor.data.length; i += 1) {
+      halves[start + i] = float32ToHalfBits(tensor.data[i]!);
+    }
+  }
+  return JSON.stringify({
+    kind: "compact",
+    version: 1,
+    compactVersion,
+    source: "in-memory",
+    config,
+    cards,
+    tensors: entries,
+    data: encodeBytesBase64(
+      new Uint8Array(halves.buffer, halves.byteOffset, halves.byteLength),
+    ),
+  });
 }
 
 export interface CompactScore {
@@ -120,28 +181,44 @@ const mlpOps = (name: string): CompactOp[] => [
   { linear: `${name}.layers.2` },
 ];
 
+interface RustHandleBox {
+  id: number;
+  dropped: boolean;
+}
+
+const modelHandleRegistry =
+  typeof FinalizationRegistry !== "undefined"
+    ? new FinalizationRegistry<RustHandleBox>((box) => {
+        if (box.dropped) return;
+        box.dropped = true;
+        try {
+          getEngineBackend().scorerDrop(box.id);
+        } catch {
+          // Engine may already be torn down at GC time.
+        }
+      })
+    : undefined;
+
+/**
+ * Tensor container + forward-stage generator for WebGPU (`CompactGpu`).
+ * CPU scoring (`score()`) delegates directly to the Rust `open-optcg-scorer` crate.
+ */
 export class CompactModel {
   readonly config: CompactConfig;
   readonly #tensors: Map<string, Tensor>;
   readonly #rows: Map<string, number>;
-  readonly #cpu = new CpuMatmul();
+  readonly #cards: string[];
+  readonly #rustSource: RustScorerSource | undefined;
+  #rustHandle: RustHandleBox | undefined;
 
   readonly #zones: number;
-
   readonly #v1: boolean;
-
   readonly #globals: number;
-
   readonly #options: number;
-
   readonly #cardNumbers: number;
-
   readonly #leaderAdaln: boolean;
-
   readonly #oppLeaderAdaln: boolean;
-
   readonly #playPayoff: boolean;
-
   readonly #hasV10Ptrs: boolean;
 
   constructor(
@@ -149,10 +226,13 @@ export class CompactModel {
     tensors: Map<string, Tensor>,
     cards: string[],
     zones?: number,
+    rustSource?: RustScorerSource,
   ) {
     this.config = config;
     this.#tensors = tensors;
+    this.#cards = cards;
     this.#rows = new Map(cards.map((number, row) => [number, row]));
+    this.#rustSource = rustSource;
     this.#zones = zones ?? this.#t("zone.weight").shape[0]!;
     this.#v1 = zones !== undefined;
     this.#globals = this.#t("glob.layers.0.w").shape[0]!;
@@ -184,35 +264,6 @@ export class CompactModel {
     return tensor;
   }
 
-  #linear(name: string, x: Float32Array, rows: number): Float32Array {
-    return this.#cpu.matmul(
-      x,
-      rows,
-      name,
-      this.#t(`${name}.w`),
-      this.#t(`${name}.b`).data,
-    );
-  }
-
-  #layerNorm(name: string, x: Float32Array, rows: number): Float32Array {
-    const d = this.config.d;
-    const gain = this.#t(`${name}.weight`).data;
-    const bias = this.#t(`${name}.bias`).data;
-    const out = new Float32Array(x.length);
-    for (let r = 0; r < rows; r += 1) {
-      const o = r * d;
-      let mean = 0;
-      for (let i = 0; i < d; i += 1) mean += x[o + i]!;
-      mean /= d;
-      let variance = 0;
-      for (let i = 0; i < d; i += 1) variance += (x[o + i]! - mean) ** 2;
-      const scale = 1 / Math.sqrt(variance / d + LAYER_NORM_EPS);
-      for (let i = 0; i < d; i += 1)
-        out[o + i] = (x[o + i]! - mean) * scale * gain[i]! + bias[i]!;
-    }
-    return out;
-  }
-
   #embed(name: string, row: number, into: Float32Array, offset: number): void {
     const { data, shape } = this.#t(`${name}.weight`);
     const d = shape[1]!;
@@ -223,11 +274,47 @@ export class CompactModel {
     return row < 0 ? this.config.cards : row;
   }
 
+  #ensureRustHandle(): number {
+    if (this.#rustHandle && !this.#rustHandle.dropped) {
+      return this.#rustHandle.id;
+    }
+    const backend = getEngineBackend();
+    const packJson =
+      this.#rustSource?.packJson ??
+      packTensorsToCompactPack(
+        this.config,
+        this.#tensors,
+        this.#cards,
+        this.#v1 ? 1 : COMPACT_VERSION,
+      );
+    const id = backend.scorerLoad(
+      packJson,
+      this.#rustSource?.adapterJson ?? null,
+    );
+    const box: RustHandleBox = { id, dropped: false };
+    this.#rustHandle = box;
+    modelHandleRegistry?.register(this, box, this);
+    return id;
+  }
+
+  dispose(): void {
+    if (!this.#rustHandle || this.#rustHandle.dropped) return;
+    this.#rustHandle.dropped = true;
+    modelHandleRegistry?.unregister(this);
+    try {
+      getEngineBackend().scorerDrop(this.#rustHandle.id);
+    } catch {
+      // Ignore teardown errors.
+    }
+  }
+
   score(input: CompactDecision): CompactScore {
-    const pass = this.#forward([input]);
-    let step = pass.next();
-    while (!step.done) step = pass.next(this.runOnCpu(step.value));
-    return step.value[0]!;
+    const handle = this.#ensureRustHandle();
+    const raw = getEngineBackend().scorerScoreDecision(
+      handle,
+      JSON.stringify(input),
+    );
+    return JSON.parse(raw) as CompactScore;
   }
 
   async scoreMany(
@@ -238,36 +325,6 @@ export class CompactModel {
     let step = pass.next();
     while (!step.done) step = pass.next(await run(step.value));
     return step.value;
-  }
-
-  runOnCpu(stage: CompactRequest[]): Float32Array[] {
-    const d = this.config.d;
-    return stage.map((request) => {
-      if ("blocks" in request) {
-        const { x, spans, adaln } = request;
-        const out = new Float32Array(x.length);
-        let b = 0;
-        for (let t = 0; t < spans.length / 2; b += 1) {
-          const [start, end] = [spans[t * 2]!, spans[t * 2 + 1]!];
-          const rowMod = adaln?.map((layerMod) =>
-            layerMod.subarray(b * 4 * d, (b + 1) * 4 * d),
-          );
-          out.set(
-            this.blocks(x.subarray(start * d, end * d), end - start, rowMod),
-            start * d,
-          );
-          t = end;
-        }
-        return out;
-      }
-      let x = request.x;
-      for (const op of request.ops)
-        x =
-          op === "gelu"
-            ? geluInPlace(new Float32Array(x))
-            : this.#linear(op.linear, x, request.rows);
-      return x;
-    });
   }
 
   #known(input: CompactDecision): CompactDecision {
@@ -719,83 +776,5 @@ export class CompactModel {
       const sum = exps.reduce((a, c) => a + c, 0);
       return { probs: exps.map((e) => e / sum), value: Math.tanh(values![b]!) };
     });
-  }
-
-  blocks(
-    input: Float32Array,
-    T: number,
-    adaln?: readonly Float32Array[],
-  ): Float32Array {
-    const { d, heads, layers } = this.config;
-    const x = new Float32Array(input);
-    const hd = d / heads;
-    const scale = 1 / Math.sqrt(hd);
-    const modulate = (
-      normed: Float32Array,
-      mod: Float32Array | undefined,
-      half: 0 | 1,
-    ): Float32Array => {
-      if (!mod) return normed;
-      const base = half * 2 * d;
-      for (let r = 0; r < T; r += 1) {
-        const ro = r * d;
-        for (let i = 0; i < d; i += 1) {
-          normed[ro + i] =
-            normed[ro + i]! * (1 + mod[base + d + i]!) + mod[base + i]!;
-        }
-      }
-      return normed;
-    };
-    for (let l = 0; l < layers; l += 1) {
-      const p = `blocks.${l}`;
-      const mod = adaln?.[l];
-      const qkv = this.#linear(
-        `${p}.qkv`,
-        modulate(this.#layerNorm(`${p}.norm1`, x, T), mod, 0),
-        T,
-      );
-      const attended = new Float32Array(T * d);
-      const weights = new Float32Array(T);
-      for (let h = 0; h < heads; h += 1) {
-        const qo = h * hd;
-        const ko = d + h * hd;
-        const vo = 2 * d + h * hd;
-        for (let i = 0; i < T; i += 1) {
-          let max = -Infinity;
-          for (let j = 0; j < T; j += 1) {
-            let dot = 0;
-            for (let e = 0; e < hd; e += 1)
-              dot += qkv[i * 3 * d + qo + e]! * qkv[j * 3 * d + ko + e]!;
-            weights[j] = dot * scale;
-            if (weights[j]! > max) max = weights[j]!;
-          }
-          let sum = 0;
-          for (let j = 0; j < T; j += 1) {
-            weights[j] = Math.exp(weights[j]! - max);
-            sum += weights[j]!;
-          }
-          for (let j = 0; j < T; j += 1) {
-            const w = weights[j]! / sum;
-            for (let e = 0; e < hd; e += 1)
-              attended[i * d + h * hd + e]! += w * qkv[j * 3 * d + vo + e]!;
-          }
-        }
-      }
-      const out = this.#linear(`${p}.out`, attended, T);
-      for (let i = 0; i < x.length; i += 1) x[i]! += out[i]!;
-      const ff = this.#linear(
-        `${p}.ff.layers.2`,
-        geluInPlace(
-          this.#linear(
-            `${p}.ff.layers.0`,
-            modulate(this.#layerNorm(`${p}.norm2`, x, T), mod, 1),
-            T,
-          ),
-        ),
-        T,
-      );
-      for (let i = 0; i < x.length; i += 1) x[i]! += ff[i]!;
-    }
-    return this.#layerNorm("norm", x, T);
   }
 }

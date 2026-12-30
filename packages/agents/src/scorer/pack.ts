@@ -184,5 +184,9 @@ export function loadCompact(
     tensors,
     pack.cards,
     pack.compactVersion === 1 ? V1_ZONES : undefined,
+    {
+      packJson: JSON.stringify(pack),
+      adapterJson: adapter ? JSON.stringify(adapter) : null,
+    },
   );
 }

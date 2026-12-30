@@ -1,5 +1,7 @@
 #![allow(clippy::missing_safety_doc)]
 
+mod snapshot;
+
 use open_optcg_compact::{
     build_observation_view, encode_compact_decision, filter_pruned_actions,
     privileged_features_into, rich_legal_actions, CompactAssets, CompactFeatures,
@@ -11,7 +13,7 @@ use open_optcg_engine::create_game::{
 use open_optcg_engine::engine::apply_action_id;
 use open_optcg_engine::fx::FxHashMap;
 use open_optcg_engine::mechanic_dsl::PlayerId;
-use open_optcg_engine::model::{GameState, Phase};
+use open_optcg_engine::model::{GameState, Phase, TimeLimitState};
 use open_optcg_scorer::{load_compact, CompactModel};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -57,6 +59,8 @@ pub struct CResultEntry {
     pub err_len: u32,
     pub trace_off: u32,
     pub trace_len: u32,
+    pub snap_off: u32,
+    pub snap_len: u32,
     pub next_idx: i32, // -1 if none, else index into EnvResult.entries
 }
 
@@ -134,6 +138,7 @@ struct GameSlot {
     frozen: [Option<FrozenSeat>; 2],
     rng_state: u64,
     log: Option<Vec<RecordedAction>>,
+    last_snapshot_turn: Option<u32>,
 }
 
 pub struct EnvPool {
@@ -141,6 +146,7 @@ pub struct EnvPool {
     assets: Arc<CompactAssets>,
     features: CompactFeatures,
     include_privileged: bool,
+    include_snapshots: bool,
     num_threads: usize,
     slots: FxHashMap<u64, GameSlot>,
     scorers: FxHashMap<u32, Arc<LoadedScorer>>,
@@ -167,6 +173,8 @@ struct ResetSpec {
     record: bool,
     #[serde(default)]
     frozen: Option<FrozenSeatsSpec>,
+    #[serde(default)]
+    snapshot: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -200,6 +208,7 @@ struct ResultEntry {
     p_len: Option<usize>,
     error: Option<String>,
     trace: Option<String>,
+    snapshot: Option<String>,
     next: Option<Box<ResultEntry>>,
 }
 
@@ -300,14 +309,6 @@ fn make_slot(
     } else {
         spec.p2.clone()
     };
-    let p1_asset = assets
-        .decks
-        .get(&p1_id)
-        .ok_or_else(|| format!("unknown p1 deck: {p1_id}"))?;
-    let p2_asset = assets
-        .decks
-        .get(&p2_id)
-        .ok_or_else(|| format!("unknown p2 deck: {p2_id}"))?;
     let frozen = match spec.frozen {
         Some(f) => [
             f.p1.and_then(FrozenSeatInput::into_seat),
@@ -320,41 +321,69 @@ fn make_slot(
             return Err(format!("unknown frozen scorer_id: {}", seat.scorer_id));
         }
     }
-    let p1_res = p1_asset.as_resolved();
-    let p2_res = p2_asset.as_resolved();
-    let starting_player = match spec.starting_player.as_deref() {
-        Some("p1") => StartingPlayer::Fixed(PlayerId::P1),
-        Some("p2") => StartingPlayer::Fixed(PlayerId::P2),
-        _ => StartingPlayer::Random,
+    let (state, starting, own_decks) = if let Some(ref snap_val) = spec.snapshot {
+        let snap: snapshot::TableSnapshot = serde_json::from_value(snap_val.clone())
+            .map_err(|e| format!("snapshot parse error: {e}"))?;
+        let mut imported = snapshot::import_position(&snap, db, assets)?;
+        imported.state.time_limit = Some(TimeLimitState {
+            turns: TRAINING_TIME_LIMIT_TURNS,
+            life_drawn_last: None,
+            decided_by: None,
+        });
+        snapshot::determinize_snapshot_state(&mut imported.state, &spec.seed, db)?;
+        imported.state.fast_events = true;
+        (imported.state, imported.starting, imported.own_decks)
+    } else {
+        let p1_asset = assets
+            .decks
+            .get(&p1_id)
+            .ok_or_else(|| format!("unknown p1 deck: {p1_id}"))?;
+        let p2_asset = assets
+            .decks
+            .get(&p2_id)
+            .ok_or_else(|| format!("unknown p2 deck: {p2_id}"))?;
+        let p1_res = p1_asset.as_resolved();
+        let p2_res = p2_asset.as_resolved();
+        let starting_player = match spec.starting_player.as_deref() {
+            Some("p1") => StartingPlayer::Fixed(PlayerId::P1),
+            Some("p2") => StartingPlayer::Fixed(PlayerId::P2),
+            _ => StartingPlayer::Random,
+        };
+        let game_id = format!("sys1-rl-{}-{}", spec.id, spec.seed);
+        let mut state = create_game_with_db(
+            db,
+            &CreateGameInput {
+                game_id: &game_id,
+                p1: &p1_res,
+                p2: &p2_res,
+                seed: &spec.seed,
+                seed_mode: SeedMode::Seat,
+                starting_player,
+                time_limit: Some(TRAINING_TIME_LIMIT_TURNS),
+                recorded_shuffles: None,
+            },
+        );
+        state.fast_events = true;
+        let starting = state.active_player;
+        (
+            state,
+            starting,
+            [p1_asset.counts.clone(), p2_asset.counts.clone()],
+        )
     };
-    let game_id = format!("sys1-rl-{}-{}", spec.id, spec.seed);
-    let mut state = create_game_with_db(
-        db,
-        &CreateGameInput {
-            game_id: &game_id,
-            p1: &p1_res,
-            p2: &p2_res,
-            seed: &spec.seed,
-            seed_mode: SeedMode::Seat,
-            starting_player,
-            time_limit: Some(TRAINING_TIME_LIMIT_TURNS),
-            recorded_shuffles: None,
-        },
-    );
-    state.fast_events = true;
-    let starting = state.active_player;
     Ok(GameSlot {
         id: spec.id,
         state,
         starting,
         actions: 0,
         pending: Vec::new(),
-        own_decks: [p1_asset.counts.clone(), p2_asset.counts.clone()],
+        own_decks,
         p1_id,
         p2_id,
         frozen,
         rng_state: fnv1a_64(&spec.seed, spec.id),
         log: if spec.record { Some(Vec::new()) } else { None },
+        last_snapshot_turn: None,
     })
 }
 
@@ -383,6 +412,7 @@ fn build_trace_json(db: &CardDb, actions: &[RecordedAction]) -> String {
     .to_string()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn advance_slot(
     slot: &mut GameSlot,
     db: &CardDb,
@@ -390,6 +420,7 @@ fn advance_slot(
     scorers: &FxHashMap<u32, Arc<LoadedScorer>>,
     features: CompactFeatures,
     include_privileged: bool,
+    include_snapshots: bool,
     floats: &mut Vec<f32>,
 ) -> Result<ResultEntry, String> {
     while slot.state.phase != Phase::Finished && slot.actions < MAX_ACTIONS {
@@ -470,6 +501,28 @@ fn advance_slot(
         } else {
             (None, None)
         };
+        let exported_snapshot = if include_snapshots
+            && slot.last_snapshot_turn != Some(slot.state.turn)
+            && slot.state.phase == Phase::Main
+            && slot.state.pending_effect.is_none()
+            && slot.state.pending_trigger.is_none()
+            && slot.state.active_attack.is_none()
+            && slot.state.start_of_turn_suspended != Some(true)
+        {
+            let snap = snapshot::export_main_snapshot(
+                &slot.state,
+                slot.starting,
+                &slot.own_decks,
+                db,
+                assets,
+            );
+            if snap.is_some() {
+                slot.last_snapshot_turn = Some(slot.state.turn);
+            }
+            snap
+        } else {
+            None
+        };
         return Ok(ResultEntry {
             id: slot.id,
             done: false,
@@ -485,6 +538,7 @@ fn advance_slot(
             o_w: Some(enc.option_width),
             p_off,
             p_len,
+            snapshot: exported_snapshot,
             ..Default::default()
         });
     }
@@ -571,6 +625,10 @@ fn flatten_entry(
         Some(s) => push_str(str_buf, s),
         None => (0, 0),
     };
+    let (snap_off, snap_len) = match entry.snapshot.as_deref() {
+        Some(s) => push_str(str_buf, s),
+        None => (0, 0),
+    };
     CResultEntry {
         id: entry.id,
         flags,
@@ -597,6 +655,8 @@ fn flatten_entry(
         err_len,
         trace_off,
         trace_len,
+        snap_off,
+        snap_len,
         next_idx,
     }
 }
@@ -659,6 +719,7 @@ pub unsafe extern "C" fn optcg_env_new(
     num_threads: usize,
     include_privileged: u8,
     features_csv: *const c_char,
+    include_snapshots: u8,
 ) -> *mut EnvPool {
     let Ok(bp) = cstr_to_str(bundle_path) else {
         return std::ptr::null_mut();
@@ -689,6 +750,7 @@ pub unsafe extern "C" fn optcg_env_new(
         assets: Arc::new(assets),
         features: parse_features(feat_str),
         include_privileged: include_privileged != 0,
+        include_snapshots: include_snapshots != 0,
         num_threads: threads,
         slots: FxHashMap::default(),
         scorers: FxHashMap::default(),
@@ -774,6 +836,7 @@ pub unsafe extern "C" fn optcg_env_reset(
     let scorers = &pool.scorers;
     let features = pool.features;
     let include_privileged = pool.include_privileged;
+    let include_snapshots = pool.include_snapshots;
 
     let mut chunk_outputs: Vec<Vec<SlotOutput>> = Vec::with_capacity(threads);
     std::thread::scope(|scope| {
@@ -794,6 +857,7 @@ pub unsafe extern "C" fn optcg_env_reset(
                                 scorers,
                                 features,
                                 include_privileged,
+                                include_snapshots,
                                 &mut floats,
                             ) {
                                 Ok(mut entry) => {
@@ -871,6 +935,7 @@ fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult
     let scorers = &pool.scorers;
     let features = pool.features;
     let include_privileged = pool.include_privileged;
+    let include_snapshots = pool.include_snapshots;
 
     let mut chunk_outputs: Vec<Vec<SlotOutput>> = Vec::with_capacity(threads);
     std::thread::scope(|scope| {
@@ -939,6 +1004,7 @@ fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult
                         scorers,
                         features,
                         include_privileged,
+                        include_snapshots,
                         &mut floats,
                     ) {
                         Ok(mut entry) => {
@@ -955,6 +1021,7 @@ fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult
                                                 scorers,
                                                 features,
                                                 include_privileged,
+                                                include_snapshots,
                                                 &mut floats,
                                             ) {
                                                 Ok(mut ne) => {
@@ -1166,7 +1233,7 @@ mod tests {
 
     #[test]
     fn c_result_entry_layout() {
-        assert_eq!(std::mem::size_of::<CResultEntry>(), 96);
+        assert_eq!(std::mem::size_of::<CResultEntry>(), 104);
         assert_eq!(std::mem::align_of::<CResultEntry>(), 8);
     }
 
@@ -1182,7 +1249,7 @@ mod tests {
         let ap = CString::new(assets.to_str().unwrap()).unwrap();
         let feat = CString::new("").unwrap();
         unsafe {
-            let env = optcg_env_new(bp.as_ptr(), ap.as_ptr(), 2, 1, feat.as_ptr());
+            let env = optcg_env_new(bp.as_ptr(), ap.as_ptr(), 2, 1, feat.as_ptr(), 0);
             assert!(!env.is_null());
 
             let reset_req =
@@ -1248,6 +1315,88 @@ mod tests {
                 optcg_result_free(r);
             }
             assert!(saw_child, "expected next child entry on done");
+            optcg_env_free(env);
+        }
+    }
+
+    #[test]
+    fn snapshot_export_import_round_trip() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let bundle = root.join("dist/mechanics-bundle.json");
+        let assets = root.join("dist/compact-assets.json");
+        if !bundle.exists() || !assets.exists() {
+            return;
+        }
+        let bp = CString::new(bundle.to_str().unwrap()).unwrap();
+        let ap = CString::new(assets.to_str().unwrap()).unwrap();
+        let feat = CString::new("").unwrap();
+        unsafe {
+            let env = optcg_env_new(bp.as_ptr(), ap.as_ptr(), 2, 0, feat.as_ptr(), 1);
+            assert!(!env.is_null());
+
+            let reset_req =
+                br#"[{"id":1,"p1":"random","p2":"random","seed":"native-snap-export"}]"#;
+            let res = optcg_env_reset(env, reset_req.as_ptr(), reset_req.len());
+            assert_eq!(optcg_result_batch_err_len(res), 0);
+            optcg_result_free(res);
+
+            let mut captured_snap: Option<serde_json::Value> = None;
+            for _ in 0..200 {
+                let ids = [1u64];
+                let acts = [0u32];
+                let r = optcg_env_step_fast(env, ids.as_ptr(), acts.as_ptr(), 1);
+                assert_eq!(optcg_result_batch_err_len(r), 0);
+                let cur = *optcg_result_entries_ptr(r);
+                if cur.snap_len > 0 {
+                    let sbuf =
+                        slice::from_raw_parts(optcg_result_str_ptr(r), optcg_result_str_len(r));
+                    let raw = std::str::from_utf8(
+                        &sbuf[cur.snap_off as usize..(cur.snap_off + cur.snap_len) as usize],
+                    )
+                    .unwrap();
+                    captured_snap = Some(serde_json::from_str(raw).unwrap());
+                    optcg_result_free(r);
+                    break;
+                }
+                let done = (cur.flags & FLAG_DONE) != 0;
+                optcg_result_free(r);
+                if done {
+                    break;
+                }
+            }
+            let snap = captured_snap.expect("expected a main-phase TableSnapshot export");
+            let reimport_req = serde_json::to_vec(&json!([{
+                "id": 99,
+                "p1": "random",
+                "p2": "random",
+                "seed": "native-snap-reimport",
+                "snapshot": snap,
+            }]))
+            .unwrap();
+            let r_imp = optcg_env_reset(env, reimport_req.as_ptr(), reimport_req.len());
+            assert_eq!(optcg_result_batch_err_len(r_imp), 0);
+            let e_imp = *optcg_result_entries_ptr(r_imp);
+            assert_eq!(
+                e_imp.err_len, 0,
+                "snapshot reimport should succeed without error"
+            );
+            let mut done = (e_imp.flags & FLAG_DONE) != 0;
+            optcg_result_free(r_imp);
+
+            for _ in 0..2000 {
+                if done {
+                    break;
+                }
+                let ids = [99u64];
+                let acts = [0u32];
+                let r = optcg_env_step_fast(env, ids.as_ptr(), acts.as_ptr(), 1);
+                assert_eq!(optcg_result_batch_err_len(r), 0);
+                let cur = *optcg_result_entries_ptr(r);
+                assert_eq!(cur.err_len, 0, "reimported game should step cleanly");
+                done = (cur.flags & FLAG_DONE) != 0;
+                optcg_result_free(r);
+            }
+            assert!(done, "reimported game should finish");
             optcg_env_free(env);
         }
     }

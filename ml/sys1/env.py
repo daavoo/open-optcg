@@ -1,9 +1,8 @@
-"""Many engine games across several Node processes, stepped in lockstep.
+"""Vectorized game environment backed by RustVectorEnv.
 
-Each worker is one `bridge/server.ts` process holding a slice of the games.
-A vector step writes every worker's request before reading any reply, so the
-workers' engines and rules agents run in parallel on the CPU cores while the
-GPU is scoring the previous batch's decisions.
+All stepping, compact v10 feature encoding, trace recording, and TableSnapshot
+export/import run natively in Rust (`rust_env.HybridVectorEnv`). `RulesNodeEnv`
+is spawned lazily only for games with TypeScript heuristic `rules` seats.
 """
 
 from __future__ import annotations
@@ -112,22 +111,11 @@ class Worker:
         self.process.terminate()
 
 
-class VectorEnv:
-    """Game `i` lives on worker `i % workers`."""
-
-    def __new__(cls, workers: int):
-        if os.environ.get("SYS1_BACKEND", "rust") != "node":
-            from .rust_env import HybridVectorEnv
-
-            return HybridVectorEnv(workers)
-        return super().__new__(cls)
+class RulesNodeEnv:
+    """Subprocess pool spawned strictly for TypeScript heuristic `rules` seats."""
 
     def __init__(self, workers: int):
         self.workers = [Worker() for _ in range(workers)]
-
-    def decks_info(self) -> dict:
-        self.workers[0].send({"cmd": "decks"})
-        return self.workers[0].receive()
 
     def _fan(self, per_worker: dict[int, dict]) -> list[dict]:
         for index, request in per_worker.items():
@@ -138,7 +126,6 @@ class VectorEnv:
         return record_failures(results)
 
     def reset(self, specs: list[dict]) -> list[dict]:
-        """`specs`: {id, p1, p2, seed, rules}; decks may be "random"."""
         grouped: dict[int, list[dict]] = {}
         for spec in specs:
             grouped.setdefault(spec["id"] % len(self.workers), []).append(spec)
@@ -148,11 +135,6 @@ class VectorEnv:
         return self.receive(self.send_step(actions))
 
     def send_step(self, actions: dict[int, int], nexts: dict[int, dict] | None = None) -> list[int]:
-        """Start a step without waiting; pass the result to `receive`.
-
-        Lets a caller score one group of games on the GPU while the workers
-        holding another group are still playing their engines forward.
-        """
         grouped: dict[int, list[dict]] = {}
         for game, action in actions.items():
             entry = {"id": game, "action": action}
@@ -172,3 +154,12 @@ class VectorEnv:
     def close(self) -> None:
         for worker in self.workers:
             worker.close()
+
+
+class VectorEnv:
+    """Primary vectorized env: always delegates to Rust-backed `HybridVectorEnv`."""
+
+    def __new__(cls, workers: int):
+        from .rust_env import HybridVectorEnv
+
+        return HybridVectorEnv(workers)

@@ -1,9 +1,10 @@
 """Multi-threaded native Rust VectorEnv backed by libopen_optcg_native.
 
-Default backend for `env.VectorEnv` (set `SYS1_BACKEND=node` to force the legacy
-Node subprocess bridge). All stepping, trace recording, optional in-process frozen
-opponent scoring, and compact v10 feature encoding run in parallel on Rust threads
-with the Python GIL released, returning NumPy arrays in `env.unpack` layout.
+Default and sole vector backend for `env.VectorEnv`. All stepping, trace
+recording, main-phase TableSnapshot export/import, optional in-process frozen
+opponent scoring, and compact v10 feature encoding run in parallel on Rust
+threads with the Python GIL released, returning NumPy arrays in `env.unpack`
+layout. TypeScript heuristic `rules` seats lazily spawn `env.RulesNodeEnv`.
 """
 
 from __future__ import annotations
@@ -63,11 +64,13 @@ class _CResultEntry(ctypes.Structure):
         ("err_len", ctypes.c_uint32),
         ("trace_off", ctypes.c_uint32),
         ("trace_len", ctypes.c_uint32),
+        ("snap_off", ctypes.c_uint32),
+        ("snap_len", ctypes.c_uint32),
         ("next_idx", ctypes.c_int32),
     ]
 
 
-assert ctypes.sizeof(_CResultEntry) == 96, f"unexpected size {ctypes.sizeof(_CResultEntry)}"
+assert ctypes.sizeof(_CResultEntry) == 104, f"unexpected size {ctypes.sizeof(_CResultEntry)}"
 
 
 def _bind_lib(lib_path: Path) -> ctypes.CDLL:
@@ -78,6 +81,7 @@ def _bind_lib(lib_path: Path) -> ctypes.CDLL:
         ctypes.c_size_t,
         ctypes.c_uint8,
         ctypes.c_char_p,
+        ctypes.c_uint8,
     ]
     lib.optcg_env_new.restype = ctypes.c_void_p
 
@@ -175,6 +179,8 @@ def _decode_c_entry(
         out["failed"] = {"error": msg, "spec": {"id": int(e.id)}, "taken": []}
     if e.trace_len:
         out["trace"] = json.loads(str_buf[e.trace_off : e.trace_off + e.trace_len].decode("utf-8"))
+    if e.snap_len:
+        out["snapshot"] = json.loads(str_buf[e.snap_off : e.snap_off + e.snap_len].decode("utf-8"))
     if blob is not None and (flags & _FLAG_HAS_COMPACT):
         g_off, g_len = int(e.g_off), int(e.g_len)
         c_off, c_count, c_w = int(e.c_off), int(e.c_count), int(e.c_w)
@@ -242,6 +248,7 @@ class RustVectorEnv:
         lib_path: str | Path | None = None,
         privileged: bool | None = None,
         features: str | None = None,
+        snapshots: bool | None = None,
     ):
         self._lib_path = Path(lib_path or os.environ.get("SYS1_RUST_LIB") or _default_lib_path())
         self._bundle = Path(bundle_path or os.environ.get("SYS1_BUNDLE") or (REPO / "dist" / "mechanics-bundle.json"))
@@ -251,6 +258,8 @@ class RustVectorEnv:
             privileged = os.environ.get("SYS1_PRIVILEGED") == "1"
         if features is None:
             features = os.environ.get("SYS1_COMPACT_FEATURES", "")
+        if snapshots is None:
+            snapshots = os.environ.get("SYS1_SNAPSHOTS") == "1"
 
         self._lib = _bind_lib(self._lib_path)
         self._env = self._lib.optcg_env_new(
@@ -259,6 +268,7 @@ class RustVectorEnv:
             int(max(1, workers)),
             1 if privileged else 0,
             features.encode("utf-8"),
+            1 if snapshots else 0,
         )
         if not self._env:
             raise RuntimeError(
@@ -405,23 +415,17 @@ class RustVectorEnv:
 
 
 def _needs_node_backend(spec: dict) -> bool:
-    if spec.get("rules", "none") not in (None, "", "none"):
-        return True
-    if "snapshot" in spec or "lookahead" in spec:
-        return True
-    if os.environ.get("SYS1_SNAPSHOTS") == "1":
-        return True
-    return False
+    return spec.get("rules", "none") not in (None, "", "none")
 
 
 class HybridVectorEnv:
-    """Routes games to RustVectorEnv and lazily sends rules/snapshot games to Node.
+    """Routes games to RustVectorEnv and lazily sends TS rules-bot games to Node.
 
-    Pure model-vs-model runs (including `record=True` trace exports and frozen
-    in-process Rust scorers) never spawn Node workers. Mixed PPO rollouts send
-    `rules == \"none\"` slots to Rust and `rules in (\"p1\", \"p2\")` or
-    `TableSnapshot` slots to a fallback Node `VectorEnv`, handling cross-backend
-    `next` resets transparently.
+    Pure model-vs-model runs (including `record=True` trace exports, `TableSnapshot`
+    export/import, and frozen in-process Rust scorers) never spawn Node workers.
+    Mixed PPO rollouts send `rules == \"none\"` slots to Rust and
+    `rules in (\"p1\", \"p2\", \"both\")` slots to a small fallback `RulesNodeEnv`,
+    handling cross-backend `next` resets transparently.
     """
 
     def __init__(self, workers: int = 8):
@@ -434,13 +438,11 @@ class HybridVectorEnv:
 
     def _ensure_node(self):
         if self._node is None:
-            from .env import VectorEnv
+            from .env import RulesNodeEnv
 
             raw = os.environ.get("SYS1_RULES_WORKERS")
             node_workers = int(raw) if raw else max(1, min(self._workers, 2))
-            node_env = object.__new__(VectorEnv)
-            VectorEnv.__init__(node_env, max(1, node_workers))
-            self._node = node_env
+            self._node = RulesNodeEnv(max(1, node_workers))
         return self._node
 
     def load_scorer(

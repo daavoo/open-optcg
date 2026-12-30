@@ -1,3 +1,4 @@
+import { initEngine } from "@one-piece-sim/engine-core";
 import {
   CompactGpu,
   loadCompact,
@@ -10,6 +11,7 @@ declare const __PACK__: CompactPack;
 declare const __SAMPLES__: Array<{ decision: CompactDecision }>;
 
 async function main(): Promise<unknown> {
+  await initEngine();
   const device = await requestGpuDevice();
   if (!device) return { gpu: false };
   const model = loadCompact(__PACK__);
