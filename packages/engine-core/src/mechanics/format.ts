@@ -105,25 +105,49 @@ export const formatMechanics: SetMechanics = {
       "ST32-001",
       {
         effect: {
-          kind: "choose",
-          selector: {
+          kind: "if",
+          condition: {
+            kind: "leader-has-attribute",
             player: "self",
-            zone: [],
-            includeLeader: true,
             attribute: "Slash",
-            rested: false,
-            canRest: true,
-            includeActiveDon: true,
           },
-          bind: "st32-001-cost",
-          min: 0,
-          max: 1,
-          effect: {
-            kind: "sequence",
-            effects: [
-              { kind: "rest", binding: "st32-001-cost" },
-              drawAndDiscard(2, 1, "st32-001-trash"),
-            ],
+          then: {
+            kind: "choose",
+            selector: {
+              player: "self",
+              zone: [],
+              includeLeader: true,
+              attribute: "Slash",
+              rested: false,
+              canRest: true,
+              includeActiveDon: true,
+            },
+            bind: "st32-001-cost",
+            min: 0,
+            max: 1,
+            effect: {
+              kind: "if",
+              condition: {
+                kind: "selector-count",
+                player: "self",
+                selector: {
+                  player: "self",
+                  zone: [],
+                  includeLeader: true,
+                  includeActiveDon: true,
+                  binding: "st32-001-cost",
+                },
+                operator: "gte",
+                value: 1,
+              },
+              then: {
+                kind: "sequence",
+                effects: [
+                  { kind: "rest", binding: "st32-001-cost" },
+                  drawAndDiscard(2, 1, "st32-001-trash"),
+                ],
+              },
+            },
           },
         },
       },

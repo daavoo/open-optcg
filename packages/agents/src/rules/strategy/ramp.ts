@@ -7,6 +7,11 @@ function freeActiveRampOffered(t: Tactics): boolean {
       action.type === "activate-main" &&
       action.cost === undefined &&
       action.targetInstanceId === undefined &&
+      !(
+        (action.donGift !== undefined ||
+          action.semantics?.donGift !== undefined) &&
+        t.observation.self.board.length > 0
+      ) &&
       (action.ramps?.active ?? 0) > 0,
   );
 }

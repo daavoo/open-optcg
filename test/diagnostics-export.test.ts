@@ -47,7 +47,7 @@ describe("match diagnostics export", () => {
       ...trace.checkpoints.flatMap((checkpoint) => [...checkpoint.events]),
     ];
 
-    expect(rebuilt).toEqual(controller.activeObservation.publicEvents);
+    expect(rebuilt).toEqual(controller.observe("p1").publicEvents);
     expect(trace.checkpoints.length).toBeGreaterThan(1);
   });
 

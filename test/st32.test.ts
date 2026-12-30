@@ -145,6 +145,38 @@ describe("implemented ST32 rules", () => {
     expect(state.players.p1.trash).toContainEqual(card("draw-a", "OP12-023"));
   });
 
+  covers("ST32-001", "[On Play]");
+  it("does not draw or trash when declining Kin'emon's optional cost", () => {
+    let state = scenario();
+    state.players.p1.hand = [card("kin", "ST32-001")];
+    state.players.p1.deck = [
+      card("draw-a", "OP12-023"),
+      card("draw-b", "OP12-023"),
+    ];
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "play-card" && action.cardInstanceId === "kin",
+      ),
+    );
+    const activeDonBefore = state.players.p1.activeDon.length;
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "done",
+      ),
+    );
+    expect(state.players.p1.leaderRested).toBe(false);
+    expect(state.players.p1.activeDon).toHaveLength(activeDonBefore);
+    expect(state.players.p1.hand).toHaveLength(0);
+    expect(state.players.p1.deck).toHaveLength(2);
+    expect(state.players.p1.trash).toHaveLength(0);
+  });
+
   covers("ST32-002", "[On Play]");
   it("protects a Character with Oden through the opponent's next turn", () => {
     let state = scenario();

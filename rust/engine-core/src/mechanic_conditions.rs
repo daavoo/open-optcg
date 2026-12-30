@@ -771,6 +771,13 @@ pub fn select_cards(
         .collect();
 
     if selector.include_active_don == Some(true) {
+        let bound: Option<HashSet<&str>> = selector.binding.as_ref().map(|b| {
+            bindings
+                .get(b)
+                .into_iter()
+                .flat_map(|v| v.iter().map(String::as_str))
+                .collect()
+        });
         let excluded: HashSet<&str> = selector
             .exclude_binding
             .as_ref()
@@ -779,7 +786,9 @@ pub fn select_cards(
             .flat_map(|v| v.iter().map(String::as_str))
             .collect();
         for don_id in &player_state.active_don {
-            if !excluded.contains(don_id.as_str()) {
+            if bound.as_ref().is_none_or(|b| b.contains(don_id.as_str()))
+                && !excluded.contains(don_id.as_str())
+            {
                 matches.push(CardInstance {
                     instance_id: don_id.clone(),
                     card_number: DON_CARD_NUMBER.to_string(),
