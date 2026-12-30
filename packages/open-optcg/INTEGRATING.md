@@ -87,6 +87,11 @@ upgrade.
 
 ## On the client: clicks to actions
 
+If you run the engine directly on a browser main thread (client-only play or a
+local sandbox), call `await initEngine()` from `open-optcg/engine` once at
+startup before calling `GameService` or `createGame` so WebAssembly compiles
+asynchronously.
+
 Your board already renders cards by id. Each `LegalAction` names the card
 instances it involves, so clickability comes straight from the list:
 

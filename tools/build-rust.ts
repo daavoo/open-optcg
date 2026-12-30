@@ -1,7 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { deflateRawSync, gzipSync } from "node:zlib";
+import { buildInMemoryDominanceAssets } from "../packages/engine-core/src/mechanics-meta.js";
 
 const root = process.cwd();
 const rustDir = join(root, "rust");
@@ -69,8 +76,36 @@ function buildWasm(): void {
   const embeddedDts = `export declare const WASM_DEFLATED_BASE64: string;\n`;
   writeFileSync(join(outDir, "embedded.js"), embeddedJs);
   writeFileSync(join(outDir, "embedded.d.ts"), embeddedDts);
+
+  const bundlePath = join(root, "dist/mechanics-bundle.json");
+  if (!existsSync(bundlePath)) {
+    throw new Error(
+      `Missing ${bundlePath}; run \`pnpm mechanics:export\` before building WASM.`,
+    );
+  }
+  const bundleRaw = readFileSync(bundlePath);
+  const bundleCardCount = (
+    JSON.parse(bundleRaw.toString("utf8")) as { cards: unknown[] }
+  ).cards.length;
+  const bundleDeflated = deflateRawSync(bundleRaw, { level: 9 });
+  const dominanceRaw = Buffer.from(
+    JSON.stringify(buildInMemoryDominanceAssets()),
+    "utf8",
+  );
+  const dominanceDeflated = deflateRawSync(dominanceRaw, { level: 9 });
+  const bundleJs =
+    `export const MECHANICS_BUNDLE_DEFLATED_BASE64 = ${JSON.stringify(bundleDeflated.toString("base64"))};\n` +
+    `export const DOMINANCE_ASSETS_DEFLATED_BASE64 = ${JSON.stringify(dominanceDeflated.toString("base64"))};\n` +
+    `export const BUNDLE_CARD_COUNT = ${bundleCardCount};\n`;
+  const bundleDts =
+    `export declare const MECHANICS_BUNDLE_DEFLATED_BASE64: string;\n` +
+    `export declare const DOMINANCE_ASSETS_DEFLATED_BASE64: string;\n` +
+    `export declare const BUNDLE_CARD_COUNT: number;\n`;
+  writeFileSync(join(outDir, "bundle.js"), bundleJs);
+  writeFileSync(join(outDir, "bundle.d.ts"), bundleDts);
+
   console.log(
-    `Built WASM -> ${outDir} (raw ${formatMiB(bgWasm.length)}, deflate ${formatMiB(deflated.length)}, gzip ${formatMiB(gzipped.length)})`,
+    `Built WASM -> ${outDir} (raw ${formatMiB(bgWasm.length)}, deflate ${formatMiB(deflated.length)}, gzip ${formatMiB(gzipped.length)}; bundle ${Math.round(bundleDeflated.length / 1024)} KiB + dominance ${Math.round(dominanceDeflated.length / 1024)} KiB deflate, ${bundleCardCount} cards)`,
   );
 }
 

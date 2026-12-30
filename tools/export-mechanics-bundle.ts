@@ -3,13 +3,14 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cardRegistry } from "@one-piece-sim/cards";
 import { bundleSourceHash } from "./bundle-source-hash.js";
+import { DON_RETURNED_REACTIONS } from "../packages/engine-core/src/don-reactions.js";
+import { REACTION_RULES } from "../packages/engine-core/src/reaction-rules.js";
 import {
-  DON_RETURNED_REACTIONS,
-  REACTION_RULES,
   REMOVAL_IMMUNITIES,
   STATIC_ABILITIES,
+} from "../packages/engine-core/src/static-abilities.js";
+import {
   activateMainPrograms,
-  canonicalJson,
   counterEventPrograms,
   damageReplacementPrograms,
   eventMainPrograms,
@@ -21,11 +22,12 @@ import {
   onPlayPrograms,
   onStartOfYourTurnPrograms,
   replacementPrograms,
-  rulesStamp,
   triggerPrograms,
   whenAttackingPrograms,
   whenRestedPrograms,
-} from "@one-piece-sim/engine-core";
+} from "../packages/engine-core/src/mechanics/index.js";
+import { canonicalJson } from "../packages/engine-core/src/canonical.js";
+import { rulesStamp } from "../packages/engine-core/src/provenance.js";
 
 function sortedEntries<T>(map: ReadonlyMap<string, T>): [string, T][] {
   return [...map.entries()].sort(([left], [right]) =>

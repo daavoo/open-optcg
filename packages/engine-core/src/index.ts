@@ -1,9 +1,11 @@
 export { EngineError } from "./errors.js";
 export {
   getEngineBackend,
+  getEngineBootstrap,
   initEngine,
   isEngineReady,
   syncCompactLeaderPriors,
+  type EngineBootstrap,
 } from "#backend";
 export {
   applyAction,

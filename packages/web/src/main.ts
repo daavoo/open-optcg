@@ -53,6 +53,7 @@ import {
   learnedModelText,
   sendLearnedModel,
 } from "./learned-model.js";
+import { createMainWorker } from "./worker-sources.js";
 import * as setupScreen from "./screens/setup.js";
 import type { SeatPilot, SetupContext } from "./screens/setup.js";
 import * as stateBuilderScreen from "./screens/state-builder.js";
@@ -261,11 +262,7 @@ let learnedModelMissing = false;
 
 const initialSavedDecks = loadSavedDecks();
 
-const mainWorkerUrl = URL.createObjectURL(
-  new Blob([__WORKER_SOURCE__], { type: "text/javascript" }),
-);
-const mainWorker = new Worker(mainWorkerUrl);
-URL.revokeObjectURL(mainWorkerUrl);
+const mainWorker = createMainWorker();
 
 const initialSetupDecks = rememberedSetupDecks(
   localStorage,

@@ -16,6 +16,11 @@ import {
   type SampleGame,
 } from "./analytics.js";
 import {
+  isEngineBootstrapMessage,
+  receiveEngineBootstrap,
+  type EngineBootstrapMessage,
+} from "./engine-bootstrap-source.js";
+import {
   isLearnedModelMessage,
   learnedModel,
   receiveLearnedModel,
@@ -59,7 +64,15 @@ let activeRunId = 0;
 
 self.addEventListener(
   "message",
-  (event: MessageEvent<AnalyticsRequest | LearnedModelMessage>) => {
+  (
+    event: MessageEvent<
+      AnalyticsRequest | LearnedModelMessage | EngineBootstrapMessage
+    >,
+  ) => {
+    if (isEngineBootstrapMessage(event.data)) {
+      receiveEngineBootstrap(event.data);
+      return;
+    }
     if (isLearnedModelMessage(event.data)) {
       receiveLearnedModel(event.data);
       return;

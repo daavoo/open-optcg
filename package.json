@@ -95,8 +95,8 @@
     "packages:check": "tsx tools/check-packages.ts",
     "mechanics:export": "tsx tools/export-mechanics-bundle.ts",
     "audit:mechanics": "tsx tools/audit-mechanics.ts",
-    "rust:build": "pnpm mechanics:export && tsx tools/export-compact-assets.ts && tsx tools/build-rust.ts",
-    "rust:build:wasm": "tsx tools/build-rust.ts --wasm-only"
+    "rust:build": "pnpm mechanics:export && tsx tools/build-rust.ts && tsx tools/export-compact-assets.ts",
+    "rust:build:wasm": "pnpm mechanics:export && tsx tools/build-rust.ts --wasm-only"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -15,8 +15,12 @@ npm install open-optcg
 ## Play a game
 
 ```ts
-import { GameService } from "open-optcg/engine";
+import { GameService, initEngine } from "open-optcg/engine";
 import { resolveDeck, STARTER_DECK_IDS } from "open-optcg/decks";
+
+// In browser main threads, await initEngine() once before creating games so
+// WebAssembly compiles asynchronously (required for modules > 4 KB).
+await initEngine();
 
 const [deck1, deck2] = STARTER_DECK_IDS;
 const service = new GameService();

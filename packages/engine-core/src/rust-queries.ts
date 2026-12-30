@@ -98,9 +98,9 @@ export function playCostFromHand(
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function battleAttackPower(
   state: GameState,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _db?: CardDatabase,
 ): number {
   return getEngineBackend().battleAttackPower(stateJson(state));

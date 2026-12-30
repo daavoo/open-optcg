@@ -32,6 +32,7 @@ import {
 import { renderDeckLeaderPreview } from "../deck-select.js";
 import { icon } from "../icons.js";
 import { sendLearnedModel } from "../learned-model.js";
+import { createAnalyticsWorker } from "../worker-sources.js";
 import * as footer from "./footer.js";
 
 export interface AnalyticsState {
@@ -168,11 +169,7 @@ function workerInstances(
   count: number,
 ): Worker[] {
   while (state.workers.length < count) {
-    const workerUrl = URL.createObjectURL(
-      new Blob([__ANALYTICS_WORKER_SOURCE__], { type: "text/javascript" }),
-    );
-    const worker = new Worker(workerUrl);
-    URL.revokeObjectURL(workerUrl);
+    const worker = createAnalyticsWorker();
     worker.addEventListener(
       "message",
       (event: MessageEvent<AnalyticsResponse>) => {

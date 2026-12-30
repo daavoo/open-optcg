@@ -6,6 +6,11 @@ import {
   type Agent,
 } from "@one-piece-sim/agents/local";
 import {
+  isEngineBootstrapMessage,
+  receiveEngineBootstrap,
+  type EngineBootstrapMessage,
+} from "./engine-bootstrap-source.js";
+import {
   isLearnedModelMessage,
   learnedModel,
   receiveLearnedModel,
@@ -53,7 +58,8 @@ interface ChooseRequest {
   observation: GameObservation;
 }
 
-type WorkerMessage = ChooseRequest | LearnedModelMessage;
+type WorkerMessage =
+  ChooseRequest | LearnedModelMessage | EngineBootstrapMessage;
 
 const agents = new Map<string, Agent>();
 
@@ -80,6 +86,10 @@ function createAgent(request: ChooseRequest): Agent {
 }
 
 self.addEventListener("message", (event: MessageEvent<WorkerMessage>) => {
+  if (isEngineBootstrapMessage(event.data)) {
+    receiveEngineBootstrap(event.data);
+    return;
+  }
   if (isLearnedModelMessage(event.data)) {
     receiveLearnedModel(event.data);
     return;

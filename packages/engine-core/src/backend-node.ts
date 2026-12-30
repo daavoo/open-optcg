@@ -4,13 +4,16 @@ import {
   loadedPrintedText,
   onPrintedTextChange,
 } from "@one-piece-sim/cards";
-import type { NativeEngineBinding } from "./backend.js";
+import type { EngineBootstrap, NativeEngineBinding } from "./backend.js";
 import {
   getEngineBackend as getWasmBackend,
+  getEngineBootstrap as getWasmBootstrap,
   initEngine as initWasmEngine,
   isEngineReady as isWasmReady,
   syncCompactLeaderPriors as syncWasmLeaderPriors,
 } from "./backend-browser.js";
+
+export type { EngineBootstrap } from "./backend.js";
 import {
   buildInMemoryDominanceAssets,
   buildInMemoryMechanicsBundle,
@@ -93,13 +96,18 @@ export function isEngineReady(): boolean {
   return usingWasmFallback ? isWasmReady() : binding !== undefined;
 }
 
-export function initEngine(): Promise<void> {
-  if (usingWasmFallback) return initWasmEngine();
+export function getEngineBootstrap(): EngineBootstrap {
+  if (usingWasmFallback) return getWasmBootstrap();
+  throw new Error("ENGINE_BOOTSTRAP_WASM_ONLY");
+}
+
+export function initEngine(bootstrap?: EngineBootstrap): Promise<void> {
+  if (usingWasmFallback) return initWasmEngine(bootstrap);
   try {
     getEngineBackend();
     return Promise.resolve();
   } catch {
     usingWasmFallback = true;
-    return initWasmEngine();
+    return initWasmEngine(bootstrap);
   }
 }

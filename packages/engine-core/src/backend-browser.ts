@@ -2,22 +2,36 @@ import {
   cardRegistry,
   loadedPrintedText,
   onPrintedTextChange,
+  type CardDefinition,
 } from "@one-piece-sim/cards";
 import { inflateSync } from "fflate";
 import * as wasm from "../wasm/open_optcg_wasm.js";
 import { WASM_DEFLATED_BASE64 } from "../wasm/embedded.js";
-import type { NativeEngineBinding } from "./backend.js";
 import {
-  buildInMemoryDominanceAssets,
-  buildInMemoryMechanicsBundle,
-  bundleCardRecord,
-} from "./mechanics-meta.js";
+  BUNDLE_CARD_COUNT,
+  DOMINANCE_ASSETS_DEFLATED_BASE64,
+  MECHANICS_BUNDLE_DEFLATED_BASE64,
+} from "../wasm/bundle.js";
+import type { EngineBootstrap, NativeEngineBinding } from "./backend.js";
+
+export type { EngineBootstrap } from "./backend.js";
+
+declare const __ENGINE_BY_MESSAGE__: boolean | undefined;
+
+const textDecoder = new TextDecoder();
 
 let binding: NativeEngineBinding | undefined;
 let initPromise: Promise<void> | undefined;
-let syncedCards = new Set<string>();
+let compiledModule: WebAssembly.Module | undefined;
+let bundleDeflatedBytes: Uint8Array | undefined;
+let assetsDeflatedBytes: Uint8Array | undefined;
+let bundleCardCount = 0;
+let defaultAssetsObj: Record<string, unknown> | undefined;
+let syncedCardCount = 0;
 let printedTextSubscribed = false;
 let priorsSynced = false;
+let bootstrapResolver: ((bootstrap: EngineBootstrap) => void) | undefined;
+let bootstrapArrival: Promise<EngineBootstrap> | undefined;
 
 function decodeBase64(b64: string): Uint8Array {
   const binary = atob(b64);
@@ -28,8 +42,46 @@ function decodeBase64(b64: string): Uint8Array {
   return out;
 }
 
+function inflateText(bytes: Uint8Array): string {
+  return textDecoder.decode(inflateSync(bytes));
+}
+
 function getWasmBytes(): Uint8Array {
-  return inflateSync(decodeBase64(WASM_DEFLATED_BASE64));
+  if (typeof __ENGINE_BY_MESSAGE__ === "undefined" || !__ENGINE_BY_MESSAGE__) {
+    return inflateSync(decodeBase64(WASM_DEFLATED_BASE64));
+  }
+  throw new Error("ENGINE_NOT_INITIALIZED");
+}
+
+function embeddedBundleBytes(): {
+  bundleDeflated: Uint8Array;
+  assetsDeflated: Uint8Array;
+  cardCount: number;
+} {
+  if (typeof __ENGINE_BY_MESSAGE__ === "undefined" || !__ENGINE_BY_MESSAGE__) {
+    return {
+      bundleDeflated: decodeBase64(MECHANICS_BUNDLE_DEFLATED_BASE64),
+      assetsDeflated: decodeBase64(DOMINANCE_ASSETS_DEFLATED_BASE64),
+      cardCount: BUNDLE_CARD_COUNT,
+    };
+  }
+  throw new Error("ENGINE_NOT_INITIALIZED");
+}
+
+function bundleCardRecord(card: CardDefinition) {
+  return {
+    cardNumber: card.cardNumber,
+    name: card.name,
+    category: card.category,
+    colors: card.colors ? [...card.colors] : [],
+    types: [...card.types],
+    attribute: card.attribute,
+    cost: card.cost,
+    power: card.power,
+    counter: card.counter,
+    rarity: card.rarity,
+    rules: card.rules,
+  };
 }
 
 function wrapWasm(): NativeEngineBinding {
@@ -107,22 +159,29 @@ function syncPrintedText(native: NativeEngineBinding): void {
 }
 
 function syncNewCards(native: NativeEngineBinding): void {
-  if (cardRegistry.size === syncedCards.size) return;
+  if (cardRegistry.size <= syncedCardCount) return;
   const added = [];
-  for (const [cardNumber, card] of cardRegistry) {
-    if (syncedCards.has(cardNumber)) continue;
-    added.push(bundleCardRecord(card));
-    syncedCards.add(cardNumber);
+  let index = 0;
+  for (const card of cardRegistry.values()) {
+    if (index >= syncedCardCount) added.push(bundleCardRecord(card));
+    index += 1;
   }
+  syncedCardCount = cardRegistry.size;
   if (added.length > 0) native.registerCards(JSON.stringify(added));
 }
 
-function initializeRuntime(): NativeEngineBinding {
+function initializeRuntime(
+  bundleDeflated: Uint8Array,
+  assetsDeflated: Uint8Array,
+  cardCount: number,
+): NativeEngineBinding {
   const wrapped = wrapWasm();
-  const bundle = buildInMemoryMechanicsBundle();
-  const assets = buildInMemoryDominanceAssets();
-  wrapped.init(JSON.stringify(bundle), JSON.stringify(assets));
-  syncedCards = new Set(cardRegistry.keys());
+  const bundleJson = inflateText(bundleDeflated);
+  const assetsJson = inflateText(assetsDeflated);
+  defaultAssetsObj = JSON.parse(assetsJson) as Record<string, unknown>;
+  wrapped.init(bundleJson, assetsJson);
+  syncedCardCount = cardCount;
+  syncNewCards(wrapped);
   syncPrintedText(wrapped);
   if (!printedTextSubscribed) {
     printedTextSubscribed = true;
@@ -134,13 +193,52 @@ function initializeRuntime(): NativeEngineBinding {
   return wrapped;
 }
 
+function applyBootstrap(bootstrap: EngineBootstrap): void {
+  compiledModule = bootstrap.wasmModule;
+  bundleDeflatedBytes = bootstrap.bundleDeflated;
+  assetsDeflatedBytes = bootstrap.assetsDeflated;
+  bundleCardCount = bootstrap.bundleCardCount;
+  wasm.initSync({ module: bootstrap.wasmModule });
+  initializeRuntime(
+    bootstrap.bundleDeflated,
+    bootstrap.assetsDeflated,
+    bootstrap.bundleCardCount,
+  );
+}
+
 export function getEngineBackend(): NativeEngineBinding {
   if (!binding) {
-    wasm.initSync({ module: getWasmBytes() });
-    initializeRuntime();
+    if (typeof __ENGINE_BY_MESSAGE__ !== "undefined" && __ENGINE_BY_MESSAGE__) {
+      throw new Error("ENGINE_NOT_INITIALIZED");
+    }
+    const module = new WebAssembly.Module(getWasmBytes() as BufferSource);
+    const { bundleDeflated, assetsDeflated, cardCount } = embeddedBundleBytes();
+    applyBootstrap({
+      wasmModule: module,
+      bundleDeflated,
+      assetsDeflated,
+      bundleCardCount: cardCount,
+    });
   }
   syncNewCards(binding!);
   return binding!;
+}
+
+export function getEngineBootstrap(): EngineBootstrap {
+  if (
+    !compiledModule ||
+    !bundleDeflatedBytes ||
+    !assetsDeflatedBytes ||
+    bundleCardCount === 0
+  ) {
+    throw new Error("ENGINE_NOT_INITIALIZED");
+  }
+  return {
+    wasmModule: compiledModule,
+    bundleDeflated: bundleDeflatedBytes,
+    assetsDeflated: assetsDeflatedBytes,
+    bundleCardCount,
+  };
 }
 
 export function syncCompactLeaderPriors(
@@ -149,7 +247,7 @@ export function syncCompactLeaderPriors(
   if (priorsSynced) return;
   const native = getEngineBackend();
   native.setCompactAssets(
-    JSON.stringify(buildInMemoryDominanceAssets(leaderPriors)),
+    JSON.stringify({ ...defaultAssetsObj, leaderPriors }),
   );
   priorsSynced = true;
 }
@@ -158,14 +256,43 @@ export function isEngineReady(): boolean {
   return binding !== undefined;
 }
 
-export function initEngine(): Promise<void> {
+export function initEngine(bootstrap?: EngineBootstrap): Promise<void> {
   if (binding) return Promise.resolve();
+  if (bootstrap) {
+    if (bootstrapResolver) {
+      const resolve = bootstrapResolver;
+      bootstrapResolver = undefined;
+      resolve(bootstrap);
+      return initPromise ?? Promise.resolve();
+    }
+    applyBootstrap(bootstrap);
+    initPromise = Promise.resolve();
+    return initPromise;
+  }
   if (!initPromise) {
-    initPromise = (async () => {
-      const module = await WebAssembly.compile(getWasmBytes() as BufferSource);
-      wasm.initSync({ module });
-      initializeRuntime();
-    })();
+    if (typeof __ENGINE_BY_MESSAGE__ !== "undefined" && __ENGINE_BY_MESSAGE__) {
+      bootstrapArrival ??= new Promise<EngineBootstrap>((resolve) => {
+        bootstrapResolver = resolve;
+      });
+      initPromise = bootstrapArrival.then((received) => {
+        if (!binding) applyBootstrap(received);
+      });
+    } else {
+      initPromise = (async () => {
+        const module = await WebAssembly.compile(
+          getWasmBytes() as BufferSource,
+        );
+        if (isEngineReady()) return;
+        const { bundleDeflated, assetsDeflated, cardCount } =
+          embeddedBundleBytes();
+        applyBootstrap({
+          wasmModule: module,
+          bundleDeflated,
+          assetsDeflated,
+          bundleCardCount: cardCount,
+        });
+      })();
+    }
   }
   return initPromise;
 }

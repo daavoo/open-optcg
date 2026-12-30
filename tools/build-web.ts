@@ -348,6 +348,7 @@ const workerSource = await buildWorker("worker.ts", "EMPTY_WEB_WORKER_BUNDLE", {
   __SCORER_PACK__: inlinePack ?? "null",
   __SCORER_ADAPTERS__: `[${inlineAdapters.join(",")}]`,
   __SCORER_PACK_BY_MESSAGE__: learnedModel ? "true" : "false",
+  __ENGINE_BY_MESSAGE__: "true",
 });
 const analyticsWorkerSource = await buildWorker(
   "analytics-worker.ts",
@@ -356,7 +357,11 @@ const analyticsWorkerSource = await buildWorker(
     __SCORER_PACK__: inlinePack ?? "null",
     __SCORER_ADAPTERS__: `[${inlineAdapters.join(",")}]`,
     __SCORER_PACK_BY_MESSAGE__: learnedModel ? "true" : "false",
+    __ENGINE_BY_MESSAGE__: "true",
   },
+);
+console.log(
+  `Built workers: main ${(Buffer.byteLength(workerSource) / (1024 * 1024)).toFixed(2)} MiB, analytics ${(Buffer.byteLength(analyticsWorkerSource) / (1024 * 1024)).toFixed(2)} MiB`,
 );
 
 const { art: builtInCardArt, filesToCopy: externalArtFiles } =
@@ -380,6 +385,7 @@ const appBuild = await build({
     __LEARNED_MODEL__: JSON.stringify(learnedModel),
     __DECK_STANDINGS__: JSON.stringify(deckStandings),
     __TEST_HOOKS__: testHooks ? "true" : "false",
+    __ENGINE_BY_MESSAGE__: "false",
   },
   logLevel: "silent",
 });
@@ -490,6 +496,20 @@ if (!html.includes(workerSource.slice(0, 80))) {
 }
 if (!html.includes(analyticsWorkerSource.slice(0, 80))) {
   throw new Error("WEB_ARTIFACT_MISSING_INLINE_ANALYTICS_WORKER");
+}
+const embeddedWasmModule = await readFile(
+  join(root, "packages/engine-core/wasm/embedded.js"),
+  "utf8",
+).catch(() => null);
+const wasmB64Match = embeddedWasmModule?.match(/"([^"]+)"/);
+if (wasmB64Match?.[1] && wasmB64Match[1].length >= 64) {
+  const prefix = wasmB64Match[1].slice(0, 64);
+  const wasmCopies = html.split(prefix).length - 1;
+  if (wasmCopies !== 1) {
+    throw new Error(
+      `WEB_ARTIFACT_DUPLICATE_WASM: expected 1 WASM payload copy, found ${wasmCopies}`,
+    );
+  }
 }
 
 const output = join(outputDir, "open-optcg.html");

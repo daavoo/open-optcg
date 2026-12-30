@@ -87,3 +87,10 @@ export interface NativeEngineBinding {
 export interface CompactLeaderPriorsSetter {
   (leaderPriors: Record<string, [string, number][]>): void;
 }
+
+export interface EngineBootstrap {
+  wasmModule: WebAssembly.Module;
+  bundleDeflated: Uint8Array;
+  assetsDeflated: Uint8Array;
+  bundleCardCount: number;
+}
