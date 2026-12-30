@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
-  createOnPlayEffect,
   GameService,
   getLegalActions,
   observe,
@@ -462,21 +461,25 @@ describe("ST31 vs ST36 matchup", () => {
   });
 
   it("uses Bonney on the highest-value eligible Character", async () => {
-    const state = matchupState("p2");
+    let state = matchupState("p2");
     state.players.p1.board = [
       character("cheap", "OP01-016"),
       character("valuable", "ST31-003"),
     ];
+    state.players.p2.hand = [card("bonney", "P-085")];
+    state.players.p2.activeDon = ["d1", "d2", "d3", "d4", "d5", "d6"];
     state.players.p2.life = [card("l1", "ST36-001")];
     state.players.p1.life = [
       card("o1", "ST31-001"),
       card("o2", "ST31-001"),
       card("o3", "ST31-001"),
     ];
-    state.pendingEffect = createOnPlayEffect(state, "p2", {
-      instanceId: "bonney",
-      cardNumber: "P-085",
-    }).pending;
+    const play = requireAction(
+      state,
+      (action) =>
+        action.type === "play-card" && action.cardInstanceId === "bonney",
+    );
+    state = applyAction(state, { ...play, revision: state.revision }).state;
     const agent = new St36RulesAgent();
 
     const action = await agent.chooseAction(observe(state, "p2"));
@@ -507,14 +510,18 @@ describe("ST31 vs ST36 matchup", () => {
   });
 
   it("skips Bonney removal rather than giving a low-Life opponent more Life", async () => {
-    const state = matchupState("p2");
+    let state = matchupState("p2");
     state.players.p1.life = [card("last-life", "ST31-001")];
     state.players.p1.board = [character("valuable", "ST31-003")];
     state.players.p2.life = [card("l1", "ST36-001")];
-    state.pendingEffect = createOnPlayEffect(state, "p2", {
-      instanceId: "bonney",
-      cardNumber: "P-085",
-    }).pending;
+    state.players.p2.hand = [card("bonney", "P-085")];
+    state.players.p2.activeDon = ["d1", "d2", "d3", "d4", "d5", "d6"];
+    const play = requireAction(
+      state,
+      (action) =>
+        action.type === "play-card" && action.cardInstanceId === "bonney",
+    );
+    state = applyAction(state, { ...play, revision: state.revision }).state;
     const agent = new St36RulesAgent();
 
     const action = await agent.chooseAction(observe(state, "p2"));

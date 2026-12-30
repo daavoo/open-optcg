@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
-  createOnKoResult,
   getLegalActions,
   observe,
   type GameState,
@@ -448,15 +447,36 @@ describe("ST36 rules", () => {
   covers("OP10-109", "[On K.O.]");
   covers("OP12-113", "[On K.O.]");
   it("dispatches Cavendish, Hawkins, and Zoro On K.O. effects", () => {
+    const koByBattle = (
+      state: GameState,
+      victimId: string,
+      victimCard: string,
+    ): GameState => {
+      setTurnPlayer(state, "p2");
+      state.players.p1.board = [
+        { ...character(victimId, victimCard), rested: true },
+      ];
+      state.players.p2.board = [character("ko-attacker", "ST31-004")];
+      state.phase = "counter";
+      state.activePlayer = "p1";
+      state.activeAttack = fabricatedAttack(state, {
+        attackerPlayerId: "p2",
+        defenderPlayerId: "p1",
+        attackerInstanceId: "ko-attacker",
+        targetInstanceId: victimId,
+        attackPower: 10000,
+        counterPower: 0,
+      });
+      return submit(
+        state,
+        action(state, (candidate) => candidate.type === "pass"),
+      );
+    };
+
     let state = scenario();
     state.players.p1.hand = [card("discard", "OP10-101")];
     state.players.p1.deck = [card("new-life", "P-088")];
-    state.pendingEffect = createOnKoResult(
-      state,
-      "p1",
-      card("cavendish", "ST36-001"),
-      "p2",
-    ).pending;
+    state = koByBattle(state, "cavendish", "ST36-001");
     state = submit(
       state,
       action(
@@ -477,12 +497,7 @@ describe("ST36 rules", () => {
     expect(state.players.p1.life[0]?.cardNumber).toBe("P-088");
 
     state = scenario();
-    state.pendingEffect = createOnKoResult(
-      state,
-      "p1",
-      card("hawkins", "OP10-109"),
-      "p2",
-    ).pending;
+    state = koByBattle(state, "hawkins", "OP10-109");
     state = submit(
       state,
       action(
@@ -495,12 +510,7 @@ describe("ST36 rules", () => {
 
     state = scenario();
     state.players.p1.hand = [card("law", "P-088")];
-    state.pendingEffect = createOnKoResult(
-      state,
-      "p1",
-      card("zoro", "OP12-113"),
-      "p2",
-    ).pending;
+    state = koByBattle(state, "zoro", "OP12-113");
     state = submit(
       state,
       action(
@@ -515,20 +525,12 @@ describe("ST36 rules", () => {
     });
 
     state = scenario();
-    setTurnPlayer(state, "p2");
     state.players.p1.hand = [card("barto", "ST36-004"), card("law", "P-088")];
     state.players.p1.deck = [
       card("draw-a", "OP10-101"),
       card("draw-b", "OP10-101"),
     ];
-    state.pendingEffect = createOnKoResult(
-      state,
-      "p1",
-      card("zoro", "OP12-113"),
-      "p2",
-    ).pending;
-    state.pendingEffectResume = { phase: "main", playerId: "p2" };
-    state.activePlayer = "p1";
+    state = koByBattle(state, "zoro", "OP12-113");
     state = submit(
       state,
       action(

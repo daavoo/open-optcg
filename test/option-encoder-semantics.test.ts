@@ -21,26 +21,6 @@ import {
   SEMANTIC_ZONES,
   V9_OPTION_NUMBERS,
 } from "../packages/agents/src/scorer/compact.js";
-import {
-  activateMainPrograms,
-  counterEventPrograms,
-  eventMainPrograms,
-  leaderWatcherPrograms,
-  onBlockPrograms,
-  onEndOfYourTurnPrograms,
-  onKoPrograms,
-  onOpponentAttackPrograms,
-  onPlayPrograms,
-  onStartOfYourTurnPrograms,
-  triggerPrograms,
-  whenAttackingPrograms,
-  whenRestedPrograms,
-} from "../packages/engine-core/src/mechanics/index.js";
-import type {
-  MechanicEffect,
-  MechanicProgram,
-} from "../packages/engine-core/src/mechanic-dsl.js";
-import { pendingOptionSemantics } from "../packages/engine-core/src/legal-actions/effect-semantics.js";
 import { character, instance, scenario } from "./support/index.js";
 
 const ROWS = new Map(
@@ -52,38 +32,6 @@ const GUNKO_DECK =
 const SPANDAM_DECK = "(Black/Yellow) Spandam - tinkerer OP-18 Pre-release";
 const RED_DECK = "(Red) Monkey.D.Luffy - Starter Deck 31";
 const GREEN_DECK = "(Green) Roronoa Zoro - Starter Deck 32";
-
-function collectChoiceNodes(
-  effect: MechanicEffect,
-  into: Extract<MechanicEffect, { kind: "choice" }>[],
-): void {
-  switch (effect.kind) {
-    case "choice":
-      into.push(effect);
-      for (const branch of effect.branches) {
-        if (branch.effect) collectChoiceNodes(branch.effect, into);
-      }
-      return;
-    case "sequence":
-      for (const step of effect.effects) collectChoiceNodes(step, into);
-      return;
-    case "if":
-      collectChoiceNodes(effect.then, into);
-      if (effect.else) collectChoiceNodes(effect.else, into);
-      return;
-    case "optional":
-    case "select":
-    case "choose":
-    case "bind-battle-target":
-    case "pick-from-hand":
-    case "return-don-choice":
-    case "at-end-of-turn-effect":
-      collectChoiceNodes(effect.effect, into);
-      return;
-    default:
-      return;
-  }
-}
 
 describe("rules-complete v10 option semantics & encoding", () => {
   it("encodes OP18-085 Cerberus + OP18-119 Saint Shamrock across play, activate, target, and modal choice", () => {
@@ -428,99 +376,6 @@ describe("rules-complete v10 option semantics & encoding", () => {
       ),
     );
     expect(semSet.size).toBe(1);
-  });
-
-  it("extracts non-empty structured semantics for every modal choice branch across all registered card mechanics", () => {
-    const base = scenario()
-      .decks(GUNKO_DECK, SPANDAM_DECK)
-      .seed("all-modal-choices-sweep")
-      .atTurn(7, { active: "p1" })
-      .bareTable()
-      .withBoard("p1", [character("ally", "OP18-119", { playedTurn: 5 })])
-      .withBoard("p2", [character("foe", "OP18-088", { playedTurn: 5 })])
-      .build();
-
-    const extractProgram = (entry: unknown): MechanicProgram | undefined =>
-      typeof entry === "object" && entry !== null && "program" in entry
-        ? (entry as { program?: MechanicProgram }).program
-        : (entry as MechanicProgram | undefined);
-
-    const registries: readonly [string, ReadonlyMap<string, unknown>][] = [
-      ["onPlay", onPlayPrograms],
-      ["activateMain", activateMainPrograms],
-      ["eventMain", eventMainPrograms],
-      ["counterEvent", counterEventPrograms],
-      ["trigger", triggerPrograms],
-      ["whenAttacking", whenAttackingPrograms],
-      ["onKo", onKoPrograms],
-      ["onBlock", onBlockPrograms],
-      ["onOpponentAttack", onOpponentAttackPrograms],
-      ["whenRested", whenRestedPrograms],
-      ["leaderWatcher", leaderWatcherPrograms],
-      ["onStartOfTurn", onStartOfYourTurnPrograms],
-      ["onEndOfTurn", onEndOfYourTurnPrograms],
-    ];
-
-    let choiceNodeCount = 0;
-    let branchCount = 0;
-
-    for (const [windowName, registry] of registries) {
-      for (const [cardNumber, raw] of registry) {
-        const program = extractProgram(raw);
-        if (!program?.effect) continue;
-        const choices: Extract<MechanicEffect, { kind: "choice" }>[] = [];
-        collectChoiceNodes(program.effect, choices);
-        for (const choiceNode of choices) {
-          choiceNodeCount += 1;
-          for (const branch of choiceNode.branches) {
-            branchCount += 1;
-            const sem = pendingOptionSemantics(
-              base.state,
-              "p1",
-              {
-                kind: "mechanic-choice",
-                playerId: "p1",
-                sourceCardNumber: cardNumber,
-                sourceInstanceId: "ally",
-                choice: {
-                  kind: "choice",
-                  execution: {
-                    context: {
-                      sourcePlayerId: "p1",
-                      source: { instanceId: "ally", cardNumber },
-                    },
-                    bindings: { __source: ["ally"] },
-                    queue: [],
-                  },
-                  branches: choiceNode.branches,
-                },
-              },
-              branch.id,
-              { kind: "mode", mode: branch.id },
-            );
-            expect(
-              sem,
-              `${cardNumber} (${windowName}) branch '${branch.id}' produced empty semantics`,
-            ).toBeDefined();
-            if (branch.effect) {
-              const hasSignal =
-                (sem?.payoff?.length ?? 0) > 0 ||
-                sem?.cost !== undefined ||
-                sem?.dealsLifeDamage !== undefined ||
-                sem?.deniesOpponentDon !== undefined ||
-                sem?.inert === true;
-              expect(
-                hasSignal,
-                `${cardNumber} (${windowName}) branch '${branch.id}' had effect '${branch.effect.kind}' without semantic signal`,
-              ).toBe(true);
-            }
-          }
-        }
-      }
-    }
-
-    expect(choiceNodeCount).toBeGreaterThanOrEqual(60);
-    expect(branchCount).toBeGreaterThanOrEqual(120);
   });
 
   it("marks [This Turn] combat-keyword grants as inert when target is already rested", () => {

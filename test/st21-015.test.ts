@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
-  createOnKoResult,
   getLegalActions,
   hasKeyword,
   type GameState,
@@ -111,14 +110,25 @@ function character(
 }
 
 function onKoChoices(state: GameState, zoroInstanceId: string): GameState {
-  const koResult = createOnKoResult(
-    state,
-    "p1",
-    { instanceId: zoroInstanceId, cardNumber: "ST21-015" },
-    "p1",
+  state.players.p1.board = state.players.p1.board.map((entry) =>
+    entry.instanceId === zoroInstanceId ? { ...entry, rested: true } : entry,
   );
-  state.pendingEffect = koResult.pending;
-  return state;
+  state.players.p2.board.push(character("ko-attacker", "ST31-002"));
+  setTurnPlayer(state, "p2");
+  state.phase = "counter";
+  state.activePlayer = "p1";
+  state.activeAttack = {
+    attackerPlayerId: "p2",
+    defenderPlayerId: "p1",
+    attackerInstanceId: "ko-attacker",
+    targetInstanceId: zoroInstanceId,
+    counterPower: 0,
+    battleAttackBonus: 2000,
+  };
+  return submit(
+    state,
+    requireAction(state, (action) => action.type === "pass"),
+  );
 }
 
 describe("ST21-015 Roronoa Zoro", () => {
@@ -167,7 +177,6 @@ describe("ST21-015 Roronoa Zoro", () => {
 
     expect(state.pendingEffect).toBeNull();
     expect(state.players.p1.board.map((entry) => entry.cardNumber)).toEqual([
-      "ST21-015",
       "OP11-003",
     ]);
     expect(state.players.p1.hand).not.toContainEqual(card("usopp", "OP11-003"));
@@ -183,7 +192,7 @@ describe("ST21-015 Roronoa Zoro", () => {
     expect(state.players.p1.hand).toContainEqual(
       card("other-zoro", "OP01-025"),
     );
-    expect(state.players.p1.board).toHaveLength(1);
+    expect(state.players.p1.board).toHaveLength(0);
   });
 
   it("filters On K.O. targets by color and printed power", () => {
@@ -212,7 +221,6 @@ describe("ST21-015 Roronoa Zoro", () => {
     );
 
     expect(state.players.p1.board.map((entry) => entry.cardNumber)).toEqual([
-      "ST21-015",
       "OP11-003",
     ]);
   });
@@ -233,7 +241,7 @@ describe("ST21-015 Roronoa Zoro", () => {
     );
 
     expect(state.pendingEffect).toBeNull();
-    expect(state.players.p1.board).toHaveLength(1);
+    expect(state.players.p1.board).toHaveLength(0);
     expect(state.players.p1.hand).toContainEqual(card("usopp", "OP11-003"));
   });
 

@@ -164,6 +164,8 @@ fn main() {
                         seed: &payload.seed,
                         seed_mode: SeedMode::Seat,
                         starting_player: StartingPlayer::Fixed(PlayerId::P1),
+                        time_limit: None,
+                        recorded_shuffles: None,
                     },
                 );
                 if payload.fast_events.unwrap_or(false) {

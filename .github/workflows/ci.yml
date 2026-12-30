@@ -8,8 +8,8 @@ on:
 # One job per kind of failure, so a red check names the problem before anyone
 # opens the log. `pnpm verify` remains the single local command.
 jobs:
-  static:
-    name: format + lint + typecheck
+  rust:
+    name: rust build + test + clippy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -18,6 +18,58 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen
+            rust/target
+          key: rust-ci-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/**/Cargo.toml', 'rust/**/src/**') }}
+          restore-keys: |
+            rust-ci-${{ runner.os }}-
+      - name: Install wasm-bindgen-cli
+        run: |
+          if ! command -v wasm-bindgen >/dev/null || [ "$(wasm-bindgen --version)" != "wasm-bindgen 0.2.131" ]; then
+            cargo install wasm-bindgen-cli --version 0.2.131 --locked
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm rust:build
+      - run: cargo test --release
+        working-directory: rust
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+        working-directory: rust
+      - name: Shadow replay parity
+        run: |
+          if [ -d fixtures/shadow ]; then
+            rust/target/release/open_optcg_diff --bundle dist/mechanics-bundle.json --shadow-replay fixtures/shadow
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-engine-artifacts
+          path: |
+            packages/engine-core/native/open-optcg.node
+            packages/engine-core/wasm/
+            dist/mechanics-bundle.json
+            dist/compact-assets.json
+          retention-days: 1
+
+  static:
+    name: format + lint + typecheck
+    needs: rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-engine-artifacts
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
@@ -25,6 +77,7 @@ jobs:
 
   test:
     name: unit + scenario tests
+    needs: rust
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -33,11 +86,15 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-engine-artifacts
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
   provenance:
     name: deck provenance + clause coverage
+    needs: rust
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -46,6 +103,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-engine-artifacts
       - run: pnpm install --frozen-lockfile
       - run: pnpm decks:provenance:check
       - run: pnpm decks:legality:check
@@ -53,6 +113,7 @@ jobs:
 
   browser:
     name: browser boundary + replay parity
+    needs: rust
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -61,6 +122,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-engine-artifacts
       - run: pnpm install --frozen-lockfile
       - run: pnpm browser:check
       - run: pnpm browser:parity
@@ -71,6 +135,7 @@ jobs:
 
   packages:
     name: npm packages
+    needs: rust
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -79,6 +144,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-engine-artifacts
       - run: pnpm install --frozen-lockfile
       # Packs both packages, installs the tarballs into an empty project and
       # typechecks and runs their README examples. `--offline` leaves out the
@@ -87,6 +155,7 @@ jobs:
 
   e2e:
     name: playwright
+    needs: rust
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -95,6 +164,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-engine-artifacts
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       # `--no-art` skips ~600 image fetches and falls back to the drawn CSS card

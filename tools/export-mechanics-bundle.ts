@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cardRegistry } from "@one-piece-sim/cards";
+import { bundleSourceHash } from "./bundle-source-hash.js";
 import {
   DON_RETURNED_REACTIONS,
   REACTION_RULES,
@@ -51,6 +52,7 @@ export function buildMechanicsBundle() {
 
   return {
     schemaVersion: 1 as const,
+    sourceHash: bundleSourceHash(),
     rules: rulesStamp(),
     cards,
     mechanics: {

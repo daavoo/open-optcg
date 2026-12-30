@@ -12,7 +12,7 @@ use crate::mechanic_dsl::{
 };
 use crate::mechanic_exec::execute_mechanic_program;
 use crate::model::{CardInstance, GameState};
-use crate::static_eval::{card_base_power, effects_negated, on_play_effects_negated};
+use crate::static_eval::{effects_negated, on_play_effects_negated};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 
@@ -328,16 +328,7 @@ fn departed_card_base_power(
     card: &CardInstance,
     db: &CardDb,
 ) -> Option<i64> {
-    if let Some(bc) = state
-        .players
-        .get(owner_id)
-        .board
-        .iter()
-        .find(|c| c.instance_id == card.instance_id)
-    {
-        return card_base_power(state, owner_id, card, Some(bc), db);
-    }
-    db.require(&card.card_number).power
+    crate::static_eval::departed_card_base_power(state, owner_id, card, db)
 }
 
 pub fn get_mechanic_signal_invocations(

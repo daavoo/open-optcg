@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createOnKoResult,
-  getOnPlayMechanicProgram,
-} from "@one-piece-sim/engine-core";
+import { getOnPlayMechanicProgram } from "@one-piece-sim/engine-core";
 import { cardRegistry } from "@one-piece-sim/cards";
 
 import { character, covers, instance, scenario } from "./support/index.js";
@@ -17,19 +14,25 @@ describe("[On Play] across play paths", () => {
         "(Red) Monkey.D.Luffy - Starter Deck 31",
       )
       .seed("on-play-dispatch")
-      .atTurn(3, { active: "p1" })
-      .withBoard("p1", [character("zoro", "ST21-015")])
+      .atTurn(4, { active: "p2" })
+      .withBoard("p1", [character("zoro", "ST21-015", { rested: true })])
+      .withBoard("p2", [character("attacker", "ST31-002")])
       .withHand("p1", [instance("sanji", "ST31-001")])
+      .withActiveAttack(
+        {
+          attackerPlayerId: "p2",
+          defenderPlayerId: "p1",
+          attackerInstanceId: "attacker",
+          targetInstanceId: "zoro",
+          attackPower: 6000,
+          counterPower: 0,
+        },
+        "counter",
+      )
       .build();
 
     const deckBefore = game.state.players.p1.deck.length;
-    const koResult = createOnKoResult(
-      game.state,
-      "p1",
-      { instanceId: "zoro", cardNumber: "ST21-015" },
-      "p1",
-    );
-    game.state.pendingEffect = koResult.pending;
+    game.play({ type: "pass" });
     game.play({ type: "resolve-effect", optionId: "sanji" });
 
     expect(

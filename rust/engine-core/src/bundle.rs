@@ -737,6 +737,8 @@ pub struct MechanicsTables {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MechanicsBundle {
     pub schema_version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_hash: Option<String>,
     pub rules: RulesStamp,
     pub cards: Vec<CardDefinition>,
     pub mechanics: MechanicsTables,

@@ -1,31 +1,27 @@
 import type {
-  LegalAction,
+  GameObservation,
   PlayerId,
+  PublicEvent,
   RecordedShuffles,
   ResolvedDeck,
   TimeLimit,
 } from "@one-piece-sim/protocol";
+import { getEngineBackend } from "#backend";
 import {
-  applyOfferedAction,
   cloneTransitionEvent,
-  createGame,
-  getLegalActions,
   notifyCallbacks,
-  observe,
   type Callback,
   type GameTransitionEvent,
 } from "./engine.js";
 import { EngineError } from "./errors.js";
-import { assertGameStateInvariants } from "./invariants.js";
-import { findOfferedAction } from "./offered-action.js";
 import type { GameState } from "./model.js";
 import {
   describeStampMismatch,
   rulesStamp,
   type RulesStamp,
 } from "./provenance.js";
+import { parseObservation, rethrowEngineError } from "./rust-runtime.js";
 import {
-  simulateAction,
   simulateLine,
   toGameAction,
   type Plan,
@@ -37,13 +33,11 @@ export interface SavedGame {
   state: GameState;
 }
 
+let nextServiceInstance = 0;
+
 export class GameService {
-  readonly #games = new Map<string, GameState>();
-  // Cache keyed by GameState reference; valid only because GameService never mutates a stored GameState in place.
-  readonly #legal = new Map<
-    string,
-    { state: GameState; actions: LegalAction[] }
-  >();
+  readonly #instanceId = `svc-${++nextServiceInstance}`;
+  readonly #games = new Set<string>();
   readonly #callbacks: readonly Callback<GameTransitionEvent>[];
   #sequence = 0;
 
@@ -51,6 +45,10 @@ export class GameService {
     callbacks?: readonly Callback<GameTransitionEvent>[];
   }) {
     this.#callbacks = options?.callbacks ?? [];
+  }
+
+  #slotKey(gameId: string): string {
+    return `${this.#instanceId}:${gameId}`;
   }
 
   create(params: {
@@ -61,28 +59,49 @@ export class GameService {
     startingPlayer?: PlayerId | "random";
     timeLimit?: TimeLimit;
     recordedShuffles?: RecordedShuffles;
-  }) {
+  }): GameObservation {
     const gameId = `g-${++this.#sequence}`;
-    const state = createGame({ gameId, ...params });
-    this.#games.set(gameId, state);
-    return this.observeActive(gameId, state);
+    const key = this.#slotKey(gameId);
+    try {
+      const raw = getEngineBackend().serviceCreate(
+        JSON.stringify({ gameId, ...params }),
+        key,
+      );
+      this.#games.add(gameId);
+      return parseObservation(raw);
+    } catch (error) {
+      rethrowEngineError(error);
+    }
   }
 
-  observe(gameId: string, playerId: PlayerId) {
-    const state = this.requireGame(gameId);
-    return playerId === state.activePlayer
-      ? this.observeActive(gameId, state)
-      : observe(state, playerId);
+  observe(gameId: string, playerId: PlayerId): GameObservation {
+    this.#requireGame(gameId);
+    try {
+      return parseObservation(
+        getEngineBackend().serviceObserve(this.#slotKey(gameId), playerId),
+      );
+    } catch (error) {
+      rethrowEngineError(error);
+    }
   }
 
-  simulate(gameId: string, playerId: PlayerId, actionId: string) {
-    const state = this.requireGame(gameId);
-    return simulateAction(
-      state,
-      actionId,
-      playerId,
-      this.legalActions(gameId, state),
-    );
+  simulate(
+    gameId: string,
+    playerId: PlayerId,
+    actionId: string,
+  ): GameObservation | undefined {
+    this.#requireGame(gameId);
+    try {
+      const raw = getEngineBackend().serviceSimulate(
+        this.#slotKey(gameId),
+        playerId,
+        actionId,
+      );
+      const parsed = JSON.parse(raw) as { obs: GameObservation };
+      return parsed.obs;
+    } catch {
+      return undefined;
+    }
   }
 
   simulatorFor(gameId: string, playerId: PlayerId): Simulate {
@@ -91,75 +110,89 @@ export class GameService {
 
   plannerFor(gameId: string, playerId: PlayerId): Plan {
     return (actionId) =>
-      simulateLine(this.requireGame(gameId), actionId, playerId);
+      simulateLine(this.save(gameId).state, actionId, playerId);
   }
 
-  act(gameId: string, revision: number, actionId: string) {
-    const state = this.requireGame(gameId);
-    const legal = findOfferedAction(this.legalActions(gameId, state), actionId);
-    if (!legal) {
-      throw new EngineError("ILLEGAL_ACTION", `Unknown action: ${actionId}`);
+  act(
+    gameId: string,
+    revision: number,
+    actionId: string,
+  ): GameObservation {
+    this.#requireGame(gameId);
+    const key = this.#slotKey(gameId);
+    const needCallbacks = this.#callbacks.length > 0;
+    const previousState = needCallbacks ? this.save(gameId).state : undefined;
+    const prevLegal = needCallbacks
+      ? this.observe(gameId, previousState!.activePlayer).legalActions.find(
+          (a) => a.actionId === actionId,
+        )
+      : undefined;
+    try {
+      const raw = getEngineBackend().serviceAct(key, revision, actionId);
+      const parsed = JSON.parse(raw) as {
+        obs: GameObservation;
+        events: PublicEvent[];
+      };
+      if (needCallbacks && previousState && prevLegal) {
+        const nextState = this.save(gameId).state;
+        notifyCallbacks(
+          this.#callbacks,
+          {
+            previousState,
+            action: toGameAction(prevLegal, revision),
+            legalAction: prevLegal,
+            result: { state: nextState, events: parsed.events },
+          },
+          cloneTransitionEvent,
+        );
+      }
+      return parsed.obs;
+    } catch (error) {
+      rethrowEngineError(error);
     }
-    const action = toGameAction(legal, revision);
-    const result = applyOfferedAction(state, action, legal);
-    this.#games.set(gameId, result.state);
-    notifyCallbacks(
-      this.#callbacks,
-      {
-        previousState: state,
-        action,
-        legalAction: legal,
-        result,
-      },
-      cloneTransitionEvent,
-    );
-    return this.observeActive(gameId, result.state);
   }
 
   save(gameId: string): SavedGame {
-    return { rules: rulesStamp(), state: this.requireGame(gameId) };
+    this.#requireGame(gameId);
+    try {
+      const state = JSON.parse(
+        getEngineBackend().serviceSave(this.#slotKey(gameId)),
+      ) as GameState;
+      return { rules: rulesStamp(), state };
+    } catch (error) {
+      rethrowEngineError(error);
+    }
   }
 
-  restore(saved: { rules?: RulesStamp; state: GameState }) {
+  restore(saved: { rules?: RulesStamp; state: GameState }): GameObservation {
     const mismatch = saved.rules
       ? describeStampMismatch(saved.rules)
       : "The save carries no rules stamp.";
     if (mismatch) throw new EngineError("INCOMPATIBLE_SAVE", mismatch);
     const { state } = saved;
-    assertGameStateInvariants(state);
     if (this.#games.has(state.gameId)) {
       throw new EngineError(
         "ILLEGAL_ACTION",
         `Game ${state.gameId} is already running here.`,
       );
     }
-    this.#games.set(state.gameId, state);
-    const sequence = /^g-(\d+)$/.exec(state.gameId)?.[1];
-    if (sequence) this.#sequence = Math.max(this.#sequence, Number(sequence));
-    return this.observeActive(state.gameId, state);
+    try {
+      const raw = getEngineBackend().serviceRestore(
+        JSON.stringify(state),
+        this.#slotKey(state.gameId),
+      );
+      this.#games.add(state.gameId);
+      const sequence = /^g-(\d+)$/.exec(state.gameId)?.[1];
+      if (sequence) this.#sequence = Math.max(this.#sequence, Number(sequence));
+      return parseObservation(raw);
+    } catch (error) {
+      rethrowEngineError(error);
+    }
   }
 
-  private observeActive(gameId: string, state: GameState) {
-    return observe(
-      state,
-      state.activePlayer,
-      undefined,
-      this.legalActions(gameId, state),
-    );
-  }
-
-  private legalActions(gameId: string, state: GameState): LegalAction[] {
-    const cached = this.#legal.get(gameId);
-    if (cached && cached.state === state) return cached.actions;
-    const actions = getLegalActions(state, state.activePlayer);
-    this.#legal.set(gameId, { state, actions });
-    return actions;
-  }
-
-  private requireGame(gameId: string): GameState {
-    const state = this.#games.get(gameId);
-    if (!state)
+  #requireGame(gameId: string): void {
+    if (!this.#games.has(gameId)) {
       throw new EngineError("ILLEGAL_ACTION", `Unknown game: ${gameId}`);
-    return state;
+    }
   }
 }

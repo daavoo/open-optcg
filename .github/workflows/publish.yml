@@ -58,6 +58,16 @@ jobs:
       # Trusted publishing needs npm 11.5.1 or later.
       - run: npx --yes semver@7 --range '>=11.5.1' "$(npm --version)"
       - run: pnpm install --frozen-lockfile
+      - name: Install Rust toolchain and build WASM engine
+        run: |
+          if ! command -v cargo >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --target wasm32-unknown-unknown
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup target add wasm32-unknown-unknown
+          cargo install wasm-bindgen-cli --version 0.2.131 --locked
+          pnpm rust:build:wasm
 
       - name: Version
         id: version

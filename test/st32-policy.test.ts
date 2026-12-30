@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
-  createOnPlayEffect,
   getLegalActions,
   observe,
   type GameState,
@@ -218,30 +217,29 @@ describe("ST32 deck policy", () => {
   });
 
   it("trashes the least valuable card rather than the most expensive one", async () => {
-    const state = st32State();
+    let state = st32State();
     state.players.p2.hand = [
+      card("kinemon", "ST32-001"),
       card("ryuma", "OP15-036"),
       card("kawamatsu", "OP12-023"),
     ];
-    state.players.p2.board = [character("kinemon", "ST32-001")];
     state.players.p2.deck = [card("draw-1", "ST32-005")];
-    state.players.p2.activeDon = ["don-1"];
-    state.pendingEffect = createOnPlayEffect(state, "p2", {
-      instanceId: "kinemon",
-      cardNumber: "ST32-001",
-    }).pending;
-    state.activePlayer = "p2";
+    state.players.p2.activeDon = ["don-1", "don-2", "don-3", "don-4", "don-5"];
+    const play = requireAction(
+      state,
+      (action) =>
+        action.type === "play-card" && action.cardInstanceId === "kinemon",
+    );
+    state = applyAction(state, { ...play, revision: state.revision }).state;
     if (state.pendingEffect?.kind === "mechanic-choice") {
       // Pay Kin'emon with DON if offered so the test reaches the draw/trash choice.
       const pay = getLegalActions(state, "p2").find(
         (action) =>
-          action.type === "resolve-effect" && action.optionId === "don-1",
+          action.type === "resolve-effect" &&
+          action.optionId.startsWith("don-"),
       );
       if (pay) {
-        Object.assign(
-          state,
-          applyAction(state, { ...pay, revision: state.revision }).state,
-        );
+        state = applyAction(state, { ...pay, revision: state.revision }).state;
       }
     }
     const agent = new St32RulesAgent();

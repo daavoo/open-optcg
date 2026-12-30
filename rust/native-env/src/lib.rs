@@ -11,7 +11,7 @@ use open_optcg_engine::create_game::{
 use open_optcg_engine::engine::apply_action_id;
 use open_optcg_engine::fx::FxHashMap;
 use open_optcg_engine::mechanic_dsl::PlayerId;
-use open_optcg_engine::model::{GameState, Phase, TimeLimitState};
+use open_optcg_engine::model::{GameState, Phase};
 use serde::{Deserialize, Serialize};
 use std::ffi::CStr;
 use std::os::raw::c_char;
@@ -174,14 +174,11 @@ fn make_slot(db: &CardDb, assets: &CompactAssets, spec: &ResetSpec) -> Result<Ga
             seed: &spec.seed,
             seed_mode: SeedMode::Seat,
             starting_player,
+            time_limit: Some(TRAINING_TIME_LIMIT_TURNS),
+            recorded_shuffles: None,
         },
     );
     state.fast_events = true;
-    state.time_limit = Some(TimeLimitState {
-        turns: TRAINING_TIME_LIMIT_TURNS,
-        life_drawn_last: None,
-        decided_by: None,
-    });
     let starting = state.active_player;
     Ok(GameSlot {
         id: spec.id,

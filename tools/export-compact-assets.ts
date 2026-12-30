@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { bundleSourceHash } from "./bundle-source-hash.js";
 import { cardRegistry } from "../packages/cards/src/index.js";
 import {
   deckManifests,
@@ -74,6 +75,7 @@ for (const deckId of [...allDeckIds].sort()) {
 const readers = donCountReaders();
 const payload = {
   compactVersion: 10,
+  sourceHash: bundleSourceHash(),
   cardRows,
   leaderPriors,
   decks,

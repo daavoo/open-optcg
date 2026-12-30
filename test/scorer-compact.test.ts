@@ -625,16 +625,19 @@ function sunnyPosition() {
 describe("compact scorer encoding, version 5", () => {
   it("says a game is timed, and how many turns remain until time is called", () => {
     const game = scenario().timeLimit(8).atTurn(5, { active: "p1" }).build();
-    expect(v5Globals(observe(game.state, "p1")).slice(0, 4)).toEqual([
-      1, 0, 0, 0.3,
-    ]);
+    const g = v5Globals(observe(game.state, "p1")).slice(0, 4);
+    expect(g.slice(0, 3)).toEqual([1, 0, 0]);
+    expect(g[3]).toBeCloseTo(0.3, 6);
   });
 
   it("says time is called, and how many turns follow this one", () => {
     const game = scenario().timeLimit(8).atTurn(9, { active: "p1" }).build();
     const observation = observe(game.state, "p1");
     expect(observation.timeLimit?.turnsLeft).toBe(2);
-    expect(v5Globals(observation).slice(0, 4)).toEqual([1, 1, 2 / 3, 0]);
+    const g = v5Globals(observation).slice(0, 4);
+    expect(g.slice(0, 2)).toEqual([1, 1]);
+    expect(g[2]).toBeCloseTo(2 / 3, 6);
+    expect(g[3]).toBe(0);
   });
 
   it("writes zeros for an untimed game and sides with no flags", () => {

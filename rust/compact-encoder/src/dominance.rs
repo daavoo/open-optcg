@@ -43,7 +43,7 @@ fn has_when_attacking(db: &CardDb, cn: &str) -> bool {
         .is_some_and(|d| d.rules.clauses.iter().any(|c| c.contains("When Attacking")))
 }
 
-fn is_doomed_attack(
+pub(crate) fn is_doomed_attack(
     action: &RichLegalAction,
     obs: &ObservationView,
     db: &CardDb,
@@ -119,7 +119,7 @@ fn is_doomed_attack(
     *when_attacking_inert || !has_when_attacking(db, &attacker.card_number)
 }
 
-fn is_wasted_counter(action: &RichLegalAction, offered: &[RichLegalAction], obs: &ObservationView) -> bool {
+pub(crate) fn is_wasted_counter(action: &RichLegalAction, offered: &[RichLegalAction], obs: &ObservationView) -> bool {
     if !matches!(action, RichLegalAction::Counter { .. }) {
         return false;
     }
@@ -142,7 +142,7 @@ fn is_wasted_counter(action: &RichLegalAction, offered: &[RichLegalAction], obs:
     reachable < battle.counter_shortfall
 }
 
-fn is_lethal_counter_pass(
+pub(crate) fn is_lethal_counter_pass(
     action: &RichLegalAction,
     offered: &[RichLegalAction],
     state: &GameState,
@@ -187,7 +187,7 @@ fn is_lethal_counter_pass(
     char_reachable >= battle.counter_shortfall
 }
 
-fn is_spent_leader_override(
+pub(crate) fn is_spent_leader_override(
     action: &RichLegalAction,
     state: &GameState,
     obs: &ObservationView,
@@ -281,7 +281,7 @@ fn is_spent_leader_override(
     !opp_watching
 }
 
-fn is_debuff_for_a_decided_battle(
+pub(crate) fn is_debuff_for_a_decided_battle(
     action: &RichLegalAction,
     obs: &ObservationView,
     db: &CardDb,
@@ -324,7 +324,7 @@ fn is_debuff_for_a_decided_battle(
     battle.attack_power - amount >= battle.target_power + battle.counter_power + counters
 }
 
-fn is_no_op_activation(action: &RichLegalAction) -> bool {
+pub(crate) fn is_no_op_activation(action: &RichLegalAction) -> bool {
     matches!(
         action,
         RichLegalAction::ActivateMain {
@@ -335,7 +335,7 @@ fn is_no_op_activation(action: &RichLegalAction) -> bool {
     )
 }
 
-fn is_redundant_modal_keyword_grant(action: &RichLegalAction, obs: &ObservationView) -> bool {
+pub(crate) fn is_redundant_modal_keyword_grant(action: &RichLegalAction, obs: &ObservationView) -> bool {
     let RichLegalAction::ResolveEffect {
         option: EffectOption::Mode { .. },
         semantics: Some(sem),

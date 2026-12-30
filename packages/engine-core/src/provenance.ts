@@ -1,7 +1,7 @@
 import { cardRegistry } from "@one-piece-sim/cards";
 import { canonicalJson } from "./canonical.js";
 import { RULES_VERSION } from "./rules-version.js";
-import { mechanicProgramsByClause } from "./card-mechanics.js";
+import { mechanicProgramsByClause } from "./mechanics-meta.js";
 import { sha256Hex } from "@one-piece-sim/protocol";
 import { STATIC_ABILITIES } from "./static-abilities.js";
 

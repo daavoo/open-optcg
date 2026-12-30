@@ -49,7 +49,7 @@ fn payoff_names_binding_eff(eff: &MechanicEffect, bind: &str) -> bool {
     serde_json::to_value(eff).is_ok_and(|v| payoff_names_binding_val(&v, bind))
 }
 
-fn counter_shortfall(attack_power: i64, defense_power: i64) -> i64 {
+pub(crate) fn counter_shortfall(attack_power: i64, defense_power: i64) -> i64 {
     (attack_power - defense_power + 1).max(0)
 }
 
@@ -72,7 +72,7 @@ fn can_block_board(state: &GameState, player_id: PlayerId, card: &BoardCard, db:
         || has_keyword(state, player_id, card, Keyword::Blocker, db)
 }
 
-fn pending_defense_boost(
+pub(crate) fn pending_defense_boost(
     state: &GameState,
     defender_id: PlayerId,
     target_id: &str,
@@ -369,14 +369,14 @@ fn when_attacking_inert(
     !met
 }
 
-struct LocatedCard {
-    card: CardInstance,
-    owner: PlayerId,
-    zone: &'static str,
-    rested: bool,
+pub(crate) struct LocatedCard {
+    pub(crate) card: CardInstance,
+    pub(crate) owner: PlayerId,
+    pub(crate) zone: &'static str,
+    pub(crate) rested: bool,
 }
 
-fn locate(state: &GameState, instance_id: &str) -> Option<LocatedCard> {
+pub(crate) fn locate(state: &GameState, instance_id: &str) -> Option<LocatedCard> {
     for owner in [PlayerId::P1, PlayerId::P2] {
         let p = state.players.get(owner);
         if instance_id == format!("{}-leader", owner.as_str()) {
@@ -493,7 +493,7 @@ fn describe_card(
     }
 }
 
-fn describe_effect_option(
+pub(crate) fn describe_effect_option(
     state: &GameState,
     deciding_pid: PlayerId,
     option_id: &str,

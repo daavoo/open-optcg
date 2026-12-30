@@ -38,6 +38,7 @@ pub struct CardDb {
     pub reaction_rules_by_card: FxHashMap<String, Vec<usize>>,
     pub don_returned_reactions: Vec<DonReturnedReaction>,
     pub don_returned_by_card: FxHashMap<String, Vec<usize>>,
+    pub printed_text: FxHashMap<String, (String, String)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -153,12 +154,95 @@ impl CardDb {
             reaction_rules_by_card,
             don_returned_reactions: bundle.don_returned_reactions,
             don_returned_by_card,
+            printed_text: FxHashMap::default(),
         }
     }
 
     pub fn from_bundle_json(raw: &str) -> Result<Self, serde_json::Error> {
         let bundle = MechanicsBundle::from_json_str(raw)?;
         Ok(Self::from_bundle(bundle))
+    }
+
+    pub fn register_cards(&mut self, cards: Vec<CardDefinition>) -> Result<(), String> {
+        for card in &cards {
+            if self.cards.contains_key(&card.card_number) {
+                return Err(format!("CARD_ALREADY_SHIPPED: {}", card.card_number));
+            }
+        }
+        for card in cards {
+            self.cards.insert(card.card_number.clone(), card);
+        }
+        Ok(())
+    }
+
+    pub fn set_printed_text(&mut self, texts: std::collections::BTreeMap<String, (String, String)>) {
+        self.printed_text = texts.into_iter().collect();
+    }
+
+    pub fn clear_printed_text(&mut self) {
+        self.printed_text.clear();
+    }
+
+    pub fn clause_text(&self, card_number: &str, marker: &str) -> Option<String> {
+        const CLAUSE_MARKERS: &[&str] = &[
+            "[Activate: Main]",
+            "[Main]",
+            "[Counter]",
+            "[On Play]",
+            "[On K.O.]",
+            "[When Attacking]",
+            "[When Blocking]",
+            "[On Block]",
+            "[On Your Opponent's Attack]",
+            "[On Opponent's Attack]",
+            "[End of Your Turn]",
+            "[End of Your Opponent's Turn]",
+            "[Opponent's Turn]",
+            "[Your Turn]",
+            "[Trigger]",
+        ];
+        let (effect, trigger) = self.printed_text.get(card_number)?;
+        let source = if marker == "[Trigger]" {
+            trigger.as_str()
+        } else {
+            effect.as_str()
+        };
+        let start = source.find(marker)?;
+        let body = &source[start + marker.len()..];
+        let end = CLAUSE_MARKERS
+            .iter()
+            .filter_map(|candidate| body.find(candidate))
+            .min()
+            .unwrap_or(body.len());
+        let slice = &body[..end];
+        // Strip non-nested (...) parentheticals, collapse whitespace, drop space before : , .
+        let mut stripped = String::with_capacity(slice.len());
+        let chars: Vec<char> = slice.chars().collect();
+        let mut i = 0;
+        while i < chars.len() {
+            if chars[i] == '(' {
+                if let Some(rel) = chars[i + 1..].iter().position(|&c| c == '(' || c == ')') {
+                    if chars[i + 1 + rel] == ')' {
+                        i = i + 1 + rel + 1;
+                        continue;
+                    }
+                }
+            }
+            stripped.push(chars[i]);
+            i += 1;
+        }
+        let collapsed = stripped.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut out = String::with_capacity(collapsed.len());
+        let out_chars: Vec<char> = collapsed.chars().collect();
+        for (idx, &ch) in out_chars.iter().enumerate() {
+            if ch == ' '
+                && matches!(out_chars.get(idx + 1), Some(':' | ',' | '.'))
+            {
+                continue;
+            }
+            out.push(ch);
+        }
+        Some(out.trim().to_string())
     }
 
     pub fn require(&self, card_number: &str) -> &CardDefinition {

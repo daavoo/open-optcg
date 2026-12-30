@@ -1,0 +1,78 @@
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { deflateRawSync, gzipSync } from "node:zlib";
+
+const root = process.cwd();
+const rustDir = join(root, "rust");
+const args = new Set(process.argv.slice(2));
+const wasmOnly = args.has("--wasm-only");
+const nodeOnly = args.has("--node-only");
+
+function nodeAddonSource(): string {
+  if (process.platform === "darwin") {
+    return join(rustDir, "target/release/libopen_optcg_node.dylib");
+  }
+  if (process.platform === "win32") {
+    return join(rustDir, "target/release/open_optcg_node.dll");
+  }
+  return join(rustDir, "target/release/libopen_optcg_node.so");
+}
+
+function buildNode(): void {
+  execFileSync("cargo", ["build", "--release", "-p", "open-optcg-node"], {
+    cwd: rustDir,
+    stdio: "inherit",
+  });
+  const dest = resolve(root, "packages/engine-core/native/open-optcg.node");
+  mkdirSync(dirname(dest), { recursive: true });
+  copyFileSync(nodeAddonSource(), dest);
+  console.log(`Built Node addon -> ${dest}`);
+}
+
+function formatMiB(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+}
+
+function buildWasm(): void {
+  execFileSync(
+    "cargo",
+    [
+      "build",
+      "--profile",
+      "wasm-release",
+      "--target",
+      "wasm32-unknown-unknown",
+      "-p",
+      "open-optcg-wasm",
+    ],
+    {
+      cwd: rustDir,
+      stdio: "inherit",
+    },
+  );
+  const outDir = resolve(root, "packages/engine-core/wasm");
+  mkdirSync(outDir, { recursive: true });
+  const rawWasmPath = join(
+    rustDir,
+    "target/wasm32-unknown-unknown/wasm-release/open_optcg_wasm.wasm",
+  );
+  execFileSync(
+    "wasm-bindgen",
+    ["--target", "web", "--out-dir", outDir, rawWasmPath],
+    { stdio: "inherit" },
+  );
+  const bgWasm = readFileSync(join(outDir, "open_optcg_wasm_bg.wasm"));
+  const deflated = deflateRawSync(bgWasm, { level: 9 });
+  const gzipped = gzipSync(bgWasm, { level: 9 });
+  const embeddedJs = `export const WASM_DEFLATED_BASE64 = ${JSON.stringify(deflated.toString("base64"))};\n`;
+  const embeddedDts = `export declare const WASM_DEFLATED_BASE64: string;\n`;
+  writeFileSync(join(outDir, "embedded.js"), embeddedJs);
+  writeFileSync(join(outDir, "embedded.d.ts"), embeddedDts);
+  console.log(
+    `Built WASM -> ${outDir} (raw ${formatMiB(bgWasm.length)}, deflate ${formatMiB(deflated.length)}, gzip ${formatMiB(gzipped.length)})`,
+  );
+}
+
+if (!wasmOnly) buildNode();
+if (!nodeOnly) buildWasm();

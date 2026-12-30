@@ -2,13 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
-  createOnPlayEffect,
   currentPower,
   getLegalActions,
   type BoardCard,
   type GameState,
 } from "@one-piece-sim/engine-core";
-import { isRemovalImmune } from "../packages/engine-core/src/static-abilities.js";
 
 import { resolveDeck } from "@one-piece-sim/decks";
 import { setTurnPlayer } from "./support/index.js";
@@ -240,41 +238,35 @@ describe("removal immunity covers every way off the field", () => {
   };
 
   it("keeps the 6-cost Enel out of a deck-bottom effect's targets", () => {
-    const state = immuneBoard();
-    state.players.p2.board = [character("src", "EB04-026")];
-    state.players.p2.hand = [{ instanceId: "discard", cardNumber: "ST31-001" }];
+    let state = immuneBoard();
+    state.players.p2.hand = [
+      { instanceId: "src", cardNumber: "EB04-026" },
+      { instanceId: "discard", cardNumber: "ST31-001" },
+    ];
+    state.players.p2.activeDon = Array.from({ length: 10 }, (_, i) => `d${i}`);
     state.players.p2.deck = [{ instanceId: "draw-1", cardNumber: "ST31-001" }];
     setTurnPlayer(state, "p2");
-    const launched = createOnPlayEffect(state, "p2", {
-      instanceId: "src",
-      cardNumber: "EB04-026",
-    });
-    state.pendingEffect = launched.pending;
-    if (!state.pendingEffect) {
-      // Alternatively verify via isRemovalImmune directly for off-field removal.
-      expect(
-        isRemovalImmune(
-          state,
-          "p1",
-          { instanceId: "enel", cardNumber: "OP15-118" },
-          "p2",
-          "EB04-026",
-          undefined,
-          "off-field",
-        ),
-      ).toBe(true);
-      expect(
-        isRemovalImmune(
-          state,
-          "p1",
-          { instanceId: "ohm", cardNumber: "OP15-061" },
-          "p2",
-          "EB04-026",
-          undefined,
-          "off-field",
-        ),
-      ).toBe(false);
-      return;
+    state = submit(
+      state,
+      (action) =>
+        action.type === "play-card" && action.cardInstanceId === "src",
+    );
+    const apply = getLegalActions(state, "p2").find(
+      (action) =>
+        action.type === "resolve-effect" && action.optionId === "apply",
+    );
+    if (apply) {
+      state = applyAction(state, { ...apply, revision: state.revision }).state;
+    }
+    const discard = getLegalActions(state, "p2").find(
+      (action) =>
+        action.type === "resolve-effect" && action.optionId === "discard",
+    );
+    if (discard) {
+      state = applyAction(state, {
+        ...discard,
+        revision: state.revision,
+      }).state;
     }
     const options = getLegalActions(state, "p2").filter(
       (action) => action.type === "resolve-effect",
@@ -284,7 +276,7 @@ describe("removal immunity covers every way off the field", () => {
   });
 
   it("keeps it out of a move-to-Life effect's targets", () => {
-    const state = immuneBoard();
+    let state = immuneBoard();
     state.players.p2.leaderCardNumber = "ST36-001";
     state.players.p2.life = [{ instanceId: "l1", cardNumber: "ST31-001" }];
     state.players.p1.life = [
@@ -296,37 +288,14 @@ describe("removal immunity covers every way off the field", () => {
       character("enel", "OP15-118"),
       character("target", "OP15-059"),
     ];
+    state.players.p2.hand = [{ instanceId: "src", cardNumber: "P-085" }];
+    state.players.p2.activeDon = Array.from({ length: 10 }, (_, i) => `d${i}`);
     setTurnPlayer(state, "p2");
-    const launched = createOnPlayEffect(state, "p2", {
-      instanceId: "src",
-      cardNumber: "P-085",
-    });
-    state.pendingEffect = launched.pending;
-    if (!state.pendingEffect) {
-      expect(
-        isRemovalImmune(
-          state,
-          "p1",
-          { instanceId: "enel", cardNumber: "OP15-118" },
-          "p2",
-          "P-085",
-          undefined,
-          "off-field",
-        ),
-      ).toBe(true);
-      expect(
-        isRemovalImmune(
-          state,
-          "p1",
-          { instanceId: "target", cardNumber: "OP15-059" },
-          "p2",
-          "P-085",
-          undefined,
-          "off-field",
-        ),
-      ).toBe(false);
-      return;
-    }
+    state = submit(
+      state,
+      (action) =>
+        action.type === "play-card" && action.cardInstanceId === "src",
+    );
     const options = getLegalActions(state, "p2").filter(
       (action) => action.type === "resolve-effect",
     );

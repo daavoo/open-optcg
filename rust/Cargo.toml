@@ -1,8 +1,16 @@
 [workspace]
-members = ["engine-core", "compact-encoder", "native-env"]
+members = ["engine-core", "compact-encoder", "native-env", "node-binding", "wasm-binding"]
 resolver = "2"
 
 [workspace.package]
 edition = "2021"
 license = "MIT"
 version = "0.1.0"
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "debuginfo"
+panic = "abort"

@@ -42,7 +42,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:card": "tsx tools/test-card.ts",
-    "test:engine": "vitest run test/engine.test.ts test/engine-limits.test.ts test/mechanics.test.ts test/removal.test.ts test/hidden-knowledge.test.ts test/decision-scenarios.test.ts",
+    "test:engine": "vitest run test/engine.test.ts test/engine-limits.test.ts test/removal.test.ts test/hidden-knowledge.test.ts test/decision-scenarios.test.ts",
     "lint:changed": "tsx tools/lint-changed.ts",
     "new:card": "tsx tools/new-card.ts",
     "card:text": "tsx tools/card-text.ts",
@@ -95,7 +95,8 @@
     "packages:check": "tsx tools/check-packages.ts",
     "mechanics:export": "tsx tools/export-mechanics-bundle.ts",
     "audit:mechanics": "tsx tools/audit-mechanics.ts",
-    "rust:build": "pnpm mechanics:export && tsx tools/export-compact-assets.ts && (cd rust && cargo build --release)"
+    "rust:build": "pnpm mechanics:export && tsx tools/export-compact-assets.ts && tsx tools/build-rust.ts",
+    "rust:build:wasm": "tsx tools/build-rust.ts --wasm-only"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -22,6 +22,7 @@ const INTERNAL_TYPES: Record<string, string> = {
   "@one-piece-sim/cards": "internal/cards/src/index.js",
   "@one-piece-sim/decks": "internal/decks/src/index.js",
   "@one-piece-sim/agents/scorer": "internal/agents/src/scorer/index.js",
+  "#backend": "internal/engine-core/src/backend-browser.js",
 };
 
 const shared = {
@@ -48,6 +49,7 @@ await build({
   ...shared,
   entryPoints: ENGINE_ENTRIES.map((name) => join(ENGINE, `src/${name}.ts`)),
   outdir: join(ENGINE, "dist"),
+  conditions: ["browser"],
   splitting: true,
   chunkNames: "chunks/[name]-[hash]",
   external: engineDeps,
@@ -149,7 +151,7 @@ async function rewrite(
   for (const file of await declarations(dir)) {
     const text = await readFile(file, "utf8");
     const next = text.replace(
-      /(from\s+|import\()"(@one-piece-sim\/[a-z/-]+)"/g,
+      /(from\s+|import\()"(@one-piece-sim\/[a-z/-]+|#backend)"/g,
       (_, lead: string, specifier: string) =>
         `${lead}"${target(specifier, file)}"`,
     );

@@ -1629,7 +1629,7 @@ fn threatened_target_from_replacement_choice(
     None
 }
 
-fn parse_order_option(option_id: &str, count: usize) -> Option<Vec<usize>> {
+pub(crate) fn parse_order_option(option_id: &str, count: usize) -> Option<Vec<usize>> {
     let raw = option_id.strip_prefix("order:")?;
     let list_part = raw.split('|').next()?;
     if list_part.is_empty() {
@@ -1645,7 +1645,7 @@ fn parse_order_option(option_id: &str, count: usize) -> Option<Vec<usize>> {
     Some(out)
 }
 
-fn parse_order_split(option_id: &str, count: usize) -> Option<usize> {
+pub(crate) fn parse_order_split(option_id: &str, count: usize) -> Option<usize> {
     let raw = option_id.strip_prefix("order:")?;
     let split_part = raw.split('|').nth(1)?;
     let n = split_part.parse::<usize>().ok()?;

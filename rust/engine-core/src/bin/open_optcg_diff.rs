@@ -113,6 +113,8 @@ fn build_game(db: &CardDb, p: &CreatePayload) -> GameState {
             seed: &p.seed,
             seed_mode,
             starting_player,
+            time_limit: None,
+            recorded_shuffles: None,
         },
     )
 }

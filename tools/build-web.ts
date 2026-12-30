@@ -7,6 +7,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
 import { build, transform } from "esbuild";
 import {
   parseDeckStandings,
@@ -524,6 +525,12 @@ if (learnedModelFile && learnedModel) {
     `Wrote ${join(outputDir, learnedModel.url)} (version ${learnedModel.version}); serve it beside the page`,
   );
 }
+const wasmRaw = await readFile(
+  join(root, "packages/engine-core/wasm/open_optcg_wasm_bg.wasm"),
+).catch(() => null);
+const wasmSummary = wasmRaw
+  ? `, wasm ${(wasmRaw.length / (1024 * 1024)).toFixed(2)} MiB raw / ${(gzipSync(wasmRaw, { level: 9 }).length / (1024 * 1024)).toFixed(2)} MiB gzip`
+  : "";
 console.log(
-  `Built ${output} (${Buffer.byteLength(html).toLocaleString()} bytes, ${Object.keys(builtInCardArt).length} card images${externalArt ? " (external)" : ""}, ${builtInPrintedText ? `${Object.keys(builtInPrintedText).length} cards of printed text` : "no printed text"})`,
+  `Built ${output} (${Buffer.byteLength(html).toLocaleString()} bytes${wasmSummary}, ${Object.keys(builtInCardArt).length} card images${externalArt ? " (external)" : ""}, ${builtInPrintedText ? `${Object.keys(builtInPrintedText).length} cards of printed text` : "no printed text"})`,
 );

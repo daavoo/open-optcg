@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
+  "imports": {
+    "#backend": {
+      "browser": "./src/backend-browser.ts",
+      "default": "./src/backend-node.ts"
+    }
+  },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
     "@one-piece-sim/cards": "workspace:*",

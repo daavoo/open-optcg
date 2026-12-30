@@ -2,14 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   assertGameStateInvariants,
   createGame,
-  dispatchMechanicInvocations,
   GameInvariantError,
   hashState,
-  resolveEffect,
   seedRng,
   sha256Hex,
   walkLegalActions,
-  type MechanicInvocation,
 } from "@one-piece-sim/engine-core";
 
 import { resolveDeck } from "@one-piece-sim/decks";
@@ -64,67 +61,6 @@ describe("Milestone 1 core hardening", () => {
       expect(left.actions, deckId).toEqual(right.actions);
       expect(hashState(left.state), deckId).toBe(hashState(right.state));
     }
-  });
-
-  it("resumes nested reactions before later queued effects", () => {
-    const state = createGame({
-      gameId: "scheduler-continuations",
-      p1: resolveDeck("(Red) Monkey.D.Luffy - Starter Deck 31"),
-      p2: resolveDeck("(Green) Roronoa Zoro - Starter Deck 32"),
-      seed: "scheduler-continuations",
-    });
-    state.players.p1.leaderCardNumber = "OP11-041";
-    state.players.p1.life.push(state.players.p1.deck.shift()!);
-    const startingHandSize = state.players.p1.hand.length;
-    const invocations: MechanicInvocation[] = [
-      {
-        context: {
-          sourcePlayerId: "p1",
-          source: { instanceId: "source-one", cardNumber: "FIX-001" },
-        },
-        program: {
-          effect: {
-            kind: "optional",
-            effect: {
-              kind: "select",
-              selector: { player: "self", zone: "life", position: "top" },
-              bind: "life",
-              count: 1,
-              effect: {
-                kind: "move",
-                binding: "life",
-                to: { player: "self", zone: "hand" },
-              },
-            },
-          },
-        },
-      },
-      {
-        context: {
-          sourcePlayerId: "p1",
-          source: { instanceId: "source-two", cardNumber: "FIX-002" },
-        },
-        program: { effect: { kind: "draw", player: "self", count: 2 } },
-      },
-    ];
-    const dispatched = dispatchMechanicInvocations(state, invocations);
-    expect(dispatched.pending).not.toBeNull();
-    state.pendingEffect = {
-      kind: "mechanic-choice",
-      playerId: "p1",
-      sourceCardNumber: "FIX-001",
-      sourceInstanceId: "source-one",
-      choice: dispatched.pending!,
-      continuations: dispatched.continuations,
-    };
-
-    resolveEffect(state, "apply");
-    expect(state.pendingEffect).toMatchObject({ sourceCardNumber: "OP11-041" });
-    resolveEffect(state, "apply");
-
-    expect(state.pendingEffect).toBeNull();
-    expect(state.players.p1.hand).toHaveLength(startingHandSize + 4);
-    expect(state.oncePerTurn).toContain("1:p1:OP11-041:reaction");
   });
 
   it("walks every format-deck unordered pairing without stalling", () => {

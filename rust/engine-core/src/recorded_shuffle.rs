@@ -28,6 +28,31 @@ pub fn in_recorded_order<T: Clone>(
     ordered
 }
 
+pub fn validate_recorded_orders(
+    deck_cards: &[String],
+    orders: &[Vec<String>],
+) -> Result<(), String> {
+    for recorded in orders {
+        let mut left: Vec<&str> = deck_cards.iter().map(String::as_str).collect();
+        for card_number in recorded {
+            let Some(idx) = left.iter().position(|c| *c == card_number.as_str()) else {
+                return Err(format!(
+                    "RECORDED_SHUFFLE_MISMATCH: {card_number} not among cards being shuffled"
+                ));
+            };
+            left.remove(idx);
+        }
+        if !left.is_empty() {
+            return Err(format!(
+                "RECORDED_SHUFFLE_MISMATCH: recorded order names {} cards and {} are being shuffled",
+                recorded.len(),
+                deck_cards.len()
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn shuffle_cards(state: &mut GameState, player_id: PlayerId, cards: &[CardInstance]) -> Vec<CardInstance> {
     let (drawn, next_rng) = shuffle(cards, state.rng_state);
     state.rng_state = next_rng;

@@ -37,6 +37,7 @@ import { settleTurnOrder } from "./turn-order.js";
 import { boardViewer } from "./viewer.js";
 import { loadBuiltInPrintedText } from "./assets.js";
 import { loadPrintedText, onPrintedTextChange } from "@one-piece-sim/cards";
+import { initEngine } from "@one-piece-sim/engine-core";
 import * as analyticsScreen from "./screens/analytics.js";
 import type { AnalyticsContext, AnalyticsState } from "./screens/analytics.js";
 import * as editorScreen from "./screens/editor.js";
@@ -1162,4 +1163,6 @@ window.addEventListener("hashchange", () => {
   if (!store.game) showHome();
 });
 
-goHome();
+void initEngine().then(() => {
+  goHome();
+});

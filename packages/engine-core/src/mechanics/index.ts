@@ -143,7 +143,7 @@ import { eb02ReactionRules } from "./eb02-reactions.js";
 import { eb01ReactionRules } from "./eb01-reactions.js";
 import { promoReactionRules } from "./promo-reactions.js";
 import { st10ReactionRules } from "./st10-reactions.js";
-import { registerDonReturnedReactions } from "../don.js";
+import { registerDonReturnedReactions } from "../don-reactions.js";
 import { donReturnedReactions } from "./don-reactions.js";
 import { op14RemovalImmunities, op14StaticAbilities } from "./op14-static.js";
 import { op10RemovalImmunities, op10StaticAbilities } from "./op10-static.js";

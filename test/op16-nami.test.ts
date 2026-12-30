@@ -6,14 +6,12 @@ import {
 } from "@one-piece-sim/decks";
 import {
   applyAction,
-  createOnKoResult,
   createGame,
   getLegalActions,
   observe,
   type BoardCard,
   type GameState,
 } from "@one-piece-sim/engine-core";
-import { offerAttackReactions } from "../packages/engine-core/src/battle.js";
 import { covers, fabricatedAttack, setTurnPlayer } from "./support/index.js";
 
 const character = (instanceId: string, cardNumber: string): BoardCard => ({
@@ -352,16 +350,24 @@ describe("OP16 Blue/Yellow Nami profile", () => {
   covers("EB03-053", "[On K.O.]");
   it("pays EB03-053's On K.O. with a face-up Life card to play from hand", () => {
     let state = scenario();
+    state.turn = 6;
+    setTurnPlayer(state, "p2");
+    state.players.p1.board = [{ ...character("nami", "EB03-053"), rested: true }];
+    state.players.p2.board = [character("attacker", "ST31-004")];
     state.players.p1.hand = [
       { instanceId: "borsalino", cardNumber: "EB04-058" },
     ];
-    const koResult = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "nami", cardNumber: "EB03-053" },
-      "p1",
-    );
-    state.pendingEffect = koResult.pending;
+    state.phase = "counter";
+    state.activePlayer = "p1";
+    state.activeAttack = fabricatedAttack(state, {
+      attackerPlayerId: "p2",
+      defenderPlayerId: "p1",
+      attackerInstanceId: "attacker",
+      targetInstanceId: "nami",
+      attackPower: 10000,
+      counterPower: 0,
+    });
+    state = submit(state, (action) => action.type === "pass");
     expect(state.pendingEffect).not.toBeNull();
 
     state = submit(
@@ -976,17 +982,27 @@ describe("OP16 Blue/Yellow Nami profile", () => {
 
   covers("PRB02-008", "[On K.O.]");
   it("dispatches Marco's On K.O. draw as a generic timing program", () => {
-    const state = scenario();
+    let state = scenario();
+    state.turn = 6;
+    setTurnPlayer(state, "p2");
+    state.players.p1.board = [{ ...character("marco", "PRB02-008"), rested: true }];
+    state.players.p2.board = [character("attacker", "ST31-004")];
     const handCount = state.players.p1.hand.length;
+    state.phase = "counter";
+    state.activePlayer = "p1";
+    state.activeAttack = fabricatedAttack(state, {
+      attackerPlayerId: "p2",
+      defenderPlayerId: "p1",
+      attackerInstanceId: "attacker",
+      targetInstanceId: "marco",
+      attackPower: 10000,
+      counterPower: 0,
+    });
+    const pass = getLegalActions(state, "p1").find((a) => a.type === "pass")!;
+    const result = applyAction(state, { ...pass, revision: state.revision });
+    state = result.state;
 
-    const result = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "marco", cardNumber: "PRB02-008" },
-      "p2",
-    );
-
-    expect(result.pending).toBeNull();
+    expect(state.pendingEffect).toBeNull();
     expect(state.players.p1.hand).toHaveLength(handCount + 2);
     expect(result.events).toContainEqual({
       type: "cards-drawn",
@@ -998,19 +1014,27 @@ describe("OP16 Blue/Yellow Nami profile", () => {
 
   covers("OP06-104", "[On K.O.]");
   it("dispatches Kikunojo's conditional On K.O. Life gain generically", () => {
-    const state = scenario();
+    let state = scenario();
+    state.turn = 6;
+    setTurnPlayer(state, "p2");
+    state.players.p1.board = [{ ...character("kikunojo", "OP06-104"), rested: true }];
+    state.players.p2.board = [character("attacker", "ST31-004")];
     state.players.p2.life = state.players.p2.life.slice(0, 3);
     const lifeCount = state.players.p1.life.length;
     const topDeck = state.players.p1.deck[0]!;
+    state.phase = "counter";
+    state.activePlayer = "p1";
+    state.activeAttack = fabricatedAttack(state, {
+      attackerPlayerId: "p2",
+      defenderPlayerId: "p1",
+      attackerInstanceId: "attacker",
+      targetInstanceId: "kikunojo",
+      attackPower: 10000,
+      counterPower: 0,
+    });
+    state = submit(state, (action) => action.type === "pass");
 
-    const result = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "kikunojo", cardNumber: "OP06-104" },
-      "p2",
-    );
-
-    expect(result.pending).toBeNull();
+    expect(state.pendingEffect).toBeNull();
     expect(state.players.p1.life).toHaveLength(lifeCount + 1);
     expect(state.players.p1.life[0]?.instanceId).toBe(topDeck.instanceId);
   });
@@ -1018,14 +1042,24 @@ describe("OP16 Blue/Yellow Nami profile", () => {
   covers("OP14-111", "[On K.O.]");
   it("reuses Perona's generic restriction at On Play and On K.O.", () => {
     let state = scenario();
-    state.players.p2.board = [character("target", "OP11-012")];
-    const result = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "perona", cardNumber: "OP14-111" },
-      "p2",
-    );
-    state.pendingEffect = result.pending;
+    state.turn = 6;
+    setTurnPlayer(state, "p2");
+    state.players.p1.board = [{ ...character("perona", "OP14-111"), rested: true }];
+    state.players.p2.board = [
+      character("target", "OP11-012"),
+      character("attacker", "ST31-004"),
+    ];
+    state.phase = "counter";
+    state.activePlayer = "p1";
+    state.activeAttack = fabricatedAttack(state, {
+      attackerPlayerId: "p2",
+      defenderPlayerId: "p1",
+      attackerInstanceId: "attacker",
+      targetInstanceId: "perona",
+      attackPower: 10000,
+      counterPower: 0,
+    });
+    state = submit(state, (action) => action.type === "pass");
 
     state = submit(
       state,
@@ -1033,7 +1067,7 @@ describe("OP16 Blue/Yellow Nami profile", () => {
         action.type === "resolve-effect" && action.optionId === "target",
     );
 
-    expect(state.players.p2.board[0]?.cannotAttackUntilTurn).toBe(6);
+    expect(state.players.p2.board[0]?.cannotAttackUntilTurn).toBe(7);
   });
 
   it("returns to the attacker's Main Phase after Perona's battle On K.O.", () => {
@@ -1075,26 +1109,31 @@ describe("OP16 Blue/Yellow Nami profile", () => {
   });
 
   function leaderUnderAttack(attackPower: number): GameState {
-    const state = scenario();
-    state.phase = "block";
-    state.activePlayer = "p1";
+    let state = scenario();
+    state.turn = 6;
+    state.phase = "main";
+    state.activePlayer = "p2";
     state.turnPlayerId = "p2";
     state.players.p1.leaderAttachedDon = ["d1"];
     state.players.p1.hand = [
       { instanceId: "keep", cardNumber: "OP14-104" },
       { instanceId: "give-up", cardNumber: "OP14-102" },
     ];
-    state.players.p2.board = [character("attacker", "ST31-002")];
-    state.activeAttack = fabricatedAttack(state, {
-      attackerPlayerId: "p2",
-      defenderPlayerId: "p1",
-      attackerInstanceId: "attacker",
-      targetInstanceId: "p1-leader",
-      attackPower,
-      counterPower: 0,
-    });
-    const offered = offerAttackReactions(state, []);
-    expect(offered).toBe(true);
+    state.players.p2.board = [
+      { ...character("attacker", "ST31-002"), playedTurn: 1 },
+    ];
+    const needed = Math.max(0, Math.round((attackPower - 5000) / 1000));
+    state.players.p2.board[0]!.attachedDon = Array.from(
+      { length: needed },
+      (_, i) => `atk-d${i}`,
+    );
+    state = submit(
+      state,
+      (action) =>
+        action.type === "attack" &&
+        action.attackerInstanceId === "attacker" &&
+        action.targetInstanceId === "p1-leader",
+    );
     expect(state.pendingEffect?.sourceCardNumber).toBe("OP11-041");
     return state;
   }
@@ -1527,19 +1566,26 @@ describe("OP16 Blue/Yellow Nami profile", () => {
   });
 
   it("drops the On K.O. of a Character negated before it dies", () => {
-    const state = scenario();
-    state.negatedEffects = [{ instanceId: "marco", expiresAtTurn: 5 }];
-    state.players.p1.board = [character("marco", "PRB02-008")];
+    let state = scenario();
+    state.turn = 6;
+    setTurnPlayer(state, "p2");
+    state.negatedEffects = [{ instanceId: "marco", expiresAtTurn: 6 }];
+    state.players.p1.board = [{ ...character("marco", "PRB02-008"), rested: true }];
+    state.players.p2.board = [character("attacker", "ST31-004")];
     const handCount = state.players.p1.hand.length;
+    state.phase = "counter";
+    state.activePlayer = "p1";
+    state.activeAttack = fabricatedAttack(state, {
+      attackerPlayerId: "p2",
+      defenderPlayerId: "p1",
+      attackerInstanceId: "attacker",
+      targetInstanceId: "marco",
+      attackPower: 10000,
+      counterPower: 0,
+    });
+    state = submit(state, (action) => action.type === "pass");
 
-    const result = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "marco", cardNumber: "PRB02-008" },
-      "p2",
-    );
-
-    expect(result).toEqual({ pending: null, events: [] });
+    expect(state.pendingEffect).toBeNull();
     expect(state.players.p1.hand).toHaveLength(handCount);
   });
 
@@ -1651,20 +1697,25 @@ describe("OP16 Blue/Yellow Nami profile", () => {
   });
 
   it("deals no damage with Nico Robin's On K.O. on its controller's turn", () => {
-    const state = scenario();
+    let state = scenario();
     const robin = character("robin", "EB03-055");
     robin.rested = true;
     state.players.p1.board = [robin];
     state.players.p2.life.push(...state.players.p2.deck.splice(0, 3));
+    state.players.p2.board = [character("attacker", "ST31-004")];
+    state.phase = "counter";
+    state.activePlayer = "p1";
+    state.activeAttack = fabricatedAttack(state, {
+      attackerPlayerId: "p2",
+      defenderPlayerId: "p1",
+      attackerInstanceId: "attacker",
+      targetInstanceId: "robin",
+      attackPower: 10000,
+      counterPower: 0,
+    });
+    state = submit(state, (action) => action.type === "pass");
 
-    const result = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "robin", cardNumber: "EB03-055" },
-      "p2",
-    );
-
-    expect(result).toEqual({ pending: null, events: [] });
+    expect(state.pendingEffect).toBeNull();
     expect(state.players.p2.life).toHaveLength(3);
   });
 

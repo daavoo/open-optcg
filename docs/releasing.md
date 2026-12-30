@@ -1,6 +1,7 @@
 # Releasing the npm packages
 
-`open-optcg` (the engine) and `open-optcg-model` (the learned opponent) are
+`open-optcg` (the engine, shipping the compiled Rust/WASM kernel with no
+printed card text or card art) and `open-optcg-model` (the learned opponent) are
 published by `.github/workflows/publish.yml`. Both packages always carry the same
 version.
 

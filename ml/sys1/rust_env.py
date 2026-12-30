@@ -9,6 +9,7 @@ in the exact layout produced by `env.unpack`.
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import json
 import os
 import sys
@@ -88,6 +89,46 @@ def _decode_entry(entry: dict, blob: np.ndarray | None) -> dict:
     return out
 
 
+def _expected_source_hash() -> str:
+    dirs = ("packages/cards/src", "packages/engine-core/src/mechanics")
+    paths = [
+        "packages/engine-core/src/static-abilities.ts",
+        "packages/engine-core/src/reaction-rules.ts",
+        "packages/engine-core/src/don-reactions.ts",
+    ]
+    for rel_dir in dirs:
+        full_dir = REPO / rel_dir
+        if full_dir.is_dir():
+            for entry in full_dir.iterdir():
+                if entry.is_file() and entry.name.endswith(".ts"):
+                    paths.append(f"{rel_dir}/{entry.name}")
+    paths.sort()
+    h = hashlib.sha256()
+    for rel in paths:
+        h.update(rel.encode("utf-8"))
+        h.update(b"\x00")
+        h.update((REPO / rel).read_bytes())
+        h.update(b"\x00")
+    return h.hexdigest()
+
+
+def _check_bundle_freshness(bundle_path: Path, assets_path: Path) -> None:
+    if os.environ.get("SYS1_SKIP_STALENESS_CHECK") == "1":
+        return
+    expected = _expected_source_hash()
+    for label, path in (("mechanics bundle", bundle_path), ("compact assets", assets_path)):
+        if not path.is_file():
+            raise RuntimeError(
+                f"Missing {label} at {path}; run `pnpm rust:build` to generate it."
+            )
+        actual = json.loads(path.read_text(encoding="utf-8")).get("sourceHash")
+        if actual != expected:
+            raise RuntimeError(
+                f"Stale {label} at {path} (sourceHash={actual!r}, expected={expected!r}); "
+                "run `pnpm rust:build` to rebuild."
+            )
+
+
 class RustVectorEnv:
     def __init__(
         self,
@@ -102,6 +143,7 @@ class RustVectorEnv:
         self._lib_path = Path(lib_path or os.environ.get("SYS1_RUST_LIB") or _default_lib_path())
         self._bundle = Path(bundle_path or os.environ.get("SYS1_BUNDLE") or (REPO / "dist" / "mechanics-bundle.json"))
         self._assets = Path(assets_path or os.environ.get("SYS1_COMPACT_ASSETS") or (REPO / "dist" / "compact-assets.json"))
+        _check_bundle_freshness(self._bundle, self._assets)
         if privileged is None:
             privileged = os.environ.get("SYS1_PRIVILEGED") == "1"
         if features is None:

@@ -166,6 +166,8 @@ fn create_game_matches_typescript_state_hash_for_st31_vs_st32() {
             seed: "browser-parity-v1",
             seed_mode: SeedMode::Seat,
             starting_player: StartingPlayer::Fixed(PlayerId::P1),
+            time_limit: None,
+            recorded_shuffles: None,
         },
     );
 
@@ -215,6 +217,8 @@ fn replay_browser_parity_v1_r0_through_r12_matches_typescript() {
             seed: "browser-parity-v1",
             seed_mode: SeedMode::Seat,
             starting_player: StartingPlayer::Fixed(PlayerId::P1),
+            time_limit: None,
+            recorded_shuffles: None,
         },
     );
 
@@ -371,6 +375,8 @@ fn static_eval_matches_typescript_vectors() {
             seed: "static-vec",
             seed_mode: SeedMode::Seat,
             starting_player: StartingPlayer::Fixed(PlayerId::P1),
+            time_limit: None,
+            recorded_shuffles: None,
         },
     );
     state.turn = 5;
@@ -505,6 +511,8 @@ fn replay_browser_parity_v1_full_150_actions_matches_typescript() {
             seed: fixture["seed"].as_str().unwrap(),
             seed_mode: SeedMode::Seat,
             starting_player: StartingPlayer::Fixed(PlayerId::P1),
+            time_limit: None,
+            recorded_shuffles: None,
         },
     );
 

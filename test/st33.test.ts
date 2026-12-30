@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
-  createOnKoResult,
-  createOnPlayEffect,
   getLegalActions,
   observe,
   type GameState,
@@ -246,20 +244,31 @@ describe("ST33 rules", () => {
   });
 
   it("offers Sakazuki's Navy free-play when it is K.O.'d", () => {
-    const state = scenario();
+    let state = scenario();
+    setTurnPlayer(state, "p2");
     state.players.p1.hand = [card("koby", "ST33-001")];
-    const ko = createOnKoResult(
+    state.players.p1.board = [
+      { ...character("sakazuki", "ST33-002"), rested: true },
+    ];
+    state.players.p2.board = [character("attacker", "ST31-004")];
+    state.phase = "counter";
+    state.activePlayer = "p1";
+    state.activeAttack = fabricatedAttack(state, {
+      attackerPlayerId: "p2",
+      defenderPlayerId: "p1",
+      attackerInstanceId: "attacker",
+      targetInstanceId: "sakazuki",
+      attackPower: 8000,
+      counterPower: 0,
+    });
+    state = submit(
       state,
-      "p1",
-      card("sakazuki", "ST33-002"),
-      "p2",
+      requireAction(state, (action) => action.type === "pass"),
     );
-    expect(ko.pending).toMatchObject({
+    expect(state.pendingEffect).toMatchObject({
       kind: "mechanic-choice",
       sourceCardNumber: "ST33-002",
     });
-    state.pendingEffect = ko.pending;
-    state.activePlayer = ko.pending!.playerId;
     expect(
       getLegalActions(state, "p1").flatMap((action) =>
         action.type === "resolve-effect" ? [action.optionId] : [],
@@ -750,17 +759,21 @@ describe("ST33 rules", () => {
       card("kuzan", "OP12-043"),
       card("cost", "OP12-045"),
     ];
+    state.players.p1.activeDon = ["d1", "d2", "d3", "d4", "d5", "d6"];
     state.players.p1.deck = [card("leader-draw", "OP12-052")];
     // Place the unranked body first on board so picking the first option diverges from choosing the real threat.
     state.players.p2.board = [
       character("cheap", "OP12-052"),
       character("threat", "ST31-001"),
     ];
-    state.players.p1.board = [character("kuzan", "OP12-043")];
-    state.pendingEffect = createOnPlayEffect(state, "p1", {
-      instanceId: "kuzan",
-      cardNumber: "OP12-043",
-    }).pending;
+    state = submit(
+      state,
+      requireAction(
+        state,
+        (action) =>
+          action.type === "play-card" && action.cardInstanceId === "kuzan",
+      ),
+    );
     const accept = getLegalActions(state, "p1").find(
       (action) =>
         action.type === "resolve-effect" && action.optionId === "apply",

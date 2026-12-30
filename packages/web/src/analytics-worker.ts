@@ -7,6 +7,7 @@ import {
 } from "@one-piece-sim/agents/scorer";
 import { createCompactScorerAgent } from "./compact-loader.js";
 import { findDeckManifest, type DeckManifest } from "@one-piece-sim/decks";
+import { initEngine } from "@one-piece-sim/engine-core";
 import {
   matchupSeed,
   offerSample,
@@ -93,6 +94,7 @@ function learnedSeat(
 }
 
 async function run(request: RunRequest): Promise<void> {
+  await initEngine();
   activeRunId = request.runId;
   const shard = request.shard ?? { index: 0, count: 1 };
   const custom = request.customDecks ?? {};

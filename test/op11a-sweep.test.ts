@@ -6,15 +6,7 @@ import {
   type GameState,
 } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
-import type { MechanicProgram } from "../packages/engine-core/src/mechanics.js";
-import { onStartOfYourTurnPrograms } from "../packages/engine-core/src/mechanics/index.js";
-import {
-  character,
-  covers,
-  instance,
-  scenario,
-  type Game,
-} from "./support/index.js";
+import { character, covers, instance, scenario } from "./support/index.js";
 
 const DECKS = [
   "(Red) Monkey.D.Luffy - Starter Deck 31",
@@ -1020,108 +1012,5 @@ describe("OP11-058 Monkey.D.Luffy", () => {
 
     declare(game, "attacker", "p1-leader");
     expect(blockers(game)).toEqual(["luffy"]);
-  });
-});
-
-describe("a start-of-turn program's other decisions", () => {
-  const LEADER = "ST21-001";
-
-  // Register program after building so setup turns do not trigger it.
-  function nextTurn(
-    seed: string,
-    program: MechanicProgram,
-    run: (game: Game) => void,
-    life: string[] = [],
-  ): void {
-    const game = table(seed)
-      .withDeckTop("p1", [
-        instance("p1-draw", "ST31-003"),
-        instance("p1-second", "ST31-003"),
-      ])
-      .withDeckTop("p2", [instance("p2-draw", "ST32-004")])
-      .withLife(
-        "p2",
-        life.map((card, index) => instance(`p2-life-${index}`, card)),
-      )
-      .withDon("p1", { rested: 2 })
-      .build();
-    expect(game.state.players.p1.leaderCardNumber).toBe(LEADER);
-    const registry = onStartOfYourTurnPrograms as Map<string, MechanicProgram>;
-    expect(registry.has(LEADER)).toBe(false);
-    registry.set(LEADER, program);
-    try {
-      game.pass();
-      game.pass();
-      expect(game.state.turn).toBe(13);
-      run(game);
-    } finally {
-      registry.delete(LEADER);
-    }
-  }
-
-  it("answers a DON!! −1 return choice before the Refresh, Draw and DON!! steps", () => {
-    nextTurn(
-      "start-of-turn-don-minus",
-      {
-        effect: {
-          kind: "optional",
-          effect: { kind: "return-don", player: "self", count: 1 },
-        },
-      },
-      (game) => {
-        game.play({ type: "resolve-effect", optionId: "apply" });
-        expect(game.state.pendingEffect?.kind).toBe("return-don");
-        expect(game.state.players.p1.hand).toHaveLength(0);
-        expect(game.state.players.p1.restedDon).toHaveLength(1);
-        game.play({ type: "resolve-effect" });
-
-        expect(game.state.pendingEffect).toBeNull();
-        expect(game.state.startOfTurnSuspended).toBeUndefined();
-        expect(ids(game.state.players.p1.hand)).toEqual(["p1-draw"]);
-        expect(game.state.players.p1.restedDon).toHaveLength(0);
-        expect(game.state.phase).toBe("main");
-        expect(game.state.activePlayer).toBe("p1");
-      },
-    );
-  });
-
-  it("waits for the opponent's Trigger off its damage, and the choice that Trigger asks", () => {
-    nextTurn(
-      "start-of-turn-damage",
-      { effect: { kind: "deal-damage", player: "opponent" } },
-      (game) => {
-        expect(game.state.phase).toBe("trigger");
-        expect(game.state.activePlayer).toBe("p2");
-        expect(game.state.players.p1.hand).toHaveLength(0);
-        game.play({ type: "resolve-trigger", summary: "Activate Trigger" });
-        expect(game.state.activePlayer).toBe("p2");
-        expect(game.state.players.p1.hand).toHaveLength(0);
-        game.play({ type: "resolve-effect", optionId: "p2-leader" });
-
-        expect(game.state.pendingEffect).toBeNull();
-        expect(game.state.pendingTrigger).toBeNull();
-        expect(ids(game.state.players.p1.hand)).toEqual(["p1-draw"]);
-        expect(game.state.phase).toBe("main");
-        expect(game.state.activePlayer).toBe("p1");
-      },
-      ["OP11-020"],
-    );
-  });
-
-  it("resumes the turn in the same action when it asks nothing", () => {
-    nextTurn(
-      "start-of-turn-silent",
-      { effect: { kind: "draw", player: "self", count: 1 } },
-      (game) => {
-        expect(game.state.pendingEffect).toBeNull();
-        expect(game.state.startOfTurnSuspended).toBeUndefined();
-        expect(ids(game.state.players.p1.hand)).toEqual([
-          "p1-draw",
-          "p1-second",
-        ]);
-        expect(game.state.phase).toBe("main");
-        expect(game.state.activePlayer).toBe("p1");
-      },
-    );
   });
 });

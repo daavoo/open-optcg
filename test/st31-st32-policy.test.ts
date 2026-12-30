@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
-  createOnPlayEffect,
   GameService,
   getLegalActions,
   observe,
@@ -109,14 +108,16 @@ describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
   });
 
   it("skips Kin'emon instead of resting an active Leader", async () => {
-    const state = matchupState("p2");
-    state.players.p2.board = [character("kinemon", "ST32-001")];
+    let state = matchupState("p2");
+    state.players.p2.hand = [card("kinemon", "ST32-001")];
+    state.players.p2.activeDon = ["d1"];
     state.players.p2.deck = [card("draw-1", "ST32-005")];
-    const launched = createOnPlayEffect(state, "p2", {
-      instanceId: "kinemon",
-      cardNumber: "ST32-001",
-    });
-    state.pendingEffect = launched.pending;
+    const play = requireAction(
+      state,
+      (action) =>
+        action.type === "play-card" && action.cardInstanceId === "kinemon",
+    );
+    state = applyAction(state, { ...play, revision: state.revision }).state;
     const agent = new St32RulesAgent();
 
     const action = await agent.chooseAction(observe(state, "p2"));
@@ -349,7 +350,7 @@ describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
   });
 
   it("distinguishes search cards that share the same name", async () => {
-    const state = matchupState("p1");
+    let state = matchupState("p1");
     state.players.p1.deck = [
       card("cheap-luffy", "ST23-004"),
       card("rush-luffy", "ST31-004"),
@@ -357,11 +358,14 @@ describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
       card("other-2", "OP01-016"),
       card("other-3", "OP01-016"),
     ];
-    state.players.p1.board = [character("nami", "OP01-016")];
-    state.pendingEffect = createOnPlayEffect(state, "p1", {
-      instanceId: "nami",
-      cardNumber: "OP01-016",
-    }).pending;
+    state.players.p1.hand = [card("nami", "OP01-016")];
+    state.players.p1.activeDon = ["d1"];
+    const play = requireAction(
+      state,
+      (action) =>
+        action.type === "play-card" && action.cardInstanceId === "nami",
+    );
+    state = applyAction(state, { ...play, revision: state.revision }).state;
     const agent = new St31RulesAgent();
 
     const action = await agent.chooseAction(observe(state, "p1"));
@@ -374,17 +378,22 @@ describe("ST31 and ST32 deck policies in the ST31 vs ST32 matchup", () => {
   });
 
   it("exposes public trash and effect metadata without leaking hidden zones", () => {
-    const state = matchupState("p1");
+    let state = matchupState("p1");
     state.players.p1.trash = [card("self-trash", "OP01-016")];
     state.players.p2.trash = [card("opponent-trash", "OP12-028")];
-    state.players.p1.hand = [card("trash-choice", "ST23-004")];
+    state.players.p1.hand = [
+      card("sanji", "ST31-001"),
+      card("trash-choice", "ST23-004"),
+    ];
     state.players.p2.hand = [card("hidden", "OP15-036")];
-    state.players.p1.board = [character("sanji", "ST31-001")];
+    state.players.p1.activeDon = ["d1", "d2", "d3", "d4", "d5", "d6"];
     state.players.p1.deck = [card("draw-1", "ST23-004")];
-    state.pendingEffect = createOnPlayEffect(state, "p1", {
-      instanceId: "sanji",
-      cardNumber: "ST31-001",
-    }).pending;
+    const play = requireAction(
+      state,
+      (action) =>
+        action.type === "play-card" && action.cardInstanceId === "sanji",
+    );
+    state = applyAction(state, { ...play, revision: state.revision }).state;
 
     const observation = observe(state, "p1");
     const effect = observation.legalActions[0];

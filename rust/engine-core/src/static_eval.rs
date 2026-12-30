@@ -1122,6 +1122,58 @@ fn highest_static_set_base(abilities: &[&StaticAbility], ctx: &StaticEvalContext
 }
 
 #[allow(clippy::too_many_arguments)]
+pub fn static_power_contributions(
+    state: &GameState,
+    player_id: PlayerId,
+    card: &CardInstance,
+    board_card: Option<&BoardCard>,
+    is_leader: bool,
+    printed: i64,
+    db: &CardDb,
+    base_is_set: bool,
+) -> Vec<(String, i64)> {
+    let ctx = StaticEvalContext {
+        state,
+        player_id,
+        card,
+        board_card,
+        is_leader,
+        db,
+        source_owner_id: None,
+        attacker: None,
+        target_card_number: None,
+    };
+    let abilities = abilities_for(&ctx);
+    let mut contributions = Vec::new();
+    let mut highest: Option<(&str, i64)> = None;
+    for ab in &abilities {
+        if let Some(crate::bundle::PowerLayer::SetBase { ref value }) = ab.power {
+            let owner = source_owner_for(ab, ctx.player_id);
+            if let Some(v) = eval_static_set_base(value, &ctx.with_source_owner(owner)) {
+                if highest.map(|(_, h)| v > h).unwrap_or(true) {
+                    highest = Some((ab.card_number.as_str(), v));
+                }
+            }
+        }
+    }
+    if let Some((cn, set_base)) = highest {
+        if (!base_is_set || set_base > printed) && set_base != printed {
+            contributions.push((cn.to_string(), set_base - printed));
+        }
+    }
+    for ab in abilities {
+        if let Some(crate::bundle::PowerLayer::Add { ref value }) = ab.power {
+            let owner = source_owner_for(ab, player_id);
+            let amount = eval_static_value(value, &ctx.with_source_owner(owner));
+            if amount != 0 {
+                contributions.push((ab.card_number.clone(), amount));
+            }
+        }
+    }
+    contributions
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn static_power(
     state: &GameState,
     player_id: PlayerId,
@@ -1240,6 +1292,40 @@ pub fn card_base_power(
         player_id,
         card,
         board_card: Some(bc),
+        is_leader: false,
+        db,
+        source_owner_id: None,
+        attacker: None,
+        target_card_number: None,
+    };
+    let set_base = highest_static_set_base(&abilities_for(&ctx), &ctx);
+    Some(match set_base {
+        None => base,
+        Some(v) if override_val.is_some() => base.max(v),
+        Some(v) => v,
+    })
+}
+
+pub fn departed_card_base_power(
+    state: &GameState,
+    player_id: PlayerId,
+    card: &CardInstance,
+    db: &CardDb,
+) -> Option<i64> {
+    let bc = state
+        .players
+        .get(player_id)
+        .board
+        .iter()
+        .find(|c| c.instance_id == card.instance_id);
+    let printed = db.require(&card.card_number).power;
+    let override_val = bc.and_then(|b| stored_base_power(b.base_power_overrides.as_deref(), state.turn));
+    let base = override_val.or(printed)?;
+    let ctx = StaticEvalContext {
+        state,
+        player_id,
+        card,
+        board_card: bc,
         is_leader: false,
         db,
         source_owner_id: None,

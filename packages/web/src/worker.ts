@@ -20,6 +20,7 @@ import {
 } from "@one-piece-sim/agents/scorer";
 import { createCompactScorerAgent } from "./compact-loader.js";
 import { findDeckManifest, type DeckManifest } from "@one-piece-sim/decks";
+import { initEngine } from "@one-piece-sim/engine-core";
 import type { GameObservation } from "@one-piece-sim/protocol";
 import type { ControllerKind } from "./controller.js";
 import { rulesSeatLeader } from "./rules-seat.js";
@@ -86,8 +87,8 @@ self.addEventListener("message", (event: MessageEvent<WorkerMessage>) => {
   const request = event.data;
   const agent = agents.get(request.agentKey) ?? createAgent(request);
   agents.set(request.agentKey, agent);
-  void agent
-    .chooseAction(request.observation)
+  void initEngine()
+    .then(() => agent.chooseAction(request.observation))
     .then((action) => {
       self.postMessage({ id: request.id, actionId: action.actionId });
     })

@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  createOnPlayEffect,
-  createTriggerResult,
   currentPower,
   effectiveCost,
-  getEffectOptions,
+  getLegalActions,
   hasKeyword,
-  resolveEffect,
 } from "@one-piece-sim/engine-core";
 import { character, covers, instance, scenario } from "./support/index.js";
 
@@ -94,52 +91,53 @@ describe("ST35 rules", () => {
 
   covers("ST35-002", "[On Play]");
   it("reduces an opponent Character by 3000 power with Lindbergh", () => {
-    const source = character("lindbergh", "ST35-002");
-    const state = rules()
-      .withBoard("p1", [source])
+    const game = playable()
+      .withHand("p1", [instance("lindbergh", "ST35-002")])
       .withBoard("p2", [character("target", "ST32-001")])
-      .build().state;
-    state.pendingEffect = createOnPlayEffect(state, "p1", source).pending;
+      .withDon("p1", { active: 10 })
+      .build();
+    game.play({ type: "play-card", cardInstanceId: "lindbergh" });
 
-    expect(getEffectOptions(state).map((option) => option.optionId)).toEqual([
-      "target",
-      "done",
-    ]);
-    resolveEffect(state, "target");
+    expect(
+      getLegalActions(game.state, "p1")
+        .filter((a) => a.type === "resolve-effect")
+        .map((option) => option.optionId),
+    ).toEqual(["target", "done"]);
+    game.play({ type: "resolve-effect", optionId: "target" });
 
-    expect(currentPower(state, "p2", "target", false)).toBe(-1000);
+    expect(currentPower(game.state, "p2", "target", false)).toBe(-1000);
   });
 
   covers("ST35-004", "[On Play]");
   it("free-plays a Revolutionary Army Character from trash and resolves its On Play", () => {
-    const source = character("starter-koala", "ST35-004");
-    const state = rules()
-      .withBoard("p1", [source])
+    const game = playable()
+      .withHand("p1", [instance("starter-koala", "ST35-004")])
       .withTrash("p1", [
         { instanceId: "lindbergh", cardNumber: "ST35-002" },
         { instanceId: "wrong-type", cardNumber: "FIX-001" },
       ])
       .withBoard("p2", [character("target", "ST32-001")])
-      .withDon("p1", { rested: 2 })
-      .build().state;
-    state.pendingEffect = createOnPlayEffect(state, "p1", source).pending;
+      .withDon("p1", { active: 10 })
+      .build();
+    game.play({ type: "play-card", cardInstanceId: "starter-koala" });
 
-    resolveEffect(state, "apply");
-    expect(state.players.p1.leaderAttachedDon).toHaveLength(1);
-    expect(getEffectOptions(state).map((option) => option.optionId)).toEqual([
-      "lindbergh",
-      "done",
-    ]);
-    resolveEffect(state, "lindbergh");
-    expect(state.players.p1.board.map((card) => card.instanceId)).toContain(
-      "lindbergh",
-    );
-    expect(state.players.p1.trash.map((card) => card.instanceId)).not.toContain(
-      "lindbergh",
-    );
-    resolveEffect(state, "target");
-    expect(currentPower(state, "p2", "target", false)).toBe(-1000);
-    expect(state.pendingEffect).toBeNull();
+    game.play({ type: "resolve-effect", optionId: "apply" });
+    expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
+    expect(
+      getLegalActions(game.state, "p1")
+        .filter((a) => a.type === "resolve-effect")
+        .map((option) => option.optionId),
+    ).toEqual(["lindbergh", "done"]);
+    game.play({ type: "resolve-effect", optionId: "lindbergh" });
+    expect(
+      game.state.players.p1.board.map((card) => card.instanceId),
+    ).toContain("lindbergh");
+    expect(
+      game.state.players.p1.trash.map((card) => card.instanceId),
+    ).not.toContain("lindbergh");
+    game.play({ type: "resolve-effect", optionId: "target" });
+    expect(currentPower(game.state, "p2", "target", false)).toBe(-1000);
+    expect(game.state.pendingEffect).toBeNull();
   });
 
   covers("ST35-003", "[When Attacking]");
@@ -182,20 +180,21 @@ describe("ST35 rules", () => {
 
   covers("P-105", "[On Play]");
   it("takes only top or bottom Life with P-105 before giving rested DON!!", () => {
-    const source = character("sabo", "P-105");
-    const state = rules()
-      .withBoard("p1", [source])
+    const game = playable()
+      .withHand("p1", [instance("sabo", "P-105")])
       .withLife("p1", 3)
-      .withDon("p1", { rested: 1 })
-      .build().state;
-    const middleLife = state.players.p1.life[1]!.instanceId;
-    state.pendingEffect = createOnPlayEffect(state, "p1", source).pending;
+      .withDon("p1", { active: 10 })
+      .build();
+    const middleLife = game.state.players.p1.life[1]!.instanceId;
+    game.play({ type: "play-card", cardInstanceId: "sabo" });
 
-    const options = getEffectOptions(state).map((option) => option.optionId);
+    const options = getLegalActions(game.state, "p1")
+      .filter((a) => a.type === "resolve-effect")
+      .map((option) => option.optionId);
     expect(options).not.toContain(middleLife);
-    resolveEffect(state, options[0]!);
-    expect(state.pendingEffect?.kind).toBe("mechanic-choice");
-    expect(state.pendingEffect?.sourceCardNumber).toBe("P-105");
+    game.play({ type: "resolve-effect", optionId: options[0]! });
+    expect(game.state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(game.state.pendingEffect?.sourceCardNumber).toBe("P-105");
   });
 
   covers("OP13-081", "[Activate: Main]");
@@ -268,58 +267,69 @@ describe("ST35 rules", () => {
 
   covers("OP13-005", "[On Play]");
   it("optionally gives rested DON!! to the Leader with Inazuma", () => {
-    const source = character("inazuma", "OP13-005");
-    const state = rules()
-      .withBoard("p1", [source])
-      .withDon("p1", { rested: 1 })
-      .build().state;
-    state.pendingEffect = createOnPlayEffect(state, "p1", source).pending;
+    const game = playable()
+      .withHand("p1", [instance("inazuma", "OP13-005")])
+      .withDon("p1", { active: 10 })
+      .build();
+    game.play({ type: "play-card", cardInstanceId: "inazuma" });
 
-    expect(getEffectOptions(state).map((option) => option.optionId)).toEqual([
-      "apply",
-      "skip",
-    ]);
-    resolveEffect(state, "apply");
-    expect(state.players.p1.leaderAttachedDon).toHaveLength(1);
+    expect(
+      getLegalActions(game.state, "p1")
+        .filter((a) => a.type === "resolve-effect")
+        .map((option) => option.optionId),
+    ).toEqual(["apply", "skip"]);
+    game.play({ type: "resolve-effect", optionId: "apply" });
+    expect(game.state.players.p1.leaderAttachedDon).toHaveLength(1);
   });
 
   covers("OP13-008", "static");
   covers("OP13-017", "static");
   it("offers Ivankov and Dragon replacements for opponent-effect K.O.", () => {
-    const state = rules()
+    const game = rules()
       .withBoard("p1", [
         character("target", "ST35-002"),
         character("ivankov", "OP13-008"),
         character("dragon", "OP13-017"),
       ])
-      .build().state;
-    state.pendingEffect = {
-      kind: "replacement-choice",
-      playerId: "p1",
-      sourcePlayerId: "p2",
-      targetInstanceId: "target",
-      sourceCardNumber: "ST35-001",
-      sourceInstanceId: "source",
-      options: [
-        { optionId: "mechanic:target:ivankov", summary: "Ivankov replacement" },
-        { optionId: "mechanic:target:dragon", summary: "Dragon replacement" },
-      ],
-      resumePhase: "main",
-      resumePlayerId: "p2",
+      .withActiveAttack(
+        {
+          attackerPlayerId: "p1",
+          defenderPlayerId: "p2",
+          attackerInstanceId: "p1-leader",
+          targetInstanceId: "p2-leader",
+          attackPower: 5000,
+          counterPower: 0,
+        },
+        "trigger",
+      )
+      .build();
+    game.state.pendingTrigger = {
+      playerId: "p2",
+      card: { instanceId: "trigger-1", cardNumber: "OP12-104" },
     };
-    state.activePlayer = "p1";
-
-    expect(state.pendingEffect.kind).toBe("replacement-choice");
-    expect(state.activePlayer).toBe("p1");
-    const options = getEffectOptions(state).map((option) => option.optionId);
-    expect(options).toContain("mechanic:target:ivankov");
-    expect(options).toContain("mechanic:target:dragon");
-    resolveEffect(state, "mechanic:target:dragon");
-    expect(state.players.p1.board.map((card) => card.instanceId)).toContain(
-      "target",
+    game.state.activePlayer = "p2";
+    game.play({ type: "resolve-trigger", optionId: "activate" });
+    const apply = getLegalActions(game.state, "p2").find(
+      (a) => a.type === "resolve-effect" && a.optionId === "apply",
     );
-    expect(currentPower(state, "p1", "dragon", false)).toBe(5000);
-    expect(state.oncePerTurn).toContain(`${state.turn}:p1:dragon:replacement`);
+    if (apply) game.play({ type: "resolve-effect", optionId: "apply" });
+    game.play({ type: "resolve-effect", optionId: "target" });
+
+    expect(game.state.pendingEffect?.kind).toBe("mechanic-choice");
+    expect(game.state.activePlayer).toBe("p1");
+    const options = getLegalActions(game.state, "p1")
+      .filter((a) => a.type === "resolve-effect")
+      .map((option) => option.optionId);
+    expect(options).toContain("replace:ivankov");
+    expect(options).toContain("replace:dragon");
+    game.play({ type: "resolve-effect", optionId: "replace:dragon" });
+    expect(
+      game.state.players.p1.board.map((card) => card.instanceId),
+    ).toContain("target");
+    expect(currentPower(game.state, "p1", "dragon", false)).toBe(5000);
+    expect(game.state.oncePerTurn).toContain(
+      `${game.state.turn}:p1:dragon:replacement`,
+    );
   });
 
   covers("OP12-098", "[Counter]");
@@ -349,16 +359,32 @@ describe("ST35 rules", () => {
 
   covers("OP12-098", "[Trigger]");
   it("draws then trashes the next top card for Hair Removal Fist's Trigger", () => {
-    const state = rules().build().state;
-    const source = { instanceId: "event", cardNumber: "OP12-098" };
+    const game = playable()
+      .withActiveAttack(
+        {
+          attackerPlayerId: "p2",
+          defenderPlayerId: "p1",
+          attackerInstanceId: "p2-leader",
+          targetInstanceId: "p1-leader",
+          attackPower: 5000,
+          counterPower: 0,
+        },
+        "trigger",
+      )
+      .build();
+    const state = game.state;
+    state.pendingTrigger = {
+      playerId: "p1",
+      card: { instanceId: "event", cardNumber: "OP12-098" },
+    };
     const drawn = state.players.p1.deck[0]!;
     const trashed = state.players.p1.deck[1]!;
 
-    const result = createTriggerResult(state, "p1", source);
+    game.play({ type: "resolve-trigger", optionId: "activate" });
 
-    expect(result.pending).toBeNull();
-    expect(state.players.p1.hand).toContainEqual(drawn);
-    expect(state.players.p1.trash).toContainEqual(trashed);
+    expect(game.state.pendingEffect).toBeNull();
+    expect(game.state.players.p1.hand).toContainEqual(drawn);
+    expect(game.state.players.p1.trash).toContainEqual(trashed);
   });
 
   covers("OP13-019", "[Main]");

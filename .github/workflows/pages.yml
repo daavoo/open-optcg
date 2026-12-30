@@ -47,6 +47,24 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen
+            rust/target
+          key: wasm-bindgen-0.2.131-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/**/Cargo.toml', 'rust/**/src/**') }}
+          restore-keys: |
+            wasm-bindgen-0.2.131-${{ runner.os }}-
+      - name: Install wasm-bindgen-cli
+        run: |
+          if ! command -v wasm-bindgen >/dev/null || [ "$(wasm-bindgen --version)" != "wasm-bindgen 0.2.131" ]; then
+            cargo install wasm-bindgen-cli --version 0.2.131 --locked
+          fi
+      - name: Build WASM engine
+        run: pnpm rust:build:wasm
       # The learned opponent: the newest `model-*` release's pack, published
       # beside the page as learned-model.json rather than inlined, so the page
       # draws first and fetches it after (packages/web/src/learned-model.ts).

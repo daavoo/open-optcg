@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
-  createOnPlayEffect,
   GameService,
   getLegalActions,
   observe,
@@ -176,12 +175,27 @@ describe("ST35 matchup smoke tests", () => {
   });
 
   it("preserves Life when P-105 cannot move rested DON", async () => {
-    const state = policyState();
-    const sabo = character("sabo", "P-105");
-    state.players.p1.board = [sabo];
+    let state = policyState();
+    state.players.p1.hand = [{ instanceId: "sabo", cardNumber: "P-105" }];
     state.players.p1.life = state.players.p1.deck.splice(0, 3);
+    state.players.p1.activeDon = [
+      "d1",
+      "d2",
+      "d3",
+      "d4",
+      "d5",
+      "d6",
+      "d7",
+      "d8",
+    ];
     state.players.p1.restedDon = [];
-    state.pendingEffect = createOnPlayEffect(state, "p1", sabo).pending;
+    const play = getLegalActions(state, "p1").find(
+      (action) =>
+        action.type === "play-card" && action.cardInstanceId === "sabo",
+    );
+    if (!play) throw new Error("MISSING_SABO_PLAY");
+    state = submit(state, play.actionId);
+    state.players.p1.restedDon = [];
 
     const action = await new St35RulesAgent().chooseAction(
       observe(state, "p1"),

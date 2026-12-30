@@ -1,10 +1,13 @@
 use crate::bundle::{CardDefinition, MechanicsBundle};
 use crate::mechanic_dsl::PlayerId;
 use crate::model::{
-    CardInstance, GameState, MulliganDecision, Phase, PlayerState, PlayersPair, StageCard,
+    CardInstance, GameState, MulliganDecision, Phase, PlayerState, PlayersPair,
+    RecordedShufflesState, StageCard, TimeLimitState,
 };
+use crate::recorded_shuffle::in_recorded_order;
 use crate::rng::{next_int, seed_rng, shuffle, RngState};
 use crate::static_dsl::CardCategory;
+use crate::time_limit::call_time_if_due;
 use serde_json::{json, Value};
 
 pub const PROTOCOL_VERSION: &str = "1";
@@ -43,6 +46,8 @@ pub struct CreateGameInput<'a> {
     pub seed: &'a str,
     pub seed_mode: SeedMode,
     pub starting_player: StartingPlayer,
+    pub time_limit: Option<u32>,
+    pub recorded_shuffles: Option<PlayersPair<Vec<Vec<String>>>>,
 }
 
 fn opening_stage_of<'a, 'b, F>(
@@ -80,7 +85,8 @@ fn make_player<'a, F>(
     seed: &str,
     seed_slot: PlayerId,
     lookup: &F,
-) -> (PlayerState, u32)
+    recorded: Option<&[String]>,
+) -> (PlayerState, u32, Vec<String>)
 where
     F: Fn(&str) -> Option<&'a CardDefinition>,
 {
@@ -99,10 +105,15 @@ where
         .into_iter()
         .filter(|card| opening_stage.as_ref().map(|s| s.instance_id != card.instance_id).unwrap_or(true))
         .collect();
-    let (shuffled, rng_state) = shuffle(
+    let (drawn, rng_state) = shuffle(
         &deck_candidates,
         seed_rng(&format!("{seed}:{}", seed_slot.as_str())),
     );
+    let shuffled = match recorded {
+        Some(order) => in_recorded_order(&deck_candidates, order, |c| &c.card_number),
+        None => drawn,
+    };
+    let opening_ids: Vec<String> = shuffled.iter().map(|c| c.instance_id.clone()).collect();
     let hand = shuffled[..shuffled.len().min(5)].to_vec();
     let remaining_deck = if shuffled.len() > 5 {
         shuffled[5..].to_vec()
@@ -173,6 +184,7 @@ where
             extra_turns: None,
         },
         rng_state.value as u32,
+        opening_ids,
     )
 }
 
@@ -205,8 +217,45 @@ pub fn create_game_with_db(
         PlayerId::P2
     };
 
-    let (p1_state, p1_rng) = make_player(input.p1, PlayerId::P1, input.seed, p1_seed_slot, &lookup);
-    let (p2_state, p2_rng) = make_player(input.p2, PlayerId::P2, input.seed, p2_seed_slot, &lookup);
+    let (p1_state, p1_rng, p1_opening) = make_player(
+        input.p1,
+        PlayerId::P1,
+        input.seed,
+        p1_seed_slot,
+        &lookup,
+        input
+            .recorded_shuffles
+            .as_ref()
+            .and_then(|rs| rs.p1.first().map(Vec::as_slice)),
+    );
+    let (p2_state, p2_rng, p2_opening) = make_player(
+        input.p2,
+        PlayerId::P2,
+        input.seed,
+        p2_seed_slot,
+        &lookup,
+        input
+            .recorded_shuffles
+            .as_ref()
+            .and_then(|rs| rs.p2.first().map(Vec::as_slice)),
+    );
+    let time_limit = input.time_limit.map(|turns| {
+        if turns < 1 {
+            panic!("INVALID_TIME_LIMIT: turns must be >= 1");
+        }
+        TimeLimitState {
+            turns,
+            life_drawn_last: None,
+            decided_by: None,
+        }
+    });
+    let recorded_shuffles = input.recorded_shuffles.as_ref().map(|rs| RecordedShufflesState {
+        orders: rs.clone(),
+        dealt: PlayersPair {
+            p1: vec![p1_opening],
+            p2: vec![p2_opening],
+        },
+    });
 
     let (_, pick) = next_int(seed_rng(&format!("{}:starting-player", input.seed)), 2);
     let random_starting_slot = if pick == 0 { PlayerId::P1 } else { PlayerId::P2 };
@@ -237,10 +286,9 @@ pub fn create_game_with_db(
     push_opening_stage_event(&mut events, players.get(starting_player), starting_player);
     push_opening_stage_event(&mut events, players.get(second_player), second_player);
     let event_sequence = events.len() as u32;
-    let mut history = Vec::new();
-    crate::history::record_history_from_events(&mut history, &events);
+    let history = Vec::new();
 
-    GameState {
+    let mut state = GameState {
         pending_battle_damage: None,
         character_koed_on_turn: None,
         events_activated_on_turn: None,
@@ -260,8 +308,8 @@ pub fn create_game_with_db(
         players,
         winner: None,
         result_reason: None,
-        time_limit: None,
-        recorded_shuffles: None,
+        time_limit,
+        recorded_shuffles,
         pending_effect: None,
         pending_continuations: None,
         pending_damage_reactions: None,
@@ -275,10 +323,15 @@ pub fn create_game_with_db(
         end_of_turn_don_activation: None,
         once_per_turn: Vec::new(),
         event_sequence,
-        events,
+        events: Vec::new(),
         fast_events: false,
         history,
-    }
+    };
+    call_time_if_due(&state, &mut events);
+    state.event_sequence = events.len() as u32;
+    crate::history::record_history_from_events(&mut state.history, &events);
+    state.events = events;
+    state
 }
 
 pub fn create_game(bundle: &MechanicsBundle, input: &CreateGameInput<'_>) -> GameState {
@@ -297,8 +350,40 @@ pub fn create_game(bundle: &MechanicsBundle, input: &CreateGameInput<'_>) -> Gam
         PlayerId::P2
     };
 
-    let (p1_state, p1_rng) = make_player(input.p1, PlayerId::P1, input.seed, p1_seed_slot, &lookup);
-    let (p2_state, p2_rng) = make_player(input.p2, PlayerId::P2, input.seed, p2_seed_slot, &lookup);
+    let (p1_state, p1_rng, p1_opening) = make_player(
+        input.p1,
+        PlayerId::P1,
+        input.seed,
+        p1_seed_slot,
+        &lookup,
+        input
+            .recorded_shuffles
+            .as_ref()
+            .and_then(|rs| rs.p1.first().map(Vec::as_slice)),
+    );
+    let (p2_state, p2_rng, p2_opening) = make_player(
+        input.p2,
+        PlayerId::P2,
+        input.seed,
+        p2_seed_slot,
+        &lookup,
+        input
+            .recorded_shuffles
+            .as_ref()
+            .and_then(|rs| rs.p2.first().map(Vec::as_slice)),
+    );
+    let time_limit = input.time_limit.map(|turns| TimeLimitState {
+        turns,
+        life_drawn_last: None,
+        decided_by: None,
+    });
+    let recorded_shuffles = input.recorded_shuffles.as_ref().map(|rs| RecordedShufflesState {
+        orders: rs.clone(),
+        dealt: PlayersPair {
+            p1: vec![p1_opening],
+            p2: vec![p2_opening],
+        },
+    });
 
     let (_, pick) = next_int(seed_rng(&format!("{}:starting-player", input.seed)), 2);
     let random_starting_slot = if pick == 0 { PlayerId::P1 } else { PlayerId::P2 };
@@ -329,10 +414,9 @@ pub fn create_game(bundle: &MechanicsBundle, input: &CreateGameInput<'_>) -> Gam
     push_opening_stage_event(&mut events, players.get(starting_player), starting_player);
     push_opening_stage_event(&mut events, players.get(second_player), second_player);
     let event_sequence = events.len() as u32;
-    let mut history = Vec::new();
-    crate::history::record_history_from_events(&mut history, &events);
+    let history = Vec::new();
 
-    GameState {
+    let mut state = GameState {
         pending_battle_damage: None,
         character_koed_on_turn: None,
         events_activated_on_turn: None,
@@ -352,8 +436,8 @@ pub fn create_game(bundle: &MechanicsBundle, input: &CreateGameInput<'_>) -> Gam
         players,
         winner: None,
         result_reason: None,
-        time_limit: None,
-        recorded_shuffles: None,
+        time_limit,
+        recorded_shuffles,
         pending_effect: None,
         pending_continuations: None,
         pending_damage_reactions: None,
@@ -367,8 +451,13 @@ pub fn create_game(bundle: &MechanicsBundle, input: &CreateGameInput<'_>) -> Gam
         end_of_turn_don_activation: None,
         once_per_turn: Vec::new(),
         event_sequence,
-        events,
+        events: Vec::new(),
         fast_events: false,
         history,
-    }
+    };
+    call_time_if_due(&state, &mut events);
+    state.event_sequence = events.len() as u32;
+    crate::history::record_history_from_events(&mut state.history, &events);
+    state.events = events;
+    state
 }

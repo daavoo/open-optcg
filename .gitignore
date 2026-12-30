@@ -68,3 +68,5 @@ tools/optcgsim/plugin/obj/
 
 # Rust build artifacts
 rust/target/
+packages/engine-core/native/*.node
+packages/engine-core/wasm/

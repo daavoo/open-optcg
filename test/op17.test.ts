@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { hasPrintedText } from "./support/printed-text.js";
-import type { PublicEvent } from "@one-piece-sim/protocol";
 import {
   cardFacts,
   cardRegistry,
@@ -13,18 +12,132 @@ import {
   battleAttackPower,
   counterEventPower,
   createGame,
-  createOnKoResult,
-  createOnPlayEffect,
-  createTriggerResult,
   currentPower,
   effectiveCost,
   getLegalActions,
   hasKeyword,
   observe,
   reorderAction,
-  returnDonToDeck,
   type GameState,
 } from "@one-piece-sim/engine-core";
+
+function koViaBattle(
+  state: GameState,
+  victimId: string,
+  victimCard: string,
+  owner: "p1" | "p2" = "p1",
+): GameState {
+  const attackerOwner = owner === "p1" ? "p2" : "p1";
+  setTurnPlayer(state, attackerOwner);
+  const existing = state.players[owner].board.find(
+    (c) => c.instanceId === victimId,
+  );
+  if (existing) {
+    existing.rested = true;
+  } else {
+    state.players[owner].board.push({
+      instanceId: victimId,
+      cardNumber: victimCard,
+      rested: true,
+      playedTurn: 1,
+      attachedDon: [],
+      powerModifiers: [],
+    });
+  }
+  state.players[attackerOwner].board.push({
+    instanceId: "__ko_attacker",
+    cardNumber: "ST31-004",
+    rested: false,
+    playedTurn: 1,
+    attachedDon: [],
+    powerModifiers: [],
+  });
+  state.phase = "counter";
+  state.activePlayer = owner;
+  state.activeAttack = fabricatedAttack(state, {
+    attackerPlayerId: attackerOwner,
+    defenderPlayerId: owner,
+    attackerInstanceId: "__ko_attacker",
+    targetInstanceId: victimId,
+    attackPower: 20000,
+    counterPower: 0,
+  });
+  return submit(
+    state,
+    requireAction(state, (action) => action.type === "pass"),
+  );
+}
+
+function playCardFromHand(
+  state: GameState,
+  instanceId: string,
+  cardNumber: string,
+  owner: "p1" | "p2" = "p1",
+): GameState {
+  state.players[owner].hand.push({ instanceId, cardNumber });
+  state.players[owner].activeDon = Array.from(
+    { length: 10 },
+    (_, i) => `__play_d${i}`,
+  );
+  return submit(
+    state,
+    requireAction(
+      state,
+      (action) =>
+        action.type === "play-card" && action.cardInstanceId === instanceId,
+    ),
+  );
+}
+
+function fireTriggerCard(
+  state: GameState,
+  instanceId: string,
+  cardNumber: string,
+  owner: "p1" | "p2" = "p1",
+): GameState {
+  const attackerOwner = owner === "p1" ? "p2" : "p1";
+  state.phase = "trigger";
+  setTurnPlayer(state, attackerOwner);
+  state.activePlayer = owner;
+  state.pendingTrigger = {
+    playerId: owner,
+    card: { instanceId, cardNumber },
+  };
+  state.activeAttack = fabricatedAttack(state, {
+    attackerPlayerId: attackerOwner,
+    defenderPlayerId: owner,
+    attackerInstanceId: `${attackerOwner}-leader`,
+    targetInstanceId: `${owner}-leader`,
+    attackPower: 5000,
+    counterPower: 0,
+  });
+  return submit(
+    state,
+    requireAction(
+      state,
+      (action) =>
+        action.type === "resolve-trigger" && action.optionId === "activate",
+    ),
+  );
+}
+
+function playOnOpponentTurnViaOven(
+  state: GameState,
+  instanceId: string,
+  cardNumber: string,
+): GameState {
+  state.players.p1.trash.push({ instanceId, cardNumber });
+  let after = koViaBattle(state, "__oven", "OP17-102", "p1");
+  after = submit(
+    after,
+    requireAction(
+      after,
+      (action) =>
+        action.type === "resolve-effect" && action.optionId === instanceId,
+    ),
+  );
+  return after;
+}
 import {
   character as boardCharacter,
   copies,
@@ -294,13 +407,7 @@ describe("OP17-102 Charlotte Oven", () => {
       { instanceId: "other-oven", cardNumber: "OP17-102" },
     ];
 
-    const koResult = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "oven", cardNumber: "OP17-102" },
-      "p1",
-    );
-    state.pendingEffect = koResult.pending;
+    state = koViaBattle(state, "oven", "OP17-102", "p1");
     expect(effectOptions(state)).toEqual(["kumacy", "done"]);
     state = submit(
       state,
@@ -312,7 +419,6 @@ describe("OP17-102 Charlotte Oven", () => {
     );
 
     expect(state.players.p1.board.map((entry) => entry.cardNumber)).toEqual([
-      "OP17-102",
       "OP14-102",
     ]);
   });
@@ -484,11 +590,8 @@ describe("OP17 On Play dispatch sanity", () => {
   it("routes OP17-009's On Play through the mechanic dispatch", () => {
     const state = scenario();
     state.players.p2.board = [character("small", "OP14-102")];
-    const result = createOnPlayEffect(state, "p1", {
-      instanceId: "haruta",
-      cardNumber: "OP17-009",
-    });
-    expect(result.pending).not.toBeNull();
+    const played = playCardFromHand(state, "haruta", "OP17-009", "p1");
+    expect(played.pendingEffect).not.toBeNull();
   });
 });
 
@@ -649,12 +752,7 @@ describe("OP17-080 Usopp / OP17-089 Jaguar.D.Saul On Play", () => {
         { instanceId: "hit", cardNumber: "OP17-081" },
         { instanceId: "miss2", cardNumber: "FIX-002" },
       ];
-      const result = createOnPlayEffect(state, "p1", {
-        instanceId: "src",
-        cardNumber,
-      });
-      state.pendingEffect = result.pending;
-      let played = state;
+      let played = playCardFromHand(state, "src", cardNumber, "p1");
       played = submit(
         played,
         requireAction(
@@ -1630,14 +1728,8 @@ describe("OP17-012 Blenheim On K.O.", () => {
     ];
     state.players.p1.board = [character("blenheim", "OP17-012")];
 
-    const koResult = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "blenheim", cardNumber: "OP17-012" },
-      "p1",
-    );
-    state.pendingEffect = koResult.pending;
-    expect(effectOptions(state)).toEqual(["one", "done"]);
+    const after = koViaBattle(state, "blenheim", "OP17-012", "p1");
+    expect(effectOptions(after)).toEqual(["one", "done"]);
   });
 });
 
@@ -1820,17 +1912,10 @@ describe("OP17-053 Barbell On K.O.", () => {
     state.players.p2.deck = [{ instanceId: "d1", cardNumber: "FIX-001" }];
     state.players.p1.board = [character("barbell", "OP17-053")];
 
-    const koResult = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "barbell", cardNumber: "OP17-053" },
-      "p1",
-    );
-    state.pendingEffect = koResult.pending;
-    // Hand-built pendingEffect requires setTurnPlayer(state, "p2") to mirror applyAction routing.
-    expect(koResult.pending?.playerId).toBe("p2");
-    setTurnPlayer(state, "p2");
-    expect(effectOptions(state).sort()).toEqual(["o1", "o2", "o3"]);
+    const after = koViaBattle(state, "barbell", "OP17-053", "p1");
+    expect(after.pendingEffect?.playerId).toBe("p2");
+    expect(after.activePlayer).toBe("p2");
+    expect(effectOptions(after).sort()).toEqual(["o1", "o2", "o3"]);
   });
 
   it("hands control straight to the opponent when Barbell dies in a real battle, and still needs two picks", () => {
@@ -3158,11 +3243,8 @@ describe("OP17-106 Charlotte Smoothie", () => {
     setTurnPlayer(state, "p2");
     state.players.p1.deck = [{ instanceId: "top", cardNumber: "FIX-002" }];
     state.players.p2.hand = [{ instanceId: "theirs", cardNumber: "FIX-002" }];
-    const result = createOnPlayEffect(state, "p1", {
-      instanceId: "smoothie",
-      cardNumber: "OP17-106",
-    });
-    expect(result.pending).toBeNull();
+    const after = playOnOpponentTurnViaOven(state, "smoothie", "OP17-106");
+    expect(after.pendingEffect).toBeNull();
   });
 });
 
@@ -3416,22 +3498,14 @@ describe("OP17-013 hand-price discount", () => {
 describe("OP17-015 Marco", () => {
   it("recurs itself from the trash on K.O. by trashing a Whitebeard Pirates card", () => {
     const state = scenario();
-    state.players.p1.trash = [{ instanceId: "marco", cardNumber: "OP17-015" }];
     state.players.p1.hand = [{ instanceId: "wb", cardNumber: "OP17-002" }];
-    const onKo = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "marco", cardNumber: "OP17-015" },
-      "p1",
-    );
-    expect(onKo.pending).not.toBeNull();
-    state.pendingEffect = onKo.pending;
-    setTurnPlayer(state, "p1");
-    expect(effectOptions(state)).toEqual(expect.arrayContaining(["apply"]));
-    let resolved = submit(
-      state,
+    let resolved = koViaBattle(state, "marco", "OP17-015", "p1");
+    expect(resolved.pendingEffect).not.toBeNull();
+    expect(effectOptions(resolved)).toEqual(expect.arrayContaining(["apply"]));
+    resolved = submit(
+      resolved,
       requireAction(
-        state,
+        resolved,
         (action) =>
           action.type === "resolve-effect" && action.optionId === "apply",
       ),
@@ -3487,24 +3561,19 @@ describe("OP17-025 Building Snake", () => {
   it("K.O.s a rested cost-6-or-less opposing Character on K.O.", () => {
     const state = scenario();
     state.players.p2.board = [character("small", "OP14-102", { rested: true })];
-    const onKo = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "snake", cardNumber: "OP17-025" },
-      "p1",
-    );
-    expect(onKo.pending).not.toBeNull();
-    state.pendingEffect = onKo.pending;
-    setTurnPlayer(state, "p1");
+    const after = koViaBattle(state, "snake", "OP17-025", "p1");
+    expect(after.pendingEffect).not.toBeNull();
     const resolved = submit(
-      state,
+      after,
       requireAction(
-        state,
+        after,
         (action) =>
           action.type === "resolve-effect" && action.optionId === "small",
       ),
     );
-    expect(resolved.players.p2.board).toHaveLength(0);
+    expect(resolved.players.p2.board.map((c) => c.instanceId)).not.toContain(
+      "small",
+    );
   });
 
   it("gives a rested DON!! to a [Shanks] Leader", () => {
@@ -4762,14 +4831,9 @@ describe("OP17-096 Counter and Trigger", () => {
   it("adds an Elbaph card from the trash via its Trigger", () => {
     const state = scenario();
     state.players.p1.trash = [{ instanceId: "giant", cardNumber: "OP17-085" }];
-    const result = createTriggerResult(state, "p1", {
-      instanceId: "evt",
-      cardNumber: "OP17-096",
-    });
-    expect(result.pending).not.toBeNull();
-    state.pendingEffect = result.pending;
-    setTurnPlayer(state, "p1");
-    expect(effectOptions(state)).toEqual(expect.arrayContaining(["giant"]));
+    const after = fireTriggerCard(state, "evt", "OP17-096", "p1");
+    expect(after.pendingEffect).not.toBeNull();
+    expect(effectOptions(after)).toEqual(expect.arrayContaining(["giant"]));
   });
 });
 
@@ -4815,11 +4879,8 @@ describe("OP17-103 Charlotte Katakuri On Play", () => {
     setTurnPlayer(state, "p2");
     state.players.p1.leaderCardNumber = "OP17-099";
     state.players.p1.deck = [{ instanceId: "top", cardNumber: "FIX-002" }];
-    const result = createOnPlayEffect(state, "p1", {
-      instanceId: "kata",
-      cardNumber: "OP17-103",
-    });
-    expect(result.pending).toBeNull();
+    const after = playOnOpponentTurnViaOven(state, "kata", "OP17-103");
+    expect(after.pendingEffect).toBeNull();
   });
 });
 
@@ -4943,11 +5004,8 @@ describe("OP17-110 Charlotte Perospero On Play", () => {
   it("offers nothing on the opponent's turn", () => {
     const state = scenario();
     setTurnPlayer(state, "p2");
-    const result = createOnPlayEffect(state, "p1", {
-      instanceId: "perospero",
-      cardNumber: "OP17-110",
-    });
-    expect(result.pending).toBeNull();
+    const after = playOnOpponentTurnViaOven(state, "perospero", "OP17-110");
+    expect(after.pendingEffect).toBeNull();
   });
 });
 
@@ -6209,109 +6267,126 @@ describe("OP17-062 Kaido's DON!! return reaction", () => {
 
   it("reports the DON!! it takes from the deck and the one it stands up", () => {
     const state = scenario();
-    state.players.p1.board = [character("kaido", "OP17-062")];
+    state.players.p1.board = [
+      character("kaido", "OP17-062"),
+      character("kaido063", "OP17-063"),
+    ];
     state.players.p1.activeDon = [];
     state.players.p1.restedDon = ["r1", "r2"];
     state.players.p1.donDeck = ["d1"];
-    const events: PublicEvent[] = [];
 
-    returnDonToDeck(
+    const act = requireAction(
       state,
-      "p1",
-      1,
-      { cardNumber: "FIX-001", instanceId: "cost-source" },
-      events,
+      (action) =>
+        action.type === "activate-main" &&
+        action.sourceInstanceId === "kaido063",
     );
+    const { events } = applyAction(state, { ...act, revision: state.revision });
 
-    expect(events).toEqual([
-      {
-        type: "don-returned",
-        playerId: "p1",
-        count: 1,
-        sourceCardNumber: "FIX-001",
-      },
-      {
-        type: "don-added",
-        playerId: "p1",
-        count: 1,
-        rested: false,
-        sourceCardNumber: "OP17-062",
-      },
-      {
-        type: "don-activated",
-        playerId: "p1",
-        count: 1,
-        sourceCardNumber: "OP17-062",
-      },
-    ]);
+    expect(events).toEqual(
+      expect.arrayContaining([
+        {
+          type: "don-returned",
+          playerId: "p1",
+          count: 1,
+          sourceCardNumber: "OP17-063",
+        },
+        {
+          type: "don-added",
+          playerId: "p1",
+          count: 1,
+          rested: false,
+          sourceCardNumber: "OP17-062",
+        },
+        {
+          type: "don-activated",
+          playerId: "p1",
+          count: 1,
+          sourceCardNumber: "OP17-062",
+        },
+      ]),
+    );
   });
 
   it("does not fire for a DON!! returned on the opponent's turn", () => {
     const state = scenario();
-    setTurnPlayer(state, "p2");
     state.players.p1.board = [character("kaido", "OP17-062")];
+    state.players.p2.board = [character("senor", "OP14-065")];
     state.players.p1.activeDon = [];
     state.players.p1.restedDon = ["r1"];
     state.players.p1.donDeck = ["d1"];
 
-    returnDonToDeck(
-      state,
-      "p1",
-      1,
-      { cardNumber: "FIX-001", instanceId: "cost-source" },
-      [],
+    let played = fireTriggerCard(state, "ko-trig", "OP12-104", "p1");
+    played = submit(
+      played,
+      requireAction(
+        played,
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "senor",
+      ),
     );
 
-    expect(state.players.p1.donDeck).toEqual(["d1", "r1"]);
-    expect(state.players.p1.restedDon).toEqual([]);
-    expect(state.players.p1.activeDon).toEqual([]);
+    expect(played.players.p1.donDeck).toEqual(["d1", "r1"]);
+    expect(played.players.p1.restedDon).toEqual([]);
+    expect(played.players.p1.activeDon).toEqual([]);
   });
 
   it("does not fire for a DON!! returned from the opponent's own field", () => {
     const state = scenario();
     setTurnPlayer(state, "p2");
     state.players.p1.board = [character("kaido", "OP17-062")];
+    state.players.p2.board = [character("kaido063", "OP17-063")];
     state.players.p2.activeDon = [];
     state.players.p2.restedDon = ["r1"];
     state.players.p2.donDeck = ["d1"];
 
-    returnDonToDeck(
+    const played = submit(
       state,
-      "p2",
-      1,
-      { cardNumber: "FIX-001", instanceId: "cost-source" },
-      [],
+      requireAction(
+        state,
+        (action) =>
+          action.type === "activate-main" &&
+          action.sourceInstanceId === "kaido063",
+      ),
     );
 
-    expect(state.players.p2.donDeck).toEqual(["d1", "r1"]);
-    expect(state.players.p2.restedDon).toEqual([]);
-    expect(state.players.p2.activeDon).toEqual([]);
+    expect(played.players.p2.donDeck).toEqual(["d1", "r1"]);
+    expect(played.players.p2.restedDon).toEqual([]);
+    expect(played.players.p2.activeDon).toEqual([]);
   });
 
   it("fires only once per turn even when a second DON!! is returned", () => {
-    const state = scenario();
-    state.players.p1.board = [character("kaido", "OP17-062")];
+    let state = scenario();
+    state.players.p1.board = [
+      character("kaido", "OP17-062"),
+      character("kaido063", "OP17-063"),
+      character("kaido063b", "OP17-063"),
+    ];
     state.players.p1.activeDon = [];
     state.players.p1.restedDon = ["r1", "r2"];
     state.players.p1.donDeck = ["d1", "d2"];
 
-    returnDonToDeck(
+    state = submit(
       state,
-      "p1",
-      1,
-      { cardNumber: "FIX-001", instanceId: "cost-source" },
-      [],
+      requireAction(
+        state,
+        (action) =>
+          action.type === "activate-main" &&
+          action.sourceInstanceId === "kaido063",
+      ),
     );
     expect(state.players.p1.activeDon.sort()).toEqual(["d1", "r2"]);
     expect(state.players.p1.restedDon).toEqual([]);
     expect(state.players.p1.donDeck).toEqual(["d2", "r1"]);
 
-    returnDonToDeck(
+    state = submit(
       state,
-      "p1",
-      1,
-      { cardNumber: "FIX-001", instanceId: "cost-source-2" },
-      [],
+      requireAction(
+        state,
+        (action) =>
+          action.type === "activate-main" &&
+          action.sourceInstanceId === "kaido063b",
+      ),
     );
     expect(state.players.p1.donDeck.sort()).toEqual(["d1", "d2", "r1"]);
     expect(state.players.p1.activeDon).toEqual(["r2"]);
@@ -6320,19 +6395,24 @@ describe("OP17-062 Kaido's DON!! return reaction", () => {
 
   it("does not recursively re-trigger itself", () => {
     const state = scenario();
-    state.players.p1.board = [character("kaido", "OP17-062")];
+    state.players.p1.board = [
+      character("kaido", "OP17-062"),
+      character("kaido063", "OP17-063"),
+    ];
     state.players.p1.restedDon = ["r1", "r2"];
     state.players.p1.donDeck = ["d1"];
 
-    returnDonToDeck(
+    const played = submit(
       state,
-      "p1",
-      1,
-      { cardNumber: "FIX-001", instanceId: "cost-source" },
-      [],
+      requireAction(
+        state,
+        (action) =>
+          action.type === "activate-main" &&
+          action.sourceInstanceId === "kaido063",
+      ),
     );
 
-    const reactionKeys = state.oncePerTurn.filter((key) =>
+    const reactionKeys = played.oncePerTurn.filter((key) =>
       key.endsWith(":don-returned-reaction"),
     );
     expect(reactionKeys).toHaveLength(1);
@@ -6340,22 +6420,27 @@ describe("OP17-062 Kaido's DON!! return reaction", () => {
 
   it("activates 0 rested DON!! when none is left after paying the cost, without throwing", () => {
     const state = scenario();
-    state.players.p1.board = [character("kaido", "OP17-062")];
+    state.players.p1.board = [
+      character("kaido", "OP17-062"),
+      character("kaido063", "OP17-063"),
+    ];
     state.players.p1.activeDon = ["a1"];
     state.players.p1.restedDon = [];
     state.players.p1.donDeck = [];
 
-    returnDonToDeck(
+    const played = submit(
       state,
-      "p1",
-      1,
-      { cardNumber: "FIX-001", instanceId: "cost-source" },
-      [],
+      requireAction(
+        state,
+        (action) =>
+          action.type === "activate-main" &&
+          action.sourceInstanceId === "kaido063",
+      ),
     );
 
-    expect(state.players.p1.donDeck).toEqual([]);
-    expect(state.players.p1.activeDon).toEqual(["a1"]);
-    expect(state.players.p1.restedDon).toEqual([]);
+    expect(played.players.p1.donDeck).toEqual([]);
+    expect(played.players.p1.activeDon).toEqual(["a1"]);
+    expect(played.players.p1.restedDon).toEqual([]);
   });
 });
 
@@ -6637,19 +6722,14 @@ describe("OP17-117 Maser Saber", () => {
       { instanceId: "h3", cardNumber: "FIX-001" },
     ];
     state.players.p2.board = [character("target", "FIX-002")];
-    const result = createTriggerResult(state, "p1", {
-      instanceId: "evt",
-      cardNumber: "OP17-117",
-    });
-    expect(result.pending).not.toBeNull();
-    state.pendingEffect = result.pending;
-    state.activePlayer = result.pending!.playerId;
-    expect(state.activePlayer).toBe("p2");
+    let played = fireTriggerCard(state, "evt", "OP17-117", "p1");
+    expect(played.pendingEffect).not.toBeNull();
+    expect(played.activePlayer).toBe("p2");
 
-    let played = submit(
-      state,
+    played = submit(
+      played,
       requireAction(
-        state,
+        played,
         (action) =>
           action.type === "resolve-effect" && action.optionId === "trash",
       ),
@@ -6680,17 +6760,12 @@ describe("OP17-117 Maser Saber", () => {
       { instanceId: "h3", cardNumber: "FIX-001" },
     ];
     state.players.p2.board = [character("target", "FIX-002")];
-    const result = createTriggerResult(state, "p1", {
-      instanceId: "evt",
-      cardNumber: "OP17-117",
-    });
-    state.pendingEffect = result.pending;
-    state.activePlayer = result.pending!.playerId;
+    let played = fireTriggerCard(state, "evt", "OP17-117", "p1");
 
-    let played = submit(
-      state,
+    played = submit(
+      played,
       requireAction(
-        state,
+        played,
         (action) =>
           action.type === "resolve-effect" && action.optionId === "decline",
       ),
@@ -6716,17 +6791,12 @@ describe("OP17-117 Maser Saber", () => {
       { instanceId: "h3", cardNumber: "FIX-001" },
     ];
     state.players.p2.board = [character("target", "FIX-002")];
-    const result = createTriggerResult(state, "p1", {
-      instanceId: "evt",
-      cardNumber: "OP17-117",
-    });
-    state.pendingEffect = result.pending;
-    state.activePlayer = result.pending!.playerId;
+    let played = fireTriggerCard(state, "evt", "OP17-117", "p1");
 
-    let played = submit(
-      state,
+    played = submit(
+      played,
       requireAction(
-        state,
+        played,
         (action) =>
           action.type === "resolve-effect" && action.optionId === "decline",
       ),
@@ -6750,25 +6820,20 @@ describe("OP17-117 Maser Saber", () => {
       { instanceId: "h2", cardNumber: "FIX-001" },
     ];
     state.players.p2.board = [character("target", "FIX-002")];
-    const result = createTriggerResult(state, "p1", {
-      instanceId: "evt",
-      cardNumber: "OP17-117",
-    });
-    expect(result.pending).not.toBeNull();
-    expect(result.pending!.playerId).toBe("p1");
-    state.pendingEffect = result.pending;
-    setTurnPlayer(state, "p1");
-    expect(effectOptions(state)).toEqual(
+    let played = fireTriggerCard(state, "evt", "OP17-117", "p1");
+    expect(played.pendingEffect).not.toBeNull();
+    expect(played.activePlayer).toBe("p1");
+    expect(effectOptions(played)).toEqual(
       expect.arrayContaining(["target", "done"]),
     );
-    expect(effectOptions(state)).not.toEqual(
+    expect(effectOptions(played)).not.toEqual(
       expect.arrayContaining(["trash", "decline"]),
     );
 
-    const played = submit(
-      state,
+    played = submit(
+      played,
       requireAction(
-        state,
+        played,
         (action) =>
           action.type === "resolve-effect" && action.optionId === "target",
       ),
@@ -6784,14 +6849,8 @@ describe("OP17-117 Maser Saber", () => {
       character("cheap", "FIX-002"),
       character("pricey", "OP17-112"),
     ];
-    const result = createTriggerResult(state, "p1", {
-      instanceId: "evt",
-      cardNumber: "OP17-117",
-    });
-    state.pendingEffect = result.pending;
-    state.activePlayer = "p1";
-    state.turnPlayerId = "p2";
-    const options = effectOptions(state);
+    const played = fireTriggerCard(state, "evt", "OP17-117", "p1");
+    const options = effectOptions(played);
     expect(options).toContain("cheap");
     expect(options).not.toContain("pricey");
   });

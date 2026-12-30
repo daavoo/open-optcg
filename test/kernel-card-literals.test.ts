@@ -3,18 +3,19 @@ import { describe, expect, it } from "vitest";
 
 const BUDGET: Readonly<Record<string, number>> = {};
 
-const ROOT = new URL("../packages/engine-core/src/", import.meta.url);
+const TS_ROOT = new URL("../packages/engine-core/src/", import.meta.url);
+const RUST_ROOT = new URL("../rust/engine-core/src/", import.meta.url);
 const CARD_NUMBER = /"(?:OP|ST|EB|PRB|P)\d{0,2}-\d{3}"/g;
 
-function kernelFiles(directory = ""): string[] {
+function walkFiles(root: URL, ext: string, directory = ""): string[] {
   const files: string[] = [];
-  for (const entry of readdirSync(new URL(directory || ".", ROOT), {
+  for (const entry of readdirSync(new URL(directory || ".", root), {
     withFileTypes: true,
   })) {
     const path = `${directory}${entry.name}`;
     if (entry.isDirectory()) {
-      if (path !== "mechanics") files.push(...kernelFiles(`${path}/`));
-    } else if (entry.name.endsWith(".ts")) {
+      if (path !== "mechanics") files.push(...walkFiles(root, ext, `${path}/`));
+    } else if (entry.name.endsWith(ext)) {
       files.push(path);
     }
   }
@@ -22,12 +23,21 @@ function kernelFiles(directory = ""): string[] {
 }
 
 describe("card-number literals in the rules kernel", () => {
-  const counts = new Map(
-    kernelFiles().map((path) => [
+  const counts = new Map<string, number>();
+  for (const path of walkFiles(TS_ROOT, ".ts")) {
+    counts.set(
       path,
-      readFileSync(new URL(path, ROOT), "utf8").match(CARD_NUMBER)?.length ?? 0,
-    ]),
-  );
+      readFileSync(new URL(path, TS_ROOT), "utf8").match(CARD_NUMBER)?.length ??
+        0,
+    );
+  }
+  for (const path of walkFiles(RUST_ROOT, ".rs")) {
+    counts.set(
+      `rust/${path}`,
+      readFileSync(new URL(path, RUST_ROOT), "utf8").match(CARD_NUMBER)
+        ?.length ?? 0,
+    );
+  }
 
   it("do not grow past each file's budget", () => {
     const over = [...counts]

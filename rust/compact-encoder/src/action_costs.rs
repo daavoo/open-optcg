@@ -647,6 +647,14 @@ pub fn program_rested_don_gift(
     program: &MechanicProgram,
     db: &CardDb,
 ) -> Option<(i64, &'static str)> {
+    program_rested_don_gift_priced(context, program, db).map(|(c, f, _)| (c, f))
+}
+
+pub fn program_rested_don_gift_priced(
+    context: &MechanicContext,
+    program: &MechanicProgram,
+    db: &CardDb,
+) -> Option<(i64, &'static str, bool)> {
     let mut e = &program.effect;
     loop {
         match e {
@@ -668,6 +676,7 @@ pub fn program_rested_don_gift(
         MechanicEffect::Sequence { effects } => effects.iter().collect(),
         _ => single.to_vec(),
     };
+    let total_steps = steps.len();
     let payoffs: Vec<&MechanicEffect> = steps
         .into_iter()
         .filter(|s| !step_is_price_only(context, s, db))
@@ -690,7 +699,7 @@ pub fn program_rested_don_gift(
             Some(GiveDonFrom::CostArea) => "cost-area",
             _ => "rested",
         };
-        return Some((*count, from_str));
+        return Some((*count, from_str, total_steps > payoffs.len()));
     }
     None
 }

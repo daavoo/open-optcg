@@ -1,4 +1,4 @@
-import type { DonReturnedReaction } from "../don.js";
+import type { DonReturnedReaction } from "../don-reactions.js";
 
 export const donReturnedReactions: readonly DonReturnedReaction[] = [
   {

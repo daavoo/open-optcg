@@ -50,7 +50,7 @@ fn counter_shortfall(attack_power: i64, defense_power: i64) -> i64 {
     (attack_power - defense_power + 1).max(0)
 }
 
-fn is_unblockable_attack(state: &GameState, db: &CardDb) -> bool {
+pub fn is_unblockable_attack(state: &GameState, db: &CardDb) -> bool {
     let Some(ref attack) = state.active_attack else {
         return false;
     };
@@ -68,7 +68,7 @@ fn is_unblockable_attack(state: &GameState, db: &CardDb) -> bool {
         .is_some_and(|c| has_keyword(state, attack.attacker_player_id, c, Keyword::Unblockable, db))
 }
 
-fn can_attack(state: &GameState, player_id: PlayerId, card: &BoardCard, db: &CardDb) -> bool {
+pub fn can_attack(state: &GameState, player_id: PlayerId, card: &BoardCard, db: &CardDb) -> bool {
     if card.rested {
         return false;
     }
@@ -107,7 +107,7 @@ fn can_attack(state: &GameState, player_id: PlayerId, card: &BoardCard, db: &Car
     state.turn > 2
 }
 
-fn can_leader_attack(state: &GameState, player_id: PlayerId, db: &CardDb) -> bool {
+pub fn can_leader_attack(state: &GameState, player_id: PlayerId, db: &CardDb) -> bool {
     if state.turn <= 2 {
         return false;
     }
@@ -124,7 +124,7 @@ fn can_leader_attack(state: &GameState, player_id: PlayerId, db: &CardDb) -> boo
     !player.leader_rested
 }
 
-fn can_block(state: &GameState, player_id: PlayerId, card: &BoardCard, db: &CardDb) -> bool {
+pub fn can_block(state: &GameState, player_id: PlayerId, card: &BoardCard, db: &CardDb) -> bool {
     if card.rested {
         return false;
     }
@@ -148,7 +148,7 @@ fn can_block(state: &GameState, player_id: PlayerId, card: &BoardCard, db: &Card
         || has_keyword(state, player_id, card, Keyword::Blocker, db)
 }
 
-fn can_leader_block(state: &GameState, player_id: PlayerId, db: &CardDb) -> bool {
+pub fn can_leader_block(state: &GameState, player_id: PlayerId, db: &CardDb) -> bool {
     let Some(ref attack) = state.active_attack else {
         return false;
     };
@@ -1295,4 +1295,177 @@ pub fn apply_action_id(
         state.events.extend(events.iter().cloned());
     }
     Ok(events)
+}
+
+pub fn could_attack_this_turn(
+    state: &GameState,
+    player_id: PlayerId,
+    instance_id: &str,
+    db: &CardDb,
+) -> bool {
+    if state.turn <= 2 {
+        return false;
+    }
+    if instance_id == format!("{}-leader", player_id.as_str()) {
+        return can_leader_attack(state, player_id, db);
+    }
+    let Some(card) = state
+        .players
+        .get(player_id)
+        .board
+        .iter()
+        .find(|c| c.instance_id == instance_id)
+    else {
+        return false;
+    };
+    can_attack(state, player_id, card, db)
+}
+
+fn split_order_id(action_id: &str) -> Option<(&str, Vec<&str>, Option<&str>)> {
+    let (head, tail) = action_id.rsplit_once(':')?;
+    let (indices, split) = match tail.find('|') {
+        Some(bar) => (&tail[..bar], Some(&tail[bar + 1..])),
+        None => (tail, None),
+    };
+    Some((head, indices.split(',').collect(), split))
+}
+
+fn same_permutation(a: &[&str], b: &[&str]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut sa = a.to_vec();
+    let mut sb = b.to_vec();
+    sa.sort_unstable();
+    sb.sort_unstable();
+    sa == sb
+}
+
+fn action_id_matches_offered(legal_ids: &[String], requested_id: &str) -> bool {
+    if legal_ids.iter().any(|id| id == requested_id) {
+        return true;
+    }
+    let Some((req_head, req_indices, req_split)) = split_order_id(requested_id) else {
+        return false;
+    };
+    if !req_head.contains(":effect:order:") && !req_head.ends_with(":order") {
+        return false;
+    }
+    for cand in legal_ids {
+        let Some((cand_head, cand_indices, cand_split)) = split_order_id(cand) else {
+            continue;
+        };
+        if cand_head != req_head || !same_permutation(&cand_indices, &req_indices) {
+            continue;
+        }
+        let split_ok = match (cand_split, req_split) {
+            (None, None) => true,
+            (Some(_), Some(s)) if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => {
+                let n = req_indices.len();
+                s.parse::<usize>().is_ok_and(|v| v == 0 || v == n)
+            }
+            _ => false,
+        };
+        if split_ok {
+            return true;
+        }
+    }
+    false
+}
+
+pub fn apply_action_checked(
+    current: &GameState,
+    revision: u32,
+    action_type: &str,
+    action_id: &str,
+    db: &CardDb,
+) -> Result<(GameState, Vec<Value>), String> {
+    apply_action_checked_impl(current, revision, action_type, action_id, true, db)
+}
+
+pub fn apply_action_checked_stateless(
+    current: &GameState,
+    revision: u32,
+    action_type: &str,
+    action_id: &str,
+    db: &CardDb,
+) -> Result<(GameState, Vec<Value>), String> {
+    apply_action_checked_impl(current, revision, action_type, action_id, false, db)
+}
+
+fn apply_action_checked_impl(
+    current: &GameState,
+    revision: u32,
+    action_type: &str,
+    action_id: &str,
+    check_event_len: bool,
+    db: &CardDb,
+) -> Result<(GameState, Vec<Value>), String> {
+    if current.phase == Phase::Finished {
+        return Err("ENGINE_ERROR:GAME_FINISHED:The game has already ended.".to_string());
+    }
+    if revision != current.revision {
+        return Err(
+            "ENGINE_ERROR:STALE_ACTION:The action was generated for an older revision.".to_string(),
+        );
+    }
+    let legal = legal_action_ids(current, db, current.active_player);
+    if !action_id_matches_offered(&legal, action_id) {
+        return Err(
+            "ENGINE_ERROR:ILLEGAL_ACTION:The action is not currently legal.".to_string(),
+        );
+    }
+    if !action_type.is_empty() {
+        let actual_type = action_type_of_id(action_id);
+        if actual_type != action_type {
+            return Err(
+                "ENGINE_ERROR:ILLEGAL_ACTION:The action is not currently legal.".to_string(),
+            );
+        }
+    }
+    let mut next = current.clone();
+    let events = apply_action_id(&mut next, db, action_id).map_err(|e| match e {
+        EngineError::GameFinished => {
+            "ENGINE_ERROR:GAME_FINISHED:The game has already ended.".to_string()
+        }
+        EngineError::StaleAction => {
+            "ENGINE_ERROR:STALE_ACTION:The action was generated for an older revision.".to_string()
+        }
+        EngineError::IllegalAction(msg) => {
+            format!("ENGINE_ERROR:ILLEGAL_ACTION:The action is not currently legal: {msg}")
+        }
+    })?;
+    crate::invariants::assert_transition_invariants_impl(current, &next, check_event_len, db)
+        .map_err(|e| e.to_string())?;
+    Ok((next, events))
+}
+
+pub fn action_type_of_id(action_id: &str) -> &'static str {
+    let rest = action_id
+        .split_once(':')
+        .map(|(_, r)| r)
+        .unwrap_or(action_id);
+    if rest.starts_with("mulligan:") {
+        "mulligan-decision"
+    } else if rest.starts_with("play:") {
+        "play-card"
+    } else if rest.starts_with("attach:") {
+        "attach-don"
+    } else if rest.starts_with("attack:") {
+        "attack"
+    } else if rest.starts_with("block:") {
+        "block"
+    } else if rest.starts_with("counter:") {
+        "counter"
+    } else if rest.starts_with("counter-event:") {
+        "activate-counter-event"
+    } else if rest.starts_with("activate:") {
+        "activate-main"
+    } else if rest.starts_with("effect:") {
+        "resolve-effect"
+    } else if rest.starts_with("trigger:") {
+        "resolve-trigger"
+    } else {
+        "pass"
+    }
 }

@@ -1,0 +1,19 @@
+[package]
+name = "open-optcg-node"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[lib]
+name = "open_optcg_node"
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "2", features = ["serde-json", "napi9"] }
+napi-derive = "2"
+open-optcg-compact = { path = "../compact-encoder" }
+open-optcg-engine = { path = "../engine-core" }
+serde_json = "1"
+
+[build-dependencies]
+napi-build = "2"

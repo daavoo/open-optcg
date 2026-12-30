@@ -1,5 +1,11 @@
 export { EngineError } from "./errors.js";
 export {
+  getEngineBackend,
+  initEngine,
+  isEngineReady,
+  syncCompactLeaderPriors,
+} from "#backend";
+export {
   applyAction,
   applyOfferedAction,
   createGame,
@@ -9,11 +15,20 @@ export {
   type GameTransitionEvent,
 } from "./engine.js";
 export {
+  battleAttackPower,
   canAttack,
-  counterEventPower,
   couldAttackThisTurn,
+  counterEventPower,
+  currentPower,
+  donPowerApplies,
+  effectiveCost,
+  fieldDonCount,
   hasKeyword,
-} from "./board.js";
+  leaderEffectsNegated,
+  playCostFromHand,
+  recordDeckTopKnowledge,
+  searchRevealIsPublic,
+} from "./rust-queries.js";
 export type { ResolvedDeck } from "@one-piece-sim/protocol";
 export type {
   ActiveAttack,
@@ -24,60 +39,31 @@ export type {
 } from "./model.js";
 
 export { GameService, type SavedGame } from "./service.js";
-
+export { DON_RETURNED_REACTIONS } from "./don-reactions.js";
 export {
-  battleAttackPower,
-  currentPower,
-  donPowerApplies,
-  effectiveCost,
-  recordDeckTopKnowledge,
-  searchRevealIsPublic,
-} from "./queries.js";
-export {
-  DON_RETURNED_REACTIONS,
-  fieldDonCount,
-  returnDonToDeck,
-} from "./don.js";
-export { playCostFromHand } from "./hand-price.js";
-
-export {
-  createOnKoResult,
-  createOnPlayEffect,
-  createTriggerResult,
-  getEffectOptions,
-  resolveEffect,
-} from "./effects.js";
-export {
-  executeMechanicProgram,
-  getMechanicChoiceOptions,
-  resolveMechanicChoice,
-  programBuffsOwnPowerForTheTurn,
   type MechanicInvocation,
   type MechanicProgram,
-} from "./mechanics.js";
+} from "./mechanic-dsl.js";
 export {
-  dispatchMechanicInvocations,
+  damageReplacementCards,
   donCountReaders,
   type DonCountReaders,
-  mechanicProgramCards,
-  mechanicProgramsByClause,
-  mechanicProgramEffects,
   getOnKoMechanicProgram,
   getOnPlayMechanicProgram,
   leaderWatcherCards,
+  mechanicProgramCards,
+  mechanicProgramEffects,
+  mechanicProgramsByClause,
   onOpponentAttackCards,
+  programBuffsOwnPowerForTheTurn,
   selfWhenRestedCards,
-} from "./card-mechanics.js";
+} from "./mechanics-meta.js";
 export {
   mergeSetMechanics,
   type MergedMechanics,
   type SetMechanics,
 } from "./mechanics/registry.js";
-export {
-  leaderEffectsNegated,
-  REMOVAL_IMMUNITIES,
-  STATIC_ABILITIES,
-} from "./static-abilities.js";
+export { REMOVAL_IMMUNITIES, STATIC_ABILITIES } from "./static-abilities.js";
 export { REACTION_RULES } from "./reaction-rules.js";
 export {
   activateMainPrograms,
@@ -96,8 +82,6 @@ export {
   whenAttackingPrograms,
   whenRestedPrograms,
 } from "./mechanics/index.js";
-export { damageReplacementCards } from "./damage-replacement.js";
-export { knockOut } from "./removal.js";
 
 export {
   cardLabel,

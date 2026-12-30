@@ -3,7 +3,6 @@ import {
   applyAction,
   battleAttackPower,
   createGame,
-  createOnKoResult,
   getLegalActions,
   observe,
   type GameState,
@@ -494,26 +493,43 @@ describe("implemented ST34 rules", () => {
     expect(state.players.p1.hand).toContainEqual(card("draw", "ST34-003"));
 
     state = scenario();
+    setTurnPlayer(state, "p2");
     state.players.p1.hand = [card("daifuku", "OP11-068")];
-    const katakuriEffect = createOnKoResult(
+    state.players.p1.board = [
+      { ...character("katakuri", "ST34-001"), rested: true },
+    ];
+    state.players.p2.board = [character("attacker", "ST31-004")];
+    state.phase = "counter";
+    state.activePlayer = "p1";
+    state.activeAttack = fabricatedAttack(state, {
+      attackerPlayerId: "p2",
+      defenderPlayerId: "p1",
+      attackerInstanceId: "attacker",
+      targetInstanceId: "katakuri",
+      attackPower: 9000,
+      counterPower: 0,
+    });
+    state = submit(
       state,
-      "p1",
-      card("katakuri", "ST34-001"),
-      "p2",
-    ).pending;
-    expect(katakuriEffect).toMatchObject({
+      requireAction(state, (action) => action.type === "pass"),
+    );
+    expect(state.pendingEffect).toMatchObject({
       kind: "mechanic-choice",
       sourceCardNumber: "ST34-001",
     });
-    state.pendingEffect = katakuriEffect;
-    state.activePlayer = "p1";
     expect(
       getLegalActions(state, "p1").flatMap((action) =>
         action.type === "resolve-effect" ? [action.optionId] : [],
       ),
     ).toContain("daifuku");
 
+    state = scenario();
+    setTurnPlayer(state, "p2");
     state.players.p1.hand = [card("cracker", "ST34-002")];
+    state.players.p1.board = [
+      { ...character("smoothie", "P-090"), rested: true },
+    ];
+    state.players.p2.board = [character("attacker", "ST31-004")];
     state.players.p1.restedDon = ["cost"];
     state.players.p2.activeDon = [
       "opponent-don-1",
@@ -521,22 +537,21 @@ describe("implemented ST34 rules", () => {
       "opponent-don-3",
       "opponent-don-4",
     ];
-    state.turnPlayerId = "p2";
+    state.phase = "counter";
+    state.activePlayer = "p1";
     state.activeAttack = fabricatedAttack(state, {
       attackerPlayerId: "p2",
       defenderPlayerId: "p1",
-      attackerInstanceId: "p2-leader",
+      attackerInstanceId: "attacker",
       targetInstanceId: "smoothie",
-      attackPower: 5000,
+      attackPower: 9000,
       counterPower: 0,
     });
-    const smoothieEffect = createOnKoResult(
+    state = submit(
       state,
-      "p1",
-      card("smoothie", "P-090"),
-      "p2",
-    ).pending;
-    expect(smoothieEffect).toMatchObject({
+      requireAction(state, (action) => action.type === "pass"),
+    );
+    expect(state.pendingEffect).toMatchObject({
       kind: "mechanic-choice",
       sourceCardNumber: "P-090",
     });

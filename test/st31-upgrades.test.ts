@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { cardFacts, requireKnownCard } from "@one-piece-sim/cards";
 import {
-  createOnKoResult,
+  applyAction,
   currentPower,
+  getLegalActions,
   hasKeyword,
   type GameState,
 } from "@one-piece-sim/engine-core";
@@ -38,18 +39,31 @@ describe("ST31 online upgrade card support", () => {
   });
 
   it("draws exactly one card when Sanji is K.O.'d", () => {
-    const state = board("OP10-005", P1_TURN);
+    const built = scenario()
+      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", "FIXTURE-BLUE")
+      .seed("st31-upgrades-seed")
+      .atTurn(P2_TURN, { active: "p2" })
+      .withBoard("p1", [character("upgrade", "OP10-005", { rested: true })])
+      .withBoard("p2", [character("attacker", "ST31-002")])
+      .withActiveAttack(
+        {
+          attackerPlayerId: "p2",
+          defenderPlayerId: "p1",
+          attackerInstanceId: "attacker",
+          targetInstanceId: "upgrade",
+          attackPower: 6000,
+          counterPower: 0,
+        },
+        "counter",
+      )
+      .build();
+    const state = built.state;
     const handCount = state.players.p1.hand.length;
+    const pass = getLegalActions(state, "p1").find((a) => a.type === "pass")!;
+    const after = applyAction(state, { ...pass, revision: state.revision }).state;
 
-    const result = createOnKoResult(
-      state,
-      "p1",
-      { instanceId: "upgrade", cardNumber: "OP10-005" },
-      "p2",
-    );
-
-    expect(result.pending).toBeNull();
-    expect(state.players.p1.hand).toHaveLength(handCount + 1);
+    expect(after.pendingEffect).toBeNull();
+    expect(after.players.p1.hand).toHaveLength(handCount + 1);
   });
 
   it("makes Chopper a 6k blocker only on the opponent's turn", () => {
