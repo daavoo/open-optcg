@@ -82,7 +82,7 @@ specific Leaders (`--lora 16 --lora-alpha 32`) via `sys1.cycle adapters`, or sol
   --lora 16 --lora-alpha 32 --leader OP18-060 \
   --meta-weights oplay-meta-stats.json \
   --iterations 24 --lr 4e-4 --lr-final 2e-5 \
-  --league 0.8 --matchup-power 1
+  --league 0.8
 ```
 
 Export an adapter for the app (~812 KB each):

@@ -249,7 +249,7 @@ class Rollouts:
         self, env, concurrent: int, workers: int, rules: float, rng, seed: str,
         league: League | None = None, league_share: float = 0.0,
         leader: str | None = None, deck_ids: list[str] | None = None,
-        mirror: float = 0.0, matchup_power: float = 0.0,
+        mirror: float = 0.0,
         teachers: dict[str, object] | None = None,
         specialists: dict[str, object] | None = None, exploiter_share: float = 0.0,
         variants: dict[str, list[str]] | None = None,
@@ -262,8 +262,6 @@ class Rollouts:
         self.league, self.league_share = league, league_share if league else 0.0
         self.deck_ids = list(deck_ids or [])
         self.mirror = mirror
-        self.matchup_power = matchup_power
-        self.vs_deck: dict[str, list[float]] = {}
         self.teachers = teachers or {}
         self.specialists = specialists or {}
         self.variants = {base: list(ids) for base, ids in (variants or {}).items() if ids}
@@ -368,14 +366,9 @@ class Rollouts:
             elif kind == "exploiter" and self.specialist_leaders:
                 pool = self.specialist_leaders
                 pw = np.array([self.leader_w[ldr] for ldr in pool], dtype=np.float64)
-                if self.matchup_power:
-                    pw = pw * np.array([(1 - self.vs_rate(ldr)) ** self.matchup_power for ldr in pool])
                 their_leader = str(self.rng.choice(pool, p=pw / pw.sum()))
             elif self.mirror > 0 and self.rng.random() < self.mirror:
                 their_leader = mine_leader
-            elif self.pilot_leader and kind in ("league", "rules") and self.matchup_power:
-                pw = self.leader_p * np.array([(1 - self.vs_rate(ldr)) ** self.matchup_power for ldr in self.leaders])
-                their_leader = str(self.rng.choice(self.leaders, p=pw / pw.sum()))
             else:
                 their_leader = str(self.rng.choice(self.leaders, p=self.leader_p))
 
@@ -396,13 +389,6 @@ class Rollouts:
         leader = self.leader_of_deck.get(key) or self.leaders_map.get(key) or key.split("#", 1)[0]
         policy = self.specialists.get(leader)
         return (f"specialist:{leader}", policy) if policy is not None else None
-
-    def vs_rate(self, leader: str) -> float:
-        wins, games = self.vs_deck.get(leader, (0.0, 0.0))
-        return (wins + 1) / (games + 2)
-
-    def vs_table(self) -> dict[str, list[float]]:
-        return {d: [round(self.vs_rate(d), 3), round(g[1], 1)] for d, g in sorted(self.vs_deck.items())}
 
     def begin(self, slot: int) -> None:
         """The slot's upcoming game has started: its seats and trajectories begin."""
@@ -460,10 +446,6 @@ class Rollouts:
                         if opponent[1].startswith("specialist:"):
                             self.results["specialist_games"] += 1
                             self.results["specialist_won"] += int(won)
-                        if decks and opponent[0] in decks:
-                            entry = self.vs_deck.setdefault(decks[opponent[0]], [0.0, 0.0])
-                            entry[0] = entry[0] * 0.995 + won
-                            entry[1] = entry[1] * 0.995 + 1
                 for seat, steps in zip(seats, trajectories):
                     if steps:
                         steps[-1]["reward"] = outcome(r, seat)
@@ -574,12 +556,11 @@ class Rollouts:
         part of it: a resumed run starts fresh ones, and since each slot's
         generation counter carries on, no seed is played twice. The generator
         is the trainer's own and is saved with it."""
-        return {"generation": self.generation, "results": self.results, "vs_deck": self.vs_deck}
+        return {"generation": self.generation, "results": self.results}
 
     def restore(self, state: dict) -> None:
         self.generation = list(state["generation"])
         self.results = dict(state["results"])
-        self.vs_deck = {d: list(v) for d, v in state.get("vs_deck", {}).items()}
 
 
 class Collector:
@@ -798,10 +779,6 @@ def build_parser() -> argparse.ArgumentParser:
         "--meta-weights",
         help=f"JSON Leader play shares (oplay-meta-stats.json or {{leader: weight}}), shared identically by both seats "
              f"(temper={META_TEMPER}, floor={META_FLOOR})",
-    )
-    parser.add_argument(
-        "--matchup-power", type=float, default=0.0,
-        help="PFSP exponent over opponent Leaders for exploiter and --leader runs: weight *= (1 - win rate) ** this",
     )
     parser.add_argument(
         "--teacher", nargs="*", default=[],
@@ -1093,7 +1070,7 @@ def main() -> None:
         print(f"opponent-adapters: {len(specialists)} Leaders -> {sorted(specialists)}", flush=True)
     rollouts = Rollouts(env, args.concurrent, args.workers, args.rules, rng, "cppo",
                         league=league, league_share=args.league, leader=args.leader, deck_ids=deck_ids,
-                        mirror=args.mirror, matchup_power=args.matchup_power, teachers=teachers,
+                        mirror=args.mirror, teachers=teachers,
                         specialists=specialists, exploiter_share=args.exploiter_share,
                         variants=deck_variants(env), meta_weights=meta_weights_map,
                         leaders_map=leaders,
@@ -1339,7 +1316,6 @@ def main() -> None:
                 "approx_kl": sums[3] / n, "clipped": sums[4] / n, "aux_loss": sums[5] / n,
                 **({"kick_loss": sums[6] / n, "kick": kick, "taught": sum("probs" in r for r in records),
                     "teacher_s": round(teacher_s, 1)} if args.teacher else {}),
-                **({"vs_deck": rollouts.vs_table()} if args.matchup_power else {}),
                 "steps": n, "stopped_early": stopped,
                 "collect_s": round(t1 - t0, 1), "train_s": round(t2 - t1, 1),
                 "iter_s": round(elapsed, 1),
