@@ -1,14 +1,13 @@
-"""A round-robin between checkpoints and the rules agents, fitted to Elo.
+"""A round-robin between checkpoints, fitted to Elo.
 
     .venv/bin/python -m sys1.ladder checkpoints/bc-17m-30k checkpoints/run2-ppo/iter-* \\
         checkpoints/run2-ppo/best --games 620
 
 Every pair of entries plays the same paired, seat-swapped games (`evaluate.
-head_to_head`; the rules agents enter through `play_vs_rules`), and the
-results are fitted to a Bradley-Terry model on the Elo scale with the rules
-agents pinned at 0. A single number against one fixed opponent cannot show a
-checkpoint that gains on the rules agents by exploiting them, or two that
-beat each other in a cycle; the matrix beside the ratings shows both.
+head_to_head`), and the results are fitted to a Bradley-Terry model on the Elo
+scale with the first entry pinned at 0. A single number against one fixed
+opponent cannot show two checkpoints that beat each other in a cycle; the
+matrix beside the ratings shows it.
 
 Results are kept in `--out` keyed by each checkpoint's weights file, so adding
 an entry plays only the pairs it is in, and a checkpoint rewritten in place
@@ -26,14 +25,10 @@ import numpy as np
 
 from .compact import CompactPolicy
 from .env import VectorEnv
-from .evaluate import head_to_head, play_vs_rules
-
-RULES = "rules"
+from .evaluate import head_to_head
 
 
 def key(entry: str) -> str:
-    if entry == RULES:
-        return RULES
     weights = Path(entry) / "weights.safetensors"
     stat = weights.stat()
     return f"{weights.resolve()}:{stat.st_size}:{int(stat.st_mtime)}"
@@ -68,14 +63,15 @@ def fit(names: list[str], wins: np.ndarray, anchor: int) -> tuple[np.ndarray, np
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("entries", nargs="+", help="checkpoint directories")
-    parser.add_argument("--no-rules", action="store_true", help="leave the rules agents out")
     parser.add_argument("--games", type=int, default=620, help="paired games per pair of entries")
     parser.add_argument("--seed", default="ladder")
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--out", default="checkpoints/ladder.json")
     args = parser.parse_args()
 
-    names = ([] if args.no_rules else [RULES]) + [str(Path(e)) for e in args.entries]
+    if len(args.entries) < 2:
+        raise SystemExit("need at least 2 checkpoints")
+    names = [str(Path(e)) for e in args.entries]
     keys = [key(name) for name in names]
     out = Path(args.out)
     store = json.loads(out.read_text()) if out.exists() else {}
@@ -90,16 +86,11 @@ def main() -> None:
         if cache_key(keys[i], keys[j]) not in results and cache_key(keys[j], keys[i]) not in results
     ]
     if todo:
-        policies = {i: CompactPolicy(Path(names[i])) for i in range(len(names)) if names[i] != RULES}
+        policies = {i: CompactPolicy(Path(names[i])) for i in range(len(names))}
         env = VectorEnv(args.workers)
         try:
             for i, j in todo:
-                if names[i] == RULES:
-                    i, j = j, i
-                if names[j] == RULES:
-                    r = play_vs_rules(policies[i], env, args.games, args.seed)
-                else:
-                    r = head_to_head(policies[i], policies[j], env, args.games, args.seed)
+                r = head_to_head(policies[i], policies[j], env, args.games, args.seed)
                 results[cache_key(keys[i], keys[j])] = {"wins": r["wins"], "losses": r["games"] - r["wins"]}
                 print(f"{names[i]} vs {names[j]}: {r['win_rate']:.3f} ± {r['ci95']:.3f}", flush=True)
                 out.write_text(json.dumps({"results": results}, indent=1))
@@ -118,8 +109,7 @@ def main() -> None:
     order = np.argsort(-ratings)
     labels = {i: chr(ord("A") + rank) for rank, i in enumerate(order)}
 
-    pinned = "the rules agents" if names[0] == RULES else names[0]
-    print(f"\n{'':3} {'Elo':>6} {'±':>4}  entry  ({pinned} pinned at 0)")
+    print(f"\n{'':3} {'Elo':>6} {'±':>4}  entry  ({names[0]} pinned at 0)")
     for i in order:
         print(f"{labels[i]:3} {ratings[i]:6.0f} {1.96 * errors[i]:4.0f}  {names[i]}")
     print("\nrow's win rate against column")

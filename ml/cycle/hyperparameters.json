@@ -41,9 +41,7 @@
     "lora": 16,
     "lora-alpha": 32,
     "aux-hidden": 0.1,
-    "save-every": 8,
-    "eval-every": 0,
-    "h2h-back": 0
+    "save-every": 8
   },
   "generalist": {
     "iterations": 180,
@@ -77,8 +75,6 @@
     "guard-every": 10,
     "guard-games": 2000,
     "guard-drop": 0.02,
-    "save-every": 10,
-    "eval-every": 0,
-    "h2h-back": 0
+    "save-every": 10
   }
 }

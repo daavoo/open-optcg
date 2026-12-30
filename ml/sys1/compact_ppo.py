@@ -50,8 +50,7 @@ from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION,
                       OPTION_NUMBERS, V2_ZONES, V9_OPTION_NUMBERS, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
                       check_version, collate, globals_of, kinds_of, known_cards, known_globals, known_options, known_zones, load_card_vectors,
                       load_widened, merge_lora, options_of, size_order, zones_of)
-from .evaluate import (DeckFilter, catalog, deck_leaders, deck_variants, head_to_head,
-                       paired_difference, play_vs_rules, read_deck_list)
+from .evaluate import DeckFilter, catalog, deck_leaders, deck_variants, head_to_head, read_deck_list
 from . import timers
 from .timers import timed
 
@@ -715,8 +714,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--concurrent", type=int, default=1024)
     parser.add_argument("--workers", type=int, default=14)
-    parser.add_argument("--eval-every", type=int, default=10, help="0: no checks, not even the start's")
-    parser.add_argument("--eval-games", type=int, default=1240)
     parser.add_argument("--eval-workers", type=int, default=6)
     parser.add_argument(
         "--guard-every", type=int, default=0,
@@ -729,11 +726,6 @@ def build_parser() -> argparse.ArgumentParser:
                         help="stop when the win rate against --init is below 0.5 minus this")
     parser.add_argument("--guard-decks", default=None,
                         help="a deck list: the guard plays only pairings with one of its decks")
-    parser.add_argument(
-        "--h2h-back", type=int, default=20,
-        help="each check also plays the checkpoint this many iterations older head to head (0: off)",
-    )
-    parser.add_argument("--h2h-games", type=int, default=2480)
     parser.add_argument(
         "--compute", choices=("bfloat16", "float32"), default="bfloat16",
         help="dtype of the blocks' activations in rollouts and updates; checks score the saved weights in float32",
@@ -1003,7 +995,7 @@ def main() -> None:
 
     rng = np.random.default_rng(1)
     env = VectorEnv(args.workers)
-    eval_env = VectorEnv(args.eval_workers)
+    eval_env = VectorEnv(args.eval_workers) if args.guard_every > 0 else None
     deck_ids, _ = catalog(env)
     league = None
     if args.league > 0:
@@ -1100,9 +1092,6 @@ def main() -> None:
         first = resume["iteration"] + 1
         print(f"resumed {out} after iteration {resume['iteration']}/{args.iterations}", flush=True)
     else:
-        if args.eval_every > 0:
-            start_eval = play_vs_rules(CompactPolicy(init), eval_env, args.eval_games, seed="ceval-0")
-            print(json.dumps({"iteration": 0, "eval_win_rate": start_eval["win_rate"]}), flush=True)
         save(out / "iter-0000")
 
     # A stop asked for is taken after the iteration in progress, whose games
@@ -1313,31 +1302,6 @@ def main() -> None:
                 "lr": float(optimizer.learning_rate.item() if hasattr(optimizer.learning_rate, "item") else optimizer.learning_rate),
                 **({"lr_next": lr_cur} if args.lr_kl > 0 else {}),
             }
-            if args.eval_every > 0 and iteration % args.eval_every == 0:
-                # The pool keeps playing on the bridge workers; evaluations use
-                # their own. They read the checkpoint back in float32, as the
-                # web pack runs it, whatever `--compute` trained it in.
-                seed = f"ceval-{iteration}"
-                save(out / f"iter-{iteration:04d}")
-                current = CompactPolicy(out / f"iter-{iteration:04d}")
-                now = play_vs_rules(current, eval_env, args.eval_games, seed=seed)
-                start = play_vs_rules(CompactPolicy(init), eval_env, args.eval_games, seed=seed)
-                gain, se, _ = paired_difference(now["outcomes"], start["outcomes"])
-                entry.update({"eval_win_rate": now["win_rate"], "start_eval_win_rate": start["win_rate"],
-                              "gain_vs_start": gain, "gain_vs_start_se": se})
-                if rollouts.pilot_leader:
-                    keys = {k for k, deck in now["piloted"].items() if deck.split("#", 1)[0] == rollouts.pilot_leader}
-                    mine = {k: now["outcomes"][k] for k in keys}
-                    gain, se, _ = paired_difference(mine, {k: start["outcomes"][k] for k in keys & start["outcomes"].keys()})
-                    entry.update({"pilot_eval_win_rate": float(np.mean(list(mine.values()))) if mine else None,
-                                  "pilot_gain_vs_start": gain, "pilot_gain_vs_start_se": se, "pilot_eval_games": len(mine)})
-                # Against the rules agents the gain can level off while the
-                # policy keeps improving at what they do not punish: the
-                # checkpoint `--h2h-back` iterations older is the other measure.
-                older = out / f"iter-{iteration - args.h2h_back:04d}"
-                if args.h2h_back > 0 and older.exists():
-                    duel = head_to_head(current, CompactPolicy(older), eval_env, args.h2h_games, seed=f"ch2h-{iteration}")
-                    entry.update({"h2h_back": older.name, "h2h_back_win_rate": duel["win_rate"], "h2h_back_ci95": duel["ci95"]})
             if args.save_every > 0 and iteration % args.save_every == 0:
                 save(out / f"iter-{iteration:04d}")
             if league and args.league_every > 0 and iteration % args.league_every == 0:
@@ -1382,7 +1346,8 @@ def main() -> None:
     finally:
         collector.close()
         env.close()
-        eval_env.close()
+        if eval_env is not None:
+            eval_env.close()
 
 
 if __name__ == "__main__":

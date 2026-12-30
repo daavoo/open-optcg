@@ -1,6 +1,4 @@
 import { readFileSync } from "node:fs";
-import type { Agent } from "@one-piece-sim/agents/local";
-import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
 import {
   LEADER_IDS,
   SELECTABLE_DECK_IDS,
@@ -47,12 +45,6 @@ export function trainingManifest(deckId: string): DeckManifest | undefined {
 
 export function resolveTrainingDeck(deckId: string): ResolvedDeck {
   return resolveDeck(deckId, EXTRA_DECKS[deckId]);
-}
-
-export function createTrainingRulesAgent(deckId: string): Agent {
-  const manifest = trainingManifest(deckId);
-  if (!manifest) throw new Error(`UNSUPPORTED_DECK: ${deckId}`);
-  return new RegistryRulesAgent(manifest.leader);
 }
 
 export function trainingDeckDivision(deckId: string): DeckDivision {

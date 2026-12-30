@@ -182,7 +182,7 @@ Before shipping a new generalist checkpoint:
 | `sys1.compact_ppo`         | Train generalist models and LoRA deck adapters                    |
 | `sys1.cycle`               | Orchestrate adapter waves, generalist rounds, gates, and exports  |
 | `sys1.card_vectors`        | Compute frozen Ettin-68M card vectors (`card_vectors.npy`)        |
-| `sys1.evaluate`            | Paired win rate vs rules agents or `--against` another checkpoint |
+| `sys1.evaluate`            | Paired head-to-head evaluation between checkpoints                |
 | `sys1.piloting`            | Paired piloting comparison across meta or untaught decks          |
 | `sys1.export_compact`      | Export float16 model pack (`scorer-model.json`) + standings       |
 | `sys1.export_adapter`      | Export a LoRA deck adapter (`scorer-adapter-<deck>.json`)         |
@@ -190,4 +190,3 @@ Before shipping a new generalist checkpoint:
 | `sys1.best_variants`       | Find the strongest build per Leader on identical seeds            |
 | `sys1.ladder`              | Elo ratings and win-rate matrix across checkpoints                |
 | `bridge/parity-compact.ts` | Verify TypeScript scorer matches MLX checkpoint                   |
-| `bridge/server.ts`         | Node worker stepping engine games for Python over stdio           |

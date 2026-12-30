@@ -87,7 +87,7 @@ def plan(base_decks: list[str], variants: dict[str, list[str]], field: dict[str,
 
 def outcomes_by_build(games: list[dict]) -> tuple[dict[str, dict[str, int]], int]:
     """Per build, per game "<opponent>|<rep>|<seat>": 1 if the build won.
-    Truncated games are left out, as `play_vs_rules` does."""
+    Truncated games are left out."""
     by_build: dict[str, dict[str, int]] = {}
     truncated = 0
     for game in games:

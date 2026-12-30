@@ -1,6 +1,6 @@
 """Games the scorer played, written as traces the browser app replays.
 
-    .venv/bin/python -m sys1.evaluate checkpoints/play --traces data/traces/play
+    .venv/bin/python -m sys1.evaluate checkpoints/new --against checkpoints/old --traces data/traces/play
 
 A trace is the app's JSONL export (`packages/web/src/diagnostics.ts`): a
 header naming the decks, seed and rules, then one line per action. The app
@@ -24,15 +24,19 @@ import json
 from pathlib import Path
 
 
+def _focus_seat(spec: dict) -> str:
+    return spec.get("learner") or ("p1" if spec["seats"]["p1"] == "a" else "p2")
+
+
 def annotated(game: dict) -> list[dict]:
     """The trace's actions, each scorer decision joined with its note.
 
     The bridge marks the decisions Python made with `offered`; `notes` holds
     one entry per such decision in the same order.
     """
-    learner = game["spec"]["learner"]
-    won = game["winner"] == learner
-    notes = iter([n for n in game["notes"] if n.get("seat", learner) == learner])
+    seat = _focus_seat(game["spec"])
+    won = game["winner"] == seat
+    notes = iter([n for n in game["notes"] if n.get("seat", seat) == seat])
     lines: list[dict] = []
     for action in game["trace"]["actions"]:
         line = {
@@ -43,7 +47,7 @@ def annotated(game: dict) -> list[dict]:
             "player": action["player"],
             "events": [],
         }
-        if "offered" in action and action["player"] == learner:
+        if "offered" in action and action["player"] == seat:
             note = next(notes)
             line["scorer"] = {
                 "options": [
@@ -63,8 +67,8 @@ def annotated(game: dict) -> list[dict]:
 def write_trace(game: dict, path: Path, checkpoint: str | None) -> list[dict]:
     """Writes one game as a trace; returns its scorer decisions."""
     spec = game["spec"]
-    learner = spec["learner"]
-    rules = "p2" if learner == "p1" else "p1"
+    seat = _focus_seat(spec)
+    other = "p2" if seat == "p1" else "p1"
     header = {
         "kind": "header",
         "version": 2,
@@ -72,14 +76,14 @@ def write_trace(game: dict, path: Path, checkpoint: str | None) -> list[dict]:
         "config": {
             "p1Deck": spec["p1"],
             "p2Deck": spec["p2"],
-            f"{learner}Controller": "scorer",
-            f"{rules}Controller": "rules",
+            f"{seat}Controller": "scorer",
+            f"{other}Controller": "scorer",
             "seed": spec["seed"],
             "startingPlayer": "random",
         },
         "rules": game["trace"]["rules"],
         "events": [],
-        "scorer": {"checkpoint": checkpoint, "seat": learner, "won": game["winner"] == learner},
+        "scorer": {"checkpoint": checkpoint, "seat": seat, "won": game["winner"] == seat},
     }
     # Preserve timeLimit in replay config so the app stops at the same turn limit instead of playing past it
     if "timeLimit" in game["trace"]:

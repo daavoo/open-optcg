@@ -1,16 +1,12 @@
-"""Win rate of a checkpoint against the rules agents across the whole catalog.
+"""Paired head-to-head evaluation between two checkpoints across the catalog.
 
-    .venv/bin/python -m sys1.evaluate checkpoints/bc-17m --games 620 --workers 12
-    .venv/bin/python -m sys1.evaluate checkpoints/new --against checkpoints/old
+    .venv/bin/python -m sys1.evaluate checkpoints/new --against checkpoints/old --games 620 --workers 12
 
 Every game pairs two distinct selectable decks. Each pairing is played twice
-on the same seed with the seats swapped -- the scorer pilots p1 in one and p2
-in the other against that deck's rules agent -- so deck strength and the
-first-player edge cancel and the number measures piloting. The pairings and
-seeds are fixed, so two checkpoints are compared on identical games.
-
-With `--against`, the same pairings are played between two checkpoints
-instead, each piloting both sides of every pairing (`head_to_head`).
+on the same seed with the seats swapped -- each checkpoint pilots p1 in one
+and p2 in the other -- so deck strength and the first-player edge cancel and
+the number measures piloting. The pairings and seeds are fixed, so comparisons
+run on identical games.
 
 `--exclude-decks FILE` plays only pairings with neither deck in the file,
 `--only-decks FILE` only those with at least one: with `heldout-decks.txt`,
@@ -166,9 +162,8 @@ def play(
     are abandoned. It is for cutting a long run short, not for a test.
 
     A spec is {p1, p2, seed, rules, seats}, where `seats` names the entry of
-    `policies` that plays each seat Python plays; the other seats are played by
-    their deck's rules agent on the worker. Each step scores every open
-    decision with the policy of the seat to move.
+    `policies` that plays each seat. Each step scores every open decision with
+    the policy of the seat to move.
 
     A spec with `record` comes back with `trace` (the bridge's action log) and
     `notes`: the probabilities and value the policy gave each of its own
@@ -293,120 +288,6 @@ def play(
     return finished
 
 
-def play_vs_rules(
-    policy: CompactPolicy | None,
-    env: VectorEnv,
-    games: int = 620,
-    seed: str = "eval",
-    sample: bool = False,
-    concurrent: int = 240,
-    on_decision=None,
-    decks: str = "all",
-    traces: Path | None = None,
-    trace_games: str = "losses",
-    checkpoint: str | None = None,
-    deck_filter: DeckFilter = DeckFilter(),
-) -> dict:
-    """The paired win rate against the rules agents, overall, per deck, and
-    per kind of pairing.
-
-    With `traces`, the games the policy lost (or all, with `trace_games`) are
-    written there as traces the app replays, with `index.json` listing each
-    game's steepest drops in the scorer's win estimate: see `traces.py`.
-
-    A pair of seat-swapped games that splits one each was decided by the
-    decks, not the pilot: the same deck won with either seat, so it says
-    nothing about how well the scorer plays. `split_rate` per kind is the share
-    of pairs that did, which is how little signal that kind carries.
-
-    With no `policy`, the rules agents play both seats of the same games: the
-    baseline a per-deck rate is read against. A deck's rate mixes the pilot
-    with the deck's strength against the opponents it drew, and only the
-    difference from the baseline on the same games is the pilot's.
-    """
-    _, divisions = playable_decks(env)
-    specs = []
-    for p1, p2, game_seed in pairings(env, games, seed, decks, deck_filter):
-        for learner, rules in (("p1", "p2"), ("p2", "p1")):
-            specs.append(
-                {"p1": p1, "p2": p2, "seed": game_seed, "rules": rules if policy else "both",
-                 "learner": learner, "seats": {learner: "policy"} if policy else {},
-                 **({"record": True} if traces and policy else {})}
-            )
-    started = time.perf_counter()
-    decisions = 0
-
-    def count(open_, actions):
-        nonlocal decisions
-        decisions += len(open_)
-        if on_decision:
-            on_decision(open_, actions)
-
-    wins = losses = truncated = 0
-    per_deck: dict[str, list[int]] = {}
-    per_pair: dict[str, list[int]] = {}
-    outcomes: dict[str, int] = {}
-    piloted: dict[str, str] = {}
-    written: list[dict] = []
-    if traces:
-        traces.mkdir(parents=True, exist_ok=True)
-    for game in play(env, specs, {"policy": policy} if policy else {}, sample, concurrent, count):
-        spec = game["spec"]
-        if game["truncated"]:
-            truncated += 1
-            continue
-        won = game["winner"] == spec["learner"]
-        wins += won
-        losses += not won
-        per_deck.setdefault(spec[spec["learner"]], []).append(int(won))
-        per_pair.setdefault(spec["seed"], []).append(int(won))
-        outcomes[f'{spec["seed"]}|{spec["learner"]}'] = int(won)
-        piloted[f'{spec["seed"]}|{spec["learner"]}'] = spec[spec["learner"]]
-        if "trace" in game and (trace_games == "all" or not won):
-            name = f'{spec["seed"]}-{spec["learner"]}.jsonl'
-            written.append({
-                "file": name,
-                "deck": spec[spec["learner"]],
-                "opponent": spec["p2" if spec["learner"] == "p1" else "p1"],
-                "decisions": write_trace(game, traces / name, checkpoint),
-            })
-
-    if traces:
-        (traces / "index.json").write_text(json.dumps(rank(written), indent=1))
-    by_kind: dict[str, dict] = {}
-    pair_kind = {spec["seed"]: kind(spec["p1"], spec["p2"], divisions) for spec in specs}
-    for pair_seed, results in per_pair.items():
-        entry = by_kind.setdefault(pair_kind[pair_seed], {"wins": 0, "games": 0, "pairs": 0, "splits": 0})
-        entry["wins"] += sum(results)
-        entry["games"] += len(results)
-        if len(results) == 2:
-            entry["pairs"] += 1
-            entry["splits"] += sum(results) == 1
-    for entry in by_kind.values():
-        entry["win_rate"] = entry["wins"] / max(1, entry["games"])
-        entry["split_rate"] = entry["splits"] / max(1, entry["pairs"])
-
-    played = wins + losses
-    rate = wins / max(1, played)
-    return {
-        "games": played,
-        "wins": wins,
-        "win_rate": rate,
-        "ci95": 1.96 * (rate * (1 - rate) / max(1, played)) ** 0.5,
-        "truncated": truncated,
-        "decisions": decisions,
-        "seconds": time.perf_counter() - started,
-        "per_deck": {deck: float(np.mean(r)) for deck, r in per_deck.items()},
-        "per_deck_n": {deck: len(r) for deck, r in per_deck.items()},
-        "divisions": divisions,
-        "by_kind": by_kind,
-        # Per game, keyed "<pair seed>|<learner seat>", for `paired_difference`.
-        "outcomes": outcomes,
-        # The deck the learner piloted in each of those games.
-        "piloted": piloted,
-    }
-
-
 def sprt(wins: int, losses: int, p0: float, p1: float, alpha: float = 0.05, beta: float = 0.05) -> str | None:
     """Wald's sequential test of win rate p0 against p1: "p0", "p1" or None (go on)."""
     llr = wins * np.log(p1 / p0) + losses * np.log((1 - p1) / (1 - p0))
@@ -418,9 +299,9 @@ def sprt(wins: int, losses: int, p0: float, p1: float, alpha: float = 0.05, beta
 
 
 def paired_difference(a: dict[str, int], b: dict[str, int]) -> tuple[float, float, int]:
-    """How much more often `a` won than `b` on the same games, from two
-    `play_vs_rules` results' `outcomes`: the mean difference, its standard
-    error, and the pairs it was read from.
+    """How much more often `a` won than `b` on the same games, from two outcome
+    maps keyed `"<pair seed>|<seat>"`: the mean difference, its standard error,
+    and the pairs it was read from.
 
     Both played the same seats of the same seeded games, so a game the decks
     decide comes out the same for both and cancels; what is left is the
@@ -448,13 +329,22 @@ def head_to_head(
     decks: str = "all",
     deck_filter: DeckFilter = DeckFilter(),
     rust_frozen: bool | None = None,
+    sample: bool = False,
+    traces: Path | None = None,
+    trace_games: str = "losses",
+    checkpoint: str | None = None,
 ) -> dict:
     """Paired games between two checkpoints: `a`'s win rate against `b`.
 
     Each pairing and seed is played twice, `a` on p1's deck and seat and then
-    on p2's, so deck strength and the first-player edge cancel, as against
-    the rules agents. Both play greedily, so a checkpoint against itself
+    on p2's, so deck strength and the first-player edge cancel. When `sample`
+    is False (default), both play greedily, so a checkpoint against itself
     scores exactly 0.5.
+
+    With `traces`, games `a` lost (or all, with `trace_games="all"`) are
+    written there as traces the app replays, with `index.json` listing each
+    game's steepest drops in `a`'s win estimate: see `traces.py`. Recording
+    traces forces Python-stepped scoring so per-decision `notes` are captured.
 
     With `gate`, the question is only whether `a` clears it, and the games
     stop as soon as a sequential test between `gate - margin` and `gate +
@@ -463,14 +353,18 @@ def head_to_head(
     The test treats games as independent, which the seat-swapped pairs are
     not quite: it errs slightly towards stopping early.
 
-    `decks` limits the games to one kind of pairing, as in `play_vs_rules`.
-    Within a division fewer pairs split 1-1 on deck strength alone, so the
-    same number of games says more about which checkpoint plays better.
+    `decks` limits the games to one kind of pairing (`all`, `featured`,
+    `starter`, or `cross`). Within a division fewer pairs split 1-1 on deck
+    strength alone, so the same number of games says more about which
+    checkpoint plays better.
     """
     specs = []
     for p1, p2, game_seed in pairings(env, games, seed, decks, deck_filter):
         for seats in ({"p1": "a", "p2": "b"}, {"p1": "b", "p2": "a"}):
-            specs.append({"p1": p1, "p2": p2, "seed": game_seed, "rules": "none", "seats": seats})
+            specs.append({
+                "p1": p1, "p2": p2, "seed": game_seed, "rules": "none", "seats": seats,
+                **({"record": True} if traces else {}),
+            })
     started = time.perf_counter()
 
     def tally(finished: list[dict]) -> tuple[int, int, int]:
@@ -489,9 +383,29 @@ def head_to_head(
         return sprt(wins, losses, gate - margin, gate + margin) is not None
 
     finished = play(
-        env, specs, {"a": a, "b": b}, concurrent=concurrent,
-        enough=enough if gate is not None else None, rust_frozen=rust_frozen,
+        env, specs, {"a": a, "b": b}, sample=sample, concurrent=concurrent,
+        enough=enough if gate is not None else None,
+        rust_frozen=False if traces else rust_frozen,
     )
+    if traces:
+        traces.mkdir(parents=True, exist_ok=True)
+        written: list[dict] = []
+        for game in finished:
+            if game["truncated"] or "trace" not in game:
+                continue
+            seats = game["spec"]["seats"]
+            seat = "p1" if seats["p1"] == "a" else "p2"
+            other = "p2" if seat == "p1" else "p1"
+            won = game["winner"] == seat
+            if trace_games == "all" or not won:
+                name = f'{game["spec"]["seed"]}-{seat}.jsonl'
+                written.append({
+                    "file": name,
+                    "deck": game["spec"][seat],
+                    "opponent": game["spec"][other],
+                    "decisions": write_trace(game, traces / name, checkpoint),
+                })
+        (traces / "index.json").write_text(json.dumps(rank(written), indent=1))
     wins, losses, truncated = tally(finished)
     # `a`'s record by the deck it piloted: whether it holds its own on every
     # deck, not only on average.
@@ -522,8 +436,8 @@ def head_to_head(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("checkpoint", nargs="?")
-    parser.add_argument("--against", help="a second checkpoint: paired head-to-head instead of the rules agents")
+    parser.add_argument("checkpoint")
+    parser.add_argument("--against", required=True, help="a second checkpoint for paired head-to-head")
     parser.add_argument("--games", type=int, default=620)
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--concurrent", type=int, default=240)
@@ -541,9 +455,6 @@ def main() -> None:
     parser.add_argument("--traces", help="a directory: write the games lost as traces the app replays")
     parser.add_argument("--trace-games", choices=["losses", "all"], default="losses")
     parser.add_argument(
-        "--baseline", action="store_true", help="the rules agents on both seats of the same games, no checkpoint"
-    )
-    parser.add_argument(
         "--rust-frozen", action="store_true",
         help="run model-vs-model head-to-head games purely inside Rust worker threads (0 Python step round-trips)",
     )
@@ -551,62 +462,27 @@ def main() -> None:
     deck_filter = DeckFilter.from_files(args.only_decks, args.exclude_decks, args.both_decks)
     rust_frozen = bool(args.rust_frozen or os.environ.get("SYS1_RUST_FROZEN") == "1")
 
-    if args.baseline:
-        env = VectorEnv(args.workers)
-        result = play_vs_rules(None, env, args.games, args.seed, concurrent=args.concurrent, decks=args.decks,
-                                deck_filter=deck_filter)
-        env.close()
-        if args.out:
-            Path(args.out).write_text(json.dumps({"checkpoint": "rules", **result}, indent=1))
-        print(f"rules agents on both seats: {result['games']} games")
-        return
-    if not args.checkpoint:
-        raise SystemExit("checkpoint is required unless --baseline is given")
     policy = CompactPolicy(Path(args.checkpoint))
+    other = CompactPolicy(Path(args.against))
     env = VectorEnv(args.workers)
-    if args.against:
-        other = CompactPolicy(Path(args.against))
-        result = head_to_head(policy, other, env, args.games, args.seed, args.concurrent, decks=args.decks,
-                              deck_filter=deck_filter, rust_frozen=rust_frozen)
+    try:
+        result = head_to_head(
+            policy, other, env, args.games, args.seed, args.concurrent, decks=args.decks,
+            deck_filter=deck_filter, rust_frozen=rust_frozen, sample=args.sample,
+            traces=Path(args.traces) if args.traces else None, trace_games=args.trace_games,
+            checkpoint=args.checkpoint,
+        )
+    finally:
         env.close()
-        if args.out:
-            Path(args.out).write_text(
-                json.dumps({"checkpoint": args.checkpoint, "against": args.against, **result}, indent=1)
-            )
-        print(
-            f"{result['games']} paired games: {args.checkpoint} won {result['wins']}, win rate "
-            f"{result['win_rate']:.3f} ± {result['ci95']:.3f} against {args.against} "
-            f"({result['truncated']} truncated, {result['seconds']:.0f}s)"
-        )
-        return
-    result = play_vs_rules(
-        policy, env, args.games, args.seed, args.sample, args.concurrent, decks=args.decks,
-        traces=Path(args.traces) if args.traces else None, trace_games=args.trace_games,
-        checkpoint=args.checkpoint, deck_filter=deck_filter,
-    )
-    env.close()
     if args.out:
-        Path(args.out).write_text(json.dumps({"checkpoint": args.checkpoint, **result}, indent=1))
-    print(
-        f"{result['games']} games vs rules agents: {result['wins']} won, win rate "
-        f"{result['win_rate']:.3f} ± {result['ci95']:.3f} ({result['truncated']} truncated, "
-        f"{result['decisions']} scored decisions, {result['seconds']:.0f}s)"
-    )
-    print("by kind of pairing (split: the same deck won both seats, so the pilot did not decide it)")
-    for name, entry in sorted(result["by_kind"].items()):
-        print(
-            f"  {name:9s} win rate {entry['win_rate']:.3f} over {entry['games']:4d} games, "
-            f"split {entry['split_rate']:.2f} of {entry['pairs']} pairs"
+        Path(args.out).write_text(
+            json.dumps({"checkpoint": args.checkpoint, "against": args.against, **result}, indent=1)
         )
-    for division in ("featured", "starter"):
-        decks = [d for d in result["per_deck"] if result["divisions"][d] == division]
-        if not decks:
-            continue
-        n = sum(result["per_deck_n"][d] for d in decks)
-        rate = sum(result["per_deck"][d] * result["per_deck_n"][d] for d in decks) / n
-        print(f"{division} decks piloted: win rate {rate:.3f} over {n} games")
-        for deck in sorted(decks, key=lambda d: -result["per_deck"][d]):
-            print(f"  {result['per_deck'][deck]:.2f} n={result['per_deck_n'][deck]:3d}  {deck}")
+    print(
+        f"{result['games']} paired games: {args.checkpoint} won {result['wins']}, win rate "
+        f"{result['win_rate']:.3f} ± {result['ci95']:.3f} against {args.against} "
+        f"({result['truncated']} truncated, {result['seconds']:.0f}s)"
+    )
 
 
 if __name__ == "__main__":

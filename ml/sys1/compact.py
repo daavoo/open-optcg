@@ -48,7 +48,7 @@ V2_ZONES = 24
 V3_ZONE_INIT = (13, 21, 18, None)
 POOLED_ZONES = (16, 17)
 
-# Wire layout from bridge/privileged.ts: op hand/Life (35..48) and my Life/top5 (9..22); aux head only, never read in play.
+# Wire layout from rust/compact-encoder: op hand/Life (35..48) and my Life/top5 (9..22); aux head only, never read in play.
 HIDDEN_INDICES = (*range(35, 49), *range(9, 23))
 AUX_DIM = len(HIDDEN_INDICES)
 TYPES = 11

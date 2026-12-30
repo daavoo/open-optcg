@@ -3,8 +3,7 @@
 Default and sole vector backend for `env.VectorEnv`. All stepping, trace
 recording, main-phase TableSnapshot export/import, optional in-process frozen
 opponent scoring, and compact v10 feature encoding run in parallel on Rust
-threads with the Python GIL released, returning NumPy arrays in `env.unpack`
-layout. TypeScript heuristic `rules` seats lazily spawn `env.RulesNodeEnv`.
+threads with the Python GIL released, returning NumPy arrays directly.
 """
 
 from __future__ import annotations
@@ -306,6 +305,7 @@ class RustVectorEnv:
             self._lib.optcg_result_free(res_ptr)
 
     def _call_reset(self, specs: list[dict]) -> list[dict]:
+        _validate_specs(specs)
         raw = json.dumps(specs).encode("utf-8")
         res = self._lib.optcg_env_reset(self._env, raw, len(raw))
         return self._unpack_result(res)
@@ -322,6 +322,7 @@ class RustVectorEnv:
                 count,
             )
             return self._unpack_result(res)
+        _validate_specs(nexts.values())
         entries = []
         for game_id, action_idx in actions.items():
             item: dict = {"id": int(game_id), "action": int(action_idx)}
@@ -458,149 +459,8 @@ def pack_policy_to_dict(policy, cards_path: Path | None = None) -> dict:
     }
 
 
-def _needs_node_backend(spec: dict) -> bool:
-    return spec.get("rules", "none") not in (None, "", "none")
-
-
-class HybridVectorEnv:
-    """Routes games to RustVectorEnv and lazily sends TS rules-bot games to Node.
-
-    Pure model-vs-model runs (including `record=True` trace exports, `TableSnapshot`
-    export/import, and frozen in-process Rust scorers) never spawn Node workers.
-    Mixed PPO rollouts send `rules == \"none\"` slots to Rust and
-    `rules in (\"p1\", \"p2\", \"both\")` slots to a small fallback `RulesNodeEnv`,
-    handling cross-backend `next` resets transparently.
-    """
-
-    def __init__(self, workers: int = 8):
-        self._workers = max(1, workers)
-        self._rust = RustVectorEnv(self._workers)
-        self._node = None
-        self._slot_backend: dict[int, str] = {}
-        self._next_token = 1
-        self._pending: dict[int, tuple[list[tuple[str, list[int]]], dict[int, tuple[dict, str]]]] = {}
-
-    def _ensure_node(self):
-        if self._node is None:
-            from .env import RulesNodeEnv
-
-            raw = os.environ.get("SYS1_RULES_WORKERS")
-            node_workers = int(raw) if raw else max(1, min(self._workers, 2))
-            self._node = RulesNodeEnv(max(1, node_workers))
-        return self._node
-
-    def load_scorer(
-        self,
-        pack: str | Path | dict,
-        adapter: str | Path | dict | None = None,
-    ) -> int:
-        return self._rust.load_scorer(pack, adapter)
-
-    def drop_scorer(self, scorer_id: int) -> bool:
-        return self._rust.drop_scorer(scorer_id)
-
-    def load_policy(self, policy) -> int:
-        return self._rust.load_policy(policy)
-
-    def decks_info(self) -> dict:
-        return self._rust.decks_info()
-
-    def reset(self, specs: list[dict]) -> list[dict]:
-        rust_specs: list[dict] = []
-        node_specs: list[dict] = []
-        for spec in specs:
-            if _needs_node_backend(spec):
-                self._slot_backend[int(spec["id"])] = "node"
-                node_specs.append(spec)
-            else:
-                self._slot_backend[int(spec["id"])] = "rust"
-                rust_specs.append(spec)
-        results: list[dict] = []
-        if rust_specs:
-            results.extend(self._rust.reset(rust_specs))
-        if node_specs:
-            results.extend(self._ensure_node().reset(node_specs))
-        return results
-
-    def step(self, actions: dict[int, int]) -> list[dict]:
-        return self.receive(self.send_step(actions))
-
-    def send_step(self, actions: dict[int, int], nexts: dict[int, dict] | None = None) -> list[int]:
-        rust_actions: dict[int, int] = {}
-        node_actions: dict[int, int] = {}
-        rust_nexts: dict[int, dict] = {}
-        node_nexts: dict[int, dict] = {}
-        cross_nexts: dict[int, tuple[dict, str]] = {}
-
-        for game_id, action in actions.items():
-            gid = int(game_id)
-            backend = self._slot_backend.get(gid, "rust")
-            if backend == "node":
-                node_actions[gid] = action
-            else:
-                rust_actions[gid] = action
-            if nexts and game_id in nexts:
-                spec = nexts[game_id]
-                target = "node" if _needs_node_backend(spec) else "rust"
-                if target == backend:
-                    if backend == "node":
-                        node_nexts[gid] = spec
-                    else:
-                        rust_nexts[gid] = spec
-                else:
-                    cross_nexts[gid] = (spec, target)
-
-        sub_tokens: list[tuple[str, list[int]]] = []
-        if rust_actions:
-            sub_tokens.append(("rust", self._rust.send_step(rust_actions, rust_nexts or None)))
-        if node_actions:
-            sub_tokens.append(("node", self._ensure_node().send_step(node_actions, node_nexts or None)))
-        token = self._next_token
-        self._next_token += 1
-        self._pending[token] = (sub_tokens, cross_nexts)
-        return [token]
-
-    def receive(self, workers: list[int]) -> list[dict]:
-        results: list[dict] = []
-        for token in workers:
-            sub_tokens, cross_nexts = self._pending.pop(token)
-            batch: list[dict] = []
-            for backend, inner in sub_tokens:
-                if backend == "rust":
-                    batch.extend(self._rust.receive(inner))
-                else:
-                    batch.extend(self._ensure_node().receive(inner))
-            if cross_nexts:
-                rust_resets: list[dict] = []
-                node_resets: list[dict] = []
-                by_id = {int(r["id"]): r for r in batch}
-                for gid, (spec, target) in cross_nexts.items():
-                    entry = by_id.get(gid)
-                    if entry is None or not entry.get("done"):
-                        continue
-                    self._slot_backend[gid] = target
-                    if target == "node":
-                        node_resets.append(spec)
-                    else:
-                        rust_resets.append(spec)
-                reset_map: dict[int, dict] = {}
-                if rust_resets:
-                    for item in self._rust.reset(rust_resets):
-                        reset_map[int(item["id"])] = item
-                if node_resets:
-                    for item in self._ensure_node().reset(node_resets):
-                        reset_map[int(item["id"])] = item
-                for gid, reset_entry in reset_map.items():
-                    if gid in by_id:
-                        by_id[gid]["next"] = reset_entry
-            results.extend(batch)
-        return results
-
-    def close(self) -> None:
-        self._rust.close()
-        if self._node is not None:
-            self._node.close()
-            self._node = None
-
-    def __del__(self) -> None:
-        self.close()
+def _validate_specs(specs) -> None:
+    for spec in specs:
+        rules = spec.get("rules", "none")
+        if rules not in (None, "", "none"):
+            raise ValueError(f"RustVectorEnv only supports model seats (got rules={rules!r})")
