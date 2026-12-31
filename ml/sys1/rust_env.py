@@ -128,6 +128,15 @@ def _bind_lib(lib_path: Path) -> ctypes.CDLL:
     ]
     lib.optcg_env_step_fast.restype = ctypes.c_void_p
 
+    lib.optcg_env_load_states.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+    lib.optcg_env_load_states.restype = ctypes.c_void_p
+
+    lib.optcg_env_fork.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+    lib.optcg_env_fork.restype = ctypes.c_void_p
+
+    lib.optcg_env_drop.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+    lib.optcg_env_drop.restype = ctypes.c_size_t
+
     lib.optcg_result_entries_ptr.argtypes = [ctypes.c_void_p]
     lib.optcg_result_entries_ptr.restype = ctypes.POINTER(_CResultEntry)
 
@@ -357,8 +366,33 @@ class RustVectorEnv:
         res = self._lib.optcg_env_step(self._env, raw, len(raw))
         return self._unpack_result(res)
 
+    def _call_load_states(self, specs: list[dict]) -> list[dict]:
+        raw = json.dumps(specs).encode("utf-8")
+        res = self._lib.optcg_env_load_states(self._env, raw, len(raw))
+        return self._unpack_result(res)
+
+    def _call_fork(self, specs: list[dict]) -> list[dict]:
+        raw = json.dumps(specs).encode("utf-8")
+        res = self._lib.optcg_env_fork(self._env, raw, len(raw))
+        return self._unpack_result(res)
+
+    def _call_drop(self, ids: list[int]) -> int:
+        raw = json.dumps([int(i) for i in ids]).encode("utf-8")
+        return int(self._lib.optcg_env_drop(self._env, raw, len(raw)))
+
     def reset(self, specs: list[dict]) -> list[dict]:
         return self._call_reset(specs)
+
+    def load_states(self, specs: list[dict]) -> list[dict]:
+        return self._exec.submit(self._call_load_states, specs).result()
+
+    def fork(self, specs: list[dict]) -> list[dict]:
+        return self._exec.submit(self._call_fork, specs).result()
+
+    def drop_slots(self, ids: list[int]) -> int:
+        if not ids:
+            return 0
+        return self._exec.submit(self._call_drop, ids).result()
 
     def step(self, actions: dict[int, int]) -> list[dict]:
         return self._call_step(actions, None)

@@ -13,7 +13,8 @@ use open_optcg_engine::create_game::{
 use open_optcg_engine::engine::apply_action_id;
 use open_optcg_engine::fx::FxHashMap;
 use open_optcg_engine::mechanic_dsl::PlayerId;
-use open_optcg_engine::model::{GameState, Phase, TimeLimitState};
+use open_optcg_engine::model::{CardInstance, GameState, Phase, PlayerState, TimeLimitState};
+use open_optcg_engine::rng::{seed_rng, shuffle};
 use open_optcg_scorer::{load_compact, CompactModel};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -176,6 +177,24 @@ struct StepEntry {
     id: u64,
     action: usize,
     next: Option<ResetSpec>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LoadStateSpec {
+    id: u64,
+    state: GameState,
+    p1: Option<String>,
+    p2: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ForkSpec {
+    source_id: u64,
+    target_id: u64,
+    action: Option<usize>,
+    determinize_seed: Option<String>,
 }
 
 #[derive(Default)]
@@ -1138,6 +1157,414 @@ pub unsafe extern "C" fn optcg_env_step_fast(
             .collect()
     };
     run_step_batch(pool, actions)
+}
+
+fn determinize_for_viewer(state: &mut GameState, viewer: PlayerId, seed_str: &str, _db: &CardDb) {
+    if state.pending_trigger.is_some() {
+        return;
+    }
+    let can_shuffle_own_deck = state.pending_effect.is_none();
+    state.recorded_shuffles = None;
+    let mut rng = seed_rng(seed_str);
+    let opp = viewer.opponent();
+
+    let known_own_top = state
+        .players
+        .get(viewer)
+        .known_own_deck_top
+        .as_ref()
+        .map(|c| c.instance_id.clone());
+    let known_opp_top = state
+        .players
+        .get(viewer)
+        .known_opponent_deck_top
+        .as_ref()
+        .map(|c| c.instance_id.clone());
+
+    {
+        let vp = state.players.get_mut(viewer);
+        let pin_own = if can_shuffle_own_deck {
+            usize::from(
+                known_own_top
+                    .as_ref()
+                    .is_some_and(|id| vp.deck.first().is_some_and(|t| &t.instance_id == id)),
+            )
+        } else {
+            vp.deck.len()
+        };
+        let mut pool: Vec<CardInstance> = Vec::new();
+        for mut c in vp.deck.drain(pin_own..) {
+            c.face_up = None;
+            pool.push(c);
+        }
+        let mut face_down_slots: Vec<(usize, Option<bool>)> = Vec::new();
+        for (idx, c) in vp.life.iter().enumerate() {
+            if c.face_up != Some(true) {
+                face_down_slots.push((idx, c.face_up));
+                let mut stripped = c.clone();
+                stripped.face_up = None;
+                pool.push(stripped);
+            }
+        }
+        let (mut shuffled, next_rng) = shuffle(&pool, rng);
+        rng = next_rng;
+        for (idx, orig_fu) in face_down_slots {
+            if let Some(mut card) = shuffled.pop() {
+                card.face_up = orig_fu;
+                vp.life[idx] = card;
+            }
+        }
+        vp.deck.extend(shuffled);
+    }
+
+    {
+        let op = state.players.get_mut(opp);
+        let pin_opp = usize::from(
+            known_opp_top
+                .as_ref()
+                .is_some_and(|id| op.deck.first().is_some_and(|t| &t.instance_id == id)),
+        );
+        let hand_count = op.hand.len();
+        let mut pool: Vec<CardInstance> = Vec::new();
+        for mut c in op.hand.drain(..) {
+            c.face_up = None;
+            pool.push(c);
+        }
+        for mut c in op.deck.drain(pin_opp..) {
+            c.face_up = None;
+            pool.push(c);
+        }
+        let mut face_down_slots: Vec<(usize, Option<bool>)> = Vec::new();
+        for (idx, c) in op.life.iter().enumerate() {
+            if c.face_up != Some(true) {
+                face_down_slots.push((idx, c.face_up));
+                let mut stripped = c.clone();
+                stripped.face_up = None;
+                pool.push(stripped);
+            }
+        }
+        let (mut shuffled, next_rng) = shuffle(&pool, rng);
+        rng = next_rng;
+        for (idx, orig_fu) in face_down_slots {
+            if let Some(mut card) = shuffled.pop() {
+                card.face_up = orig_fu;
+                op.life[idx] = card;
+            }
+        }
+        for _ in 0..hand_count {
+            if let Some(card) = shuffled.pop() {
+                op.hand.push(card);
+            }
+        }
+        op.deck.extend(shuffled);
+        op.known_own_deck_top = None;
+        op.known_opponent_deck_top = None;
+    }
+
+    state.rng_state = rng;
+}
+
+fn counts_from_player(p: &PlayerState) -> FxHashMap<String, i32> {
+    let mut m: FxHashMap<String, i32> = FxHashMap::default();
+    for c in p
+        .deck
+        .iter()
+        .chain(p.hand.iter())
+        .chain(p.life.iter())
+        .chain(p.trash.iter())
+    {
+        *m.entry(c.card_number.clone()).or_insert(0) += 1;
+    }
+    for c in &p.board {
+        *m.entry(c.card_number.clone()).or_insert(0) += 1;
+    }
+    if let Some(ref st) = p.stage {
+        *m.entry(st.card_number.clone()).or_insert(0) += 1;
+    }
+    m
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn optcg_env_load_states(
+    env: *mut EnvPool,
+    req_ptr: *const u8,
+    req_len: usize,
+) -> *mut EnvResult {
+    if env.is_null() || req_ptr.is_null() {
+        return make_error_result("null pointer".to_string());
+    }
+    let pool = &mut *env;
+    let bytes = slice::from_raw_parts(req_ptr, req_len);
+    let specs: Vec<LoadStateSpec> = match serde_json::from_slice(bytes) {
+        Ok(s) => s,
+        Err(e) => return make_error_result(format!("load_states parse error: {e}")),
+    };
+    let mut packed = Vec::with_capacity(specs.len());
+    for mut spec in specs {
+        spec.state.fast_events = true;
+        let starting = spec.state.active_player;
+        let p1_counts = counts_from_player(spec.state.players.get(PlayerId::P1));
+        let p2_counts = counts_from_player(spec.state.players.get(PlayerId::P2));
+        let p1_id = spec.p1.unwrap_or_else(|| {
+            spec.state
+                .players
+                .get(PlayerId::P1)
+                .leader_card_number
+                .clone()
+        });
+        let p2_id = spec.p2.unwrap_or_else(|| {
+            spec.state
+                .players
+                .get(PlayerId::P2)
+                .leader_card_number
+                .clone()
+        });
+        let mut slot = GameSlot {
+            id: spec.id,
+            state: spec.state,
+            starting,
+            actions: 0,
+            pending: Vec::new(),
+            own_decks: [p1_counts, p2_counts],
+            p1_id: p1_id.clone(),
+            p2_id: p2_id.clone(),
+            frozen: [None, None],
+            rng_state: 0,
+            log: None,
+            last_snapshot_turn: None,
+        };
+        let mut floats = Vec::new();
+        match advance_slot(
+            &mut slot,
+            &pool.db,
+            &pool.assets,
+            pool.features,
+            pool.include_privileged,
+            pool.include_snapshots,
+            &mut floats,
+        ) {
+            Ok(mut entry) => {
+                entry.p1 = Some(p1_id);
+                entry.p2 = Some(p2_id);
+                if !entry.done {
+                    pool.slots.insert(slot.id, slot);
+                } else {
+                    pool.slots.remove(&slot.id);
+                }
+                packed.push((entry, floats));
+            }
+            Err(e) => {
+                pool.slots.remove(&slot.id);
+                packed.push((
+                    ResultEntry {
+                        id: spec.id,
+                        done: true,
+                        truncated: Some(true),
+                        error: Some(e),
+                        ..Default::default()
+                    },
+                    floats,
+                ));
+            }
+        }
+    }
+    pack_batch(packed)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn optcg_env_fork(
+    env: *mut EnvPool,
+    req_ptr: *const u8,
+    req_len: usize,
+) -> *mut EnvResult {
+    if env.is_null() || req_ptr.is_null() {
+        return make_error_result("null pointer".to_string());
+    }
+    let pool = &mut *env;
+    let bytes = slice::from_raw_parts(req_ptr, req_len);
+    let specs: Vec<ForkSpec> = match serde_json::from_slice(bytes) {
+        Ok(s) => s,
+        Err(e) => return make_error_result(format!("fork parse error: {e}")),
+    };
+    let n = specs.len();
+    let threads = pool.num_threads.min(n.max(1));
+    let chunk_size = n.div_ceil(threads).max(1);
+    let db = &pool.db;
+    let assets = &pool.assets;
+    let features = pool.features;
+    let include_privileged = pool.include_privileged;
+    let include_snapshots = pool.include_snapshots;
+    let slots_ref = &pool.slots;
+
+    let mut chunk_outputs: Vec<Vec<SlotOutput>> = Vec::with_capacity(threads);
+    std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for chunk in specs.chunks(chunk_size) {
+            handles.push(scope.spawn(move || {
+                let mut local = Vec::with_capacity(chunk.len());
+                for req in chunk {
+                    let mut floats = Vec::new();
+                    let Some(src) = slots_ref.get(&req.source_id) else {
+                        local.push((
+                            None,
+                            ResultEntry {
+                                id: req.target_id,
+                                done: true,
+                                truncated: Some(true),
+                                error: Some(format!("Unknown source game {}", req.source_id)),
+                                ..Default::default()
+                            },
+                            floats,
+                        ));
+                        continue;
+                    };
+                    if req.action.is_none() && req.determinize_seed.is_none() {
+                        let snap = GameSlot {
+                            id: req.target_id,
+                            state: src.state.clone(),
+                            starting: src.starting,
+                            actions: src.actions,
+                            pending: src.pending.clone(),
+                            own_decks: src.own_decks.clone(),
+                            p1_id: src.p1_id.clone(),
+                            p2_id: src.p2_id.clone(),
+                            frozen: [None, None],
+                            rng_state: 0,
+                            log: None,
+                            last_snapshot_turn: None,
+                        };
+                        let entry = ResultEntry {
+                            id: req.target_id,
+                            done: false,
+                            turn: snap.state.turn,
+                            ..Default::default()
+                        };
+                        local.push((Some(snap), entry, floats));
+                        continue;
+                    }
+                    let mut child = GameSlot {
+                        id: req.target_id,
+                        state: src.state.clone(),
+                        starting: src.starting,
+                        actions: src.actions,
+                        pending: Vec::new(),
+                        own_decks: src.own_decks.clone(),
+                        p1_id: src.p1_id.clone(),
+                        p2_id: src.p2_id.clone(),
+                        frozen: [None, None],
+                        rng_state: 0,
+                        log: None,
+                        last_snapshot_turn: None,
+                    };
+                    if let Some(ref det_seed) = req.determinize_seed {
+                        let viewer = child.state.active_player;
+                        determinize_for_viewer(&mut child.state, viewer, det_seed, db);
+                    }
+                    if let Some(act_idx) = req.action {
+                        let Some(chosen) = src.pending.get(act_idx).cloned() else {
+                            local.push((
+                                None,
+                                ResultEntry {
+                                    id: req.target_id,
+                                    done: true,
+                                    truncated: Some(true),
+                                    error: Some(format!(
+                                        "source {}: no pending action {}",
+                                        req.source_id, act_idx
+                                    )),
+                                    ..Default::default()
+                                },
+                                floats,
+                            ));
+                            continue;
+                        };
+                        if let Err(e) = apply_action_id(&mut child.state, db, &chosen) {
+                            local.push((
+                                None,
+                                ResultEntry {
+                                    id: req.target_id,
+                                    done: true,
+                                    truncated: Some(true),
+                                    error: Some(format!("fork apply error on {chosen}: {e:?}")),
+                                    ..Default::default()
+                                },
+                                floats,
+                            ));
+                            continue;
+                        }
+                        child.actions += 1;
+                    }
+                    match advance_slot(
+                        &mut child,
+                        db,
+                        assets,
+                        features,
+                        include_privileged,
+                        include_snapshots,
+                        &mut floats,
+                    ) {
+                        Ok(entry) => {
+                            let keep = if entry.done { None } else { Some(child) };
+                            local.push((keep, entry, floats));
+                        }
+                        Err(e) => {
+                            local.push((
+                                None,
+                                ResultEntry {
+                                    id: req.target_id,
+                                    done: true,
+                                    truncated: Some(true),
+                                    error: Some(e),
+                                    ..Default::default()
+                                },
+                                floats,
+                            ));
+                        }
+                    }
+                }
+                local
+            }));
+        }
+        for h in handles {
+            chunk_outputs.push(h.join().unwrap_or_default());
+        }
+    });
+
+    let mut packed = Vec::with_capacity(n);
+    for chunk in chunk_outputs {
+        for (slot_opt, entry, floats) in chunk {
+            if let Some(slot) = slot_opt {
+                pool.slots.insert(slot.id, slot);
+            } else {
+                pool.slots.remove(&entry.id);
+            }
+            packed.push((entry, floats));
+        }
+    }
+    pack_batch(packed)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn optcg_env_drop(
+    env: *mut EnvPool,
+    req_ptr: *const u8,
+    req_len: usize,
+) -> usize {
+    if env.is_null() || req_ptr.is_null() {
+        return 0;
+    }
+    let pool = &mut *env;
+    let bytes = slice::from_raw_parts(req_ptr, req_len);
+    let Ok(ids) = serde_json::from_slice::<Vec<u64>>(bytes) else {
+        return 0;
+    };
+    let mut removed = 0usize;
+    for id in ids {
+        if pool.slots.remove(&id).is_some() {
+            removed += 1;
+        }
+    }
+    removed
 }
 
 #[no_mangle]
