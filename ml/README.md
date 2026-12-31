@@ -71,9 +71,16 @@ uv venv --python 3.12 .venv && uv sync --all-groups
 `compact_ppo` and `compact train` automatically select `--device cuda`, enable
 TF32 + `bfloat16` + fused AdamW, and wrap forward/loss with
 `torch.compile(..., dynamic=True)` (override with `--device` or
-`--compile` / `--no-compile`). On a 24–80 GB GPU with many vCPUs, scale up
-`--workers` (match vCPUs minus 2), `--concurrent` (e.g. `1024`–`2048`), and
-`--micro` (e.g. `1024`–`4096`) to keep the GPU saturated.
+`--compile` / `--no-compile`). By default, frozen league `init` and compatible
+same-base LoRA specialist opponent seats are packed into a single compiled GPU
+`BatchedLoraPolicy` (with single-H2D contiguous-slice dispatch grouped by
+encoding signature), active slots step via binary `optcg_env_step_fast`, and
+`--teacher` kickstarting shares one compiled GPU runner per architecture via
+`TeacherPool`. Pass `--rust-opponents` to run frozen opponents on Rust worker
+CPU threads instead (opt-in for CPU-heavy hosts).
+On a 32-vCPU L40S / H100 host, scale up `--workers` (e.g. `24`),
+`--concurrent` (e.g. `1536`), and `--micro` (e.g. `1024`) to keep both CPU and
+GPU saturated.
 
 ## Training Cycle (Adapters → Generalist)
 

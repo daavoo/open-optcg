@@ -324,18 +324,28 @@ class RustVectorEnv:
         res = self._lib.optcg_env_reset(self._env, raw, len(raw))
         return self._unpack_result(res)
 
-    def _call_step(self, actions: dict[int, int], nexts: dict[int, dict] | None) -> list[dict]:
+    def _call_step(
+        self,
+        actions: dict[int, int],
+        nexts: dict[int, dict] | None,
+        resets: list[dict] | None = None,
+    ) -> list[dict]:
         if not nexts:
-            count = len(actions)
-            ids = np.fromiter((int(k) for k in actions.keys()), dtype=np.uint64, count=count)
-            acts = np.fromiter((int(v) for v in actions.values()), dtype=np.uint32, count=count)
-            res = self._lib.optcg_env_step_fast(
-                self._env,
-                ids.ctypes.data_as(ctypes.POINTER(ctypes.c_uint64)),
-                acts.ctypes.data_as(ctypes.POINTER(ctypes.c_uint32)),
-                count,
-            )
-            return self._unpack_result(res)
+            results: list[dict] = []
+            if actions:
+                count = len(actions)
+                ids = np.fromiter((int(k) for k in actions.keys()), dtype=np.uint64, count=count)
+                acts = np.fromiter((int(v) for v in actions.values()), dtype=np.uint32, count=count)
+                res = self._lib.optcg_env_step_fast(
+                    self._env,
+                    ids.ctypes.data_as(ctypes.POINTER(ctypes.c_uint64)),
+                    acts.ctypes.data_as(ctypes.POINTER(ctypes.c_uint32)),
+                    count,
+                )
+                results.extend(self._unpack_result(res))
+            if resets:
+                results.extend(self._call_reset(resets))
+            return results
         _validate_specs(nexts.values())
         entries = []
         for game_id, action_idx in actions.items():
@@ -353,10 +363,20 @@ class RustVectorEnv:
     def step(self, actions: dict[int, int]) -> list[dict]:
         return self._call_step(actions, None)
 
-    def send_step(self, actions: dict[int, int], nexts: dict[int, dict] | None = None) -> list[int]:
+    def send_step(
+        self,
+        actions: dict[int, int],
+        nexts: dict[int, dict] | None = None,
+        resets: list[dict] | None = None,
+    ) -> list[int]:
         token = self._next_token
         self._next_token += 1
-        self._futures[token] = self._exec.submit(self._call_step, dict(actions), dict(nexts) if nexts else None)
+        self._futures[token] = self._exec.submit(
+            self._call_step,
+            dict(actions),
+            dict(nexts) if nexts else None,
+            list(resets) if resets else None,
+        )
         return [token]
 
     def receive(self, workers: list[int]) -> list[dict]:
@@ -406,6 +426,13 @@ class RustVectorEnv:
     def load_policy(self, policy) -> int:
         """Pack an in-memory CompactPolicy and load it into Rust for frozen seats."""
         return self.load_scorer(pack_policy_to_dict(policy))
+
+    def load_checkpoint_scorer(self, checkpoint: Path) -> int:
+        """Load a checkpoint directly into Rust worker threads (zero GPU VRAM)."""
+        from .compact import CompactPolicy
+
+        policy = CompactPolicy(Path(checkpoint), device="cpu", compile=False)
+        return self.load_policy(policy)
 
     def decks_info(self) -> dict:
         """Return deck catalog metadata matching bridge `cmd: \"decks\"`."""

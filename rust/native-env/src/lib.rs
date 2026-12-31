@@ -71,9 +71,9 @@ pub struct LoadedScorer {
     bound_assets: CompactAssets,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone)]
 struct FrozenSeat {
-    scorer_id: u32,
+    scorer: Arc<LoadedScorer>,
     sample: bool,
 }
 
@@ -93,18 +93,12 @@ enum FrozenSeatInput {
 }
 
 impl FrozenSeatInput {
-    fn into_seat(self) -> Option<FrozenSeat> {
+    fn into_seat(self) -> Option<(u32, bool)> {
         match self {
             Self::Id(0) => None,
-            Self::Id(scorer_id) => Some(FrozenSeat {
-                scorer_id,
-                sample: false,
-            }),
+            Self::Id(scorer_id) => Some((scorer_id, false)),
             Self::Obj(obj) if obj.scorer_id == 0 => None,
-            Self::Obj(obj) => Some(FrozenSeat {
-                scorer_id: obj.scorer_id,
-                sample: obj.sample,
-            }),
+            Self::Obj(obj) => Some((obj.scorer_id, obj.sample)),
         }
     }
 }
@@ -309,18 +303,24 @@ fn make_slot(
     } else {
         spec.p2.clone()
     };
+    let resolve_seat = |input: Option<FrozenSeatInput>| -> Result<Option<FrozenSeat>, String> {
+        match input.and_then(FrozenSeatInput::into_seat) {
+            None => Ok(None),
+            Some((scorer_id, sample)) => {
+                let scorer = scorers
+                    .get(&scorer_id)
+                    .ok_or_else(|| format!("unknown frozen scorer_id: {scorer_id}"))?;
+                Ok(Some(FrozenSeat {
+                    scorer: Arc::clone(scorer),
+                    sample,
+                }))
+            }
+        }
+    };
     let frozen = match spec.frozen {
-        Some(f) => [
-            f.p1.and_then(FrozenSeatInput::into_seat),
-            f.p2.and_then(FrozenSeatInput::into_seat),
-        ],
+        Some(f) => [resolve_seat(f.p1)?, resolve_seat(f.p2)?],
         None => [None, None],
     };
-    for seat in frozen.into_iter().flatten() {
-        if !scorers.contains_key(&seat.scorer_id) {
-            return Err(format!("unknown frozen scorer_id: {}", seat.scorer_id));
-        }
-    }
     let (state, starting, own_decks) = if let Some(ref snap_val) = spec.snapshot {
         let snap: snapshot::TableSnapshot = serde_json::from_value(snap_val.clone())
             .map_err(|e| format!("snapshot parse error: {e}"))?;
@@ -417,7 +417,6 @@ fn advance_slot(
     slot: &mut GameSlot,
     db: &CardDb,
     assets: &CompactAssets,
-    scorers: &FxHashMap<u32, Arc<LoadedScorer>>,
     features: CompactFeatures,
     include_privileged: bool,
     include_snapshots: bool,
@@ -437,10 +436,8 @@ fn advance_slot(
             continue;
         }
         let deck_idx = if seat == PlayerId::P1 { 0 } else { 1 };
-        if let Some(frozen_seat) = slot.frozen[deck_idx] {
-            let loaded = scorers
-                .get(&frozen_seat.scorer_id)
-                .ok_or_else(|| format!("missing frozen scorer {}", frozen_seat.scorer_id))?;
+        if let Some(ref frozen_seat) = slot.frozen[deck_idx] {
+            let loaded = &frozen_seat.scorer;
             let enc = encode_compact_decision(
                 &slot.state,
                 &obs,
@@ -854,7 +851,6 @@ pub unsafe extern "C" fn optcg_env_reset(
                                 &mut slot,
                                 db,
                                 assets,
-                                scorers,
                                 features,
                                 include_privileged,
                                 include_snapshots,
@@ -1001,7 +997,6 @@ fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult
                         &mut slot,
                         db,
                         assets,
-                        scorers,
                         features,
                         include_privileged,
                         include_snapshots,
@@ -1018,7 +1013,6 @@ fn run_step_batch(pool: &mut EnvPool, actions: Vec<StepEntry>) -> *mut EnvResult
                                                 &mut next_slot,
                                                 db,
                                                 assets,
-                                                scorers,
                                                 features,
                                                 include_privileged,
                                                 include_snapshots,
@@ -1397,6 +1391,66 @@ mod tests {
                 optcg_result_free(r);
             }
             assert!(done, "reimported game should finish");
+            optcg_env_free(env);
+        }
+    }
+
+    #[test]
+    fn drop_scorer_while_frozen_game_in_flight_finishes_cleanly() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let bundle = root.join("dist/mechanics-bundle.json");
+        let assets = root.join("dist/compact-assets.json");
+        let pack_path = root.join("packages/web/src/scorer-model.json");
+        if !bundle.exists() || !assets.exists() || !pack_path.exists() {
+            return;
+        }
+        let pack_bytes = std::fs::read(&pack_path).unwrap();
+        let bp = CString::new(bundle.to_str().unwrap()).unwrap();
+        let ap = CString::new(assets.to_str().unwrap()).unwrap();
+        let feat = CString::new("").unwrap();
+        unsafe {
+            let env = optcg_env_new(bp.as_ptr(), ap.as_ptr(), 2, 0, feat.as_ptr(), 0);
+            assert!(!env.is_null());
+            let sid = optcg_env_load_scorer(
+                env,
+                pack_bytes.as_ptr(),
+                pack_bytes.len(),
+                std::ptr::null(),
+                0,
+            );
+            assert!(sid > 0);
+            let reset_req = serde_json::to_vec(&json!([{
+                "id": 7,
+                "p1": "random",
+                "p2": "random",
+                "seed": "drop-while-in-flight",
+                "frozen": { "p2": { "scorerId": sid, "sample": true } },
+            }]))
+            .unwrap();
+            let res = optcg_env_reset(env, reset_req.as_ptr(), reset_req.len());
+            assert_eq!(optcg_result_batch_err_len(res), 0);
+            let e = *optcg_result_entries_ptr(res);
+            assert_eq!(e.err_len, 0);
+            let mut done = (e.flags & FLAG_DONE) != 0;
+            optcg_result_free(res);
+
+            // Evict scorer ID from pool map while slot 7 holds its Arc<LoadedScorer>.
+            assert_eq!(optcg_env_drop_scorer(env, sid), 1);
+
+            for _ in 0..2000 {
+                if done {
+                    break;
+                }
+                let ids = [7u64];
+                let acts = [0u32];
+                let r = optcg_env_step_fast(env, ids.as_ptr(), acts.as_ptr(), 1);
+                assert_eq!(optcg_result_batch_err_len(r), 0);
+                let cur = *optcg_result_entries_ptr(r);
+                assert_eq!(cur.err_len, 0, "evicted frozen scorer should keep game alive");
+                done = (cur.flags & FLAG_DONE) != 0;
+                optcg_result_free(r);
+            }
+            assert!(done, "game with evicted frozen scorer should finish cleanly");
             optcg_env_free(env);
         }
     }

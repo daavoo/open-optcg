@@ -183,7 +183,7 @@ class CompactCorpus:
         return len(self.glob)
 
     @classmethod
-    def from_records(cls, records: list[dict]) -> "CompactCorpus":
+    def from_records(cls, records: list[dict], for_inference: bool = False) -> "CompactCorpus":
         width = next((len(r["compact"]["cards"][0]) for r in records if len(r["compact"]["cards"])), CARD_INDEX + CARD_NUMBERS)
         cards = [np.asarray(r["compact"]["cards"], dtype=np.float32).reshape(-1, width) for r in records]
         options = [np.asarray(r["compact"]["options"], dtype=np.float32) for r in records]
@@ -192,6 +192,14 @@ class CompactCorpus:
         searched = option_rows[:, OPTION_INDEX + OPTION_ROW_COLUMN : OPTION_INDEX + OPTION_ROW_COLUMN + 1]
         option_num = option_rows[:, OPTION_INDEX:].copy()
         option_num[:, OPTION_ROW_COLUMN] = 0
+        if for_inference:
+            probs = np.empty(0, dtype=np.float32)
+            outcome = np.empty(0, dtype=np.float32)
+            game = np.empty(0, dtype=np.int64)
+        else:
+            probs = np.concatenate([r.get("probs", np.zeros(len(o))) for r, o in zip(records, options)]).astype(np.float32)
+            outcome = np.asarray([r.get("outcome", 0.0) for r in records], dtype=np.float32)
+            game = np.asarray([r.get("game", 0) for r in records], dtype=np.int64)
         return cls(
             glob=np.asarray([r["compact"]["global"] for r in records], dtype=np.float16),
             card_idx=card_rows[:, :CARD_INDEX].astype(np.int16),
@@ -200,9 +208,9 @@ class CompactCorpus:
             option_num=option_num.astype(np.float16),
             card_start=np.concatenate([[0], np.cumsum([len(c) for c in cards])]).astype(np.int64),
             option_start=np.concatenate([[0], np.cumsum([len(o) for o in options])]).astype(np.int64),
-            probs=np.concatenate([r.get("probs", np.zeros(len(o))) for r, o in zip(records, options)]).astype(np.float32),
-            outcome=np.asarray([r.get("outcome", 0.0) for r in records], dtype=np.float32),
-            game=np.asarray([r.get("game", 0) for r in records], dtype=np.int64),
+            probs=probs,
+            outcome=outcome,
+            game=game,
         )
 
     def save(self, path: Path) -> None:
@@ -274,8 +282,6 @@ def size_order(corpus: "CompactCorpus", indices: np.ndarray) -> np.ndarray:
 def _to_device(t: torch.Tensor, device: torch.device | None) -> torch.Tensor:
     if device is None or device.type == "cpu":
         return t
-    if device.type == "cuda":
-        return t.pin_memory().to(device, non_blocking=True)
     return t.to(device)
 
 
@@ -284,6 +290,7 @@ def collate(
     indices: np.ndarray,
     extras: dict[str, np.ndarray] | None = None,
     device: torch.device | None = None,
+    include_targets: bool = True,
 ) -> dict[str, torch.Tensor]:
     """Padded tensors for `indices`: cards to a bucket of C, options to one of K.
 
@@ -292,31 +299,55 @@ def collate(
     only those, where padding the sequence to C would carry every pooled
     card as a masked token.
     """
+    indices = np.asarray(indices, dtype=np.int64)
     B = len(indices)
     cs, os_ = corpus.card_start, corpus.option_start
     seq_counts = corpus.sequence_cards()
-    C = fit(int(max(cs[d + 1] - cs[d] for d in indices)), CARD_BUCKETS)
-    S = fit(int(seq_counts[indices].max()), CARD_BUCKETS)
-    K = fit(int(max(os_[d + 1] - os_[d] for d in indices)), OPTION_BUCKETS)
+    c0s, c1s = cs[indices], cs[indices + 1]
+    o0s, o1s = os_[indices], os_[indices + 1]
+    c_lens = c1s - c0s
+    o_lens = o1s - o0s
+    s_lens = seq_counts[indices]
+    C = fit(int(c_lens.max()), CARD_BUCKETS) if B else 0
+    S = fit(int(s_lens.max()), CARD_BUCKETS) if B else 0
+    K = fit(int(o_lens.max()), OPTION_BUCKETS) if B else 0
+
+    row_ids = np.arange(B, dtype=np.int64)
     card_idx = np.full((B, C, CARD_INDEX), -1, dtype=np.int64)
     card_num = np.zeros((B, C, corpus.card_num.shape[1]), dtype=np.float32)
     card_mask = np.zeros((B, C), dtype=bool)
+    c_total = int(c_lens.sum())
+    if c_total > 0:
+        c_rows = np.repeat(row_ids, c_lens)
+        c_offs = np.arange(c_total, dtype=np.int64) - np.repeat(np.cumsum(c_lens) - c_lens, c_lens)
+        c_src = np.repeat(c0s, c_lens) + c_offs
+        card_idx[c_rows, c_offs] = corpus.card_idx[c_src]
+        card_num[c_rows, c_offs] = corpus.card_num[c_src]
+        card_mask[c_rows, c_offs] = True
+
     sequence = np.full((B, S), -1, dtype=np.int64)
+    s_total = int(s_lens.sum())
+    if s_total > 0:
+        s_rows = np.repeat(row_ids, s_lens)
+        s_offs = np.arange(s_total, dtype=np.int64) - np.repeat(np.cumsum(s_lens) - s_lens, s_lens)
+        s_src = np.repeat(corpus._own_start[indices], s_lens) + s_offs
+        sequence[s_rows, s_offs] = corpus._own_pos[s_src]
+
     option_idx = np.full((B, K, 6), -1, dtype=np.int64)
     option_num = np.zeros((B, K, corpus.option_num.shape[1]), dtype=np.float32)
     option_mask = np.zeros((B, K), dtype=bool)
-    probs = np.zeros((B, K), dtype=np.float32)
-    for b, d in enumerate(indices):
-        c0, c1, o0, o1 = cs[d], cs[d + 1], os_[d], os_[d + 1]
-        card_idx[b, : c1 - c0] = corpus.card_idx[c0:c1]
-        card_num[b, : c1 - c0] = corpus.card_num[c0:c1]
-        card_mask[b, : c1 - c0] = True
-        own = corpus.own_tokens(d)
-        sequence[b, : len(own)] = own
-        option_idx[b, : o1 - o0] = corpus.option_idx[o0:o1]
-        option_num[b, : o1 - o0] = corpus.option_num[o0:o1]
-        option_mask[b, : o1 - o0] = True
-        probs[b, : o1 - o0] = corpus.probs[o0:o1]
+    probs = np.zeros((B, K), dtype=np.float32) if include_targets else None
+    o_total = int(o_lens.sum())
+    if o_total > 0:
+        o_rows = np.repeat(row_ids, o_lens)
+        o_offs = np.arange(o_total, dtype=np.int64) - np.repeat(np.cumsum(o_lens) - o_lens, o_lens)
+        o_src = np.repeat(o0s, o_lens) + o_offs
+        option_idx[o_rows, o_offs] = corpus.option_idx[o_src]
+        option_num[o_rows, o_offs] = corpus.option_num[o_src]
+        option_mask[o_rows, o_offs] = True
+        if probs is not None:
+            probs[o_rows, o_offs] = corpus.probs[o_src]
+
     batch = {
         "glob": torch.from_numpy(np.ascontiguousarray(corpus.glob[indices].astype(np.float32))),
         "card_idx": torch.from_numpy(card_idx),
@@ -326,9 +357,10 @@ def collate(
         "option_idx": torch.from_numpy(option_idx),
         "option_num": torch.from_numpy(option_num),
         "option_mask": torch.from_numpy(option_mask),
-        "probs": torch.from_numpy(probs),
-        "outcome": torch.from_numpy(np.ascontiguousarray(corpus.outcome[indices])),
     }
+    if include_targets:
+        batch["probs"] = torch.from_numpy(probs)
+        batch["outcome"] = torch.from_numpy(np.ascontiguousarray(corpus.outcome[indices]))
     for name, values in (extras or {}).items():
         batch[name] = torch.from_numpy(np.ascontiguousarray(values[indices]))
     if device is not None and device.type != "cpu":
@@ -344,9 +376,12 @@ class Sequential(nn.Module):
         super().__init__()
         self.layers = nn.ModuleList(modules)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, adapter_idx: torch.Tensor | None = None) -> torch.Tensor:
         for layer in self.layers:
-            x = layer(x)
+            if adapter_idx is not None and isinstance(layer, Linear):
+                x = layer(x, adapter_idx)
+            else:
+                x = layer(x)
         return x
 
 
@@ -359,14 +394,30 @@ class Linear(nn.Linear):
         super().__init__(in_features, out_features, bias=bias)
         self.register_parameter("lora_a", None)
         self.register_parameter("lora_b", None)
+        self.register_buffer("batched_lora_a", None, persistent=False)
+        self.register_buffer("batched_lora_b", None, persistent=False)
         self.lora_scale = 0.0
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        weight = self.weight.to(x.dtype)
-        bias = self.bias.to(x.dtype) if self.bias is not None else None
+    def forward(self, x: torch.Tensor, adapter_idx: torch.Tensor | None = None) -> torch.Tensor:
+        weight = self.weight if self.weight.dtype == x.dtype else self.weight.to(x.dtype)
+        bias = None if self.bias is None else (self.bias if self.bias.dtype == x.dtype else self.bias.to(x.dtype))
         y = F.linear(x, weight, bias)
         if self.lora_a is not None and self.lora_b is not None:
-            y = y + F.linear(F.linear(x, self.lora_a.to(x.dtype)), self.lora_b.to(x.dtype)) * self.lora_scale
+            la = self.lora_a if self.lora_a.dtype == x.dtype else self.lora_a.to(x.dtype)
+            lb = self.lora_b if self.lora_b.dtype == x.dtype else self.lora_b.to(x.dtype)
+            y = y + F.linear(F.linear(x, la), lb) * self.lora_scale
+        if adapter_idx is not None and self.batched_lora_a is not None and self.batched_lora_b is not None:
+            a = self.batched_lora_a[adapter_idx]
+            b = self.batched_lora_b[adapter_idx]
+            if a.dtype != x.dtype:
+                a = a.to(x.dtype)
+            if b.dtype != x.dtype:
+                b = b.to(x.dtype)
+            if x.ndim == 2:
+                delta = torch.bmm(b, torch.bmm(a, x.unsqueeze(-1))).squeeze(-1)
+            else:
+                delta = torch.bmm(torch.bmm(x, a.transpose(1, 2)), b.transpose(1, 2))
+            y = y + delta
         return y
 
 
@@ -441,13 +492,9 @@ class LayerNorm(nn.LayerNorm):
     """`nn.LayerNorm` in its input's dtype; see `Linear`."""
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return F.layer_norm(
-            x,
-            self.normalized_shape,
-            self.weight.to(x.dtype) if self.weight is not None else None,
-            self.bias.to(x.dtype) if self.bias is not None else None,
-            self.eps,
-        )
+        weight = None if self.weight is None else (self.weight if self.weight.dtype == x.dtype else self.weight.to(x.dtype))
+        bias = None if self.bias is None else (self.bias if self.bias.dtype == x.dtype else self.bias.to(x.dtype))
+        return F.layer_norm(x, self.normalized_shape, weight, bias, self.eps)
 
 
 def mlp(inp: int, out: int) -> Sequential:
@@ -470,21 +517,29 @@ class Block(nn.Module):
                 self.adaln.weight.zero_()
                 self.adaln.bias.zero_()
 
-    def forward(self, x: torch.Tensor, mask: torch.Tensor, leader_cond: torch.Tensor | None = None) -> torch.Tensor:
+    def forward(
+        self,
+        x: torch.Tensor,
+        mask: torch.Tensor,
+        leader_cond: torch.Tensor | None = None,
+        adapter_idx: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         B, T, d = x.shape
         if self.adaln is not None and leader_cond is not None:
-            shift1, scale1, shift2, scale2 = self.adaln(leader_cond.to(x.dtype)).unsqueeze(1).chunk(4, dim=-1)
+            shift1, scale1, shift2, scale2 = (
+                self.adaln(leader_cond.to(x.dtype), adapter_idx).unsqueeze(1).chunk(4, dim=-1)
+            )
             h1 = self.norm1(x) * (1.0 + scale1) + shift1
         else:
             shift2 = scale2 = None
             h1 = self.norm1(x)
-        q, k, v = self.qkv(h1).reshape(B, T, 3, self.heads, d // self.heads).permute(2, 0, 3, 1, 4).unbind(0)
+        q, k, v = self.qkv(h1, adapter_idx).reshape(B, T, 3, self.heads, d // self.heads).permute(2, 0, 3, 1, 4).unbind(0)
         attended = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)
-        x = x + self.out(attended.transpose(1, 2).reshape(B, T, d))
+        x = x + self.out(attended.transpose(1, 2).reshape(B, T, d), adapter_idx)
         h2 = self.norm2(x)
         if shift2 is not None:
             h2 = h2 * (1.0 + scale2) + shift2
-        return x + self.ff(h2)
+        return x + self.ff(h2, adapter_idx)
 
 
 class CompactScorer(nn.Module):
@@ -567,6 +622,7 @@ class CompactScorer(nn.Module):
         return self.card(r)
 
     def _encode(self, batch: dict[str, torch.Tensor]) -> tuple[torch.Tensor, int]:
+        adapter_idx = batch.get("adapter_idx")
         ci, oi = batch["card_idx"], batch["option_idx"]
         card_vec = self._card(ci[..., 0])
         opt_card_vec = self._card(oi[..., 4])
@@ -660,15 +716,16 @@ class CompactScorer(nn.Module):
         )
         mask = keep[:, None, None, :]
         for block in self.blocks:
-            x = block(x, mask, leader_cond)
+            x = block(x, mask, leader_cond, adapter_idx=adapter_idx)
         return self.norm(x.to(torch.float32)), 1 + S + len(pools)
 
     def forward(self, batch: dict[str, torch.Tensor], with_aux: bool = False):
+        adapter_idx = batch.get("adapter_idx")
         x, opt_start = self._encode(batch)
-        logits = self.policy_out(self.policy(x[:, opt_start:])).squeeze(-1)
+        logits = self.policy_out(self.policy(x[:, opt_start:], adapter_idx), adapter_idx).squeeze(-1)
         logits = logits.masked_fill(~batch["option_mask"], -1e9)
         head = x[:, 0].detach() if self.detach_value else x[:, 0]
-        values = torch.tanh(self.value_out(self.value(head)).squeeze(-1))
+        values = torch.tanh(self.value_out(self.value(head, adapter_idx), adapter_idx).squeeze(-1))
         if with_aux:
             return logits, values, self.aux_out(self.aux_head(x[:, 0]))
         return logits, values
@@ -906,20 +963,22 @@ class CompactPolicy:
 
         self._forward = torch.compile(_fwd, dynamic=True) if self.compile else _fwd
 
-    def score(self, decisions: list[dict], chunk: int = 128) -> tuple[list[np.ndarray], np.ndarray]:
+    def score(self, decisions: list[dict], chunk: int | None = None) -> tuple[list[np.ndarray], np.ndarray]:
         """Each decision's probabilities over its options, and its value."""
         scoring = self.dispatch(decisions, chunk)
         with timed("gpu"):
             synchronize_device(self.device)
         return self.finish(scoring)
 
-    def dispatch(self, decisions: list[dict], chunk: int = 128) -> dict:
+    def dispatch(self, decisions: list[dict], chunk: int | None = None) -> dict:
         """The forward passes for `decisions`, queued asynchronously when on GPU.
 
         Chunks of `chunk` in size order, so each pads close to its own
         decisions; each chunk's rows are padded to a multiple of 32 (repeats
         of its last row, dropped after) so compiled forward passes see a few
         batch shapes, not a new one every call."""
+        if chunk is None:
+            chunk = 512 if self.device.type == "cuda" else 128
         with timed("corpus"):
             if not getattr(self, "play_payoff", False):
                 decisions = mask_play_payoff(decisions)
@@ -930,7 +989,8 @@ class CompactPolicy:
                         self.opts,
                     ),
                     self.card_nums,
-                )
+                ),
+                for_inference=True,
             )
         order = size_order(corpus, np.arange(len(decisions)))
         pending = []
@@ -939,7 +999,7 @@ class CompactPolicy:
                 group = order[start : start + chunk]
                 rows = np.concatenate([group, np.repeat(group[-1:], -len(group) % 32)])
                 with timed("collate"):
-                    batch = collate(corpus, rows, device=self.device)
+                    batch = collate(corpus, rows, device=self.device, include_targets=False)
                 logits, value = self._forward(batch)
                 pending.append((group, F.softmax(logits, dim=-1), value))
         return {
@@ -947,6 +1007,240 @@ class CompactPolicy:
             "pending": pending,
             "n": len(decisions),
         }
+
+    def finish(self, scoring: dict) -> tuple[list[np.ndarray], np.ndarray]:
+        corpus = scoring["corpus"]
+        probs: list[np.ndarray] = [np.empty(0)] * scoring["n"]
+        values = np.zeros(scoring["n"], dtype=np.float32)
+        with timed("unbatch"):
+            for group, p, v in scoring["pending"]:
+                p_np = p.float().cpu().numpy()
+                v_np = v.float().cpu().numpy()
+                for row, index in enumerate(group):
+                    probs[index] = p_np[row, : corpus.options(index)]
+                    values[index] = v_np[row]
+        return probs, values
+
+
+@dataclass(frozen=True)
+class BatchedLoraHandle:
+    """Lightweight handle for one slot inside a `BatchedLoraPolicy`."""
+
+    runner: "BatchedLoraPolicy"
+    slot: int
+
+    def dispatch(self, decisions: list[dict], chunk: int | None = None) -> dict:
+        return self.runner.dispatch_slot(decisions, self.slot, chunk=chunk)
+
+    def finish(self, scoring: dict) -> tuple[list[np.ndarray], np.ndarray]:
+        return self.runner.finish(scoring)
+
+    def score(self, decisions: list[dict], chunk: int | None = None) -> tuple[list[np.ndarray], np.ndarray]:
+        scoring = self.dispatch(decisions, chunk=chunk)
+        with timed("gpu"):
+            synchronize_device(self.runner.device)
+        return self.finish(scoring)
+
+
+class BatchedLoraPolicy:
+    """Packs a base checkpoint (slot 0) and any compatible same-base LoRA
+    adapters (slots 1..M) into one compiled GPU forward pass."""
+
+    def __init__(self, base_checkpoint: Path, device: str | torch.device | None = None, compile: bool | None = None):
+        config = json.loads((base_checkpoint / "config.json").read_text())
+        check_version(config, base_checkpoint)
+        if config.get("lora"):
+            raise ValueError(f"{base_checkpoint} is a LoRA adapter; BatchedLoraPolicy requires a plain base checkpoint")
+        self.config = config
+        self.checkpoint = base_checkpoint
+        self.render = None
+        self.device = default_device(device)
+        configure_torch(self.device)
+        self.compile = should_compile(compile, self.device)
+        self.zones = zones_of(config)
+        self.globs = globals_of(config)
+        self.opts = options_of(config)
+        self.card_nums = cards_of(config)
+        self.kinds = kinds_of(config)
+        self.aux = config.get("aux", 0)
+        self.play_payoff = bool(config.get("play_payoff", False))
+        self.leader_adaln = bool(config.get("leader_adaln", False))
+        self.opp_leader_adaln = bool(config.get("opp_leader_adaln", False))
+        self._card_vectors_np = load_card_vectors(base_checkpoint) if config.get("card_vectors") else None
+        self.model = CompactScorer(
+            config["cards"],
+            config["d"],
+            config["layers"],
+            config["heads"],
+            zones=self.zones,
+            aux=self.aux,
+            globs=self.globs,
+            opts=self.opts,
+            card_nums=self.card_nums,
+            kinds=self.kinds,
+            card_vectors=self._card_vectors_np,
+            leader_adaln=self.leader_adaln,
+            opp_leader_adaln=self.opp_leader_adaln,
+        )
+        weights = load_safetensors(base_checkpoint / "weights.safetensors")
+        for mod_name in ("v10_ptr1", "v10_ptr2", "v10_searched"):
+            mod = getattr(self.model, mod_name, None)
+            if mod is not None and f"{mod_name}.weight" not in weights:
+                weights[f"{mod_name}.weight"] = torch.zeros_like(mod.weight, device="cpu")
+                weights[f"{mod_name}.bias"] = torch.zeros_like(mod.bias, device="cpu")
+        self.model.load_state_dict(weights, strict=True)
+        self._base_weights = {
+            k: v.detach().to(device="cpu", dtype=torch.float32).contiguous()
+            for k, v in self.model.state_dict().items()
+        }
+        self._target_modules: list[tuple[str, Linear]] = [
+            (name, module)
+            for name, module in self.model.named_modules()
+            if isinstance(module, Linear) and lora_target(name)
+        ]
+        self.lora_rank: int | None = None
+        self._rows_a: dict[str, list[torch.Tensor]] = {}
+        self._rows_b: dict[str, list[torch.Tensor]] = {}
+        self.num_slots = 1
+        self.finalized = False
+        self._forward = None
+
+    def _check_and_read(self, adapter_checkpoint: Path) -> tuple[dict, dict[str, torch.Tensor]] | None:
+        cfg_path = adapter_checkpoint / "config.json"
+        if not cfg_path.exists():
+            return None
+        cfg = json.loads(cfg_path.read_text())
+        lora_cfg = cfg.get("lora")
+        if not lora_cfg or cfg.get("trained_cards"):
+            return None
+        if cfg.get("compact_version", 1) < 8:
+            return None
+        rank = int(lora_cfg["rank"])
+        if self.lora_rank is not None and rank != self.lora_rank:
+            return None
+        if (
+            cfg.get("cards") != self.config.get("cards")
+            or cfg.get("d") != self.config.get("d")
+            or cfg.get("layers") != self.config.get("layers")
+            or cfg.get("heads") != self.config.get("heads")
+            or zones_of(cfg) != self.zones
+            or globals_of(cfg) != self.globs
+            or options_of(cfg) != self.opts
+            or cards_of(cfg) != self.card_nums
+            or kinds_of(cfg) != self.kinds
+            or cfg.get("aux", 0) != self.aux
+            or bool(cfg.get("leader_adaln", False)) != self.leader_adaln
+            or bool(cfg.get("opp_leader_adaln", False)) != self.opp_leader_adaln
+            or bool(cfg.get("play_payoff", False)) != self.play_payoff
+        ):
+            return None
+        has_cv = bool(cfg.get("card_vectors"))
+        if has_cv != (self._card_vectors_np is not None):
+            return None
+        if has_cv:
+            cv_path = adapter_checkpoint / CARD_VECTORS_FILE
+            if not cv_path.exists():
+                return None
+            if not np.array_equal(self._card_vectors_np, load_card_vectors(adapter_checkpoint)):
+                return None
+        weights = load_safetensors(adapter_checkpoint / "weights.safetensors")
+        non_lora_keys = {k for k in weights if ".lora_" not in k}
+        if non_lora_keys != set(self._base_weights):
+            return None
+        for k, base_t in self._base_weights.items():
+            w_t = weights[k]
+            if w_t.shape != base_t.shape or w_t.dtype != base_t.dtype or not torch.equal(w_t, base_t):
+                return None
+        for name, mod in self._target_modules:
+            ka, kb = f"{name}.lora_a", f"{name}.lora_b"
+            if ka not in weights or kb not in weights:
+                return None
+            out, inp = mod.weight.shape
+            if tuple(weights[ka].shape) != (rank, inp) or tuple(weights[kb].shape) != (out, rank):
+                return None
+        return cfg, weights
+
+    def can_attach(self, adapter_checkpoint: Path) -> bool:
+        """True if `adapter_checkpoint` is a LoRA adapter over this exact base."""
+        if self.finalized:
+            return False
+        return self._check_and_read(adapter_checkpoint) is not None
+
+    def add_adapter(self, adapter_checkpoint: Path) -> int:
+        """Attach `adapter_checkpoint` into the next slot (1..M) and return it."""
+        if self.finalized:
+            raise RuntimeError("cannot add adapters after BatchedLoraPolicy.finalize()")
+        parsed = self._check_and_read(adapter_checkpoint)
+        if parsed is None:
+            raise ValueError(f"{adapter_checkpoint} is not compatible with base {self.checkpoint}")
+        cfg, weights = parsed
+        rank = int(cfg["lora"]["rank"])
+        scale = float(cfg["lora"]["alpha"]) / rank
+        if self.lora_rank is None:
+            self.lora_rank = rank
+            for name, mod in self._target_modules:
+                out, inp = mod.weight.shape
+                self._rows_a[name] = [torch.zeros((rank, inp), dtype=torch.float32)]
+                self._rows_b[name] = [torch.zeros((out, rank), dtype=torch.float32)]
+        slot = self.num_slots
+        self.num_slots += 1
+        for name, _ in self._target_modules:
+            self._rows_a[name].append(weights[f"{name}.lora_a"].to(dtype=torch.float32).contiguous())
+            self._rows_b[name].append((weights[f"{name}.lora_b"].to(dtype=torch.float32) * scale).contiguous())
+        return slot
+
+    def finalize(self) -> None:
+        """Stack LoRA tables, move to device, freeze, and compile one graph."""
+        if self.finalized:
+            return
+        if self.lora_rank is not None:
+            for name, mod in self._target_modules:
+                mod.register_buffer("batched_lora_a", torch.stack(self._rows_a[name], dim=0), persistent=False)
+                mod.register_buffer("batched_lora_b", torch.stack(self._rows_b[name], dim=0), persistent=False)
+        self._rows_a.clear()
+        self._rows_b.clear()
+        self._base_weights.clear()
+        self.model.to(self.device)
+        self.model.eval()
+        for p in self.model.parameters():
+            p.requires_grad_(False)
+
+        def _fwd(batch: dict[str, torch.Tensor]):
+            return self.model(batch)
+
+        self._forward = torch.compile(_fwd, dynamic=True) if self.compile else _fwd
+        self.finalized = True
+
+    def dispatch_slot(self, decisions: list[dict], slot: int, chunk: int | None = None) -> dict:
+        if not self.finalized:
+            raise RuntimeError("call BatchedLoraPolicy.finalize() before scoring")
+        if chunk is None:
+            chunk = 512 if self.device.type == "cuda" else 128
+        with timed("corpus"):
+            if not self.play_payoff:
+                decisions = mask_play_payoff(decisions)
+            corpus = CompactCorpus.from_records(
+                known_cards(
+                    known_options(
+                        known_globals(known_zones(decisions, self.zones), self.globs),
+                        self.opts,
+                    ),
+                    self.card_nums,
+                ),
+                for_inference=True,
+            )
+        order = size_order(corpus, np.arange(len(decisions)))
+        slots = np.full(len(decisions), slot, dtype=np.int64)
+        pending = []
+        with torch.no_grad():
+            for start in range(0, len(order), chunk):
+                group = order[start : start + chunk]
+                rows = np.concatenate([group, np.repeat(group[-1:], -len(group) % 32)])
+                with timed("collate"):
+                    batch = collate(corpus, rows, extras={"adapter_idx": slots}, device=self.device, include_targets=False)
+                logits, value = self._forward(batch)
+                pending.append((group, F.softmax(logits, dim=-1), value))
+        return {"corpus": corpus, "pending": pending, "n": len(decisions)}
 
     def finish(self, scoring: dict) -> tuple[list[np.ndarray], np.ndarray]:
         corpus = scoring["corpus"]

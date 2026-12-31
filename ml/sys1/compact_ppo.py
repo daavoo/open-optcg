@@ -41,6 +41,7 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 from . import timers
 from .compact import (
@@ -56,6 +57,8 @@ from .compact import (
     V6_ZONES,
     V9_OPTION_NUMBERS,
     ZONES,
+    BatchedLoraHandle,
+    BatchedLoraPolicy,
     CompactCorpus,
     CompactPolicy,
     CompactScorer,
@@ -74,6 +77,8 @@ from .compact import (
     load_card_vectors,
     load_safetensors,
     load_widened,
+    lora_layers,
+    mask_play_payoff,
     merge_lora,
     options_of,
     resolve_compute_dtype,
@@ -151,8 +156,9 @@ class League:
     game against it is in flight still finishes that game.
     """
 
-    def __init__(self, rng, power: float = 2.0, decay: float = 0.995, size: int = 16):
+    def __init__(self, rng, power: float = 2.0, decay: float = 0.995, size: int = 16, on_evict=None):
         self.rng, self.power, self.decay, self.size = rng, power, decay, size
+        self.on_evict = on_evict
         self.members: dict[str, dict] = {}
 
     def add(self, name: str, policy, path: Path | None = None) -> None:
@@ -161,7 +167,10 @@ class League:
         if len(self.members) > self.size:
             # The one the learner beats most teaches least. The newcomer has
             # only its prior, so it is not the one judged.
-            del self.members[max((n for n in self.members if n != name), key=self.win_rate)]
+            victim = max((n for n in self.members if n != name), key=self.win_rate)
+            evicted = self.members.pop(victim)
+            if self.on_evict is not None:
+                self.on_evict(evicted["policy"])
 
     def win_rate(self, name: str) -> float:
         m = self.members[name]
@@ -234,6 +243,133 @@ class LivePolicy(CompactPolicy):
             return self.model(batch)
 
         self._forward = torch.compile(_fwd, dynamic=True) if self.compile else _fwd
+
+
+class TeacherEntry:
+    """CPU-cached merged teacher weights and metadata for `TeacherPool`."""
+
+    def __init__(
+        self,
+        key: str,
+        arch_key: tuple,
+        weights: dict[str, torch.Tensor],
+        card_vectors: np.ndarray | None,
+        lacks_v10: bool,
+    ):
+        self.key = key
+        self.arch_key = arch_key
+        self.weights = weights
+        self.card_vectors = card_vectors
+        self.lacks_v10 = lacks_v10
+
+
+class TeacherPool:
+    """Stores merged teacher weights on CPU and shares one compiled GPU runner
+    per architecture so kickstarting across many specialists uses 1x VRAM and
+    compiles once."""
+
+    def __init__(self, device: torch.device, compile: bool):
+        self.device = device
+        self.compile = compile
+        self.entries: dict[str, TeacherEntry] = {}
+        self._runners: dict[tuple, tuple[LivePolicy, str | None]] = {}
+
+    def load(self, checkpoint: Path) -> TeacherEntry:
+        key = str(checkpoint.resolve())
+        if key in self.entries:
+            return self.entries[key]
+        cfg = json.loads((checkpoint / "config.json").read_text())
+        check_version(cfg, checkpoint)
+        zones = zones_of(cfg)
+        globs = globals_of(cfg)
+        opts = options_of(cfg)
+        card_nums = cards_of(cfg)
+        kinds = kinds_of(cfg)
+        play_payoff = bool(cfg.get("play_payoff", False))
+        card_vectors_np = load_card_vectors(checkpoint) if cfg.get("card_vectors") else None
+        cpu_pol = CompactPolicy(checkpoint, device="cpu", compile=False)
+        if lora_layers(cpu_pol.model):
+            merge_lora(cpu_pol.model)
+        opt_w = cpu_pol.model.option_num.layers[0].weight
+        lacks_v10 = (
+            opts <= V9_OPTION_NUMBERS
+            or float(opt_w[:, V9_OPTION_NUMBERS:].abs().max().item()) < 1e-7
+        )
+        weights = {
+            k: v.detach().to(device="cpu", dtype=torch.float32).contiguous()
+            for k, v in cpu_pol.model.state_dict().items()
+        }
+        arch_key = (
+            cfg["cards"],
+            cfg["d"],
+            cfg["layers"],
+            cfg["heads"],
+            zones,
+            cfg.get("aux", 0),
+            globs,
+            opts,
+            card_nums,
+            kinds,
+            card_vectors_np.shape if card_vectors_np is not None else None,
+            bool(cfg.get("leader_adaln", False)),
+            bool(cfg.get("opp_leader_adaln", False)),
+            play_payoff,
+        )
+        entry = TeacherEntry(
+            key=key,
+            arch_key=arch_key,
+            weights=weights,
+            card_vectors=card_vectors_np,
+            lacks_v10=lacks_v10,
+        )
+        self.entries[key] = entry
+        if arch_key not in self._runners:
+            runner_model = CompactScorer(
+                cfg["cards"],
+                cfg["d"],
+                cfg["layers"],
+                cfg["heads"],
+                compute=torch.float32,
+                zones=zones,
+                aux=cfg.get("aux", 0),
+                globs=globs,
+                opts=opts,
+                card_nums=card_nums,
+                kinds=kinds,
+                card_vectors=card_vectors_np,
+                leader_adaln=bool(cfg.get("leader_adaln", False)),
+                opp_leader_adaln=bool(cfg.get("opp_leader_adaln", False)),
+            )
+            runner_model.load_state_dict(weights, strict=True)
+            runner = LivePolicy(
+                runner_model,
+                device=self.device,
+                compile=self.compile,
+                zones=zones,
+                globs=globs,
+                opts=opts,
+                card_nums=card_nums,
+                play_payoff=play_payoff,
+            )
+            self._runners[arch_key] = (runner, key)
+        return entry
+
+    def score(
+        self,
+        entry: TeacherEntry,
+        decisions: list[dict],
+        chunk: int | None = None,
+    ) -> tuple[list[np.ndarray], np.ndarray]:
+        runner, loaded_key = self._runners[entry.arch_key]
+        if loaded_key != entry.key:
+            with torch.no_grad():
+                state = runner.model.state_dict()
+                for name, src in entry.weights.items():
+                    state[name].copy_(src)
+                if entry.card_vectors is not None and runner.model.card_vectors is not None:
+                    runner.model.card_vectors.copy_(torch.from_numpy(entry.card_vectors))
+            self._runners[entry.arch_key] = (runner, entry.key)
+        return runner.score(decisions, chunk=chunk)
 
 
 def losses(
@@ -316,10 +452,12 @@ class Rollouts:
         leaders_map: dict[str, str] | None = None,
         explore_eps: float = 0.0,
         gpu_lock: threading.Lock | None = None,
+        rollout_chunk: int | None = None,
     ):
         self.env, self.concurrent, self.workers, self.rng, self.seed = env, concurrent, workers, rng, seed
         self.explore_eps = float(explore_eps)
         self.gpu_lock = gpu_lock
+        self.rollout_chunk = rollout_chunk
         self.league, self.league_share = league, league_share if league else 0.0
         self.deck_ids = list(deck_ids or [])
         self.mirror = mirror
@@ -438,6 +576,8 @@ class Rollouts:
             if (kind == "exploiter" or (kind == "league" and self.pilot_leader)) and (specialist := self.specialist_for(their_leader)):
                 opponent = (other, *specialist)
             spec = {"id": slot, **decks, "rules": "none", "seed": f"{self.seed}-{slot}-{self.generation[slot]}"}
+            if opponent is not None and isinstance(opponent[2], int):
+                spec["frozen"] = {opponent[0]: {"scorerId": opponent[2], "sample": True}}
             self.generation[slot] += 1
             self.upcoming[slot] = {"seats": seats, "spec": spec, "kind": kind, "opponent": opponent}
         return self.upcoming[slot]
@@ -527,29 +667,120 @@ class Rollouts:
             return None
         for r in mine:
             del self.open[r["id"]]
-        # The learner's decisions in one batch, each frozen opponent's in its own.
-        by_policy: dict[int, tuple[object, list[dict]]] = {id(policy): (policy, [])}
+        # Group by encoding signature so each signature does one CPU collate,
+        # one H2D transfer, and zero-copy contiguous slicing per runner.
+        by_sig: dict[tuple[int, int, int, int, bool], list[tuple[dict, object, int, bool]]] = {}
         for r in mine:
             opponent = self.opponent.get(r["id"])
-            chooser = opponent[2] if opponent and opponent[0] == r["seat"] else policy
-            by_policy.setdefault(id(chooser), (chooser, []))[1].append(r)
-        actions, nexts = {}, {}
-        # Queue every active policy's forward passes before synchronizing once,
-        # so small league batches avoid a per-policy wait.
+            if opponent and opponent[0] == r["seat"] and not isinstance(opponent[2], int):
+                chooser = opponent[2]
+            else:
+                chooser = policy
+            if chooser is policy:
+                runner, slot, is_learner = policy, -1, r["seat"] in self.learner[r["id"]]
+            elif isinstance(chooser, BatchedLoraHandle):
+                runner, slot, is_learner = chooser.runner, chooser.slot, False
+            else:
+                runner, slot, is_learner = chooser, -1, False
+            sig = (
+                runner.zones,
+                runner.globs,
+                runner.opts,
+                runner.card_nums,
+                bool(getattr(runner, "play_payoff", False)),
+            )
+            by_sig.setdefault(sig, []).append((r, runner, slot, is_learner))
+
+        chunk = self.rollout_chunk or (512 if policy.device.type == "cuda" else 128)
+        prepared: list[tuple[list[tuple[dict, object, int, bool]], CompactCorpus, dict[str, torch.Tensor], list[tuple[object, int, int]]]] = []
+        for (zones, globs, opts, card_nums, play_payoff), items in by_sig.items():
+            items.sort(key=lambda item: (id(item[1]), item[2]))
+            decisions = [item[0] for item in items]
+            with timed("corpus"):
+                if not play_payoff:
+                    decisions = mask_play_payoff(decisions)
+                corpus = CompactCorpus.from_records(
+                    known_cards(
+                        known_options(
+                            known_globals(known_zones(decisions, zones), globs),
+                            opts,
+                        ),
+                        card_nums,
+                    ),
+                    for_inference=True,
+                )
+            has_batched = any(isinstance(item[1], BatchedLoraPolicy) for item in items)
+            extras = (
+                {"adapter_idx": np.array([max(item[2], 0) for item in items], dtype=np.int64)}
+                if has_batched
+                else None
+            )
+            with timed("collate"):
+                cpu_batch = collate(
+                    corpus,
+                    np.arange(len(decisions), dtype=np.int64),
+                    extras=extras,
+                    device=None,
+                    include_targets=False,
+                )
+            spans: list[tuple[object, int, int]] = []
+            start = 0
+            while start < len(items):
+                runner = items[start][1]
+                end = start + 1
+                while end < len(items) and items[end][1] is runner:
+                    end += 1
+                spans.append((runner, start, end))
+                start = end
+            prepared.append((items, corpus, cpu_batch, spans))
+
+        # Queue every runner's forward passes before synchronizing once.
+        queued: list[tuple[list[tuple[dict, object, int, bool]], CompactCorpus, list[tuple[int, int, torch.Tensor, torch.Tensor]]]] = []
         ctx = self.gpu_lock if self.gpu_lock is not None else nullcontext()
         with ctx:
-            choosing = [(chooser, decisions, chooser.dispatch(decisions)) for chooser, decisions in by_policy.values() if decisions]
+            with torch.no_grad():
+                for items, corpus, cpu_batch, spans in prepared:
+                    if policy.device.type != "cpu":
+                        with timed("h2d"):
+                            dev_batch = {k: v.to(policy.device) for k, v in cpu_batch.items()}
+                    else:
+                        dev_batch = cpu_batch
+                    pending: list[tuple[int, int, torch.Tensor, torch.Tensor]] = []
+                    for runner, s0, s1 in spans:
+                        is_batched = isinstance(runner, BatchedLoraPolicy)
+                        for sub0 in range(s0, s1, chunk):
+                            sub1 = min(sub0 + chunk, s1)
+                            sub = {
+                                k: v[sub0:sub1]
+                                for k, v in dev_batch.items()
+                                if is_batched or k != "adapter_idx"
+                            }
+                            logits, value = runner._forward(sub)
+                            pending.append((sub0, sub1, F.softmax(logits, dim=-1), value))
+                    queued.append((items, corpus, pending))
             with timed("gpu"):
                 synchronize_device(policy.device)
-            finished = [(chooser, decisions, chooser.finish(scoring)) for chooser, decisions, scoring in choosing]
-        for chooser, decisions, (probs, values) in finished:
-            eps = self.explore_eps if chooser is policy else 0.0
+            unbatched: list[tuple[list[tuple[dict, object, int, bool]], list[np.ndarray], np.ndarray]] = []
+            with timed("unbatch"):
+                for items, corpus, pending in queued:
+                    n = len(items)
+                    probs: list[np.ndarray] = [np.empty(0)] * n
+                    values = np.zeros(n, dtype=np.float32)
+                    for sub0, sub1, p, v in pending:
+                        p_np = p.float().cpu().numpy()
+                        v_np = v.float().cpu().numpy()
+                        for off in range(sub1 - sub0):
+                            idx = sub0 + off
+                            probs[idx] = p_np[off, : corpus.options(idx)]
+                            values[idx] = v_np[off]
+                    unbatched.append((items, probs, values))
+
+        actions: dict[int, int] = {}
+        for items, probs, values in unbatched:
             with timed("sample"):
-                # One uniform draw per decision, read against its cumulative
-                # probabilities: `rng.choice` per decision costs more than the rest of this loop.
-                draws = self.rng.random(len(decisions))
-                for r, p, v, u in zip(decisions, probs, values, draws):
-                    is_learner = chooser is policy and r["seat"] in self.learner[r["id"]]
+                draws = self.rng.random(len(items))
+                for (r, _runner, _slot, is_learner), p, v, u in zip(items, probs, values, draws):
+                    eps = self.explore_eps if is_learner else 0.0
                     power = max(1.0 - eps, 0.1) if (is_learner and eps > 0.0 and len(p) > 1) else 1.0
                     if power < 1.0:
                         p64 = np.maximum(np.asarray(p, dtype=np.float64), 1e-12) ** power
@@ -561,7 +792,6 @@ class Rollouts:
                         action = min(int(np.searchsorted(cumulative, u * cumulative[-1], side="right")), len(p) - 1)
                         chosen_prob = float(p[action] / max(cumulative[-1], 1e-12))
                     actions[r["id"]] = action
-                    nexts[r["id"]] = self.next_spec(r["id"])["spec"]
                     if is_learner:
                         hidden = {"hidden": np.asarray(r["privileged"], dtype=np.float32)[list(HIDDEN_INDICES)]} if "privileged" in r else {}
                         self.steps[(r["id"], r["seat"])].append({**hidden,
@@ -569,7 +799,13 @@ class Rollouts:
                             "temp_power": float(power),
                             "value": float(v), "reward": 0.0, "version": version,
                         })
-        return self.env.send_step(actions, nexts)
+        # Active slots step via binary `optcg_env_step_fast`; only finished slots reset.
+        dead_slots, self.dead = self.dead, []
+        resets: list[dict] = []
+        for slot in dead_slots:
+            resets.append(self.next_spec(slot)["spec"])
+            self.begin(slot)
+        return self.env.send_step(actions, resets=resets or None)
 
     def collect(self, policy, version: int, decisions: int, batch: list[list[dict]],
                 until: threading.Event | None = None) -> list[list[dict]]:
@@ -583,7 +819,8 @@ class Rollouts:
             # Group 0 scored while group 1's moves are played, and the other way round.
             for group in (0, 1):
                 if pending[group] is not None:
-                    results = self.env.receive(pending[group])
+                    with timed("env"):
+                        results = self.env.receive(pending[group])
                     with timed("settle"):
                         finished = self.settle(results)
                     pending[group] = None
@@ -880,6 +1117,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="fraction of --iterations over which --explore-eps anneals linearly to --explore-final",
     )
     parser.add_argument(
+        "--rust-opponents",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="run frozen league and specialist opponent seats inside Rust worker threads (default: off; GPU BatchedLoraPolicy)",
+    )
+    parser.add_argument(
+        "--rollout-chunk",
+        type=int,
+        default=None,
+        help="max decisions per rollout forward batch (default: 512 on CUDA, 128 on MPS/CPU)",
+    )
+    parser.add_argument(
         "--profile", action="store_true",
         help="the workers time their own stages too, in collect_breakdown.worker",
     )
@@ -916,7 +1165,11 @@ def main() -> None:
     use_compile = should_compile(args.compile, device)
     compute_dtype = resolve_compute_dtype(args.compute, device)
     gpu_lock = threading.Lock() if device.type == "mps" else None
-    print(f"compact_ppo device={device} compute={compute_dtype} compile={use_compile}", flush=True)
+    print(
+        f"compact_ppo device={device} compute={compute_dtype} compile={use_compile} "
+        f"rust_opponents={args.rust_opponents}",
+        flush=True,
+    )
 
     if args.profile:
         os.environ["SYS1_PROFILE"] = "1"
@@ -1122,22 +1375,58 @@ def main() -> None:
     deck_ids, _ = catalog(env)
     league = None
     load_policy = lambda p: CompactPolicy(p, device=device, compile=use_compile)
+    start = Path(config["lora"]["base"]) if config.get("lora") else init
+    batched_lora: BatchedLoraPolicy | None = None
+    batched_used = False
+    packed_count = 0
+    standalone_count = 0
+    if not args.rust_opponents and (args.league > 0 or args.opponent_adapters):
+        start_cfg = json.loads((start / "config.json").read_text())
+        if not start_cfg.get("lora"):
+            batched_lora = BatchedLoraPolicy(start, device=device, compile=use_compile)
+
+    def _load_gpu_opponent(p: Path):
+        nonlocal batched_used, packed_count, standalone_count
+        if batched_lora is not None and not batched_lora.finalized:
+            if p.resolve() == start.resolve():
+                batched_used = True
+                packed_count += 1
+                return BatchedLoraHandle(batched_lora, 0)
+            if batched_lora.can_attach(p):
+                slot = batched_lora.add_adapter(p)
+                batched_used = True
+                packed_count += 1
+                return BatchedLoraHandle(batched_lora, slot)
+        pol = CompactPolicy(p, device=device, compile=False)
+        if lora_layers(pol.model):
+            merge_lora(pol.model)
+            pol.refresh()
+        standalone_count += 1
+        return pol
+
+    load_opponent = env.load_checkpoint_scorer if args.rust_opponents else _load_gpu_opponent
+    league = None
     if args.league > 0:
-        league = League(np.random.default_rng(2), args.league_power, size=args.league_size)
+        league = League(
+            np.random.default_rng(2),
+            args.league_power,
+            size=args.league_size,
+            on_evict=env.drop_scorer if args.rust_opponents else None,
+        )
         # AlphaStar's league starts from the supervised agent; here, the run's
         # start -- or, for a deck adapter, the base it goes over: the adapter
         # is tuned to its own deck, and as an opponent it would pilot every
         # other deck worse than the generalist does.
-        start = Path(config["lora"]["base"]) if config.get("lora") else init
         if resume is not None:
-            league.restore(resume["league"], load_policy)
+            league.restore(resume["league"], load_opponent)
         else:
-            league.add("init", load_policy(start), start)
+            league.add("init", load_opponent(start), start)
             for seed_path in map(Path, args.league_seed):
                 if seed_path.resolve() == start.resolve():
                     continue
-                league.add(f"{seed_path.parent.name}/{seed_path.name}", load_policy(seed_path), seed_path)
-    teachers = {}
+                league.add(f"{seed_path.parent.name}/{seed_path.name}", load_opponent(seed_path), seed_path)
+    teacher_pool = TeacherPool(device=device, compile=use_compile) if args.teacher else None
+    teachers: dict[str, TeacherEntry] = {}
     leaders = deck_leaders(env) if (args.teacher or args.meta_weights or args.opponent_adapters) else {}
     meta_weights_map: dict[str, float] | None = None
     if args.meta_weights:
@@ -1146,31 +1435,21 @@ def main() -> None:
             meta_weights_map = {row["code"]: float(row["playRate"]) for row in raw_mw["leaders"]}
         else:
             meta_weights_map = {k.split("#", 1)[0]: float(v) for k, v in raw_mw.items()}
-    loaded: dict[str, object] = {}
     for spec in args.teacher:
         key, _, path = spec.partition("=")
         leader_key = key.split("#", 1)[0]
-        if path not in loaded:
-            teacher_policy = load_policy(Path(path))
-            merge_lora(teacher_policy.model)
-            opt_w = teacher_policy.model.option_num.layers[0].weight
-            teacher_policy.lacks_v10 = (
-                getattr(teacher_policy, "opts", 0) <= V9_OPTION_NUMBERS
-                or float(opt_w[:, V9_OPTION_NUMBERS:].abs().max().item()) < 1e-7
-            )
-            teacher_policy.refresh()
-            loaded[path] = teacher_policy
-        teachers[leader_key] = loaded[path]
+        teachers[leader_key] = teacher_pool.load(Path(path))
     specialists: dict[str, object] = {}
     for leader, ckpt in (json.loads(Path(args.opponent_adapters).read_text()) if args.opponent_adapters else {}).items():
-        specialist = load_policy(Path(ckpt))
-        if specialist.config.get("lora"):
-            merge_lora(specialist.model)
-        specialist.refresh()
-        specialists[leader] = specialist
+        specialists[leader] = load_opponent(Path(ckpt))
+    if batched_lora is not None and batched_used:
+        batched_lora.finalize()
     if specialists:
         assert all(spec is not behaviour for spec in specialists.values()), "a specialist became the learner"
-        print(f"opponent-adapters: {len(specialists)} Leaders -> {sorted(specialists)}", flush=True)
+        mode = "rust" if args.rust_opponents else f"{device}, {packed_count} packed / {standalone_count} standalone"
+        print(f"opponent-adapters ({mode}): {len(specialists)} Leaders -> {sorted(specialists)}", flush=True)
+    elif league is not None and not args.rust_opponents:
+        print(f"league ({device}): {packed_count} packed / {standalone_count} standalone", flush=True)
     rollouts = Rollouts(env, args.concurrent, args.workers, rng, "cppo",
                         league=league, league_share=args.league, leader=args.leader, deck_ids=deck_ids,
                         mirror=args.mirror, teachers=teachers,
@@ -1178,7 +1457,8 @@ def main() -> None:
                         variants=deck_variants(env), meta_weights=meta_weights_map,
                         leaders_map=leaders,
                         explore_eps=args.explore_eps,
-                        gpu_lock=gpu_lock)
+                        gpu_lock=gpu_lock,
+                        rollout_chunk=args.rollout_chunk)
 
     # Everything that carries from one iteration to the next, so a run that
     # stops and resumes is the run that did not: the weights, the optimizer's
@@ -1303,16 +1583,16 @@ def main() -> None:
                 kick = args.kick + (final_kick - args.kick) * kick_t
                 if kick > 0:
                     t_teach0 = time.perf_counter()
-                    by_teacher: dict[int, tuple[object, list[dict]]] = {}
+                    by_teacher: dict[str, tuple[TeacherEntry, list[dict]]] = {}
                     for r in records:
                         dk = r["deck"]
                         teacher = teachers.get(dk) or teachers.get(dk.split("#", 1)[0])
                         if teacher is not None:
-                            by_teacher.setdefault(id(teacher), (teacher, []))[1].append(r)
+                            by_teacher.setdefault(teacher.key, (teacher, []))[1].append(r)
                     ctx = gpu_lock if gpu_lock is not None else nullcontext()
                     for teacher, group in by_teacher.values():
                         with ctx:
-                            tprobs, _ = teacher.score(group, chunk=512)
+                            tprobs, _ = teacher_pool.score(teacher, group, chunk=512)
                         for r, t in zip(group, tprobs):
                             t = t.astype(np.float64)
                             r["probs"] = (t / t.sum()).astype(np.float32)
@@ -1424,7 +1704,7 @@ def main() -> None:
             if league and args.league_every > 0 and iteration % args.league_every == 0:
                 member = out / "league" / f"iter-{iteration:04d}"
                 save(member)
-                league.add(member.name, load_policy(member), member)
+                league.add(member.name, load_opponent(member), member)
             if args.guard_every > 0 and iteration % args.guard_every == 0:
                 checked = out / f"iter-{iteration:04d}"
                 save(checked)
