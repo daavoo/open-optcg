@@ -42,8 +42,9 @@ engine (Node or browser)                      CompactScorer (~9.5M params)
   Character Counters that cannot save the battle even combined) are removed
   before the model sees the list, in both training and play.
 - **Runtime (`packages/agents/src/scorer/compact-model.ts`)**:
-  Runs the same forward pass in TypeScript/WebGPU. `ml/bridge/parity-compact.ts`
-  verifies exact move agreement against PyTorch before shipping.
+  Runs the same forward pass in Rust WASM / native (`open-optcg-scorer`).
+  `ml/bridge/parity-compact.ts` verifies exact move agreement against PyTorch
+  before shipping.
 
 ## Setup
 

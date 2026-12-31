@@ -15,10 +15,8 @@ import {
   compactDecision,
   ensureLeaderPriorsSynced,
   type CompactContext,
-  type CompactDecision,
 } from "./compact.js";
-import type { CompactBatcher } from "./compact-batch.js";
-import type { CompactModel, CompactScore } from "./compact-model.js";
+import type { CompactModel } from "./compact-model.js";
 import { prunedActions } from "./dominance.js";
 import type { CompactAdapter, CompactPack } from "./pack.js";
 
@@ -58,7 +56,6 @@ function releaseRustHandle(shared: SharedRustHandle): void {
 
 export class CompactScorerAgent implements Agent {
   readonly #model: CompactModel | undefined;
-  readonly #batcher: CompactBatcher | undefined;
   readonly #rustHandle: SharedRustHandle | undefined;
   #disposed = false;
   lastValue: number | undefined;
@@ -67,7 +64,7 @@ export class CompactScorerAgent implements Agent {
   readonly #context: CompactContext;
 
   constructor(
-    pack: CompactPack | CompactModel | CompactBatcher | SharedRustHandleInit,
+    pack: CompactPack | CompactModel | SharedRustHandleInit,
     context: CompactContext = {},
     adapter?: CompactAdapter,
   ) {
@@ -76,9 +73,6 @@ export class CompactScorerAgent implements Agent {
       shared.refs += 1;
       this.#rustHandle = shared;
       rustHandleRegistry?.register(this, shared, this);
-    } else if ("onGpu" in pack) {
-      this.#batcher = pack;
-      this.#model = pack.model;
     } else if ("score" in pack) {
       this.#model = pack;
     } else {
@@ -99,7 +93,7 @@ export class CompactScorerAgent implements Agent {
         { ownDeck },
       );
     }
-    return new CompactScorerAgent(this.#batcher ?? this.#model!, { ownDeck });
+    return new CompactScorerAgent(this.#model!, { ownDeck });
   }
 
   get rustHandleId(): number | undefined {
@@ -134,12 +128,6 @@ export class CompactScorerAgent implements Agent {
     return choice;
   }
 
-  #score(decision: CompactDecision): CompactScore | Promise<CompactScore> {
-    return this.#batcher
-      ? this.#batcher.score(decision)
-      : this.#model!.score(decision);
-  }
-
   async chooseAction(observation: GameObservation): Promise<LegalAction> {
     if (observation.legalActions.length === 1)
       return observation.legalActions[0]!;
@@ -170,7 +158,7 @@ export class CompactScorerAgent implements Agent {
     const pruned = prunedActions(observation);
     const offered = observation.legalActions.filter((_, i) => !pruned.has(i));
     if (offered.length === 1) return offered[0]!;
-    const { probs, value } = await this.#score(
+    const { probs, value } = this.#model!.score(
       compactDecision(observation, offered, this.#model!.rows, this.#context),
     );
     this.lastValue = value;

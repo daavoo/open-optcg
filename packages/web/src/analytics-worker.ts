@@ -3,7 +3,6 @@ import {
   type CompactScorerAgent,
   adapterFor,
   isCompactPack,
-  requestGpuDevice,
 } from "@one-piece-sim/agents/scorer";
 import { createCompactScorerAgent } from "./compact-loader.js";
 import { findDeckManifest, type DeckManifest } from "@one-piece-sim/decks";
@@ -86,8 +85,6 @@ self.addEventListener(
 );
 
 const models = new Map<string, CompactScorerAgent>();
-let gpu: Awaited<ReturnType<typeof requestGpuDevice>> | undefined;
-const GPU_CONCURRENT_GAMES = 16;
 
 function learnedSeat(
   { pack, adapters }: LearnedModel,
@@ -100,7 +97,7 @@ function learnedSeat(
   const key = adapter?.deck.id ?? "";
   let model = models.get(key);
   if (!model) {
-    model = createCompactScorerAgent(pack, adapter, gpu);
+    model = createCompactScorerAgent(pack, adapter);
     models.set(key, model);
   }
   return manifest ? model.withDeck(manifest.cards) : model;
@@ -128,7 +125,6 @@ async function run(request: RunRequest): Promise<void> {
       });
       return;
     }
-    if (gpu === undefined) gpu = await requestGpuDevice();
   }
   const games: Array<{
     firstDeck: string;
@@ -191,8 +187,7 @@ async function run(request: RunRequest): Promise<void> {
     }
   };
   try {
-    const lanes = learned && gpu ? GPU_CONCURRENT_GAMES : 1;
-    await Promise.all(Array.from({ length: lanes }, lane));
+    await lane();
     post({ type: "done", runId: request.runId, cancelled: cancelled() });
   } catch (error) {
     post({

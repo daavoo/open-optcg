@@ -60,179 +60,8 @@ import { deckManifests } from "@one-piece-sim/decks";
 import { cardFacts } from "@one-piece-sim/cards";
 import { PAYOFF_KINDS, type LegalAction } from "@one-piece-sim/protocol";
 import { LEADER_PRIORS } from "../packages/agents/src/scorer/leader-priors.js";
-import {
-  roundHalf,
-  type CompactRequest,
-} from "../packages/agents/src/scorer/compact-model.js";
 import type { Tensor } from "../packages/agents/src/scorer/model.js";
 import { character, instance, scenario, submit } from "./support/index.js";
-
-// Test-only CPU executor for verifying CompactModel.#forward() batching stages against Rust CompactModel.score().
-function runStageReference(
-  model: CompactModel,
-  stage: CompactRequest[],
-): Float32Array[] {
-  const d = model.config.d;
-  const { heads, layers } = model.config;
-  const hd = d / heads;
-  const scale = 1 / Math.sqrt(hd);
-  const erf = (x: number): number => {
-    const sign = x < 0 ? -1 : 1;
-    const t = 1 / (1 + 0.3275911 * Math.abs(x));
-    const y =
-      1 -
-      ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) *
-        t +
-        0.254829592) *
-        t *
-        Math.exp(-x * x);
-    return sign * y;
-  };
-  const linear = (name: string, x: Float32Array, m: number): Float32Array => {
-    const w = model.tensor(`${name}.w`);
-    const bias = model.tensor(`${name}.b`).data;
-    const [k, n] = w.shape as [number, number];
-    const b = w.data;
-    const out = new Float32Array(m * n);
-    for (let i = 0; i < m; i += 1) {
-      const row = i * n;
-      out.set(bias, row);
-      const ao = i * k;
-      for (let p = 0; p < k; p += 1) {
-        const av = x[ao + p]!;
-        if (av === 0) continue;
-        const bo = p * n;
-        for (let j = 0; j < n; j += 1) out[row + j]! += av * b[bo + j]!;
-      }
-    }
-    return out;
-  };
-  const layerNorm = (
-    name: string,
-    x: Float32Array,
-    rows: number,
-  ): Float32Array => {
-    const gain = model.tensor(`${name}.weight`).data;
-    const bias = model.tensor(`${name}.bias`).data;
-    const out = new Float32Array(x.length);
-    for (let r = 0; r < rows; r += 1) {
-      const o = r * d;
-      let mean = 0;
-      for (let i = 0; i < d; i += 1) mean += x[o + i]!;
-      mean /= d;
-      let variance = 0;
-      for (let i = 0; i < d; i += 1) variance += (x[o + i]! - mean) ** 2;
-      const inv = 1 / Math.sqrt(variance / d + 1e-5);
-      for (let i = 0; i < d; i += 1)
-        out[o + i] = (x[o + i]! - mean) * inv * gain[i]! + bias[i]!;
-    }
-    return out;
-  };
-  const gelu = (x: Float32Array): Float32Array => {
-    const out = new Float32Array(x.length);
-    for (let i = 0; i < x.length; i += 1) {
-      const v = x[i]!;
-      out[i] = 0.5 * v * (1 + erf(v / Math.SQRT2));
-    }
-    return out;
-  };
-  const runBlocks = (
-    input: Float32Array,
-    T: number,
-    adaln?: readonly Float32Array[],
-  ): Float32Array => {
-    const x = new Float32Array(input);
-    const modulate = (
-      normed: Float32Array,
-      mod: Float32Array | undefined,
-      half: 0 | 1,
-    ) => {
-      if (!mod) return normed;
-      const base = half * 2 * d;
-      for (let r = 0; r < T; r += 1) {
-        const ro = r * d;
-        for (let i = 0; i < d; i += 1)
-          normed[ro + i] =
-            normed[ro + i]! * (1 + mod[base + d + i]!) + mod[base + i]!;
-      }
-      return normed;
-    };
-    for (let l = 0; l < layers; l += 1) {
-      const p = `blocks.${l}`;
-      const mod = adaln?.[l];
-      const qkv = linear(
-        `${p}.qkv`,
-        modulate(layerNorm(`${p}.norm1`, x, T), mod, 0),
-        T,
-      );
-      const attended = new Float32Array(T * d);
-      const weights = new Float32Array(T);
-      for (let h = 0; h < heads; h += 1) {
-        const qo = h * hd;
-        const ko = d + h * hd;
-        const vo = 2 * d + h * hd;
-        for (let i = 0; i < T; i += 1) {
-          let max = -Infinity;
-          for (let j = 0; j < T; j += 1) {
-            let dot = 0;
-            for (let e = 0; e < hd; e += 1)
-              dot += qkv[i * 3 * d + qo + e]! * qkv[j * 3 * d + ko + e]!;
-            weights[j] = dot * scale;
-            if (weights[j]! > max) max = weights[j]!;
-          }
-          let sum = 0;
-          for (let j = 0; j < T; j += 1) {
-            weights[j] = Math.exp(weights[j]! - max);
-            sum += weights[j]!;
-          }
-          for (let j = 0; j < T; j += 1) {
-            const w = weights[j]! / sum;
-            for (let e = 0; e < hd; e += 1)
-              attended[i * d + h * hd + e]! += w * qkv[j * 3 * d + vo + e]!;
-          }
-        }
-      }
-      const out = linear(`${p}.out`, attended, T);
-      for (let i = 0; i < x.length; i += 1) x[i]! += out[i]!;
-      const ff = linear(
-        `${p}.ff.layers.2`,
-        gelu(
-          linear(
-            `${p}.ff.layers.0`,
-            modulate(layerNorm(`${p}.norm2`, x, T), mod, 1),
-            T,
-          ),
-        ),
-        T,
-      );
-      for (let i = 0; i < x.length; i += 1) x[i]! += ff[i]!;
-    }
-    return layerNorm("norm", x, T);
-  };
-  return stage.map((request) => {
-    if ("blocks" in request) {
-      const { x, spans, adaln } = request;
-      const out = new Float32Array(x.length);
-      let b = 0;
-      for (let t = 0; t < spans.length / 2; b += 1) {
-        const [start, end] = [spans[t * 2]!, spans[t * 2 + 1]!];
-        const rowMod = adaln?.map((layerMod) =>
-          layerMod.subarray(b * 4 * d, (b + 1) * 4 * d),
-        );
-        out.set(
-          runBlocks(x.subarray(start * d, end * d), end - start, rowMod),
-          start * d,
-        );
-        t = end;
-      }
-      return out;
-    }
-    let x = request.x;
-    for (const op of request.ops)
-      x = op === "gelu" ? gelu(x) : linear(op.linear, x, request.rows);
-    return x;
-  });
-}
 
 const ROWS = new Map(
   [...cardRegistry.keys()].sort().map((number, row) => [number, row]),
@@ -1332,20 +1161,6 @@ describe("compact scorer model", () => {
     expect(Math.abs(value)).toBeLessThanOrEqual(1);
   });
 
-  it("scores a batch as it scores each decision alone", async () => {
-    const other = compactDecision(observation, offered.slice(0, 2), ROWS);
-    const batch = await model.scoreMany([decision, other, decision], (stage) =>
-      runStageReference(model, stage),
-    );
-    for (const [k, one] of [decision, other, decision].entries()) {
-      const alone = model.score(one);
-      expect(batch[k]!.value).toBeCloseTo(alone.value, 6);
-      batch[k]!.probs.forEach((p, i) => {
-        expect(p).toBeCloseTo(alone.probs[i]!, 6);
-      });
-    }
-  });
-
   it("is unchanged by the order of the options and of the cards", () => {
     const { probs } = model.score(decision);
     const reversed: CompactDecision = {
@@ -1372,14 +1187,6 @@ describe("compact scorer model", () => {
     model.score(shuffled).probs.forEach((p, k) => {
       expect(p).toBeCloseTo(probs[k]!, 6);
     });
-  });
-
-  it("rounds its inputs to float16, as the training corpus stored them", () => {
-    expect(roundHalf(0.1)).toBe(0.0999755859375);
-    expect(roundHalf(3.8)).toBe(3.80078125);
-    expect(roundHalf(2139)).toBe(2140);
-    expect(roundHalf(-0.5)).toBe(-0.5);
-    expect(roundHalf(0)).toBe(0);
   });
 });
 
@@ -1589,15 +1396,7 @@ describe("compact scorer deck adapter", () => {
         row[1] === 0 ? [(row[0]! + 5) % CARDS.length, ...row.slice(1)] : row,
       ),
     };
-    const batched = await activeModel.scoreMany(
-      [decision, otherLeader],
-      (stage) => runStageReference(activeModel, stage),
-    );
-    expect(batched[0]!.value).toBeCloseTo(activeScore.value, 6);
-    expect(batched[1]!.value).toBeCloseTo(
-      activeModel.score(otherLeader).value,
-      6,
-    );
+    expect(activeModel.score(otherLeader).probs).not.toEqual(activeScore.probs);
   });
 
   it("applies Matchup AdaLN-Zero preserving Leader AdaLN-Zero when opponent columns are zero", async () => {
@@ -1688,13 +1487,6 @@ describe("compact scorer deck adapter", () => {
     expect(decision.cards.some((row) => row[1] === 4)).toBe(true);
     const otherOppScore = activeModel.score(otherOppLeader);
     expect(otherOppScore.probs).not.toEqual(activeScore.probs);
-
-    const batched = await activeModel.scoreMany(
-      [decision, otherOppLeader],
-      (stage) => runStageReference(activeModel, stage),
-    );
-    expect(batched[0]!.value).toBeCloseTo(activeScore.value, 6);
-    expect(batched[1]!.value).toBeCloseTo(otherOppScore.value, 6);
   });
 
   it("refuses a base pack it was not trained over", () => {

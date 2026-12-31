@@ -18,7 +18,6 @@ import {
 } from "./learned-model-source.js";
 import {
   adapterFor,
-  requestGpuDevice,
   type CompactAdapter,
   type CompactPack,
   type CompactScorerAgent,
@@ -35,22 +34,19 @@ import type { GameObservation } from "@one-piece-sim/protocol";
 import type { ControllerKind } from "./controller.js";
 import { rulesSeatLeader } from "./rules-seat.js";
 
-const scorers = new Map<string, Promise<CompactScorerAgent>>();
-let gpuDevice: ReturnType<typeof requestGpuDevice> | undefined;
+const scorers = new Map<string, CompactScorerAgent>();
 
 function loadedScorer(
   pack: CompactPack,
   adapter?: CompactAdapter,
-): Promise<CompactScorerAgent> {
+): CompactScorerAgent {
   const key = adapter?.deck.id ?? "";
-  const cached = scorers.get(key);
-  if (cached) return cached;
-  const loading = (async () => {
-    const device = await (gpuDevice ??= requestGpuDevice());
-    return createCompactScorerAgent(pack, adapter, device);
-  })();
-  scorers.set(key, loading);
-  return loading;
+  let scorer = scorers.get(key);
+  if (!scorer) {
+    scorer = createCompactScorerAgent(pack, adapter);
+    scorers.set(key, scorer);
+  }
+  return scorer;
 }
 
 interface ChooseRequest {
@@ -76,7 +72,7 @@ async function chooseActionId(request: ChooseRequest): Promise<string> {
     const manifest = request.deckManifest ?? findDeckManifest(request.deckId);
     const { pack, adapters } = await learnedModel();
     const adapter = manifest ? adapterFor(adapters, manifest) : undefined;
-    const scorer = await loadedScorer(pack, adapter);
+    const scorer = loadedScorer(pack, adapter);
     const seat = manifest ? scorer.withDeck(manifest.cards) : scorer;
     if (seat.rustHandleId !== undefined) {
       const restored = searchService.restore(request.saved);
@@ -109,7 +105,7 @@ function createAgent(request: ChooseRequest): Agent {
       async chooseAction(observation) {
         const { pack, adapters } = await learnedModel();
         const adapter = manifest ? adapterFor(adapters, manifest) : undefined;
-        const scorer = await loadedScorer(pack, adapter);
+        const scorer = loadedScorer(pack, adapter);
         const seat = own ? scorer.withDeck(own) : scorer;
         return seat.chooseAction(observation);
       },
