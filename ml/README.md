@@ -5,10 +5,10 @@ scores every legal move in one pass. It only ever chooses from the engine's
 `legalActions`, so it can never make an illegal move, and it only reads what
 `observe()` exposes, so it never sees hidden information.
 
-Training runs locally on Apple silicon with
-[MLX](https://github.com/ml-explore/mlx). In play, the exported model runs
-directly in the browser, in Node (`open-optcg-model`), or in Rust
-(`open-optcg-scorer` / `open-optcg-server`).
+Training runs with [PyTorch](https://pytorch.org/) (`torch.compile` enabled
+automatically on CUDA) on hosted Linux GPUs (RTX 4090 / H100), Apple silicon
+(MPS), or CPU. In play, the exported model runs directly in the browser, in Node
+(`open-optcg-model`), or in Rust (`open-optcg-scorer` / `open-optcg-server`).
 
 ## Architecture
 
@@ -43,7 +43,7 @@ engine (Node or browser)                      CompactScorer (~9.5M params)
   before the model sees the list, in both training and play.
 - **Runtime (`packages/agents/src/scorer/compact-model.ts`)**:
   Runs the same forward pass in TypeScript/WebGPU. `ml/bridge/parity-compact.ts`
-  verifies exact move agreement against MLX before shipping.
+  verifies exact move agreement against PyTorch before shipping.
 
 ## Setup
 
@@ -54,7 +54,25 @@ cd .. && pnpm exec tsx ml/bridge/cards.ts   # exports card facts to ml/data/card
 ```
 
 `ml/data/`, `ml/checkpoints/`, and `ml/.venv` are gitignored. Run one GPU
-training job at a time so MLX does not contend for unified memory.
+training job at a time per device.
+
+### Hosted Linux GPU Setup (RTX 4090 / H100)
+
+On a Linux machine with CUDA and Rust installed, build only the native Rust
+environment library (`libopen_optcg_native.so`, no WASM or Node addon needed):
+
+```sh
+pnpm rust:build:native
+cd ml
+uv venv --python 3.12 .venv && uv sync --all-groups
+```
+
+`compact_ppo` and `compact train` automatically select `--device cuda`, enable
+TF32 + `bfloat16` + fused AdamW, and wrap forward/loss with
+`torch.compile(..., dynamic=True)` (override with `--device` or
+`--compile` / `--no-compile`). On a 24–80 GB GPU with many vCPUs, scale up
+`--workers` (match vCPUs minus 2), `--concurrent` (e.g. `1024`–`2048`), and
+`--micro` (e.g. `1024`–`4096`) to keep the GPU saturated.
 
 ## Training Cycle (Adapters → Generalist)
 
@@ -130,6 +148,11 @@ is refused so schedules cannot drift mid-run.
 
 ## Evaluating and Shipping
 
+Model-vs-model evaluation (`evaluate`, `piloting`, `deck_standings`, `ladder`,
+`evaluate_bundle`, `matchup_matrix`, `best_variants`) defaults to pure-Rust
+frozen scoring (`open-optcg-scorer`) with zero Python step round-trips. Pass
+`--no-rust-frozen` (or set `SYS1_RUST_FROZEN=0`) to score in Python instead.
+
 Before shipping a new generalist checkpoint:
 
 1. **Pick and verify the checkpoint**:
@@ -182,11 +205,11 @@ Before shipping a new generalist checkpoint:
 | `sys1.compact_ppo`         | Train generalist models and LoRA deck adapters                    |
 | `sys1.cycle`               | Orchestrate adapter waves, generalist rounds, gates, and exports  |
 | `sys1.card_vectors`        | Compute frozen Ettin-68M card vectors (`card_vectors.npy`)        |
-| `sys1.evaluate`            | Paired head-to-head evaluation between checkpoints                |
+| `sys1.evaluate`            | Paired head-to-head evaluation (Rust frozen scoring by default; `--no-rust-frozen` for Python) |
 | `sys1.piloting`            | Paired piloting comparison across meta or untaught decks          |
 | `sys1.export_compact`      | Export float16 model pack (`scorer-model.json`) + standings       |
 | `sys1.export_adapter`      | Export a LoRA deck adapter (`scorer-adapter-<deck>.json`)         |
 | `sys1.deck_standings`      | Round-robin win rate per selectable deck for the app's picker     |
 | `sys1.best_variants`       | Find the strongest build per Leader on identical seeds            |
 | `sys1.ladder`              | Elo ratings and win-rate matrix across checkpoints                |
-| `bridge/parity-compact.ts` | Verify TypeScript scorer matches MLX checkpoint                   |
+| `bridge/parity-compact.ts` | Verify TypeScript scorer matches PyTorch checkpoint               |

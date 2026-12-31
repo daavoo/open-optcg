@@ -9,7 +9,7 @@ games, and both seats' decisions are trained on, so a self-play game gives
 twice the data of a game against a frozen opponent.
 
 Games are split into two groups that alternate: the GPU scores one group's
-decisions while the bridge workers play the other's forward. Each decision
+decisions while the native Rust workers play the other's forward. Each decision
 keeps the probability and value of the weights that chose it, so a game can
 span an update; decisions more than `MAX_STALENESS` versions old are not
 trained on. Rewards are the result alone, +1 or -1: see `outcome`.
@@ -27,9 +27,7 @@ sent SIGTERM or SIGINT, and the same command run again continues from there
 from __future__ import annotations
 
 import argparse
-import copy
 import json
-import math
 import os
 import queue
 import shutil
@@ -37,21 +35,55 @@ import signal
 import sys
 import threading
 import time
-from functools import partial
+from contextlib import nullcontext
 from pathlib import Path
 
-import mlx.core as mx
-import mlx.nn as nn
-import mlx.optimizers as optim
 import numpy as np
-from mlx.utils import tree_flatten, tree_map, tree_unflatten
+import torch
+import torch.nn as nn
 
-from .compact import (AUX_DIM, CARD_NUMBERS, CARD_VECTORS_FILE, COMPACT_VERSION, FEATURES, GLOBAL_NUMBERS, HIDDEN_INDICES, KINDS,
-                      OPTION_NUMBERS, V2_ZONES, V9_OPTION_NUMBERS, ZONES, CompactCorpus, CompactPolicy, CompactScorer, V6_ZONES, add_lora, cards_of,
-                      check_version, collate, globals_of, kinds_of, known_cards, known_globals, known_options, known_zones, load_card_vectors,
-                      load_widened, merge_lora, options_of, size_order, zones_of)
-from .evaluate import DeckFilter, catalog, deck_leaders, deck_variants, head_to_head, read_deck_list
 from . import timers
+from .compact import (
+    AUX_DIM,
+    CARD_NUMBERS,
+    CARD_VECTORS_FILE,
+    COMPACT_VERSION,
+    FEATURES,
+    GLOBAL_NUMBERS,
+    HIDDEN_INDICES,
+    KINDS,
+    OPTION_NUMBERS,
+    V6_ZONES,
+    V9_OPTION_NUMBERS,
+    ZONES,
+    CompactCorpus,
+    CompactPolicy,
+    CompactScorer,
+    add_lora,
+    cards_of,
+    check_version,
+    collate,
+    configure_torch,
+    default_device,
+    globals_of,
+    kinds_of,
+    known_cards,
+    known_globals,
+    known_options,
+    known_zones,
+    load_card_vectors,
+    load_safetensors,
+    load_widened,
+    merge_lora,
+    options_of,
+    resolve_compute_dtype,
+    save_model_weights,
+    should_compile,
+    size_order,
+    synchronize_device,
+    zones_of,
+)
+from .evaluate import DeckFilter, catalog, deck_leaders, deck_variants, head_to_head
 from .timers import timed
 
 
@@ -164,55 +196,85 @@ class League:
 
 
 class LivePolicy(CompactPolicy):
-    """`CompactPolicy` over a model being trained, rather than one loaded from disk."""
+    """`CompactPolicy` over an in-memory `CompactScorer` snapshot."""
 
-    def __init__(self, model: CompactScorer,
-                 zones: int = ZONES, globs: int = GLOBAL_NUMBERS, opts: int = OPTION_NUMBERS, card_nums: int = CARD_NUMBERS,
-                 play_payoff: bool = False):
+    def __init__(
+        self,
+        model: CompactScorer,
+        device: torch.device | None = None,
+        compile: bool | None = None,
+        zones: int = ZONES,
+        globs: int = GLOBAL_NUMBERS,
+        opts: int = OPTION_NUMBERS,
+        card_nums: int = CARD_NUMBERS,
+        play_payoff: bool = False,
+    ):
         self.model = model
+        self.device = device or next(model.parameters()).device
+        self.compile = should_compile(compile, self.device)
         self.zones = zones
         self.globs = globs
         self.opts = opts
         self.card_nums = card_nums
         self.play_payoff = play_payoff
         self.render = None
+        self.model.to(self.device)
+        self.model.eval()
+        for p in self.model.parameters():
+            p.requires_grad_(False)
         self.refresh()
 
+    def sync_from(self, src_model: CompactScorer) -> None:
+        with torch.no_grad():
+            for dst, src in zip(self.model.parameters(), src_model.parameters(), strict=True):
+                dst.copy_(src)
+
     def refresh(self) -> None:
-        self._forward = mx.compile(lambda b: self.model(b), inputs=[self.model.state])
+        def _fwd(batch: dict[str, torch.Tensor]):
+            return self.model(batch)
+
+        self._forward = torch.compile(_fwd, dynamic=True) if self.compile else _fwd
 
 
-def losses(model, batch, ent_w, clip: float, value_coef: float, aux_coef: float = 0.0, kick_coef: float = 0.0):
+def losses(
+    model: CompactScorer,
+    batch: dict[str, torch.Tensor],
+    ent_w: torch.Tensor,
+    clip: float,
+    value_coef: float,
+    aux_coef: float = 0.0,
+    kick_coef: float = 0.0,
+):
     if aux_coef:
         logits, values, aux = model(batch, with_aux=True)
         aux_loss = ((aux - batch["aux_target"]) ** 2).mean()
     else:
         logits, values = model(batch)
-        aux_loss = mx.array(0.0)
-    logp_all = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
+        aux_loss = logits.new_zeros(())
+    logp_all = logits - torch.logsumexp(logits, dim=-1, keepdim=True)
     if "temp_power" in batch:
-        scaled_logits = mx.where(batch["option_mask"], logits * batch["temp_power"][:, None], logits)
-        logp_beh_all = scaled_logits - mx.logsumexp(scaled_logits, axis=-1, keepdims=True)
-        logp = mx.take_along_axis(logp_beh_all, batch["chosen"][:, None].astype(mx.int32), axis=-1).squeeze(-1)
+        scaled_logits = torch.where(batch["option_mask"], logits * batch["temp_power"].unsqueeze(-1), logits)
+        logp_beh_all = scaled_logits - torch.logsumexp(scaled_logits, dim=-1, keepdim=True)
+        logp = torch.gather(logp_beh_all, -1, batch["chosen"].unsqueeze(-1)).squeeze(-1)
     else:
-        logp = mx.take_along_axis(logp_all, batch["chosen"][:, None].astype(mx.int32), axis=-1).squeeze(-1)
+        logp = torch.gather(logp_all, -1, batch["chosen"].unsqueeze(-1)).squeeze(-1)
     log_ratio = logp - batch["old_logp"]
-    ratio = mx.exp(log_ratio)
+    ratio = torch.exp(log_ratio)
     advantage = batch["advantage"]
-    policy_loss = -mx.minimum(ratio * advantage, mx.clip(ratio, 1 - clip, 1 + clip) * advantage).mean()
+    policy_loss = -torch.minimum(ratio * advantage, torch.clamp(ratio, 1.0 - clip, 1.0 + clip) * advantage).mean()
     value_loss = ((values - batch["returns"]) ** 2).mean()
-    probs = mx.exp(logp_all) * batch["option_mask"]
-    entropy = -(probs * mx.where(batch["option_mask"], logp_all, 0.0)).sum(axis=-1).mean()
-    approx_kl = ((ratio - 1) - log_ratio).mean()
-    clipped = (mx.abs(ratio - 1) > clip).mean()
+    probs = torch.exp(logp_all) * batch["option_mask"].to(logp_all.dtype)
+    entropy = -(probs * torch.where(batch["option_mask"], logp_all, 0.0)).sum(dim=-1).mean()
+    approx_kl = ((ratio - 1.0) - log_ratio).mean()
+    clipped = ((ratio - 1.0).abs() > clip).float().mean()
     # Kickstarting (`--teacher`): on a decision whose deck has a specialist,
     # `probs` holds the specialist's policy and the learner is pulled toward
     # it by cross-entropy; every other row's `probs` is zero and adds nothing.
     # Averaged over the whole batch, so each such row weighs what a PPO row does;
     # `kick_w` is this iteration's weight (`--kick` annealed to `--kick-final`).
-    kick_rows = -(batch["probs"] * mx.where(batch["option_mask"], logp_all, 0.0)).sum(axis=-1)
+    kick_rows = -(batch["probs"] * torch.where(batch["option_mask"], logp_all, 0.0)).sum(dim=-1)
     kick_loss = kick_rows.mean()
-    kick_term = (batch["kick_w"] * kick_rows).mean() if kick_coef else mx.array(0.0)
+    kick_term = (batch["kick_w"] * kick_rows).mean() if kick_coef else logits.new_zeros(())
     loss = (
         policy_loss
         + value_coef * value_loss
@@ -220,7 +282,7 @@ def losses(model, batch, ent_w, clip: float, value_coef: float, aux_coef: float 
         + aux_coef * aux_loss
         + kick_term
     )
-    return loss, (policy_loss, value_loss, entropy, approx_kl, clipped, aux_loss, kick_loss)
+    return loss, torch.stack([policy_loss, value_loss, entropy, approx_kl, clipped, aux_loss, kick_loss]).detach()
 
 
 META_TEMPER = 0.8
@@ -231,9 +293,9 @@ class Rollouts:
     """`concurrent` games in flight in two alternating groups.
 
     Each move sent carries the spec of the game to start in its slot should
-    the move end the one there (server.ts `step`'s `next`), so no reset is ever
-    sent while the other group's step is in flight. A slot whose replacement
-    fails to start is relaunched by `relaunch`, once nothing is in flight.
+    the move end the one there (`next`), so no reset is ever sent while the
+    other group's step is in flight. A slot whose replacement fails to start
+    is relaunched by `relaunch`, once nothing is in flight.
 
     Both seats draw Leaders symmetrically from `meta_weights` (tempered with
     `META_TEMPER = 0.8` and mixed with `META_FLOOR = 0.05`, or uniform if
@@ -253,9 +315,11 @@ class Rollouts:
         meta_weights: dict[str, float] | None = None,
         leaders_map: dict[str, str] | None = None,
         explore_eps: float = 0.0,
+        gpu_lock: threading.Lock | None = None,
     ):
         self.env, self.concurrent, self.workers, self.rng, self.seed = env, concurrent, workers, rng, seed
         self.explore_eps = float(explore_eps)
+        self.gpu_lock = gpu_lock
         self.league, self.league_share = league, league_share if league else 0.0
         self.deck_ids = list(deck_ids or [])
         self.mirror = mirror
@@ -413,16 +477,16 @@ class Rollouts:
 
     def settle(self, results: list[dict]) -> list[list[dict]]:
         finished = []
-        queue = list(results)
-        while queue:
-            r = queue.pop()
+        pending_q = list(results)
+        while pending_q:
+            r = pending_q.pop()
             if not r["done"]:
                 self.open[r["id"]] = r
                 continue
             slot = r["id"]
             seats = self.learner.pop(slot, set())
             kind = self.kind.pop(slot, None)
-            decks = self.decks.pop(slot, None)
+            self.decks.pop(slot, None)
             opponent = self.opponent.pop(slot, None)
             trajectories = [self.steps.pop((slot, seat), []) for seat in seats]
             if "failed" in r:
@@ -447,7 +511,7 @@ class Rollouts:
                         finished.append(steps)
             if "next" in r:
                 self.begin(slot)
-                queue.append(r["next"])
+                pending_q.append(r["next"])
             else:
                 self.dead.append(slot)
         return finished
@@ -470,14 +534,15 @@ class Rollouts:
             chooser = opponent[2] if opponent and opponent[0] == r["seat"] else policy
             by_policy.setdefault(id(chooser), (chooser, []))[1].append(r)
         actions, nexts = {}, {}
-        # Every policy's forward passes queued, then one wait on the GPU: a
-        # league member scores a few dozen decisions a group, and waiting on
-        # each in turn costs more than computing them.
-        choosing = [(chooser, decisions, chooser.dispatch(decisions)) for chooser, decisions in by_policy.values() if decisions]
-        with timed("gpu"):
-            mx.eval([scoring["arrays"] for *_, scoring in choosing])
-        for chooser, decisions, scoring in choosing:
-            probs, values = chooser.finish(scoring)
+        # Queue every active policy's forward passes before synchronizing once,
+        # so small league batches avoid a per-policy wait.
+        ctx = self.gpu_lock if self.gpu_lock is not None else nullcontext()
+        with ctx:
+            choosing = [(chooser, decisions, chooser.dispatch(decisions)) for chooser, decisions in by_policy.values() if decisions]
+            with timed("gpu"):
+                synchronize_device(policy.device)
+            finished = [(chooser, decisions, chooser.finish(scoring)) for chooser, decisions, scoring in choosing]
+        for chooser, decisions, (probs, values) in finished:
             eps = self.explore_eps if chooser is policy else 0.0
             with timed("sample"):
                 # One uniform draw per decision, read against its cumulative
@@ -562,29 +627,40 @@ class Collector:
     """Every collection on a thread of its own, so that one can run while the
     main thread trains.
 
-    MLX streams belong to the thread that made them, and so does what a
-    compiled forward pass traced on one; every policy that scores rollout
-    games (the learner, its snapshot, league members, teachers) is therefore
-    only ever called here. The main thread never touches the rollouts while
-    a job runs: it waits for `result` before reading them.
+    On CUDA the collector runs on its own stream so inference overlaps with
+    training updates without stalling either thread; `wait_event` lets the
+    collector wait for a main-thread weight snapshot copy without syncing the
+    CPU. On MPS/CPU, callers pass a shared `gpu_lock` to serialize device work
+    while still overlapping Rust stepping with training.
     """
 
-    def __init__(self):
+    def __init__(self, device: torch.device):
+        self.device = device
         self.jobs: queue.Queue = queue.Queue()
         self.done: queue.Queue = queue.Queue()
         self.thread = threading.Thread(target=self._run, name="collector", daemon=True)
         self.thread.start()
 
     def _run(self) -> None:
-        with mx.stream(mx.new_stream(mx.gpu)):
-            while (job := self.jobs.get()) is not None:
-                try:
-                    self.done.put((job(), None))
-                except BaseException as error:  # handed to the main thread, which raises it
-                    self.done.put((None, error))
+        stream = torch.cuda.Stream(device=self.device) if self.device.type == "cuda" else None
+        while (item := self.jobs.get()) is not None:
+            job, wait_event = item
+            try:
+                if stream is not None:
+                    if wait_event is not None:
+                        stream.wait_event(wait_event)
+                    with torch.cuda.stream(stream), torch.no_grad():
+                        value = job()
+                    stream.synchronize()
+                else:
+                    with torch.no_grad():
+                        value = job()
+                self.done.put((value, None))
+            except BaseException as error:  # handed to the main thread, which raises it
+                self.done.put((None, error))
 
-    def submit(self, job) -> None:
-        self.jobs.put(job)
+    def submit(self, job, wait_event=None) -> None:
+        self.jobs.put((job, wait_event))
 
     def result(self):
         value, error = self.done.get()
@@ -730,6 +806,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--compute", choices=("bfloat16", "float32"), default="bfloat16",
         help="dtype of the blocks' activations in rollouts and updates; checks score the saved weights in float32",
     )
+    parser.add_argument("--device", default=None, help="torch device: cuda, mps, or cpu (default: auto)")
+    parser.add_argument(
+        "--compile",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="enable torch.compile (default: on for CUDA, off for MPS/CPU)",
+    )
     parser.add_argument("--league", type=float, default=0.0, help="share of games against a frozen league member (0: off)")
     parser.add_argument(
         "--exploiter-share", type=float, default=0.0,
@@ -798,7 +881,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--profile", action="store_true",
-        help="the bridge workers time their own stages too (engine, encoding, JSON, idle), in collect_breakdown.worker",
+        help="the workers time their own stages too, in collect_breakdown.worker",
     )
     return parser
 
@@ -813,7 +896,7 @@ def main() -> None:
     # while a new one is moved into place (`save_resume`).
     out = Path(args.out)
     identity = resume_identity(args, schedule, lr_final)
-    resume_dir, resume = out / "resume", None
+    resume_dir, resume, resume_from = out / "resume", None, None
     for candidate in (resume_dir, out / "resume.old"):
         if (candidate / "state.json").exists():
             resume = json.loads((candidate / "state.json").read_text())
@@ -828,12 +911,17 @@ def main() -> None:
             print(f"{out} finished at iteration {resume['iteration']}/{args.iterations}; nothing to resume", flush=True)
             return
 
-    # An uncapped buffer cache beside the bridge workers pushes the machine into swap.
-    mx.set_cache_limit(8 << 30)
+    device = default_device(args.device)
+    configure_torch(device)
+    use_compile = should_compile(args.compile, device)
+    compute_dtype = resolve_compute_dtype(args.compute, device)
+    gpu_lock = threading.Lock() if device.type == "mps" else None
+    print(f"compact_ppo device={device} compute={compute_dtype} compile={use_compile}", flush=True)
+
     if args.profile:
         os.environ["SYS1_PROFILE"] = "1"
     if args.aux_hidden:
-        # The bridge sends each decision's full-state summary; only the
+        # The env sends each decision's full-state summary; only the
         # auxiliary head's targets are read from it.
         os.environ["SYS1_PRIVILEGED"] = "1"
     from .env import VectorEnv
@@ -842,8 +930,8 @@ def main() -> None:
     config = json.loads((init / "config.json").read_text())
     check_version(config, init)
     init_widths = {"glob": globals_of(config), "option_num": options_of(config), "card_num": cards_of(config)}
-    if zones_of(config) not in (V2_ZONES, V6_ZONES, ZONES):
-        raise SystemExit(f"{init} reads {zones_of(config)} zones; train from a compact version 2 or {COMPACT_VERSION} checkpoint")
+    if zones_of(config) not in (V6_ZONES, ZONES):
+        raise SystemExit(f"{init} reads {zones_of(config)} zones; train from a compact version 8-{COMPACT_VERSION} checkpoint")
     if (globals_of(config) < GLOBAL_NUMBERS or zones_of(config) < ZONES or options_of(config) < OPTION_NUMBERS
             or cards_of(config) < CARD_NUMBERS or kinds_of(config) < KINDS):
         # Full-model runs widen input layers (`load_widened`) to the current
@@ -863,65 +951,94 @@ def main() -> None:
         config = {**config, "play_payoff": True}
     # A start that reads frozen card vectors keeps reading the same ones.
     card_vectors_np = load_card_vectors(init) if config.get("card_vectors") else None
-    model = CompactScorer(
-        config["cards"],
-        config["d"],
-        config["layers"],
-        config["heads"],
-        compute=getattr(mx, args.compute),
-        zones=model_zones,
-        aux=config.get("aux", 0),
-        globs=model_globs,
-        opts=model_opts,
-        card_nums=model_card_nums,
-        kinds=model_kinds,
-        card_vectors=card_vectors_np,
-        leader_adaln=bool(config.get("leader_adaln", False)),
-        opp_leader_adaln=bool(config.get("opp_leader_adaln", False)),
-    )
-    resumed = config.get("lora")
-    if resumed:
+
+    def build_model() -> CompactScorer:
+        return CompactScorer(
+            config["cards"],
+            config["d"],
+            config["layers"],
+            config["heads"],
+            compute=compute_dtype,
+            zones=model_zones,
+            aux=config.get("aux", 0),
+            globs=model_globs,
+            opts=model_opts,
+            card_nums=model_card_nums,
+            kinds=model_kinds,
+            card_vectors=card_vectors_np,
+            leader_adaln=bool(config.get("leader_adaln", False)),
+            opp_leader_adaln=bool(config.get("opp_leader_adaln", False)),
+        )
+
+    model = build_model()
+    resumed_lora = config.get("lora")
+    if resumed_lora:
         # Continuing a deck adapter: its factors load with its base's weights
         # and stay the only thing that trains. `base` names the pack it goes
         # over (export_adapter), which is no longer this run's start.
-        if args.lora and args.lora != resumed["rank"]:
-            raise SystemExit(f"{init} carries a rank-{resumed['rank']} adapter, not rank {args.lora}")
-        add_lora(model, resumed["rank"], resumed["alpha"])
-        config = {**config, "lora": {**resumed, "base": resumed.get("base", config["init"])}}
+        if args.lora and args.lora != resumed_lora["rank"]:
+            raise SystemExit(f"{init} carries a rank-{resumed_lora['rank']} adapter, not rank {args.lora}")
+        add_lora(model, resumed_lora["rank"], resumed_lora["alpha"])
+        config = {**config, "lora": {**resumed_lora, "base": resumed_lora.get("base", config["init"])}}
     # A start without the auxiliary head loads everything else; the new modules start fresh.
     load_widened(model, init / "weights.safetensors", strict=not args.aux_hidden)
-    if args.lora and not resumed:
+    if args.lora and not resumed_lora:
         # A deck adapter: the start's weights frozen, only the low-rank updates train.
         lora_cfg = {"rank": args.lora, "alpha": args.lora_alpha, "base": args.init}
         config = {**config, "lora": lora_cfg}
         adapted = add_lora(model, args.lora, args.lora_alpha)
-        trainable = sum(v.size for _, v in tree_flatten(model.trainable_parameters()))
-        print(f"lora rank {args.lora} on {len(adapted)} layers: {trainable / 1e3:.0f}k trainable parameters", flush=True)
+        trainable_count = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        print(f"lora rank {args.lora} on {len(adapted)} layers: {trainable_count / 1e3:.0f}k trainable parameters", flush=True)
     if resume is not None:
         # The model is built as the run built it (widened, adapter, aux head),
         # then takes the weights it had reached, adapter factors included.
-        model.load_weights(str(resume_from / "weights.safetensors"))
-    mx.eval(model.parameters())
-    policy = LivePolicy(model, zones=model_zones, globs=model_globs, opts=model_opts, card_nums=model_card_nums,
-                        play_payoff=bool(config.get("play_payoff", False)))
-    optimizer = optim.AdamW(learning_rate=args.lr, weight_decay=0.0)
-    if resume is not None:
-        # Before `apply` is compiled below: it captures `optimizer.state` as it
-        # is defined. The moments and the step continue where they stopped.
-        optimizer.state = tree_unflatten(list(mx.load(str(resume_from / "optimizer.safetensors")).items()))
-        mx.eval(optimizer.state)
-    grad_fn = nn.value_and_grad(model, partial(losses, clip=args.clip, value_coef=args.value_coef,
-                                               aux_coef=args.aux_hidden,
-                                               kick_coef=1.0 if args.teacher else 0.0))
-    # One optimizer step averages `--minibatch` decisions, taken in chunks of
-    # `--micro` in size order: a chunk pads only to its neighbours, where one
-    # random minibatch would pad every row to its largest decision.
-    @partial(mx.compile, inputs=[model.state], outputs=[model.state])
-    def gradient(batch, ent_w):
-        (loss, stats), grads = grad_fn(model, batch, ent_w)
-        return loss, stats, grads
+        model.load_state_dict(load_safetensors(resume_from / "weights.safetensors"), strict=True)
+    model.to(device)
 
-    state = [model.state, optimizer.state]
+    trainable_params = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(
+        trainable_params,
+        lr=args.lr,
+        weight_decay=0.0,
+        fused=(device.type == "cuda"),
+    )
+    if resume is not None:
+        opt_pt = resume_from / "optimizer.pt"
+        if not opt_pt.exists():
+            raise SystemExit(f"{resume_from} is missing optimizer.pt")
+        optimizer.load_state_dict(torch.load(opt_pt, map_location=device, weights_only=True))
+
+    # Build a separate eval-mode behaviour model with identical topology (and
+    # LoRA if active). Used for both synchronous top-up collection (after
+    # `sync_from`) and overlapped collection during the training update, so its
+    # compiled graph warms up synchronously on iter 1 before any overlap.
+    behaviour_model = build_model()
+    if config.get("lora"):
+        add_lora(behaviour_model, config["lora"]["rank"], config["lora"]["alpha"])
+    behaviour = LivePolicy(
+        behaviour_model,
+        device=device,
+        compile=use_compile,
+        zones=model_zones,
+        globs=model_globs,
+        opts=model_opts,
+        card_nums=model_card_nums,
+        play_payoff=bool(config.get("play_payoff", False)),
+    )
+    behaviour.sync_from(model)
+
+    def _loss_step(batch: dict[str, torch.Tensor], ent_w: torch.Tensor):
+        return losses(
+            model,
+            batch,
+            ent_w,
+            clip=args.clip,
+            value_coef=args.value_coef,
+            aux_coef=args.aux_hidden,
+            kick_coef=1.0 if args.teacher else 0.0,
+        )
+
+    loss_fn = torch.compile(_loss_step, dynamic=True) if use_compile else _loss_step
 
     # Columns `load_widened` added start at zero, and Adam moves a weight by
     # about the learning rate a step whatever its gradient: at a warm start's
@@ -934,9 +1051,9 @@ def main() -> None:
         print(f"new input columns at {args.new_columns_lr}x the step: "
               + ", ".join(f"{name}[{start}:{widths[name]}]" for name, start in new_columns.items()), flush=True)
 
-    new_layers: list[tuple[str, object, float]] = []
+    new_layers: list[tuple[str, nn.Module, float]] = []
     if not config.get("lora") and args.new_layers_lr != 1.0:
-        init_tensors = dict(mx.load(str(init / "weights.safetensors")))
+        init_tensors = load_safetensors(init / "weights.safetensors")
         for mod_name, mod in model.named_modules():
             # Exclude `.adaln` and `v10_ptr*`: full-norm 256d card embeddings
             # (`||card_vec|| ~ 8.5`) already give dense 256x256 projections ~16-60x
@@ -945,50 +1062,56 @@ def main() -> None:
             if not mod_name.startswith("blocks.") or mod_name.endswith(".adaln") or not hasattr(mod, "weight"):
                 continue
             w_init = init_tensors.get(f"{mod_name}.weight")
-            if w_init is None or float(mx.max(mx.abs(w_init)).item()) == 0.0:
+            if w_init is None or float(w_init.abs().max().item()) == 0.0:
                 new_layers.append((mod_name, mod, float(args.new_layers_lr)))
     if new_layers:
         print("new zero-init layers: "
               + ", ".join(f"{name}@{mult:g}x" for name, _, mult in new_layers), flush=True)
 
-    @partial(mx.compile, inputs=state, outputs=state)
-    def apply(grads):
-        grads, _ = optim.clip_grad_norm(grads, 1.0)
-        before = {name: getattr(model, name).layers[0].weight for name in new_columns}
-        before_layers = {name: (mod.weight, mod.bias if "bias" in mod else None) for name, mod, _ in new_layers}
-        optimizer.update(model, grads)
-        for name, start in new_columns.items():
-            layer = getattr(model, name).layers[0]
-            boosted = before[name] + args.new_columns_lr * (layer.weight - before[name])
-            layer.weight = mx.concatenate([layer.weight[:, :start], boosted[:, start:]], axis=1)
-        for name, mod, mult in new_layers:
-            w_prev, b_prev = before_layers[name]
-            mod.weight = w_prev + mult * (mod.weight - w_prev)
-            if b_prev is not None:
-                mod.bias = b_prev + mult * (mod.bias - b_prev)
-
-    def step(indices: np.ndarray, extras: dict, ent_w: mx.array) -> np.ndarray:
+    def step(corpus: CompactCorpus, indices: np.ndarray, extras: dict, ent_t: torch.Tensor) -> np.ndarray:
         indices = size_order(corpus, indices)
-        total, stats_sum = None, np.zeros(7)
-        for c in range(0, len(indices), args.micro):
-            chunk = indices[c : c + args.micro]
-            share = len(chunk) / len(indices)
-            batch = collate(corpus, chunk, extras)
-            _, stats, grads = gradient(batch, ent_w)
-            scaled = tree_map(lambda g: g * share, grads)
-            total = scaled if total is None else tree_map(mx.add, total, scaled)
-            mx.eval(total, stats)
-            stats_sum += np.array([x.item() for x in stats]) * share
-        apply(total)
-        mx.eval(model.parameters(), optimizer.state)
-        return stats_sum
+        ctx = gpu_lock if gpu_lock is not None else nullcontext()
+        with ctx:
+            model.train()
+            optimizer.zero_grad(set_to_none=True)
+            stats_sum = torch.zeros(7, device=device, dtype=torch.float32)
+            for c in range(0, len(indices), args.micro):
+                chunk = indices[c : c + args.micro]
+                share = len(chunk) / len(indices)
+                batch = collate(corpus, chunk, extras, device=device)
+                loss, stats = loss_fn(batch, ent_t)
+                (loss * share).backward()
+                stats_sum.add_(stats, alpha=share)
+            torch.nn.utils.clip_grad_norm_(trainable_params, 1.0)
+            if new_columns or new_layers:
+                with torch.no_grad():
+                    before = {name: getattr(model, name).layers[0].weight.detach().clone() for name in new_columns}
+                    before_layers = {
+                        name: (mod.weight.detach().clone(), mod.bias.detach().clone() if mod.bias is not None else None)
+                        for name, mod, _ in new_layers
+                    }
+                optimizer.step()
+                with torch.no_grad():
+                    for name, start in new_columns.items():
+                        w = getattr(model, name).layers[0].weight
+                        w[:, start:].copy_(
+                            before[name][:, start:] + args.new_columns_lr * (w[:, start:] - before[name][:, start:])
+                        )
+                    for name, mod, mult in new_layers:
+                        w_prev, b_prev = before_layers[name]
+                        mod.weight.copy_(w_prev + mult * (mod.weight - w_prev))
+                        if b_prev is not None:
+                            mod.bias.copy_(b_prev + mult * (mod.bias - b_prev))
+            else:
+                optimizer.step()
+            return stats_sum.cpu().numpy()
 
     out.mkdir(parents=True, exist_ok=True)
     history: list[dict] = resume["history"] if resume is not None else []
 
     def save(directory: Path) -> None:
         directory.mkdir(parents=True, exist_ok=True)
-        model.save_weights(str(directory / "weights.safetensors"))
+        save_model_weights(model, directory / "weights.safetensors")
         if card_vectors_np is not None:
             np.save(directory / CARD_VECTORS_FILE, card_vectors_np)
         (directory / "config.json").write_text(json.dumps({**config, "init": args.init, "compact_ppo": history}))
@@ -998,6 +1121,7 @@ def main() -> None:
     eval_env = VectorEnv(args.eval_workers) if args.guard_every > 0 else None
     deck_ids, _ = catalog(env)
     league = None
+    load_policy = lambda p: CompactPolicy(p, device=device, compile=use_compile)
     if args.league > 0:
         league = League(np.random.default_rng(2), args.league_power, size=args.league_size)
         # AlphaStar's league starts from the supervised agent; here, the run's
@@ -1006,13 +1130,13 @@ def main() -> None:
         # other deck worse than the generalist does.
         start = Path(config["lora"]["base"]) if config.get("lora") else init
         if resume is not None:
-            league.restore(resume["league"], CompactPolicy)
+            league.restore(resume["league"], load_policy)
         else:
-            league.add("init", CompactPolicy(start), start)
+            league.add("init", load_policy(start), start)
             for seed_path in map(Path, args.league_seed):
                 if seed_path.resolve() == start.resolve():
                     continue
-                league.add(f"{seed_path.parent.name}/{seed_path.name}", CompactPolicy(seed_path), seed_path)
+                league.add(f"{seed_path.parent.name}/{seed_path.name}", load_policy(seed_path), seed_path)
     teachers = {}
     leaders = deck_leaders(env) if (args.teacher or args.meta_weights or args.opponent_adapters) else {}
     meta_weights_map: dict[str, float] | None = None
@@ -1027,27 +1151,25 @@ def main() -> None:
         key, _, path = spec.partition("=")
         leader_key = key.split("#", 1)[0]
         if path not in loaded:
-            teacher_policy = CompactPolicy(Path(path))
+            teacher_policy = load_policy(Path(path))
             merge_lora(teacher_policy.model)
-            mx.eval(teacher_policy.model.parameters())
             opt_w = teacher_policy.model.option_num.layers[0].weight
             teacher_policy.lacks_v10 = (
                 getattr(teacher_policy, "opts", 0) <= V9_OPTION_NUMBERS
-                or float(mx.max(mx.abs(opt_w[:, V9_OPTION_NUMBERS:])).item()) < 1e-7
+                or float(opt_w[:, V9_OPTION_NUMBERS:].abs().max().item()) < 1e-7
             )
             teacher_policy.refresh()
             loaded[path] = teacher_policy
         teachers[leader_key] = loaded[path]
     specialists: dict[str, object] = {}
     for leader, ckpt in (json.loads(Path(args.opponent_adapters).read_text()) if args.opponent_adapters else {}).items():
-        specialist = CompactPolicy(Path(ckpt))
+        specialist = load_policy(Path(ckpt))
         if specialist.config.get("lora"):
             merge_lora(specialist.model)
-        mx.eval(specialist.model.parameters())
         specialist.refresh()
         specialists[leader] = specialist
     if specialists:
-        assert all(spec is not policy for spec in specialists.values()), "a specialist became the learner"
+        assert all(spec is not behaviour for spec in specialists.values()), "a specialist became the learner"
         print(f"opponent-adapters: {len(specialists)} Leaders -> {sorted(specialists)}", flush=True)
     rollouts = Rollouts(env, args.concurrent, args.workers, rng, "cppo",
                         league=league, league_share=args.league, leader=args.leader, deck_ids=deck_ids,
@@ -1055,7 +1177,8 @@ def main() -> None:
                         specialists=specialists, exploiter_share=args.exploiter_share,
                         variants=deck_variants(env), meta_weights=meta_weights_map,
                         leaders_map=leaders,
-                        explore_eps=args.explore_eps)
+                        explore_eps=args.explore_eps,
+                        gpu_lock=gpu_lock)
 
     # Everything that carries from one iteration to the next, so a run that
     # stops and resumes is the run that did not: the weights, the optimizer's
@@ -1071,8 +1194,8 @@ def main() -> None:
         new, old = out / "resume.new", out / "resume.old"
         shutil.rmtree(new, ignore_errors=True)
         new.mkdir()
-        model.save_weights(str(new / "weights.safetensors"))
-        mx.save_safetensors(str(new / "optimizer.safetensors"), dict(tree_flatten(optimizer.state)))
+        save_model_weights(model, new / "weights.safetensors")
+        torch.save(optimizer.state_dict(), new / "optimizer.pt")
         (new / "state.json").write_text(json.dumps({
             "iteration": iteration, "done": done, "run": identity, "history": history,
             "rng": rng.bit_generator.state, "rollouts": rollouts.state(),
@@ -1107,35 +1230,30 @@ def main() -> None:
     signal.signal(signal.SIGTERM, ask_stop)
     signal.signal(signal.SIGINT, ask_stop)
 
-    # Every collection runs on the collector's thread: the one that tops the
-    # batch up before an update, with the live weights, and the one that plays
-    # on through the update with `behaviour`, a snapshot of the weights from
-    # before it. A snapshot shares the live model's arrays, which MLX never
-    # changes in place, so taking one copies nothing.
-    collector = Collector()
-    # The trainer gives up the GIL at every GPU wait and needs it back to
-    # queue the next step; at the default 5 ms, a collector busy in Python
-    # holds it that long each time, and the GPU sits idle meanwhile.
+    collector = Collector(device)
+    # The trainer yields the GIL during GPU waits and needs it back promptly
+    # to enqueue the next step.
     sys.setswitchinterval(0.0005)
-    # (`compute`, an MLX dtype, does not deep-copy; it is shared as it is.)
-    behaviour = LivePolicy(
-        copy.deepcopy(model, {id(model.compute): model.compute}),
-        zones=model_zones,
-        globs=model_globs,
-        opts=model_opts,
-        card_nums=model_card_nums,
-        play_payoff=bool(config.get("play_payoff", False)),
-    )
 
-    def collect(policy, version: int, batch: list[list[dict]], until: threading.Event | None = None) -> list[list[dict]]:
-        collector.submit(lambda: rollouts.collect(policy, version, args.decisions, batch, until))
+    def sync_behaviour():
+        ctx = gpu_lock if gpu_lock is not None else nullcontext()
+        with ctx:
+            behaviour.sync_from(model)
+            if device.type == "cuda":
+                evt = torch.cuda.Event()
+                evt.record()
+                return evt
+        return None
+
+    def collect(version: int, batch: list[list[dict]], until: threading.Event | None = None, wait_event=None) -> list[list[dict]]:
+        collector.submit(lambda: rollouts.collect(behaviour, version, args.decisions, batch, until), wait_event=wait_event)
         return collector.result()
 
     batch: list[list[dict]] = rollouts.start()
     iteration = first - 1
     # `--lr-kl`: the rate the next iteration uses, moved by the KL the last
     # one measured: scale by (target / measured) ** gain, one step clamped to
-    # [0.5, 2] and the rate kept within [lr/10, lr*10] of --lr. A resumed run
+    # [0.5, 2] and the rate kept within [lr/3, lr*1.5] of --lr. A resumed run
     # picks the rate up where its last saved iteration left it.
     lr_cur = float(resume.get("lr_kl", args.lr)) if resume is not None and args.lr_kl > 0 else args.lr
     lr_kl_gain, lr_kl_lo, lr_kl_hi = 0.5, args.lr / 3, args.lr * 1.5
@@ -1151,7 +1269,8 @@ def main() -> None:
             timers.take()
             t0 = time.perf_counter()
             carried = sum(map(len, batch))
-            batch = collect(policy, version, batch)
+            ready_event = sync_behaviour()
+            batch = collect(version, batch, wait_event=ready_event)
             t1 = time.perf_counter()
             collect_breakdown = breakdown(t1 - t0, args.workers)
 
@@ -1161,11 +1280,9 @@ def main() -> None:
                     record["traj"] = traj
                     records.append(record)
             batch = []
-            # The update's weights are `version` until it ends: the games go on
-            # under a snapshot of them, and what they finish is the start of
-            # the next batch.
-            behaviour.model.update(model.parameters())
-            behaviour.refresh()
+            # The update's weights are `version` until it ends: `behaviour`
+            # already holds them, so games carry on under it while the main
+            # thread steps `model`.
             if args.explore_eps > 0.0 or args.explore_final > 0.0:
                 exp_h = max(min(args.explore_horizon, 1.0), 1e-6)
                 exp_t_next = min(1.0, iteration / max((args.iterations - 1) * exp_h, 1e-9))
@@ -1192,8 +1309,10 @@ def main() -> None:
                         teacher = teachers.get(dk) or teachers.get(dk.split("#", 1)[0])
                         if teacher is not None:
                             by_teacher.setdefault(id(teacher), (teacher, []))[1].append(r)
+                    ctx = gpu_lock if gpu_lock is not None else nullcontext()
                     for teacher, group in by_teacher.values():
-                        tprobs, _ = teacher.score(group, chunk=512)
+                        with ctx:
+                            tprobs, _ = teacher.score(group, chunk=512)
                         for r, t in zip(group, tprobs):
                             t = t.astype(np.float64)
                             r["probs"] = (t / t.sum()).astype(np.float32)
@@ -1205,7 +1324,7 @@ def main() -> None:
             )
             corpus = CompactCorpus.from_records(corpus_records)
             extras = {
-                "chosen": np.array([r["chosen"] for r in records], dtype=np.int32),
+                "chosen": np.array([r["chosen"] for r in records], dtype=np.int64),
                 "old_logp": np.array([r["old_logp"] for r in records], dtype=np.float32),
                 "advantage": normalised(adv, records, args.deck_norm),
                 "returns": returns.astype(np.float32),
@@ -1242,17 +1361,19 @@ def main() -> None:
                                 m = taught_mask & (decks_arr == d)
                                 kw[m] *= min(4.0, target_per_deck / max(int(m.sum()), 1))
                 extras["kick_w"] = kw
-            optimizer.learning_rate = lr_cur if args.lr_kl > 0 else learning_rate(
+            new_lr = lr_cur if args.lr_kl > 0 else learning_rate(
                 schedule, iteration, args.iterations, args.lr, lr_final, args.warmup, args.lr_div)
+            for pg in optimizer.param_groups:
+                pg["lr"] = new_lr
             ent_final = args.entropy_coef if args.entropy_final is None else args.entropy_final
             ent_cur = args.entropy_coef + (ent_final - args.entropy_coef) * (iteration - 1) / max(args.iterations - 1, 1)
-            ent_mx = mx.array(ent_cur, dtype=mx.float32)
+            ent_t = torch.tensor(ent_cur, dtype=torch.float32, device=device)
             sums, n, stopped = np.zeros(7), 0, False
             # One pass over the batch: every decision is one gradient step.
             order = rng.permutation(len(records))
             kls = []
             for s in range(0, len(order) - args.minibatch + 1, args.minibatch):
-                values = step(order[s : s + args.minibatch], extras, ent_mx)
+                values = step(corpus, order[s : s + args.minibatch], extras, ent_t)
                 sums += values
                 n += 1
                 # The KL is read on minibatches the update has not stepped on
@@ -1265,10 +1386,6 @@ def main() -> None:
             if args.lr_kl > 0:
                 measured = float(sums[3] / max(n, 1))
                 if measured > 0:
-                    # The controller trims or nudges the rate; it may not
-                    # wander far from --lr. A rate the learner has to be
-                    # held at by KL alone still moves the policy further per
-                    # update than --lr says (round-2: 0.434 vs its init).
                     lr_cur = min(lr_kl_hi, max(lr_kl_lo,
                                                lr_cur * min(1.5, max(0.5, (args.lr_kl / measured) ** lr_kl_gain))))
             t2 = time.perf_counter()
@@ -1288,10 +1405,10 @@ def main() -> None:
                     "exploiter_games": results["exploiter_games"]} if rollouts.exploiter_share else {}),
                 **({"league_win_rate": results["league_won"] / max(results["league_games"], 1),
                     "league": league.table()} if league else {}),
-                "policy_loss": sums[0] / n, "value_loss": sums[1] / n, "entropy": sums[2] / n,
+                "policy_loss": float(sums[0] / n), "value_loss": float(sums[1] / n), "entropy": float(sums[2] / n),
                 **({"explore_eps": round(float(rollouts.explore_eps), 5)} if (args.explore_eps > 0.0 or args.explore_final > 0.0) else {}),
-                "approx_kl": sums[3] / n, "clipped": sums[4] / n, "aux_loss": sums[5] / n,
-                **({"kick_loss": sums[6] / n, "kick": kick, "taught": sum("probs" in r for r in records),
+                "approx_kl": float(sums[3] / n), "clipped": float(sums[4] / n), "aux_loss": float(sums[5] / n),
+                **({"kick_loss": float(sums[6] / n), "kick": kick, "taught": sum("probs" in r for r in records),
                     "teacher_s": round(teacher_s, 1)} if args.teacher else {}),
                 "steps": n, "stopped_early": stopped,
                 "collect_s": round(t1 - t0, 1), "train_s": round(t2 - t1, 1),
@@ -1299,7 +1416,7 @@ def main() -> None:
                 "decisions_per_s": round(len(records) / max(elapsed, 1e-9)),
                 "carried": carried, **overlap,
                 "collect_breakdown": collect_breakdown,
-                "lr": float(optimizer.learning_rate.item() if hasattr(optimizer.learning_rate, "item") else optimizer.learning_rate),
+                "lr": float(new_lr),
                 **({"lr_next": lr_cur} if args.lr_kl > 0 else {}),
             }
             if args.save_every > 0 and iteration % args.save_every == 0:
@@ -1307,23 +1424,17 @@ def main() -> None:
             if league and args.league_every > 0 and iteration % args.league_every == 0:
                 member = out / "league" / f"iter-{iteration:04d}"
                 save(member)
-                league.add(member.name, CompactPolicy(member), member)
+                league.add(member.name, load_policy(member), member)
             if args.guard_every > 0 and iteration % args.guard_every == 0:
-                # The policy is not drifting away from its start or it is.
-                # KL on target cannot tell the two apart: `round-2` sat at
-                # 0.02 and was 0.434 against its init by iter 30.
                 checked = out / f"iter-{iteration:04d}"
                 save(checked)
-                duel = head_to_head(CompactPolicy(checked), CompactPolicy(init), eval_env,
+                duel = head_to_head(load_policy(checked), load_policy(init), eval_env,
                                     args.guard_games, seed=f"cguard-{iteration}",
                                     deck_filter=DeckFilter.from_files(
                                         args.guard_decks, None, both=bool(args.guard_decks)))
                 entry.update({"guard_win_rate": duel["win_rate"], "guard_ci95": duel["ci95"]})
                 print(json.dumps({"guard": iteration, "win_rate_vs_init": duel["win_rate"],
                                   "ci95": duel["ci95"]}), flush=True)
-                # The drop has to be outside the check's own noise: at 500
-                # games the CI is +-0.044, twice the threshold, so the
-                # interval -- not the point -- is what ends a run.
                 if (duel["win_rate"] < 0.5 - args.guard_drop
                         and duel["win_rate"] + duel["ci95"] < 0.5):
                     print(json.dumps({"stopped": iteration, "guard_win_rate": duel["win_rate"]}),
@@ -1332,7 +1443,7 @@ def main() -> None:
             history.append(entry)
             print(json.dumps(entry), flush=True)
             (out / "config.json").write_text(json.dumps({**config, "init": args.init, "compact_ppo": history}))
-            model.save_weights(str(out / "weights.safetensors"))
+            save_model_weights(model, out / "weights.safetensors")
             if stop["asked"] or iteration % args.resume_every == 0:
                 save_resume(iteration)
             if (stop["asked"] or iteration == args.pause_after) and iteration < args.iterations:

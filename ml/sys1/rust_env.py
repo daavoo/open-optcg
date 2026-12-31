@@ -19,9 +19,23 @@ from pathlib import Path
 
 import numpy as np
 
-from .env import record_failures
-
+ROOT = Path(__file__).resolve().parents[1]
 REPO = Path(__file__).resolve().parents[2]
+FAILED = ROOT / "checkpoints" / "failed-games.jsonl"
+
+
+def record_failures(results: list[dict]) -> list[dict]:
+    """Appends every failed game in `results` to FAILED; returns `results`.
+
+    A failed game comes back done and truncated, so the caller carries on;
+    the file is how an engine bug met in a long run gets reported.
+    """
+    failed = [r["failed"] for r in results if "failed" in r]
+    if failed:
+        with FAILED.open("a") as handle:
+            for entry in failed:
+                handle.write(json.dumps(entry) + "\n")
+    return results
 
 
 def _default_lib_path() -> Path:
@@ -390,7 +404,7 @@ class RustVectorEnv:
         return bool(self._lib.optcg_env_drop_scorer(self._env, int(scorer_id)))
 
     def load_policy(self, policy) -> int:
-        """Pack an in-memory MLX CompactPolicy and load it into Rust for frozen seats."""
+        """Pack an in-memory CompactPolicy and load it into Rust for frozen seats."""
         return self.load_scorer(pack_policy_to_dict(policy))
 
     def decks_info(self) -> dict:
@@ -421,7 +435,7 @@ class RustVectorEnv:
 
 
 def pack_policy_to_dict(policy, cards_path: Path | None = None) -> dict:
-    """Serialize an in-memory MLX CompactPolicy into a float16 CompactPack dict."""
+    """Serialize an in-memory CompactPolicy into a float16 CompactPack dict."""
     from .export_compact import tensors_of
 
     config = policy.config

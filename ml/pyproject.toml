@@ -1,10 +1,10 @@
 [project]
 name = "sys1"
 version = "0.0.1"
-description = "System-1 legal-action scorer for Open OPTCG, trained with MLX on Apple silicon"
+description = "System-1 legal-action scorer for Open OPTCG, trained with PyTorch (CUDA / MPS / CPU)"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-  "mlx>=0.29",
+  "torch>=2.4",
   "numpy",
   "tokenizers",
   "huggingface_hub",
@@ -12,8 +12,8 @@ dependencies = [
 ]
 
 [dependency-groups]
-# Only for checking the MLX encoder against the reference implementation.
-parity = ["torch", "transformers"]
+# Only for building frozen card vectors from the pretrained text encoder.
+parity = ["transformers"]
 
 [tool.uv]
 package = false

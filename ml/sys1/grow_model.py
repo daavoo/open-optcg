@@ -22,8 +22,8 @@ import json
 import shutil
 from pathlib import Path
 
-import mlx.core as mx
 import numpy as np
+from safetensors.numpy import load_file, save_file
 
 from .compact import (
     CARD_NUMBERS,
@@ -79,7 +79,7 @@ def main() -> None:
         if idx < 0 or idx >= old_layers:
             raise SystemExit(f"--insert-after {idx} out of range for {old_layers}-layer checkpoint")
 
-    weights = {k: np.array(v.astype(mx.float32)) for k, v in dict(mx.load(str(src / "weights.safetensors"))).items()}
+    weights = {k: np.asarray(v, dtype=np.float32) for k, v in load_file(str(src / "weights.safetensors")).items()}
     rng = np.random.default_rng(args.seed)
 
     new_weights: dict[str, np.ndarray] = {
@@ -159,7 +159,7 @@ def main() -> None:
             dst_l += 1
 
     out.mkdir(parents=True, exist_ok=True)
-    mx.save_safetensors(str(out / "weights.safetensors"), {k: mx.array(v) for k, v in new_weights.items()})
+    save_file({k: np.ascontiguousarray(v, dtype=np.float32) for k, v in new_weights.items()}, str(out / "weights.safetensors"))
     copy_sidecar(src, out, "card_text_ids.npy")
     copy_sidecar(src, out, CARD_VECTORS_FILE)
 

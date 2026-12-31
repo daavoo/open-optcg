@@ -26,8 +26,7 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
-
-import mlx.core as mx
+import torch
 
 from .compact import CompactCorpus, CompactPolicy, lora_layers
 from .export_compact import samples, trained_on_printed_text
@@ -66,15 +65,16 @@ def main() -> None:
     ).stdout.strip().splitlines()[-1])
 
     tensors: dict[str, np.ndarray] = {}
-    for name, m in lora_layers(policy.model):
-        tensors[f"{name}.a"] = np.array(m.lora_a).T
-        tensors[f"{name}.b"] = (m.lora_scale * np.array(m.lora_b)).T
-    card_rows = config.get("trained_cards") or []
-    if card_rows:
-        table = np.array(policy.model.card.weight.astype(mx.float32))
-        if table.shape[0] != len(base["cards"]) + 1:
-            raise SystemExit(f"the checkpoint's card table has {table.shape[0]} rows; {args.base} has {len(base['cards'])} cards")
-        tensors["card.rows"] = table[[base["cards"].index(c) for c in card_rows]]
+    with torch.no_grad():
+        for name, m in lora_layers(policy.model):
+            tensors[f"{name}.a"] = m.lora_a.detach().to(device="cpu", dtype=torch.float32).numpy().T
+            tensors[f"{name}.b"] = (m.lora_scale * m.lora_b.detach().to(device="cpu", dtype=torch.float32).numpy()).T
+        card_rows = config.get("trained_cards") or []
+        if card_rows:
+            table = policy.model.card.weight.detach().to(device="cpu", dtype=torch.float32).numpy()
+            if table.shape[0] != len(base["cards"]) + 1:
+                raise SystemExit(f"the checkpoint's card table has {table.shape[0]} rows; {args.base} has {len(base['cards'])} cards")
+            tensors["card.rows"] = table[[base["cards"].index(c) for c in card_rows]]
     blob, entries, offset = [], {}, 0
     for name in sorted(tensors):
         value = tensors[name].astype(np.float16)

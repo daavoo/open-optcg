@@ -23,7 +23,6 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-import mlx.core as mx
 import numpy as np
 
 from .compact import CompactPolicy
@@ -170,16 +169,14 @@ def play(
     decisions, in play order, for `write_trace`.
     """
     use_rust_frozen = (
-        os.environ.get("SYS1_RUST_FROZEN") == "1"
+        os.environ.get("SYS1_RUST_FROZEN", "1") != "0"
         if rust_frozen is None
         else rust_frozen
     )
     if (
         use_rust_frozen
         and on_decision is None
-        and hasattr(env, "load_policy")
         and not any(s.get("record") for s in specs)
-        and not any(s.get("rules", "none") not in (None, "", "none") for s in specs)
     ):
         scorer_ids: dict[str, int] = {}
         try:
@@ -194,7 +191,7 @@ def play(
                     seats = spec["seats"]
                     batch.append({
                         "id": gid,
-                        **{k: spec[k] for k in ("p1", "p2", "seed", "rules", "startingPlayer", "snapshot") if k in spec},
+                        **{k: spec[k] for k in ("p1", "p2", "seed", "startingPlayer", "snapshot") if k in spec},
                         "frozen": {
                             "p1": {"scorerId": scorer_ids[seats["p1"]], "sample": sample},
                             "p2": {"scorerId": scorer_ids[seats["p2"]], "sample": sample},
@@ -204,10 +201,11 @@ def play(
                 by_id = {int(r["id"]): r for r in replies}
                 for offset, spec in enumerate(chunk):
                     result = by_id[start + offset]
+                    winner = result.get("winner")
                     finished_all.append({
                         "spec": spec,
-                        "winner": result["winner"],
-                        "truncated": result["truncated"] or result["winner"] is None,
+                        "winner": winner,
+                        "truncated": bool(result.get("truncated")) or winner is None,
                         "starting": result.get("starting"),
                         "turn": result.get("turn"),
                     })
@@ -233,7 +231,7 @@ def play(
         while queue and count > 0:
             gid, spec = queue.pop(0)
             live[gid] = spec
-            batch.append({"id": gid, **{k: spec[k] for k in ("p1", "p2", "seed", "rules", "record", "startingPlayer", "snapshot", "lookahead") if k in spec}})
+            batch.append({"id": gid, **{k: spec[k] for k in ("p1", "p2", "seed", "record", "startingPlayer", "snapshot") if k in spec}})
             count -= 1
         return env.reset(batch) if batch else []
 
@@ -245,18 +243,17 @@ def play(
             if not result["done"]:
                 open_.append(result)
                 continue
+            winner = result.get("winner")
             game = {
                 "spec": live.pop(result["id"]),
-                "winner": result["winner"],
-                "truncated": result["truncated"] or result["winner"] is None,
+                "winner": winner,
+                "truncated": bool(result.get("truncated")) or winner is None,
                 # Who took turn 1 (the engine's roll when the spec asked for
                 # "random") and the turn the game ended on, for the analyses
                 # that split by turn order.
                 "starting": result.get("starting"),
                 "turn": result.get("turn"),
             }
-            if "cliffs" in result:
-                game["cliffs"] = result["cliffs"]
             if "trace" in result:
                 game["trace"] = result["trace"]
                 game["notes"] = notes.pop(result["id"], [])
@@ -455,12 +452,13 @@ def main() -> None:
     parser.add_argument("--traces", help="a directory: write the games lost as traces the app replays")
     parser.add_argument("--trace-games", choices=["losses", "all"], default="losses")
     parser.add_argument(
-        "--rust-frozen", action="store_true",
-        help="run model-vs-model head-to-head games purely inside Rust worker threads (0 Python step round-trips)",
+        "--rust-frozen",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="run model-vs-model games inside Rust worker threads (default: on, override with --no-rust-frozen or SYS1_RUST_FROZEN=0)",
     )
     args = parser.parse_args()
     deck_filter = DeckFilter.from_files(args.only_decks, args.exclude_decks, args.both_decks)
-    rust_frozen = bool(args.rust_frozen or os.environ.get("SYS1_RUST_FROZEN") == "1")
 
     policy = CompactPolicy(Path(args.checkpoint))
     other = CompactPolicy(Path(args.against))
@@ -468,7 +466,7 @@ def main() -> None:
     try:
         result = head_to_head(
             policy, other, env, args.games, args.seed, args.concurrent, decks=args.decks,
-            deck_filter=deck_filter, rust_frozen=rust_frozen, sample=args.sample,
+            deck_filter=deck_filter, rust_frozen=args.rust_frozen, sample=args.sample,
             traces=Path(args.traces) if args.traces else None, trace_games=args.trace_games,
             checkpoint=args.checkpoint,
         )

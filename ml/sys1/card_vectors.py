@@ -36,7 +36,7 @@ def build(model: str, cards_path: Path, printed_path: Path | None, batch: int = 
     printed = load_printed_text(printed_path)
     numbers = sorted(facts)
     texts = [card_text(n, facts[n], printed) for n in numbers]
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
+    device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
     tokenizer = AutoTokenizer.from_pretrained(model)
     encoder = AutoModel.from_pretrained(model, torch_dtype=torch.float32).to(device).eval()
     out = []

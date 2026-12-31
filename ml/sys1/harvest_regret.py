@@ -27,7 +27,6 @@ import os
 import time
 from pathlib import Path
 
-import mlx.core as mx
 import numpy as np
 
 from .compact import CompactPolicy, merge_lora
@@ -112,7 +111,6 @@ def load_merged_policy(checkpoint: Path) -> CompactPolicy:
     policy = CompactPolicy(checkpoint)
     if policy.config.get("lora"):
         merge_lora(policy.model)
-        mx.eval(policy.model.parameters())
         policy.refresh()
     return policy
 
@@ -191,7 +189,6 @@ def main() -> None:
         print(f"remerge-only: skipping self-play harvest across {len(leaders)} Leaders (human_share={args.human_share})",
               flush=True)
     else:
-        mx.set_cache_limit(8 << 30)
         os.environ["SYS1_CARDS"] = str(ML / "data" / "cards.json")
         os.environ["SYS1_SNAPSHOTS"] = "1"
 

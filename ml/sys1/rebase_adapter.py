@@ -29,8 +29,8 @@ import json
 import shutil
 from pathlib import Path
 
-import mlx.core as mx
 import numpy as np
+from safetensors.numpy import load_file, save_file
 
 from .compact import CARD_VECTORS_FILE, lora_target
 
@@ -83,10 +83,10 @@ def rebase_lora(
     old_scale = float(lora_meta["alpha"]) / max(old_rank, 1)
     new_scale = a_val / max(r, 1)
 
-    adapter_w = {k: np.array(v.astype(mx.float32))
-                 for k, v in dict(mx.load(str(old_adapter / "weights.safetensors"))).items()}
-    new_w = {k: np.array(v.astype(mx.float32))
-             for k, v in dict(mx.load(str(new_base / "weights.safetensors"))).items()}
+    adapter_w = {k: np.asarray(v, dtype=np.float32)
+                 for k, v in load_file(str(old_adapter / "weights.safetensors")).items()}
+    new_w = {k: np.asarray(v, dtype=np.float32)
+             for k, v in load_file(str(new_base / "weights.safetensors")).items()}
 
     out_weights: dict[str, np.ndarray] = dict(new_w)
     rng = np.random.default_rng(0)
@@ -143,7 +143,7 @@ def rebase_lora(
         out_weights[b_key] = np.zeros((out_dim, r), dtype=np.float32)
 
     out.mkdir(parents=True, exist_ok=True)
-    mx.save_safetensors(str(out / "weights.safetensors"), {k: mx.array(v) for k, v in out_weights.items()})
+    save_file({k: np.ascontiguousarray(v, dtype=np.float32) for k, v in out_weights.items()}, str(out / "weights.safetensors"))
     for sidecar in ("card_text_ids.npy", CARD_VECTORS_FILE):
         if (new_base / sidecar).exists():
             shutil.copy2(new_base / sidecar, out / sidecar)

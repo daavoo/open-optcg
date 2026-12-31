@@ -15,6 +15,7 @@ const rustDir = join(root, "rust");
 const args = new Set(process.argv.slice(2));
 const wasmOnly = args.has("--wasm-only");
 const nodeOnly = args.has("--node-only");
+const nativeOnly = args.has("--native-only");
 
 function nodeAddonSource(): string {
   if (process.platform === "darwin") {
@@ -118,5 +119,5 @@ function buildNativeEnv(): void {
 }
 
 if (!wasmOnly && !nodeOnly) buildNativeEnv();
-if (!wasmOnly) buildNode();
-if (!nodeOnly) buildWasm();
+if (!wasmOnly && !nativeOnly) buildNode();
+if (!nodeOnly && !nativeOnly) buildWasm();

@@ -7,7 +7,7 @@ Weights travel as one base64 blob of little-endian float16; Linear weights
 are transposed to (in, out) and named `<module>.w`/`<module>.b`, embeddings
 and layer norms keep their names
 (`packages/agents/src/scorer/compact-model.ts` reads them). `--parity` writes
-decisions from a compact corpus with the MLX model's probabilities and value,
+decisions from a compact corpus with the PyTorch model's probabilities and value,
 which `bridge/parity-compact.ts` scores again in TypeScript.
 
 The pack records, as `trainedOnPrintedText`, whether any card table it
@@ -32,15 +32,15 @@ import json
 import os
 from pathlib import Path
 
-import mlx.core as mx
 import numpy as np
-from mlx.utils import tree_flatten
+import torch
 
 from .compact import (
     OPTION_INDEX,
     OPTION_ROW_COLUMN,
     CompactCorpus,
     CompactPolicy,
+    lora_layers,
     merge_lora,
 )
 from .deck_standings import measure
@@ -52,24 +52,30 @@ EMBEDDINGS = {"card", "zone", "type", "kind"}
 
 
 def tensors_of(policy: CompactPolicy) -> dict[str, np.ndarray]:
-    merge_lora(policy.model)
-    params = {name: np.array(value.astype(mx.float32)) for name, value in tree_flatten(policy.model.parameters())}
-    linear = {
-        name[: -len(".weight")]
-        for name, value in params.items()
-        if name.endswith(".weight") and value.ndim == 2 and name[: -len(".weight")] not in EMBEDDINGS
-    }
-    out: dict[str, np.ndarray] = {}
-    for name, value in params.items():
-        if name.startswith(("aux_", "card_vec_proj.")):
-            continue
-        module, _, leaf = name.rpartition(".")
-        if module in linear:
-            out[f"{module}.{'w' if leaf == 'weight' else 'b'}"] = value.T if leaf == "weight" else value
-        else:
-            out[name] = value
-    if policy.model.card_vec_proj is not None:
-        out["card.weight"] = np.array(policy.model.card_table().astype(mx.float32))
+    if lora_layers(policy.model):
+        merge_lora(policy.model)
+        policy.refresh()
+    with torch.no_grad():
+        params = {
+            name: value.detach().to(device="cpu", dtype=torch.float32).numpy()
+            for name, value in policy.model.state_dict().items()
+        }
+        linear = {
+            name[: -len(".weight")]
+            for name, value in params.items()
+            if name.endswith(".weight") and value.ndim == 2 and name[: -len(".weight")] not in EMBEDDINGS
+        }
+        out: dict[str, np.ndarray] = {}
+        for name, value in params.items():
+            if name.startswith(("aux_", "card_vec_proj.")):
+                continue
+            module, _, leaf = name.rpartition(".")
+            if module in linear:
+                out[f"{module}.{'w' if leaf == 'weight' else 'b'}"] = value.T if leaf == "weight" else value
+            else:
+                out[name] = value
+        if policy.model.card_vec_proj is not None:
+            out["card.weight"] = policy.model.card_table().detach().to(device="cpu", dtype=torch.float32).numpy()
     return out
 
 
@@ -96,7 +102,7 @@ def trained_on_printed_text(checkpoint: Path, seen: set[str] | None = None) -> b
 
 
 def samples(policy: CompactPolicy, corpus: CompactCorpus, count: int) -> list[dict]:
-    """`count` decisions spread over option counts, in the encoder's row format, with MLX's answers."""
+    """`count` decisions spread over option counts, in the encoder's row format, with PyTorch's answers."""
     rng = np.random.default_rng(0)
     options = np.diff(corpus.option_start)
     picked: list[int] = []

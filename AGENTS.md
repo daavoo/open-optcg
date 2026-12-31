@@ -23,7 +23,7 @@ packages/agents        AI opponents: rules policies, the learned model, an LLM a
 packages/web           the browser app (built into one HTML file)
 packages/cli           terminal play
 tools/                 build, data fetching, simulation and analysis scripts
-ml/                    the learned opponent's training (System-1 scorer, Python/MLX)
+ml/                    the learned opponent's training (System-1 scorer, Python/PyTorch)
 test/                  the suite; card tests mirror the coverage gates
 test/support/          the scenario builder every new test should use
 ```
