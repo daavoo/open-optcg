@@ -224,7 +224,6 @@ at what it actually names:
 | The rule names                                                           | Register as                                     |
 | ------------------------------------------------------------------------ | ----------------------------------------------- |
 | A game-state property -- Life, Counter in hand, blockers, DON!! on field | `EVERY_DECK`, gated with `.when(...)`           |
-| A way the opponent plays -- aggro, control                               | `forArchetype`, using `archetypeOf`             |
 | A card's printed text, whoever is holding it                             | `EVERY_DECK`; the engine resolves text globally |
 | One specific Leader's ability changing the arithmetic                    | `opponent:` -- a real matchup module            |
 

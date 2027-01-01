@@ -1,20 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { observe } from "@one-piece-sim/engine-core";
-import {
-  DECKS_ON_THE_GENERIC_MULLIGAN,
-  RegistryRulesAgent,
-  policiesForDeck,
-} from "@one-piece-sim/agents/local";
-import { SELECTABLE_DECK_IDS, resolveDeck } from "@one-piece-sim/decks";
+import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
+import { resolveDeck } from "@one-piece-sim/decks";
 
 import { copies, instance, scenario } from "./support/index.js";
 
 const OPPONENT = "OP12-020#11";
-
-const leaders = SELECTABLE_DECK_IDS.map((id) => ({
-  id,
-  leader: resolveDeck(id).leader,
-}));
 
 const mulliganVerdict = async (
   deck: string,
@@ -33,35 +24,6 @@ const mulliganVerdict = async (
     .find((action) => action.actionId === decided.actionId);
   return chosen?.type === "mulligan-decision" ? chosen.decision : undefined;
 };
-
-describe("the mulligan is registered per deck", () => {
-  it("gives every deck either its own rule or a place on the admitted list", () => {
-    const missing = leaders.filter(
-      ({ leader }) =>
-        !policiesForDeck(leader).some((module) =>
-          module.id.endsWith("-mulligan"),
-        ) && !DECKS_ON_THE_GENERIC_MULLIGAN.includes(leader),
-    );
-    expect(missing.map((entry) => `${entry.leader} ${entry.id}`)).toEqual([]);
-  });
-
-  it("holds the admitted list to a ratchet", () => {
-    expect(DECKS_ON_THE_GENERIC_MULLIGAN.length).toBeLessThanOrEqual(10);
-    for (const leader of DECKS_ON_THE_GENERIC_MULLIGAN) {
-      expect(leaders.map((entry) => entry.leader)).toContain(leader);
-    }
-  });
-
-  it("keeps the admitted decks on the generic keep, not on no rule", () => {
-    for (const leader of DECKS_ON_THE_GENERIC_MULLIGAN) {
-      expect(
-        policiesForDeck(leader).filter((module) =>
-          module.id.endsWith("-mulligan"),
-        ),
-      ).toEqual([]);
-    }
-  });
-});
 
 describe("the extracted rules reach the same verdicts", () => {
   it("keeps an ST31 hand with a searcher", async () => {

@@ -319,16 +319,6 @@ describe("midrange archetype rules", () => {
     expect(big?.score ?? 0).toBeGreaterThan(small?.score ?? 0);
   });
 
-  it("says nothing against a control deck, where going wide was measured worse", () => {
-    const game = posedTurn("OP10-099#12", "OP12-040#9", {
-      hand: [instance("small", "ST36-004"), instance("big", "OP10-101")],
-    }).build();
-
-    expect(
-      contributions(game.state, "strategy:midrange#play-on-curve"),
-    ).toEqual([]);
-  });
-
   it("refuses to spend DON!! on power while the board is still being built", () => {
     const game = posedTurn("OP10-099#12", "ST21-001#20", {
       hand: [instance("body", "OP10-101")],

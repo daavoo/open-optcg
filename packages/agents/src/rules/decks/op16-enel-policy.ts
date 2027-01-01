@@ -30,7 +30,7 @@ export function createOp16EnelRulesPolicy(): PolicyModule {
       .play((card) => ["OP15-060", "OP15-118"].includes(card.cardNumber)),
 
     prefer("Keep a Blocker up when the Life total is the thing under threat.")
-      .when((t) => t.selfLife <= 3 || t.opponentArchetype === "aggro")
+      .when((t) => t.selfLife <= 3)
       .by(20)
       .play((card) => card.facts.keywords.includes("Blocker")),
 

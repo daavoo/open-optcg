@@ -1,13 +1,5 @@
 import type { GameObservation, LegalAction } from "@one-piece-sim/protocol";
 import { chooseGenericRules, type PolicyDecision } from "./generic-policy.js";
-import { patternOf } from "./strategy/patterns.js";
-
-export type Archetype = "aggro" | "midrange" | "control" | "unknown";
-
-export function archetypeOf(leaderCardNumber: string): Archetype {
-  return patternOf(leaderCardNumber);
-}
-
 export interface PolicyContext {
   observation: GameObservation;
   actions: readonly LegalAction[];

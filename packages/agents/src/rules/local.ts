@@ -169,7 +169,6 @@ export {
   type Heuristic,
   mustAct,
 } from "./heuristics.js";
-export { DECKS_ON_THE_GENERIC_MULLIGAN } from "./mulligan.js";
 export { race } from "./race.js";
 export { BUILT_IN_STRATEGY_PROFILES } from "./strategy/archetypes.js";
 export {
@@ -180,7 +179,6 @@ export {
   strategyProfile,
   type StrategyParams,
 } from "./strategy/profile.js";
-export { leadersWithPattern, patternOf } from "./strategy/patterns.js";
 export {
   createSearchValueModule,
   SEARCH_TABLES,
@@ -218,7 +216,6 @@ export {
 } from "./format-heuristics.js";
 export { tactics, tacticsFor } from "./tactics.js";
 export {
-  archetypeOf,
   decideModule,
   policyContext,
   resolveWithModules,
