@@ -1,0 +1,2065 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OPTCG state format v0.1",
+  "description": "Positions, actions, game records and conformance cases for the One Piece Card Game, independent of any engine.",
+  "$defs": {
+    "Position": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "const": "optcg-position"
+        },
+        "version": {
+          "type": "string",
+          "const": "0.1"
+        },
+        "view": {
+          "type": "string",
+          "enum": ["full", "p1", "p2"]
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "turnPlayer": {
+          "type": "string",
+          "enum": ["p1", "p2"]
+        },
+        "step": {
+          "type": "string",
+          "enum": [
+            "mulligan",
+            "main",
+            "block",
+            "counter",
+            "trigger",
+            "game-over"
+          ]
+        },
+        "decider": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["p1", "p2"]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "winner": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "enum": ["life", "deck-exhaustion", "time"]
+            }
+          },
+          "required": ["winner", "reason"],
+          "additionalProperties": false
+        },
+        "timeLimit": {
+          "type": "object",
+          "properties": {
+            "turns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["turns"],
+          "additionalProperties": false
+        },
+        "players": {
+          "type": "object",
+          "properties": {
+            "p1": {
+              "$ref": "#/$defs/Player"
+            },
+            "p2": {
+              "$ref": "#/$defs/Player"
+            }
+          },
+          "required": ["p1", "p2"],
+          "additionalProperties": false
+        },
+        "battle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Battle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trigger": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "card": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "faceUp": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "resume": {
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "mulligan",
+                        "main",
+                        "block",
+                        "counter",
+                        "trigger",
+                        "game-over"
+                      ]
+                    },
+                    "decider": {
+                      "type": "string",
+                      "enum": ["p1", "p2"]
+                    }
+                  },
+                  "required": ["step", "decider"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["id", "card"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Effect"
+          }
+        },
+        "usedAbilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbilityUse"
+          }
+        },
+        "turnFacts": {
+          "type": "object",
+          "properties": {
+            "p1": {
+              "type": "object",
+              "properties": {
+                "characterKoed": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "handTrashedByEffect": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "leaderBattledCharacter": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "maxEventCost": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
+            },
+            "p2": {
+              "type": "object",
+              "properties": {
+                "characterKoed": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "handTrashedByEffect": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "leaderBattledCharacter": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "maxEventCost": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "extensions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*$"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "format",
+        "version",
+        "turn",
+        "turnPlayer",
+        "step",
+        "decider",
+        "players",
+        "battle",
+        "trigger",
+        "effects",
+        "usedAbilities",
+        "turnFacts"
+      ],
+      "additionalProperties": false
+    },
+    "Player": {
+      "type": "object",
+      "properties": {
+        "leader": {
+          "type": "object",
+          "properties": {
+            "card": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+            },
+            "rested": {
+              "type": "boolean"
+            },
+            "don": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["card", "rested", "don"],
+          "additionalProperties": false
+        },
+        "characters": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              },
+              "card": {
+                "type": "string",
+                "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+              },
+              "rested": {
+                "type": "boolean"
+              },
+              "don": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "playedOnTurn": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["id", "card", "rested", "don"],
+            "additionalProperties": false
+          }
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                },
+                "rested": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["id", "card", "rested"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hand": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              },
+              "card": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "revealedTo": {
+                "minItems": 1,
+                "maxItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                }
+              }
+            },
+            "required": ["id", "card"],
+            "additionalProperties": false
+          }
+        },
+        "deck": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              },
+              "card": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "revealedTo": {
+                "minItems": 1,
+                "maxItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                }
+              }
+            },
+            "required": ["id", "card"],
+            "additionalProperties": false
+          }
+        },
+        "life": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              },
+              "card": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "faceUp": {
+                "type": "boolean",
+                "const": true
+              },
+              "revealedTo": {
+                "minItems": 1,
+                "maxItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                }
+              }
+            },
+            "required": ["id", "card"],
+            "additionalProperties": false
+          }
+        },
+        "trash": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              },
+              "card": {
+                "type": "string",
+                "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+              }
+            },
+            "required": ["id", "card"],
+            "additionalProperties": false
+          }
+        },
+        "don": {
+          "type": "object",
+          "properties": {
+            "deck": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "active": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "rested": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["deck", "active", "rested"],
+          "additionalProperties": false
+        },
+        "mulligan": {
+          "type": "string",
+          "enum": ["pending", "keep", "mulligan"]
+        }
+      },
+      "required": [
+        "leader",
+        "characters",
+        "stage",
+        "hand",
+        "deck",
+        "life",
+        "trash",
+        "don"
+      ],
+      "additionalProperties": false
+    },
+    "Battle": {
+      "type": "object",
+      "properties": {
+        "attacker": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "attackBonus": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "counterPower": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "blockersDisabled": {
+          "type": "boolean",
+          "const": true
+        },
+        "defenderLeaderDon": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "offeredAbilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "card": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              },
+              "ability": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "activate-main",
+                      "on-opponent-attack",
+                      "on-block",
+                      "end-of-your-turn"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]+:[A-Za-z0-9._/-]+$"
+                  }
+                ]
+              }
+            },
+            "required": ["card", "ability"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["attacker", "target"],
+      "additionalProperties": false
+    },
+    "Effect": {
+      "anyOf": [
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "power"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "battle": {
+                  "type": "boolean",
+                  "const": true
+                }
+              },
+              "required": ["type", "card", "until", "amount"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "base-power"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                },
+                "value": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "battle": {
+                  "type": "boolean",
+                  "const": true
+                }
+              },
+              "required": ["type", "card", "until", "value"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "cost"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["type", "card", "until", "amount"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "keyword"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                },
+                "keyword": {
+                  "type": "string",
+                  "enum": [
+                    "Blocker",
+                    "Rush",
+                    "Rush: Character",
+                    "Banish",
+                    "Unblockable",
+                    "Double Attack"
+                  ]
+                }
+              },
+              "required": ["type", "card", "until", "keyword"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "can-attack-active"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "card", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "cannot-attack"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "card", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "cannot-attack-characters"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                },
+                "maxBaseCost": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["type", "card", "until", "maxBaseCost"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "cannot-rest"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "card", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "stays-rested"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "card", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "blocker-disabled"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "card", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "ko-immune"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": ["battle", "effects", "opponent-effects"]
+                }
+              },
+              "required": ["type", "card", "until", "scope"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "attack-tax"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                },
+                "handCards": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["type", "card", "until", "handCards"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "negated"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "card", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "attributes"
+                },
+                "card": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                },
+                "attributes": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": ["type", "card", "until", "attributes"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "cannot-play-characters"
+                },
+                "player": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                },
+                "minCost": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["type", "player", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "cannot-play-from-hand"
+                },
+                "player": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "player", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "cannot-draw-by-effect"
+                },
+                "player": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "player", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "cannot-activate-don-by-character"
+                },
+                "player": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "player", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "on-play-negated"
+                },
+                "player": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "player", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "cannot-attack-leaders"
+                },
+                "player": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "player", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "cannot-life-to-hand"
+                },
+                "player": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["type", "player", "until"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "play-discount"
+                },
+                "player": {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                },
+                "until": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "card": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  },
+                  "required": ["card"],
+                  "additionalProperties": false
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minCost": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "type",
+                "player",
+                "until",
+                "name",
+                "minCost",
+                "amount"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+:[A-Za-z0-9._/-]+$"
+            },
+            "card": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            },
+            "player": {
+              "type": "string",
+              "enum": ["p1", "p2"]
+            },
+            "until": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["type"],
+          "additionalProperties": {}
+        }
+      ]
+    },
+    "AbilityUse": {
+      "type": "object",
+      "properties": {
+        "player": {
+          "type": "string",
+          "enum": ["p1", "p2"]
+        },
+        "card": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "cardNumber": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+        },
+        "ability": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "activate-main",
+                "on-opponent-attack",
+                "on-block",
+                "end-of-your-turn"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+:[A-Za-z0-9._/-]+$"
+            }
+          ]
+        }
+      },
+      "required": ["player", "ability"],
+      "additionalProperties": false
+    },
+    "Action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "mulligan"
+            },
+            "decision": {
+              "type": "string",
+              "enum": ["keep", "mulligan"]
+            }
+          },
+          "required": ["type", "decision"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "play"
+            },
+            "card": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          },
+          "required": ["type", "card"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "attach-don"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          },
+          "required": ["type", "target"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "activate"
+            },
+            "card": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          },
+          "required": ["type", "card"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "attack"
+            },
+            "attacker": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          },
+          "required": ["type", "attacker", "target"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "block"
+            },
+            "blocker": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          },
+          "required": ["type", "blocker"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "counter"
+            },
+            "card": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          },
+          "required": ["type", "card"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "counter-event"
+            },
+            "card": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          },
+          "required": ["type", "card"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "trigger"
+            },
+            "choice": {
+              "type": "string",
+              "enum": ["activate", "skip"]
+            }
+          },
+          "required": ["type", "choice"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "choose"
+            },
+            "option": {
+              "$ref": "#/$defs/Choice"
+            }
+          },
+          "required": ["type", "option"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "pass"
+            }
+          },
+          "required": ["type"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Choice": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "skip"
+            }
+          },
+          "required": ["kind"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "confirm"
+            },
+            "choice": {
+              "type": "string",
+              "enum": ["apply", "done", "activate"]
+            }
+          },
+          "required": ["kind", "choice"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "cost"
+            },
+            "cost": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["kind", "cost"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "position"
+            },
+            "position": {
+              "type": "string",
+              "enum": ["top", "bottom"]
+            }
+          },
+          "required": ["kind", "position"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "resource"
+            },
+            "resource": {
+              "type": "string",
+              "enum": ["leader", "don"]
+            }
+          },
+          "required": ["kind", "resource"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "don-return-count"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["kind", "count"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "face-down"
+            },
+            "player": {
+              "type": "string",
+              "enum": ["p1", "p2"]
+            },
+            "position": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "of": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["kind", "player", "position", "of"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "mode"
+            },
+            "mode": {
+              "type": "string",
+              "minLength": 1
+            },
+            "card": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          },
+          "required": ["kind", "mode"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "card"
+            },
+            "card": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            },
+            "via": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["kind", "card"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "don-return"
+            },
+            "pool": {
+              "type": "string",
+              "enum": ["active", "rested", "attached"]
+            },
+            "card": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          },
+          "required": ["kind", "pool"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "order"
+            },
+            "cards": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              }
+            },
+            "split": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["kind", "cards"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "GameRecord": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "const": "optcg-game"
+        },
+        "version": {
+          "type": "string",
+          "const": "0.1"
+        },
+        "players": {
+          "type": "object",
+          "properties": {
+            "p1": {
+              "type": "object",
+              "properties": {
+                "leader": {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                },
+                "deck": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                  }
+                }
+              },
+              "required": ["leader", "deck"],
+              "additionalProperties": false
+            },
+            "p2": {
+              "type": "object",
+              "properties": {
+                "leader": {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                },
+                "deck": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                  }
+                }
+              },
+              "required": ["leader", "deck"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["p1", "p2"],
+          "additionalProperties": false
+        },
+        "firstPlayer": {
+          "type": "string",
+          "enum": ["p1", "p2"]
+        },
+        "timeLimit": {
+          "type": "object",
+          "properties": {
+            "turns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["turns"],
+          "additionalProperties": false
+        },
+        "shuffles": {
+          "type": "object",
+          "properties": {
+            "p1": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                }
+              }
+            },
+            "p2": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                }
+              }
+            }
+          },
+          "required": ["p1", "p2"],
+          "additionalProperties": false
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "player": {
+                "type": "string",
+                "enum": ["p1", "p2"]
+              },
+              "action": {
+                "$ref": "#/$defs/Action"
+              }
+            },
+            "required": ["player", "action"],
+            "additionalProperties": false
+          }
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "winner": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "enum": ["life", "deck-exhaustion", "time"]
+            }
+          },
+          "required": ["winner", "reason"],
+          "additionalProperties": false
+        },
+        "extensions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*$"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "format",
+        "version",
+        "players",
+        "firstPlayer",
+        "shuffles",
+        "actions"
+      ],
+      "additionalProperties": false
+    },
+    "ConformanceCase": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "const": "optcg-case"
+        },
+        "version": {
+          "type": "string",
+          "const": "0.1"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._/-]*$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "legalActions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Action"
+          }
+        },
+        "after": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "$ref": "#/$defs/Action"
+            },
+            "position": {
+              "$ref": "#/$defs/Position"
+            }
+          },
+          "required": ["action", "position"],
+          "additionalProperties": false
+        },
+        "extensions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*$"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["format", "version", "id", "position"],
+      "additionalProperties": false
+    }
+  }
+}

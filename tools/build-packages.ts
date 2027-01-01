@@ -7,11 +7,18 @@ import { build, type Plugin } from "esbuild";
 const root = process.cwd();
 const ENGINE = join(root, "packages/open-optcg");
 const MODEL = join(root, "packages/open-optcg-model");
-const ENGINE_ENTRIES = ["engine", "protocol", "cards", "decks"] as const;
+const ENGINE_ENTRIES = [
+  "engine",
+  "protocol",
+  "state-format",
+  "cards",
+  "decks",
+] as const;
 
 const PUBLIC_ENTRY: Record<string, string> = {
   "@one-piece-sim/engine-core": "open-optcg/engine",
   "@one-piece-sim/protocol": "open-optcg/protocol",
+  "@one-piece-sim/state-format": "open-optcg/state-format",
   "@one-piece-sim/cards": "open-optcg/cards",
   "@one-piece-sim/decks": "open-optcg/decks",
 };
@@ -19,6 +26,7 @@ const PUBLIC_ENTRY: Record<string, string> = {
 const INTERNAL_TYPES: Record<string, string> = {
   "@one-piece-sim/engine-core": "internal/engine-core/src/index.js",
   "@one-piece-sim/protocol": "internal/protocol/src/index.js",
+  "@one-piece-sim/state-format": "internal/state-format/src/index.js",
   "@one-piece-sim/cards": "internal/cards/src/index.js",
   "@one-piece-sim/decks": "internal/decks/src/index.js",
   "@one-piece-sim/agents/scorer": "internal/agents/src/scorer/index.js",
@@ -166,7 +174,13 @@ function relativeTo(file: string, path: string): string {
 
 const engineTypes = join(ENGINE, "dist/types");
 await cp(join(declared, "open-optcg/src"), engineTypes, { recursive: true });
-for (const pkg of ["engine-core", "protocol", "cards", "decks"]) {
+for (const pkg of [
+  "engine-core",
+  "protocol",
+  "state-format",
+  "cards",
+  "decks",
+]) {
   await cp(join(declared, pkg), join(engineTypes, "internal", pkg), {
     recursive: true,
   });
