@@ -10,7 +10,8 @@ use open_optcg_engine::bundle::CardDefinition;
 use open_optcg_engine::canonical::hash_state as rust_hash_state;
 use open_optcg_engine::card_db::CardDb;
 use open_optcg_engine::create_game::{
-    create_game_with_db, CreateGameInput, ResolvedDeck, SeedMode, StartingPlayer,
+    create_game_with_db, opening_shuffle_cards, CreateGameInput, ResolvedDeck, SeedMode,
+    StartingPlayer,
 };
 use open_optcg_engine::don::field_don_count as rust_field_don_count;
 use open_optcg_engine::engine::{
@@ -160,8 +161,10 @@ fn create_state_from_json(db: &CardDb, input_json: &str) -> Result<GameState> {
     }
     let recorded_shuffles = parse_recorded_shuffles(v.get("recordedShuffles"));
     if let Some(ref rs) = recorded_shuffles {
-        validate_recorded_orders(&p1.cards, &rs.p1).map_err(Error::from_reason)?;
-        validate_recorded_orders(&p2.cards, &rs.p2).map_err(Error::from_reason)?;
+        validate_recorded_orders(&p1.cards, &opening_shuffle_cards(db, &p1), &rs.p1)
+            .map_err(Error::from_reason)?;
+        validate_recorded_orders(&p2.cards, &opening_shuffle_cards(db, &p2), &rs.p2)
+            .map_err(Error::from_reason)?;
     }
     Ok(create_game_with_db(
         db,

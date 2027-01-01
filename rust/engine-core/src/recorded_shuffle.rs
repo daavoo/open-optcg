@@ -28,12 +28,17 @@ pub fn in_recorded_order<T: Clone>(
     ordered
 }
 
+// The opening order must name exactly the cards the opening shuffle deals. Later
+// shuffles (a mulligan, a deck shuffle mid-game) take whatever the deck holds
+// then, so ahead of play their orders can only be held to the deck's cards.
 pub fn validate_recorded_orders(
     deck_cards: &[String],
+    opening_cards: &[String],
     orders: &[Vec<String>],
 ) -> Result<(), String> {
-    for recorded in orders {
-        let mut left: Vec<&str> = deck_cards.iter().map(String::as_str).collect();
+    for (slot, recorded) in orders.iter().enumerate() {
+        let pool = if slot == 0 { opening_cards } else { deck_cards };
+        let mut left: Vec<&str> = pool.iter().map(String::as_str).collect();
         for card_number in recorded {
             let Some(idx) = left.iter().position(|c| *c == card_number.as_str()) else {
                 return Err(format!(
@@ -42,11 +47,11 @@ pub fn validate_recorded_orders(
             };
             left.remove(idx);
         }
-        if !left.is_empty() {
+        if slot == 0 && !left.is_empty() {
             return Err(format!(
                 "RECORDED_SHUFFLE_MISMATCH: recorded order names {} cards and {} are being shuffled",
                 recorded.len(),
-                deck_cards.len()
+                pool.len()
             ));
         }
     }

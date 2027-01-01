@@ -79,6 +79,28 @@ where
     best.map(|(card, _)| card)
 }
 
+// The cards the opening shuffle deals: the deck, less the Stage the Leader
+// starts with in play.
+pub fn opening_shuffle_cards(db: &crate::card_db::CardDb, deck: &ResolvedDeck) -> Vec<String> {
+    let lookup = |cn: &str| db.get(cn);
+    let instances: Vec<CardInstance> = deck
+        .cards
+        .iter()
+        .enumerate()
+        .map(|(index, card_number)| CardInstance {
+            instance_id: index.to_string(),
+            card_number: card_number.clone(),
+            face_up: None,
+        })
+        .collect();
+    let stage = opening_stage_of(&deck.leader, &instances, &lookup).map(|c| c.instance_id.clone());
+    instances
+        .into_iter()
+        .filter(|card| Some(&card.instance_id) != stage.as_ref())
+        .map(|card| card.card_number)
+        .collect()
+}
+
 fn make_player<'a, F>(
     deck: &ResolvedDeck,
     player_id: PlayerId,
