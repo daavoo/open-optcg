@@ -15,10 +15,7 @@ describe("a turn-scoped keyword grant goes where it can be used", () => {
 
   function chopperOnPlay() {
     return scenario()
-      .decks(
-        "OP17-079#24",
-        "OP17-039#30",
-      )
+      .decks("OP17-079#24", "OP17-039#30")
       .seed("keyword-grant")
       .atTurn(7, { active: "p1" })
       .withBoard("p1", [

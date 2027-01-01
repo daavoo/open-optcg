@@ -8,8 +8,7 @@ import {
   type Game,
 } from "./support/index.js";
 
-const LUFFY =
-  "OP13-001#0";
+const LUFFY = "OP13-001#0";
 const ZORO = "OP12-020#11";
 
 const table = (seed: string) =>

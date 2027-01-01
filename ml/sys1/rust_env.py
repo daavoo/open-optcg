@@ -13,6 +13,7 @@ import ctypes
 import hashlib
 import json
 import os
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -277,6 +278,29 @@ def _check_bundle_freshness(bundle_path: Path, assets_path: Path) -> None:
             )
 
 
+def _extra_decks_assets() -> Path | None:
+    """Compact assets that also carry the scratch decks in SYS1_EXTRA_DECKS.
+
+    The native env only knows the decks baked into its assets file, and
+    `bridge/decks.ts` reads SYS1_EXTRA_DECKS only while that file is exported,
+    so a variant run exports its own copy (cached by the variants' content).
+    """
+    extra = os.environ.get("SYS1_EXTRA_DECKS")
+    if not extra:
+        return None
+    digest = hashlib.sha256(Path(extra).read_bytes()).hexdigest()[:12]
+    only = "-only" if os.environ.get("SYS1_EXTRA_DECKS_ONLY") == "1" else ""
+    out = ROOT / "checkpoints" / f"compact-assets-extra-{digest}{only}.json"
+    if not out.exists():
+        out.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            ["pnpm", "exec", "tsx", "tools/export-compact-assets.ts", str(out)],
+            cwd=REPO,
+            check=True,
+        )
+    return out
+
+
 class RustVectorEnv:
     def __init__(
         self,
@@ -291,7 +315,12 @@ class RustVectorEnv:
     ):
         self._lib_path = Path(lib_path or os.environ.get("SYS1_RUST_LIB") or _default_lib_path())
         self._bundle = Path(bundle_path or os.environ.get("SYS1_BUNDLE") or (REPO / "dist" / "mechanics-bundle.json"))
-        self._assets = Path(assets_path or os.environ.get("SYS1_COMPACT_ASSETS") or (REPO / "dist" / "compact-assets.json"))
+        self._assets = Path(
+            assets_path
+            or os.environ.get("SYS1_COMPACT_ASSETS")
+            or _extra_decks_assets()
+            or (REPO / "dist" / "compact-assets.json")
+        )
         _check_bundle_freshness(self._bundle, self._assets)
         self.card_vocab = _load_assets_card_vocab(self._assets)
         if privileged is None:
@@ -486,7 +515,7 @@ class RustVectorEnv:
         return self.load_policy(policy)
 
     def decks_info(self) -> dict:
-        """Return deck catalog metadata matching bridge `cmd: \"decks\"`."""
+        """Return the deck catalog metadata from the compact assets."""
         if not hasattr(self, "_decks_info"):
             assets = json.loads(self._assets.read_text())
             decks = assets["decks"]

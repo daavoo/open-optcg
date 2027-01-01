@@ -944,7 +944,7 @@ def known_zones(decisions: list[dict], zones: int) -> list[dict]:
 
 
 class CompactPolicy:
-    """CompactScorer policy over bridge decisions' `compact` field."""
+    """CompactScorer policy over env decisions' `compact` field."""
 
     def __init__(self, checkpoint: Path, device: str | torch.device | None = None, compile: bool | None = None):
         config = json.loads((checkpoint / "config.json").read_text())

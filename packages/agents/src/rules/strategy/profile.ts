@@ -1,5 +1,5 @@
 import { heuristicModules, type Heuristic } from "../heuristics.js";
-import type { Archetype, PolicyModule } from "../policy-module.js";
+import type { PolicyModule } from "../policy-module.js";
 
 export interface StrategyParams {
   leaderCounterBudget: number;
@@ -19,7 +19,6 @@ export interface StrategyProfile {
   id: string;
   extends?: string;
   summary: string;
-  pattern?: Archetype;
   leaders?: readonly string[];
   params?: Partial<StrategyParams>;
   rules?: (params: StrategyParams) => readonly Heuristic[];

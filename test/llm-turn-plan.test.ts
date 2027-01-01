@@ -12,10 +12,7 @@ import { character, scenario, type Game } from "./support/index.js";
 // Uses full decks instead of bareTable() so advancing past p1's turn does not deck out the opponent on Draw Phase.
 function ownTurn(): Game {
   return scenario()
-    .decks(
-      "ST21-001#20",
-      "OP16-001#23",
-    )
+    .decks("ST21-001#20", "OP16-001#23")
     .seed("llm-turn-plan")
     .atTurn(7, { active: "p1" })
     .withBoard("p1", [

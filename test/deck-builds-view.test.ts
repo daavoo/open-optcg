@@ -148,9 +148,11 @@ describe("leaderBuildOptions", () => {
     expect(leaderBuildOptions(leader, null).map((o) => o.id)).toEqual([lonely]);
   });
 
-  it("defaults ST38-001 to index 0 (not the Starter Deck 38 precon)", () => {
-    expect(defaultDeckFor("ST38-001", null)).toBe("ST38-001#0");
-    expect(leaderBuildOptions("ST38-001", null)[0]?.id).toBe("ST38-001#0");
+  it("defaults a Leader to the list defaults.json names", () => {
+    expect(defaultDeckFor("ST38-001", null)).toBe(defaultDeckId("ST38-001"));
+    expect(leaderBuildOptions("ST38-001", null)[0]?.id).toBe(
+      defaultDeckId("ST38-001"),
+    );
   });
 });
 

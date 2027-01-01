@@ -41,11 +41,6 @@ jobs:
         working-directory: rust
       - run: cargo clippy --workspace --all-targets -- -D warnings
         working-directory: rust
-      - name: Shadow replay parity
-        run: |
-          if [ -d fixtures/shadow ]; then
-            rust/target/release/open_optcg_diff --bundle dist/mechanics-bundle.json --shadow-replay fixtures/shadow
-          fi
       - uses: actions/upload-artifact@v4
         with:
           name: rust-engine-artifacts

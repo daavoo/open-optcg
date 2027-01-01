@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures.js";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { recordedDecks } from "./recorded-decks.js";
 
 const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
@@ -15,8 +16,10 @@ test("a Leader's activation reports what it did to the player who clicked it", a
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "OP16-022#18",
-      p2Deck: "ST21-001#20",
+      ...recordedDecks(
+        "(Green/Blue) Monkey.D.Luffy - Official Feature Deck",
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+      ),
       p1Controller: "human",
       p2Controller: "rules",
       seed: "shot-0",

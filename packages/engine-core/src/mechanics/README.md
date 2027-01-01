@@ -90,7 +90,7 @@ A clause with no printed marker at all goes somewhere else again. Continuous tex
 is a row in the set's `*-static.ts` (the predicates those rows read are in
 `static-shared.ts`), folded into power, cost and keyword queries by
 `../static-abilities.ts`; a "when X happens" clause with no marker is
-a `ReactionRule` row in the set's `*-reactions.ts`, dispatched off the signal stream by `../card-mechanics.ts` --
+a `ReactionRule` row in the set's `*-reactions.ts`, dispatched off the signal stream by the engine (`rust/engine-core/src/card_mechanics.rs`) --
 that is where OP10-042's removal draw, OP11-077's DON!!-returned buff, OP12-081's
 punishment for the opponent's tempo, OP12-099's Life-triggered draw and OP13-078,
 OP13-100, OP13-106 and OP11-102's watchers live.
@@ -98,8 +98,7 @@ OP13-100, OP13-106 and OP11-102's watchers live.
 Five OP07 identities were in the pool before the set was, played by the
 community decks and format lists that ship them: OP07-022 (`op14-mihawk.ts`),
 OP07-077 (`op17-kaido.ts`), OP07-107 and OP07-114 (`eb04-bonney.ts`). The
-fifth, OP07-056, is one of the imperative entries in `legal-actions/counter.ts`
-and `actions/activate-counter-event.ts` rather than a program at all. All five
+fifth, OP07-056, lives in `op07-battle.ts`. All five
 stay where they are, the same split OP08, OP09 and OP14 kept.
 
 Three OP08 identities were in the pool before the set was, played by the
@@ -156,10 +155,10 @@ reason: the ten "removed from the field" clauses across OP10–OP13 differ only 
 what they pay, and reading them together is what makes those six prices
 comparable.
 
-Note the two neighbours with similar names: `../mechanics.ts` is the DSL —
-effects, selectors, conditions and the interpreter — and this directory holds
-programs written in it. `../card-mechanics.ts` is the lookup and dispatch seam
-between those programs and the engine.
+`../mechanic-dsl.ts` defines the DSL -- effects, selectors and conditions --
+and this directory holds programs written in it. `pnpm rust:build` exports them
+as a bundle, and the Rust kernel (`rust/engine-core/src/mechanic_exec/`,
+`card_mechanics.rs`) interprets and dispatches them.
 
 ## Adding a card
 

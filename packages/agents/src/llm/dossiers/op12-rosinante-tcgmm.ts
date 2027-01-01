@@ -2,8 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const op12RosinanteTcgmmDossier: DeckStrategyDossier = {
   version: 1,
-  deckId:
-    "OP12-061#8",
+  deckId: "OP12-061#8",
   archetype:
     "Purple/Yellow OP12-061 Donquixote Rosinante as a [Trafalgar Law] midrange deck: twelve 4-cost Laws and four EB04-038 Rosinante & Law, which the Leader saves from a K.O. once a turn for a Life card, cheap searches that find them, DON!! ramp while at or under the opponent's DON!! count, and a {Navy} package -- OP16-065 Sakazuki, the OP16-078 Marineford Stage -- that the Leader's {Navy} type switches on.",
   gamePlan: [

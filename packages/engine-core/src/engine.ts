@@ -113,18 +113,6 @@ export function getLegalActions(
   return rustGetLegalActions(stripEvents(state), playerId);
 }
 
-export function canActivate(
-  state: GameState,
-  playerId: PlayerId,
-  sourceInstanceId: string,
-): boolean {
-  return getLegalActions(state, playerId).some(
-    (action) =>
-      action.type === "activate-main" &&
-      action.optionId.split(":").includes(sourceInstanceId),
-  );
-}
-
 export function applyAction(
   current: GameState,
   action: GameAction,

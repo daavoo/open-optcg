@@ -9,7 +9,6 @@ import {
   viableAttacks,
   type AttackAction,
 } from "./generic-policy.js";
-import { archetypeOf, type Archetype } from "./policy-module.js";
 import {
   counterCardsFromHand,
   counterCardsNeeded,
@@ -51,7 +50,6 @@ export interface Tactics {
   readonly turn: number;
   readonly selfLeader: string;
   readonly opponentLeader: string;
-  readonly opponentArchetype: Archetype;
 
   readonly don: number;
   // Active plus rested DON!! in the cost area, excluding DON!! given to Leader or Characters.
@@ -110,7 +108,7 @@ export interface Tactics {
   needsDonForAbility(instanceId: string): boolean;
   canCompleteDonAbility(instanceId: string): boolean;
   canAttack(instanceId: string): boolean;
-  // Board attack potential (couldAttackThisTurn); unlike canAttack, stays accurate mid-effect when no attack action is offered.
+  // Board attack potential (the observation's couldAttack); unlike canAttack, stays accurate mid-effect when no attack action is offered.
   couldAttack(instanceId: string): boolean;
   cardsToSurviveLeaderHit(power: number): number;
   counterDemand(attackPower: number, defensePower: number): number;
@@ -215,7 +213,6 @@ export function tactics(observation: GameObservation): Tactics {
     turn: observation.turn,
     selfLeader,
     opponentLeader,
-    opponentArchetype: archetypeOf(opponentLeader),
 
     don: observation.self.activeDon,
     donOnField: observation.self.activeDon + observation.self.restedDon,

@@ -60,7 +60,6 @@ import { deckManifests } from "@one-piece-sim/decks";
 import { cardFacts } from "@one-piece-sim/cards";
 import { PAYOFF_KINDS, type LegalAction } from "@one-piece-sim/protocol";
 import { LEADER_PRIORS } from "../packages/agents/src/scorer/leader-priors.js";
-import type { Tensor } from "../packages/agents/src/scorer/model.js";
 import { character, instance, scenario, submit } from "./support/index.js";
 
 const ROWS = new Map(
@@ -130,26 +129,52 @@ function tinyTensors(
 
 const TINY_CONFIG = { d: 8, layers: 1, heads: 2, cards: CARDS.length };
 
+interface Tensor {
+  data: Float32Array;
+  shape: number[];
+}
+
+function tinyPack(
+  config: CompactPack["config"] = TINY_CONFIG,
+  tensors: Map<string, Tensor> = tinyTensors(),
+  compactVersion: number = COMPACT_VERSION,
+): CompactPack {
+  return {
+    kind: "compact",
+    version: 1,
+    compactVersion,
+    source: "base",
+    config,
+    cards: CARDS,
+    ...packed(tensors),
+  };
+}
+
+function compactModel(
+  config: CompactPack["config"],
+  tensors: Map<string, Tensor>,
+): CompactModel {
+  return loadCompact(tinyPack(config, tensors));
+}
+
 function tinyModel(
   zones: number = ZONES.length,
   globals: number = GLOBAL_NUMBERS,
   options: number = OPTION_NUMBERS,
   cardNumbers: number = CARD_NUMBERS,
 ): CompactModel {
-  return new CompactModel(
-    TINY_CONFIG,
-    tinyTensors(zones, globals, options, cardNumbers),
-    CARDS,
-    zones === V1_ZONES ? zones : undefined,
+  return loadCompact(
+    tinyPack(
+      TINY_CONFIG,
+      tinyTensors(zones, globals, options, cardNumbers),
+      zones === V1_ZONES ? 1 : COMPACT_VERSION,
+    ),
   );
 }
 
 function battlePosition() {
   const game = scenario()
-    .decks(
-      "ST21-001#20",
-      "OP12-020#11",
-    )
+    .decks("ST21-001#20", "OP12-020#11")
     .seed("scorer-compact")
     .atTurn(5, { active: "p1" })
     .bareTable()
@@ -351,10 +376,7 @@ describe("compact scorer encoding, version 2", () => {
 
 function secondLuffyPayment() {
   const game = scenario()
-    .decks(
-      "OP09-061#17",
-      "OP12-020#11",
-    )
+    .decks("OP09-061#17", "OP12-020#11")
     .seed("scorer-compact-luffy")
     .atTurn(11, { active: "p1" })
     .bareTable()
@@ -515,10 +537,7 @@ describe("compact scorer encoding, version 3", () => {
 
 function luffyRestand() {
   const game = scenario()
-    .decks(
-      "ST21-001#20",
-      "OP12-020#11",
-    )
+    .decks("ST21-001#20", "OP12-020#11")
     .seed("scorer-compact-restand")
     .atTurn(11, { active: "p1" })
     .withLeader("p1", "ST30-001")
@@ -609,10 +628,7 @@ function cardNumbersOf(
 
 function sunnyPosition() {
   return scenario()
-    .decks(
-      "ST21-001#20",
-      "OP12-020#11",
-    )
+    .decks("ST21-001#20", "OP12-020#11")
     .seed("scorer-compact-sunny")
     .atTurn(7, { active: "p1" })
     .withBoard("p1", [character("luffy", "ST31-004", { playedTurn: 7 })])
@@ -697,10 +713,7 @@ describe("compact scorer encoding, version 5", () => {
 
   it("writes a hand card's granted Counter as its change from the printed one", () => {
     const game = scenario()
-      .decks(
-        "OP17-001#13",
-        "OP11-062#10",
-      )
+      .decks("OP17-001#13", "OP11-062#10")
       .seed("scorer-compact-counter")
       .atTurn(12, { active: "p2" })
       .bareTable()
@@ -791,10 +804,7 @@ describe("compact scorer encoding, version 5", () => {
 
 function lifeTopPosition(life: ReturnType<typeof instance>[]) {
   return scenario()
-    .decks(
-      "ST21-001#20",
-      "OP18-079#4",
-    )
+    .decks("ST21-001#20", "OP18-079#4")
     .seed("scorer-compact-life-top")
     .atTurn(7, { active: "p1" })
     .withBoard("p1", [
@@ -1192,7 +1202,7 @@ describe("compact scorer model", () => {
 
 describe("compact scorer seat", () => {
   it("finishes a real game on both seats with only legal actions", async () => {
-    const agent = new CompactScorerAgent(tinyModel());
+    const agent = new CompactScorerAgent(tinyPack());
     let state = createGame({
       gameId: "scorer-compact-seat",
       p1: resolveDeck("ST21-001#20"),
@@ -1212,15 +1222,33 @@ describe("compact scorer seat", () => {
   });
 });
 
+const halfBuffer = new DataView(new ArrayBuffer(4));
+
 function halfBits(x: number): number {
-  if (x === 0) return 0;
-  const sign = x < 0 ? 0x8000 : 0;
-  const v = Math.abs(x);
-  const exponent = Math.floor(Math.log2(v));
-  if (exponent < -14) return sign | Math.round(v / 2 ** -24);
-  return (
-    sign | ((exponent + 15) << 10) | Math.round((v / 2 ** exponent - 1) * 1024)
-  );
+  halfBuffer.setFloat32(0, x);
+  const bits = halfBuffer.getUint32(0);
+  const sign = (bits >>> 16) & 0x8000;
+  const exp32 = (bits >>> 23) & 0xff;
+  let mant = bits & 0x7fffff;
+  if (exp32 === 0xff) return sign | 0x7c00 | (mant ? 0x0200 : 0);
+  const exponent = exp32 - 127 + 15;
+  if (exponent >= 31) return sign | 0x7bff;
+  if (exponent <= 0) {
+    if (exponent < -10) return sign;
+    mant |= 0x800000;
+    const shift = 14 - exponent;
+    const halfMant = mant >>> shift;
+    const rem = mant & ((1 << shift) - 1);
+    const halfway = 1 << (shift - 1);
+    const rounded =
+      halfMant + (rem > halfway || (rem === halfway && halfMant & 1) ? 1 : 0);
+    return sign | rounded;
+  }
+  const dropped = mant & 0x1fff;
+  let halfMant = mant >>> 13;
+  if (dropped > 0x1000 || (dropped === 0x1000 && halfMant & 1)) halfMant += 1;
+  if (halfMant === 1024) return sign | ((exponent + 1) << 10);
+  return sign | (exponent << 10) | halfMant;
 }
 
 function packed(tensors: Map<string, Tensor>) {
@@ -1280,9 +1308,7 @@ describe("compact scorer deck adapter", () => {
     for (let i = 0; i < 8; i += 1)
       for (let j = 0; j < 24; j += 1) data[i * 24 + j]! += a[i]! * b[j]!;
     merged.set("blocks.0.qkv.w", { data, shape: w.shape });
-    const expected = new CompactModel(TINY_CONFIG, merged, CARDS).score(
-      decision,
-    );
+    const expected = compactModel(TINY_CONFIG, merged).score(decision);
     const adapted = loadCompact(pack, adapter()).score(decision);
     const base = loadCompact(pack).score(decision);
     adapted.probs.forEach((p, k) => {
@@ -1305,9 +1331,7 @@ describe("compact scorer deck adapter", () => {
     const rows = new Float32Array(table.data);
     rows.set(row, at * 8);
     merged.set("card.weight", { data: rows, shape: table.shape });
-    const expected = new CompactModel(TINY_CONFIG, merged, CARDS).score(
-      decision,
-    );
+    const expected = compactModel(TINY_CONFIG, merged).score(decision);
     const withRows: CompactAdapter = adapter({
       cardRows: ["ST31-003"],
       ...packed(
@@ -1327,7 +1351,7 @@ describe("compact scorer deck adapter", () => {
       loadCompact(pack, adapter()).score(decision).probs,
     );
     expect(loadCompact(pack).score(decision)).toEqual(
-      new CompactModel(TINY_CONFIG, tinyTensors(), CARDS).score(decision),
+      compactModel(TINY_CONFIG, tinyTensors()).score(decision),
     );
   });
 
@@ -1343,11 +1367,10 @@ describe("compact scorer deck adapter", () => {
       data: new Float32Array(4 * d),
       shape: [4 * d],
     });
-    const baseModel = new CompactModel(TINY_CONFIG, baseTensors, CARDS);
-    const zeroModel = new CompactModel(
+    const baseModel = compactModel(TINY_CONFIG, baseTensors);
+    const zeroModel = compactModel(
       { ...TINY_CONFIG, leaderAdaln: true },
       zeroAdaln,
-      CARDS,
     );
     const baseScore = baseModel.score(decision);
     const zeroScore = zeroModel.score(decision);
@@ -1363,10 +1386,9 @@ describe("compact scorer deck adapter", () => {
     for (let i = 0; i < b.length; i += 1) b[i] = ((i % 5) - 2) / 16;
     activeTensors.set("blocks.0.adaln.w", { data: w, shape: [d, 4 * d] });
     activeTensors.set("blocks.0.adaln.b", { data: b, shape: [4 * d] });
-    const activeModel = new CompactModel(
+    const activeModel = compactModel(
       { ...TINY_CONFIG, leaderAdaln: true },
       activeTensors,
-      CARDS,
     );
     const activeScore = activeModel.score(decision);
     expect(activeScore.value).not.toBeCloseTo(baseScore.value, 4);
@@ -1410,10 +1432,9 @@ describe("compact scorer deck adapter", () => {
     const leaderTensors = new Map(baseTensors);
     leaderTensors.set("blocks.0.adaln.w", { data: srcW, shape: [d, 4 * d] });
     leaderTensors.set("blocks.0.adaln.b", { data: srcB, shape: [4 * d] });
-    const leaderModel = new CompactModel(
+    const leaderModel = compactModel(
       { ...TINY_CONFIG, leaderAdaln: true },
       leaderTensors,
-      CARDS,
     );
 
     const paddedW = new Float32Array(2 * d * 4 * d);
@@ -1424,16 +1445,11 @@ describe("compact scorer deck adapter", () => {
       shape: [2 * d, 4 * d],
     });
     paddedTensors.set("blocks.0.adaln.b", { data: srcB, shape: [4 * d] });
-    const paddedModel = new CompactModel(
+    const paddedModel = compactModel(
       { ...TINY_CONFIG, leaderAdaln: true, oppLeaderAdaln: true },
       paddedTensors,
-      CARDS,
     );
-    const autoDetectedModel = new CompactModel(
-      { ...TINY_CONFIG },
-      paddedTensors,
-      CARDS,
-    );
+    const autoDetectedModel = compactModel({ ...TINY_CONFIG }, paddedTensors);
 
     const leaderScore = leaderModel.score(decision);
     const paddedScore = paddedModel.score(decision);
@@ -1450,10 +1466,9 @@ describe("compact scorer deck adapter", () => {
       shape: [2 * d, 4 * d],
     });
     activeTensors.set("blocks.0.adaln.b", { data: srcB, shape: [4 * d] });
-    const activeModel = new CompactModel(
+    const activeModel = compactModel(
       { ...TINY_CONFIG, leaderAdaln: true, oppLeaderAdaln: true },
       activeTensors,
-      CARDS,
     );
 
     const activeScore = activeModel.score(decision);
@@ -1565,10 +1580,7 @@ describe("compact scorer deck adapter", () => {
 
   it("distinguishes activating an untargeted [Trigger] from adding the Life card to hand", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("compact-trigger-kind")
       .atTurn(3, { active: "p1" })
       .withLife("p2", [instance("p2-life-trig", "OP06-116")])
@@ -1604,10 +1616,7 @@ describe("compact scorer deck adapter", () => {
 describe("compact scorer encoding, version 9", () => {
   it("marks [On K.O.] cards in CARD_ON_KO_COLUMN and encodes nonlinear low-deck cliff globals", () => {
     const game = scenario()
-      .decks(
-        "OP17-039#30",
-        "ST38-001#30",
-      )
+      .decks("OP17-039#30", "ST38-001#30")
       .seed("compact-v9-features")
       .atTurn(11, { active: "p1" })
       .bareTable()
@@ -1644,10 +1653,7 @@ describe("compact scorer encoding, version 9", () => {
 
   it("is read by a version-8 model identically to the sliced version-8 decision", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("compact-v9-backcompat")
       .atTurn(5, { active: "p1" })
       .withBoard("p2", [character("op-imu", "OP18-119", { playedTurn: 3 })])
@@ -1687,10 +1693,7 @@ describe("compact scorer encoding, version 9", () => {
 
   it("reads version-10 modal, counter, and replacement decisions identically on a version-9 pack", () => {
     const game = scenario()
-      .decks(
-        "OP18-060#8",
-        "OP18-079#4",
-      )
+      .decks("OP18-060#8", "OP18-079#4")
       .seed("compact-v10-v9-backcompat")
       .atTurn(9, { active: "p1" })
       .bareTable()
@@ -1741,10 +1744,7 @@ describe("compact scorer encoding, experimental version 7", () => {
     "is read by a v6 model exactly as the v6 decision",
     () => {
       const game = scenario()
-        .decks(
-          "ST21-001#20",
-          "OP12-020#11",
-        )
+        .decks("ST21-001#20", "OP12-020#11")
         .seed("compact-v7-backcompat")
         .atTurn(5, { active: "p1" })
         .withLife("p2", [
@@ -1788,10 +1788,7 @@ describe("play-card live combo annotations", () => {
   it("gates OP18-085 Cerberus grant payoff on Saint Shamrock being on board", () => {
     const build = (boardCard: string) =>
       scenario()
-        .decks(
-          "OP18-060#8",
-          "OP18-079#4",
-        )
+        .decks("OP18-060#8", "OP18-079#4")
         .seed(`play-payoff-cerb-${boardCard}`)
         .atTurn(9, { active: "p1" })
         .bareTable()
@@ -1811,10 +1808,7 @@ describe("play-card live combo annotations", () => {
   it("gates ST21-003 Sanji Unblockable grant on a >=6000 Straw Hat target", () => {
     const build = (given: number) => {
       const g = scenario()
-        .decks(
-          "ST21-001#20",
-          "OP18-079#4",
-        )
+        .decks("ST21-001#20", "OP18-079#4")
         .seed(`play-payoff-sanji-${given}`)
         .atTurn(7, { active: "p1" })
         .bareTable()
@@ -1838,10 +1832,7 @@ describe("play-card live combo annotations", () => {
   it("gates EB05-061 Nami play payoff on a <=2c Red Character in hand", () => {
     const build = (extra: string) =>
       scenario()
-        .decks(
-          "ST21-001#20",
-          "OP18-079#4",
-        )
+        .decks("ST21-001#20", "OP18-079#4")
         .seed(`play-payoff-nami-${extra}`)
         .atTurn(3, { active: "p1" })
         .bareTable()
@@ -1867,10 +1858,7 @@ describe("play-card live combo annotations", () => {
   it("gates OP12-015 Luffy payoff on 2 Events in hand", () => {
     const build = (handExtras: string[]) =>
       scenario()
-        .decks(
-          "ST21-001#20",
-          "OP18-079#4",
-        )
+        .decks("ST21-001#20", "OP18-079#4")
         .seed(`play-payoff-luffy4-${handExtras.join("-")}`)
         .atTurn(5, { active: "p1" })
         .bareTable()
@@ -1896,10 +1884,7 @@ describe("play-card live combo annotations", () => {
   it("gates EB05-033 Robin ramp payoff on trailing opponent DON by 6", () => {
     const build = (myRested: number, oppRested: number) => {
       const g = scenario()
-        .decks(
-          "ST10-002#11",
-          "OP17-039#5",
-        )
+        .decks("ST10-002#11", "OP17-039#5")
         .seed(`play-payoff-robin-${myRested}-${oppRested}`)
         .atTurn(5, { active: "p1" })
         .bareTable()
@@ -1928,10 +1913,7 @@ describe("play-card live combo annotations", () => {
   it("encodes play-card payoff and selectsNothing by default in compactDecision", () => {
     const build = (myRested: number, oppRested: number) => {
       const g = scenario()
-        .decks(
-          "ST10-002#11",
-          "OP17-039#5",
-        )
+        .decks("ST10-002#11", "OP17-039#5")
         .seed(`compact-default-play-payoff-${myRested}-${oppRested}`)
         .atTurn(5, { active: "p1" })
         .bareTable()
@@ -1976,12 +1958,8 @@ describe("play-card live combo annotations", () => {
       OPTION_NUMBERS,
       CARD_NUMBERS,
     );
-    const legacy = new CompactModel(TINY_CONFIG, tensors, CARDS);
-    const enabled = new CompactModel(
-      { ...TINY_CONFIG, playPayoff: true },
-      tensors,
-      CARDS,
-    );
+    const legacy = compactModel(TINY_CONFIG, tensors);
+    const enabled = compactModel({ ...TINY_CONFIG, playPayoff: true }, tensors);
     const baseOption = (type: number) => [
       type,
       0,

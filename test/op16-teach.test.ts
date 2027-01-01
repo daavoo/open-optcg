@@ -233,10 +233,7 @@ describe("OP09-093 Marshall.D.Teach", () => {
     ).toBe(false);
 
     const wrongLeader = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op09-093-wrong-leader")
       .atTurn(11, { active: "p1" })
       .bareTable()

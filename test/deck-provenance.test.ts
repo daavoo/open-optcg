@@ -92,7 +92,9 @@ describe("deck provenance rows", () => {
   });
 
   it("would fail a deck that named a rotated-out printing", () => {
-    const row = deckCardRows.find((candidate) => candidate.format === "standard")!;
+    const row = deckCardRows.find(
+      (candidate) => candidate.format === "standard",
+    )!;
     const rotated: DeckCardRow = {
       ...row,
       cardNumber: "OP01-025",

@@ -43,7 +43,7 @@ def selectable_decks(env: VectorEnv) -> list[str]:
 
 
 def deck_variants(env: VectorEnv) -> dict[str, list[str]]:
-    """Variant ids by base deck (`bridge/deck-variants.ts`): other builds of a
+    """Variant ids by base deck: other builds of a
     training deck, resolvable by id but never in the catalog on their own."""
     return env.decks_info().get("variants", {})
 
@@ -164,7 +164,7 @@ def play(
     `policies` that plays each seat. Each step scores every open decision with
     the policy of the seat to move.
 
-    A spec with `record` comes back with `trace` (the bridge's action log) and
+    A spec with `record` comes back with `trace` (the env's action log) and
     `notes`: the probabilities and value the policy gave each of its own
     decisions, in play order, for `write_trace`.
     """
@@ -293,25 +293,6 @@ def sprt(wins: int, losses: int, p0: float, p1: float, alpha: float = 0.05, beta
     if llr <= np.log(beta / (1 - alpha)):
         return "p0"
     return None
-
-
-def paired_difference(a: dict[str, int], b: dict[str, int]) -> tuple[float, float, int]:
-    """How much more often `a` won than `b` on the same games, from two outcome
-    maps keyed `"<pair seed>|<seat>"`: the mean difference, its standard error,
-    and the pairs it was read from.
-
-    Both played the same seats of the same seeded games, so a game the decks
-    decide comes out the same for both and cancels; what is left is the
-    pilots. The unit is the seat-swapped pair, whose two games are not
-    independent: the standard error is taken over pairs.
-    """
-    pairs: dict[str, list[int]] = {}
-    for key in a.keys() & b.keys():
-        pairs.setdefault(key.rsplit("|", 1)[0], []).append(a[key] - b[key])
-    diffs = np.array([np.mean(d) for d in pairs.values()])
-    if len(diffs) < 2:
-        return 0.0, float("inf"), len(diffs)
-    return float(diffs.mean()), float(diffs.std(ddof=1) / np.sqrt(len(diffs))), len(diffs)
 
 
 def head_to_head(

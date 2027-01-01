@@ -59,9 +59,7 @@ function submitMatchingResult(
 
 describe("OP16 Green/Blue Luffy rules", () => {
   it("loads the published 50-card list with eight Prisoners", () => {
-    const manifest = requireSupportedDeck(
-      "OP16-022#18",
-    );
+    const manifest = requireSupportedDeck("OP16-022#18");
     const deck = loadDeck(manifest.id);
 
     expect(deck).toHaveLength(50);

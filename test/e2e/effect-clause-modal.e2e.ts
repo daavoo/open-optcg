@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures.js";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { recordedDecks } from "./recorded-decks.js";
 
 const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
@@ -15,8 +16,10 @@ test("a decision modal says which clause it is resolving, and what each card cho
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "OP15-002#6",
-      p2Deck: "ST21-001#20",
+      ...recordedDecks(
+        "(Red/Blue) Lucy - Official Feature Deck",
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+      ),
       p1Controller: "human",
       p2Controller: "rules",
       seed: "shot-0",

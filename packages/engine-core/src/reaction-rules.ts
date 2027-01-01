@@ -1,4 +1,3 @@
-// Kept separate from `card-mechanics.ts` to avoid a circular import TDZ with `mechanics/index.ts` during module evaluation.
 import type { CardKeyword } from "@one-piece-sim/protocol";
 import type { MechanicCondition, MechanicProgram } from "./mechanics.js";
 

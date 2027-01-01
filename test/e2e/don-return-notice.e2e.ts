@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures.js";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { recordedDecks } from "./recorded-decks.js";
 
 const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
@@ -15,8 +16,10 @@ test("a DON!! payment is named before the Leader's answer to it is reported", as
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "OP09-061#17",
-      p2Deck: "OP12-020#11",
+      ...recordedDecks(
+        "(Purple/Black) Monkey.D.Luffy - Starter Deck 26",
+        "(Green) Roronoa Zoro - Starter Deck 32",
+      ),
       p1Controller: "human",
       p2Controller: "rules",
       seed: "match-6f62b894748866bd-1",

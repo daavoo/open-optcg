@@ -27,10 +27,7 @@ function contribution(
 
 function st34Turn(hand: ReturnType<typeof instance>[]) {
   return scenario()
-    .decks(
-      "OP11-062#10",
-      "ST21-001#20",
-    )
+    .decks("OP11-062#10", "ST21-001#20")
     .seed("st34-play-rules")
     .bareTable()
     .atTurn(6, { active: "p1" })

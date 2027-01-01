@@ -120,19 +120,20 @@ support.
 ### Existing engine subsystem
 
 Use the subsystem that owns the rule when it depends on a live game window or
-changes general rules:
+changes general rules. The kernel is Rust, in `rust/engine-core/src/`; the
+TypeScript mechanics are exported to it as a bundle (`pnpm rust:build`):
 
-- `queries.ts`: derived cost, power, targeting and immunity. A conditional
-  static ability is a row in `mechanics/<set>-static.ts`, which
-  `static-abilities.ts` folds into those queries.
-- `engine.ts` with `legal-actions/` and `actions/`: what is offered in each
-  phase, and what applying one action does. One module per phase and per action
-  type; `actions/README.md` explains the seam.
-- `effects.ts` with `resolve-effect/`: effect queues, reveal/search flows,
-  replacements, and one resolver per pending-effect kind.
-- `removal.ts`: K.O. and removal behavior.
-- `don.ts`: DON!! accounting and movement.
-- `model.ts` and `protocol`: durable state or public action/event contracts.
+- `static_eval.rs` / `static_dsl.rs`: derived cost, power, targeting and
+  immunity. A conditional static ability is a row in
+  `mechanics/<set>-static.ts`, which these fold into those queries.
+- `engine.rs` (`legal_action_ids`, `apply_action_id`), `turn.rs`,
+  `battle.rs`: what is offered in each phase, and what applying one action does.
+- `effects.rs`, `pending.rs`, `mechanic_exec/`: effect queues, reveal/search
+  flows, replacements, and the interpreter for the mechanic DSL.
+- `removal.rs`: K.O. and removal behavior.
+- `don.rs`: DON!! accounting and movement.
+- `model.rs` (mirrored by `packages/engine-core/src/model.ts`) and `protocol`:
+  durable state or public action/event contracts.
 
 Avoid isolated card-number branches when a nearby table, query, or reusable
 rule expresses the behavior accurately.
@@ -154,8 +155,10 @@ Choose the smallest correct abstraction:
    consumers must observe/choose something new.
 
 For a DSL extension, update its discriminated union, evaluator, choice-option
-handling if applicable, emitted events/signals, and focused tests in
-`test/mechanics.test.ts`. Preserve exhaustive handling and invariants such as
+handling if applicable, emitted events/signals -- on both sides: the TS union
+in `mechanic-dsl.ts` and the Rust interpreter in `rust/engine-core/src/` -- and
+focused tests (`test/static-dsl.test.ts`, `test/mechanics-bundle.test.ts`, or
+`cargo test` in `rust/`). Preserve exhaustive handling and invariants such as
 board limits, DON!! conservation, ownership, target immunity, and effect order.
 
 For engine rules, make legal-action generation and action application agree on
@@ -201,7 +204,7 @@ Cover as applicable:
 - Trigger and chained On Play/On K.O. behavior.
 - Regression for existing cards that share a new primitive or query.
 
-Test the primitive in `test/mechanics.test.ts` and the real card through public
+Test the primitive on its own (see above) and the real card through public
 engine actions. Primitive-only tests do not prove that dispatch and timing are
 wired correctly.
 
@@ -225,7 +228,8 @@ Run the narrowest checks first, substituting the actual test files:
 
 ```bash
 pnpm exec prettier --check packages/cards/src packages/engine-core/src test
-pnpm vitest run test/card-facts.test.ts test/mechanics.test.ts test/<deck>.test.ts
+pnpm rust:build   # after changing a mechanic or the Rust kernel
+pnpm vitest run test/card-facts.test.ts test/<deck>.test.ts
 pnpm typecheck
 pnpm decks:provenance:check
 pnpm coverage:clauses:check

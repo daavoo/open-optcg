@@ -13,14 +13,15 @@ automatically on CUDA) on hosted Linux GPUs (RTX 4090 / H100), Apple silicon
 ## Architecture
 
 ```
-engine (Node or browser)                      CompactScorer (~9.5M params)
-  observe() ──► scorer/compact.ts             1 global token + visible card tokens
+Rust engine (native / WASM)                   CompactScorer (~9.5M params)
+  observe() ──► compact-encoder/compact.rs    1 global token + visible card tokens
   legalActions    numeric tokens (v10)  ──►   6-layer Matchup AdaLN transformer
   − dominated     + option pointers           ──► 1 logit per move + win estimate
-    (dominance.ts)
+    (dominance.rs)
 ```
 
-- **Numeric encoding (`packages/agents/src/scorer/compact.ts`, `COMPACT_VERSION = 10`)**:
+- **Numeric encoding (`rust/compact-encoder/src/compact.rs`; layout constants and
+  `COMPACT_VERSION = 10` in `packages/agents/src/scorer/compact.ts`)**:
   Every decision is turned directly into fixed-width numeric vectors:
   - 1 global token (turn, phase, life, DON!!, leader info, battle state).
   - 1 token per visible card (zone, power, cost, rested/active, attached DON!!,
@@ -37,7 +38,7 @@ engine (Node or browser)                      CompactScorer (~9.5M params)
   projection (`512 → 256`) on top. At export (`sys1/export_compact.py`), the
   projected vectors are baked into a plain lookup table so the exported model
   needs no text encoder and ships zero printed card text (~12 MB float16 pack).
-- **Dominated moves (`packages/agents/src/scorer/dominance.ts`)**:
+- **Dominated moves (`rust/compact-encoder/src/dominance.rs`)**:
   Provably worse-than-pass moves (doomed attacks that trigger nothing, and
   Character Counters that cannot save the battle even combined) are removed
   before the model sees the list, in both training and play.
@@ -208,16 +209,16 @@ Before shipping a new generalist checkpoint:
 
 ## Key Tools
 
-| Command                    | Purpose                                                           |
-| -------------------------- | ----------------------------------------------------------------- |
-| `sys1.compact_ppo`         | Train generalist models and LoRA deck adapters                    |
-| `sys1.cycle`               | Orchestrate adapter waves, generalist rounds, gates, and exports  |
-| `sys1.card_vectors`        | Compute frozen Ettin-68M card vectors (`card_vectors.npy`)        |
+| Command                    | Purpose                                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `sys1.compact_ppo`         | Train generalist models and LoRA deck adapters                                                 |
+| `sys1.cycle`               | Orchestrate adapter waves, generalist rounds, gates, and exports                               |
+| `sys1.card_vectors`        | Compute frozen Ettin-68M card vectors (`card_vectors.npy`)                                     |
 | `sys1.evaluate`            | Paired head-to-head evaluation (Rust frozen scoring by default; `--no-rust-frozen` for Python) |
-| `sys1.piloting`            | Paired piloting comparison across meta or untaught decks          |
-| `sys1.export_compact`      | Export float16 model pack (`scorer-model.json`) + standings       |
-| `sys1.export_adapter`      | Export a LoRA deck adapter (`scorer-adapter-<deck>.json`)         |
-| `sys1.deck_standings`      | Round-robin win rate per selectable deck for the app's picker     |
-| `sys1.best_variants`       | Find the strongest build per Leader on identical seeds            |
-| `sys1.ladder`              | Elo ratings and win-rate matrix across checkpoints                |
-| `bridge/parity-compact.ts` | Verify TypeScript scorer matches PyTorch checkpoint               |
+| `sys1.piloting`            | Paired piloting comparison across meta or untaught decks                                       |
+| `sys1.export_compact`      | Export float16 model pack (`scorer-model.json`) + standings                                    |
+| `sys1.export_adapter`      | Export a LoRA deck adapter (`scorer-adapter-<deck>.json`)                                      |
+| `sys1.deck_standings`      | Round-robin win rate per selectable deck for the app's picker                                  |
+| `sys1.best_variants`       | Find the strongest build per Leader on identical seeds                                         |
+| `sys1.ladder`              | Elo ratings and win-rate matrix across checkpoints                                             |
+| `bridge/parity-compact.ts` | Verify the exported Rust scorer matches the PyTorch checkpoint                                 |

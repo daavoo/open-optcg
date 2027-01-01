@@ -5,10 +5,7 @@ import { character, covers, instance, scenario } from "./support/index.js";
 
 const table = (seed: string) =>
   scenario()
-    .decks(
-      "OP14-001#24",
-      "OP12-020#11",
-    )
+    .decks("OP14-001#24", "OP12-020#11")
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable();

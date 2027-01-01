@@ -39,11 +39,19 @@ function memoryStorage(): StorageLike {
   };
 }
 
-function buildTournament(count: number, seed = "tourney-seed"): SwissTournament {
+function buildTournament(
+  count: number,
+  seed = "tourney-seed",
+): SwissTournament {
   const yourDeckId = "ST21-001#20";
   const manifest = findDeckManifest(yourDeckId)!;
   const opponents = sampleTournamentOpponents(count, `${seed}:field`, null);
-  return createSwissTournament(seed, { deckId: yourDeckId, manifest }, opponents, {});
+  return createSwissTournament(
+    seed,
+    { deckId: yourDeckId, manifest },
+    opponents,
+    {},
+  );
 }
 
 describe("Bandai official Swiss tournament", () => {
@@ -75,7 +83,9 @@ describe("Bandai official Swiss tournament", () => {
       expect(matchPoints(event, YOU)).toBe(expectedRounds * WIN_POINTS);
 
       const allTables = event.rounds.flat().filter((t) => t.b !== BYE);
-      const pairings = allTables.map((t) => [t.a, t.b].sort((a, b) => a - b).join("-"));
+      const pairings = allTables.map((t) =>
+        [t.a, t.b].sort((a, b) => a - b).join("-"),
+      );
       expect(new Set(pairings).size).toBe(pairings.length);
     },
   );

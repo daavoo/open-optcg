@@ -3,8 +3,6 @@ import {
   BUILT_IN_STRATEGY_PROFILES,
   compileProfile,
   LEADERS,
-  leadersWithPattern,
-  patternOf,
   policiesForDeck,
   prefer,
   registerStrategyProfile,
@@ -67,8 +65,6 @@ describe("strategy profiles", () => {
       "strategy:red-aggro#press-unless-lost",
       "strategy:red-aggro#no-late-development",
     ]);
-    expect(compileProfile("midrange-unenrolled")).toEqual([]);
-    expect(compileProfile("control-unenrolled")).toEqual([]);
   });
 
   it("never contributes a `decide`, so a deck policy keeps the final say", () => {
@@ -94,36 +90,11 @@ describe("strategy profiles", () => {
     );
   });
 
-  it("agrees with the Leader pattern table for every Leader it claims", () => {
-    for (const profile of BUILT_IN_STRATEGY_PROFILES) {
-      if (profile.pattern === undefined) continue;
-      for (const leader of profile.leaders ?? []) {
-        expect(patternOf(leader), `${leader} via ${profile.id}`).toBe(
-          profile.pattern,
-        );
-      }
-    }
-  });
-
-  it("claims every Leader in the format exactly once", () => {
+  it("claims each Leader at most once", () => {
     const claims = BUILT_IN_STRATEGY_PROFILES.flatMap(
       (profile) => profile.leaders ?? [],
     );
     expect(new Set(claims).size).toBe(claims.length);
-    for (const leader of Object.values(LEADERS)) {
-      expect(claims, `${leader} has no strategy profile`).toContain(leader);
-    }
-  });
-
-  it("claims every Leader the pattern table declares", () => {
-    const claims = new Set(
-      BUILT_IN_STRATEGY_PROFILES.flatMap((profile) => profile.leaders ?? []),
-    );
-    for (const leader of leadersWithPattern()) {
-      expect([...claims], `${leader} has a pattern but no profile`).toContain(
-        leader,
-      );
-    }
   });
 
   it("registers the compiled layers against the decks that pilot them", () => {

@@ -54,7 +54,7 @@ ml/checkpoints
 ml/.venv
 ml/**/__pycache__/
 
-# The in-browser scorer's model pack (ml/sys1/export_web.py). One
+# The in-browser scorer's model pack (ml/sys1/export_compact.py). One
 # trained with the local text pack carries Bandai's words in its weights, so no
 # pack is committed; a build inlines one only when it is present.
 packages/web/src/scorer-model.json

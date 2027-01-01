@@ -63,10 +63,7 @@ function board(p1Deck: string, p2Deck: string): GameState {
 
 describe("[When Attacking] programs", () => {
   it("gives Ohm's target -1000 power under the DON!! ceiling", () => {
-    let state = board(
-      "OP15-058#25",
-      "ST21-001#20",
-    );
+    let state = board("OP15-058#25", "ST21-001#20");
     state.players.p1.board = [character("ohm", "OP15-061")];
     state.players.p1.activeDon = ["d1"];
     state.players.p2.board = [character("brook", "ST31-003")];
@@ -89,10 +86,7 @@ describe("[When Attacking] programs", () => {
   });
 
   it("does nothing above the ceiling", () => {
-    let state = board(
-      "OP15-058#25",
-      "ST21-001#20",
-    );
+    let state = board("OP15-058#25", "ST21-001#20");
     state.players.p1.board = [character("ohm", "OP15-061")];
     state.players.p1.activeDon = Array.from(
       { length: 8 },
@@ -114,10 +108,7 @@ describe("[When Attacking] programs", () => {
   });
 
   it("does not prompt for an optional target when the opponent has no Characters", () => {
-    let state = board(
-      "OP15-058#25",
-      "ST21-001#20",
-    );
+    let state = board("OP15-058#25", "ST21-001#20");
     state.players.p1.board = [character("ohm", "OP15-061")];
     state.players.p1.activeDon = ["d1"];
 
@@ -137,10 +128,7 @@ describe("[When Attacking] programs", () => {
 
 describe("[Activate: Main] programs", () => {
   it("lets P-096 Girl give a rested DON!! to a [Nami] Character", () => {
-    let state = board(
-      "OP11-041#14",
-      "ST21-001#20",
-    );
+    let state = board("OP11-041#14", "ST21-001#20");
     state.players.p1.board = [
       character("girl", "P-096"),
       character("nami", "EB03-053"),
@@ -173,10 +161,7 @@ describe("[Activate: Main] programs", () => {
   });
 
   it("names the source on every Main activation, Leader ones included", () => {
-    const state = board(
-      "ST21-001#20",
-      "OP12-020#11",
-    );
+    const state = board("ST21-001#20", "OP12-020#11");
     state.players.p1.board = [character("brook", "ST31-003")];
     state.players.p1.restedDon = ["r1", "r2"];
     state.players.p1.leaderAttachedDon = ["l1"];
@@ -194,10 +179,7 @@ describe("[Activate: Main] programs", () => {
 
 describe("a Trigger is only offered when it can act", () => {
   it("withholds Rayleigh's Trigger above three opposing Life", () => {
-    const state = board(
-      "OP11-041#14",
-      "ST21-001#20",
-    );
+    const state = board("OP11-041#14", "ST21-001#20");
     state.players.p2.board = [character("brook", "ST31-003")];
     state.players.p1.life = state.players.p1.deck.splice(0, 1);
     state.players.p1.life[0] = {
@@ -225,10 +207,7 @@ describe("a Trigger is only offered when it can act", () => {
 
 describe("removal immunity covers every way off the field", () => {
   const immuneBoard = (): GameState => {
-    const state = board(
-      "OP15-058#25",
-      "OP12-040#9",
-    );
+    const state = board("OP15-058#25", "OP12-040#9");
     state.players.p1.activeDon = ["e1"];
     state.players.p1.board = [
       character("enel", "OP15-118"),
@@ -306,10 +285,7 @@ describe("removal immunity covers every way off the field", () => {
 
 describe("Counter Events respect their own target restriction", () => {
   const attackedBy = (blocker?: BoardCard): GameState => {
-    const state = board(
-      "ST21-001#20",
-      "OP15-058#25",
-    );
+    const state = board("ST21-001#20", "OP15-058#25");
     setTurnPlayer(state, "p1");
     state.players.p1.activeDon = ["d1", "d2"];
     state.players.p2.activeDon = ["e1"];
@@ -354,10 +330,7 @@ describe("Counter Events respect their own target restriction", () => {
 
 describe("Divine Departure has a [Main] half", () => {
   it("rests five DON!! and strips 8000 power once DON!! has been given", () => {
-    let state = board(
-      "OP15-058#25",
-      "OP12-040#9",
-    );
+    let state = board("OP15-058#25", "OP12-040#9");
     state.players.p1.activeDon = ["a", "b", "c", "d", "e"];
     state.players.p1.board = [
       character("ohm", "OP15-061", { attachedDon: ["given"] }),
@@ -388,10 +361,7 @@ describe("Divine Departure has a [Main] half", () => {
   });
 
   it("is not offered without five active DON!!", () => {
-    const state = board(
-      "OP15-058#25",
-      "OP12-040#9",
-    );
+    const state = board("OP15-058#25", "OP12-040#9");
     state.players.p1.activeDon = ["a", "b", "c", "d"];
     state.players.p1.hand = [
       { instanceId: "departure", cardNumber: "OP13-076" },
@@ -409,10 +379,7 @@ describe("Divine Departure has a [Main] half", () => {
 
 describe("a program can name its own card", () => {
   it("plays Belo Betty off her own Trigger under the right Leader", () => {
-    const state = board(
-      "OP13-004#34",
-      "ST21-001#20",
-    );
+    const state = board("OP13-004#34", "ST21-001#20");
     state.players.p1.life = state.players.p1.deck.splice(0, 2);
     state.players.p2.life = state.players.p2.deck.splice(0, 2);
     state.players.p1.life[0] = {

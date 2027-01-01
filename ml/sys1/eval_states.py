@@ -1,7 +1,7 @@
 """Evaluate any PyTorch CompactPolicy checkpoint directly on `eval-states/*.json`.
 
-Zero contact with training: loads each state, rolls out the active turn greedily
-with `prunedActions` enabled, and reports whether the puzzle seat found lethal
+Zero contact with training: loads each state into the Rust env, rolls out the
+active turn greedily (or with turn-end MCTS), and reports whether the puzzle seat found lethal
 (or its turn objective) plus the exact decision trace.
 """
 
@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -28,90 +26,71 @@ def evaluate_states(
     p1_ckpt: Path,
     p2_ckpt: Path | None,
     state_files: list[Path],
-    cards_json: Path | None = None,
     device: str | None = None,
     verbose: bool = True,
 ) -> list[dict]:
+    """Greedy rollout of the focus seat's turn on the Rust env: each seat
+    plays its policy's top-scored option until the game ends or the opponent's
+    next turn begins."""
+    from .rust_env import RustVectorEnv
+
     p1_pol = _load_policy(p1_ckpt, device=device)
     p2_pol = _load_policy(p2_ckpt, device=device) if p2_ckpt else p1_pol
-
-    env = dict(os.environ)
-    env["SYS1_CARDS"] = str(cards_json or (REPO / "ml/data/cards.json"))
-    env_vocab = tuple(sorted(json.loads(Path(env["SYS1_CARDS"]).read_text())))
-    proc = subprocess.Popen(
-        ["npx", "tsx", str(REPO / "ml/bridge/eval-state-step.ts")],
-        cwd=str(REPO),
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        text=True,
-        env=env,
-    )
-    assert proc.stdin and proc.stdout
-
-    def rpc(payload: dict) -> dict:
-        proc.stdin.write(json.dumps(payload) + "\n")
-        proc.stdin.flush()
-        line = proc.stdout.readline()
-        if not line:
-            raise RuntimeError("eval-state-step worker exited unexpectedly")
-        return json.loads(line)
-
+    env = RustVectorEnv(workers=1)
     results = []
     try:
         for sf in state_files:
             meta = json.loads(sf.read_text())
             focus_seat = meta.get("seat", "p1")
-            reply = rpc({"cmd": "load", "path": str(sf)})
+            cur = env.load_states([{"id": 0, "state": meta["state"]}])[0]
+            seen_turn = int(cur["turn"])
             trace = []
             steps = 0
-            while not reply["done"] and steps < 40:
-                seat = reply["seat"]
+            while not cur["done"] and steps < 40:
+                cur_turn = int(cur["turn"])
+                seat = cur["seat"]
+                if seat == focus_seat:
+                    seen_turn = max(seen_turn, cur_turn)
+                elif cur_turn > seen_turn:
+                    break
                 pol = p1_pol if seat == focus_seat else p2_pol
-                probs_list, values = pol.score([{"compact": {**reply["compact"], "card_vocab": env_vocab}}])
+                probs_list, values = pol.score([cur])
                 probs = np.asarray(probs_list[0], dtype=np.float64)
-                val = float(values[0])
                 best_idx = int(np.argmax(probs))
-                chosen_id = reply["offered"][best_idx]
-                ranked = sorted(
-                    zip(reply["offered"], probs.tolist()), key=lambda x: -x[1]
-                )
+                ranked = np.argsort(-probs)[:3]
+                row = cur["compact"]["options"][best_idx]
                 trace.append({
                     "step": steps,
+                    "turn": cur_turn,
                     "seat": seat,
-                    "wp": round((val + 1.0) / 2.0, 4),
-                    "chosen": chosen_id,
+                    "wp": round((float(values[0]) + 1.0) / 2.0, 4),
+                    "chosen": f"idx={best_idx}(kind={int(row[0])},p1={int(row[2])})",
                     "p": round(float(probs[best_idx]), 4),
-                    "top3": [(aid, round(p, 4)) for aid, p in ranked[:3]],
+                    "top3": [(int(k), round(float(probs[k]), 4)) for k in ranked],
                 })
-                reply = rpc({"cmd": "step", "actionId": chosen_id})
+                cur = env.step({0: best_idx})[0]
                 steps += 1
-            solved = reply.get("winner") == focus_seat
+            solved = cur.get("winner") == focus_seat
             res = {
                 "id": meta.get("id", sf.stem),
                 "file": str(sf),
                 "solved": solved,
-                "winner": reply.get("winner"),
-                "endTurn": reply.get("turn"),
-                "p2Life": reply.get("p2Life"),
-                "p2Hand": reply.get("p2Hand"),
+                "winner": cur.get("winner"),
+                "endTurn": cur.get("turn"),
                 "steps": len(trace),
                 "trace": trace,
             }
             results.append(res)
             if verbose:
-                status = (
-                    "PASS (LETHAL)"
-                    if solved
-                    else f"FAIL (winner={res['winner']}, p2Life={res['p2Life']}, p2Hand={res['p2Hand']})"
-                )
+                status = "PASS (LETHAL)" if solved else f"FAIL (winner={res['winner']}, endTurn={res['endTurn']})"
                 print(f"[{res['id']}] {status} in {res['steps']} steps")
                 for t in trace:
-                    alts = ", ".join(f"{a}({p*100:.1f}%)" for a, p in t["top3"])
+                    alts = ", ".join(f"idx={k}({p*100:.1f}%)" for k, p in t["top3"])
                     print(
-                        f"  {t['step']:2d} ({t['seat']}) wp={t['wp']*100:5.1f}% -> {t['chosen']} ({t['p']*100:5.1f}%) | [{alts}]"
+                        f"  {t['step']:2d} t={t['turn']} ({t['seat']}) wp={t['wp']*100:5.1f}% -> {t['chosen']} ({t['p']*100:5.1f}%) | [{alts}]"
                     )
     finally:
-        proc.terminate()
+        env.close()
     return results
 
 
@@ -236,7 +215,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("checkpoint", help="focus seat (p1) PyTorch checkpoint dir")
     parser.add_argument("--opponent", help="opponent seat (p2) PyTorch checkpoint dir")
-    parser.add_argument("--states", nargs="+", default=["/Users/davidd/Desktop/open-optcg/eval-states"])
+    parser.add_argument("--states", nargs="+", default=[str(REPO / "eval-states")])
     parser.add_argument("--device", default=None, help="torch device: cuda, mps, or cpu (default: auto)")
     parser.add_argument(
         "--turn-search-sims",

@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
-import {
-  deckManifests,
-  loadDeck,
-  validateDeck,
-} from "@one-piece-sim/decks";
+import { deckManifests, loadDeck, validateDeck } from "@one-piece-sim/decks";
 import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { instance, scenario } from "./support/index.js";
 
-const LIST =
-  "OP12-061#8";
+const LIST = "OP12-061#8";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "OP11-062#10";
 const LEADER = "OP12-061";

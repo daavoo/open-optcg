@@ -41,10 +41,7 @@ function blockWindow(options: {
     options.leaderSpent ? game.withRestedLeader("p2") : game;
   return rest(
     scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-040#9",
-      )
+      .decks("ST21-001#20", "OP12-040#9")
       .seed("format-block")
       .bareTable()
       .atTurn(6, { active: "p2" })

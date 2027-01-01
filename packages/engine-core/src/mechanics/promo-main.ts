@@ -1,4 +1,8 @@
-import { SOURCE_BINDING, restableCards, type MechanicProgram } from "../mechanics.js";
+import {
+  SOURCE_BINDING,
+  restableCards,
+  type MechanicProgram,
+} from "../mechanics.js";
 import { type SetMechanics } from "./registry.js";
 import { costDebuff, powerDebuff, restLock } from "./op08-shared.js";
 import { lifeToHandCost, lookAndReplace, payFromHand } from "./shared.js";

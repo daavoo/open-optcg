@@ -317,14 +317,8 @@ describe("deterministic rules kernel", () => {
       cardNumbers(original.players.p2),
     );
     expect(reversed.rngState).toEqual(original.rngState);
-    expect(
-      reversed.activePlayer === "p1"
-        ? "OP12-020#11"
-        : "ST21-001#20",
-    ).toBe(
-      original.activePlayer === "p1"
-        ? "ST21-001#20"
-        : "OP12-020#11",
+    expect(reversed.activePlayer === "p1" ? "OP12-020#11" : "ST21-001#20").toBe(
+      original.activePlayer === "p1" ? "ST21-001#20" : "OP12-020#11",
     );
   });
 
@@ -583,29 +577,19 @@ describe("deterministic rules kernel", () => {
 
     const st35Cards = [
       deckManifests["OP13-004#34"]?.leader,
-      ...Object.keys(
-        deckManifests["OP13-004#34"]?.cards ?? {},
-      ),
+      ...Object.keys(deckManifests["OP13-004#34"]?.cards ?? {}),
     ].filter((cardNumber): cardNumber is string => Boolean(cardNumber));
     expect(st35Cards).toHaveLength(15);
     for (const cardNumber of [
       ...st35Cards,
       "ST21-001",
-      ...Object.keys(
-        deckManifests["ST21-001#20"]?.cards ?? {},
-      ),
+      ...Object.keys(deckManifests["ST21-001#20"]?.cards ?? {}),
       "OP12-020",
-      ...Object.keys(
-        deckManifests["OP12-020#11"]?.cards ?? {},
-      ),
+      ...Object.keys(deckManifests["OP12-020#11"]?.cards ?? {}),
       "OP12-040",
-      ...Object.keys(
-        deckManifests["OP12-040#9"]?.cards ?? {},
-      ),
+      ...Object.keys(deckManifests["OP12-040#9"]?.cards ?? {}),
       "OP10-099",
-      ...Object.keys(
-        deckManifests["OP10-099#12"]?.cards ?? {},
-      ),
+      ...Object.keys(deckManifests["OP10-099#12"]?.cards ?? {}),
       "ST35-001",
       "ST36-002",
     ]) {

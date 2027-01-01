@@ -12,29 +12,13 @@ import { deckManifests, SELECTABLE_DECK_IDS } from "@one-piece-sim/decks";
 
 describe("LLM deck dossiers", () => {
   it("lists exactly the decks the LLM seat may pilot", () => {
-    expect(DOSSIER_DECK_IDS.has("ST21-001#20")).toBe(
-      true,
-    );
-    expect(DOSSIER_DECK_IDS.has("OP12-020#11")).toBe(
-      true,
-    );
-    expect(DOSSIER_DECK_IDS.has("OP10-099#12")).toBe(
-      true,
-    );
-    expect(
-      DOSSIER_DECK_IDS.has("OP11-041#14"),
-    ).toBe(true);
-    expect(DOSSIER_DECK_IDS.has("OP15-058#25")).toBe(
-      true,
-    );
-    expect(DOSSIER_DECK_IDS.has("OP17-020#19")).toBe(
-      true,
-    );
-    expect(
-      DOSSIER_DECK_IDS.has(
-        "OP16-022#18",
-      ),
-    ).toBe(true);
+    expect(DOSSIER_DECK_IDS.has("ST21-001#20")).toBe(true);
+    expect(DOSSIER_DECK_IDS.has("OP12-020#11")).toBe(true);
+    expect(DOSSIER_DECK_IDS.has("OP10-099#12")).toBe(true);
+    expect(DOSSIER_DECK_IDS.has("OP11-041#14")).toBe(true);
+    expect(DOSSIER_DECK_IDS.has("OP15-058#25")).toBe(true);
+    expect(DOSSIER_DECK_IDS.has("OP17-020#19")).toBe(true);
+    expect(DOSSIER_DECK_IDS.has("OP16-022#18")).toBe(true);
     for (const deckId of DOSSIER_DECK_IDS) {
       expect(deckManifests[deckId]).toBeDefined();
     }
@@ -63,10 +47,7 @@ describe("LLM deck dossiers", () => {
 
   it("describes the exact base ST31 manifest", () => {
     const manifest = deckManifests["ST21-001#20"]!;
-    const dossier = deckDossierPrompt(
-      "ST21-001#20",
-      manifest,
-    ) as {
+    const dossier = deckDossierPrompt("ST21-001#20", manifest) as {
       strategy: {
         deckId: string;
         archetype: string;
@@ -76,9 +57,7 @@ describe("LLM deck dossiers", () => {
       cards: Array<{ cardNumber: string; count: number; effect: string }>;
     };
 
-    expect(dossier.strategy.deckId).toBe(
-      "ST21-001#20",
-    );
+    expect(dossier.strategy.deckId).toBe("ST21-001#20");
     expect(dossier.strategy.archetype).toContain("Base ST31");
     expect(dossier.cards.reduce((total, card) => total + card.count, 0)).toBe(
       50,
@@ -108,9 +87,7 @@ describe("LLM deck dossiers", () => {
     expect(dossier.howOpponentsBeatThisDeck.join(" ")).toContain(
       "Remove or rest Sanji",
     );
-    expect(dossier.strategy.priorities.join(" ")).not.toContain(
-      "OP10-099#12",
-    );
+    expect(dossier.strategy.priorities.join(" ")).not.toContain("OP10-099#12");
   });
 
   it("carries ST36 matchup guidance on ST36's own counterplay", () => {
@@ -163,8 +140,7 @@ describe("LLM deck dossiers", () => {
   });
 
   it("tells both seats which constructed format a list is built for", () => {
-    const standardDeckId =
-      "OP13-004#7";
+    const standardDeckId = "OP13-004#7";
     const standard = deckDossierPrompt(
       standardDeckId,
       deckManifests[standardDeckId]!,

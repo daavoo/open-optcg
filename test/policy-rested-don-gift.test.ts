@@ -8,10 +8,7 @@ describe("a rested DON!! gift goes where it can still be spent", () => {
 
   function afterTheLeaderSwung() {
     return scenario()
-      .decks(
-        "ST21-001#20",
-        "OP13-004#34",
-      )
+      .decks("ST21-001#20", "OP13-004#34")
       .seed("rested-don-gift")
       .atTurn(7, { active: "p1" })
       .withBoard("p1", [character("rush-luffy", "ST21-014", { playedTurn: 5 })])
@@ -96,10 +93,7 @@ describe("the ST31 Leader's gift goes to a Character that can still attack", () 
   function withOneLockedAttacker() {
     return (
       scenario()
-        .decks(
-          "ST21-001#20",
-          "OP17-020#19",
-        )
+        .decks("ST21-001#20", "OP17-020#19")
         .seed("st31-gift-locked")
         .atTurn(7, { active: "p1" })
         .withBoard("p1", [
@@ -165,10 +159,7 @@ describe("a Stage is not trashed for DON!! no attack can read", () => {
 
   function mobyDickInPlay(turn: number) {
     return scenario()
-      .decks(
-        "ST21-001#20",
-        "OP16-001#23",
-      )
+      .decks("ST21-001#20", "OP16-001#23")
       .seed("moby-dick-gift")
       .atTurn(turn, { active: "p2" })
       .withStage("p2", { instanceId: "moby", cardNumber: "OP16-021" })

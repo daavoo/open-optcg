@@ -95,10 +95,10 @@ describe("the OP-17 Purple Kaido deck list", () => {
       expect(cardBlockIcons(cardNumber), cardNumber).not.toContain("2");
     }
     expect(
-      Object.keys(manifest.cards).filter(
-        (cardNumber) => !cardNumber.startsWith("OP17-"),
-      ),
-    ).toEqual(["EB04-032", "EB04-031"]);
+      Object.keys(manifest.cards)
+        .filter((cardNumber) => !cardNumber.startsWith("OP17-"))
+        .sort(),
+    ).toEqual(["EB04-031", "EB04-032"]);
   });
 
   it("spends 18 of its 50 slots on bodies costing 9 or more", () => {

@@ -1,6 +1,7 @@
 name: Publish packages
 
-# Publishes `open-optcg` and `open-optcg-model` to npm. See docs/releasing.md.
+# Publishes `open-optcg` and `open-optcg-model` to npm: `latest` on a `v*` tag,
+# `next` on every push to main.
 #
 # - A `v*` tag publishes a release under the `latest` dist-tag, after a
 #   maintainer approves the `npm` environment.

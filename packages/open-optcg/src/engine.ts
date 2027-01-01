@@ -28,4 +28,6 @@ export {
   type ReplayFixture,
   type RulesStamp,
   type SavedGame,
+  type SearchConfig,
+  type ServiceScorerChoice,
 } from "@one-piece-sim/engine-core";

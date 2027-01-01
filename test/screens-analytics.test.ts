@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deckDisplayName, deckManifests } from "@one-piece-sim/decks";
 import { escapeHtml } from "../packages/web/src/card-text.js";
+import { deckShortName } from "../packages/web/src/deck-labels.js";
 import {
   winRateRange,
   type AnalyticsGame,
@@ -93,7 +94,11 @@ describe("simulate matchup screen", () => {
     const state = emptyState();
     state.result = { pair: `${LUFFY}|${KID}|rules`, games: finishedRun(100) };
     const html = render(state, stubContext());
-    expect(html).toContain("ST31 against ST36");
+    expect(html).toContain(
+      escapeHtml(
+        `${deckShortName(LUFFY, {})} against ${deckShortName(KID, {})}`,
+      ),
+    );
     expect(html).toContain(
       "50–50 in 100 games · likely 40–60% · 12.0 turns on average",
     );

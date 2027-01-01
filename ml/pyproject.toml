@@ -6,14 +6,12 @@ requires-python = ">=3.12,<3.14"
 dependencies = [
   "torch>=2.4",
   "numpy",
-  "tokenizers",
-  "huggingface_hub",
   "safetensors",
 ]
 
 [dependency-groups]
 # Only for building frozen card vectors from the pretrained text encoder.
-parity = ["transformers"]
+card-vectors = ["transformers"]
 
 [tool.uv]
 package = false

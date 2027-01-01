@@ -6,13 +6,13 @@ import {
   nextInt,
   seedRng,
 } from "@one-piece-sim/engine-core";
-import { deckManifests, resolveDeck } from "@one-piece-sim/decks";
+import { SELECTABLE_DECK_IDS, resolveDeck } from "@one-piece-sim/decks";
 import { character, covers, instance, scenario } from "./support/index.js";
 
 const INSTANCE_ID = /\bp[12]-(?:leader|card-\d+)\b/;
 
 describe("legal action summaries", () => {
-  const deckIds = Object.keys(deckManifests);
+  const deckIds = SELECTABLE_DECK_IDS;
 
   it("never names a card by its instance id", () => {
     const offenders = new Map<string, string>();
@@ -61,10 +61,7 @@ describe("[Trigger] offers state what the target can still do", () => {
 
   function debuffAfterTheAttack(playedTurn: number, leaderRested: boolean) {
     const game = scenario()
-      .decks(
-        "OP12-020#11",
-        "ST21-001#20",
-      )
+      .decks("OP12-020#11", "ST21-001#20")
       .seed("trigger-summary")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [

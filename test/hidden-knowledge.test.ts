@@ -106,10 +106,7 @@ describe("search publicity follows the printed text", () => {
 describe("a Trigger offer is the damaged player's secret", () => {
   function damaged(): Game {
     const game = scenario()
-      .decks(
-        "OP17-039#30",
-        "ST21-001#20",
-      )
+      .decks("OP17-039#30", "ST21-001#20")
       .seed("trigger-privacy")
       .keepBothHands()
       .atTurn(3, { active: "p1" })

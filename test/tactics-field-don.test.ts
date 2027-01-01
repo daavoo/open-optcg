@@ -7,10 +7,7 @@ import { character, scenario } from "./support/index.js";
 describe("Tactics counts DON!! the way the cards do", () => {
   it("includes DON!! given to the Leader and to Characters in fieldDon only", () => {
     const game = scenario()
-      .decks(
-        "OP15-058#25",
-        "ST21-001#20",
-      )
+      .decks("OP15-058#25", "ST21-001#20")
       .seed("tactics-field-don")
       .bareTable()
       .atTurn(7, { active: "p1" })

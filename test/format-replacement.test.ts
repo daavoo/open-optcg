@@ -9,10 +9,7 @@ import { instance, scenario } from "./support/index.js";
 describe("playing a Stage over a live copy of itself", () => {
   function withStageInPlay(stage: string | null) {
     return scenario()
-      .decks(
-        "OP16-080#14",
-        "ST21-001#20",
-      )
+      .decks("OP16-080#14", "ST21-001#20")
       .seed("format-stage-replacement")
       .bareTable()
       .atTurn(6, { active: "p1" })

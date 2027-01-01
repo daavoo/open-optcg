@@ -20,7 +20,7 @@ function isMoriaMode(action: LegalAction, mode: string): boolean {
 export const OP16_NAMI_RULES: readonly Heuristic[] = [
   prefer("Keep a Blocker in the way while Life is the binding constraint.")
     .as("blocker-first")
-    .when((t) => t.selfLife <= 3 || t.opponentArchetype === "aggro")
+    .when((t) => t.selfLife <= 3)
     .by(30)
     .play((card) => card.facts.keywords.includes("Blocker")),
 

@@ -8,14 +8,17 @@ import {
   responseSchema,
 } from "../packages/protocol/src/index.js";
 
-const outPath = resolve(process.cwd(), "docs/protocol-schema-v1.json");
+const outPath = resolve(
+  process.cwd(),
+  "packages/protocol/protocol-schema-v1.json",
+);
 const check = process.argv.includes("--check");
 
 const schema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   title: `Open OPTCG RPC Protocol v${PROTOCOL_VERSION}`,
   description:
-    "Versioned JSONL request/response contract shared by open-optcg-server (Rust) and packages/cli/src/jsonl.ts (Node).",
+    "Versioned JSONL request/response contract of open-optcg-server.",
   $defs: {
     ProtocolRequest: z.toJSONSchema(requestSchema),
     ProtocolResponse: z.toJSONSchema(responseSchema),

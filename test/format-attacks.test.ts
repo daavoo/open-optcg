@@ -23,10 +23,7 @@ describe("lethal close", () => {
     options: { don?: number; blockers?: number } = {},
   ) {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("format-lethal-close")
       .bareTable()
       .atTurn(9, { active: "p1" })
@@ -102,10 +99,7 @@ describe("lethal close", () => {
 
   it("leaves the opponent's own turn alone while they still hold Life", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("format-lethal-close-life")
       .bareTable()
       .atTurn(9, { active: "p1" })
@@ -125,10 +119,7 @@ describe("lethal close", () => {
 
   it("closes the game rather than ending the turn one DON!! short", async () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("format-lethal-close-turn")
       .bareTable()
       .atTurn(9, { active: "p1" })
@@ -155,10 +146,7 @@ describe("lethal close", () => {
 describe("pressing the Leader through the Blockers", () => {
   const pressTurn = (life: number) =>
     scenario()
-      .decks(
-        "OP09-061#17",
-        "OP17-001#13",
-      )
+      .decks("OP09-061#17", "OP17-001#13")
       .seed("format-press-through")
       .atTurn(10, { active: "p2" })
       .bareTable()
@@ -210,9 +198,8 @@ describe("pressing the Leader through the Blockers", () => {
 
   it("presses the Leader instead of K.O.ing the rested Blocker", async () => {
     const observation = observe(pressTurn(2).state, "p2");
-    const action = await createRulesAgent(
-      "OP17-001#13",
-    ).chooseAction(observation);
+    const action =
+      await createRulesAgent("OP17-001#13").chooseAction(observation);
     expect(action).toMatchObject({
       type: "attack",
       targetInstanceId: "p1-leader",

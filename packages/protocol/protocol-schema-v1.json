@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Open OPTCG RPC Protocol v1",
-  "description": "Versioned JSONL request/response contract shared by open-optcg-server (Rust) and packages/cli/src/jsonl.ts (Node).",
+  "description": "Versioned JSONL request/response contract of open-optcg-server.",
   "$defs": {
     "ProtocolRequest": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

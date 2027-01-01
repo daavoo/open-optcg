@@ -122,11 +122,9 @@ function wrapWasm(): NativeEngineBinding {
     effectiveCost: (s, p, i) => Number(wasm.effective_cost(s, p, i)),
     hasKeyword: (s, p, i, k) => wasm.has_keyword(s, p, i, k),
     canAttack: (s, p, i) => wasm.can_attack(s, p, i),
-    couldAttackThisTurn: (s, p, i) => wasm.could_attack_this_turn(s, p, i),
     playCostFromHand: (s, p, c, n) =>
       Number(wasm.play_cost_from_hand(s, p, c, BigInt(n))),
     battleAttackPower: (s) => Number(wasm.battle_attack_power(s)),
-    donPowerApplies: (s, p) => wasm.don_power_applies(s, p),
     fieldDonCount: (s, p) => wasm.field_don_count(s, p),
     counterEventPower: (s, p, c) => {
       const res = wasm.counter_event_power(s, p, c);
@@ -143,8 +141,6 @@ function wrapWasm(): NativeEngineBinding {
         deck ?? undefined,
         feat ?? undefined,
       ),
-    privilegedFeatures: (s, seat) =>
-      Array.from(wasm.privileged_features(s, seat)),
     scorerLoad: (p, a) => wasm.scorer_load(p, a ?? undefined),
     scorerDrop: (h) => {
       wasm.scorer_drop(h);

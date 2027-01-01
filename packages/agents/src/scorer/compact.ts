@@ -105,11 +105,7 @@ export const KINDS = [
   "face-down",
 ];
 export const V7_KINDS = 12;
-export const KIND_CONFIRM = KINDS.indexOf("confirm");
-export const KIND_POSITION = KINDS.indexOf("position");
 export const KIND_MODE = KINDS.indexOf("mode");
-export const KIND_CARD = KINDS.indexOf("card");
-export const KIND_ORDER = KINDS.indexOf("order");
 export const KIND_OTHER = KINDS.indexOf("other");
 export const KIND_FACE_DOWN = KINDS.indexOf("face-down");
 export const SEMANTIC_ZONES: readonly CardZoneName[] = [
@@ -143,18 +139,11 @@ export const SICK_COLUMN = 4;
 export const CARD_LIFE_ORDER_COLUMN = V9_CARD_NUMBERS;
 export const CARD_NUMBERS =
   V9_CARD_NUMBERS + Number(COMPACT_FEATURES.lifeOrder);
-export const STAGE_COLUMNS: readonly number[] = [3, 9];
 export const OPTION_ROW_COLUMN = 22;
-export const POOLED_ZONES: readonly number[] = [16, 17];
 export const V3_OPTION_NUMBERS = 28;
 export const OPTION_COST_COLUMN = V3_OPTION_NUMBERS;
 export const OPTION_PAYOFF_COLUMN = OPTION_COST_COLUMN + 3;
 export const PLAY_CARD_TYPE = TYPES.indexOf("play-card");
-export const BLOCK_TYPE = TYPES.indexOf("block");
-export const COUNTER_TYPE = TYPES.indexOf("counter");
-export const COUNTER_EVENT_TYPE = TYPES.indexOf("activate-counter-event");
-export const RESOLVE_EFFECT_TYPE = TYPES.indexOf("resolve-effect");
-export const RESOLVE_TRIGGER_TYPE = TYPES.indexOf("resolve-trigger");
 export const PLAY_PAYOFF_COLUMNS: readonly number[] = [
   10,
   11,

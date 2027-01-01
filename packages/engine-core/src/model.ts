@@ -150,7 +150,7 @@ export interface PlayerState {
   // Only bars paying a card's own cost; effects may still play Characters from hand (OP13-028#1).
   cannotPlayFromHandUntilTurn?: number;
   addDonAtEndOfTurn?: number;
-  // Keep optional (omit when 0) so games without extra turns preserve existing state hashes; consumed in completeEndTurn.
+  // Keep optional (omit when 0) so games without extra turns preserve existing state hashes; consumed by the engine's end of turn (turn.rs).
   extraTurns?: number;
 }
 
@@ -186,7 +186,7 @@ export interface PendingTrigger {
     phase: "main" | "block" | "counter";
     playerId: PlayerId;
   };
-  // Parks effect-damage Life card before Trigger eligibility is checked; settleEffectDamage either opens Trigger or moves card to hand.
+  // Parks effect-damage Life card before Trigger eligibility is checked; the engine's settle_effect_damage (pending.rs) either opens Trigger or moves card to hand.
   fromEffect?: boolean;
 }
 
@@ -258,37 +258,6 @@ export type PendingEffect =
       sourceInstanceId: string;
     };
 
-export function forgetOncePerTurnUses(
-  state: GameState,
-  instanceId: string,
-): void {
-  state.oncePerTurn = state.oncePerTurn.filter(
-    (key) => !key.split(":").includes(instanceId),
-  );
-}
-
-// Displaced pending effects can still hold revealed cards in no zone; state readers must walk the full chain or those cards vanish.
-export function pendingEffectChain(
-  effect: PendingEffect | null,
-): PendingEffect[] {
-  const chain: PendingEffect[] = [];
-  let current = effect;
-  while (current) {
-    chain.push(current);
-    current = current.kind === "return-don" ? current.displaced : null;
-  }
-  return chain;
-}
-
-// Zeroes counterPower because pre-block buffs belong to the prior target; [On Block] buffs run after this and stay.
-export function retargetAttack(
-  attack: ActiveAttack,
-  targetInstanceId: string,
-): void {
-  attack.targetInstanceId = targetInstanceId;
-  attack.counterPower = 0;
-}
-
 export interface GameState {
   // Kept on GameState (not activeAttack) and settled in applyAction once pendingTrigger clears so [Double Attack] points don't collide.
   pendingBattleDamage?: {
@@ -326,11 +295,11 @@ export interface GameState {
     dealt: Record<PlayerId, string[][]>;
   };
   pendingEffect: PendingEffect | null;
-  // Drained in resolveEffect only after the full pending-effect chain unwinds; omit (never []) when empty to preserve state hash.
+  // Drained by the engine's resolve_effect (effects.rs) only after the full pending-effect chain unwinds; omit (never []) when empty to preserve state hash.
   pendingContinuations?: MechanicInvocation[];
   // OP05-098 Q&A: condition checked when Life leaves (before Trigger), resolves after Trigger and all [Double Attack] damage settle.
   pendingDamageReactions?: MechanicInvocation[];
-  // Kept on GameState (not pendingEffect) as non-effect decisions can suspend turn start; resumeStartOfTurn clears it once settled.
+  // Kept on GameState (not pendingEffect) as non-effect decisions can suspend turn start; the engine's resume_start_of_turn (turn.rs) clears it once settled.
   startOfTurnSuspended?: true;
   donReturn: DonReturnRecord | null;
   pendingEffectResume: null | {

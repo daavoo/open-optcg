@@ -86,27 +86,6 @@ export function toGameAction(legal: LegalAction, revision: number): GameAction {
   }
 }
 
-export function simulateAction(
-  state: GameState,
-  actionId: string,
-  viewer: PlayerId,
-  legalActions: LegalAction[] = getLegalActions(state, state.activePlayer),
-): GameObservation | undefined {
-  const legal = findOfferedAction(legalActions, actionId);
-  if (!legal) return undefined;
-  try {
-    const result = applyOfferedAction(
-      state,
-      toGameAction(legal, state.revision),
-      legal,
-    );
-    return observe(result.state, viewer);
-  } catch {
-    // Swallow simulation errors so speculative lookahead never aborts the caller's turn.
-    return undefined;
-  }
-}
-
 export type Simulate = (actionId: string) => GameObservation | undefined;
 
 export interface SimulatedLine {

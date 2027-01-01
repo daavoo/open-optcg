@@ -1,7 +1,4 @@
-import {
-  deckCardRows,
-  validateDeckCardRows,
-} from "@one-piece-sim/decks";
+import { deckCardRows, validateDeckCardRows } from "@one-piece-sim/decks";
 
 const checkOnly = process.argv.includes("--check");
 const errors = validateDeckCardRows();

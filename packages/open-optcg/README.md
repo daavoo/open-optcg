@@ -16,13 +16,14 @@ npm install open-optcg
 
 ```ts
 import { GameService, initEngine } from "open-optcg/engine";
-import { resolveDeck, STARTER_DECK_IDS } from "open-optcg/decks";
+import { resolveDeck, SELECTABLE_DECK_IDS } from "open-optcg/decks";
 
 // In browser main threads, await initEngine() once before creating games so
 // WebAssembly compiles asynchronously (required for modules > 4 KB).
 await initEngine();
 
-const [deck1, deck2] = STARTER_DECK_IDS;
+const deck1 = SELECTABLE_DECK_IDS[0]!;
+const deck2 = SELECTABLE_DECK_IDS[1]!;
 const service = new GameService();
 let view = service.create({
   p1: resolveDeck(deck1),
@@ -64,8 +65,7 @@ game keeps the state on the server and sends each player only their own view.
 
 The package carries no printed card text and no card art. Records hold each
 card's number, stats and derived rules. An app that shows card text loads a
-text pack at runtime with `loadPrintedText`, and brings its own art. See
-[asset packs](https://github.com/daavoo/open-optcg/blob/main/docs/asset-packs.md).
+text pack at runtime with `loadPrintedText`, and brings its own art.
 
 ## Versions
 

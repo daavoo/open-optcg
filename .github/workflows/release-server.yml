@@ -56,7 +56,7 @@ jobs:
           path: |
             dist/mechanics-bundle.json
             dist/compact-assets.json
-            docs/protocol-schema-v1.json
+            packages/protocol/protocol-schema-v1.json
             LICENSE
           retention-days: 1
 
@@ -121,7 +121,7 @@ jobs:
           cp "rust/target/$TARGET/release/$BIN" "$stage/$BIN"
           cp release-assets/dist/mechanics-bundle.json "$stage/mechanics-bundle.json"
           cp release-assets/dist/compact-assets.json "$stage/compact-assets.json"
-          cp release-assets/docs/protocol-schema-v1.json "$stage/protocol-schema-v1.json"
+          cp release-assets/packages/protocol/protocol-schema-v1.json "$stage/protocol-schema-v1.json"
           cp release-assets/LICENSE "$stage/LICENSE"
           chmod +x "$stage/$BIN"
           ver="$(cd "$RUNNER_TEMP" && "$stage/$BIN" --version)"
@@ -152,7 +152,7 @@ jobs:
           Copy-Item "rust/target/$env:TARGET/release/$env:BIN" "$stage/$env:BIN"
           Copy-Item "release-assets/dist/mechanics-bundle.json" "$stage/mechanics-bundle.json"
           Copy-Item "release-assets/dist/compact-assets.json" "$stage/compact-assets.json"
-          Copy-Item "release-assets/docs/protocol-schema-v1.json" "$stage/protocol-schema-v1.json"
+          Copy-Item "release-assets/packages/protocol/protocol-schema-v1.json" "$stage/protocol-schema-v1.json"
           Copy-Item "release-assets/LICENSE" "$stage/LICENSE"
           Push-Location $env:RUNNER_TEMP
           try {
@@ -193,7 +193,7 @@ jobs:
         run: |
           mkdir -p release-dist
           cp release-raw/open-optcg-server-* release-dist/
-          cp release-raw/docs/protocol-schema-v1.json release-dist/protocol-schema-v1.json
+          cp release-raw/packages/protocol/protocol-schema-v1.json release-dist/protocol-schema-v1.json
           (cd release-dist && sha256sum open-optcg-server-* protocol-schema-v1.json > SHA256SUMS.txt)
           ls -lh release-dist
           cat release-dist/SHA256SUMS.txt

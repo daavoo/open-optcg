@@ -52,9 +52,7 @@ function parse(argv: string[]): Options {
   const disable = (optionalFlagString(flags, "disable") ?? "")
     .split(",")
     .filter(Boolean);
-  const field = SELECTABLE_DECK_IDS.filter(
-    (candidate) => candidate !== deck,
-  );
+  const field = SELECTABLE_DECK_IDS.filter((candidate) => candidate !== deck);
   if (disable.length === 0) {
     throw new Error(
       "Pass --disable <id[,id]>: the control seat is the focus deck with those modules switched off.",

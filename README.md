@@ -1,67 +1,113 @@
 # Open OPTCG
 
-A deterministic, rules-accurate engine for the One Piece Card Game and an efficient AI opponent built on top of it.
+A deterministic, rules-accurate engine for the One Piece Card Game and an AI
+opponent built on top of it.
 
-Free, open source, and designed so any simulator can plug into the engine or the AI.
+## Play
 
-## Play Against the AI
+- **Browser**: <https://daavoo.github.io/open-optcg/>. No install, no account,
+  no server; the engine and the AI run on your machine.
+- **Terminal**: `pnpm play` from a checkout.
+- **Your own client or bot**: the `open-optcg-server` binaries on
+  [Releases](https://github.com/daavoo/open-optcg/releases) speak line-delimited
+  JSON over stdin/stdout (schema in
+  [`packages/protocol/protocol-schema-v1.json`](packages/protocol/protocol-schema-v1.json)),
+  and the `open-optcg` / `open-optcg-model` npm packages embed the engine and
+  the learned opponent in JavaScript.
 
-Choose where you want to play:
+## How it is built
 
-1. **OPTCGSim** — Run our local bridge against OPTCGSim's **Solo V Self** mode:
-   - Grab the `bridge-v*` bundle for your OS from [Releases](https://github.com/daavoo/open-optcg/releases) (or run `pnpm bridge:play` from a checkout).
-   - Launch it to install the BepInEx plugin, start the local bridge, and open OPTCGSim, then start a **Solo V Self** match.
-   - Full guide: [tools/optcgsim/README.md](tools/optcgsim/README.md).
-2. **Open OPTCG (open-source web app)** — **<https://daavoo.github.io/open-optcg/>**. Zero install, no account, no server — runs the rules engine and learned AI completely on your machine.
+The engine is a state machine that stops at every decision: it owns legality
+and transitions, and the caller (a person, a policy, a model) picks one
+`actionId` from `legalActions`. Nothing advances on its own, so every game
+replays from its seed and its action list.
 
-> [!TIP]
-> In the open-source web app, you can download the HTML (`Save page as` in your browser) and play offline. The learned opponent is fetched by the hosted page after it loads and kept in your browser, so a saved copy falls back to the hand-written rules agent; `pnpm web:build` from a checkout makes one file that carries the learned model too.
+```
+rust/                   the rules kernel, scorer and search (native, Node via napi, browser via WASM)
+packages/engine-core    TypeScript API over the Rust kernel; card programs in src/mechanics/
+packages/cards          card records and their derived rules (no printed text)
+packages/decks          deck lists and provenance
+packages/agents         AI opponents: rules policies, the learned scorer, an LLM agent for evaluation
+packages/web            the browser app
+packages/cli            terminal play
+ml/                     training for the learned opponent (PyTorch, over the Rust env)
+tools/                  build, data, benchmark and analysis scripts
+test/                   the suite; test/support/ is the scenario builder
+```
 
-## Engine & AI Architecture
+## Develop
 
-- **Rules kernel (`packages/engine-core`)**: A deterministic state machine that owns legality, timing windows, triggers, and replay. Every game replays from its seed and action list. Any simulator or client is welcome to build on top of it or connect via [`tools/table-bridge/`](tools/table-bridge/).
-- **Efficient AI (`packages/agents`)**: A compact learned scorer (`CompactScorerAgent`) trained over the engine, fast enough to run directly in the browser or behind a local simulator bridge.
+Requires Node 22+, pnpm and a Rust toolchain (with `wasm-bindgen-cli` for the
+browser build).
+
+```sh
+pnpm install
+pnpm rust:build          # native + WASM engine, mechanics bundle, compact assets
+pnpm test:card ST35      # one deck's card tests
+pnpm test:engine         # kernel tests
+pnpm web:build           # the browser app into dist/
+```
+
+CI runs the full gate (`pnpm verify`, `pnpm verify:browser`, `cargo test`).
+Training lives in [`ml/`](ml/README.md).
+
+Rules CI enforces, and that are easy to trip over:
+
+- **No printed card text or card art in the repo or the releases.** Card
+  records carry a derived `rules` block; the text and images are fetched
+  locally (`pnpm assets:download`) and are gitignored.
+- **Never hand-edit `generated*.ts`.** They come out of `pnpm reference:fetch`
+  and `pnpm reference:audit`.
+- **Every printed clause of a card has a test** that declares it with
+  `covers("OP17-042", "[On Play]")`; `pnpm coverage:clauses` lists the gaps.
+  Build positions with `test/support/`, never by editing `GameState` by hand.
+- **No `Math.random` or wall-clock reads in the engine.** Randomness comes from
+  the seeded engine RNG.
 
 ## Found a bug?
 
-1. Click **Export trace** inside the game's buttons bar. It captures the exact game.
+1. Click **Export trace** in the game's buttons bar. It captures the exact game.
 2. [Open an issue](https://github.com/daavoo/open-optcg/issues/new/choose) and
    attach it, explaining what went wrong.
-3. If you know how to code and/or how to use a coding an agent, go for the fix and send a Pull Request.
+3. If you can code, or drive a coding agent, go for the fix and send a pull
+   request.
 
 ## Why this exists
 
 > TLDR: Because I can build it and it's fun to build.
 
-I love the in-person experience of playing the One Piece Card Game.
-I do not want to replace it with an online alternative (there a lot of other games that are designed and distributed for online audiences).
+I love the in-person experience of playing the One Piece Card Game. I do not
+want to replace it with an online alternative (there are lots of other games
+designed and distributed for online audiences).
 
-However, sometimes it's hard to find a local tournament that matches your schedule and/or displacement options.
-As someone who likes the game, there is an obvious need for having a way to test new decks and/or cards, practice your deck, and overall enjoy the game beyond the local tournaments.
+However, sometimes it's hard to find a local tournament that matches your
+schedule or travel options. As someone who likes the game, I want a way to test
+new decks and cards, practice a deck, and enjoy the game beyond local
+tournaments.
 
-_Any_ (happy to be proved wrong and be pointend to a project that I've missed) existing option I could find either:
+_Any_ existing option I could find (happy to be proved wrong and pointed to a
+project I've missed) either:
 
 - is _closed_ source.
 - requires every new version to be downloaded and installed.
-- is oriented towards human-vs-human online and/or doesn't support playing against AI.
+- is oriented towards human-vs-human online play and/or doesn't support playing
+  against AI.
 
-> I totally understand why someone (actually lots of people) could be completely fine with the 3 items above and those are just issues for me.
+> I totally understand why someone (actually lots of people) could be completely
+> fine with the 3 items above; those are just issues for me.
 
-So I build this open source alternative that:
+So I built this open source alternative that:
 
-- Focuses on practicing against AI.
-  The intention is NOT to replace the human-vs-human experience of the original game
-  with an online replica.
+- Focuses on practicing against AI. The intention is NOT to replace the
+  human-vs-human experience of the original game with an online replica.
 - Can be collectively improved and expanded.
 
 ## License and trademarks
 
-The code here is MIT licensed. See [LICENSE](LICENSE).
+The code is MIT licensed. See [LICENSE](LICENSE).
 
 Open OPTCG is an unofficial, non-commercial fan project, not affiliated with or
-endorsed by Bandai Namco Entertainment or any rights holder.
-
-One Piece Card Game trademarks, card text and artwork belong to their owners and are not covered by that license.
-
-This repository, the hosted app and the releases contain no card
-art and no printed card text.
+endorsed by Bandai Namco Entertainment or any rights holder. One Piece Card
+Game trademarks, card text and artwork belong to their owners and are not
+covered by that license. This repository, the hosted app and the releases
+contain no card art and no printed card text.

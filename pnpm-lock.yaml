@@ -141,15 +141,15 @@ importers:
 
   packages/engine-core:
     dependencies:
-      '@noble/hashes':
-        specifier: ^2.4.0
-        version: 2.4.0
       '@one-piece-sim/cards':
         specifier: workspace:*
         version: link:../cards
       '@one-piece-sim/protocol':
         specifier: workspace:*
         version: link:../protocol
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
 
   packages/open-optcg:
     dependencies:

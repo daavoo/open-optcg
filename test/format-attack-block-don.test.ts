@@ -33,10 +33,7 @@ function scoreOf(
 describe("attack-order: lead with the smallest connecting attack", () => {
   function twoAttackers() {
     return scenario()
-      .decks(
-        "OP13-004#7",
-        "ST21-001#20",
-      )
+      .decks("OP13-004#7", "ST21-001#20")
       .seed("attack-order")
       .atTurn(6, { active: "p1" })
       .withBoard("p1", [
@@ -81,10 +78,7 @@ describe("attack-order: lead with the smallest connecting attack", () => {
 
   it("says nothing about an attack aimed at a Character", () => {
     const game = scenario()
-      .decks(
-        "OP13-004#7",
-        "ST21-001#20",
-      )
+      .decks("OP13-004#7", "ST21-001#20")
       .seed("attack-order-character")
       .atTurn(6, { active: "p1" })
       .withBoard("p1", [character("small", ELBAPH_ZORO)])
@@ -105,10 +99,7 @@ describe("attack-order: lead with the smallest connecting attack", () => {
 
   it("does not apply to the one deck whose own policy does it better", () => {
     const game = scenario()
-      .decks(
-        "OP12-020#11",
-        "ST21-001#20",
-      )
+      .decks("OP12-020#11", "ST21-001#20")
       .seed("attack-order-st32")
       .atTurn(6, { active: "p1" })
       .build();
@@ -127,10 +118,7 @@ describe("counter-over-dying-block: keep a Blocker the hand can replace", () => 
     life?: number;
   }) {
     const built = scenario()
-      .decks(
-        "OP13-004#7",
-        "ST21-001#20",
-      )
+      .decks("OP13-004#7", "ST21-001#20")
       .seed("dying-block")
       .atTurn(6, { active: "p2" })
       .withLife("p1", options.life ?? 3)
@@ -224,10 +212,7 @@ describe("counter-over-dying-block: keep a Blocker the hand can replace", () => 
 describe("aura-attachment: switch the board-wide aura on before the body", () => {
   function auraTurn(options: { activeDon: number; boardAura: boolean }) {
     return scenario()
-      .decks(
-        "OP13-004#7",
-        "ST21-001#20",
-      )
+      .decks("OP13-004#7", "ST21-001#20")
       .seed("aura-attachment")
       .atTurn(6, { active: "p1" })
       .withBoard(
@@ -260,10 +245,7 @@ describe("aura-attachment: switch the board-wide aura on before the body", () =>
 
   it("says nothing once the DON!! is on the Leader", () => {
     const game = scenario()
-      .decks(
-        "OP13-004#7",
-        "ST21-001#20",
-      )
+      .decks("OP13-004#7", "ST21-001#20")
       .seed("aura-attached")
       .atTurn(6, { active: "p1" })
       .withBoard("p1", [character("giant", SAUL)])
@@ -277,10 +259,7 @@ describe("aura-attachment: switch the board-wide aura on before the body", () =>
 
   it("says nothing while an [Activate: Main] can spend the DON!! first", () => {
     const game = scenario()
-      .decks(
-        "OP13-004#7",
-        "ST21-001#20",
-      )
+      .decks("OP13-004#7", "ST21-001#20")
       .seed("aura-vs-activation")
       .atTurn(6, { active: "p1" })
       .withBoard("p1", [character("giant", SAUL)])
@@ -302,10 +281,7 @@ describe("aura-attachment: switch the board-wide aura on before the body", () =>
 
   it("says nothing for a Leader whose [DON!! xN] clause buys one unit", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP13-004#7",
-      )
+      .decks("ST21-001#20", "OP13-004#7")
       .seed("aura-st31")
       .atTurn(6, { active: "p1" })
       .withBoard("p1", [character("body", CHOPPER)])

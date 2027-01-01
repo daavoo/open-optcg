@@ -48,8 +48,7 @@ interface Payload {
 
 const repoRoot = path.resolve(import.meta.dirname, "../..");
 const outPath =
-  process.argv[2] ??
-  "/Users/davidd/Desktop/open-optcg/dist/deck-review.html";
+  process.argv[2] ?? "/Users/davidd/Desktop/open-optcg/dist/deck-review.html";
 
 const ART_EXT_PRIORITY = new Map<string, number>([
   [".webp", 0],

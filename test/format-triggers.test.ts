@@ -165,10 +165,7 @@ describe("aiming a debuff Trigger", () => {
 describe("inert trigger detection", () => {
   function hogbackFlip(trash: ReturnType<typeof instance>[]) {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP11-041#14",
-      )
+      .decks("ST21-001#20", "OP11-041#14")
       .seed("format-inert-trigger")
       .atTurn(3, { active: "p1" })
       .withBoard("p1", [
@@ -244,9 +241,8 @@ describe("inert trigger detection", () => {
   it("takes the Life card into hand instead, through the deck's own agent", async () => {
     const game = hogbackFlip(TRACED_TRASH);
     const observation = observe(game.state, "p2");
-    const action = await createRulesAgent(
-      "OP11-041#14",
-    ).chooseAction(observation);
+    const action =
+      await createRulesAgent("OP11-041#14").chooseAction(observation);
     expect(action).toMatchObject({ type: "resolve-trigger", optionId: "skip" });
 
     game.submit(action);
@@ -259,10 +255,7 @@ describe("inert trigger detection", () => {
 describe("dead self-buff trigger detection", () => {
   function newgateFlip(options: { attackerHasMoreAttacks: boolean }) {
     let builder = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP17-001#13",
-      )
+      .decks("ST21-001#20", "OP17-001#13")
       .seed("format-dead-buff-trigger")
       .bareTable()
       .atTurn(8, { active: "p1" })
@@ -337,9 +330,9 @@ describe("dead self-buff trigger detection", () => {
 
   it("banks the Life card instead, through the deck's own agent", async () => {
     const game = newgateFlip({ attackerHasMoreAttacks: false });
-    const action = await createRulesAgent(
-      "OP17-001#13",
-    ).chooseAction(observe(game.state, "p2"));
+    const action = await createRulesAgent("OP17-001#13").chooseAction(
+      observe(game.state, "p2"),
+    );
     expect(action).toMatchObject({ type: "resolve-trigger", optionId: "skip" });
 
     game.submit(action);
@@ -355,10 +348,7 @@ describe("dead keyword grant detection", () => {
     options: { leaderRested?: boolean } = {},
   ) {
     const game = scenario()
-      .decks(
-        "OP17-039#30",
-        "OP11-062#10",
-      )
+      .decks("OP17-039#30", "OP11-062#10")
       .seed("format-dead-grant")
       .bareTable()
       .atTurn(7, { active: "p1" })
@@ -428,9 +418,8 @@ describe("dead keyword grant detection", () => {
 
   it("plays something else rather than burning the Event for nothing", async () => {
     const observation = observe(xebecHolding([]).state, "p1");
-    const action = await createRulesAgent(
-      "OP17-039#30",
-    ).chooseAction(observation);
+    const action =
+      await createRulesAgent("OP17-039#30").chooseAction(observation);
     expect(action.type).not.toBe("activate-main");
   });
 });

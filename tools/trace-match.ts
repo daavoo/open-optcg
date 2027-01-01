@@ -7,16 +7,8 @@ import { flagString, parseFlags } from "./cli-helpers.js";
 
 const flags = parseFlags(process.argv.slice(2));
 
-const p1Deck = flagString(
-  flags,
-  "p1",
-  "OP11-041#14",
-);
-const p2Deck = flagString(
-  flags,
-  "p2",
-  "OP12-020#11",
-);
+const p1Deck = flagString(flags, "p1", "OP11-041#14");
+const p2Deck = flagString(flags, "p2", "OP12-020#11");
 const seed = flagString(flags, "seed", "trace-0");
 const eventsOnly = flags.has("events-only");
 const maxActions = Number(flagString(flags, "max-actions", "800"));

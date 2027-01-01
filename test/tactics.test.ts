@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  archetypeOf,
   attacksAreLethal,
   incomingLeaderDamages,
-  registeredDecks,
   tactics,
   tacticsFor,
 } from "@one-piece-sim/agents/local";
@@ -15,11 +13,7 @@ import {
   toGameAction,
   type GameState,
 } from "@one-piece-sim/engine-core";
-import {
-  SELECTABLE_DECK_IDS,
-  deckManifests,
-  resolveDeck,
-} from "@one-piece-sim/decks";
+import { resolveDeck } from "@one-piece-sim/decks";
 import type { GameObservation } from "@one-piece-sim/protocol";
 
 function sweep(
@@ -48,46 +42,12 @@ function sweep(
   return seen;
 }
 
-describe("archetype coverage", () => {
-  it("classifies every deck that registers a policy", () => {
-    const decks = registeredDecks();
-    expect(decks.length).toBeGreaterThan(5);
-    const unknown = decks.filter((leader) => archetypeOf(leader) === "unknown");
-
-    expect(unknown).toEqual([]);
-  });
-
-  it("classifies the Leader of every selectable deck", () => {
-    expect(SELECTABLE_DECK_IDS.length).toBeGreaterThan(5);
-    const unknown = SELECTABLE_DECK_IDS.filter(
-      (deck) => archetypeOf(deckManifests[deck]!.leader) === "unknown",
-    );
-    expect(unknown).toEqual([]);
-  });
-});
-
 describe("derived tactics facts", () => {
   const pairs: ReadonlyArray<readonly [string, string, string]> = [
-    [
-      "ST21-001#20",
-      "OP11-062#10",
-      "tactics-ST31",
-    ],
-    [
-      "OP12-040#9",
-      "OP10-099#12",
-      "tactics-ST33",
-    ],
-    [
-      "OP15-058#25",
-      "OP12-020#11",
-      "tactics-OP16-ENEL-SHONEN",
-    ],
-    [
-      "OP11-041#14",
-      "OP13-004#34",
-      "tactics-OP16-NAMI-6738",
-    ],
+    ["ST21-001#20", "OP11-062#10", "tactics-ST31"],
+    ["OP12-040#9", "OP10-099#12", "tactics-ST33"],
+    ["OP15-058#25", "OP12-020#11", "tactics-OP16-ENEL-SHONEN"],
+    ["OP11-041#14", "OP13-004#34", "tactics-OP16-NAMI-6738"],
   ];
 
   it("holds its invariants across real games", () => {

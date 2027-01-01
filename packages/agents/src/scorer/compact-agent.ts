@@ -12,12 +12,9 @@ import type {
 } from "@one-piece-sim/protocol";
 import {
   COMPACT_FEATURES,
-  compactDecision,
   ensureLeaderPriorsSynced,
   type CompactContext,
 } from "./compact.js";
-import type { CompactModel } from "./compact-model.js";
-import { prunedActions } from "./dominance.js";
 import type { CompactAdapter, CompactPack } from "./pack.js";
 
 interface SharedRustHandle {
@@ -55,8 +52,7 @@ function releaseRustHandle(shared: SharedRustHandle): void {
 }
 
 export class CompactScorerAgent implements Agent {
-  readonly #model: CompactModel | undefined;
-  readonly #rustHandle: SharedRustHandle | undefined;
+  readonly #rustHandle: SharedRustHandle;
   #disposed = false;
   lastValue: number | undefined;
   lastProbabilities: number[] | undefined;
@@ -64,7 +60,7 @@ export class CompactScorerAgent implements Agent {
   readonly #context: CompactContext;
 
   constructor(
-    pack: CompactPack | CompactModel | SharedRustHandleInit,
+    pack: CompactPack | SharedRustHandleInit,
     context: CompactContext = {},
     adapter?: CompactAdapter,
   ) {
@@ -73,8 +69,6 @@ export class CompactScorerAgent implements Agent {
       shared.refs += 1;
       this.#rustHandle = shared;
       rustHandleRegistry?.register(this, shared, this);
-    } else if ("score" in pack) {
-      this.#model = pack;
     } else {
       const id = getEngineBackend().scorerLoad(
         JSON.stringify(pack),
@@ -87,23 +81,18 @@ export class CompactScorerAgent implements Agent {
   }
 
   withDeck(ownDeck: Record<string, number>): CompactScorerAgent {
-    if (this.#rustHandle) {
-      return new CompactScorerAgent(
-        { [SHARED_HANDLE_TAG]: this.#rustHandle },
-        { ownDeck },
-      );
-    }
-    return new CompactScorerAgent(this.#model!, { ownDeck });
+    return new CompactScorerAgent(
+      { [SHARED_HANDLE_TAG]: this.#rustHandle },
+      { ownDeck },
+    );
   }
 
   get rustHandleId(): number | undefined {
-    return this.#rustHandle && !this.#disposed
-      ? this.#rustHandle.id
-      : undefined;
+    return this.#disposed ? undefined : this.#rustHandle.id;
   }
 
   dispose(): void {
-    if (this.#disposed || !this.#rustHandle) return;
+    if (this.#disposed) return;
     this.#disposed = true;
     rustHandleRegistry?.unregister(this);
     releaseRustHandle(this.#rustHandle);
@@ -114,7 +103,6 @@ export class CompactScorerAgent implements Agent {
     gameId: string,
     options?: { playerId?: PlayerId; search?: boolean | SearchConfig },
   ): ServiceScorerChoice | undefined {
-    if (!this.#rustHandle) return undefined;
     if (this.#disposed) throw new Error("SCORER_DISPOSED");
     ensureLeaderPriorsSynced();
     const choice = service.chooseAction(gameId, this.#rustHandle.id, {
@@ -131,41 +119,27 @@ export class CompactScorerAgent implements Agent {
   async chooseAction(observation: GameObservation): Promise<LegalAction> {
     if (observation.legalActions.length === 1)
       return observation.legalActions[0]!;
-    if (this.#rustHandle) {
-      if (this.#disposed) throw new Error("SCORER_DISPOSED");
-      ensureLeaderPriorsSynced();
-      const raw = getEngineBackend().scorerChooseFromObs(
-        this.#rustHandle.id,
-        JSON.stringify(observation),
-        this.#context.ownDeck ? JSON.stringify(this.#context.ownDeck) : null,
-        JSON.stringify(COMPACT_FEATURES),
-      );
-      const parsed = JSON.parse(raw) as {
-        actionId: string;
-        probs?: number[];
-        value?: number;
-      };
-      this.lastValue = parsed.value;
-      this.lastProbabilities = parsed.probs;
-      const chosen = observation.legalActions.find(
-        (a) => a.actionId === parsed.actionId,
-      );
-      if (!chosen) {
-        throw new Error(`SCORER_ACTION_NOT_OFFERED: ${parsed.actionId}`);
-      }
-      return chosen;
-    }
-    const pruned = prunedActions(observation);
-    const offered = observation.legalActions.filter((_, i) => !pruned.has(i));
-    if (offered.length === 1) return offered[0]!;
-    const { probs, value } = this.#model!.score(
-      compactDecision(observation, offered, this.#model!.rows, this.#context),
+    if (this.#disposed) throw new Error("SCORER_DISPOSED");
+    ensureLeaderPriorsSynced();
+    const raw = getEngineBackend().scorerChooseFromObs(
+      this.#rustHandle.id,
+      JSON.stringify(observation),
+      this.#context.ownDeck ? JSON.stringify(this.#context.ownDeck) : null,
+      JSON.stringify(COMPACT_FEATURES),
     );
-    this.lastValue = value;
-    this.lastProbabilities = probs;
-    let best = 0;
-    for (let k = 1; k < probs.length; k += 1)
-      if (probs[k]! > probs[best]!) best = k;
-    return offered[best]!;
+    const parsed = JSON.parse(raw) as {
+      actionId: string;
+      probs?: number[];
+      value?: number;
+    };
+    this.lastValue = parsed.value;
+    this.lastProbabilities = parsed.probs;
+    const chosen = observation.legalActions.find(
+      (a) => a.actionId === parsed.actionId,
+    );
+    if (!chosen) {
+      throw new Error(`SCORER_ACTION_NOT_OFFERED: ${parsed.actionId}`);
+    }
+    return chosen;
   }
 }

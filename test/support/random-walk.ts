@@ -1,8 +1,13 @@
-import { applyAction, getLegalActions } from "./engine.js";
-import { assertGameStateInvariants } from "./invariants.js";
-import { toGameAction } from "./simulate.js";
-import type { GameAction, GameState } from "./model.js";
+import {
+  applyAction,
+  assertGameStateInvariants,
+  getLegalActions,
+  toGameAction,
+  type GameState,
+} from "@one-piece-sim/engine-core";
 import { nextInt, seedRng } from "@one-piece-sim/protocol";
+
+type GameAction = ReturnType<typeof toGameAction>;
 
 export interface LegalActionWalkResult {
   state: GameState;

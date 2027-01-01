@@ -153,9 +153,10 @@ person can tell a rule that came from evidence from one that came from a guess
 
 ## 4. Confirm the Engine, Not the Card Text
 
-Printed text tells you the intent; `packages/engine-core/src/engine.ts` tells you
-what actually happens, and the difference is where free value hides. Grep for the
-card number and read the handler.
+Printed text tells you the intent; the card's program in
+`packages/engine-core/src/mechanics/` and the Rust kernel in
+`rust/engine-core/src/` tell you what actually happens, and the difference is
+where free value hides. Grep for the card number and read the handler.
 
 Two examples from ST32, both load-bearing:
 
@@ -203,7 +204,7 @@ Read it top to bottom and check each of these:
 - **Are targets and plays chosen, or taken first-offered?**
 
 Prefer `rank`/`veto` heuristic modules over editing a ladder where you can --
-`packages/agents/src/heuristics.ts` explains why, and they compose. A whole-turn
+`packages/agents/src/rules/heuristics.ts` explains why, and they compose. A whole-turn
 sequencing fix is one of the few things that genuinely needs `decide`.
 
 ## 6. Register a Rule at the Widest Scope That Is True
@@ -223,7 +224,6 @@ at what it actually names:
 | The rule names                                                           | Register as                                     |
 | ------------------------------------------------------------------------ | ----------------------------------------------- |
 | A game-state property -- Life, Counter in hand, blockers, DON!! on field | `EVERY_DECK`, gated with `.when(...)`           |
-| A way the opponent plays -- aggro, control                               | `forArchetype`, using `archetypeOf`             |
 | A card's printed text, whoever is holding it                             | `EVERY_DECK`; the engine resolves text globally |
 | One specific Leader's ability changing the arithmetic                    | `opponent:` -- a real matchup module            |
 
@@ -317,8 +317,7 @@ It forks at the first decision where the rule disagrees with the agent that
 lacks it, finishes both branches with the control agent, and prints how often
 the situation arose and how often the rule spoke. Read that funnel before the
 delta: a silent rule can be wrong, gated too tightly, or written for an action
-shape the engine never offers, and a win rate cannot tell those apart. Full
-method in `docs/measuring-heuristics.md`.
+shape the engine never offers, and a win rate cannot tell those apart.
 
 ## 7. Measure One Change at a Time
 

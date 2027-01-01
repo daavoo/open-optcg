@@ -17,10 +17,7 @@ describe("deck benchmark", () => {
     const report = await runBenchmark({
       mode: "one-vs-all",
       focusDeck: "ST21-001#20",
-      decks: [
-        "ST21-001#20",
-        "OP12-020#11",
-      ],
+      decks: ["ST21-001#20", "OP12-020#11"],
       seedsPerMatchup: 1,
       seedPrefix: "benchmark-test",
       rulesVersion: "test-v1",
@@ -28,14 +25,8 @@ describe("deck benchmark", () => {
 
     expect(report.games).toHaveLength(2);
     expect(report.games.map((game) => [game.p1Deck, game.p2Deck])).toEqual([
-      [
-        "ST21-001#20",
-        "OP12-020#11",
-      ],
-      [
-        "OP12-020#11",
-        "ST21-001#20",
-      ],
+      ["ST21-001#20", "OP12-020#11"],
+      ["OP12-020#11", "ST21-001#20"],
     ]);
     expect(report.games.every((game) => game.completed)).toBe(true);
     expect(report.summary.completed).toBe(2);
@@ -49,11 +40,7 @@ describe("deck benchmark", () => {
   });
 
   it("reassembles sharded runs into the rows a single run produces", async () => {
-    const decks = [
-      "ST21-001#20",
-      "OP12-020#11",
-      "OP12-040#9",
-    ] as const;
+    const decks = ["ST21-001#20", "OP12-020#11", "OP12-040#9"] as const;
     const configuration = {
       mode: "all-vs-all",
       decks,
@@ -78,10 +65,7 @@ describe("deck benchmark", () => {
     const report = await runBenchmark({
       mode: "one-vs-all",
       focusDeck: "ST21-001#20",
-      decks: [
-        "ST21-001#20",
-        "OP12-020#11",
-      ],
+      decks: ["ST21-001#20", "OP12-020#11"],
       seedsPerMatchup: 1,
       seedPrefix: "benchmark-filter-test",
       rulesVersion: "test-v1",
@@ -92,20 +76,14 @@ describe("deck benchmark", () => {
     });
 
     expect(filtered.games).toHaveLength(1);
-    expect(filtered.games[0]?.p1Deck).toBe(
-      "ST21-001#20",
-    );
+    expect(filtered.games[0]?.p1Deck).toBe("ST21-001#20");
     expect(filtered.summary.games).toBe(1);
   });
 
   it("runs each all-vs-all pair in both seat assignments", async () => {
     const report = await runBenchmark({
       mode: "all-vs-all",
-      decks: [
-        "ST21-001#20",
-        "OP12-020#11",
-        "OP12-040#9",
-      ],
+      decks: ["ST21-001#20", "OP12-020#11", "OP12-040#9"],
       seedsPerMatchup: 1,
       seedPrefix: "benchmark-matrix-test",
       rulesVersion: "test-v1",

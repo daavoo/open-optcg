@@ -11,10 +11,7 @@ import {
 
 const table = (seed: string) =>
   scenario()
-    .decks(
-      "OP15-039#4",
-      "OP15-002#6",
-    )
+    .decks("OP15-039#4", "OP15-002#6")
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable();

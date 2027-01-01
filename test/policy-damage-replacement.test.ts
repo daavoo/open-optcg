@@ -15,10 +15,7 @@ describe("a damage replacement is paid only when the damage is lethal", () => {
 
   const gloriosa = (seed: string, life: number) =>
     scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed(seed)
       .atTurn(12, { active: "p2" })
       .bareTable()

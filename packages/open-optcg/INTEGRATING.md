@@ -279,7 +279,7 @@ pnpm rust:build:server
 ```
 
 The versioned v1 contract is published as JSON Schema at
-`docs/protocol-schema-v1.json` (regenerated with `pnpm protocol:schema` and
+`packages/protocol/protocol-schema-v1.json` (regenerated with `pnpm protocol:schema` and
 checked with `pnpm protocol:schema:check`). Supported methods:
 
 - `server.info` — protocol version, rules stamp, card/deck counts, scorer state

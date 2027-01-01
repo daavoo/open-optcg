@@ -145,7 +145,6 @@ const aggro: StrategyProfile = {
   id: "aggro",
   summary:
     "Win the race. Spend Life to buy cards, spend cards to buy hits, and press until the clock is lost.",
-  pattern: "aggro",
   params: {
     leaderCounterBudget: 1,
     lifeFloor: 2,
@@ -210,7 +209,6 @@ const redAggro: StrategyProfile = {
   extends: "aggro",
   summary:
     "Aggro with [Rush]. Press Life from turn two and close by turn five; the board is a means, never the plan.",
-  pattern: "aggro",
   params: { targetCloseTurn: 5, targetBoardWidth: 4 },
   rules: redAggroRules,
 };
@@ -220,7 +218,6 @@ const redAggroLuffySt31: StrategyProfile = {
   extends: "red-aggro",
   summary:
     "ST31 Straw Hat red aggro: search chains and rested-DON!! gifts feeding an earlier clock.",
-  pattern: "aggro",
   leaders: ["ST21-001"],
 };
 
@@ -280,7 +277,6 @@ const redAggroZoroSt32: StrategyProfile = {
   extends: "red-aggro",
   summary:
     "ST32 red aggro: a Leader that restands off a Character battle, so closing turns beat development outright.",
-  pattern: "aggro",
   leaders: ["OP12-020"],
   rules: redAggroZoroSt32Rules,
 };
@@ -296,7 +292,6 @@ function midrangeRules(params: StrategyParams): readonly Heuristic[] {
       .when(
         (t) =>
           t.observation.phase === "main" &&
-          t.opponentArchetype !== "control" &&
           t.turn <= params.targetCloseTurn &&
           t.observation.self.board.length < params.targetBoardWidth,
       )
@@ -331,19 +326,10 @@ function midrangeRules(params: StrategyParams): readonly Heuristic[] {
   ];
 }
 
-const aggroUnenrolled: StrategyProfile = {
-  id: "aggro-unenrolled",
-  summary:
-    "Aggro decks with a hand-written deck policy of their own: pattern declared, archetype rules deliberately not inherited.",
-  pattern: "aggro",
-  leaders: ["OP16-001", "ST30-001", "OP15-058", "OP15-039"],
-};
-
 const midrange: StrategyProfile = {
   id: "midrange",
   summary:
     "Develop a board, make it too big for aggro to get through, then convert it in the mid-game.",
-  pattern: "midrange",
   leaders: [
     "OP17-079",
     "EB04-001",
@@ -407,7 +393,6 @@ const control: StrategyProfile = {
   id: "control",
   summary:
     "Answer the board, win on cards. Life is spent buying answers, not tempo.",
-  pattern: "control",
   params: {
     lifeFloor: 3,
     targetCloseTurn: 9,
@@ -448,7 +433,6 @@ const controlKuzanSt33: StrategyProfile = {
   extends: "control",
   summary:
     "ST33 blue Navy control: answers that deny attacks rather than K.O., and a Leader that turns its own discards into draws.",
-  pattern: "control",
   leaders: ["OP12-040"],
   rules: controlKuzanSt33Rules,
 };
@@ -476,7 +460,6 @@ const controlKatakuriSt34: StrategyProfile = {
   extends: "control",
   summary:
     "ST34 purple Big Mom control: a Leader that spends DON!! to defend, and the ramp package that pays it back.",
-  pattern: "control",
   leaders: ["OP11-062"],
   rules: controlKatakuriSt34Rules,
 };
@@ -561,7 +544,6 @@ const midrangeSaboSt35: StrategyProfile = {
   extends: "midrange",
   summary:
     "ST35 red/black Revolutionary Army: reach a cost-8 body, switch on the team-wide aura, and stop paying for Life above three.",
-  pattern: "midrange",
   leaders: ["OP13-004"],
   rules: midrangeSaboSt35Rules,
 };
@@ -607,32 +589,8 @@ const midrangeKidSt36: StrategyProfile = {
   extends: "midrange",
   summary:
     "ST36 yellow Supernovas: keep the Leader's restand a legal target, and let Life fall to parity because that is what the deck reads.",
-  pattern: "midrange",
   leaders: ["OP10-099"],
   rules: midrangeKidSt36Rules,
-};
-
-const midrangeUnenrolled: StrategyProfile = {
-  id: "midrange-unenrolled",
-  summary:
-    "Midrange decks with a hand-written deck policy of their own: pattern declared, archetype rules deliberately not inherited.",
-  pattern: "midrange",
-  leaders: ["OP16-022", "SEALED-LUFFY", "OP13-079"],
-};
-
-const controlUnenrolled: StrategyProfile = {
-  id: "control-unenrolled",
-  summary:
-    "Control decks with a hand-written deck policy of their own: pattern declared, archetype rules deliberately not inherited.",
-  pattern: "control",
-  leaders: [
-    "OP11-041",
-    "OP16-080",
-    "OP17-058",
-    "OP09-081",
-    "OP15-001",
-    "OP15-002",
-  ],
 };
 
 export const BUILT_IN_STRATEGY_PROFILES: readonly StrategyProfile[] = [
@@ -640,15 +598,12 @@ export const BUILT_IN_STRATEGY_PROFILES: readonly StrategyProfile[] = [
   redAggro,
   redAggroLuffySt31,
   redAggroZoroSt32,
-  aggroUnenrolled,
   midrange,
   midrangeSaboSt35,
   midrangeKidSt36,
-  midrangeUnenrolled,
   control,
   controlKuzanSt33,
   controlKatakuriSt34,
-  controlUnenrolled,
 ];
 
 for (const profile of BUILT_IN_STRATEGY_PROFILES) {

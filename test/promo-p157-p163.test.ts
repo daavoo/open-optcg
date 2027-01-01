@@ -41,7 +41,10 @@ describe("P-157 Monkey.D.Luffy", () => {
   it("[On Play] trashes 1 from hand to play an Elbaph Character of cost 4 or less from trash", () => {
     covers("P-157", "[On Play]");
     const game = table("p157-on-play")
-      .withHand("p1", [instance("luffy", "P-157"), instance("fodder", "OP03-048")])
+      .withHand("p1", [
+        instance("luffy", "P-157"),
+        instance("fodder", "OP03-048"),
+      ])
       .withTrash("p1", [
         instance("elbaph-ok", "OP17-080"),
         instance("elbaph-5", "OP17-085"),
@@ -77,7 +80,10 @@ describe("P-157 Monkey.D.Luffy", () => {
   it("[On Play] declining the optional trash leaves hand and trash unchanged", () => {
     covers("P-157", "[On Play]");
     const game = table("p157-decline")
-      .withHand("p1", [instance("luffy", "P-157"), instance("fodder", "OP03-048")])
+      .withHand("p1", [
+        instance("luffy", "P-157"),
+        instance("fodder", "OP03-048"),
+      ])
       .withTrash("p1", [instance("elbaph-ok", "OP17-080")])
       .build();
 
@@ -109,7 +115,10 @@ describe("P-162 Mr.Prince", () => {
   it("[On Play] looks at top 5, adds up to 1 Alabasta card, bottoms the rest, then trashes 1 from hand", () => {
     covers("P-162", "[On Play]");
     const game = table("p162-on-play")
-      .withHand("p1", [instance("prince", "P-162"), instance("keep", "OP03-048")])
+      .withHand("p1", [
+        instance("prince", "P-162"),
+        instance("keep", "OP03-048"),
+      ])
       .withDeckTop("p1", [
         instance("ala", "OP05-008"),
         instance("m1", "OP03-048"),
@@ -136,21 +145,27 @@ describe("P-162 Mr.Prince", () => {
     pick(game, "keep");
     settle(game);
 
-    expect(
-      game.state.players.p1.hand.some((c) => c.instanceId === "ala"),
-    ).toBe(true);
+    expect(game.state.players.p1.hand.some((c) => c.instanceId === "ala")).toBe(
+      true,
+    );
     expect(
       game.state.players.p1.trash.some((c) => c.instanceId === "keep"),
     ).toBe(true);
     expect(
-      game.state.players.p1.deck.slice(-4).map((c) => c.instanceId).sort(),
+      game.state.players.p1.deck
+        .slice(-4)
+        .map((c) => c.instanceId)
+        .sort(),
     ).toEqual(["m1", "m2", "m3", "m4"]);
   });
 
   it("[On Play] choosing 0 Alabasta cards still requires trashing 1 from hand", () => {
     covers("P-162", "[On Play]");
     const game = table("p162-miss")
-      .withHand("p1", [instance("prince", "P-162"), instance("keep", "OP03-048")])
+      .withHand("p1", [
+        instance("prince", "P-162"),
+        instance("keep", "OP03-048"),
+      ])
       .withDeckTop("p1", [
         instance("m1", "OP03-048"),
         instance("m2", "OP03-048"),

@@ -1526,6 +1526,7 @@ describe("EB02-036 Nico Robin", () => {
 
   it("searches nothing when the DON!! cost is declined", () => {
     const game = defending("eb02-036-declined")
+      .withHand("p1", [])
       .withBoard("p1", [character("robin", "EB02-036", { rested: true })])
       .withBoard("p2", [character("attacker", "EB02-004")])
       .withDeckTop("p1", [instance("hit", "ST31-002")])

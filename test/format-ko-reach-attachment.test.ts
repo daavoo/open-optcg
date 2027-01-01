@@ -13,10 +13,7 @@ function attachmentTurn(
 ) {
   const targetCardNumbers = typeof targets === "string" ? [targets] : targets;
   const builder = scenario()
-    .decks(
-      "OP17-099#16",
-      "OP12-020#11",
-    )
+    .decks("OP17-099#16", "OP12-020#11")
     .seed(
       `ko-reach-${targetCardNumbers.join("-")}-${options.activeDon ?? "all"}`,
     )

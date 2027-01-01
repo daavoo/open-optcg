@@ -157,10 +157,7 @@ describe("an optional hand cost is on the option that accepts it", () => {
 describe("what an accepted optional buys is on the option that accepts it", () => {
   it("says EB02-061 Luffy's DON!! −2 sets it active and adds a Life card to hand", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("action-payoff-luffy")
       .atTurn(11, { active: "p1" })
       .withLeader("p1", "ST30-001")

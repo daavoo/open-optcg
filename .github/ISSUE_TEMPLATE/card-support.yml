@@ -5,9 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Not every card is in the registry — see
-        [docs/card-support.md](https://github.com/daavoo/open-optcg/blob/main/docs/card-support.md)
-        for what's covered today.
+        Not every card is in the registry yet.
   - type: textarea
     id: cards
     attributes:

@@ -85,9 +85,7 @@ function scenario(): GameState {
 
 describe("OP-16 Purple Enel deck", () => {
   it("loads the published 50-card list", () => {
-    const manifest = requireSupportedDeck(
-      "OP15-058#25",
-    );
+    const manifest = requireSupportedDeck("OP15-058#25");
     expect(manifest.leader).toBe("OP15-058");
     expect(loadDeck(manifest.id)).toHaveLength(50);
   });
@@ -734,11 +732,7 @@ describe("full-game smoke", () => {
     const { GameService } = await import("@one-piece-sim/engine-core");
     const { createRulesAgent } =
       await import("../packages/cli/src/agent-factory.js");
-    for (const opponent of [
-      "ST21-001#20",
-      "OP11-062#10",
-      "OP11-041#14",
-    ]) {
+    for (const opponent of ["ST21-001#20", "OP11-062#10", "OP11-041#14"]) {
       for (const [p1, p2] of [
         ["OP15-058#25", opponent],
         [opponent, "OP15-058#25"],
@@ -1157,11 +1151,9 @@ describe("OP16-073 Borsalino cannot be cast behind this Leader", () => {
           action.type === "play-card" && action.cardInstanceId === "borsalino",
       ),
     ).toHaveLength(0);
-    expect(
-      requireSupportedDeck("OP15-058#25").cards[
-        "OP16-073"
-      ],
-    ).toBe(undefined);
+    expect(requireSupportedDeck("OP15-058#25").cards["OP16-073"]).toBe(
+      undefined,
+    );
   });
 });
 

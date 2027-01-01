@@ -82,8 +82,18 @@ jobs:
 
       # The PR arrives already verified. A PR opened with GITHUB_TOKEN does not
       # trigger other workflows, so if these do not run here nothing runs them
-      # at all. See docs/rules-map/rotation.md for swapping in a PAT if you
-      # would rather the normal CI suite attached itself.
+      # at all. Open it with a PAT instead if you would rather the normal CI
+      # suite attached itself.
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.check.outputs.drifted == 'true'
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build the Rust engine
+        if: steps.check.outputs.drifted == 'true'
+        run: |
+          cargo install wasm-bindgen-cli --version 0.2.131 --locked
+          pnpm rust:build
+
       - name: Verify
         if: steps.check.outputs.drifted == 'true'
         run: |

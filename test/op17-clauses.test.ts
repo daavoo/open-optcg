@@ -165,11 +165,7 @@ describe("OP17 Elbaph +12 cost layer", () => {
         printed + 12,
       );
       expect(
-        boardCost(
-          cardNumber,
-          "ST21-001#20",
-          `op17-cost-red-${cardNumber}`,
-        ),
+        boardCost(cardNumber, "ST21-001#20", `op17-cost-red-${cardNumber}`),
       ).toBe(printed + 12);
     },
   );
@@ -177,13 +173,7 @@ describe("OP17 Elbaph +12 cost layer", () => {
   it("OP17-081 Gerd gains its +12 cost only under an {Elbaph} Leader", () => {
     const printed = requireKnownCard("OP17-081").cost ?? 0;
     expect(boardCost("OP17-081", ELBAPH, "op17-081-elbaph")).toBe(printed + 12);
-    expect(
-      boardCost(
-        "OP17-081",
-        "ST21-001#20",
-        "op17-081-red",
-      ),
-    ).toBe(printed);
+    expect(boardCost("OP17-081", "ST21-001#20", "op17-081-red")).toBe(printed);
   });
 });
 

@@ -16,10 +16,7 @@ describe("EB04-001 holds its Life floor at 1 instead of Countering to 2", () => 
     doubleAttack?: boolean;
   }) {
     return scenario()
-      .decks(
-        "EB04-001#13",
-        "ST21-001#20",
-      )
+      .decks("EB04-001#13", "ST21-001#20")
       .seed(
         `bonney-life-floor-${options.life}-${options.doubleAttack ?? false}`,
       )
@@ -90,10 +87,7 @@ describe("EB04-001 declines the dying block but not the surviving one", () => {
   // Keep p1's hand empty so counter-over-dying-block cannot mask eb04-bonney-dying-block
   function blockWindow(options: { life: number; attackPower: number }) {
     return scenario()
-      .decks(
-        "EB04-001#13",
-        "ST21-001#20",
-      )
+      .decks("EB04-001#13", "ST21-001#20")
       .seed(`bonney-dying-block-${options.life}-${options.attackPower}`)
       .atTurn(6, { active: "p2" })
       .withLife("p1", options.life)
@@ -138,10 +132,7 @@ describe("EB04-001 pays a hand cost with the card that defends nothing", () => {
   // fatty must be first in hand so the test cannot pass trivially on engine offer order
   function handCostWindow() {
     return scenario()
-      .decks(
-        "EB04-001#13",
-        "ST21-001#20",
-      )
+      .decks("EB04-001#13", "ST21-001#20")
       .seed("bonney-hand-cost-choice")
       .atTurn(13, { active: "p1" })
       .withLife("p1", 1)
@@ -178,10 +169,7 @@ describe("EB04-001 pays a hand cost with the card that defends nothing", () => {
 describe("EB04-001 keeps its Pacifista wall at 1 Life", () => {
   function fullBoard(life: number) {
     return scenario()
-      .decks(
-        "EB04-001#13",
-        "ST21-001#20",
-      )
+      .decks("EB04-001#13", "ST21-001#20")
       .seed(`bonney-wall-${life}`)
       .atTurn(13, { active: "p1" })
       .withLife("p1", life)

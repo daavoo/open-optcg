@@ -1,6 +1,6 @@
 """Seconds spent per stage of a rollout, summed until the trainer reads them.
 
-A collection phase is the bridge workers' engines, the pipes between them and
+A collection phase is the Rust env's stepping, the handoff between it and
 this process, and the GPU's scoring, interleaved; `compact_ppo` logs this
 split as `collect_breakdown` so a slow iteration says which of them it waited
 on. Each stage is timed once per request or per scored batch, never per

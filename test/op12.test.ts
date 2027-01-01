@@ -11,20 +11,14 @@ import { character, covers, instance, scenario } from "./support/index.js";
 
 const table = (seed: string) =>
   scenario()
-    .decks(
-      "ST21-001#20",
-      "OP12-020#11",
-    )
+    .decks("ST21-001#20", "OP12-020#11")
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable();
 
 const defending = (seed: string) =>
   scenario()
-    .decks(
-      "ST21-001#20",
-      "OP12-020#11",
-    )
+    .decks("ST21-001#20", "OP12-020#11")
     .seed(seed)
     .atTurn(12, { active: "p2" })
     .bareTable();
@@ -263,10 +257,7 @@ describe("OP12-102 Shirahoshi", () => {
 
   it("turns a Life card face-up to keep another of your Characters on the field", () => {
     const game = scenario()
-      .decks(
-        "OP12-081#16",
-        "OP11-062#10",
-      )
+      .decks("OP12-081#16", "OP11-062#10")
       .seed("op12-102-static")
       .atTurn(12, { active: "p2" })
       .bareTable()
@@ -375,10 +366,7 @@ describe("OP12-081 Koala", () => {
 
   it("taxes the opponent's 8-cost play a Life card", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op12-081")
       .atTurn(12, { active: "p2" })
       .bareTable()

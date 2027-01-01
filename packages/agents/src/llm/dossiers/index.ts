@@ -160,36 +160,28 @@ const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
   "OP12-081#16": op12KoalaDossier,
   "EB02-010#11": eb02LuffyDossier,
   "OP11-022#14": op11ShirahoshiDossier,
-  "OP06-042#1":
-    op06ReijuRegionalDossier,
+  "OP06-042#1": op06ReijuRegionalDossier,
   "OP13-002#14": op13AceDossier,
   "OP12-041#5": op12SanjiDossier,
   "OP10-042#0": op10UsoppDossier,
   "OP11-021#4": op11JinbeDossier,
   "OP09-042#28": op09BuggyDossier,
   "OP12-001#4": op12RayleighDossier,
-  "OP14-060#11":
-    op14DoflamingoDossier,
+  "OP14-060#11": op14DoflamingoDossier,
   "OP13-003#8": op13RogerDossier,
   "OP16-022#18": op16LuffyDossier,
-  "OP13-004#7":
-    op13SaboTcgmmDossier,
+  "OP13-004#7": op13SaboTcgmmDossier,
   "OP17-020#19": op17ShanksDossier,
   "OP16-001#23": op16AceDossier,
-  "OP17-039#5":
-    op17XebecTcgmmDossier,
+  "OP17-039#5": op17XebecTcgmmDossier,
   "OP08-058#9": op08PuddingDossier,
   "OP12-020#6": op12ZoroPostBanDossier,
   "OP12-040#4": st33KuzanTournamentDossier,
-  "OP14-041#8":
-    op14HancockTournamentDossier,
+  "OP14-041#8": op14HancockTournamentDossier,
   "OP09-042#7": op09BuggyTcgmmDossier,
-  "OP14-001#8":
-    op14LawTcgplayerDossier,
-  "EB05-010#7":
-    eb05RobinTcgmmDossier,
-  "OP12-061#8":
-    op12RosinanteTcgmmDossier,
+  "OP14-001#8": op14LawTcgplayerDossier,
+  "EB05-010#7": eb05RobinTcgmmDossier,
+  "OP12-061#8": op12RosinanteTcgmmDossier,
   "OP17-039#30": op17XebecDossier,
   "OP17-079#24": op17LuffyDossier,
   "OP17-079#16": op17LuffyOpenDossier,
@@ -198,8 +190,7 @@ const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
   "OP06-022#7": op06YamatoDossier,
   "EB04-001#13": eb04BonneyDossier,
   "OP17-001#13": op17NewgateDossier,
-  "OP09-062#6":
-    op09RobinDossier,
+  "OP09-062#6": op09RobinDossier,
   "OP05-060#7": st18Dossier,
   "ST22-001#3": st22Dossier,
   "OP09-001#8": st23Dossier,
@@ -207,74 +198,47 @@ const dossiers: Readonly<Record<string, DeckStrategyDossier>> = {
   "OP09-081#44": st27Dossier,
   "ST29-001#16": st29Dossier,
   "ST30-001#25": st30Dossier,
-  "ST30-001#6":
-    st30LuffyAceCdmxDossier,
-  "ST29-001#8":
-    st29LuffyTournamentDossier,
-  "OP11-062#4":
-    op11KatakuriTournamentDossier,
-  "OP05-060#1":
-    op05LuffyStoreBattle2026Dossier,
+  "ST30-001#6": st30LuffyAceCdmxDossier,
+  "ST29-001#8": st29LuffyTournamentDossier,
+  "OP11-062#4": op11KatakuriTournamentDossier,
+  "OP05-060#1": op05LuffyStoreBattle2026Dossier,
   "OP10-099#4": op10KidChinoizeDossier,
-  "OP11-022#3":
-    op11ShirahoshiTournamentDossier,
+  "OP11-022#3": op11ShirahoshiTournamentDossier,
   "OP12-041#1": op12SanjiTournamentDossier,
-  "OP06-022#4":
-    op06YamatoTournamentDossier,
-  "OP07-097#1":
-    op07VegapunkStoreBattleDossier,
-  "OP09-001#4":
-    op09ShanksStoreBattleDossier,
-  "OP13-003#4":
-    op13RogerTournamentDossier,
-  "EB03-001#8":
-    eb03ViviTournamentDossier,
-  "OP14-060#4":
-    op14DoflamingoTournamentDossier,
-  "OP12-081#7":
-    op12KoalaTournamentDossier,
-  "OP14-080#8":
-    op14MoriaTournamentDossier,
+  "OP06-022#4": op06YamatoTournamentDossier,
+  "OP07-097#1": op07VegapunkStoreBattleDossier,
+  "OP09-001#4": op09ShanksStoreBattleDossier,
+  "OP13-003#4": op13RogerTournamentDossier,
+  "EB03-001#8": eb03ViviTournamentDossier,
+  "OP14-060#4": op14DoflamingoTournamentDossier,
+  "OP12-081#7": op12KoalaTournamentDossier,
+  "OP14-080#8": op14MoriaTournamentDossier,
   "OP17-020#7": op17ShanksTournamentDossier,
   "OP15-058#9": op15EnelChinoizeDossier,
-  "OP12-001#0":
-    op12RayleighTournamentDossier,
-  "EB04-001#6":
-    eb04BonneyTournamentDossier,
+  "OP12-001#0": op12RayleighTournamentDossier,
+  "EB04-001#6": eb04BonneyTournamentDossier,
   "OP14-040#0": op14JinbeTournamentDossier,
-  "OP13-002#7":
-    op13AceTournamentDossier,
+  "OP13-002#7": op13AceTournamentDossier,
   "OP05-098#6": op05EnelTcgmmDossier,
-  "EB02-010#4":
-    eb02LuffyTournamentDossier,
+  "EB02-010#4": eb02LuffyTournamentDossier,
   "OP11-021#0": op11JinbeTournamentDossier,
-  "OP09-061#4":
-    op09LuffyTournamentDossier,
+  "OP09-061#4": op09LuffyTournamentDossier,
   "ST21-001#7": st21LuffyOpenDossier,
   "OP17-099#7": op17LinlinTournamentDossier,
-  "OP13-001#0":
-    op13LuffyHiroshimaDossier,
-  "OP16-022#7":
-    op16LuffyTcgplayerDossier,
-  "OP11-001#5":
-    op11KobyRegionalT16Dossier,
+  "OP13-001#0": op13LuffyHiroshimaDossier,
+  "OP16-022#7": op16LuffyTcgplayerDossier,
+  "OP11-001#5": op11KobyRegionalT16Dossier,
   "OP17-001#6": op17NewgateChinoizeDossier,
   "OP16-001#8": op16AceFlameflameDossier,
-  "ST22-001#0":
-    st22AceNewgateTournamentDossier,
-  "OP15-039#0":
-    op15RebeccaTournamentDossier,
+  "ST22-001#0": st22AceNewgateTournamentDossier,
+  "OP15-039#0": op15RebeccaTournamentDossier,
   "OP13-079#5": op13ImuTournamentDossier,
   "OP18-001#5": op18KarooPreviewDossier,
   "OP18-021#7": op18FrankyOpenDossier,
-  "OP18-022#8":
-    op18LuffyChinoizeDossier,
-  "OP18-041#0":
-    op18AllSundayTournamentDossier,
-  "OP18-060#8":
-    op18GunkoPreviewDossier,
-  "OP18-079#4":
-    op18SpandamPreviewDossier,
+  "OP18-022#8": op18LuffyChinoizeDossier,
+  "OP18-041#0": op18AllSundayTournamentDossier,
+  "OP18-060#8": op18GunkoPreviewDossier,
+  "OP18-079#4": op18SpandamPreviewDossier,
   "OP10-003#8": op10SugarLadderDossier,
   "ST14-001#0": st14LuffyLadderDossier,
   "OP08-001#0": op08ChopperLadderDossier,

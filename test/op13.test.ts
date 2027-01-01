@@ -10,20 +10,14 @@ import { character, covers, instance, scenario } from "./support/index.js";
 
 const table = (seed: string) =>
   scenario()
-    .decks(
-      "ST21-001#20",
-      "OP12-020#11",
-    )
+    .decks("ST21-001#20", "OP12-020#11")
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable();
 
 const defending = (seed: string) =>
   scenario()
-    .decks(
-      "ST21-001#20",
-      "OP12-020#11",
-    )
+    .decks("ST21-001#20", "OP12-020#11")
     .seed(seed)
     .atTurn(12, { active: "p2" })
     .bareTable();
