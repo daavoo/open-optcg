@@ -14,11 +14,17 @@ what that file says and not what a night's script happened to pass.
               kickstart (`--teacher`, `--kick` -> 0) so the trunk absorbs
               specialist gains without drifting early, then plays past them.
 
+  variants    Two-stage meta-weighted tournament over every Leader's deck
+              variants using the current base checkpoint; promotes clear
+              winners into `packages/decks/src/leaders/defaults.json` and
+              refreshes `dist/compact-assets.json` and `ranked-meta-decks.txt`.
+
 State lives in `checkpoints/cycle/`:
 
     state.json          generation, base checkpoint, adapters {Leader: checkpoint}, history
     base/round-<N>/     the generalist of round N (its own dir, resumable)
     adapters/<Leader>/  that Leader's working dir: adapter/, gates, best-list.txt
+    variants/round-<N>/ best-variants JSON/markdown report for round N
     pack/               the exported browser pack and adapter JSONs
     cycle.log, run.log
 
@@ -28,6 +34,7 @@ restarted at any point.
     python -m sys1.cycle status
     python -m sys1.cycle adapters [LEADER ...]
     python -m sys1.cycle generalist
+    python -m sys1.cycle variants [--force]
     python -m sys1.cycle loop --rounds 1
 
 `--dry-run` prints the commands instead of running them.
@@ -61,6 +68,8 @@ RECIPES_PATH = ML / "cycle" / "hyperparameters.json"
 RECIPES = json.loads(RECIPES_PATH.read_text())
 ADAPTER = RECIPES["adapter"]
 GENERALIST = RECIPES["generalist"]
+VARIANTS = RECIPES.get("variants", {})
+DEFAULTS_JSON = ML.parent / "packages" / "decks" / "src" / "leaders" / "defaults.json"
 GATE_PAIRS = RECIPES["gates"]["gate_pairs"]
 CONFIRM_PAIRS = RECIPES["gates"]["confirm_pairs"]
 GENERALIST_CONFIRM_GAMES = RECIPES["gates"]["generalist_confirm_games"]
@@ -86,14 +95,17 @@ SPLICED = {
     "init", "out", "leader", "meta-weights", "opponent-adapters",
     "league-seed", "guard-decks", "teacher", "pause-after",
 }
+VARIANTS_SPLICED = {"meta-weights", "write-defaults", "seed", "out", "report"}
 
 
 def check_recipes() -> None:
-    """Every recipe key is a flag `compact_ppo` accepts, and none of them is a
+    """Every recipe key is a flag its runner accepts, and none of them is a
     flag the cycle passes itself."""
     try:
+        from .best_variants import build_parser as build_variants_parser
         from .compact_ppo import build_parser
     except ImportError:  # run as a script: `python ml/sys1/cycle.py status`
+        from best_variants import build_parser as build_variants_parser
         from compact_ppo import build_parser
 
     known = set().union(*(a.option_strings for a in build_parser()._actions))
@@ -104,6 +116,14 @@ def check_recipes() -> None:
         clash = sorted(k for k in recipe if k in SPLICED)
         if clash:
             raise SystemExit(f"{RECIPES_PATH}: {name} sets flags the cycle passes itself: {clash}")
+    if VARIANTS:
+        vknown = set().union(*(a.option_strings for a in build_variants_parser()._actions))
+        vunknown = sorted(f"--{k}" for k in VARIANTS if f"--{k}" not in vknown)
+        if vunknown:
+            raise SystemExit(f"{RECIPES_PATH}: variants has flags best_variants does not take: {vunknown}")
+        vclash = sorted(k for k in VARIANTS if k in VARIANTS_SPLICED)
+        if vclash:
+            raise SystemExit(f"{RECIPES_PATH}: variants sets flags the cycle passes itself: {vclash}")
     for key in ("gate_pairs", "confirm_pairs", "generalist_confirm_games"):
         if key not in RECIPES.get("gates", {}):
             raise SystemExit(f"{RECIPES_PATH}: gates.{key} is missing")
@@ -599,6 +619,22 @@ def cmd_flags(_: argparse.Namespace) -> None:
             elif action.option_strings[0].startswith("--") and action.default is not None and action.default is not False:
                 print(f"  --{key} {action.default}  (default)")
         print()
+    if VARIANTS:
+        from .best_variants import build_parser as build_variants_parser
+
+        vactions = {s.lstrip("-"): a for a in build_variants_parser()._actions for s in a.option_strings}
+        print("[variants]")
+        for key in sorted(vactions):
+            action = vactions[key]
+            if key in VARIANTS:
+                value = VARIANTS[key]
+                shown = "" if value is True else f" {value}"
+                print(f"  --{key}{shown}")
+            elif key in VARIANTS_SPLICED:
+                print(f"  --{key}  (from the state)")
+            elif action.option_strings[0].startswith("--") and action.default is not None and action.default is not False:
+                print(f"  --{key} {action.default}  (default)")
+        print()
 
 
 def run_adapter_cohort(cohort: list, state: dict, base: Path, dry_run: bool,
@@ -738,13 +774,85 @@ def cmd_generalist(args: argparse.Namespace) -> bool:
     )
 
 
+def _meta_needs_refresh() -> bool:
+    if not META.exists():
+        return True
+    return any("#" not in deck for deck in meta_decks())
+
+
+def refresh_assets_and_meta(dry_run: bool) -> None:
+    """Rebuild `dist/compact-assets.json` and rewrite `ranked-meta-decks.txt`
+    so the engine bundle and meta list reflect the updated `defaults.json`."""
+    run(["pnpm", "--dir", str(ML.parent), "exec", "tsx", "tools/export-compact-assets.ts"], dry_run)
+    if dry_run:
+        print(f"DRY RUN meta.write_deck_list({META}, top={TOP_LEADERS})")
+    else:
+        count = meta.write_deck_list(META, top=TOP_LEADERS)
+        log(f"refreshed {META.name}: {count} decks (top {TOP_LEADERS} first)")
+
+
+def select_best_variants(state: dict, dry_run: bool, force: bool = False) -> dict:
+    """Run the 2-stage meta-weighted variant tournament on `state['base']`."""
+    base = Path(state["base"]) if state["base"] else None
+    if base is None or not base.exists():
+        raise SystemExit("cycle: no base yet -- run `generalist` first")
+    gen = state["generation"]
+    out = ROOT / "variants" / f"round-{gen}"
+    marker = out / "variants.ok"
+    if marker.exists() and not force:
+        log(f"variants: round {gen} already complete ({marker}); skipping")
+        return {}
+    if not dry_run:
+        out.mkdir(parents=True, exist_ok=True)
+    before = json.loads(DEFAULTS_JSON.read_text()) if DEFAULTS_JSON.exists() else {}
+    command = py(
+        "sys1.best_variants", base,
+        "--meta-weights", META_STATS,
+        "--write-defaults", DEFAULTS_JSON,
+        "--seed", f"cycle-variants-v{gen}",
+        "--out", out / "best-variants.json",
+        "--report", out / "best-variants.md",
+    ) + flags(VARIANTS)
+    run(command, dry_run)
+    if dry_run:
+        refresh_assets_and_meta(dry_run=True)
+        return {}
+    after = json.loads(DEFAULTS_JSON.read_text()) if DEFAULTS_JSON.exists() else {}
+    changed = {k: [before.get(k), v] for k, v in after.items() if before.get(k) != v}
+    if changed or _meta_needs_refresh():
+        refresh_assets_and_meta(dry_run=False)
+    state["history"].append({
+        "kind": "variants",
+        "generation": gen,
+        "checkpoint": str(base.resolve()),
+        "changed": changed,
+        "report": str((out / "best-variants.md").resolve()),
+    })
+    save_state(state)
+    marker.touch()
+    if changed:
+        summary = ", ".join(f"{k}: #{old}->#{new}" for k, (old, new) in sorted(changed.items()))
+        log(f"variants round {gen}: promoted {len(changed)} Leaders ({summary})")
+    else:
+        log(f"variants round {gen}: no changes to {DEFAULTS_JSON.name}")
+    return changed
+
+
+def cmd_variants(args: argparse.Namespace) -> dict:
+    state = load_state()
+    return select_best_variants(state, args.dry_run, force=getattr(args, "force", False))
+
+
 def cmd_loop(args: argparse.Namespace) -> None:
+    skip_variants = getattr(args, "skip_variants", False)
     for _ in range(args.rounds):
         if getattr(args, "generalist_first", False):
             promoted = cmd_generalist(argparse.Namespace(dry_run=args.dry_run))
             if not promoted:
                 log("generalist held; stopping loop before adapter wave")
                 break
+            if not skip_variants:
+                cmd_variants(argparse.Namespace(dry_run=args.dry_run, force=False))
             cmd_adapters(argparse.Namespace(leaders=None, dry_run=args.dry_run))
             if args.dry_run:
                 break
@@ -755,6 +863,8 @@ def cmd_loop(args: argparse.Namespace) -> None:
             if not cmd_generalist(argparse.Namespace(dry_run=args.dry_run)):
                 log("generalist held; stopping loop")
                 break
+            if not skip_variants:
+                cmd_variants(argparse.Namespace(dry_run=args.dry_run, force=False))
 
 
 def main() -> None:
@@ -772,13 +882,18 @@ def main() -> None:
     generalist = sub.add_parser("generalist", parents=[common])
     generalist.add_argument("--init", default=None,
                             help="override starting base checkpoint (state.base remains the league seed and gate baseline)")
+    variants = sub.add_parser("variants", parents=[common])
+    variants.add_argument("--force", action="store_true",
+                          help="re-run variant selection even if this generation's marker exists")
     loop = sub.add_parser("loop", parents=[common])
     loop.add_argument("--rounds", type=int, default=1)
     loop.add_argument("--generalist-first", action="store_true",
                       help="run generalist before adapters in each round (e.g. after growing the base trunk)")
+    loop.add_argument("--skip-variants", action="store_true",
+                      help="skip the best-variant tournament after generalist promotion")
     args = parser.parse_args()
     {"status": cmd_status, "flags": cmd_flags, "adapters": cmd_adapters,
-     "generalist": cmd_generalist, "loop": cmd_loop}[args.command](args)
+     "generalist": cmd_generalist, "variants": cmd_variants, "loop": cmd_loop}[args.command](args)
 
 
 if __name__ == "__main__":

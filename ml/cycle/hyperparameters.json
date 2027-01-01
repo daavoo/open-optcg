@@ -76,5 +76,13 @@
     "guard-games": 2000,
     "guard-drop": 0.02,
     "save-every": 10
+  },
+  "variants": {
+    "top": 20,
+    "screen-games": 2,
+    "finalists": 3,
+    "games": 12,
+    "workers": 12,
+    "concurrent": 320
   }
 }
