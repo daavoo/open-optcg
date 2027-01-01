@@ -64,8 +64,7 @@ game keeps the state on the server and sends each player only their own view.
 
 The package carries no printed card text and no card art. Records hold each
 card's number, stats and derived rules. An app that shows card text loads a
-text pack at runtime with `loadPrintedText`, and brings its own art. See
-[asset packs](https://github.com/daavoo/open-optcg/blob/main/docs/asset-packs.md).
+text pack at runtime with `loadPrintedText`, and brings its own art.
 
 ## Versions
 

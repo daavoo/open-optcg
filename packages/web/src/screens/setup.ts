@@ -223,7 +223,7 @@ function renderAgentsChoiceDialog(): string {
  *
  * A painted mark rather than type, and the one piece of the page that says what
  * the two cards are to each other. It is an anchor like every other painted
- * surface (`--art-vs`, docs/art-anchors.md), so a build without the image draws
+ * surface (`--art-vs`), so a build without the image draws
  * the two letters instead and the layout does not move.
  */
 function renderSeam(): string {

@@ -317,8 +317,7 @@ It forks at the first decision where the rule disagrees with the agent that
 lacks it, finishes both branches with the control agent, and prints how often
 the situation arose and how often the rule spoke. Read that funnel before the
 delta: a silent rule can be wrong, gated too tightly, or written for an action
-shape the engine never offers, and a win rate cannot tell those apart. Full
-method in `docs/measuring-heuristics.md`.
+shape the engine never offers, and a win rate cannot tell those apart.
 
 ## 7. Measure One Change at a Time
 

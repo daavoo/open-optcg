@@ -8,7 +8,7 @@ import {
   responseSchema,
 } from "../packages/protocol/src/index.js";
 
-const outPath = resolve(process.cwd(), "docs/protocol-schema-v1.json");
+const outPath = resolve(process.cwd(), "packages/protocol/protocol-schema-v1.json");
 const check = process.argv.includes("--check");
 
 const schema = {

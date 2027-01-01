@@ -2942,9 +2942,8 @@ test("a DON!! attachment reaches the history, and Life is drawn as cards", async
 
 /**
  * Sealed mode had no end-to-end coverage at all, which made it the riskiest
- * screen to move into `screens/sealed.ts` (docs/proposals/web-screen-modules.md
- * names exactly this hazard: a mis-assigned state field renders fine and then
- * behaves wrongly a few clicks later). This walks the whole flow -- lobby,
+ * screen to move into `screens/sealed.ts`: a mis-assigned state field renders
+ * fine and then behaves wrongly a few clicks later. This walks the whole flow -- lobby,
  * opening packs, editing the pool, and starting the match -- so the next
  * change to it has something to break.
  */

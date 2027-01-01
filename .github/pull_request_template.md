@@ -1,6 +1,6 @@
 <!--
-Thanks for contributing. The rules from CONTRIBUTING, restated as a checklist,
-plus the question a reviewer always has to ask: what does it do to the games.
+Thanks for contributing. A short checklist, plus the question a reviewer
+always has to ask: what does it do to the games.
 -->
 
 ## What this changes
@@ -20,6 +20,6 @@ plus the question a reviewer always has to ask: what does it do to the games.
 
 ## Effect on play
 
-<!-- If this changes how a deck plays, say so with numbers: docs/theorycrafting.md
-     has the paired-comparison tools. "No effect on play" is a fine answer for a
+<!-- If this changes how a deck plays, say so with numbers (`pnpm deck:ab`,
+     `pnpm head-to-head`). "No effect on play" is a fine answer for a
      refactor or a docs change. -->

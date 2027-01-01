@@ -82,8 +82,8 @@ jobs:
 
       # The PR arrives already verified. A PR opened with GITHUB_TOKEN does not
       # trigger other workflows, so if these do not run here nothing runs them
-      # at all. See docs/rules-map/rotation.md for swapping in a PAT if you
-      # would rather the normal CI suite attached itself.
+      # at all. Open it with a PAT instead if you would rather the normal CI
+      # suite attached itself.
       - name: Verify
         if: steps.check.outputs.drifted == 'true'
         run: |
