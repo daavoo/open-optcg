@@ -15,6 +15,7 @@ import {
 } from "../packages/engine-core/src/index.js";
 import { leaderPrior } from "../packages/agents/src/scorer/compact.js";
 import {
+  EXTRA_DECK_IDS,
   resolveTrainingDeck,
   trainingDeckDivision,
   TRAINING_DECK_IDS,
@@ -48,6 +49,7 @@ for (const leader of [...leaderSet].sort()) {
 const allDeckIds = new Set<string>([
   ...SELECTABLE_DECK_IDS,
   ...TRAINING_DECK_IDS,
+  ...EXTRA_DECK_IDS,
   ...Object.values(TRAINING_DECK_VARIANTS).flat(),
 ]);
 

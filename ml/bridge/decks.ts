@@ -17,10 +17,11 @@ const extra = process.env.SYS1_EXTRA_DECKS;
 const EXTRA_DECKS: Record<string, DeckManifest> = extra
   ? (JSON.parse(readFileSync(extra, "utf8")) as Record<string, DeckManifest>)
   : {};
+export const EXTRA_DECK_IDS: readonly string[] = Object.keys(EXTRA_DECKS);
 const extraOnly = Boolean(extra) && process.env.SYS1_EXTRA_DECKS_ONLY === "1";
 
 export const TRAINING_DECK_IDS: readonly string[] = extraOnly
-  ? Object.keys(EXTRA_DECKS)
+  ? EXTRA_DECK_IDS
   : [...SELECTABLE_DECK_IDS];
 
 export const TRAINING_DECK_VARIANTS: Readonly<Record<string, string[]>> =

@@ -26,7 +26,14 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install wasm-bindgen-cli
+        run: cargo install wasm-bindgen-cli --version 0.2.131 --locked
       - run: pnpm reference:fetch
       - run: pnpm reference:audit
       - run: git diff --exit-code -- packages/cards/src packages/decks/src
+      # The tests run on the Rust engine, built from the audited card data.
+      - run: pnpm rust:build
       - run: pnpm test

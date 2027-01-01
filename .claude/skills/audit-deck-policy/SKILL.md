@@ -153,9 +153,10 @@ person can tell a rule that came from evidence from one that came from a guess
 
 ## 4. Confirm the Engine, Not the Card Text
 
-Printed text tells you the intent; `packages/engine-core/src/engine.ts` tells you
-what actually happens, and the difference is where free value hides. Grep for the
-card number and read the handler.
+Printed text tells you the intent; the card's program in
+`packages/engine-core/src/mechanics/` and the Rust kernel in
+`rust/engine-core/src/` tell you what actually happens, and the difference is
+where free value hides. Grep for the card number and read the handler.
 
 Two examples from ST32, both load-bearing:
 
@@ -203,7 +204,7 @@ Read it top to bottom and check each of these:
 - **Are targets and plays chosen, or taken first-offered?**
 
 Prefer `rank`/`veto` heuristic modules over editing a ladder where you can --
-`packages/agents/src/heuristics.ts` explains why, and they compose. A whole-turn
+`packages/agents/src/rules/heuristics.ts` explains why, and they compose. A whole-turn
 sequencing fix is one of the few things that genuinely needs `decide`.
 
 ## 6. Register a Rule at the Widest Scope That Is True

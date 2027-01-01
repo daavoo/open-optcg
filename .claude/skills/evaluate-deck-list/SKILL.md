@@ -42,8 +42,8 @@ repo root with `pnpm exec tsx`.
   whole-field results separately; a list tuned for the meta can lose elsewhere.
 - **Variants** never go in a tracked file. Write scratch manifests to a JSON
   `{id: {id, leader, cards}}` and pass `--variants` (scripts), or set
-  `SYS1_EXTRA_DECKS=<file>` (TypeScript and the bridge). `bridge/decks.ts` reads
-  them as training-only lists. A list must total 50 cards and match the Leader's
+  `SYS1_EXTRA_DECKS=<file>`. The Rust env then exports its own compact assets
+  with those lists added (`sys1/rust_env.py`, cached under `ml/checkpoints/`). A list must total 50 cards and match the Leader's
   colours.
 
 ## 1. Baseline, per matchup
@@ -99,8 +99,9 @@ How to read it:
   - Low offers mean the card's cost or condition is the problem. Low takes with
     plenty of offers mean the pilot declines it.
 - **Does the model know the card?** Two checks:
-  - `scripts/card_knowledge.py <general ckpt> <cards>` shows how far each card's
-    row has moved from where compact training started. Mon's core moved 0.54–0.72.
+  - `scripts/card_knowledge.py <general ckpt> <cards> --start <earlier ckpt>`
+    shows how far each card's row has moved since the checkpoint it warm-started
+    from (same model width). Mon's core moved 0.54–0.72.
     Its three 9 Oct cards moved 0.09–0.16, about the level of cards no list plays.
   - `ml/bridge/deck-candidates.ts --leader <L> --cards <cards>` counts the other training
     lists that play each card.
@@ -248,7 +249,8 @@ When one matchup is far below the rest (mon vs Xebec, 6–8%):
   the test and leaks into `deck-candidates.ts` counts. That is why variants go through
   `SYS1_EXTRA_DECKS`.
 - **Deck ids.** A deck id is the catalog's full name (e.g. `(Blue) Rocks.D.Xebec - Open OPTCG`).
-- **Card-table rows.** `cards.json` sorted is the card table's row order, and
-  the pack's `cards` list is the same order.
+- **Card-table rows.** A checkpoint's `card_vocab.json` is its card table's row
+  order (older checkpoints without one use sorted `ml/data/cards.json`), and the
+  pack's `cards` list is the same order.
 - **The checkpoints live in `worktrees/system1`** behind symlinks. Never delete
   `worktrees/` to tidy up.
