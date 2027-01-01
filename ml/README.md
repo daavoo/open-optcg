@@ -195,7 +195,7 @@ Before shipping a new generalist checkpoint:
 5. **Publish a GitHub release**:
    Releases tagged `model-*` carry `scorer-model.json`, `deck-standings.json`,
    and any `scorer-adapter-<deck>.json` files. Publishing a new release
-   automatically triggers `.github/workflows/pages.yml` to redeploy the hosted
+   automatically triggers `.github/workflows/deploy.yml` to redeploy the hosted
    app with `--external-model` (cached in browser Cache Storage by hash).
    ```sh
    mkdir -p /tmp/model
@@ -205,7 +205,7 @@ Before shipping a new generalist checkpoint:
      --title "Learned model: <run>" --notes "..."
    ```
    If you add or replace assets on an existing release with `gh release upload`,
-   trigger the deploy manually: `gh workflow run pages.yml`.
+   trigger the deploy manually: `gh workflow run deploy.yml`.
 
 ## Key Tools
 

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FirstLegalAgent, turnOrderChoice } from "@one-piece-sim/agents/local";
-import { findDeckManifest, requireSupportedDeck } from "@one-piece-sim/decks";
+import {
+  findDeckManifest,
+  requireSupportedDeck,
+  type DeckManifest,
+} from "@one-piece-sim/decks";
 import {
   handleApi,
   LADDER_CLOCK_MS,
@@ -51,10 +55,20 @@ function rolledStart(seed: string, botDeck = BOT): PlayerId {
  * legal action -- the verifier checks legality and the ending, not skill.
  * `stopAfter` cuts it short, for a concession.
  */
-async function playGame(seed: string, stopAfter?: number) {
+async function playGame(
+  seed: string,
+  stopAfter?: number,
+  humanList?: DeckManifest,
+) {
   const startingPlayer = rolledStart(seed);
   const game = new BrowserGameController(
-    ladderMatchConfig({ seed, humanDeck: HUMAN, botDeck: BOT, startingPlayer }),
+    ladderMatchConfig({
+      seed,
+      humanDeck: humanList?.id ?? HUMAN,
+      ...(humanList ? { humanList } : {}),
+      botDeck: BOT,
+      startingPlayer,
+    }),
   );
   const agent = new FirstLegalAgent();
   while (
@@ -283,6 +297,61 @@ describe("ladder nightly job", () => {
         .get(honest.matchId!),
     ).toEqual({ published: 1, seed: null, actions: null, human_deck: null });
     expect((await exportVerified(db)).rows).toEqual([]);
+  });
+
+  it("publishes a built deck under a neutral id, and rejects a row it cannot read without stopping", async () => {
+    const db = ladderDatabase();
+    const env: LadderEnv = { DB: db, LADDER_CONFIG: JSON.stringify(config) };
+    const call = async (method: string, path: string, body?: unknown) =>
+      (await handleApi(
+        new Request(`https://ladder.test${path}`, {
+          method,
+          headers: { authorization: `Bearer ${KEY}` },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+        env,
+        1_000,
+      ).then((response) => response.json())) as Record<string, string>;
+    await call("POST", "/api/player", { name: "Nami" });
+    const shipped = findDeckManifest(HUMAN)!;
+    const list = { leader: shipped.leader, cards: shipped.cards };
+
+    const built = await call("POST", "/api/match", {
+      build: "build-a",
+      deck: "CUSTOM-MYSECRETNAME",
+      list,
+    });
+    const played = await playGame(built.seed!, undefined, {
+      id: "CUSTOM-MYSECRETNAME",
+      ...list,
+    });
+    await call("POST", `/api/match/${built.matchId!}/finish`, {
+      ending: "engine",
+      winner: played.winner,
+      startingPlayer: played.startingPlayer,
+      actions: played.actions,
+    });
+    const broken = await call("POST", "/api/match", {
+      build: "build-a",
+      deck: HUMAN,
+    });
+    await call("POST", `/api/match/${broken.matchId!}/finish`, {
+      ending: "concede",
+      startingPlayer: "p1",
+      actions: [],
+    });
+    db.sqlite
+      .prepare("UPDATE matches SET human_deck = '{not json' WHERE id = ?")
+      .run(broken.matchId!);
+
+    const summary = await verifyReported(db);
+    expect(summary.verified).toBe(1);
+    expect(summary.rejected.map((entry) => entry.id)).toEqual([broken.matchId]);
+    expect(summary.rejected[0]!.reason).toContain("could not be checked");
+
+    const { rows } = await exportVerified(db);
+    expect(rows[0]!.human.deck).toEqual({ id: "custom", ...list });
+    expect(JSON.stringify(rows)).not.toContain("MYSECRETNAME");
   });
 });
 

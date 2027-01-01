@@ -1,6 +1,6 @@
 # The hosted app with its ranked ladder: the page, the card art, the learned
-# model and a small API, on one Worker. See docs/ladder.md for the one-time
-# account setup; `.github/workflows/ladder-deploy.yml` deploys it.
+# model and a small API, on one Worker. See packages/ladder/README.md for the one-time
+# account setup; `.github/workflows/deploy.yml` deploys it.
 name = "open-optcg"
 main = "src/worker.ts"
 compatibility_date = "2026-12-01"
@@ -14,7 +14,7 @@ binding = "ASSETS"
 run_worker_first = ["/api/*", "/learned-model.json"]
 
 # Players, bots and matches (migrations/). `database_id` is the one
-# `npx wrangler d1 create open-optcg-ladder` printed; see docs/ladder.md.
+# `npx wrangler d1 create open-optcg-ladder` printed; see packages/ladder/README.md.
 [[d1_databases]]
 binding = "DB"
 database_name = "open-optcg-ladder"

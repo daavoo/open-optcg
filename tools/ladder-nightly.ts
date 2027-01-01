@@ -12,7 +12,7 @@
  * It reaches D1 over Cloudflare's HTTP API (CLOUDFLARE_ACCOUNT_ID,
  * CLOUDFLARE_API_TOKEN, LADDER_D1_ID), because replaying a game takes the
  * engine and ~100 ms, which a free Worker's 10 ms of CPU cannot spend. See
- * .github/workflows/ladder-nightly.yml and docs/ladder.md.
+ * .github/workflows/ladder-nightly.yml and packages/ladder/README.md.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -28,7 +28,7 @@ import {
   type Score,
 } from "@one-piece-sim/ladder";
 import type { PlayerId } from "@one-piece-sim/protocol";
-import { verifyMatch } from "./ladder-verify.js";
+import { verifyMatch, type Verdict } from "./ladder-verify.js";
 
 /** Close every game dealt longer ago than the Worker would still rate it. */
 export async function expireOpen(db: Database, now: number): Promise<number> {
@@ -70,18 +70,14 @@ export interface VerifySummary {
   unverifiable: number;
 }
 
-/** Replay every reported game not yet checked, and record each verdict. */
-export async function verifyReported(db: Database): Promise<VerifySummary> {
-  const rows = await db
-    .prepare(
-      `SELECT id, seed, human_deck, bot_deck, starting_player, actions, ending, winner,
-         rules, started_at, finished_at
-       FROM matches WHERE status = 'finished' ORDER BY seq`,
-    )
-    .all<FinishedRow>();
-  const summary: VerifySummary = { verified: 0, rejected: [], unverifiable: 0 };
-  for (const row of rows.results) {
-    const verdict = verifyMatch({
+/**
+ * One row's verdict. Anything that throws is the row's fault -- its fields came
+ * from a player -- so it rejects that game instead of stopping the night's run
+ * and leaving every other game unchecked.
+ */
+function checkRow(row: FinishedRow): Verdict {
+  try {
+    return verifyMatch({
       seed: row.seed,
       humanDeck: row.human_deck,
       botDeck: row.bot_deck,
@@ -94,6 +90,26 @@ export async function verifyReported(db: Database): Promise<VerifySummary> {
       finishedAt: row.finished_at,
       clockMs: LADDER_CLOCK_MS,
     });
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `could not be checked: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}
+
+/** Replay every reported game not yet checked, and record each verdict. */
+export async function verifyReported(db: Database): Promise<VerifySummary> {
+  const rows = await db
+    .prepare(
+      `SELECT id, seed, human_deck, bot_deck, starting_player, actions, ending, winner,
+         rules, started_at, finished_at
+       FROM matches WHERE status = 'finished' ORDER BY seq`,
+    )
+    .all<FinishedRow>();
+  const summary: VerifySummary = { verified: 0, rejected: [], unverifiable: 0 };
+  for (const row of rows.results) {
+    const verdict = checkRow(row);
     const status = verdict.ok
       ? "verified"
       : verdict.unverifiable
@@ -181,13 +197,44 @@ export interface DatasetRow {
   day: string;
   model: string;
   rules: unknown;
-  human: { seat: "p1"; deck: unknown };
+  human: {
+    seat: "p1";
+    deck:
+      | { id: string }
+      | {
+          id: "custom";
+          leader: string;
+          cards: Record<string, number>;
+          format?: "standard" | "extra";
+        };
+  };
   bot: { seat: "p2"; deck: string; pilot: "scorer" };
   seed: string;
   startingPlayer: PlayerId;
   actions: string[];
   ending: Ending;
   winner: PlayerId | null;
+}
+
+/**
+ * The human's deck as published: a shipped deck by its id, a built one by its
+ * list. A built deck's own id is whatever the player's browser sent, so it is
+ * replaced rather than published.
+ */
+function publishedDeck(stored: string): DatasetRow["human"]["deck"] {
+  const deck = JSON.parse(stored) as {
+    id: string;
+    leader?: string;
+    cards?: Record<string, number>;
+    format?: "standard" | "extra";
+  };
+  if (!deck.leader || !deck.cards) return { id: deck.id };
+  return {
+    id: "custom",
+    leader: deck.leader,
+    cards: deck.cards,
+    ...(deck.format ? { format: deck.format } : {}),
+  };
 }
 
 export async function exportVerified(
@@ -206,7 +253,7 @@ export async function exportVerified(
     day: new Date(row.finished_at).toISOString().slice(0, 10),
     model: row.model,
     rules: row.rules ? (JSON.parse(row.rules) as unknown) : null,
-    human: { seat: "p1", deck: JSON.parse(row.human_deck) as unknown },
+    human: { seat: "p1", deck: publishedDeck(row.human_deck) },
     bot: { seat: "p2", deck: row.bot_deck, pilot: "scorer" },
     seed: row.seed,
     startingPlayer: row.starting_player,
@@ -297,7 +344,8 @@ export function d1OverHttp(
 
 function requireEnv(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`${name} is not set; see docs/ladder.md.`);
+  if (!value)
+    throw new Error(`${name} is not set; see packages/ladder/README.md.`);
   return value;
 }
 

@@ -170,7 +170,10 @@ export function render(state: LadderScreenState, ctx: LadderContext): string {
         <svg class="brand-mark small"><use href="#brand-hex" /></svg>
         <span class="setup-wordmark">Open OPTCG</span>
       </span></div>
-      <div class="tournament-topbar-right"></div>
+      <nav class="tournament-topbar-right ladder-more" aria-label="Other ways to play">
+        <button class="text-button" type="button" data-ladder-go="#1v1">1v1</button>
+        <button class="text-button" type="button" data-ladder-go="#tournament">Tournament</button>
+      </nav>
     </header>
     <div class="tournament-main ladder-main">
       ${renderModes(state)}
@@ -215,6 +218,13 @@ export function render(state: LadderScreenState, ctx: LadderContext): string {
 
 export function bind(state: LadderScreenState, ctx: LadderContext): void {
   footer.bind();
+  // The rest of the app is still here, a hash away: the lobby only replaces
+  // what the bare address opens on (see showHome in ../main.ts).
+  document.querySelectorAll<HTMLElement>("[data-ladder-go]").forEach((link) => {
+    link.addEventListener("click", () => {
+      window.location.hash = link.dataset.ladderGo ?? "";
+    });
+  });
   bindAppDialogDismissal();
   document
     .querySelectorAll<HTMLElement>("[data-ladder-mode]")

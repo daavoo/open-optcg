@@ -5,6 +5,12 @@
    board's topbar.
    ========================================================================= */
 
+.ladder-more {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
 .ladder-main {
   display: grid;
   gap: clamp(1rem, 2.5vw, 1.6rem);

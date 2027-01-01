@@ -25,7 +25,7 @@ plays a move.
 | `tools/ladder-verify.ts`               | Whether one reported game replays to what was reported              |
 | `tools/ladder-nightly.ts`              | `pnpm ladder:nightly`: verify, rebuild ratings, export dataset rows |
 | `tools/ladder-opponents.ts`            | `pnpm ladder:opponents`: rewrite `opponents.json` from a benchmark  |
-| `.github/workflows/ladder-deploy.yml`  | Build and deploy on every push to main                              |
+| `.github/workflows/deploy.yml`         | Build and deploy on every push to main                              |
 | `.github/workflows/ladder-nightly.yml` | The nightly job and the Hugging Face upload                         |
 
 ## What is stored
@@ -68,8 +68,9 @@ dataset:
 
 No name, no player id, no match id: nothing links two rows to one person
 except what the game itself carries. A deck the player built is published in
-full (`leader`, `cards`, `format`), and an unusual list can tie one person's
-games together; the consent box on the ranked screen says so. Rows are
+full (`leader`, `cards`, `format`) under the id `"custom"`: the id the player's
+browser gave it is free text, so it is not published. An unusual list can still
+tie one person's games together; the consent box on the ranked screen says so. Rows are
 shuffled within a night so their order says nothing either.
 
 A row is the minimal trace: card ids and action ids, no printed text. It
@@ -125,21 +126,29 @@ account.
 1. Create the database and the bucket:
    ```sh
    cd packages/ladder
-   pnpm dlx wrangler@4 login
-   pnpm dlx wrangler@4 d1 create open-optcg-ladder      # prints a database_id
-   pnpm dlx wrangler@4 r2 bucket create open-optcg-models
+   pnpm dlx wrangler@4.175.0 login
+   pnpm dlx wrangler@4.175.0 d1 create open-optcg-ladder      # prints a database_id
+   pnpm dlx wrangler@4.175.0 r2 bucket create open-optcg-models
    ```
-2. In the GitHub repository settings:
-   - secret `CLOUDFLARE_API_TOKEN`: a token with Workers Scripts, D1 and R2
-     edit rights on the account
-   - secret `CLOUDFLARE_ACCOUNT_ID`
+2. Make two API tokens in the Cloudflare dashboard (My Profile → API Tokens),
+   so the nightly job, which reads what players sent, holds nothing that could
+   redeploy the site:
+   - **deploy**: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit
+   - **nightly**: D1 Edit only
+3. In the GitHub repository settings:
+   - secrets `CLOUDFLARE_API_TOKEN` (the deploy token), `LADDER_D1_TOKEN` (the
+     nightly token) and `CLOUDFLARE_ACCOUNT_ID`
    - variable `LADDER_D1_ID`: the `database_id` from step 1
-   - secret `HF_TOKEN` (write) and variable `LADDER_HF_DATASET`, e.g.
-     `open-optcg/ranked-games`, a dataset repository created on Hugging Face
-     with its card and license
-3. Run **Deploy ladder** from the Actions tab (it also runs on every push to
-   main). The Worker's address is printed at the end; a custom domain is set in
-   the Cloudflare dashboard.
+   - secret `HF_TOKEN` (a fine-grained token with write access to the one
+     dataset) and variable `LADDER_HF_DATASET`, e.g. `open-optcg/ranked-games`,
+     a dataset repository created on Hugging Face with its card and license
+4. Run **Deploy** from the Actions tab (it also runs on every push to main and
+   every model release). The Worker's address is printed at the end; a custom
+   domain is set in the Cloudflare dashboard.
+5. This is the only host. Once the Cloudflare address works, point the
+   README's browser link at it and turn GitHub Pages off in the repository
+   settings (Pages → Source → None); until then the old Pages site keeps
+   serving its last deploy.
 
 ## Running it locally
 
@@ -147,10 +156,10 @@ account.
 pnpm model:fetch
 pnpm ladder:build --with-text        # plus --with-art=<dir> for card images
 cd packages/ladder
-pnpm dlx wrangler@4 d1 migrations apply open-optcg-ladder --local
+pnpm dlx wrangler@4.175.0 d1 migrations apply open-optcg-ladder --local
 key=$(node -p "require('../../dist/ladder-upload.json').key")
-pnpm dlx wrangler@4 r2 object put "open-optcg-models/$key" --file ../../dist/learned-model.json --local
-pnpm dlx wrangler@4 dev
+pnpm dlx wrangler@4.175.0 r2 object put "open-optcg-models/$key" --file ../../dist/learned-model.json --local
+pnpm dlx wrangler@4.175.0 dev
 ```
 
 ## Changing the bots

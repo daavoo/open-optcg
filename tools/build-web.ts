@@ -36,7 +36,7 @@ if (process.argv.includes("--no-art")) {
 }
 
 const testHooks = process.argv.includes("--test-hooks");
-// The hosted build with casual and ranked play (packages/ladder, docs/ladder.md).
+// The hosted build with casual and ranked play (packages/ladder, packages/ladder/README.md).
 const ladder = process.argv.includes("--ladder");
 
 const textFlag = process.argv.find(

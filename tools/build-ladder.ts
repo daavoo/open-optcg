@@ -3,6 +3,7 @@
  * serves it (packages/ladder/wrangler.toml):
  *
  *   dist/ladder/index.html          the page, built with `--ladder`
+ *   dist/ladder/replay.html         the same page opening on the replay loader
  *   dist/ladder/art/                card images, served beside it
  *   dist/ladder/ladder-config.json  the bots and the build id, for the Worker
  *   dist/ladder-upload.json         where the model goes in R2
@@ -43,17 +44,21 @@ if (built.status !== 0) process.exit(built.status ?? 1);
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 await cp(join(dist, "open-optcg.html"), join(out, "index.html"));
+await cp(join(dist, "replay.html"), join(out, "replay.html"));
 await cp(join(dist, "ladder-config.json"), join(out, "ladder-config.json"));
 await cp(join(dist, "art"), join(out, "art"), { recursive: true }).catch(
   () => undefined,
 );
 
-const page = await stat(join(out, "index.html"));
-if (page.size > ASSET_LIMIT_BYTES) {
-  throw new Error(
-    `index.html is ${(page.size / 1024 / 1024).toFixed(1)} MiB, over the 25 MiB static asset cap`,
-  );
+for (const file of ["index.html", "replay.html"]) {
+  const { size } = await stat(join(out, file));
+  if (size > ASSET_LIMIT_BYTES) {
+    throw new Error(
+      `${file} is ${(size / 1024 / 1024).toFixed(1)} MiB, over the 25 MiB static asset cap`,
+    );
+  }
 }
+const page = await stat(join(out, "index.html"));
 
 const config = JSON.parse(
   await readFile(join(out, "ladder-config.json"), "utf8"),

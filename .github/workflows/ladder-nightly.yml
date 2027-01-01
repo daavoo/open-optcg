@@ -3,9 +3,12 @@ name: Ladder nightly
 # Once a night: replay the day's ranked games, strike the ones that do not
 # replay to their reported result, rebuild every rating without them, and
 # publish the rest to the Hugging Face dataset (tools/ladder-nightly.ts,
-# docs/ladder.md). The trace is dropped from D1 only after the upload lands.
+# packages/ladder/README.md). The trace is dropped from D1 only after the
+# upload lands.
 #
-# Skipped until LADDER_D1_ID and LADDER_HF_DATASET are set.
+# LADDER_D1_TOKEN is its own token with D1 rights only, so nothing this job
+# runs could redeploy the site. It and HF_TOKEN are given only to the steps
+# that use them. Skipped until LADDER_D1_ID and LADDER_HF_DATASET are set.
 
 on:
   schedule:
@@ -23,22 +26,18 @@ jobs:
   nightly:
     if: vars.LADDER_D1_ID != '' && vars.LADDER_HF_DATASET != ''
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      LADDER_D1_ID: ${{ vars.LADDER_D1_ID }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: wasm32-unknown-unknown
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/bin/wasm-bindgen
@@ -52,14 +51,24 @@ jobs:
             cargo install wasm-bindgen-cli --version 0.2.131 --locked
           fi
       - run: pnpm rust:build
-      - run: pnpm ladder:nightly --out ladder-export
+      - run: pip install --quiet "huggingface_hub==2.8.0"
+      - name: Verify, rate and export
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.LADDER_D1_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          LADDER_D1_ID: ${{ vars.LADDER_D1_ID }}
+        run: pnpm ladder:nightly --out ladder-export
       - name: Upload to Hugging Face
         if: hashFiles('ladder-export/data/*.jsonl') != ''
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          LADDER_HF_DATASET: ${{ vars.LADDER_HF_DATASET }}
         run: |
-          pip install --quiet "huggingface_hub>=0.34"
-          hf upload "${{ vars.LADDER_HF_DATASET }}" ladder-export/data data \
+          hf upload "$LADDER_HF_DATASET" ladder-export/data data \
             --repo-type dataset --commit-message "Ranked games $(date -u +%F)"
       - name: Drop published traces from D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.LADDER_D1_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          LADDER_D1_ID: ${{ vars.LADDER_D1_ID }}
         run: pnpm ladder:nightly --mark-published ladder-export/published.json

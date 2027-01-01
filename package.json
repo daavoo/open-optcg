@@ -19,7 +19,7 @@
     "web:build": "tsx tools/build-web.ts",
     "model:fetch": "tsx tools/fetch-model.ts",
     "ladder:build": "tsx tools/build-ladder.ts",
-    "ladder:dev": "pnpm dlx wrangler@4 dev -c packages/ladder/wrangler.toml",
+    "ladder:dev": "pnpm dlx wrangler@4.175.0 dev -c packages/ladder/wrangler.toml",
     "ladder:nightly": "tsx tools/ladder-nightly.ts",
     "ladder:opponents": "tsx tools/ladder-opponents.ts",
     "standings:builds": "tsx tools/merge-build-rates.ts",

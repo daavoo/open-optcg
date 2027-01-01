@@ -1,12 +1,18 @@
-name: Deploy ladder
+name: Deploy
 
-# The hosted app with casual and ranked play, on Cloudflare: the page and card
-# art as static assets, the learned model in R2, the ranked API on one Worker
-# with D1 (packages/ladder, docs/ladder.md).
+# The hosted app, on Cloudflare: the page, card art and printed text as static
+# assets, the learned model in R2, and the ranked API on one Worker with D1
+# (packages/ladder/README.md). Card images and printed text are fetched here,
+# cached across runs so only new cards are downloaded when a set lands, and are
+# never committed to the repository.
 #
-# Skipped until the repository variable LADDER_D1_ID is set, so a fork or a
-# repository without a Cloudflare account sees no failing runs. The one-time
-# setup that provides it, and the two secrets below, is in docs/ladder.md.
+# A new `model-*` release redeploys with its model. Skipped until the
+# repository variable LADDER_D1_ID is set, so a fork or a repository without a
+# Cloudflare account sees no failing runs.
+#
+# The Cloudflare token is given only to the steps that run wrangler, not to the
+# install, the Rust build or the asset fetch, and wrangler and every action are
+# pinned: those steps hold a token that can redeploy the site.
 
 on:
   push:
@@ -19,28 +25,28 @@ permissions:
   contents: read
 
 concurrency:
-  group: ladder-deploy
+  group: deploy
   cancel-in-progress: true
+
+env:
+  WRANGLER: wrangler@4.175.0
 
 jobs:
   deploy:
     if: vars.LADDER_D1_ID != ''
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: wasm32-unknown-unknown
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/bin/wasm-bindgen
@@ -58,9 +64,7 @@ jobs:
       - run: pnpm model:fetch
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      # The same asset fetch and cache as pages.yml: nothing of Bandai's is
-      # committed, and a Bandai outage falls back to the cached pack.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             hosted-assets/art
@@ -68,6 +72,9 @@ jobs:
           key: hosted-assets-${{ hashFiles('packages/cards/src/generated*.ts', 'packages/decks/src/sealed*.ts') }}
           restore-keys: |
             hosted-assets-
+      # If Bandai cannot be reached and nothing is cached, the page still
+      # builds, with drawn card frames and no printed text, rather than
+      # blocking the deploy.
       - name: Fetch card art and printed text
         id: assets
         run: |
@@ -84,24 +91,39 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Build
+        env:
+          ASSETS_READY: ${{ steps.assets.outputs.ready }}
         run: |
           flags=""
-          if [ "${{ steps.assets.outputs.ready }}" = "true" ]; then
+          if [ "$ASSETS_READY" = "true" ]; then
             flags="--with-art=hosted-assets/art --with-text=hosted-assets/text/printed-text.json"
           fi
           pnpm ladder:build $flags
       - name: Point wrangler.toml at this account's database
-        run: sed -i "s/REPLACE_WITH_D1_DATABASE_ID/${{ vars.LADDER_D1_ID }}/" packages/ladder/wrangler.toml
+        env:
+          LADDER_D1_ID: ${{ vars.LADDER_D1_ID }}
+        run: |
+          [[ "$LADDER_D1_ID" =~ ^[0-9a-f-]{36}$ ]] || { echo "LADDER_D1_ID is not a D1 database id"; exit 1; }
+          sed -i "s/REPLACE_WITH_D1_DATABASE_ID/$LADDER_D1_ID/" packages/ladder/wrangler.toml
       - name: Migrate the database
         working-directory: packages/ladder
-        run: pnpm dlx wrangler@4 d1 migrations apply open-optcg-ladder --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm dlx "$WRANGLER" d1 migrations apply open-optcg-ladder --remote
       # Before the Worker, so a new page never names a model R2 lacks.
       - name: Upload the model
         working-directory: packages/ladder
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           key=$(node -p "require('../../dist/ladder-upload.json').key")
-          pnpm dlx wrangler@4 r2 object put "open-optcg-models/$key" \
+          pnpm dlx "$WRANGLER" r2 object put "open-optcg-models/$key" \
             --file ../../dist/learned-model.json --content-type application/json --remote
       - name: Deploy
         working-directory: packages/ladder
-        run: pnpm dlx wrangler@4 deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm dlx "$WRANGLER" deploy
