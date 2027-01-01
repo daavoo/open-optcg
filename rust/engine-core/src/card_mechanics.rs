@@ -576,6 +576,7 @@ pub fn get_mechanic_signal_invocations(
                     (
                         MechanicSignal::CardMoved {
                             card,
+                            card_snapshot,
                             owner_id,
                             from,
                             to,
@@ -583,7 +584,6 @@ pub fn get_mechanic_signal_invocations(
                             source_player_id,
                             by_leader_attack,
                             ko,
-                            ..
                         },
                         ReactionSignal::CardMoved {
                             from: r_from,
@@ -625,7 +625,15 @@ pub fn get_mechanic_signal_invocations(
                             && moved_attribute.as_deref().is_none_or(|attr| {
                                 db.card_attributes(def).contains(&attr)
                             })
-                            && moved_lacks_keyword.is_none_or(|kw| !def.rules.keywords.contains(&kw))
+                            // The keyword as the card had it when it left: a negated card has
+                            // lost its own [Blocker] but keeps one another card gave it
+                            // (Bandai Q&A EB05-010#1-#3).
+                            && moved_lacks_keyword.is_none_or(|kw| match card_snapshot {
+                                Some(crate::mechanic_dsl::SourceSnapshot::Board(bc)) => {
+                                    !crate::static_eval::has_keyword(state, *owner_id, bc, kw, db)
+                                }
+                                _ => !def.rules.keywords.contains(&kw),
+                            })
                             && source_type.as_deref().is_none_or(|st| {
                                 source_card_number
                                     .as_deref()

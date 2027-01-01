@@ -665,6 +665,17 @@ describe("FAQ OP-17 purple", () => {
     expect(counter("small")).toBe(1000);
   });
 
+  it("OP17-063#2: Kaido's +1000 and Xebec's own +2000 do not stack; the higher one applies", () => {
+    const game = table("faq-op17-063-2")
+      .withBoard("p1", [character("kaido", "OP17-063")])
+      .withHand("p1", [instance("xebec", "OP17-118")])
+      .build();
+    const xebec = observe(game.state, "p1").self.hand.find(
+      (card) => card.instanceId === "xebec",
+    );
+    expect(xebec?.currentCounter).toBe(2000);
+  });
+
   it("OP17-072#1: Black Maria declined on one attack is offered on the next", () => {
     expect(
       declineThenAgain(
@@ -1006,6 +1017,25 @@ describe("FAQ OP-17 yellow", () => {
     expect(offers(game)).not.toContain("mentions");
   });
 
+  it("OP17-105#2: a negated Character no longer counts as having a [Trigger]", () => {
+    const game = table("faq-op17-105-2")
+      .withHand("p1", [
+        instance("chiffon", "OP17-105"),
+        instance("fuel", "OP17-107"),
+      ])
+      .withBoard("p2", [
+        character("negated", "OP07-104"),
+        character("live", "OP07-104"),
+      ])
+      .withNegated("negated")
+      .build();
+    game.play({ type: "play-card", cardNumber: "OP17-105" });
+    game.play({ type: "resolve-effect", optionId: "apply" });
+    game.play({ type: "resolve-effect", optionId: "fuel" });
+    expect(offers(game)).toContain("live");
+    expect(offers(game)).not.toContain("negated");
+  });
+
   describe("OP17-106 Charlotte Smoothie", () => {
     it("OP17-106#1: the opponent picks which of their own cards is trashed", () => {
       const game = table("faq-op17-106-1")
@@ -1059,6 +1089,19 @@ describe("FAQ OP-17 yellow", () => {
   });
 
   describe("OP17-112 Charlotte Linlin", () => {
+    it("OP17-112#3: a negated 4000 Character no longer counts as having a [Trigger]", () => {
+      const game = table("faq-op17-112-3")
+        .withBoard("p1", [
+          character("linlin", "OP17-112"),
+          character("negated", "OP07-104"),
+          character("live", "OP07-104"),
+        ])
+        .withNegated("negated")
+        .build();
+      expect(currentPower(game.state, "p1", "live")).toBe(8_000);
+      expect(currentPower(game.state, "p1", "negated")).toBe(4_000);
+    });
+
     it("OP17-112#1: Linlin's controller chooses the mode", () => {
       const game = table("faq-op17-112-1")
         .withHand("p1", [instance("linlin", "OP17-112")])
@@ -1124,6 +1167,97 @@ describe("FAQ OP-17 yellow", () => {
     expect(ids(game.state.players.p1.board)).toEqual(["attacker"]);
     expect(game.state.players.p1.hand).toHaveLength(4);
   });
+
+  it("OP17-117#2: with 2 cards the opponent may trash both, and the K.O. still follows", () => {
+    const game = table("faq-op17-117-2")
+      .withBoard("p1", [
+        character("attacker", "ST31-002"),
+        character("victim", "OP17-045"),
+      ])
+      .withHand("p1", copies(2, "FIX-001", "p1-hand"))
+      .withLife("p2", [instance("saber", "OP17-117")])
+      .build();
+    attack(game, "attacker", "p2-leader");
+    undefended(game);
+    game.play({ type: "resolve-trigger", optionId: "activate" });
+    expect(game.state.pendingEffect?.playerId).toBe("p1");
+    game.play({ type: "resolve-effect", optionId: "trash-hand" });
+    expect(game.state.players.p1.hand).toEqual([]);
+    expect(ids(game.state.players.p1.trash)).toEqual(
+      expect.arrayContaining(["p1-hand-1", "p1-hand-2"]),
+    );
+    expect(offers(game, "p2")).toContain("victim");
+    game.play({ type: "resolve-effect", optionId: "victim" });
+    settle(game);
+    expect(ids(game.state.players.p1.board)).toEqual(["attacker"]);
+  });
+
+  it("OP17-117#2 (decline): keeping the 2 cards is allowed too, and the K.O. follows", () => {
+    const game = table("faq-op17-117-2-decline")
+      .withBoard("p1", [
+        character("attacker", "ST31-002"),
+        character("victim", "OP17-045"),
+      ])
+      .withHand("p1", copies(2, "FIX-001", "p1-hand"))
+      .withLife("p2", [instance("saber", "OP17-117")])
+      .build();
+    attack(game, "attacker", "p2-leader");
+    undefended(game);
+    game.play({ type: "resolve-trigger", optionId: "activate" });
+    game.play({ type: "resolve-effect", summary: "Do not trash" });
+    game.play({ type: "resolve-effect", optionId: "victim" });
+    settle(game);
+    expect(game.state.players.p1.hand).toHaveLength(2);
+    expect(ids(game.state.players.p1.board)).toEqual(["attacker"]);
+  });
+});
+
+describe("FAQ OP-17 Fulgora", () => {
+  const counterWith = (seed: string, negate: boolean) => {
+    let builder = table(seed, "p2")
+      .withBoard("p1", [
+        character("first", "OP07-104"),
+        character("second", "OP07-104"),
+      ])
+      .withHand("p1", [instance("fulgora", "OP17-116")])
+      .withLife("p1", copies(2, "FIX-001", "p1-life"));
+    if (negate) builder = builder.withNegated("first");
+    const game = builder.build();
+    attack(game, "p2-leader", "p1-leader");
+    if (game.state.phase === "block") game.pass();
+    return game;
+  };
+
+  const offersFulgora = (game: Game) =>
+    game
+      .legalActions("p1")
+      .some(
+        (action) =>
+          action.type === "activate-counter-event" &&
+          action.sourceCardNumber === "OP17-116",
+      );
+
+  it("OP17-116#1: a negated Character no longer counts toward the two with a [Trigger]", () => {
+    const game = counterWith("faq-op17-116-1", true);
+    expect(game.state.phase).toBe("counter");
+    if (offersFulgora(game)) {
+      game.play({ type: "activate-counter-event", cardNumber: "OP17-116" });
+      while (game.state.pendingEffect) {
+        game.play({ type: "resolve-effect", optionId: "p1-leader" });
+      }
+    }
+    expect(game.state.activeAttack?.counterPower ?? 0).toBe(0);
+  });
+
+  it("OP17-116#1 (control): two Characters with a [Trigger] give the +4000", () => {
+    const game = counterWith("faq-op17-116-1-control", false);
+    expect(offersFulgora(game)).toBe(true);
+    game.play({ type: "activate-counter-event", cardNumber: "OP17-116" });
+    while (game.state.pendingEffect) {
+      game.play({ type: "resolve-effect", optionId: "p1-leader" });
+    }
+    expect(game.state.activeAttack?.counterPower).toBe(4_000);
+  });
 });
 
 describe("FAQ OP-17 Rocks.D.Xebec and Loki", () => {
@@ -1139,6 +1273,41 @@ describe("FAQ OP-17 Rocks.D.Xebec and Loki", () => {
     };
     expect(counter([])).toBe(0);
     expect(counter([character("kyo", "OP17-045")])).toBe(2000);
+  });
+
+  it("OP17-118#3: a Character with a Counter in the trash or Life does not switch the +2000 off", () => {
+    const game = table("faq-op17-118-3")
+      .withBoard("p1", [character("counterless", "OP17-045")])
+      .withHand("p1", [instance("xebec", "OP17-118")])
+      .withTrash("p1", [instance("trashed", "FIX-001")])
+      .withLife("p1", [instance("banked", "FIX-002")])
+      .build();
+    const xebec = observe(game.state, "p1").self.hand.find(
+      (card) => card.instanceId === "xebec",
+    );
+    expect(xebec?.currentCounter).toBe(2000);
+  });
+
+  it("OP17-118#3 (control): one Character with a Counter on the field switches it off", () => {
+    const game = table("faq-op17-118-3-control")
+      .withBoard("p1", [character("countered", "FIX-001")])
+      .withHand("p1", [instance("xebec", "OP17-118")])
+      .build();
+    const xebec = observe(game.state, "p1").self.hand.find(
+      (card) => card.instanceId === "xebec",
+    );
+    expect(xebec?.currentCounter ?? 0).toBe(0);
+  });
+
+  it("OP17-118#4: Xebec's own +2000 and Kaido's +1000 do not stack; the higher one applies", () => {
+    const game = table("faq-op17-118-4")
+      .withBoard("p1", [character("kaido", "OP17-063")])
+      .withHand("p1", [instance("xebec", "OP17-118")])
+      .build();
+    const xebec = observe(game.state, "p1").self.hand.find(
+      (card) => card.instanceId === "xebec",
+    );
+    expect(xebec?.currentCounter).toBe(2000);
   });
 
   it("OP17-118#2: Xebec's [On Play] may play just 1 {Rocks Pirates} card", () => {
@@ -1204,6 +1373,45 @@ describe("FAQ OP-17 Rocks.D.Xebec and Loki", () => {
     }
     settle(game);
     expect(game.state.players.p2.board).toEqual([]);
+  });
+
+  it("OP17-119#4: Loki may K.O. no Character at all", () => {
+    const game = table("faq-op17-119-4")
+      .withHand("p1", [instance("loki", "OP17-119")])
+      .withBoard("p2", [character("a", "OP17-010")])
+      .build();
+    game.play({ type: "play-card", cardNumber: "OP17-119" });
+    expect(offers(game)).toEqual(expect.arrayContaining(["a", "done"]));
+    game.play({ type: "resolve-effect", optionId: "done" });
+    settle(game);
+    expect(ids(game.state.players.p2.board)).toEqual(["a"]);
+    expect(ids(game.state.players.p1.board)).toContain("loki");
+  });
+
+  it("OP17-119#5: a cost 1 reduced by −3 counts as 0, not −2, so it and a cost 6 do not fit in 4", () => {
+    const game = table("faq-op17-119-5")
+      .withHand("p1", [
+        instance("kick", "OP07-096"),
+        instance("loki", "OP17-119"),
+      ])
+      .withTrash("p1", copies(10, "FIX-001", "p1-trash"))
+      .withDeckTop("p1", copies(1, "FIX-001", "p1-deck"))
+      .withBoard("p2", [
+        character("reduced", "FIX-001"),
+        character("six", "OP18-100"),
+      ])
+      .build();
+    game.play({ type: "activate-main", sourceCardNumber: "OP07-096" });
+    game.play({ type: "resolve-effect", optionId: "reduced" });
+    settle(game);
+    expect(costOf(game, "p2", "reduced")).toBe(0);
+    expect(costOf(game, "p2", "six")).toBe(6);
+
+    game.play({ type: "play-card", cardNumber: "OP17-119" });
+    game.play({ type: "resolve-effect", optionId: "reduced" });
+    expect(offers(game)).not.toContain("six");
+    settle(game);
+    expect(ids(game.state.players.p2.board)).toEqual(["six"]);
   });
 });
 

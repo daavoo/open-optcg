@@ -28,7 +28,7 @@ export const st38PoisonEffect: MechanicEffect = {
         player: "self",
         zone: "board",
         category: "character",
-        type: "Baroque Works",
+        typeIncluding: "Baroque Works",
       },
       bind: "st38-017-self",
       min: 0,

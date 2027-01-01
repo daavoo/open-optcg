@@ -307,6 +307,7 @@ export const op17TriggerMechanics: SetMechanics = {
     ["OP17-111", { effect: { kind: "play", binding: SOURCE_BINDING } }],
     [
       // Keep hand>=3 guard: bare choice lets opponent with <3 cards pick trash-3, silently skip under-min choose, and dodge the K.O.
+      // A shorter hand may still be trashed whole, but that is not trashing 3, so the K.O. follows either way (OP17-117#2).
       "OP17-117",
       {
         effect: {
@@ -346,7 +347,49 @@ export const op17TriggerMechanics: SetMechanics = {
               },
             ],
           },
-          else: maserSaberKo,
+          else: {
+            kind: "if",
+            condition: {
+              kind: "zone-count",
+              player: "opponent",
+              zone: "hand",
+              operator: "gte",
+              value: 1,
+            },
+            then: {
+              kind: "choice",
+              chooser: "opponent",
+              branches: [
+                {
+                  id: "trash-hand",
+                  label: "Trash your whole hand",
+                  effect: {
+                    kind: "sequence",
+                    effects: [
+                      {
+                        kind: "select",
+                        selector: { player: "opponent", zone: "hand" },
+                        bind: "op17-maser-saber-short-hand",
+                        count: "all",
+                        effect: {
+                          kind: "move",
+                          binding: "op17-maser-saber-short-hand",
+                          to: { player: "opponent", zone: "trash" },
+                        },
+                      },
+                      maserSaberKo,
+                    ],
+                  },
+                },
+                {
+                  id: "decline",
+                  label: "Do not trash",
+                  effect: maserSaberKo,
+                },
+              ],
+            },
+            else: maserSaberKo,
+          },
         },
       },
     ],

@@ -8,7 +8,8 @@ use crate::mechanic_dsl::{
 };
 use crate::model::{BasePowerSetter, BoardCard, CardInstance, GameState};
 use crate::static_eval::{
-    board_card_power, card_base_power, cost_of, current_power, has_static_keyword, is_rest_immune,
+    board_card_power, card_base_power, cost_of, current_power, effects_negated,
+    field_card_has_trigger, has_static_keyword, is_rest_immune,
 };
 use std::collections::{BTreeMap, HashSet};
 
@@ -464,6 +465,18 @@ pub fn select_cards(
             } else {
                 None
             };
+            let has_trigger = || match board_card {
+                Some(bc) => field_card_has_trigger(state, &bc.instance_id, def, db),
+                None => def.rules.has_trigger,
+            };
+            // A negated field card is treated as having none of its printed
+            // effects (Bandai Q&A EB03-001#1: no [When Attacking]).
+            let printed_clauses = || -> &[String] {
+                match board_card {
+                    Some(bc) if effects_negated(state, &bc.instance_id, db) => &[],
+                    _ => &def.rules.clauses,
+                }
+            };
             let is_stage = zone_of.get(&card.instance_id) == Some(&CardZone::Stage);
             let has_rested_field = board_card.is_some() || is_stage;
             let attributes: Vec<&str> = match board_card {
@@ -566,7 +579,7 @@ pub fn select_cards(
                 }
             }
             if let Some(ht) = selector.has_trigger {
-                if def.rules.has_trigger != ht {
+                if has_trigger() != ht {
                     return false;
                 }
             }
@@ -577,12 +590,12 @@ pub fn select_cards(
                 }
             }
             if let Some(ref lc) = selector.lacks_clause {
-                if def.rules.clauses.iter().any(|c| c == lc) {
+                if printed_clauses().iter().any(|c| c == lc) {
                     return false;
                 }
             }
             if let Some(ref hc) = selector.has_clause {
-                if !def.rules.clauses.iter().any(|c| c == hc) {
+                if !printed_clauses().iter().any(|c| c == hc) {
                     return false;
                 }
             }
@@ -667,7 +680,7 @@ pub fn select_cards(
                         }
                     }
                     if let Some(ht) = clause.has_trigger {
-                        if def.rules.has_trigger != ht {
+                        if has_trigger() != ht {
                             return false;
                         }
                     }

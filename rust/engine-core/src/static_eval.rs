@@ -81,6 +81,28 @@ pub fn matches_def_filter(
     filter: &StaticDefFilter,
     base_power: Option<i64>,
 ) -> bool {
+    matches_def_filter_with_trigger(db, def, filter, base_power, def.rules.has_trigger)
+}
+
+// A card whose effects are negated is no longer treated as having a [Trigger]
+// while it is on the field (Bandai Q&A OP05-002#2, OP17-116#1), so a filter
+// that reads a field card passes whether its [Trigger] is live, not printed.
+pub fn field_card_has_trigger(
+    state: &GameState,
+    instance_id: &str,
+    def: &CardDefinition,
+    db: &CardDb,
+) -> bool {
+    def.rules.has_trigger && !effects_negated(state, instance_id, db)
+}
+
+pub fn matches_def_filter_with_trigger(
+    db: &CardDb,
+    def: &CardDefinition,
+    filter: &StaticDefFilter,
+    base_power: Option<i64>,
+    has_trigger: bool,
+) -> bool {
     if let Some(ref cn) = filter.card_number {
         if &def.card_number != cn {
             return false;
@@ -160,8 +182,8 @@ pub fn matches_def_filter(
             }
         }
     }
-    if let Some(has_trigger) = filter.has_trigger {
-        if def.rules.has_trigger != has_trigger {
+    if let Some(wanted) = filter.has_trigger {
+        if has_trigger != wanted {
             return false;
         }
     }
@@ -591,7 +613,12 @@ fn matches_board_filter(
     } else {
         None
     };
-    if !matches_def_filter(ctx.db, def, &filter.def, base_power) {
+    let has_trigger = if filter.def.has_trigger.is_some() {
+        field_card_has_trigger(ctx.state, &card.instance_id, def, ctx.db)
+    } else {
+        def.rules.has_trigger
+    };
+    if !matches_def_filter_with_trigger(ctx.db, def, &filter.def, base_power, has_trigger) {
         return false;
     }
     if let Some(rested) = filter.rested {
@@ -963,7 +990,14 @@ pub fn eval_static_condition(condition: &StaticCondition, ctx: &StaticEvalContex
             let cn = ctx
                 .target_card_number
                 .unwrap_or(ctx.card.card_number.as_str());
-            matches_def_filter(ctx.db, ctx.db.require(cn), filter, None)
+            let def = ctx.db.require(cn);
+            let has_trigger = match (ctx.target_card_number, ctx.board_card, filter.has_trigger) {
+                (None, Some(card), Some(_)) => {
+                    field_card_has_trigger(ctx.state, &card.instance_id, def, ctx.db)
+                }
+                _ => def.rules.has_trigger,
+            };
+            matches_def_filter_with_trigger(ctx.db, def, filter, None, has_trigger)
         }
         StaticCondition::CardNumberIs { card_number } => {
             ctx.target_card_number
@@ -1364,7 +1398,7 @@ pub fn hand_counter_power(
         target_card_number: None,
     };
     let leader = &state.players.get(player_id).leader_card_number;
-    let mut aura = 0;
+    let mut leader_grants = Vec::new();
     if !leader_effects_negated(state, player_id, db) {
         for ab in db.static_for_card(leader) {
             if ab.scope == StaticScope::ControllerAura {
@@ -1373,7 +1407,7 @@ pub fn hand_counter_power(
                         if matches_def_filter(db, def, &hc.filter, None)
                             && hc.when.as_ref().is_none_or(|w| eval_static_condition(w, &ctx))
                         {
-                            aura += add;
+                            leader_grants.push(add);
                         }
                     }
                 }
@@ -1381,7 +1415,7 @@ pub fn hand_counter_power(
         }
     }
     if def.category != CardCategory::Character {
-        return aura;
+        return leader_grants.iter().sum();
     }
 
     let mut entries = Vec::new();
@@ -1405,34 +1439,30 @@ pub fn hand_counter_power(
         }
     }
 
+    // Counter grants on one Character card do not stack: only the highest
+    // value applies (Bandai Q&A OP16-118#3, OP17-063#2, OP17-118#4).
     let printed_counter = def.counter.unwrap_or(0);
-    for hc in &entries {
-        if let Some(set_to) = hc.set_to {
-            if matches_def_filter(db, def, &hc.filter, None)
-                && hc.when.as_ref().is_none_or(|w| eval_static_condition(w, &ctx))
-            {
-                return aura + (set_to - printed_counter);
-            }
-        }
+    let mut best: Option<i64> = None;
+    let mut consider = |value: i64| best = Some(best.map_or(value, |b: i64| b.max(value)));
+    for add in leader_grants {
+        consider(printed_counter + add);
     }
-    let mut bonus = 0;
-    let mut seen_zero: HashSet<*const crate::bundle::StaticHandCounter> = HashSet::new();
     for hc in entries {
-        let Some(add) = hc.add else { continue };
         if hc.zero_counter_only.unwrap_or(false) && printed_counter > 0 {
             continue;
         }
-        let ptr = hc as *const _;
-        if hc.zero_counter_only.unwrap_or(false) && !seen_zero.insert(ptr) {
+        if !(matches_def_filter(db, def, &hc.filter, None)
+            && hc.when.as_ref().is_none_or(|w| eval_static_condition(w, &ctx)))
+        {
             continue;
         }
-        if matches_def_filter(db, def, &hc.filter, None)
-            && hc.when.as_ref().is_none_or(|w| eval_static_condition(w, &ctx))
-        {
-            bonus += add;
+        if let Some(set_to) = hc.set_to {
+            consider(set_to);
+        } else if let Some(add) = hc.add {
+            consider(printed_counter + add);
         }
     }
-    aura + bonus
+    best.map_or(0, |value| value - printed_counter)
 }
 
 pub fn has_static_keyword(

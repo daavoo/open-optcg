@@ -189,6 +189,23 @@ describe("FAQ OP05 Red", () => {
     expect(cards).not.toContain("p1-leader");
   });
 
+  it("OP05-002#2: a negated Character no longer counts as having a [Trigger]", () => {
+    const game = myTurn("faq-op05-002-2")
+      .withLeader("p1", "OP05-002")
+      .withBoard("p1", [
+        character("negated", "OP07-104"),
+        character("live", "OP07-104"),
+      ])
+      .withNegated("negated")
+      .withHand("p1", [instance("fodder", "OP05-003")])
+      .build();
+    game.play({ type: "activate-main", summary: "Belo Betty" });
+    choose(game, "fodder");
+
+    expect(effectOptions(game)).toContain("live");
+    expect(effectOptions(game)).not.toContain("negated");
+  });
+
   describe("OP05-003 Inazuma", () => {
     it("OP05-003#1: losing the other 7000 after the play takes [Rush] away", () => {
       const game = myTurn("faq-op05-003-1")

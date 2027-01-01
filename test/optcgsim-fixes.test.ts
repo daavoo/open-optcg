@@ -74,16 +74,7 @@ describe("OPTCGSim patch notes 1.42a-1.44a", () => {
   });
 
   covers("OP17-112", "[Your Turn]");
-  it("OPTCGSim 1.43a: OP17-112 Charlotte Linlin still sets a negated 4000 [Trigger] Character to 8000", () => {
-    const game = table("optcgsim-op17-112")
-      .withBoard("p1", [
-        character("linlin", "OP17-112"),
-        character("sweet", "OP17-114"),
-      ])
-      .withNegated("sweet")
-      .build();
-    expect(currentPower(game.state, "p1", "sweet")).toBe(8000);
-
+  it("OPTCGSim 1.43a: a negated OP17-112 Charlotte Linlin sets no base power", () => {
     const silenced = table("optcgsim-op17-112-source")
       .withBoard("p1", [
         character("linlin", "OP17-112"),

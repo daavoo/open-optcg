@@ -425,6 +425,29 @@ describe("FAQ OP-09: Blue", () => {
     expect(ids(game.state.players.p2.hand)).toEqual(["small"]);
     expect(ids(game.state.players.p2.board)).toEqual(["big"]);
   });
+
+  it("OP09-058#2: the opponent may pick a Character that cannot be removed, and then nothing returns", () => {
+    const game = table("faq-op09-058-2")
+      .withHand("p1", [instance("event", "OP09-058")])
+      .withBoard("p2", [
+        character("warcury", "OP13-089"),
+        character("other", "FIX-001"),
+      ])
+      .withTrash("p2", copies(7, "FIX-001", "p2-trash"))
+      .build();
+
+    game.play({ type: "activate-main", sourceCardNumber: "OP09-058" });
+    expect(game.player).toBe("p2");
+    expect(effectOptions(game)).toContain("warcury");
+    game.play({ type: "resolve-effect", optionId: "warcury" });
+    settle(game);
+
+    expect(ids(game.state.players.p2.board).sort()).toEqual([
+      "other",
+      "warcury",
+    ]);
+    expect(ids(game.state.players.p2.hand)).toEqual([]);
+  });
 });
 
 describe("FAQ OP-09: Purple", () => {
@@ -993,6 +1016,23 @@ describe("FAQ OP-09: Yellow", () => {
     settle(game);
 
     expect(game.state.players.p1.life).toHaveLength(2);
+  });
+});
+
+describe("FAQ OP-09: Ice Block Partisan", () => {
+  it("OP09-115#1: a negated Character no longer counts as having a [Trigger]", () => {
+    const game = table("faq-op09-115-1")
+      .withHand("p1", [instance("partisan", "OP09-115")])
+      .withBoard("p2", [
+        character("negated", "OP07-104"),
+        character("live", "OP07-104"),
+      ])
+      .withNegated("negated")
+      .build();
+    game.play({ type: "activate-main", cardNumber: "OP09-115" });
+
+    expect(effectOptions(game)).toContain("live");
+    expect(effectOptions(game)).not.toContain("negated");
   });
 });
 

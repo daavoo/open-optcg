@@ -6813,7 +6813,7 @@ describe("OP17-117 Maser Saber", () => {
     expect(played.pendingEffect).toBeNull();
   });
 
-  it("Trigger: an opponent with fewer than 3 hand cards cannot pay, and the K.O. is offered directly", () => {
+  it("Trigger: an opponent with fewer than 3 hand cards may trash them but cannot pay, so the K.O. follows", () => {
     const state = scenario();
     state.players.p2.hand = [
       { instanceId: "h1", cardNumber: "FIX-001" },
@@ -6822,14 +6822,24 @@ describe("OP17-117 Maser Saber", () => {
     state.players.p2.board = [character("target", "FIX-002")];
     let played = fireTriggerCard(state, "evt", "OP17-117", "p1");
     expect(played.pendingEffect).not.toBeNull();
+    expect(played.activePlayer).toBe("p2");
+    expect(effectOptions(played)).toEqual(
+      expect.arrayContaining(["trash-hand", "decline"]),
+    );
+    expect(effectOptions(played)).not.toContain("trash");
+
+    played = submit(
+      played,
+      requireAction(
+        played,
+        (action) =>
+          action.type === "resolve-effect" && action.optionId === "decline",
+      ),
+    );
     expect(played.activePlayer).toBe("p1");
     expect(effectOptions(played)).toEqual(
       expect.arrayContaining(["target", "done"]),
     );
-    expect(effectOptions(played)).not.toEqual(
-      expect.arrayContaining(["trash", "decline"]),
-    );
-
     played = submit(
       played,
       requireAction(
