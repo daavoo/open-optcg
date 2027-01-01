@@ -22,7 +22,7 @@ export function createOwnBoardRemovalModule(): PolicyModule {
   ]);
 }
 
-// Both kinds are required: effects.ts emits character-area-replacement while mechanics.ts emits area-replacement.
+// Both kinds are required: the engine's pending-effect path emits character-area-replacement while the mechanic DSL's choice emits area-replacement.
 export const AREA_REPLACEMENT_KINDS: readonly string[] = [
   "character-area-replacement",
   "area-replacement",

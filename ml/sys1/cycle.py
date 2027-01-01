@@ -434,15 +434,6 @@ def gate_adapter(leader: str, state: dict, base: Path, dry_run: bool,
     return ok
 
 
-def train_adapter(leader: str, state: dict, dry_run: bool) -> bool:
-    """Train, gate and -- only when confirmed -- accept one Leader's adapter."""
-    base = Path(state["base"]) if state["base"] else None
-    if base is None or not base.exists():
-        raise SystemExit("cycle: no base yet -- run `generalist` first")
-    run_adapter_wave(leader, state, base, adapters_map(state), None, dry_run)
-    return gate_adapter(leader, state, base, dry_run)
-
-
 def adapter_candidates(state: dict, wanted: list) -> list:
     """The Leaders to cover for the current base generation, most played first:
     the meta table's top `TOP_LEADERS`, limited to the ones the engine has a

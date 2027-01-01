@@ -1,6 +1,7 @@
 export { character, copies, instance } from "./cards.js";
 export { covers } from "./coverage.js";
 export { hasPrintedText, itWithText } from "./printed-text.js";
+export { walkLegalActions } from "./random-walk.js";
 export {
   Game,
   fabricatedAttack,

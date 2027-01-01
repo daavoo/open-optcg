@@ -48,11 +48,6 @@ export interface NativeEngineBinding {
     keyword: string,
   ): boolean;
   canAttack(stateJson: string, playerId: string, instanceId: string): boolean;
-  couldAttackThisTurn(
-    stateJson: string,
-    playerId: string,
-    instanceId: string,
-  ): boolean;
   playCostFromHand(
     stateJson: string,
     playerId: string,
@@ -60,7 +55,6 @@ export interface NativeEngineBinding {
     printedCost: number,
   ): number;
   battleAttackPower(stateJson: string): number;
-  donPowerApplies(stateJson: string, playerId: string): boolean;
   fieldDonCount(stateJson: string, playerId: string): number;
   counterEventPower(
     stateJson: string,
@@ -81,7 +75,6 @@ export interface NativeEngineBinding {
     ownDeckJson?: string | null,
     featuresJson?: string | null,
   ): string;
-  privilegedFeatures(stateJson: string, seat: string): number[];
   scorerLoad(packJson: string, adapterJson?: string | null): number;
   scorerDrop(handle: number): void;
   scorerScoreDecision(handle: number, decisionJson: string): string;

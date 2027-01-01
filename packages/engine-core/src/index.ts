@@ -19,10 +19,8 @@ export {
 export {
   battleAttackPower,
   canAttack,
-  couldAttackThisTurn,
   counterEventPower,
   currentPower,
-  donPowerApplies,
   effectiveCost,
   fieldDonCount,
   hasKeyword,
@@ -122,7 +120,6 @@ export {
 } from "./replay.js";
 export {
   isSimulatingAgent,
-  simulateAction,
   simulateLine,
   toGameAction,
   type Plan,
@@ -130,6 +127,5 @@ export {
   type SimulatedLine,
   type SimulatingAgent,
 } from "./simulate.js";
-export { walkLegalActions } from "./random-walk.js";
 
 export { GameInvariantError, assertGameStateInvariants } from "./invariants.js";

@@ -96,9 +96,9 @@ from .timers import timed
 
 
 def outcome(result: dict, seat: str) -> float:
-    """The reward a finished bridge game pays `seat`: +1 for a win, -1 for a loss.
+    """The reward a finished env game pays `seat`: +1 for a win, -1 for a loss.
 
-    A game cut off at the bridge's action cap has no winner; `capped` names the
+    A game cut off at the env's action cap has no winner; `capped` names the
     seat whose turn it was, which loses the stall. 0 is left for a result with
     neither field, which only a game the engine threw on produces.
     """

@@ -1,45 +1,17 @@
-import {
-  hasCardName,
-  hasCardType,
-  hasCardTypeIncluding,
-} from "@one-piece-sim/cards";
 import type {
   GrantableKeyword,
   PlayerId,
   PlayerRestriction,
-  PublicEvent,
 } from "@one-piece-sim/protocol";
-import type { CardInstance, GameState } from "./model.js";
+import type { CardInstance } from "./model.js";
 import type { Keyword } from "./static-abilities.js";
 
 export type PlayerRef = "self" | "opponent";
 
-export const leaderBattledCharacterKey = (
-  turn: number,
-  playerId: PlayerId,
-): string => `${turn}:${playerId}:leader-battled-character`;
 export interface MoveDestination {
   player: PlayerRef | "owner";
   zone: CardZone;
   position?: ZonePosition;
-}
-
-export function describeMoveDestination(to: MoveDestination): string {
-  const pile =
-    to.zone === "life" ? "Life cards" : to.zone === "deck" ? "deck" : to.zone;
-  const owned =
-    to.player === "self"
-      ? `your ${pile}`
-      : to.player === "opponent"
-        ? `their ${pile}`
-        : `the ${pile}`;
-  const end =
-    to.position === "top"
-      ? "the top of "
-      : to.position === "bottom"
-        ? "the bottom of "
-        : "";
-  return `${end}${owned}`;
 }
 
 export type CardZone = "deck" | "hand" | "life" | "board" | "trash" | "stage";
@@ -136,83 +108,6 @@ export interface BattleTargetFilter {
   anyOfTypes?: readonly string[];
   name?: string;
   anyOf?: readonly BattleTargetFilter[];
-}
-
-export interface BattleParticipant {
-  instanceId: string;
-  cardNumber: string;
-  isLeader: boolean;
-}
-
-export function battleParticipant(
-  state: GameState,
-  playerId: PlayerId,
-): BattleParticipant | null {
-  const attack = state.activeAttack;
-  if (!attack) return null;
-  const instanceId =
-    playerId === attack.attackerPlayerId
-      ? attack.attackerInstanceId
-      : playerId === attack.defenderPlayerId
-        ? attack.targetInstanceId
-        : null;
-  if (instanceId === null) return null;
-  if (instanceId === `${playerId}-leader`) {
-    return {
-      instanceId,
-      cardNumber: state.players[playerId].leaderCardNumber,
-      isLeader: true,
-    };
-  }
-  const card = state.players[playerId].board.find(
-    (candidate) => candidate.instanceId === instanceId,
-  );
-  if (!card) return null;
-  return { instanceId, cardNumber: card.cardNumber, isLeader: false };
-}
-
-export function battleTargetMatches(
-  filter: BattleTargetFilter | undefined,
-  participant: BattleParticipant,
-): boolean {
-  if (!filter) return true;
-  if (
-    filter.isLeader !== undefined &&
-    filter.isLeader !== participant.isLeader
-  ) {
-    return false;
-  }
-  if (
-    filter.type !== undefined &&
-    !hasCardType(participant.cardNumber, filter.type)
-  ) {
-    return false;
-  }
-  if (
-    filter.typeIncluding !== undefined &&
-    !hasCardTypeIncluding(participant.cardNumber, filter.typeIncluding)
-  ) {
-    return false;
-  }
-  if (
-    filter.anyOfTypes !== undefined &&
-    !filter.anyOfTypes.some((type) => hasCardType(participant.cardNumber, type))
-  ) {
-    return false;
-  }
-  if (
-    filter.name !== undefined &&
-    !hasCardName(participant.cardNumber, filter.name)
-  ) {
-    return false;
-  }
-  if (
-    filter.anyOf !== undefined &&
-    !filter.anyOf.some((branch) => battleTargetMatches(branch, participant))
-  ) {
-    return false;
-  }
-  return true;
 }
 
 export type MechanicCondition =
@@ -742,7 +637,7 @@ export type MechanicPendingChoice =
       effect: MechanicEffect;
     }
 
-  // Engine offers one option; caller may submit any permutation index list, which applyAction validates against the offered order.
+  // Engine offers one option; caller may submit any permutation index list, which the engine validates against the offered order.
   | {
       kind: "order-to-bottom";
       execution: MechanicExecution;
@@ -785,46 +680,3 @@ export type MechanicPendingChoice =
       // When set, eligibleInstanceIds spans both players and each DON!! is taken from the recipient owner's pile, not playerId's.
       eitherOwner?: true;
     };
-
-export interface MechanicResult {
-  pending: MechanicPendingChoice | null;
-  events: PublicEvent[];
-  signals: MechanicSignal[];
-}
-
-export type MechanicSignal =
-  | {
-      kind: "card-moved";
-      card: CardInstance;
-      ownerId: PlayerId;
-      from: CardZone;
-      to: CardZone;
-      sourceCardNumber?: string;
-      sourcePlayerId?: PlayerId;
-      byLeaderAttack?: true;
-      ko?: true;
-    }
-  | {
-      kind: "card-played";
-      card: CardInstance;
-      playerId: PlayerId;
-      bySourceCategory?: string;
-    }
-  | {
-      kind: "card-rested";
-      card: CardInstance;
-      ownerId: PlayerId;
-      sourcePlayerId: PlayerId;
-      sourceIsCharacter: boolean;
-    }
-  // Raised only by the return-don DSL node; unconditional reactions live in ON_DON_RETURNED_REACTIONS inside returnDonToDeck.
-  | {
-      kind: "don-returned";
-      playerId: PlayerId;
-      count: number;
-    }
-  | { kind: "trigger-activated"; playerId: PlayerId }
-  | { kind: "event-activated"; playerId: PlayerId }
-  | { kind: "blocker-activated"; playerId: PlayerId }
-  // Raised only by the draw DSL node; Draw Phase draws (by rule) and legacy imperative draws in effects.ts do not emit it.
-  | { kind: "card-drawn"; playerId: PlayerId; count: number };

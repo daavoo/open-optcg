@@ -110,13 +110,6 @@ import { op18PurpleReactionRules } from "./op18-purple-reactions.js";
 import { op18BlackMechanics } from "./op18-black.js";
 import { op18BlueMechanics } from "./op18-blue.js";
 import { op18GreenMechanics } from "./op18-green.js";
-import {
-  registerEventMainPrograms,
-  registerReplacementPrograms,
-  registerTriggerPrograms,
-  registerWhenRestedCards,
-} from "../mechanics.js";
-import { registerDamageReplacements } from "../damage-replacement.js";
 import { mergeSetMechanics } from "./registry.js";
 import {
   registerRemovalImmunities,
@@ -458,11 +451,6 @@ export const replacementPrograms = registries.replacement;
 export const damageReplacementPrograms = registries.damageReplacement;
 
 // Init-time registration avoids a circular import between set modules (which import mechanics.js) and this registry.
-registerReplacementPrograms(replacementPrograms);
-registerDamageReplacements(damageReplacementPrograms);
-registerEventMainPrograms(eventMainPrograms);
-registerTriggerPrograms(triggerPrograms);
-registerWhenRestedCards(new Set(whenRestedPrograms.keys()));
 registerDonReturnedReactions(donReturnedReactions);
 // Registration order determines the aura order in observe()'s static power breakdown.
 registerStaticAbilities([

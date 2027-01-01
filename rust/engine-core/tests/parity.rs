@@ -69,7 +69,7 @@ fn load_bundle() -> MechanicsBundle {
 }
 
 #[test]
-fn rng_matches_typescript_vectors() {
+fn rng_matches_recorded_vectors() {
     let r0 = seed_rng("browser-parity-v1:p1");
     assert_eq!(r0.value, 1_536_342_792);
 
@@ -121,7 +121,7 @@ fn loads_full_mechanics_bundle_without_unknown_fields() {
 }
 
 #[test]
-fn create_game_matches_typescript_state_hash_for_st31_vs_st32() {
+fn create_game_matches_recorded_state_hash_for_st31_vs_st32() {
     let bundle = load_bundle();
     let p1 = ResolvedDeck {
         leader: "ST21-001".to_string(),
@@ -203,7 +203,7 @@ fn create_game_matches_typescript_state_hash_for_st31_vs_st32() {
 }
 
 #[test]
-fn replay_browser_parity_v1_r0_through_r12_matches_typescript() {
+fn replay_browser_parity_v1_r0_through_r12_matches_recorded_hashes() {
     let bundle = load_bundle();
     let db = CardDb::from_bundle(bundle.clone());
     let p1 = st31_deck();
@@ -363,7 +363,7 @@ fn replay_browser_parity_v1_r0_through_r12_matches_typescript() {
 }
 
 #[test]
-fn static_eval_matches_typescript_vectors() {
+fn static_eval_matches_recorded_vectors() {
     let bundle = load_bundle();
     let db = CardDb::from_bundle(bundle.clone());
     let mut state = create_game(
@@ -489,7 +489,7 @@ fn static_eval_matches_typescript_vectors() {
 }
 
 #[test]
-fn replay_browser_parity_v1_full_150_actions_matches_typescript() {
+fn replay_browser_parity_v1_full_150_actions_matches_fixture() {
     use open_optcg_engine::model::{GameResultReason, Phase};
 
     let bundle = load_bundle();

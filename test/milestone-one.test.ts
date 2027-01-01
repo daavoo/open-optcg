@@ -6,8 +6,8 @@ import {
   hashState,
   seedRng,
   sha256Hex,
-  walkLegalActions,
 } from "@one-piece-sim/engine-core";
+import { walkLegalActions } from "./support/index.js";
 
 import { resolveDeck } from "@one-piece-sim/decks";
 

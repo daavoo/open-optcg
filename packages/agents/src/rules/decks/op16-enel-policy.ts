@@ -58,7 +58,7 @@ export function createOp16EnelRulesPolicy(): PolicyModule {
   ]);
 }
 
-// returnDonToDeck drains cost area before given DON!!; activate-main runs before attack, so vetoing defers the Event until after the swing.
+// The engine's DON!! return (rust/engine-core/src/don.rs) drains cost area before given DON!!; activate-main runs before attack, so vetoing defers the Event until after the swing.
 export function createOp16EnelGiftGuardModule(): PolicyModule {
   return heuristics("op16-enel-gift-guard", [
     never(

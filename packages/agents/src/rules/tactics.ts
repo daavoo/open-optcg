@@ -110,7 +110,7 @@ export interface Tactics {
   needsDonForAbility(instanceId: string): boolean;
   canCompleteDonAbility(instanceId: string): boolean;
   canAttack(instanceId: string): boolean;
-  // Board attack potential (couldAttackThisTurn); unlike canAttack, stays accurate mid-effect when no attack action is offered.
+  // Board attack potential (the observation's couldAttack); unlike canAttack, stays accurate mid-effect when no attack action is offered.
   couldAttack(instanceId: string): boolean;
   cardsToSurviveLeaderHit(power: number): number;
   counterDemand(attackPower: number, defensePower: number): number;

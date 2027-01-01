@@ -654,29 +654,25 @@ name = "sys1"
 version = "0.0.1"
 source = { virtual = "." }
 dependencies = [
-    { name = "huggingface-hub" },
     { name = "numpy" },
     { name = "safetensors" },
-    { name = "tokenizers" },
     { name = "torch" },
 ]
 
 [package.dev-dependencies]
-parity = [
+card-vectors = [
     { name = "transformers" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "huggingface-hub" },
     { name = "numpy" },
     { name = "safetensors" },
-    { name = "tokenizers" },
     { name = "torch", specifier = ">=2.4" },
 ]
 
 [package.metadata.requires-dev]
-parity = [{ name = "transformers" }]
+card-vectors = [{ name = "transformers" }]
 
 [[package]]
 name = "tokenizers"

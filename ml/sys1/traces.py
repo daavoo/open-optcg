@@ -4,7 +4,7 @@
 
 A trace is the app's JSONL export (`packages/web/src/diagnostics.ts`): a
 header naming the decks, seed and rules, then one line per action. The app
-rebuilds the game from those alone, so a trace from the bridge loads through
+rebuilds the game from those alone, so a trace from the env loads through
 the same "load a trace" dialog as one downloaded from a match. Each decision
 the scorer made also carries `scorer`: the probability it gave every action
 it was offered and its value estimate, which the replay shows beside the move
@@ -31,7 +31,7 @@ def _focus_seat(spec: dict) -> str:
 def annotated(game: dict) -> list[dict]:
     """The trace's actions, each scorer decision joined with its note.
 
-    The bridge marks the decisions Python made with `offered`; `notes` holds
+    The env marks the decisions Python made with `offered`; `notes` holds
     one entry per such decision in the same order.
     """
     seat = _focus_seat(game["spec"])

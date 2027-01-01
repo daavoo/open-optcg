@@ -66,20 +66,6 @@ export function canAttack(
   return getEngineBackend().canAttack(stateJson(state), playerId, instanceId);
 }
 
-export function couldAttackThisTurn(
-  state: GameState,
-  playerId: PlayerId,
-  instanceId: string,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _db?: CardDatabase,
-): boolean {
-  return getEngineBackend().couldAttackThisTurn(
-    stateJson(state),
-    playerId,
-    instanceId,
-  );
-}
-
 export function playCostFromHand(
   state: GameState,
   playerId: PlayerId,
@@ -104,10 +90,6 @@ export function battleAttackPower(
   _db?: CardDatabase,
 ): number {
   return getEngineBackend().battleAttackPower(stateJson(state));
-}
-
-export function donPowerApplies(state: GameState, playerId: PlayerId): boolean {
-  return getEngineBackend().donPowerApplies(stateJson(state), playerId);
 }
 
 export function fieldDonCount(state: GameState, playerId: PlayerId): number {

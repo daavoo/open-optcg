@@ -1,6 +1,6 @@
 use open_optcg_compact::{
     compact_decision_from_observation, dominance_predicate_from_observation,
-    legal_actions_protocol, observe_protocol, privileged_features as rust_privileged_features,
+    legal_actions_protocol, observe_protocol,
     pruned_actions_from_observation, CompactAssets, CompactFeatures,
 };
 use open_optcg_engine::battle::battle_attack_power as rust_battle_attack_power;
@@ -14,11 +14,9 @@ use open_optcg_engine::don::field_don_count as rust_field_don_count;
 use open_optcg_engine::engine::{
     apply_action_checked, apply_action_checked_stateless, can_attack as rust_can_attack,
     can_leader_attack as rust_can_leader_attack,
-    could_attack_this_turn as rust_could_attack_this_turn,
 };
 use open_optcg_engine::fx::FxHashMap;
 use open_optcg_engine::invariants::assert_game_state_invariants as rust_assert_invariants;
-use open_optcg_engine::mechanic_conditions::don_power_applies as rust_don_power_applies;
 use open_optcg_engine::mechanic_dsl::{Keyword, PlayerId};
 use open_optcg_engine::model::{GameState, PlayersPair};
 use open_optcg_engine::program_analysis::counter_event_power as rust_counter_event_power;
@@ -561,23 +559,6 @@ pub fn can_attack(state_json: &str, player_id: &str, instance_id: &str) -> Resul
 }
 
 #[wasm_bindgen]
-pub fn could_attack_this_turn(
-    state_json: &str,
-    player_id: &str,
-    instance_id: &str,
-) -> Result<bool, JsError> {
-    with_runtime(|rt| {
-        let state = parse_state(state_json)?;
-        Ok(rust_could_attack_this_turn(
-            &state,
-            parse_pid(player_id),
-            instance_id,
-            &rt.db,
-        ))
-    })
-}
-
-#[wasm_bindgen]
 pub fn play_cost_from_hand(
     state_json: &str,
     player_id: &str,
@@ -602,12 +583,6 @@ pub fn battle_attack_power(state_json: &str) -> Result<i64, JsError> {
         let state = parse_state(state_json)?;
         Ok(rust_battle_attack_power(&state, &rt.db))
     })
-}
-
-#[wasm_bindgen]
-pub fn don_power_applies(state_json: &str, player_id: &str) -> Result<bool, JsError> {
-    let state = parse_state(state_json)?;
-    Ok(rust_don_power_applies(&state, parse_pid(player_id)))
 }
 
 #[wasm_bindgen]
@@ -746,17 +721,6 @@ pub fn compact_decision_json(
             "optionWidth": enc.option_width,
         });
         serde_json::to_string(&out).map_err(|e| jserr(format!("COMPACT_SER: {e}")))
-    })
-}
-
-#[wasm_bindgen]
-pub fn privileged_features(state_json: &str, seat: &str) -> Result<Vec<f64>, JsError> {
-    with_runtime(|rt| {
-        let state = parse_state(state_json)?;
-        Ok(rust_privileged_features(&state, parse_pid(seat), &rt.db)
-            .into_iter()
-            .map(f64::from)
-            .collect())
     })
 }
 

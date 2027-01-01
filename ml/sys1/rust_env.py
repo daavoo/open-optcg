@@ -515,7 +515,7 @@ class RustVectorEnv:
         return self.load_policy(policy)
 
     def decks_info(self) -> dict:
-        """Return deck catalog metadata matching bridge `cmd: \"decks\"`."""
+        """Return the deck catalog metadata from the compact assets."""
         if not hasattr(self, "_decks_info"):
             assets = json.loads(self._assets.read_text())
             decks = assets["decks"]
