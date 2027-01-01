@@ -37,6 +37,7 @@ def evaluate_states(
 
     env = dict(os.environ)
     env["SYS1_CARDS"] = str(cards_json or (REPO / "ml/data/cards.json"))
+    env_vocab = tuple(sorted(json.loads(Path(env["SYS1_CARDS"]).read_text())))
     proc = subprocess.Popen(
         ["npx", "tsx", str(REPO / "ml/bridge/eval-state-step.ts")],
         cwd=str(REPO),
@@ -66,7 +67,7 @@ def evaluate_states(
             while not reply["done"] and steps < 40:
                 seat = reply["seat"]
                 pol = p1_pol if seat == focus_seat else p2_pol
-                probs_list, values = pol.score([{"compact": reply["compact"]}])
+                probs_list, values = pol.score([{"compact": {**reply["compact"], "card_vocab": env_vocab}}])
                 probs = np.asarray(probs_list[0], dtype=np.float64)
                 val = float(values[0])
                 best_idx = int(np.argmax(probs))

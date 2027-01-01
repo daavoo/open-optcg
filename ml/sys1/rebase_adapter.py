@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 from safetensors.numpy import load_file, save_file
 
-from .compact import CARD_VECTORS_FILE, lora_target
+from .compact import CARD_VECTORS_FILE, CARD_VOCAB_FILE, lora_target
 
 
 def same_architecture(old_base_cfg: dict, new_base_cfg: dict) -> bool:
@@ -144,7 +144,7 @@ def rebase_lora(
 
     out.mkdir(parents=True, exist_ok=True)
     save_file({k: np.ascontiguousarray(v, dtype=np.float32) for k, v in out_weights.items()}, str(out / "weights.safetensors"))
-    for sidecar in ("card_text_ids.npy", CARD_VECTORS_FILE):
+    for sidecar in ("card_text_ids.npy", CARD_VECTORS_FILE, CARD_VOCAB_FILE):
         if (new_base / sidecar).exists():
             shutil.copy2(new_base / sidecar, out / sidecar)
 

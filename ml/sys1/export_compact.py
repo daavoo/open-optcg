@@ -184,9 +184,9 @@ def main() -> None:
         blob.append(value.ravel())
         offset += value.size
     data = np.concatenate(blob).astype("<f2").tobytes()
-    cards = sorted(json.loads((DATA / "cards.json").read_text()))
+    cards = list(policy.card_vocab)
     if len(cards) != config["cards"]:
-        raise SystemExit(f"cards.json has {len(cards)} cards; the checkpoint was trained on {config['cards']}")
+        raise SystemExit(f"card_vocab has {len(cards)} cards; the checkpoint was trained on {config['cards']}")
     printed = trained_on_printed_text(checkpoint)
     pack = {
         "kind": "compact",

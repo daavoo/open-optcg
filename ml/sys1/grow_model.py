@@ -28,6 +28,7 @@ from safetensors.numpy import load_file, save_file
 from .compact import (
     CARD_NUMBERS,
     CARD_VECTORS_FILE,
+    CARD_VOCAB_FILE,
     COMPACT_VERSION,
     GLOBAL_NUMBERS,
     KINDS,
@@ -162,6 +163,7 @@ def main() -> None:
     save_file({k: np.ascontiguousarray(v, dtype=np.float32) for k, v in new_weights.items()}, str(out / "weights.safetensors"))
     copy_sidecar(src, out, "card_text_ids.npy")
     copy_sidecar(src, out, CARD_VECTORS_FILE)
+    copy_sidecar(src, out, CARD_VOCAB_FILE)
 
     new_config = {
         **config,

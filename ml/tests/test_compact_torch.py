@@ -14,6 +14,7 @@ from sys1.compact import (
     AUX_DIM,
     CARD_NUMBERS,
     CARD_VECTORS_FILE,
+    CARD_VOCAB_FILE,
     COMPACT_VERSION,
     GLOBAL_NUMBERS,
     KINDS,
@@ -29,10 +30,13 @@ from sys1.compact import (
     CompactPolicy,
     CompactScorer,
     add_lora,
+    build_card_remap,
     collate,
+    load_card_vocab,
     load_widened,
     lora_layers,
     merge_lora,
+    save_card_vocab,
     save_model_weights,
 )
 from sys1.compact_ppo import TeacherPool, losses
@@ -270,6 +274,7 @@ class CompactTorchTest(unittest.TestCase):
             ckpt = Path(tmp)
             save_model_weights(model, ckpt / "weights.safetensors")
             np.save(ckpt / CARD_VECTORS_FILE, model.card_vectors.numpy())
+            save_card_vocab(ckpt, [f"CARD-{i:04d}" for i in range(cards_vocab)])
             cfg = {
                 "model": "compact",
                 "compact_version": COMPACT_VERSION,
@@ -419,6 +424,7 @@ class CompactTorchTest(unittest.TestCase):
                 p.mkdir()
                 save_model_weights(m, p / "weights.safetensors")
                 np.save(p / CARD_VECTORS_FILE, m.card_vectors.numpy())
+                save_card_vocab(p, [f"CARD-{i:04d}" for i in range(cards_vocab)])
                 (p / "config.json").write_text(json.dumps(cfg))
                 paths.append(p)
 
@@ -485,7 +491,9 @@ class CompactTorchTest(unittest.TestCase):
             base_dir.mkdir()
             save_model_weights(base, base_dir / "weights.safetensors")
             cv_np = base.card_vectors.numpy()
+            vocab = tuple(f"CARD-{i:04d}" for i in range(cards_vocab))
             np.save(base_dir / CARD_VECTORS_FILE, cv_np)
+            save_card_vocab(base_dir, vocab)
             (base_dir / "config.json").write_text(json.dumps(base_cfg))
 
             adapter_dirs: list[Path] = []
@@ -503,6 +511,7 @@ class CompactTorchTest(unittest.TestCase):
                 adp_dir.mkdir()
                 save_model_weights(m, adp_dir / "weights.safetensors")
                 np.save(adp_dir / CARD_VECTORS_FILE, cv_np)
+                save_card_vocab(adp_dir, vocab)
                 adp_cfg = {**base_cfg, "lora": {"rank": 4, "alpha": alpha, "base": str(base_dir)}}
                 (adp_dir / "config.json").write_text(json.dumps(adp_cfg))
                 adapter_dirs.append(adp_dir)
@@ -517,6 +526,7 @@ class CompactTorchTest(unittest.TestCase):
             add_lora(m_bad, rank=4, alpha=8.0)
             save_model_weights(m_bad, bad_w_dir / "weights.safetensors")
             np.save(bad_w_dir / CARD_VECTORS_FILE, cv_np)
+            save_card_vocab(bad_w_dir, vocab)
             (bad_w_dir / "config.json").write_text(json.dumps({**base_cfg, "lora": {"rank": 4, "alpha": 8.0}}))
 
             bad_r_dir = root / "bad-rank"
@@ -526,6 +536,7 @@ class CompactTorchTest(unittest.TestCase):
             add_lora(m_r, rank=8, alpha=16.0)
             save_model_weights(m_r, bad_r_dir / "weights.safetensors")
             np.save(bad_r_dir / CARD_VECTORS_FILE, cv_np)
+            save_card_vocab(bad_r_dir, vocab)
             (bad_r_dir / "config.json").write_text(json.dumps({**base_cfg, "lora": {"rank": 8, "alpha": 16.0}}))
 
             bad_cv_dir = root / "bad-cv"
@@ -537,6 +548,7 @@ class CompactTorchTest(unittest.TestCase):
             bad_cv_np = cv_np.copy()
             bad_cv_np[0, 0] += 0.1
             np.save(bad_cv_dir / CARD_VECTORS_FILE, bad_cv_np)
+            save_card_vocab(bad_cv_dir, vocab)
             (bad_cv_dir / "config.json").write_text(json.dumps({**base_cfg, "lora": {"rank": 4, "alpha": 8.0}}))
 
             # Reference standalone scores for slots 0..3.
@@ -594,6 +606,147 @@ class CompactTorchTest(unittest.TestCase):
             for row in range(len(records)):
                 self.assertLess(float(np.max(np.abs(probs[row, : len(refs[0][0][row])] - refs[0][0][row]))), 1e-5)
             self.assertLess(float(np.max(np.abs(vals_np - refs[0][1]))), 1e-5)
+
+    def test_card_vocab_remap_equivalence(self) -> None:
+        cards_vocab = 64
+        dst_vocab = tuple(f"CARD-{i:04d}" for i in range(cards_vocab))
+        # Insert an extra promo early so all cards >= index 10 shift by +1.
+        src_vocab = dst_vocab[:10] + ("P-NEW-001",) + dst_vocab[10:]
+        lut = build_card_remap(src_vocab, dst_vocab)
+        self.assertIsNotNone(lut)
+        self.assertEqual(int(lut[10]), -1)
+        self.assertEqual(int(lut[11]), 10)
+        self.assertIsNone(build_card_remap(dst_vocab, dst_vocab))
+
+        batch = _synthetic_batch(batch_size=3, num_cards=10, num_options=4, cards_vocab=cards_vocab)
+        native_records = []
+        shifted_records = []
+        for b in range(3):
+            valid_c = int(batch["card_mask"][b].sum().item())
+            valid_o = int(batch["option_mask"][b].sum().item())
+            c_rows = np.concatenate(
+                [batch["card_idx"][b, :valid_c].numpy().astype(np.float32), batch["card_num"][b, :valid_c].numpy()],
+                axis=1,
+            )
+            oi = batch["option_idx"][b, :valid_o].numpy().astype(np.float32)
+            on = batch["option_num"][b, :valid_o].numpy().copy()
+            on[:, 22] = oi[:, 5]
+            o_rows = np.concatenate([oi[:, :5], on], axis=1)
+
+            c_shift = c_rows.copy()
+            o_shift = o_rows.copy()
+            # Shift all card indices >= 10 by +1 to simulate src_vocab.
+            c_shift[c_shift[:, 0] >= 10, 0] += 1
+            o_shift[o_shift[:, 4] >= 10, 4] += 1
+            o_shift[o_shift[:, 27] >= 10, 27] += 1
+            # Put the unknown promo into the last row of sample 0 for option_idx[:, 4] & card_idx[:, 0] check.
+            if b == 0:
+                c_rows[-1, 0] = -1
+                o_rows[-1, 4] = -1
+                o_rows[-1, 27] = -1
+                c_shift[-1, 0] = 10
+                o_shift[-1, 4] = 10
+                o_shift[-1, 27] = 10
+
+            native_records.append(
+                {"compact": {"global": batch["glob"][b].numpy().tolist(), "cards": c_rows.tolist(), "options": o_rows.tolist()}}
+            )
+            shifted_records.append(
+                {
+                    "compact": {
+                        "global": batch["glob"][b].numpy().tolist(),
+                        "cards": c_shift.tolist(),
+                        "options": o_shift.tolist(),
+                        "card_vocab": src_vocab,
+                    }
+                }
+            )
+
+        c_nat = CompactCorpus.from_records(native_records, for_inference=True, card_vocab=dst_vocab)
+        c_shf = CompactCorpus.from_records(shifted_records, for_inference=True, card_vocab=dst_vocab)
+        self.assertTrue(np.array_equal(c_nat.card_idx[:, 0], c_shf.card_idx[:, 0]))
+        self.assertTrue(np.array_equal(c_nat.option_idx[:, 4], c_shf.option_idx[:, 4]))
+        self.assertTrue(np.array_equal(c_nat.option_idx[:, 5], c_shf.option_idx[:, 5]))
+
+        # Mixed-vocab batch (native + shifted in one call) produces the same result.
+        mixed = [native_records[0], shifted_records[1], native_records[2]]
+        c_mix = CompactCorpus.from_records(mixed, for_inference=True, card_vocab=dst_vocab)
+        self.assertTrue(np.array_equal(c_nat.card_idx[:, 0], c_mix.card_idx[:, 0]))
+        self.assertTrue(np.array_equal(c_nat.option_idx[:, 4], c_mix.option_idx[:, 4]))
+        self.assertTrue(np.array_equal(c_nat.option_idx[:, 5], c_mix.option_idx[:, 5]))
+
+        # End-to-end CompactPolicy score equivalence.
+        m = _make_model(cards_vocab=cards_vocab)
+        with tempfile.TemporaryDirectory() as tmp:
+            ckpt = Path(tmp) / "ckpt"
+            ckpt.mkdir()
+            save_model_weights(m, ckpt / "weights.safetensors")
+            np.save(ckpt / CARD_VECTORS_FILE, m.card_vectors.numpy())
+            save_card_vocab(ckpt, dst_vocab)
+            (ckpt / "config.json").write_text(
+                json.dumps(
+                    {
+                        "model": "compact",
+                        "compact_version": COMPACT_VERSION,
+                        "zones": ZONES,
+                        "globals": GLOBAL_NUMBERS,
+                        "options": OPTION_NUMBERS,
+                        "card_numbers": CARD_NUMBERS,
+                        "kinds": KINDS,
+                        "cards": cards_vocab,
+                        "d": 64,
+                        "layers": 2,
+                        "heads": 4,
+                        "aux": AUX_DIM,
+                        "card_vectors": {"dim": 32, "cards": cards_vocab},
+                        "leader_adaln": True,
+                        "opp_leader_adaln": True,
+                        "play_payoff": True,
+                    }
+                )
+            )
+            pol = CompactPolicy(ckpt, device="cpu", compile=False)
+            p_nat, v_nat = pol.score(native_records)
+            p_shf, v_shf = pol.score(shifted_records)
+            for b in range(3):
+                self.assertLess(float(np.max(np.abs(p_nat[b] - p_shf[b]))), 1e-6)
+            self.assertLess(float(np.max(np.abs(v_nat - v_shf))), 1e-6)
+
+    def test_card_vocab_required_fail_fast(self) -> None:
+        batch = _synthetic_batch(batch_size=1, num_cards=4, num_options=2, cards_vocab=16)
+        c_rows = np.concatenate(
+            [batch["card_idx"][0, :4].numpy().astype(np.float32), batch["card_num"][0, :4].numpy()],
+            axis=1,
+        )
+        oi = batch["option_idx"][0, :2].numpy().astype(np.float32)
+        on = batch["option_num"][0, :2].numpy().copy()
+        on[:, 22] = oi[:, 5]
+        o_rows = np.concatenate([oi[:, :5], on], axis=1)
+        rec = {
+            "compact": {
+                "global": batch["glob"][0].numpy().tolist(),
+                "cards": c_rows.tolist(),
+                "options": o_rows.tolist(),
+                "card_vocab": tuple(f"C-{i}" for i in range(16)),
+            }
+        }
+        with self.assertRaisesRegex(RuntimeError, "card_vocab"):
+            CompactCorpus.from_records([rec], for_inference=True, card_vocab=None)
+
+    def test_save_load_card_vocab_roundtrip_and_mismatch(self) -> None:
+        vocab = ("OP01-001", "OP01-002", "ST38-001")
+        with tempfile.TemporaryDirectory() as tmp:
+            ckpt = Path(tmp)
+            (ckpt / "config.json").write_text(json.dumps({"cards": 3}))
+            save_card_vocab(ckpt, vocab)
+            self.assertTrue((ckpt / CARD_VOCAB_FILE).exists())
+            self.assertEqual(load_card_vocab(ckpt), vocab)
+            with self.assertRaisesRegex(RuntimeError, "expects 4 cards"):
+                load_card_vocab(ckpt, {"cards": 4})
+            # Missing card_vocab.json with mismatched ml/data/cards.json count fails loudly.
+            (ckpt / CARD_VOCAB_FILE).unlink()
+            with self.assertRaisesRegex(RuntimeError, "expects 3 cards"):
+                load_card_vocab(ckpt, {"cards": 3})
 
 
 if __name__ == "__main__":

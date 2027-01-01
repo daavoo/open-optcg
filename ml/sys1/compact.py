@@ -18,12 +18,14 @@ into the model width, or a learned card embedding table.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import math
 import os
 import signal
 import time
 import warnings
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -183,7 +185,21 @@ class CompactCorpus:
         return len(self.glob)
 
     @classmethod
-    def from_records(cls, records: list[dict], for_inference: bool = False) -> "CompactCorpus":
+    def from_records(
+        cls,
+        records: list[dict],
+        for_inference: bool = False,
+        card_vocab: tuple[str, ...] | None = None,
+    ) -> "CompactCorpus":
+        first_vocab = records[0]["compact"].get("card_vocab") if records else None
+        same_vocab = all(r["compact"].get("card_vocab") is first_vocab for r in records)
+        has_any_vocab = first_vocab is not None or (
+            not same_vocab and any(r["compact"].get("card_vocab") is not None for r in records)
+        )
+        if card_vocab is None and has_any_vocab:
+            raise RuntimeError(
+                "CompactCorpus.from_records received decisions tagged with card_vocab without target card_vocab"
+            )
         width = next((len(r["compact"]["cards"][0]) for r in records if len(r["compact"]["cards"])), CARD_INDEX + CARD_NUMBERS)
         cards = [np.asarray(r["compact"]["cards"], dtype=np.float32).reshape(-1, width) for r in records]
         options = [np.asarray(r["compact"]["options"], dtype=np.float32) for r in records]
@@ -192,6 +208,30 @@ class CompactCorpus:
         searched = option_rows[:, OPTION_INDEX + OPTION_ROW_COLUMN : OPTION_INDEX + OPTION_ROW_COLUMN + 1]
         option_num = option_rows[:, OPTION_INDEX:].copy()
         option_num[:, OPTION_ROW_COLUMN] = 0
+        card_idx = card_rows[:, :CARD_INDEX].astype(np.int16)
+        option_idx = np.concatenate([option_rows[:, :OPTION_INDEX], searched], axis=1).astype(np.int16)
+        card_start = np.concatenate([[0], np.cumsum([len(c) for c in cards])]).astype(np.int64)
+        option_start = np.concatenate([[0], np.cumsum([len(o) for o in options])]).astype(np.int64)
+        if card_vocab is not None and has_any_vocab:
+            if same_vocab:
+                lut = build_card_remap(first_vocab, card_vocab)
+                if lut is not None:
+                    _remap_card_col(card_idx[:, 0], lut)
+                    _remap_card_col(option_idx[:, 4], lut)
+                    _remap_card_col(option_idx[:, 5], lut)
+            else:
+                for i, r in enumerate(records):
+                    src_vocab = r["compact"].get("card_vocab")
+                    if src_vocab is None:
+                        continue
+                    lut = build_card_remap(src_vocab, card_vocab)
+                    if lut is None:
+                        continue
+                    c0, c1 = int(card_start[i]), int(card_start[i + 1])
+                    o0, o1 = int(option_start[i]), int(option_start[i + 1])
+                    _remap_card_col(card_idx[c0:c1, 0], lut)
+                    _remap_card_col(option_idx[o0:o1, 4], lut)
+                    _remap_card_col(option_idx[o0:o1, 5], lut)
         if for_inference:
             probs = np.empty(0, dtype=np.float32)
             outcome = np.empty(0, dtype=np.float32)
@@ -202,12 +242,12 @@ class CompactCorpus:
             game = np.asarray([r.get("game", 0) for r in records], dtype=np.int64)
         return cls(
             glob=np.asarray([r["compact"]["global"] for r in records], dtype=np.float16),
-            card_idx=card_rows[:, :CARD_INDEX].astype(np.int16),
+            card_idx=card_idx,
             card_num=card_rows[:, CARD_INDEX:].astype(np.float16),
-            option_idx=np.concatenate([option_rows[:, :OPTION_INDEX], searched], axis=1).astype(np.int16),
+            option_idx=option_idx,
             option_num=option_num.astype(np.float16),
-            card_start=np.concatenate([[0], np.cumsum([len(c) for c in cards])]).astype(np.int64),
-            option_start=np.concatenate([[0], np.cumsum([len(o) for o in options])]).astype(np.int64),
+            card_start=card_start,
+            option_start=option_start,
             probs=probs,
             outcome=outcome,
             game=game,
@@ -919,6 +959,7 @@ class CompactPolicy:
         self.globs = globals_of(config)
         self.opts = options_of(config)
         self.card_nums = cards_of(config)
+        self.card_vocab = load_card_vocab(checkpoint, config)
         self.play_payoff = bool(config.get("play_payoff", False))
         self.model = CompactScorer(
             config["cards"],
@@ -991,6 +1032,7 @@ class CompactPolicy:
                     self.card_nums,
                 ),
                 for_inference=True,
+                card_vocab=getattr(self, "card_vocab", None),
             )
         order = size_order(corpus, np.arange(len(decisions)))
         pending = []
@@ -1061,6 +1103,7 @@ class BatchedLoraPolicy:
         self.globs = globals_of(config)
         self.opts = options_of(config)
         self.card_nums = cards_of(config)
+        self.card_vocab = load_card_vocab(base_checkpoint, config)
         self.kinds = kinds_of(config)
         self.aux = config.get("aux", 0)
         self.play_payoff = bool(config.get("play_payoff", False))
@@ -1133,6 +1176,8 @@ class BatchedLoraPolicy:
             or bool(cfg.get("opp_leader_adaln", False)) != self.opp_leader_adaln
             or bool(cfg.get("play_payoff", False)) != self.play_payoff
         ):
+            return None
+        if load_card_vocab(adapter_checkpoint, cfg) != self.card_vocab:
             return None
         has_cv = bool(cfg.get("card_vectors"))
         if has_cv != (self._card_vectors_np is not None):
@@ -1228,6 +1273,7 @@ class BatchedLoraPolicy:
                     self.card_nums,
                 ),
                 for_inference=True,
+                card_vocab=self.card_vocab,
             )
         order = size_order(corpus, np.arange(len(decisions)))
         slots = np.full(len(decisions), slot, dtype=np.int64)
@@ -1257,12 +1303,62 @@ class BatchedLoraPolicy:
 
 
 CARD_VECTORS_FILE = "card_vectors.npy"
+CARD_VOCAB_FILE = "card_vocab.json"
 
 
 def load_card_vectors(checkpoint: Path) -> np.ndarray:
     """The frozen card vectors a checkpoint trained over, kept beside its
     weights so it reads the same ones however `data/` changes."""
     return np.load(checkpoint / CARD_VECTORS_FILE).astype(np.float32)
+
+
+def load_card_vocab(checkpoint: Path, config: dict | None = None) -> tuple[str, ...]:
+    """The ordered card numbers a checkpoint's card table rows refer to.
+
+    Reads `card_vocab.json` beside the checkpoint when present, or falls back
+    to sorted `ml/data/cards.json` for legacy checkpoints whose card count
+    matches `config['cards']`. Raises loudly on any mismatch.
+    """
+    if config is None:
+        config = json.loads((checkpoint / "config.json").read_text())
+    expected = int(config["cards"])
+    vocab_path = checkpoint / CARD_VOCAB_FILE
+    if vocab_path.exists():
+        vocab = json.loads(vocab_path.read_text())
+        if not isinstance(vocab, list) or len(vocab) != expected:
+            raise RuntimeError(
+                f"{vocab_path} has {len(vocab) if isinstance(vocab, list) else type(vocab).__name__} entries; "
+                f"checkpoint expects {expected} cards"
+            )
+        return tuple(str(c) for c in vocab)
+    cards = sorted(json.loads((DATA / "cards.json").read_text()))
+    if len(cards) == expected:
+        return tuple(cards)
+    raise RuntimeError(
+        f"{checkpoint} expects {expected} cards, has no {CARD_VOCAB_FILE}, "
+        f"and {DATA / 'cards.json'} has {len(cards)} cards"
+    )
+
+
+def save_card_vocab(checkpoint: Path, vocab: Sequence[str]) -> None:
+    """Persist the ordered card numbers beside a checkpoint."""
+    (checkpoint / CARD_VOCAB_FILE).write_text(json.dumps(list(vocab)))
+
+
+@functools.lru_cache(maxsize=64)
+def build_card_remap(src_vocab: tuple[str, ...], dst_vocab: tuple[str, ...]) -> np.ndarray | None:
+    """Cached `int16` lookup mapping `src_vocab` row indices to `dst_vocab`
+    row indices (`-1` for cards absent from `dst_vocab`), or `None` when equal."""
+    if src_vocab == dst_vocab:
+        return None
+    dst_idx = {c: i for i, c in enumerate(dst_vocab)}
+    return np.array([dst_idx.get(c, -1) for c in src_vocab], dtype=np.int16)
+
+
+def _remap_card_col(arr: np.ndarray, lut: np.ndarray) -> None:
+    valid = (arr >= 0) & (arr < len(lut))
+    arr[valid] = lut[arr[valid]]
+    arr[~valid] = -1
 
 
 def fit_card_projection(model: "CompactScorer", source: Path, ridge: float = 10.0) -> float:
@@ -1314,16 +1410,21 @@ def train(args) -> None:
         flush=True,
     )
 
-    cards = len(json.loads((DATA / "cards.json").read_text()))
+    default_card_vocab = tuple(sorted(json.loads((DATA / "cards.json").read_text())))
+    cards = len(default_card_vocab)
     compute = resolve_compute_dtype(args.compute, device)
     torch.manual_seed(0)
     vectors_np: np.ndarray | None = None
     vectors_meta: dict | None = None
+    card_vocab: tuple[str, ...] = default_card_vocab
     if args.card_vectors:
         vectors_np = np.load(args.card_vectors).astype(np.float32)
         vectors_meta = json.loads(Path(args.card_vectors).with_suffix(".json").read_text())
+        if "card_vocab" in vectors_meta:
+            card_vocab = tuple(str(c) for c in vectors_meta["card_vocab"])
+            cards = len(card_vocab)
         if vectors_np.shape[0] != cards + 1:
-            raise SystemExit(f"{args.card_vectors} has {vectors_np.shape[0]} rows; cards.json has {cards} cards and one unknown")
+            raise SystemExit(f"{args.card_vectors} has {vectors_np.shape[0]} rows; expected {cards} cards and one unknown")
     model = CompactScorer(
         cards,
         args.d,
@@ -1419,6 +1520,7 @@ def train(args) -> None:
         save_model_weights(model, out / "weights.safetensors")
         if vectors_np is not None:
             np.save(out / CARD_VECTORS_FILE, vectors_np)
+        save_card_vocab(out, card_vocab)
         cfg = {
             "model": "compact",
             "compact_version": COMPACT_VERSION,
@@ -1441,6 +1543,7 @@ def train(args) -> None:
     def save_resume(i: int, order: np.ndarray, cursor: int) -> None:
         resume_dir.mkdir(parents=True, exist_ok=True)
         save_model_weights(model, resume_dir / "weights.safetensors")
+        save_card_vocab(resume_dir, card_vocab)
         torch.save(optimizer.state_dict(), resume_dir / "optimizer.pt")
         np.save(resume_dir / "order.npy", order)
         (resume_dir / "state.json").write_text(

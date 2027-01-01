@@ -166,11 +166,26 @@ def _bind_lib(lib_path: Path) -> ctypes.CDLL:
     return lib
 
 
+def _load_assets_card_vocab(assets_path: Path) -> tuple[str, ...]:
+    raw = json.loads(assets_path.read_text(encoding="utf-8"))
+    card_rows = raw.get("cardRows")
+    if not isinstance(card_rows, dict) or not card_rows:
+        raise RuntimeError(f"{assets_path} is missing a valid cardRows mapping")
+    n = len(card_rows)
+    vocab: list[str | None] = [None] * n
+    for card_num, idx in card_rows.items():
+        if not isinstance(idx, int) or idx < 0 or idx >= n or vocab[idx] is not None:
+            raise RuntimeError(f"{assets_path} cardRows indices are not contiguous 0..{n - 1}")
+        vocab[idx] = str(card_num)
+    return tuple(vocab)  # type: ignore[arg-type]
+
+
 def _decode_c_entry(
     entries,
     idx: int,
     str_buf: bytes,
     blob: np.ndarray | None,
+    card_vocab: tuple[str, ...] | None = None,
 ) -> dict:
     e = entries[idx]
     flags = int(e.flags)
@@ -212,12 +227,13 @@ def _decode_c_entry(
             "global": blob[g_off : g_off + g_len],
             "cards": blob[c_off : c_off + c_count * c_w].reshape(c_count, c_w),
             "options": blob[o_off : o_off + o_count * o_w].reshape(o_count, o_w),
+            **({"card_vocab": card_vocab} if card_vocab is not None else {}),
         }
     if blob is not None and (flags & _FLAG_HAS_PRIV):
         p_off, p_len = int(e.p_off), int(e.p_len)
         out["privileged"] = blob[p_off : p_off + p_len]
     if e.next_idx >= 0:
-        out["next"] = _decode_c_entry(entries, int(e.next_idx), str_buf, blob)
+        out["next"] = _decode_c_entry(entries, int(e.next_idx), str_buf, blob, card_vocab)
     return out
 
 
@@ -277,6 +293,7 @@ class RustVectorEnv:
         self._bundle = Path(bundle_path or os.environ.get("SYS1_BUNDLE") or (REPO / "dist" / "mechanics-bundle.json"))
         self._assets = Path(assets_path or os.environ.get("SYS1_COMPACT_ASSETS") or (REPO / "dist" / "compact-assets.json"))
         _check_bundle_freshness(self._bundle, self._assets)
+        self.card_vocab = _load_assets_card_vocab(self._assets)
         if privileged is None:
             privileged = os.environ.get("SYS1_PRIVILEGED") == "1"
         if features is None:
@@ -320,7 +337,7 @@ class RustVectorEnv:
             top_len = self._lib.optcg_result_top_len(res_ptr)
             entries_ptr = self._lib.optcg_result_entries_ptr(res_ptr)
             results = [
-                _decode_c_entry(entries_ptr, i, str_buf, blob)
+                _decode_c_entry(entries_ptr, i, str_buf, blob, self.card_vocab)
                 for i in range(top_len)
             ]
             return record_failures(results)
@@ -508,11 +525,15 @@ def pack_policy_to_dict(policy, cards_path: Path | None = None) -> dict:
         blob.append(value.ravel())
         offset += value.size
     data = np.concatenate(blob).astype("<f2").tobytes()
-    resolved_cards_path = cards_path or (REPO / "ml" / "data" / "cards.json")
-    cards = sorted(json.loads(resolved_cards_path.read_text()))
+    pol_vocab = getattr(policy, "card_vocab", None)
+    if pol_vocab is not None:
+        cards = list(pol_vocab)
+    else:
+        resolved_cards_path = cards_path or (REPO / "ml" / "data" / "cards.json")
+        cards = sorted(json.loads(resolved_cards_path.read_text()))
     if len(cards) != config["cards"]:
         raise RuntimeError(
-            f"{resolved_cards_path} has {len(cards)} cards; policy was trained on {config['cards']}"
+            f"policy card_vocab has {len(cards)} cards; policy was trained on {config['cards']}"
         )
     return {
         "kind": "compact",

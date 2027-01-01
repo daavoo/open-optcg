@@ -55,6 +55,7 @@ def build(model: str, cards_path: Path, printed_path: Path | None, batch: int = 
         "pool": "mean",
         "dim": int(table.shape[1]),
         "cards": len(numbers),
+        "card_vocab": numbers,
         "printed_text": bool(printed),
     }
     return table, meta

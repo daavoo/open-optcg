@@ -46,11 +46,13 @@ from .compact import (
     known_options,
     known_zones,
     load_card_vectors,
+    load_card_vocab,
     load_widened,
     mask_play_payoff,
     merge_lora,
     options_of,
     resolve_compute_dtype,
+    save_card_vocab,
     save_model_weights,
     size_order,
     synchronize_device,
@@ -126,6 +128,7 @@ def _make_live_policy(
     device: torch.device,
     compile_flag: bool = False,
     merge_clone: bool = False,
+    card_vocab: tuple[str, ...] | None = None,
 ) -> LivePolicy:
     # Always deep-copy before wrapping in `LivePolicy`, because `LivePolicy.__init__`
     # calls `requires_grad_(False)` on its model.
@@ -142,6 +145,7 @@ def _make_live_policy(
         opts=options_of(cfg),
         card_nums=cards_of(cfg),
         play_payoff=bool(cfg.get("play_payoff", False)),
+        card_vocab=card_vocab,
     )
 
 
@@ -163,6 +167,7 @@ def _load_merged_policy(
         opts=pol.opts,
         card_nums=pol.card_nums,
         play_payoff=pol.play_payoff,
+        card_vocab=pol.card_vocab,
     )
 
 
@@ -172,11 +177,14 @@ def _save_checkpoint(
     cfg: dict,
     card_vectors_np: np.ndarray | None,
     history: list[dict],
+    card_vocab: tuple[str, ...] | None = None,
 ) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     save_model_weights(model, directory / "weights.safetensors")
     if card_vectors_np is not None:
         np.save(directory / CARD_VECTORS_FILE, card_vectors_np)
+    if card_vocab is not None:
+        save_card_vocab(directory, card_vocab)
     (directory / "config.json").write_text(json.dumps({**cfg, "exit_train": history}, indent=1))
 
 
@@ -684,6 +692,7 @@ def distill_round(
     minibatch: int,
     micro: int,
     rng: np.random.Generator,
+    card_vocab: tuple[str, ...] | None = None,
 ) -> dict:
     combined: list[dict] = []
     row_weights: list[float] = []
@@ -700,7 +709,7 @@ def distill_round(
             prev_probs_all.append(r["prev_probs"])
 
     prepared = _prepare_records(combined, cfg)
-    corpus = CompactCorpus.from_records(prepared)
+    corpus = CompactCorpus.from_records(prepared, card_vocab=card_vocab)
     row_w_arr = np.asarray(row_weights, dtype=np.float32)
     anchor_idx = np.flatnonzero(np.asarray(anchor_flags, dtype=bool))
     if len(anchor_idx) > 1024:
@@ -818,6 +827,7 @@ def main() -> None:
         compute_dtype=compute_dtype,
         unfreeze_trunk=args.unfreeze_trunk,
     )
+    model_vocab = load_card_vocab(init_path, cfg)
     trainable_params = [p for p in model.parameters() if p.requires_grad]
     trainable = sum(p.numel() for p in trainable_params)
     print(
@@ -874,7 +884,9 @@ def main() -> None:
         reusable_search_pol: LivePolicy | None = (
             None
             if cfg.get("lora")
-            else _make_live_policy(model, cfg, device=device, compile_flag=args.compile, merge_clone=False)
+            else _make_live_policy(
+                model, cfg, device=device, compile_flag=args.compile, merge_clone=False, card_vocab=model_vocab
+            )
         )
 
         for rnd in range(1, args.rounds + 1):
@@ -883,7 +895,9 @@ def main() -> None:
                 search_pol = reusable_search_pol
                 if rnd == 1:
                     past_self_policies.append(
-                        _make_live_policy(model, cfg, device=device, compile_flag=args.compile, merge_clone=False)
+                        _make_live_policy(
+                            model, cfg, device=device, compile_flag=args.compile, merge_clone=False, card_vocab=model_vocab
+                        )
                     )
             else:
                 search_pol = _make_live_policy(
@@ -892,6 +906,7 @@ def main() -> None:
                     device=device,
                     compile_flag=args.compile,
                     merge_clone=True,
+                    card_vocab=model_vocab,
                 )
                 if rnd == 1:
                     past_self_policies.append(search_pol)
@@ -935,11 +950,12 @@ def main() -> None:
                 minibatch=args.minibatch,
                 micro=args.micro,
                 rng=rng,
+                card_vocab=model_vocab,
             )
             rec = {"round": rnd, "gen": gen_stats, "distill": dist_stats}
             history.append(rec)
-            _save_checkpoint(out_path / f"round-{rnd:02d}", model, cfg, card_vectors_np, history)
-            _save_checkpoint(out_path / "final", model, cfg, card_vectors_np, history)
+            _save_checkpoint(out_path / f"round-{rnd:02d}", model, cfg, card_vectors_np, history, card_vocab=model_vocab)
+            _save_checkpoint(out_path / "final", model, cfg, card_vectors_np, history, card_vocab=model_vocab)
             (out_path / "metrics.json").write_text(json.dumps(history, indent=2) + "\n")
 
             if rnd < args.rounds:
@@ -950,6 +966,7 @@ def main() -> None:
                         device=device,
                         compile_flag=args.compile,
                         merge_clone=bool(cfg.get("lora")),
+                        card_vocab=model_vocab,
                     )
                 )
 

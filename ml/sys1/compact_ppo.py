@@ -48,6 +48,7 @@ from .compact import (
     AUX_DIM,
     CARD_NUMBERS,
     CARD_VECTORS_FILE,
+    CARD_VOCAB_FILE,
     COMPACT_VERSION,
     FEATURES,
     GLOBAL_NUMBERS,
@@ -75,6 +76,7 @@ from .compact import (
     known_options,
     known_zones,
     load_card_vectors,
+    load_card_vocab,
     load_safetensors,
     load_widened,
     lora_layers,
@@ -82,6 +84,7 @@ from .compact import (
     merge_lora,
     options_of,
     resolve_compute_dtype,
+    save_card_vocab,
     save_model_weights,
     should_compile,
     size_order,
@@ -217,6 +220,7 @@ class LivePolicy(CompactPolicy):
         opts: int = OPTION_NUMBERS,
         card_nums: int = CARD_NUMBERS,
         play_payoff: bool = False,
+        card_vocab: tuple[str, ...] | None = None,
     ):
         self.model = model
         self.device = device or next(model.parameters()).device
@@ -226,6 +230,7 @@ class LivePolicy(CompactPolicy):
         self.opts = opts
         self.card_nums = card_nums
         self.play_payoff = play_payoff
+        self.card_vocab = card_vocab
         self.render = None
         self.model.to(self.device)
         self.model.eval()
@@ -284,6 +289,7 @@ class TeacherPool:
         globs = globals_of(cfg)
         opts = options_of(cfg)
         card_nums = cards_of(cfg)
+        card_vocab = load_card_vocab(checkpoint, cfg)
         kinds = kinds_of(cfg)
         play_payoff = bool(cfg.get("play_payoff", False))
         card_vectors_np = load_card_vectors(checkpoint) if cfg.get("card_vectors") else None
@@ -311,6 +317,7 @@ class TeacherPool:
             card_nums,
             kinds,
             card_vectors_np.shape if card_vectors_np is not None else None,
+            card_vocab,
             bool(cfg.get("leader_adaln", False)),
             bool(cfg.get("opp_leader_adaln", False)),
             play_payoff,
@@ -350,6 +357,7 @@ class TeacherPool:
                 opts=opts,
                 card_nums=card_nums,
                 play_payoff=play_payoff,
+                card_vocab=card_vocab,
             )
             self._runners[arch_key] = (runner, key)
         return entry
@@ -688,12 +696,13 @@ class Rollouts:
                 runner.opts,
                 runner.card_nums,
                 bool(getattr(runner, "play_payoff", False)),
+                getattr(runner, "card_vocab", None),
             )
             by_sig.setdefault(sig, []).append((r, runner, slot, is_learner))
 
         chunk = self.rollout_chunk or (512 if policy.device.type == "cuda" else 128)
         prepared: list[tuple[list[tuple[dict, object, int, bool]], CompactCorpus, dict[str, torch.Tensor], list[tuple[object, int, int]]]] = []
-        for (zones, globs, opts, card_nums, play_payoff), items in by_sig.items():
+        for (zones, globs, opts, card_nums, play_payoff, card_vocab), items in by_sig.items():
             items.sort(key=lambda item: (id(item[1]), item[2]))
             decisions = [item[0] for item in items]
             with timed("corpus"):
@@ -708,6 +717,7 @@ class Rollouts:
                         card_nums,
                     ),
                     for_inference=True,
+                    card_vocab=card_vocab,
                 )
             has_batched = any(isinstance(item[1], BatchedLoraPolicy) for item in items)
             extras = (
@@ -1204,6 +1214,7 @@ def main() -> None:
         config = {**config, "play_payoff": True}
     # A start that reads frozen card vectors keeps reading the same ones.
     card_vectors_np = load_card_vectors(init) if config.get("card_vectors") else None
+    model_vocab = load_card_vocab(init, config)
 
     def build_model() -> CompactScorer:
         return CompactScorer(
@@ -1277,6 +1288,7 @@ def main() -> None:
         opts=model_opts,
         card_nums=model_card_nums,
         play_payoff=bool(config.get("play_payoff", False)),
+        card_vocab=model_vocab,
     )
     behaviour.sync_from(model)
 
@@ -1367,6 +1379,7 @@ def main() -> None:
         save_model_weights(model, directory / "weights.safetensors")
         if card_vectors_np is not None:
             np.save(directory / CARD_VECTORS_FILE, card_vectors_np)
+        save_card_vocab(directory, model_vocab)
         (directory / "config.json").write_text(json.dumps({**config, "init": args.init, "compact_ppo": history}))
 
     rng = np.random.default_rng(1)
@@ -1475,6 +1488,7 @@ def main() -> None:
         shutil.rmtree(new, ignore_errors=True)
         new.mkdir()
         save_model_weights(model, new / "weights.safetensors")
+        save_card_vocab(new, model_vocab)
         torch.save(optimizer.state_dict(), new / "optimizer.pt")
         (new / "state.json").write_text(json.dumps({
             "iteration": iteration, "done": done, "run": identity, "history": history,
@@ -1602,7 +1616,7 @@ def main() -> None:
                 if (model_zones < ZONES or model_globs < GLOBAL_NUMBERS or model_opts < OPTION_NUMBERS or model_card_nums < CARD_NUMBERS)
                 else records
             )
-            corpus = CompactCorpus.from_records(corpus_records)
+            corpus = CompactCorpus.from_records(corpus_records, card_vocab=model_vocab)
             extras = {
                 "chosen": np.array([r["chosen"] for r in records], dtype=np.int64),
                 "old_logp": np.array([r["old_logp"] for r in records], dtype=np.float32),
@@ -1724,6 +1738,7 @@ def main() -> None:
             print(json.dumps(entry), flush=True)
             (out / "config.json").write_text(json.dumps({**config, "init": args.init, "compact_ppo": history}))
             save_model_weights(model, out / "weights.safetensors")
+            save_card_vocab(out, model_vocab)
             if stop["asked"] or iteration % args.resume_every == 0:
                 save_resume(iteration)
             if (stop["asked"] or iteration == args.pause_after) and iteration < args.iterations:
