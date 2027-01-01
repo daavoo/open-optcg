@@ -84,6 +84,21 @@ const offersMain = (game: Game, cardNumber: string): boolean =>
     );
 
 describe("FAQ EB-03", () => {
+  it("EB03-001#1: a Character whose [When Attacking] is negated counts as one without it", () => {
+    const game = table("faq-eb03-001-1")
+      .withLeader("p1", "EB03-001")
+      .withBoard("p1", [
+        character("negated", "OP05-014"),
+        character("live", "OP05-014"),
+      ])
+      .withNegated("negated")
+      .build();
+    game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
+    apply(game);
+    expect(effectOptions(game)).toContain("negated");
+    expect(effectOptions(game)).not.toContain("live");
+  });
+
   it("EB03-003#1: Uta under another Leader plays no vanilla body from hand", () => {
     const game = table("faq-eb03-003-1")
       .withHand("p1", [
@@ -726,9 +741,59 @@ describe("FAQ OP-02", () => {
     expect(game.state.activeAttack?.counterPower).toBe(0);
     expect(ids(game.state.players.p1.hand)).toEqual(["spare"]);
   });
+
+  describe("OP02-013 Portgas.D.Ace", () => {
+    const ace = (seed: string) =>
+      table(seed)
+        .withLeader("p1", "OP16-001")
+        .withHand("p1", [instance("ace", "OP02-013")])
+        .withBoard("p2", [character("first", "FIX-002")])
+        .build();
+
+    it("OP02-013#1: it gains [Rush] with no −3000 given to anyone", () => {
+      const game = ace("faq-op02-013-1");
+      game.play({ type: "play-card", cardNumber: "OP02-013" });
+      game.play({ type: "resolve-effect", optionId: "done" });
+      settle(game);
+
+      expect(currentPower(game.state, "p2", "first")).toBe(4_000);
+      expect(attackTargets(game, "ace")).toContain("p2-leader");
+    });
+
+    it("OP02-013#2: under a Leader without the Whitebeard Pirates type the −3000 still lands, but no [Rush]", () => {
+      const game = table("faq-op02-013-2")
+        .withHand("p1", [instance("ace", "OP02-013")])
+        .withBoard("p2", [character("first", "FIX-002")])
+        .build();
+      game.play({ type: "play-card", cardNumber: "OP02-013" });
+      game.play({ type: "resolve-effect", optionId: "first" });
+      settle(game);
+
+      expect(currentPower(game.state, "p2", "first")).toBe(1_000);
+      expect(attackTargets(game, "ace")).toEqual([]);
+    });
+
+    it("OP02-013#3: the same Character cannot be chosen twice for −6000", () => {
+      const game = ace("faq-op02-013-3");
+      game.play({ type: "play-card", cardNumber: "OP02-013" });
+      game.play({ type: "resolve-effect", optionId: "first" });
+      expect(effectOptions(game)).not.toContain("first");
+      settle(game);
+
+      expect(currentPower(game.state, "p2", "first")).toBe(1_000);
+    });
+  });
 });
 
 describe("FAQ OP-03", () => {
+  it("OP03-097#1: the [Counter] can be played with the trash declined, giving no power", () => {
+    const game = counterStep("faq-op03-097-1", "OP03-097");
+    declineTheTrash(game);
+
+    expect(game.state.activeAttack?.counterPower).toBe(0);
+    expect(ids(game.state.players.p1.hand)).toEqual(["spare"]);
+  });
+
   it("OP03-072#1: the [Counter] can be played with the trash declined, giving no power", () => {
     const game = counterStep("faq-op03-072-1", "OP03-072");
     declineTheTrash(game);

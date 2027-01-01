@@ -3,7 +3,7 @@ import { deckTopToLife } from "./eb05-shared.js";
 
 export const eb05ReactionRules: readonly ReactionRule[] = [
   {
-    // Printed [Blocker] check holds even if negated (EB05-010#1); mandatory reaction spends Once Per Turn even if choosing 0 (ST10-014#2).
+    // [Blocker] is read as the K.O.'d card had it on the field, so negation removes its own but not a granted one (EB05-010#1-#3); mandatory reaction spends Once Per Turn even if choosing 0 (ST10-014#2).
     cardNumber: "EB05-010",
     controller: "leader",
     signal: {

@@ -523,3 +523,86 @@ describe("ST38-017 I've Won. Soon the Poison Will Start to Take Effect.", () => 
     expect(boardIds(def, "p2")).not.toContain("opp-5");
   });
 });
+
+describe('ST-38: a type including "Baroque Works" takes {Former Baroque Works} cards', () => {
+  const former = "EB01-061";
+
+  it("ST38-001 can K.O. a {Former Baroque Works} Character for its draw", () => {
+    const game = table("st38-former-001")
+      .withBoard("p1", [character("bon", "OP16-036")])
+      .build();
+    game.play({ type: "activate-main", sourceInstanceId: "p1-leader" });
+    expect(effectOptions(game.state)).toContain("bon");
+  });
+
+  it("ST38-003's [On K.O.] can play a {Former Baroque Works} Character", () => {
+    const game = defending("st38-former-003")
+      .withBoard("p1", [character("robin", "ST38-003", { rested: true })])
+      .withHand("p1", [instance("bon", former)])
+      .withGivenDon("p2", "p2-leader", 2)
+      .build();
+    game.play({
+      type: "attack",
+      attackerInstanceId: "p2-leader",
+      targetInstanceId: "robin",
+    });
+    declineDefence(game);
+    expect(effectOptions(game.state)).toContain("bon");
+  });
+
+  it("ST38-008's [On Play] can play a {Former Baroque Works} Character from trash", () => {
+    const game = table("st38-former-008")
+      .withHand("p1", [instance("croc", "ST38-008")])
+      .withTrash("p1", [instance("bon", former)])
+      .build();
+    game.play({ type: "play-card", cardNumber: "ST38-008" });
+    game.play({ type: "resolve-effect", optionId: "play-from-trash" });
+    expect(effectOptions(game.state)).toContain("bon");
+  });
+
+  it("ST38-010's [On K.O.] can play a {Former Baroque Works} Character", () => {
+    const game = defending("st38-former-010")
+      .withBoard("p1", [character("bentham", "ST38-010", { rested: true })])
+      .withHand("p1", [instance("bon", former)])
+      .build();
+    game.play({
+      type: "attack",
+      attackerInstanceId: "p2-leader",
+      targetInstanceId: "bentham",
+    });
+    declineDefence(game);
+    expect(effectOptions(game.state)).toContain("bon");
+  });
+
+  it("ST38-012 can bottom-deck {Former Baroque Works} cards", () => {
+    const game = table("st38-former-012")
+      .withBoard("p1", [character("babe", "ST38-012")])
+      .withTrash("p1", [instance("bon", former), instance("mr3", "OP16-056")])
+      .build();
+    game.play({ type: "activate-main", sourceInstanceId: "babe" });
+    applyOptional(game);
+    expect(effectOptions(game.state)).toEqual(
+      expect.arrayContaining(["bon", "mr3"]),
+    );
+  });
+
+  it("ST38-016's [Main] can add a {Former Baroque Works} card from trash", () => {
+    const game = table("st38-former-016")
+      .withHand("p1", [instance("realize", "ST38-016")])
+      .withTrash("p1", [instance("cutlass", "OP14-098")])
+      .build();
+    game.play({ type: "activate-main", cardNumber: "ST38-016" });
+    applyOptional(game);
+    expect(effectOptions(game.state)).toContain("cutlass");
+  });
+
+  it("ST38-017 can K.O. your own {Former Baroque Works} Character", () => {
+    const game = table("st38-former-017")
+      .withBoard("p1", [character("bon", "OP16-036")])
+      .withHand("p1", [instance("poison", "ST38-017")])
+      .build();
+    game.play({ type: "activate-main", cardNumber: "ST38-017" });
+    expect(game.state.players.p2.board).toEqual([]);
+    expect(effectOptions(game.state)).toContain("bon");
+  });
+});

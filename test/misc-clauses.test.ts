@@ -570,13 +570,15 @@ describe("OP17-117 Maser Saber Trigger", () => {
     expect(p2.trash.map((card) => card.instanceId)).toContain("san-gorou");
   });
 
-  it("K.O.s straight away when the opponent holds fewer than 3 cards", () => {
+  it("K.O.s whether or not an opponent holding fewer than 3 cards trashes them", () => {
     const game = triggerFrom("op17-117-short", "OP17-117", {
       opponentBoard,
       opponentHand: ["ST32-004", "ST32-002"],
     });
 
     game.play({ type: "resolve-trigger", optionId: "activate" });
+    expect(game.state.activePlayer).toBe("p2");
+    game.play({ type: "resolve-effect", optionId: "decline" });
     expect(game.state.activePlayer).toBe("p1");
     game.play({ type: "resolve-effect", optionId: "san-gorou" });
 

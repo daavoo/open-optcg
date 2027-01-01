@@ -479,3 +479,56 @@ describe("FAQ ST-30", () => {
     expect(effectOptions(game)).not.toContain("five");
   });
 });
+
+describe("FAQ ST30-012 Monkey.D.Luffy: [Blocker] under negation", () => {
+  const luffyAttacks = (game: Game) => {
+    game.play({
+      type: "attack",
+      attackerInstanceId: "luffy",
+      targetInstanceId: "p2-leader",
+    });
+  };
+
+  it("ST30-012#2: a negated printed [Blocker] is not a [Blocker] the [When Attacking] can rest", () => {
+    const game = table("faq-st30-012-2")
+      .bareTable()
+      .withBoard("p1", [character("luffy", "ST30-012")])
+      .withBoard("p2", [
+        character("negated", "EB01-057"),
+        character("live", "EB01-057"),
+      ])
+      .withNegated("negated")
+      .build();
+    luffyAttacks(game);
+    expect(effectOptions(game)).toContain("live");
+    expect(effectOptions(game)).not.toContain("negated");
+  });
+
+  it("ST30-012#3: a [Blocker] another card gave survives negation, so it can be rested", () => {
+    const game = table("faq-st30-012-3")
+      .bareTable()
+      .withBoard("p1", [character("luffy", "ST30-012")])
+      .withBoard("p2", [character("chopper", "OP07-103")])
+      .withLife("p2", [
+        instance("life-chopper", "OP07-103"),
+        instance("life-2", "FIX-001"),
+      ])
+      .withNegated("chopper")
+      .build();
+    game.play({
+      type: "attack",
+      attackerInstanceId: "p1-leader",
+      targetInstanceId: "p2-leader",
+    });
+    declineDefence(game);
+    game.play({ type: "resolve-trigger", optionId: "activate" });
+    game.play({ type: "resolve-effect", optionId: "chopper" });
+    settle(game);
+    expect(boardCard(game, "p2", "chopper")?.blockerUntilTurn).toBe(
+      game.state.turn,
+    );
+
+    luffyAttacks(game);
+    expect(effectOptions(game)).toContain("chopper");
+  });
+});

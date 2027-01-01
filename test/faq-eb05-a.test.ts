@@ -126,7 +126,7 @@ describe("FAQ EB05-008 Luffy, Now's Your Chance", () => {
 });
 
 describe("FAQ EB05-010 Nico Robin", () => {
-  it("EB05-010#1: a <Wisdom> [Blocker] whose [Blocker] was switched off still counts as having it, so its K.O. banks nothing", () => {
+  it("a <Wisdom> [Blocker] that only cannot activate its [Blocker] still has it, so its K.O. banks nothing", () => {
     const game = table("faq-eb05-010-1", "p2")
       .withLeader("p1", "EB05-010")
       .withBoard("p1", [character("maynard", "OP05-052", { rested: true })])
@@ -157,6 +157,101 @@ describe("FAQ EB05-010 Nico Robin", () => {
       game.state.players.p1.trash.map((card) => card.instanceId),
     ).toContain("maynard");
     expect(effectOptions(game)).not.toContain("apply");
+    expect(game.state.players.p1.life).toHaveLength(lifeBefore);
+  });
+});
+
+describe("FAQ EB05-010 Nico Robin: [Blocker] under negation", () => {
+  const koOnTheirTurn = (
+    seed: string,
+    board: ReturnType<typeof character>,
+    setup: (builder: ReturnType<typeof table>) => ReturnType<typeof table> = (
+      builder,
+    ) => builder,
+  ) => {
+    const game = setup(
+      table(seed, "p2")
+        .withLeader("p1", "EB05-010")
+        .withBoard("p1", [board])
+        .withNegated(board.instanceId)
+        .withBoard("p2", [
+          character("attacker", "ST31-002", { playedTurn: 1 }),
+        ]),
+    ).build();
+    return game;
+  };
+
+  const knockOut = (game: Game, target: string) => {
+    game.play({
+      type: "attack",
+      attackerInstanceId: "attacker",
+      targetInstanceId: target,
+    });
+    passDefence(game);
+    expect(
+      game.state.players.p1.trash.map((card) => card.instanceId),
+    ).toContain(target);
+    settle(game);
+  };
+
+  it("EB05-010#1: a negated printed [Blocker] is a Character without [Blocker], so its K.O. banks a card", () => {
+    const game = koOnTheirTurn(
+      "faq-eb05-010-1",
+      character("shirahoshi", "EB01-057", { rested: true }),
+    );
+    const lifeBefore = game.state.players.p1.life.length;
+    knockOut(game, "shirahoshi");
+    expect(game.state.players.p1.life).toHaveLength(lifeBefore + 1);
+  });
+
+  it("EB05-010#1 (control): the same [Blocker] not negated banks nothing", () => {
+    const game = table("faq-eb05-010-1-control", "p2")
+      .withLeader("p1", "EB05-010")
+      .withBoard("p1", [character("shirahoshi", "EB01-057", { rested: true })])
+      .withBoard("p2", [character("attacker", "ST31-002", { playedTurn: 1 })])
+      .build();
+    const lifeBefore = game.state.players.p1.life.length;
+    knockOut(game, "shirahoshi");
+    expect(game.state.players.p1.life).toHaveLength(lifeBefore);
+  });
+
+  it("EB05-010#2: a negated Vegapunk loses its own [DON!! x1] [Blocker], so its K.O. banks a card", () => {
+    const game = koOnTheirTurn(
+      "faq-eb05-010-2",
+      character("vegapunk", "EB04-057", { rested: true }),
+      (builder) => builder.withGivenDon("p1", "vegapunk", 1),
+    );
+    const lifeBefore = game.state.players.p1.life.length;
+    knockOut(game, "vegapunk");
+    expect(game.state.players.p1.life).toHaveLength(lifeBefore + 1);
+  });
+
+  it("EB05-010#3: a [Blocker] another card gave survives negation, so its K.O. banks nothing", () => {
+    const game = koOnTheirTurn(
+      "faq-eb05-010-3",
+      character("chopper", "OP07-103", { rested: true }),
+      (builder) =>
+        builder.withLife("p1", [
+          instance("life-chopper", "OP07-103"),
+          instance("life-2", "FIX-001"),
+        ]),
+    );
+    game.play({
+      type: "attack",
+      attackerInstanceId: "p2-leader",
+      targetInstanceId: "p1-leader",
+    });
+    passDefence(game);
+    game.play({ type: "resolve-trigger", optionId: "activate" });
+    pick(game, "chopper");
+    settle(game);
+    expect(
+      game.state.players.p1.board.find((card) => card.instanceId === "chopper")
+        ?.blockerUntilTurn,
+    ).toBeGreaterThanOrEqual(game.state.turn);
+
+    const lifeBefore = game.state.players.p1.life.length;
+    knockOut(game, "chopper");
     expect(game.state.players.p1.life).toHaveLength(lifeBefore);
   });
 });

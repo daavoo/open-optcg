@@ -1362,6 +1362,29 @@ describe("FAQ OP16-118 Portgas.D.Ace", () => {
     expect(powers.length).toBeGreaterThan(0);
     expect(new Set(powers)).toEqual(new Set([2000]));
   });
+
+  it("OP16-118#3: Ace's +2000 and Kaido's +1000 on the same card do not stack; the higher one applies", () => {
+    const game = table("faq-op16-118-3", "p2")
+      .withBoard("p1", [
+        character("ace", "OP16-118"),
+        character("kaido", "OP17-063"),
+      ])
+      .withHand("p1", [instance("thatch", "OP16-005")])
+      .withLife("p1", copies(2, "FIX-001", "life"))
+      .withBoard("p2", [character("attacker", "OP16-035")])
+      .build();
+    attack(game, "attacker", "p1-leader");
+    toCounterStep(game);
+    const powers = game
+      .legalActions("p1")
+      .flatMap((action) =>
+        action.type === "counter" && action.cardInstanceId === "thatch"
+          ? [action.counterPower]
+          : [],
+      );
+    expect(powers.length).toBeGreaterThan(0);
+    expect(new Set(powers)).toEqual(new Set([2000]));
+  });
 });
 
 describe("FAQ OP16-119 Marshall.D.Teach", () => {

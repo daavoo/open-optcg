@@ -80,14 +80,14 @@ const st38CrocodileModal: MechanicProgram = {
       {
         id: "play-from-trash",
         label:
-          "Play up to 1 cost 5 or less {Baroque Works} Character from trash",
+          "Play up to 1 cost 5 or less Baroque Works-type Character from trash",
         effect: {
           kind: "choose",
           selector: {
             player: "self",
             zone: "trash",
             category: "character",
-            type: "Baroque Works",
+            typeIncluding: "Baroque Works",
             maxCost: 5,
           },
           bind: "st38-008-play",
@@ -193,7 +193,7 @@ export const st38OnPlayMechanics: SetMechanics = {
                 player: "self",
                 zone: "hand",
                 category: "character",
-                type: "Baroque Works",
+                typeIncluding: "Baroque Works",
                 maxCost: 5,
                 excludeName: "Ms. All Sunday",
               },
@@ -245,7 +245,7 @@ export const st38OnPlayMechanics: SetMechanics = {
             player: "self",
             zone: "hand",
             category: "character",
-            type: "Baroque Works",
+            typeIncluding: "Baroque Works",
             maxCost: 5,
           },
           bind: "st38-010-play",

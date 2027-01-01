@@ -15,7 +15,7 @@ export const st38MainMechanics: SetMechanics = {
               player: "self",
               zone: "board",
               category: "character",
-              type: "Baroque Works",
+              typeIncluding: "Baroque Works",
               minBaseCost: 3,
             },
             bind: "st38-001-ko",
@@ -42,7 +42,7 @@ export const st38MainMechanics: SetMechanics = {
             selector: {
               player: "self",
               zone: "trash",
-              type: "Baroque Works",
+              typeIncluding: "Baroque Works",
             },
             bind: "st38-012-cost",
             min: 2,
@@ -127,7 +127,7 @@ export const st38MainMechanics: SetMechanics = {
             selector: {
               player: "self",
               zone: "trash",
-              type: "Baroque Works",
+              typeIncluding: "Baroque Works",
             },
             bind: "st38-016-recover",
             min: 0,
