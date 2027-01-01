@@ -1,8 +1,5 @@
 import { GameService } from "@one-piece-sim/engine-core";
-import {
-  resolveDeck,
-  SELECTABLE_DECK_IDS,
-} from "@one-piece-sim/decks";
+import { resolveDeck, SELECTABLE_DECK_IDS } from "@one-piece-sim/decks";
 import {
   leaderOf,
   optionalFlagString,
@@ -36,9 +33,7 @@ function parse(argv: string[]): Options {
     );
   }
   const opponentList = optionalFlagString(flags, "opponents");
-  const field = SELECTABLE_DECK_IDS.filter(
-    (candidate) => candidate !== deck,
-  );
+  const field = SELECTABLE_DECK_IDS.filter((candidate) => candidate !== deck);
   return {
     deck,
     module,

@@ -95,15 +95,11 @@ function offering(
 }
 
 function agentFor(deckId: DeckId): Agent {
-  if (deckId === "ST21-001#20")
-    return new St31RulesAgent();
-  if (deckId === "OP12-020#11")
-    return new St32RulesAgent();
+  if (deckId === "ST21-001#20") return new St31RulesAgent();
+  if (deckId === "OP12-020#11") return new St32RulesAgent();
   if (deckId === "OP12-040#9") return new St33RulesAgent();
-  if (deckId === "OP11-062#10")
-    return new St34RulesAgent();
-  if (deckId === "OP13-004#34")
-    return new St35RulesAgent();
+  if (deckId === "OP11-062#10") return new St34RulesAgent();
+  if (deckId === "OP13-004#34") return new St35RulesAgent();
   return new St36RulesAgent();
 }
 
@@ -392,12 +388,8 @@ describe("ST35 matchup smoke tests", () => {
   it("completes against every format deck in both seats", async () => {
     for (const opponent of opponents) {
       for (const st35First of [true, false]) {
-        const p1Deck = st35First
-          ? "OP13-004#34"
-          : opponent;
-        const p2Deck = st35First
-          ? opponent
-          : "OP13-004#34";
+        const p1Deck = st35First ? "OP13-004#34" : opponent;
+        const p2Deck = st35First ? opponent : "OP13-004#34";
         const seed = `st35-${opponent}-${st35First ? "first" : "second"}`;
         const { observation, actions } = await runMatch(p1Deck, p2Deck, seed);
         expect(observation.phase, seed).toBe("finished");

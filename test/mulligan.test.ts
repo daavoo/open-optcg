@@ -84,9 +84,7 @@ describe("the extracted rules reach the same verdicts", () => {
 
   it("mulligans an Enel hand of Events", async () => {
     await expect(
-      mulliganVerdict("OP15-058#25", [
-        ...copies(5, "OP15-074", "varie"),
-      ]),
+      mulliganVerdict("OP15-058#25", [...copies(5, "OP15-074", "varie")]),
     ).resolves.toBe("mulligan");
   });
 
@@ -101,9 +99,7 @@ describe("the extracted rules reach the same verdicts", () => {
 
   it("mulligans a Xebec hand of nothing but Events", async () => {
     await expect(
-      mulliganVerdict("OP17-039#30", [
-        ...copies(5, "OP17-055", "authority"),
-      ]),
+      mulliganVerdict("OP17-039#30", [...copies(5, "OP17-055", "authority")]),
     ).resolves.toBe("mulligan");
   });
 
@@ -205,10 +201,10 @@ describe("the extracted rules reach the same verdicts", () => {
 
   it("still tells the two OP13-004 decks apart", async () => {
     await expect(
-      mulliganVerdict(
-        "OP13-004#7",
-        [instance("saul", "OP17-089"), ...copies(4, "OP17-095", "zoro")],
-      ),
+      mulliganVerdict("OP13-004#7", [
+        instance("saul", "OP17-089"),
+        ...copies(4, "OP17-095", "zoro"),
+      ]),
     ).resolves.toBe("keep");
     await expect(
       mulliganVerdict("OP13-004#34", [

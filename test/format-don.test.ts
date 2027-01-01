@@ -58,10 +58,7 @@ describe("DON!! reservation arithmetic", () => {
 describe("spending DON!! on a Character that cannot use it", () => {
   function attachmentTurn(selfBoard: ReturnType<typeof character>[]) {
     return scenario()
-      .decks(
-        "OP11-062#10",
-        "OP12-020#11",
-      )
+      .decks("OP11-062#10", "OP12-020#11")
       .seed("format-dead-attachment")
       .bareTable()
       .atTurn(6, { active: "p1" })
@@ -92,10 +89,7 @@ describe("spending DON!! on a Character that cannot use it", () => {
 
     const leaderOnly = (activeDon: number) =>
       scenario()
-        .decks(
-          "OP11-062#10",
-          "OP12-020#11",
-        )
+        .decks("OP11-062#10", "OP12-020#11")
         .seed(`format-dead-attachment-2-${activeDon}`)
         .bareTable()
         .atTurn(6, { active: "p1" })
@@ -121,10 +115,7 @@ describe("spending DON!! on a Character that cannot use it", () => {
 
   it("vetoes the DON!! on a body that is offered no attack at all", () => {
     const game = scenario()
-      .decks(
-        "OP11-062#10",
-        "OP12-020#11",
-      )
+      .decks("OP11-062#10", "OP12-020#11")
       .seed("format-dead-attachment-3")
       .bareTable()
       .atTurn(6, { active: "p1" })
@@ -138,10 +129,7 @@ describe("spending DON!! on a Character that cannot use it", () => {
 describe("dead opening play", () => {
   function openingHand(turn: number, active: "p1" | "p2", cardNumber: string) {
     return scenario()
-      .decks(
-        "OP09-062#6",
-        "OP12-020#11",
-      )
+      .decks("OP09-062#6", "OP12-020#11")
       .seed("format-dead-opening-play")
       .bareTable()
       .atTurn(turn, { active })
@@ -194,10 +182,7 @@ describe("dead opening play", () => {
 describe("pre-combat attachment", () => {
   function openingTurn(turn: number, active: "p1" | "p2") {
     return scenario()
-      .decks(
-        "OP11-062#10",
-        "OP12-020#11",
-      )
+      .decks("OP11-062#10", "OP12-020#11")
       .seed("format-pre-combat-attachment")
       .bareTable()
       .atTurn(turn, { active })
@@ -246,10 +231,7 @@ describe("pre-combat attachment", () => {
 
   it("leaves an opening Character attachment alone", () => {
     const game = scenario()
-      .decks(
-        "OP11-062#10",
-        "OP12-020#11",
-      )
+      .decks("OP11-062#10", "OP12-020#11")
       .seed("format-pre-combat-attachment-2")
       .bareTable()
       .atTurn(1, { active: "p1" })
@@ -263,10 +245,7 @@ describe("pre-combat attachment", () => {
 describe("dead ramp", () => {
   function robinAttacks(donDeck: number) {
     const game = scenario()
-      .decks(
-        "OP09-062#6",
-        "ST21-001#20",
-      )
+      .decks("OP09-062#6", "ST21-001#20")
       .seed("format-dead-ramp")
       .bareTable()
       .atTurn(9, { active: "p1" })
@@ -325,10 +304,7 @@ describe("dead ramp", () => {
 describe("capped ramp", () => {
   function robinAttacks(donDeck: number) {
     const game = scenario()
-      .decks(
-        "OP09-062#6",
-        "ST21-001#20",
-      )
+      .decks("OP09-062#6", "ST21-001#20")
       .seed("format-capped-ramp")
       .bareTable()
       .atTurn(9, { active: "p1" })
@@ -400,10 +376,7 @@ describe("inert activation detection", () => {
 
   function rageTurn(opponentBoard: ReturnType<typeof character>[] = []) {
     return scenario()
-      .decks(
-        "OP17-079#24",
-        "ST21-001#20",
-      )
+      .decks("OP17-079#24", "ST21-001#20")
       .seed("format-inert-rage")
       .bareTable()
       .atTurn(1, { active: "p1" })
@@ -443,10 +416,7 @@ describe("inert activation detection", () => {
 
   function bounceInto(opponentBoard: ReturnType<typeof character>[]) {
     return scenario()
-      .decks(
-        "OP17-039#30",
-        "ST21-001#20",
-      )
+      .decks("OP17-039#30", "ST21-001#20")
       .seed("format-inert-bounce")
       .bareTable()
       .atTurn(7, { active: "p1" })
@@ -478,10 +448,7 @@ describe("inert activation detection", () => {
   function impactDial(options: { life: number }) {
     return (
       scenario()
-        .decks(
-          "OP17-079#24",
-          "ST21-001#20",
-        )
+        .decks("OP17-079#24", "ST21-001#20")
         .seed("format-inert-durable")
         .bareTable()
         .atTurn(1, { active: "p1" })
@@ -516,10 +483,7 @@ describe("inert activation detection", () => {
 
   function kongGun(opponentBoard: ReturnType<typeof character>[]) {
     return scenario()
-      .decks(
-        "OP13-004#7",
-        "ST21-001#20",
-      )
+      .decks("OP13-004#7", "ST21-001#20")
       .seed("format-inert-kong")
       .bareTable()
       .atTurn(9, { active: "p1" })
@@ -551,19 +515,15 @@ describe("inert activation detection", () => {
 
   it("plays something else rather than burning the Event for nothing", async () => {
     const observation = observe(rageTurn().state, "p1");
-    const action = await createRulesAgent(
-      "OP17-079#24",
-    ).chooseAction(observation);
+    const action =
+      await createRulesAgent("OP17-079#24").chooseAction(observation);
     expect(action.type).not.toBe("activate-main");
   });
 
   describe("a price in front of the payoff", () => {
     function aslTurn(opponentBoard: ReturnType<typeof character>[] = []) {
       return scenario()
-        .decks(
-          "OP16-001#23",
-          "ST21-001#20",
-        )
+        .decks("OP16-001#23", "ST21-001#20")
         .seed("format-inert-asl")
         .bareTable()
         .atTurn(1, { active: "p1" })
@@ -603,10 +563,7 @@ describe("inert activation detection", () => {
 
     it("does not flag a price whose neighbour gives a rested DON!!", () => {
       const built = scenario()
-        .decks(
-          "OP16-001#23",
-          "ST21-001#20",
-        )
+        .decks("OP16-001#23", "ST21-001#20")
         .seed("format-inert-camie")
         .bareTable()
         .atTurn(1, { active: "p1" })
@@ -622,10 +579,7 @@ describe("inert activation detection", () => {
 
     it("does not flag a price whose neighbour draws", () => {
       const built = scenario()
-        .decks(
-          "OP16-001#23",
-          "ST21-001#20",
-        )
+        .decks("OP16-001#23", "ST21-001#20")
         .seed("format-inert-mr3")
         .bareTable()
         .atTurn(1, { active: "p1" })
@@ -644,10 +598,7 @@ describe("inert activation detection", () => {
 describe("don-reservation: the last payable DON!! and the ability it completes", () => {
   const lastPayableDon = (leaderAttached: number) =>
     scenario()
-      .decks(
-        "OP13-004#7",
-        "OP12-020#11",
-      )
+      .decks("OP13-004#7", "OP12-020#11")
       .seed("don-reservation-aura")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -689,10 +640,7 @@ describe("don-reservation: the last payable DON!! and the ability it completes",
 
   it("reserves it for a Leader whose [DON!! xN] buys one unit", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("don-reservation-single-unit")
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -720,10 +668,7 @@ describe("don-reservation: the last payable DON!! and the ability it completes",
 describe("dead ramp trigger detection", () => {
   function gammaKnifeFlip(donDeck: number) {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP15-058#25",
-      )
+      .decks("ST21-001#20", "OP15-058#25")
       .seed("format-dead-ramp-trigger")
       .bareTable()
       .atTurn(9, { active: "p1" })
@@ -783,9 +728,9 @@ describe("dead ramp trigger detection", () => {
 
   it("takes the Life card into hand instead, through the deck's own agent", async () => {
     const game = gammaKnifeFlip(0);
-    const action = await createRulesAgent(
-      "OP15-058#25",
-    ).chooseAction(observe(game.state, "p2"));
+    const action = await createRulesAgent("OP15-058#25").chooseAction(
+      observe(game.state, "p2"),
+    );
     expect(action).toMatchObject({ type: "resolve-trigger", optionId: "skip" });
 
     game.submit(action);
@@ -796,9 +741,9 @@ describe("dead ramp trigger detection", () => {
 
   it("still activates the Trigger when a DON!! is there to add", async () => {
     const game = gammaKnifeFlip(1);
-    const action = await createRulesAgent(
-      "OP15-058#25",
-    ).chooseAction(observe(game.state, "p2"));
+    const action = await createRulesAgent("OP15-058#25").chooseAction(
+      observe(game.state, "p2"),
+    );
     expect(action).toMatchObject({
       type: "resolve-trigger",
       optionId: "activate",
@@ -812,10 +757,7 @@ describe("a [DON!! xN] the turn cannot reach", () => {
   function yamatoTurn(activeDon: number) {
     return (
       scenario()
-        .decks(
-          "OP06-022#7",
-          "ST21-001#20",
-        )
+        .decks("OP06-022#7", "ST21-001#20")
         .seed("don-shortfall-yamato")
         .bareTable()
         .atTurn(3, { active: "p1" })
@@ -869,9 +811,7 @@ describe("a [DON!! xN] the turn cannot reach", () => {
 
   it("puts the last DON!! on the Leader instead, through the deck's own agent", async () => {
     const game = yamatoTurn(1);
-    const agent = createRulesAgent(
-      "OP06-022#7",
-    );
+    const agent = createRulesAgent("OP06-022#7");
     const attachments: string[] = [];
     for (let step = 0; step < 12; step += 1) {
       const observation = observe(game.state, "p1");

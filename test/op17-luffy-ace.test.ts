@@ -10,8 +10,7 @@ import { character, covers, instance, scenario } from "./support/index.js";
 
 const DECK = "ST30-001#25";
 const OPPONENT = "ST21-001#20";
-const COMMUNITY_LIST =
-  "ST30-001#6";
+const COMMUNITY_LIST = "ST30-001#6";
 
 const table = (seed: string) =>
   scenario()

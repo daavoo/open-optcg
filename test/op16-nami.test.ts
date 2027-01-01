@@ -52,9 +52,7 @@ function scenario(): GameState {
 
 describe("OP16 Blue/Yellow Nami profile", () => {
   it("loads LA/Smile's exact 50-card list", () => {
-    const manifest = requireSupportedDeck(
-      "OP11-041#14",
-    );
+    const manifest = requireSupportedDeck("OP11-041#14");
     const deck = loadDeck(manifest.id);
 
     expect(manifest.leader).toBe("OP11-041");

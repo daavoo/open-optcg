@@ -2,8 +2,7 @@ import type { DeckStrategyDossier } from "./types.js";
 
 export const eb02LuffyTournamentDossier: DeckStrategyDossier = {
   version: 1,
-  deckId:
-    "EB02-010#4",
+  deckId: "EB02-010#4",
   archetype:
     "Green/Purple {Straw Hat Crew} rest-control behind EB02-010, as a Store Championship winner builds it: return DON!! through the Leader, Mamaragan and Gum-Gum Giant to stay under your opponent's DON!! count, rest and lock their board, and swing with a [Double Attack] OP13-118 Luffy.",
   gamePlan: [

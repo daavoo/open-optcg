@@ -83,7 +83,9 @@ export function createSwissTournament(
   const others: TournamentPlayer[] = opponents.map((opponent, index) => {
     const manifest = deckManifestFor(opponent.deckId, savedDecks);
     if (!manifest) {
-      throw new Error(`Deck "${opponent.deckId}" for ${opponent.name} was not found.`);
+      throw new Error(
+        `Deck "${opponent.deckId}" for ${opponent.name} was not found.`,
+      );
     }
     return {
       seat: index + 1,
@@ -114,9 +116,8 @@ export function createSwissTournament(
 }
 
 export function wins(tournament: SwissTournament, seat: number): number {
-  return tournament.rounds
-    .flat()
-    .filter((table) => table.winner === seat).length;
+  return tournament.rounds.flat().filter((table) => table.winner === seat)
+    .length;
 }
 
 export function losses(tournament: SwissTournament, seat: number): number {
@@ -254,10 +255,7 @@ function pairNextRound(tournament: SwissTournament): TournamentTable[] {
 
   let order: number[];
   if (roundNumber === 1) {
-    order = shuffle(
-      activeSeats,
-      seedRng(`${tournament.seed}:round-1`),
-    ).items;
+    order = shuffle(activeSeats, seedRng(`${tournament.seed}:round-1`)).items;
   } else {
     const buckets = new Map<number, number[]>();
     for (const seat of activeSeats) {

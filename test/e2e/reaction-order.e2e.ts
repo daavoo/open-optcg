@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures.js";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { recordedDeck } from "./recorded-decks.js";
 
 const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
@@ -16,7 +17,8 @@ test("simultaneous DON!!-returned clauses ask which resolves first", async ({
     version: 1,
     config: {
       p1Deck: "custom",
-      p2Deck: "OP12-020#11",
+      p2Deck: "(Green) Roronoa Zoro - Starter Deck 32",
+      p2CustomDeck: recordedDeck("(Green) Roronoa Zoro - Starter Deck 32"),
       p1CustomDeck: {
         id: "Luffy Pudding Kid",
         leader: "OP09-061",

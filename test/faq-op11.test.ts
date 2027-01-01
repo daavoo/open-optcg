@@ -1030,10 +1030,7 @@ describe("FAQ OP11-092 Helmeppo", () => {
 describe("FAQ OP11-097 After All These Years I'm Losing My Edge!!!", () => {
   const edgeCounter = (seed: string, trash: number) =>
     scenario()
-      .decks(
-        "OP11-001#5",
-        ST32,
-      )
+      .decks("OP11-001#5", ST32)
       .seed(seed)
       .atTurn(12, { active: "p2" })
       .bareTable()

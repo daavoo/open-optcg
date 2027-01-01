@@ -11,10 +11,7 @@ import {
 
 const table = (seed: string) =>
   scenario()
-    .decks(
-      "ST21-001#20",
-      "OP12-020#11",
-    )
+    .decks("ST21-001#20", "OP12-020#11")
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable();
@@ -586,10 +583,7 @@ describe("OP14-016 X.Drake", () => {
 
   it("saves a Supernovas body for the price of the Leader's power", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op14-016-replace")
       .atTurn(12, { active: "p2" })
       .bareTable()
@@ -627,10 +621,7 @@ describe("OP14-016 X.Drake", () => {
 
   it("is not offered against battle destruction, which is no effect at all", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op14-016-battle")
       .atTurn(12, { active: "p2" })
       .bareTable()

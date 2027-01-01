@@ -68,26 +68,10 @@ describe("archetype coverage", () => {
 
 describe("derived tactics facts", () => {
   const pairs: ReadonlyArray<readonly [string, string, string]> = [
-    [
-      "ST21-001#20",
-      "OP11-062#10",
-      "tactics-ST31",
-    ],
-    [
-      "OP12-040#9",
-      "OP10-099#12",
-      "tactics-ST33",
-    ],
-    [
-      "OP15-058#25",
-      "OP12-020#11",
-      "tactics-OP16-ENEL-SHONEN",
-    ],
-    [
-      "OP11-041#14",
-      "OP13-004#34",
-      "tactics-OP16-NAMI-6738",
-    ],
+    ["ST21-001#20", "OP11-062#10", "tactics-ST31"],
+    ["OP12-040#9", "OP10-099#12", "tactics-ST33"],
+    ["OP15-058#25", "OP12-020#11", "tactics-OP16-ENEL-SHONEN"],
+    ["OP11-041#14", "OP13-004#34", "tactics-OP16-NAMI-6738"],
   ];
 
   it("holds its invariants across real games", () => {

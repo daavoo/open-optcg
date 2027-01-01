@@ -40,7 +40,7 @@ describe("ST31 online upgrade card support", () => {
 
   it("draws exactly one card when Sanji is K.O.'d", () => {
     const built = scenario()
-      .decks("(Red) Monkey.D.Luffy - Starter Deck 31", "FIXTURE-BLUE")
+      .decks("ST21-001#20", "FIXTURE-BLUE")
       .seed("st31-upgrades-seed")
       .atTurn(P2_TURN, { active: "p2" })
       .withBoard("p1", [character("upgrade", "OP10-005", { rested: true })])

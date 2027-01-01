@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "./fixtures.js";
 import { pathToFileURL } from "node:url";
 import { editBuild, showBuild } from "./deck-picker.js";
+import { recordedDecks } from "./recorded-decks.js";
 
 /**
  * A serialisable rectangle. `DOMRect.toJSON()` is typed `any`, so the browser
@@ -1097,9 +1098,7 @@ test("a new deck asks how to start: from a Leader, or from a base deck", async (
   await expect(
     page.getByRole("heading", { name: "Choose a base deck" }),
   ).toBeVisible();
-  await page
-    .locator('[data-pick-base="OP12-040#9"]')
-    .click();
+  await page.locator('[data-pick-base^="OP12-040#"]').click();
   await expect(
     page.getByRole("heading", { name: "Deck editor" }),
   ).toBeVisible();
@@ -1686,8 +1685,10 @@ test("targeted Main actions show their recipient cards", async ({ page }) => {
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "ST21-001#20",
-      p2Deck: "OP12-020#11",
+      ...recordedDecks(
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+        "(Green) Roronoa Zoro - Starter Deck 32",
+      ),
       p1Controller: "human",
       p2Controller: "human",
       seed: "browser-parity-v1",
@@ -1771,8 +1772,10 @@ test("opponent DON attachments name and show their recipient", async ({
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "OP11-041#14",
-      p2Deck: "ST21-001#20",
+      ...recordedDecks(
+        "(Blue/Yellow) Nami - Official Feature Deck",
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+      ),
       p1Controller: "human",
       p2Controller: "rules",
       seed: "1",
@@ -1832,8 +1835,10 @@ test("an attack picks its target on the board, and can be backed out of", async 
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "OP11-041#14",
-      p2Deck: "ST21-001#20",
+      ...recordedDecks(
+        "(Blue/Yellow) Nami - Official Feature Deck",
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+      ),
       p1Controller: "human",
       p2Controller: "rules",
       seed: "1",
@@ -1904,8 +1909,10 @@ test("opponent power changes name the source and target cards", async ({
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "OP11-041#14",
-      p2Deck: "ST21-001#20",
+      ...recordedDecks(
+        "(Blue/Yellow) Nami - Official Feature Deck",
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+      ),
       p1Controller: "human",
       p2Controller: "rules",
       seed: "1-53",

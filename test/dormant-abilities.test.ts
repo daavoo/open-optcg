@@ -4,10 +4,7 @@ import { character, scenario } from "./support/index.js";
 
 function trapPosition() {
   return scenario()
-    .decks(
-      "ST21-001#20",
-      "OP12-020#11",
-    )
+    .decks("ST21-001#20", "OP12-020#11")
     .seed("dormant-leader-gift")
     .atTurn(7, { active: "p1" })
     .withBoard("p1", [character("luffy", "ST31-004", { playedTurn: 7 })])

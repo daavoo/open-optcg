@@ -4,8 +4,7 @@ import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { character, copies, instance, scenario } from "./support/index.js";
 
-const LUFFY =
-  "OP13-001#0";
+const LUFFY = "OP13-001#0";
 /** Katakuri, so no matchup module intercepts ahead of the deck's own rules. */
 const OPPONENT = "OP11-062#10";
 const LEADER = "OP13-001";

@@ -73,10 +73,7 @@ describe("off-field replacement protection on non-K.O. removal", () => {
   it("OP14-016 X.Drake saves a {Supernovas} Character from OP06-058 bottom-decking", () => {
     covers("OP14-016", "[Opponent's Turn]");
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op14-016-off-field")
       .atTurn(9, { active: "p2" })
       .bareTable()

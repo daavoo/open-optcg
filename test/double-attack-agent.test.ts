@@ -12,10 +12,7 @@ import { character, instance, scenario, type Game } from "./support/index.js";
 function traceEighteenTurnNine(): Game {
   return (
     scenario()
-      .decks(
-        "ST21-001#20",
-        "OP16-001#23",
-      )
+      .decks("ST21-001#20", "OP16-001#23")
       .seed("trace-18-turn-9")
       .atTurn(9, { active: "p2" })
       .bareTable()

@@ -9,10 +9,7 @@ describe("[On Play] across play paths", () => {
 
   it("fires an imperative clause for a card an effect put on the field", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "ST21-001#20",
-      )
+      .decks("ST21-001#20", "ST21-001#20")
       .seed("on-play-dispatch")
       .atTurn(4, { active: "p2" })
       .withBoard("p1", [character("zoro", "ST21-015", { rested: true })])
@@ -54,10 +51,7 @@ describe("[On Play] across play paths", () => {
 
   it("keeps the nested [On Play] with the player whose card it is", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "ST21-001#20",
-      )
+      .decks("ST21-001#20", "ST21-001#20")
       .seed("nested-on-play-chooser")
       .atTurn(4, { active: "p2" })
       .withBoard("p1", [character("zoro", "ST21-015")])

@@ -268,10 +268,7 @@ describe("ST21-015 Roronoa Zoro gains [Rush] from the Leader's gift", () => {
 
   function zoroPlayed() {
     const game = position()
-      .decks(
-        "ST21-001#7",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#7", "OP12-020#11")
       .seed("st21-015-rush")
       .atTurn(3, { active: "p1" })
       .bareTable()

@@ -11,6 +11,8 @@ import {
   type SampleGame,
 } from "../packages/web/src/analytics.js";
 import { buildSampleDownload } from "../packages/web/src/analytics-sample.js";
+import { escapeHtml } from "../packages/web/src/card-text.js";
+import { deckShortName } from "../packages/web/src/deck-labels.js";
 import { BrowserGameController } from "../packages/web/src/controller.js";
 import { parseExportedMatch } from "../packages/web/src/diagnostics.js";
 import {
@@ -200,7 +202,9 @@ describe("sample download button", () => {
     };
     const html = render(state, ctx);
     expect(html).toMatch(/id="sim-sample"[^>]*>.*Download sample \(3 of 4\)/s);
-    expect(html).toContain("No game: ST36 never won going second");
+    expect(html).toContain(
+      escapeHtml(`No game: ${deckShortName(KID, {})} never won going second`),
+    );
     expect(html).not.toMatch(/id="sim-sample"[^>]* disabled/);
   });
 

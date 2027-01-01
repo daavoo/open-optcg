@@ -411,9 +411,7 @@ describe("LLM agent", () => {
       const agent = new LlmAgent(client, context);
       const own = Object.keys(created.cardFacts).find(
         (cardNumber) =>
-          deckManifests["ST21-001#20"]!.cards[
-            cardNumber
-          ] !== undefined,
+          deckManifests["ST21-001#20"]!.cards[cardNumber] !== undefined,
       );
       expect(own).toBeDefined();
       loadPrintedText({
@@ -446,9 +444,7 @@ describe("LLM agent", () => {
       });
       const own = Object.keys(created.cardFacts).find(
         (cardNumber) =>
-          deckManifests["ST21-001#20"]!.cards[
-            cardNumber
-          ] !== undefined,
+          deckManifests["ST21-001#20"]!.cards[cardNumber] !== undefined,
       )!;
       loadPrintedText({
         [own]: { effect: "[On Play] SENTINEL CLAUSE", trigger: "" },
@@ -505,9 +501,7 @@ describe("LLM agent", () => {
   });
 
   it("provides ST32-specific Zoro sequencing and defense guidance", () => {
-    const dossier = deckStrategyDossier(
-      "OP12-020#11",
-    );
+    const dossier = deckStrategyDossier("OP12-020#11");
 
     expect(dossier.archetype).toContain("rested-DON!! engine");
     expect(dossier.gamePlan.join(" ")).toContain(
@@ -1211,10 +1205,7 @@ describe("LLM agent", () => {
 
   it("counts given DON!! into what each seat can spend next turn", async () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("llm-don-next-turn")
       .atTurn(8, { active: "p2" })
       .withBoard("p2", [character("zoro", "ST32-004")])
@@ -1236,10 +1227,7 @@ describe("LLM agent", () => {
 
   it("subtracts DON!! an effect holds back from the seat's next Refresh", async () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("llm-don-held")
       .atTurn(11, { active: "p1" })
       .bareTable()
@@ -1575,10 +1563,7 @@ describe("LLM agent", () => {
 
   it("says outright that a Character played this turn cannot attack", async () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("llm-summoning-sick")
       .atTurn(3, { active: "p1" })
       .withHand("p1", [instance("fresh", "ST31-003")])
@@ -1606,10 +1591,7 @@ describe("LLM agent", () => {
 
   it("names an ability the board holds and cannot use, and the keyword it would switch on", async () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("llm-dormant-leader-gift")
       .atTurn(7, { active: "p1" })
       .withBoard("p1", [character("luffy", "ST31-004", { playedTurn: 7 })])
@@ -1635,10 +1617,7 @@ describe("LLM agent", () => {
 
   it("says outright that a [Rush: Character] body cannot reach the Leader", async () => {
     const game = scenario()
-      .decks(
-        "EB04-001#13",
-        "ST21-001#20",
-      )
+      .decks("EB04-001#13", "ST21-001#20")
       .seed("llm-rush-character")
       .atTurn(11, { active: "p1" })
       .withHand("p1", [instance("fresh", "EB04-007")])

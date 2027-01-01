@@ -185,8 +185,7 @@ describe("area-replacement-choice", () => {
 });
 
 describe("replacement-blocker", () => {
-  const ROBIN =
-    "OP09-062#6";
+  const ROBIN = "OP09-062#6";
   const YAMATO = "OP17-074";
   const BRULEE = "ST34-003";
   const DAIFUKU = "OP17-107";
@@ -297,8 +296,7 @@ describe("replacement-blocker", () => {
 });
 
 describe("board-replacement-cost prices the body the choice will give up", () => {
-  const ROBIN =
-    "OP09-062#6";
+  const ROBIN = "OP09-062#6";
   const YAMATO = "OP17-074";
   const BRULEE = "ST34-003";
   const LINLIN = "OP17-112";
@@ -352,8 +350,7 @@ describe("board-replacement-cost prices the body the choice will give up", () =>
 });
 
 describe("a replacement raised by a card program", () => {
-  const ROBIN =
-    "OP09-062#6";
+  const ROBIN = "OP09-062#6";
 
   function afterPerospero(): {
     observation: GameObservation;

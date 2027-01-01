@@ -129,8 +129,7 @@ describe("deck editor rules", () => {
         .errors,
     ).toContain("OP01-002 and EB05-001 cannot be included in the same deck.");
 
-    const upLuffy =
-      deckManifests["OP11-040#0"]!;
+    const upLuffy = deckManifests["OP11-040#0"]!;
     const withKatakuri = { ...upLuffy.cards };
     delete withKatakuri["EB01-061"];
     withKatakuri["OP11-067"] = 1;
@@ -153,8 +152,7 @@ describe("deck editor rules", () => {
       }).errors,
     ).toContain("OP11-040 and OP08-069 cannot be included in the same deck.");
 
-    const redLaw =
-      deckManifests["OP14-001#8"]!;
+    const redLaw = deckManifests["OP14-001#8"]!;
     expect(validateDeck(redLaw).errors).toEqual([]);
   });
 });
@@ -166,9 +164,7 @@ function editableDeck(deckId: string) {
 
 describe("deck overview analytics", () => {
   it("counts a shipped deck's curve, types, Counters and abilities", () => {
-    const analytics = deckAnalytics(
-      deckFromBase("ST21-001#20"),
-    );
+    const analytics = deckAnalytics(deckFromBase("ST21-001#20"));
 
     expect(analytics.total).toBe(50);
     expect(analytics.curve.map((bucket) => bucket.count)).toEqual([
@@ -215,40 +211,25 @@ describe("deck overview analytics", () => {
   });
 
   it("separates a deck built on the Leader's types from a pile of good cards", () => {
-    const tribal = deckAnalytics(
-      deckFromBase("ST21-001#20"),
-    );
+    const tribal = deckAnalytics(deckFromBase("ST21-001#20"));
     expect(tribal.leaderTypes).toContain("Straw Hat Crew");
     expect(tribal.sharedType).toBe(50);
 
-    const pile = deckAnalytics(
-      editableDeck("OP13-004#7"),
-    );
+    const pile = deckAnalytics(editableDeck("OP13-004#7"));
     expect(pile.sharedType).toBe(0);
   });
 
   it("counts a name link to the Leader from either end", () => {
-    expect(
-      deckAnalytics(editableDeck("OP16-001#23"))
-        .named,
-    ).toBeGreaterThan(0);
-    expect(
-      deckAnalytics(
-        editableDeck("OP17-001#13"),
-      ).named,
-    ).toBeGreaterThan(0);
+    expect(deckAnalytics(editableDeck("OP16-001#23")).named).toBeGreaterThan(0);
+    expect(deckAnalytics(editableDeck("OP17-001#13")).named).toBeGreaterThan(0);
   });
 
   it("splits a two-coloured deck by its Leader's colours, and a mono deck not at all", () => {
-    const dual = deckAnalytics(
-      deckFromBase("OP13-004#34"),
-    );
+    const dual = deckAnalytics(deckFromBase("OP13-004#34"));
     expect(dual.colors.map(({ color }) => color)).toEqual(["Red", "Black"]);
     expect(dual.colors.reduce((sum, { count }) => sum + count, 0)).toBe(50);
 
-    const mono = deckAnalytics(
-      deckFromBase("ST21-001#20"),
-    );
+    const mono = deckAnalytics(deckFromBase("ST21-001#20"));
     expect(mono.colors).toHaveLength(1);
   });
 

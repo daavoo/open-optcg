@@ -16,10 +16,7 @@ import {
 
 const table = (seed: string) =>
   scenario()
-    .decks(
-      "ST21-001#20",
-      "OP12-020#11",
-    )
+    .decks("ST21-001#20", "OP12-020#11")
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable();
@@ -1452,10 +1449,7 @@ describe("OP15 Red removal Events", () => {
 
   it("OP15-021's [Counter] half takes the same discount", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op15-021-counter-price")
       .atTurn(11, { active: "p2" })
       .bareTable()
@@ -1886,10 +1880,7 @@ describe("OP15 Krieg feature deck", () => {
 
   it("OP15-003 trashes a small body from hand instead of being K.O.'d", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op15-003-replace")
       .atTurn(12, { active: "p2" })
       .bareTable()
@@ -1918,10 +1909,7 @@ describe("OP15 Krieg feature deck", () => {
 
   it("OP15-009 pays the Leader's power to keep a body on the field", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op15-009-replace")
       .atTurn(12, { active: "p2" })
       .bareTable()
@@ -1984,10 +1972,7 @@ describe("OP15 Krieg feature deck", () => {
 
   it("OP15-037 draws a card off a Life card it is flipped from", () => {
     const game = scenario()
-      .decks(
-        "OP12-020#11",
-        "ST21-001#20",
-      )
+      .decks("OP12-020#11", "ST21-001#20")
       .seed("op15-037-trigger")
       .atTurn(3, { active: "p1" })
       .withDeckTop("p2", [instance("outcome", "OP15-037")])
@@ -2122,10 +2107,7 @@ describe("OP15 Lucy feature deck", () => {
 
   it("OP15-019's Trigger is the debuff instead, and it expires with the turn", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op15-019-trigger")
       .atTurn(5, { active: "p2" })
       .withBoard("p2", [character("attacker", "ST32-004", { playedTurn: 1 })])
@@ -2152,10 +2134,7 @@ describe("OP15 Lucy feature deck", () => {
 
   it("OP15-048 bottoms a card from their hand when K.O.'d on their turn", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op15-048-opponents-turn")
       .atTurn(12, { active: "p2" })
       .bareTable()
@@ -2204,10 +2183,7 @@ describe("OP15 Lucy feature deck", () => {
 
   it("OP15-052 answers removal by bottoming a Character of its controller's choice", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op15-052-replace")
       .atTurn(12, { active: "p2" })
       .bareTable()
@@ -2233,10 +2209,7 @@ describe("OP15 Lucy feature deck", () => {
 
   it("OP15-052 bottoming another Character raises no second replacement", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op15-052-no-regress")
       .atTurn(12, { active: "p2" })
       .bareTable()
@@ -2268,10 +2241,7 @@ describe("OP15 Lucy feature deck", () => {
 
   it("OP15-052 bottoming a later target of the same K.O. answers the whole K.O.", () => {
     const game = scenario()
-      .decks(
-        "OP15-002#6",
-        "OP11-041#14",
-      )
+      .decks("OP15-002#6", "OP11-041#14")
       .seed("op15-052-later-target")
       .atTurn(12, { active: "p2" })
       .bareTable()
@@ -2361,10 +2331,7 @@ describe("OP15 Lucy feature deck", () => {
 
   it("OP15-057 rests and pitches an Event for +2000 on the defender", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("op15-057-defence")
       .atTurn(12, { active: "p2" })
       .bareTable()

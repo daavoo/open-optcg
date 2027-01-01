@@ -126,8 +126,8 @@ export function leaderDeckIds(leader: string): readonly string[] {
   return LEADER_DECK_IDS[leader] ?? [];
 }
 
-export const SELECTABLE_DECK_IDS: readonly string[] = LEADER_IDS.map(
-  (leader) => defaultDeckId(leader),
+export const SELECTABLE_DECK_IDS: readonly string[] = LEADER_IDS.map((leader) =>
+  defaultDeckId(leader),
 );
 
 export const ALL_DECK_IDS: readonly string[] = LEADER_IDS.flatMap(
@@ -200,14 +200,15 @@ const TITLE_COUNTS: ReadonlyMap<string, number> = (() => {
   return counts;
 })();
 
+export function leaderDisplayName(leader: string): string {
+  const title = leaderTitle(leader);
+  return (TITLE_COUNTS.get(title) ?? 0) > 1 ? `${title} [${leader}]` : title;
+}
+
 export function deckDisplayName(deckId: string): string {
   const parsed = parseDeckId(deckId);
   if (!parsed) return deckId;
-  const rawTitle = leaderTitle(parsed.leader);
-  const title =
-    (TITLE_COUNTS.get(rawTitle) ?? 0) > 1
-      ? `${rawTitle} [${parsed.leader}]`
-      : rawTitle;
+  const title = leaderDisplayName(parsed.leader);
   return deckId === defaultDeckId(parsed.leader)
     ? title
     : `${title} #${String(parsed.index)}`;

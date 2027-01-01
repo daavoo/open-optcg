@@ -1842,6 +1842,7 @@ describe("EB03-042 Koala", () => {
 
   it("replaces itself out of the trash when the opponent kills it", () => {
     const game = defending("eb03-042-on-ko")
+      .withHand("p1", [])
       .withBoard("p1", [character("koala", "EB03-042", { rested: true })])
       .withTrash("p1", [
         instance("ra", "OP12-093"),

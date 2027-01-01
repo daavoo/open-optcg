@@ -5,19 +5,13 @@ import { character, copies, instance, scenario } from "./support/index.js";
 describe("test/support scenario builder", () => {
   it("starts in mulligan and keeps both hands through legal actions", () => {
     const raw = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("support")
       .build();
     expect(raw.state.phase).toBe("mulligan");
 
     const kept = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("support")
       .keepBothHands()
       .build();
@@ -28,10 +22,7 @@ describe("test/support scenario builder", () => {
 
   it("reaches a later turn by passing, so DON!! matches real play", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("support-turn")
       .atTurn(3, { active: "p1" })
       .build();
@@ -45,10 +36,7 @@ describe("test/support scenario builder", () => {
 
   it("keeps the ten-DON!! total when a scenario places DON!! on the field", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("support-don")
       .keepBothHands()
       .withDon("p1", { active: 3, leaderAttached: 1 })
@@ -67,10 +55,7 @@ describe("test/support scenario builder", () => {
   it("rejects a position the engine could never produce", () => {
     expect(() =>
       scenario()
-        .decks(
-          "ST21-001#20",
-          "OP12-020#11",
-        )
+        .decks("ST21-001#20", "OP12-020#11")
         .seed("support-invalid")
         .keepBothHands()
         .withBoard(
@@ -85,10 +70,7 @@ describe("test/support scenario builder", () => {
 
   it("matches play-card by printed card number", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("support-play")
       .atTurn(3, { active: "p1" })
       .withHand("p1", [instance("target", "ST31-003")])
@@ -107,10 +89,7 @@ describe("test/support scenario builder", () => {
 
   it("names the offered actions when nothing matches", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("support-miss")
       .keepBothHands()
       .build();

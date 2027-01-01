@@ -6,10 +6,7 @@ describe("OP17-119 Loki's budget reads current cost", () => {
   covers("OP17-119", "[On Play]");
   it("excludes a Character OP09-061 raised past the budget", () => {
     const game = scenario()
-      .decks(
-        "OP17-079#24",
-        "OP09-061#17",
-      )
+      .decks("OP17-079#24", "OP09-061#17")
       .atTurn(4, { active: "p2" })
       .bareTable()
       .withLeader("p2", "OP09-061")

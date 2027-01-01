@@ -11,10 +11,7 @@ import { character, copies, scenario, type Game } from "./support/index.js";
 
 function boardWithBlockers(active: "p1" | "p2" = "p1"): Game {
   return scenario()
-    .decks(
-      "ST21-001#20",
-      "OP16-001#23",
-    )
+    .decks("ST21-001#20", "OP16-001#23")
     .seed("turn-brief-answers")
     .atTurn(7, { active })
     .bareTable()
@@ -35,10 +32,7 @@ function boardWithBlockers(active: "p1" | "p2" = "p1"): Game {
 
 function restedChopper(): Game {
   return scenario()
-    .decks(
-      "ST21-001#20",
-      "OP16-001#23",
-    )
+    .decks("ST21-001#20", "OP16-001#23")
     .seed("turn-brief-answers-rested")
     .atTurn(7, { active: "p1" })
     .bareTable()
@@ -140,10 +134,7 @@ describe("the answers half of the turn brief", () => {
 
   it("says nothing about a subtraction there is no Blocker for", async () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP16-001#23",
-      )
+      .decks("ST21-001#20", "OP16-001#23")
       .seed("turn-brief-answers-blockerless")
       .atTurn(7, { active: "p1" })
       .bareTable()
@@ -160,10 +151,7 @@ describe("the answers half of the turn brief", () => {
 
   it("says nothing when the Blockers cover every projected attacker", async () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP16-001#23",
-      )
+      .decks("ST21-001#20", "OP16-001#23")
       .seed("turn-brief-answers-covered")
       .atTurn(7, { active: "p1" })
       .bareTable()

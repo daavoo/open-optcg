@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures.js";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { recordedDecks } from "./recorded-decks.js";
 
 const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
@@ -15,8 +16,10 @@ test("a top-or-bottom placement offers both ends, in the composed order", async 
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "OP15-058#25",
-      p2Deck: "ST21-001#20",
+      ...recordedDecks(
+        "(Purple) Enel - Official Feature Deck",
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+      ),
       p1Controller: "human",
       p2Controller: "rules",
       seed: "1",

@@ -53,10 +53,7 @@ describe("search tables", () => {
 
   it("orders by position, best first", () => {
     const game = scenario()
-      .decks(
-        "ST30-001#25",
-        "OP11-062#10",
-      )
+      .decks("ST30-001#25", "OP11-062#10")
       .seed("search-values")
       .atTurn(9, { active: "p1" })
       .bareTable()

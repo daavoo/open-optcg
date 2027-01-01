@@ -8,8 +8,7 @@ import {
 } from "@one-piece-sim/decks";
 import { trainingManifest } from "../ml/bridge/decks.js";
 
-const LIST =
-  "OP13-001#0";
+const LIST = "OP13-001#0";
 const REPLACED = "OP13-001#23";
 const LEADER = "OP13-001";
 

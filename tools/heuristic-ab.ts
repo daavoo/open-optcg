@@ -1,8 +1,5 @@
 import { GameService } from "@one-piece-sim/engine-core";
-import {
-  SELECTABLE_DECK_IDS,
-  resolveDeck,
-} from "@one-piece-sim/decks";
+import { SELECTABLE_DECK_IDS, resolveDeck } from "@one-piece-sim/decks";
 import {
   acceptsSimulator,
   RegistryRulesAgent,

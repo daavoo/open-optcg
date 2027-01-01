@@ -7,10 +7,7 @@ describe("[Opponent's Turn] governs every clause it prefixes", () => {
 
   const brook = (turn: number, active: "p1" | "p2") =>
     scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed(`brook-${active}-turn`)
       .atTurn(turn, { active })
       .bareTable()
@@ -36,10 +33,7 @@ describe("[Opponent's Turn] governs every clause it prefixes", () => {
 
   it("withholds both halves below 3 given DON!!, defending or not", () => {
     const game = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP12-020#11",
-      )
+      .decks("ST21-001#20", "OP12-020#11")
       .seed("brook-two-don")
       .atTurn(4, { active: "p2" })
       .bareTable()
@@ -57,10 +51,7 @@ describe("[Once Per Turn] is per copy, not per card number", () => {
 
   const table = (frankys: number) =>
     scenario()
-      .decks(
-        "ST21-001#20",
-        "ST21-001#20",
-      )
+      .decks("ST21-001#20", "ST21-001#20")
       .seed(`franky-${frankys}`)
       .atTurn(5, { active: "p1" })
       .bareTable()
@@ -126,10 +117,7 @@ describe("OP10-036 refunds once per copy", () => {
 
   const resting = (peronas: number) =>
     scenario()
-      .decks(
-        "OP12-020#11",
-        "ST21-001#20",
-      )
+      .decks("OP12-020#11", "ST21-001#20")
       .seed(`perona-${peronas}`)
       .atTurn(7, { active: "p1" })
       .bareTable()
@@ -175,10 +163,7 @@ describe("OP12-040's draw reads the type of the card that trashed", () => {
 
   const countering = (event: string) =>
     scenario()
-      .decks(
-        "OP12-040#9",
-        "ST21-001#20",
-      )
+      .decks("OP12-040#9", "ST21-001#20")
       .seed(`kuzan-${event}`)
       .atTurn(6, { active: "p2" })
       .bareTable()

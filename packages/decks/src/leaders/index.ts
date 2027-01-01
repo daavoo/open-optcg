@@ -187,7 +187,9 @@ const FILES: readonly LeaderDeckFile[] = [
 
 export const LEADER_IDS: readonly string[] = FILES.map((file) => file.leader);
 
-export const LEADER_DECKS: Readonly<Record<string, readonly Readonly<Record<string, number>>[]>> =
-  Object.fromEntries(FILES.map((file) => [file.leader, file.decks]));
+export const LEADER_DECKS: Readonly<
+  Record<string, readonly Readonly<Record<string, number>>[]>
+> = Object.fromEntries(FILES.map((file) => [file.leader, file.decks]));
 
-export const DEFAULT_DECK_INDEX: Readonly<Record<string, number>> = defaultsJson;
+export const DEFAULT_DECK_INDEX: Readonly<Record<string, number>> =
+  defaultsJson;

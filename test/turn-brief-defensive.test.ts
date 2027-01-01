@@ -12,10 +12,7 @@ import { character, copies, scenario, type Game } from "./support/index.js";
 function defensiveDecision(): Game {
   return (
     scenario()
-      .decks(
-        "ST21-001#20",
-        "OP16-001#23",
-      )
+      .decks("ST21-001#20", "OP16-001#23")
       .seed("turn-brief-defence")
       .atTurn(7, { active: "p1" })
       .bareTable()

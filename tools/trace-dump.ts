@@ -4,7 +4,6 @@ import { rulesStamp } from "@one-piece-sim/engine-core";
 import {
   playGame,
   type BenchmarkCheckpoint,
-  type BenchmarkDeckId,
 } from "../packages/cli/src/deck-benchmark.js";
 import { buildDiagnosticsJsonl } from "../packages/web/src/diagnostics.js";
 import type {
@@ -80,8 +79,8 @@ for (const [index, row] of selected.entries()) {
   const initialEvents: PublicEvent[] = [];
   const checkpoints: TraceCheckpoint[] = [];
   const played = await playGame(
-    row.p1Deck as BenchmarkDeckId,
-    row.p2Deck as BenchmarkDeckId,
+    row.p1Deck,
+    row.p2Deck,
     row.seed,
     maxActions,
     undefined,

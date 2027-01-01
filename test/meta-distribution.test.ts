@@ -21,7 +21,9 @@ describe("meta distribution data and opponent sampler", () => {
     }
 
     const supported = supportedLeadersList();
-    const overlap = supported.filter((leader) => (META_LEADER_SHARES[leader] ?? 0) > 0);
+    const overlap = supported.filter(
+      (leader) => (META_LEADER_SHARES[leader] ?? 0) > 0,
+    );
     expect(overlap.length).toBeGreaterThan(40);
   });
 
@@ -55,7 +57,12 @@ describe("meta distribution data and opponent sampler", () => {
         [defaultDeck]: { winRate: 0.42, games: 100 },
       },
     };
-    const opponents = sampleTournamentOpponents(3, "bench-seed", fakeStandings, 0);
+    const opponents = sampleTournamentOpponents(
+      3,
+      "bench-seed",
+      fakeStandings,
+      0,
+    );
     for (const opp of opponents) {
       expect(opp.source).toBe("meta");
       expect(opp.deckId).toBe(bestDeckForLeader(opp.leader, fakeStandings));
@@ -67,7 +74,12 @@ describe("meta distribution data and opponent sampler", () => {
     expect(metaOnly.every((o) => o.source === "meta")).toBe(true);
     expect(metaOnly.every((o) => o.metaShare > 0)).toBe(true);
 
-    const allSurprises = sampleTournamentOpponents(25, "all-surprises", null, 1);
+    const allSurprises = sampleTournamentOpponents(
+      25,
+      "all-surprises",
+      null,
+      1,
+    );
     expect(allSurprises.every((o) => o.source === "surprise")).toBe(true);
   });
 

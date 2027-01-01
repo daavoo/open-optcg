@@ -19,8 +19,7 @@ export const NOT_ENGINE_QUESTIONS: Readonly<Record<string, string>> = {};
 
 const ST31 = "ST21-001#20";
 const ZORO = "OP12-020#11";
-const LUFFY =
-  "OP13-001#0";
+const LUFFY = "OP13-001#0";
 const ACE = "OP13-002#14";
 const ROGER = "OP13-003#8";
 const IMU = "OP13-079#10";

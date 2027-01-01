@@ -52,10 +52,7 @@ function st31Turn(options: {
   const life = (player: "p1" | "p2", count: number) =>
     copies(count, "OP11-003", `${player}-life`);
   return scenario()
-    .decks(
-      "ST21-001#20",
-      "OP12-040#9",
-    )
+    .decks("ST21-001#20", "OP12-040#9")
     .seed("archetype-rules")
     .bareTable()
     .atTurn(6, { active: "p1" })
@@ -265,13 +262,8 @@ describe("role reversal", () => {
 });
 
 function posedTurn(
-  self:
-    | "OP12-040#9"
-    | "OP11-062#10"
-    | "OP13-004#34"
-    | "OP10-099#12",
-  opponent:
-    "ST21-001#20" | "OP12-040#9",
+  self: "OP12-040#9" | "OP11-062#10" | "OP13-004#34" | "OP10-099#12",
+  opponent: "ST21-001#20" | "OP12-040#9",
   options: {
     selfLife?: number;
     opponentLife?: number;
@@ -313,13 +305,9 @@ function playScore(
 
 describe("midrange archetype rules", () => {
   it("plays the biggest body the curve allows against a deck that is not control", () => {
-    const game = posedTurn(
-      "OP10-099#12",
-      "ST21-001#20",
-      {
-        hand: [instance("small", "ST36-004"), instance("big", "OP10-101")],
-      },
-    ).build();
+    const game = posedTurn("OP10-099#12", "ST21-001#20", {
+      hand: [instance("small", "ST36-004"), instance("big", "OP10-101")],
+    }).build();
 
     const big = playScore(game.state, "strategy:midrange#play-on-curve", "big");
     const small = playScore(
@@ -332,13 +320,9 @@ describe("midrange archetype rules", () => {
   });
 
   it("says nothing against a control deck, where going wide was measured worse", () => {
-    const game = posedTurn(
-      "OP10-099#12",
-      "OP12-040#9",
-      {
-        hand: [instance("small", "ST36-004"), instance("big", "OP10-101")],
-      },
-    ).build();
+    const game = posedTurn("OP10-099#12", "OP12-040#9", {
+      hand: [instance("small", "ST36-004"), instance("big", "OP10-101")],
+    }).build();
 
     expect(
       contributions(game.state, "strategy:midrange#play-on-curve"),
@@ -346,13 +330,9 @@ describe("midrange archetype rules", () => {
   });
 
   it("refuses to spend DON!! on power while the board is still being built", () => {
-    const game = posedTurn(
-      "OP10-099#12",
-      "ST21-001#20",
-      {
-        hand: [instance("body", "OP10-101")],
-      },
-    ).build();
+    const game = posedTurn("OP10-099#12", "ST21-001#20", {
+      hand: [instance("body", "OP10-101")],
+    }).build();
 
     const attachments = contributions(
       game.state,
@@ -365,13 +345,9 @@ describe("midrange archetype rules", () => {
   });
 
   it("exempts a unit still waiting on its own [DON!! xN] condition", () => {
-    const game = posedTurn(
-      "OP13-004#34",
-      "ST21-001#20",
-      {
-        hand: [instance("body", "ST35-002")],
-      },
-    ).build();
+    const game = posedTurn("OP13-004#34", "ST21-001#20", {
+      hand: [instance("body", "ST35-002")],
+    }).build();
 
     const leaderAttachment = contributions(
       game.state,
@@ -385,19 +361,15 @@ describe("midrange archetype rules", () => {
   });
 
   it("converts the board into Life once it is built and the clock is won", () => {
-    const game = posedTurn(
-      "OP10-099#12",
-      "ST21-001#20",
-      {
-        selfBoard: [
-          character("a", "OP10-101"),
-          character("b", "OP12-113"),
-          character("c", "P-088"),
-          character("d", "P-085"),
-        ],
-        opponentBoard: [character("chip", "OP11-003")],
-      },
-    ).build();
+    const game = posedTurn("OP10-099#12", "ST21-001#20", {
+      selfBoard: [
+        character("a", "OP10-101"),
+        character("b", "OP12-113"),
+        character("c", "P-088"),
+        character("d", "P-085"),
+      ],
+      opponentBoard: [character("chip", "OP11-003")],
+    }).build();
 
     const attacks = contributions(
       game.state,
@@ -411,14 +383,10 @@ describe("midrange archetype rules", () => {
   });
 
   it("has no opinion about attacks before the board is built", () => {
-    const game = posedTurn(
-      "OP10-099#12",
-      "ST21-001#20",
-      {
-        selfBoard: [character("a", "OP10-101")],
-        opponentBoard: [character("chip", "OP11-003")],
-      },
-    ).build();
+    const game = posedTurn("OP10-099#12", "ST21-001#20", {
+      selfBoard: [character("a", "OP10-101")],
+      opponentBoard: [character("chip", "OP11-003")],
+    }).build();
 
     expect(
       contributions(game.state, "strategy:midrange#convert-the-board").filter(
@@ -430,17 +398,13 @@ describe("midrange archetype rules", () => {
 
 describe("control archetype rules", () => {
   it("no longer narrows development to [Blocker]s while losing the race", () => {
-    const game = posedTurn(
-      "OP12-040#9",
-      "ST21-001#20",
-      {
-        opponentBoard: [
-          character("big-a", "OP12-045"),
-          character("big-b", "OP12-045"),
-        ],
-        hand: [instance("blocker", "OP12-050"), instance("body", "OP12-045")],
-      },
-    ).build();
+    const game = posedTurn("OP12-040#9", "ST21-001#20", {
+      opponentBoard: [
+        character("big-a", "OP12-045"),
+        character("big-b", "OP12-045"),
+      ],
+      hand: [instance("blocker", "OP12-050"), instance("body", "OP12-045")],
+    }).build();
 
     const modules = policiesForDeck(
       observe(game.state, "p1").self.leader.cardNumber,
@@ -464,15 +428,11 @@ describe("control archetype rules", () => {
   });
 
   it("blocks a survivable hit at its Life floor rather than absorbing it", () => {
-    const game = posedTurn(
-      "OP12-040#9",
-      "ST21-001#20",
-      {
-        selfLife: 3,
-        selfBoard: [character("blocker", "OP12-050")],
-        opponentBoard: [character("big-a", "OP12-045")],
-      },
-    )
+    const game = posedTurn("OP12-040#9", "ST21-001#20", {
+      selfLife: 3,
+      selfBoard: [character("blocker", "OP12-050")],
+      opponentBoard: [character("big-a", "OP12-045")],
+    })
       .withActiveAttack({
         attackerPlayerId: "p2",
         defenderPlayerId: "p1",
@@ -491,15 +451,11 @@ describe("control archetype rules", () => {
   });
 
   it("leaves the Blocker alone once the hit has already been stopped", () => {
-    const game = posedTurn(
-      "OP12-040#9",
-      "ST21-001#20",
-      {
-        selfLife: 3,
-        selfBoard: [character("blocker", "OP12-050")],
-        opponentBoard: [character("big-a", "OP12-045")],
-      },
-    )
+    const game = posedTurn("OP12-040#9", "ST21-001#20", {
+      selfLife: 3,
+      selfBoard: [character("blocker", "OP12-050")],
+      opponentBoard: [character("big-a", "OP12-045")],
+    })
       .withActiveAttack({
         attackerPlayerId: "p2",
         defenderPlayerId: "p1",
@@ -518,18 +474,14 @@ describe("control archetype rules", () => {
   });
 
   it("leaves a Character-targeted attack alone at the Life floor", () => {
-    const game = posedTurn(
-      "OP12-040#9",
-      "ST21-001#20",
-      {
-        selfLife: 3,
-        selfBoard: [
-          character("blocker", "OP12-050"),
-          character("victim", "OP12-045"),
-        ],
-        opponentBoard: [character("big-a", "OP12-045")],
-      },
-    )
+    const game = posedTurn("OP12-040#9", "ST21-001#20", {
+      selfLife: 3,
+      selfBoard: [
+        character("blocker", "OP12-050"),
+        character("victim", "OP12-045"),
+      ],
+      opponentBoard: [character("big-a", "OP12-045")],
+    })
       .withActiveAttack({
         attackerPlayerId: "p2",
         defenderPlayerId: "p1",
@@ -548,15 +500,11 @@ describe("control archetype rules", () => {
   });
 
   it("leaves the Blocker alone above the Life floor", () => {
-    const game = posedTurn(
-      "OP12-040#9",
-      "ST21-001#20",
-      {
-        selfLife: 4,
-        selfBoard: [character("blocker", "OP12-050")],
-        opponentBoard: [character("big-a", "OP12-045")],
-      },
-    )
+    const game = posedTurn("OP12-040#9", "ST21-001#20", {
+      selfLife: 4,
+      selfBoard: [character("blocker", "OP12-050")],
+      opponentBoard: [character("big-a", "OP12-045")],
+    })
       .withActiveAttack({
         attackerPlayerId: "p2",
         defenderPlayerId: "p1",
@@ -577,14 +525,10 @@ describe("control archetype rules", () => {
 
 describe("deck profiles for ST33 to ST36", () => {
   it("ST33 stops an attacker rather than trading with it", () => {
-    const game = posedTurn(
-      "OP12-040#9",
-      "ST21-001#20",
-      {
-        opponentBoard: [character("attacker", "OP12-045")],
-        hand: [instance("freeze", "OP12-043"), instance("body", "OP12-045")],
-      },
-    ).build();
+    const game = posedTurn("OP12-040#9", "ST21-001#20", {
+      opponentBoard: [character("attacker", "OP12-045")],
+      hand: [instance("freeze", "OP12-043"), instance("body", "OP12-045")],
+    }).build();
 
     const freeze = playScore(
       game.state,
@@ -602,13 +546,9 @@ describe("deck profiles for ST33 to ST36", () => {
   });
 
   it("ST34 buys the DON!! refund before the bigger body", () => {
-    const game = posedTurn(
-      "OP11-062#10",
-      "ST21-001#20",
-      {
-        hand: [instance("ramp", "ST34-002"), instance("body", "OP11-068")],
-      },
-    ).build();
+    const game = posedTurn("OP11-062#10", "ST21-001#20", {
+      hand: [instance("ramp", "ST34-002"), instance("body", "OP11-068")],
+    }).build();
 
     expect(
       playScore(game.state, "strategy:control-katakuri-st34#ramp-first", "ramp")
@@ -624,13 +564,9 @@ describe("deck profiles for ST33 to ST36", () => {
   });
 
   it("ST35 reaches cost 8 through printed text, not printed cost", () => {
-    const game = posedTurn(
-      "OP13-004#34",
-      "ST21-001#20",
-      {
-        hand: [instance("kuma", "ST35-005"), instance("lindbergh", "ST35-002")],
-      },
-    ).build();
+    const game = posedTurn("OP13-004#34", "ST21-001#20", {
+      hand: [instance("kuma", "ST35-005"), instance("lindbergh", "ST35-002")],
+    }).build();
 
     expect(
       playScore(
@@ -649,13 +585,9 @@ describe("deck profiles for ST33 to ST36", () => {
   });
 
   it("ST35 puts the aura's DON!! on the Leader once the condition is met", () => {
-    const game = posedTurn(
-      "OP13-004#34",
-      "ST21-001#20",
-      {
-        selfBoard: [character("kuma", "ST35-005")],
-      },
-    ).build();
+    const game = posedTurn("OP13-004#34", "ST21-001#20", {
+      selfBoard: [character("kuma", "ST35-005")],
+    }).build();
 
     const leaderAttachment = contributions(
       game.state,
@@ -666,11 +598,7 @@ describe("deck profiles for ST33 to ST36", () => {
         entry.action.targetInstanceId === "p1-leader",
     );
     expect(leaderAttachment?.reason).toContain("for the whole board");
-    const withoutEnabler = posedTurn(
-      "OP13-004#34",
-      "ST21-001#20",
-      {},
-    ).build();
+    const withoutEnabler = posedTurn("OP13-004#34", "ST21-001#20", {}).build();
     expect(
       contributions(
         withoutEnabler.state,
@@ -681,16 +609,12 @@ describe("deck profiles for ST33 to ST36", () => {
 
   it("ST35 declines to pay for Life its own Leader is charging it for", () => {
     // Opponent must stay at 1 Life so mustStabilise does not turn off the tested rule.
-    const game = posedTurn(
-      "OP13-004#34",
-      "ST21-001#20",
-      {
-        selfLife: 4,
-        opponentLife: 1,
-        opponentBoard: [character("attacker", "OP12-045")],
-        hand: [instance("counter", "ST35-002"), instance("spare", "OP13-005")],
-      },
-    )
+    const game = posedTurn("OP13-004#34", "ST21-001#20", {
+      selfLife: 4,
+      opponentLife: 1,
+      opponentBoard: [character("attacker", "OP12-045")],
+      hand: [instance("counter", "ST35-002"), instance("spare", "OP13-005")],
+    })
       .withActiveAttack(
         {
           attackerPlayerId: "p2",
@@ -715,16 +639,12 @@ describe("deck profiles for ST33 to ST36", () => {
   });
 
   it("ST35 pays again once Life is below the penalty", () => {
-    const game = posedTurn(
-      "OP13-004#34",
-      "ST21-001#20",
-      {
-        selfLife: 3,
-        opponentLife: 1,
-        opponentBoard: [character("attacker", "OP12-045")],
-        hand: [instance("counter", "ST35-002")],
-      },
-    )
+    const game = posedTurn("OP13-004#34", "ST21-001#20", {
+      selfLife: 3,
+      opponentLife: 1,
+      opponentBoard: [character("attacker", "OP12-045")],
+      hand: [instance("counter", "ST35-002")],
+    })
       .withActiveAttack(
         {
           attackerPlayerId: "p2",
@@ -747,17 +667,13 @@ describe("deck profiles for ST33 to ST36", () => {
   });
 
   it("ST36 keeps a body inside the Leader's restand band", () => {
-    const game = posedTurn(
-      "OP10-099#12",
-      "ST21-001#20",
-      {
-        selfBoard: [character("tiny", "ST36-004")],
-        hand: [
-          instance("in-band", "ST36-002"),
-          instance("out-of-band", "ST36-004"),
-        ],
-      },
-    ).build();
+    const game = posedTurn("OP10-099#12", "ST21-001#20", {
+      selfBoard: [character("tiny", "ST36-004")],
+      hand: [
+        instance("in-band", "ST36-002"),
+        instance("out-of-band", "ST36-004"),
+      ],
+    }).build();
 
     expect(
       playScore(
@@ -776,14 +692,10 @@ describe("deck profiles for ST33 to ST36", () => {
   });
 
   it("ST36 stops wanting one once the band is occupied", () => {
-    const game = posedTurn(
-      "OP10-099#12",
-      "ST21-001#20",
-      {
-        selfBoard: [character("in-band", "ST36-002")],
-        hand: [instance("another", "P-088")],
-      },
-    ).build();
+    const game = posedTurn("OP10-099#12", "ST21-001#20", {
+      selfBoard: [character("in-band", "ST36-002")],
+      hand: [instance("another", "P-088")],
+    }).build();
 
     expect(
       contributions(
@@ -794,16 +706,12 @@ describe("deck profiles for ST33 to ST36", () => {
   });
 
   it("ST36 absorbs a hit while ahead on Life, because its own cards read parity", () => {
-    const game = posedTurn(
-      "OP10-099#12",
-      "ST21-001#20",
-      {
-        selfLife: 4,
-        opponentLife: 2,
-        opponentBoard: [character("attacker", "OP12-045")],
-        hand: [instance("counter", "ST36-001"), instance("spare", "P-088")],
-      },
-    )
+    const game = posedTurn("OP10-099#12", "ST21-001#20", {
+      selfLife: 4,
+      opponentLife: 2,
+      opponentBoard: [character("attacker", "OP12-045")],
+      hand: [instance("counter", "ST36-001"), instance("spare", "P-088")],
+    })
       .withActiveAttack(
         {
           attackerPlayerId: "p2",
@@ -828,16 +736,12 @@ describe("deck profiles for ST33 to ST36", () => {
   });
 
   it("ST36 defends once Life is level", () => {
-    const game = posedTurn(
-      "OP10-099#12",
-      "ST21-001#20",
-      {
-        selfLife: 3,
-        opponentLife: 3,
-        opponentBoard: [character("attacker", "OP12-045")],
-        hand: [instance("counter", "ST36-001")],
-      },
-    )
+    const game = posedTurn("OP10-099#12", "ST21-001#20", {
+      selfLife: 3,
+      opponentLife: 3,
+      opponentBoard: [character("attacker", "OP12-045")],
+      hand: [instance("counter", "ST36-001")],
+    })
       .withActiveAttack(
         {
           attackerPlayerId: "p2",

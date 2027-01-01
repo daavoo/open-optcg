@@ -5,11 +5,8 @@ import type { PlayerId } from "@one-piece-sim/protocol";
 
 import { resolveDeck } from "@one-piece-sim/decks";
 
-const [
-  left = "OP15-058#25",
-  right = "OP11-041#14",
-  seedArg = "100",
-] = process.argv.slice(2);
+const [left = "OP15-058#25", right = "OP11-041#14", seedArg = "100"] =
+  process.argv.slice(2);
 const seeds = Number(seedArg);
 const wins = new Map<string, number>([
   [left, 0],

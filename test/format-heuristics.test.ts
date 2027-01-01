@@ -12,10 +12,7 @@ import { copies, instance, scenario } from "./support/index.js";
 describe("a play veto and a development veto in the same turn", () => {
   function deadlockedTurn() {
     return scenario()
-      .decks(
-        "OP16-080#14",
-        "ST21-001#20",
-      )
+      .decks("OP16-080#14", "ST21-001#20")
       .seed("format-veto-deadlock")
       .bareTable()
       .atTurn(4, { active: "p1" })
@@ -66,10 +63,7 @@ describe("a play veto and a development veto in the same turn", () => {
 
   it("keeps reserving it while the play is one the seat would actually make", () => {
     const game = scenario()
-      .decks(
-        "OP16-080#14",
-        "ST21-001#20",
-      )
+      .decks("OP16-080#14", "ST21-001#20")
       .seed("format-veto-deadlock-open")
       .bareTable()
       .atTurn(4, { active: "p1" })

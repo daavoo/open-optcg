@@ -8,6 +8,7 @@ export default tseslint.config(
       "dist/**",
       "dist-tsc/**",
       "packages/*/dist/**",
+      "packages/engine-core/wasm/**",
       "node_modules/**",
       ".pnpm-store/**",
       "ml/.venv/**",

@@ -60,10 +60,7 @@ function luffyTurn(options: {
 }) {
   const life = (player: "p1" | "p2") => copies(4, "OP16-042", `${player}-life`);
   const scene = scenario()
-    .decks(
-      "OP16-022#18",
-      "OP12-020#6",
-    )
+    .decks("OP16-022#18", "OP12-020#6")
     .seed("op16-luffy-policy")
     .bareTable()
     .atTurn(6, { active: "p1" })
@@ -271,10 +268,7 @@ function characterUnderAttack(options: {
   bodyPower: number;
 }) {
   return scenario()
-    .decks(
-      "OP16-022#18",
-      "OP11-041#14",
-    )
+    .decks("OP16-022#18", "OP11-041#14")
     .seed(`op16-luffy-save-${options.body}-${options.attackPower}`)
     .bareTable()
     .atTurn(8, { active: "p2" })
@@ -333,10 +327,7 @@ function luffyTurnAgainstLife(
   options: Parameters<typeof luffyTurn>[0],
 ) {
   return scenario()
-    .decks(
-      "OP16-022#18",
-      "OP12-020#6",
-    )
+    .decks("OP16-022#18", "OP12-020#6")
     .seed("op16-luffy-policy-lethal")
     .bareTable()
     .atTurn(6, { active: "p1" })

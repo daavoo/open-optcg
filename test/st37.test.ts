@@ -83,8 +83,7 @@ describe("ST37-001 Monkey.D.Luffy", () => {
   });
 
   it("restricts the deck to {Alabasta} cards", () => {
-    const manifest =
-      deckManifests["ST37-001#14"]!;
+    const manifest = deckManifests["ST37-001#14"]!;
     const { errors } = validateDeck({
       leader: manifest.leader,
       cards: { ...manifest.cards, "ST37-004": 3, "ST21-014": 1 },

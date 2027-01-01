@@ -286,8 +286,7 @@ export function defaultBenchmarkDecks(
   focusDeck?: BenchmarkDeckId,
   field: BenchmarkField = "roster",
 ): readonly BenchmarkDeckId[] {
-  const pool =
-    field === "format" ? BENCHMARK_DECK_IDS : BENCHMARK_DECK_IDS;
+  const pool = field === "format" ? BENCHMARK_DECK_IDS : BENCHMARK_DECK_IDS;
   if (mode === "all-vs-all" || !focusDeck) return pool;
   return [focusDeck, ...pool.filter((deck) => deck !== focusDeck)];
 }

@@ -23,15 +23,11 @@ const deckIds = [
 type DeckId = (typeof deckIds)[number];
 
 function createAgent(deckId: DeckId): Agent {
-  if (deckId === "ST21-001#20")
-    return new St31RulesAgent();
-  if (deckId === "OP12-020#11")
-    return new St32RulesAgent();
+  if (deckId === "ST21-001#20") return new St31RulesAgent();
+  if (deckId === "OP12-020#11") return new St32RulesAgent();
   if (deckId === "OP12-040#9") return new St33RulesAgent();
-  if (deckId === "OP11-062#10")
-    return new St34RulesAgent();
-  if (deckId === "OP13-004#34")
-    return new St35RulesAgent();
+  if (deckId === "OP11-062#10") return new St34RulesAgent();
+  if (deckId === "OP13-004#34") return new St35RulesAgent();
   return new St36RulesAgent();
 }
 

@@ -60,10 +60,7 @@ function luffyTurn(options: {
 }) {
   const life = (player: "p1" | "p2") => copies(4, "OP16-042", `${player}-life`);
   return scenario()
-    .decks(
-      "OP16-022#18",
-      "OP12-020#6",
-    )
+    .decks("OP16-022#18", "OP12-020#6")
     .seed("op16-luffy-don-tempo")
     .bareTable()
     .atTurn(6, { active: "p1" })

@@ -26,10 +26,9 @@ async function watchASimulation(page: Page): Promise<void> {
 
 async function playUntilTheHandsAreDealt(page: Page): Promise<void> {
   await page.locator("#simulate-play").click();
-  await expect(page.locator(".game-shell")).not.toHaveClass(
-    /phase-mulligan/,
-    { timeout: 15000 },
-  );
+  await expect(page.locator(".game-shell")).not.toHaveClass(/phase-mulligan/, {
+    timeout: 15000,
+  });
   await expect(page.locator(".hand-zone .game-card").first()).toBeVisible();
   await page.locator("#simulate-play").click();
   await expect(page.locator("#simulate-play")).toHaveAttribute(

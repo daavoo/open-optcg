@@ -35,9 +35,7 @@ describe("deck art downloader", () => {
   });
 
   it("stores WebP by default and the source format with --raw", () => {
-    expect(
-      parseOptions(["ST21-001#20", "--raw"]).raw,
-    ).toBe(true);
+    expect(parseOptions(["ST21-001#20", "--raw"]).raw).toBe(true);
 
     expect(artExtension("ST31-001")).toBe(".webp");
     expect(artExtension(SEALED_LEADER)).toBe(".webp");
@@ -69,9 +67,7 @@ describe("deck art downloader", () => {
     const options = parseOptions(["--all"]);
     expect(options.all).toBe(true);
     expect(options.deckIds).toEqual([]);
-    expect(() =>
-      parseOptions(["ST21-001#20", "--all"]),
-    ).toThrow("Usage:");
+    expect(() => parseOptions(["ST21-001#20", "--all"])).toThrow("Usage:");
   });
 
   it("covers the deck editor's full catalog, not just registered decks", () => {

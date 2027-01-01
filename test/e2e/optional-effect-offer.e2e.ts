@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures.js";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { recordedDecks } from "./recorded-decks.js";
 
 const appUrl = pathToFileURL(
   resolve(process.cwd(), "dist/open-optcg.html"),
@@ -15,8 +16,10 @@ test("an optional effect's buttons say which clause is being decided", async ({
   const savedMatch = {
     version: 1,
     config: {
-      p1Deck: "OP09-062#6",
-      p2Deck: "ST21-001#20",
+      ...recordedDecks(
+        "(Purple/Yellow) Nico Robin - 2nd Place EU Championship 26-27 S1",
+        "(Red) Monkey.D.Luffy - Starter Deck 31",
+      ),
       p1Controller: "human",
       p2Controller: "rules",
       seed: "1",

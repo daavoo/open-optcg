@@ -38,10 +38,7 @@ function st33Turn(
   } = {},
 ) {
   return scenario()
-    .decks(
-      "OP12-040#9",
-      "ST21-001#20",
-    )
+    .decks("OP12-040#9", "ST21-001#20")
     .seed("st33-play-rules")
     .bareTable()
     .atTurn(6, { active: "p1" })
@@ -122,10 +119,7 @@ describe("ST33 Counter window", () => {
 
   function borsalinoUnderAttack(attackPower: number) {
     return scenario()
-      .decks(
-        "OP12-040#9",
-        "ST21-001#20",
-      )
+      .decks("OP12-040#9", "ST21-001#20")
       .seed("st33-counter")
       .bareTable()
       .atTurn(8, { active: "p2" })

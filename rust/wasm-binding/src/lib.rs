@@ -1,7 +1,7 @@
 use open_optcg_compact::{
     compact_decision_from_observation, dominance_predicate_from_observation,
-    legal_actions_protocol, observe_protocol,
-    pruned_actions_from_observation, CompactAssets, CompactFeatures,
+    legal_actions_protocol, observe_protocol, pruned_actions_from_observation, CompactAssets,
+    CompactFeatures,
 };
 use open_optcg_engine::battle::battle_attack_power as rust_battle_attack_power;
 use open_optcg_engine::bundle::CardDefinition;
@@ -498,7 +498,12 @@ pub fn effective_cost(
         if let Some(c) = p.hand.iter().find(|c| c.instance_id == instance_id) {
             return Ok(cost_of(&state, pid, c, None, &rt.db));
         }
-        if let Some(c) = p.trash.iter().find(|c| c.instance_id == instance_id) {
+        if let Some(c) = p
+            .trash
+            .iter()
+            .chain(p.deck.iter())
+            .find(|c| c.instance_id == instance_id)
+        {
             return Ok(cost_of(&state, pid, c, None, &rt.db));
         }
         Err(jserr(format!("MISSING_CARD: {instance_id}")))

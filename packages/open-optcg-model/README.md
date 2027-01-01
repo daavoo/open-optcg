@@ -16,7 +16,11 @@ npm install open-optcg open-optcg-model
 
 ```ts
 import { GameService } from "open-optcg/engine";
-import { deckManifests, resolveDeck, SELECTABLE_DECK_IDS } from "open-optcg/decks";
+import {
+  deckManifests,
+  resolveDeck,
+  SELECTABLE_DECK_IDS,
+} from "open-optcg/decks";
 import { fetchLatestModel } from "open-optcg-model";
 
 const model = await fetchLatestModel();

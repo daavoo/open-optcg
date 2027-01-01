@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RegistryRulesAgent } from "@one-piece-sim/agents/local";
-import {
-  deckManifests,
-  loadDeck,
-  validateDeck,
-} from "@one-piece-sim/decks";
+import { deckManifests, loadDeck, validateDeck } from "@one-piece-sim/decks";
 import { observe } from "@one-piece-sim/engine-core";
 import type { LegalAction } from "@one-piece-sim/protocol";
 import { instance, scenario } from "./support/index.js";
@@ -26,8 +22,7 @@ describe("the ChinoizeCup #105 Hancock list", () => {
     });
   });
 
-  it("is the list the app offers for its Leader", () => {
-  });
+  it("is the list the app offers for its Leader", () => {});
 });
 
 describe("the opening hand", () => {

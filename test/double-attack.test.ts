@@ -17,10 +17,7 @@ import {
 
 const table = (seed: string) =>
   scenario()
-    .decks(
-      "OP16-001#23",
-      "ST21-001#20",
-    )
+    .decks("OP16-001#23", "ST21-001#20")
     .seed(seed)
     .atTurn(11, { active: "p1" })
     .bareTable();
@@ -686,10 +683,7 @@ describe("the rules layer prices a hit in Life rather than in swings", () => {
 
   it("prices the Life it is facing, not the attacks", () => {
     const state = scenario()
-      .decks(
-        "ST21-001#20",
-        "OP16-001#23",
-      )
+      .decks("ST21-001#20", "OP16-001#23")
       .seed("tactics-facing")
       .atTurn(12, { active: "p2" })
       .bareTable()

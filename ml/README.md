@@ -209,16 +209,16 @@ Before shipping a new generalist checkpoint:
 
 ## Key Tools
 
-| Command                    | Purpose                                                           |
-| -------------------------- | ----------------------------------------------------------------- |
-| `sys1.compact_ppo`         | Train generalist models and LoRA deck adapters                    |
-| `sys1.cycle`               | Orchestrate adapter waves, generalist rounds, gates, and exports  |
-| `sys1.card_vectors`        | Compute frozen Ettin-68M card vectors (`card_vectors.npy`)        |
+| Command                    | Purpose                                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `sys1.compact_ppo`         | Train generalist models and LoRA deck adapters                                                 |
+| `sys1.cycle`               | Orchestrate adapter waves, generalist rounds, gates, and exports                               |
+| `sys1.card_vectors`        | Compute frozen Ettin-68M card vectors (`card_vectors.npy`)                                     |
 | `sys1.evaluate`            | Paired head-to-head evaluation (Rust frozen scoring by default; `--no-rust-frozen` for Python) |
-| `sys1.piloting`            | Paired piloting comparison across meta or untaught decks          |
-| `sys1.export_compact`      | Export float16 model pack (`scorer-model.json`) + standings       |
-| `sys1.export_adapter`      | Export a LoRA deck adapter (`scorer-adapter-<deck>.json`)         |
-| `sys1.deck_standings`      | Round-robin win rate per selectable deck for the app's picker     |
-| `sys1.best_variants`       | Find the strongest build per Leader on identical seeds            |
-| `sys1.ladder`              | Elo ratings and win-rate matrix across checkpoints                |
-| `bridge/parity-compact.ts` | Verify the exported Rust scorer matches the PyTorch checkpoint   |
+| `sys1.piloting`            | Paired piloting comparison across meta or untaught decks                                       |
+| `sys1.export_compact`      | Export float16 model pack (`scorer-model.json`) + standings                                    |
+| `sys1.export_adapter`      | Export a LoRA deck adapter (`scorer-adapter-<deck>.json`)                                      |
+| `sys1.deck_standings`      | Round-robin win rate per selectable deck for the app's picker                                  |
+| `sys1.best_variants`       | Find the strongest build per Leader on identical seeds                                         |
+| `sys1.ladder`              | Elo ratings and win-rate matrix across checkpoints                                             |
+| `bridge/parity-compact.ts` | Verify the exported Rust scorer matches the PyTorch checkpoint                                 |

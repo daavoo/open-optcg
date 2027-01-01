@@ -2,6 +2,7 @@ import { requireKnownCard } from "@one-piece-sim/cards";
 import {
   deckDisplayName,
   findDeckManifest,
+  leaderDisplayName,
   parseDeckId,
   SELECTABLE_DECK_IDS,
 } from "@one-piece-sim/decks";
@@ -75,8 +76,7 @@ export function deckChoiceButton(
 }
 
 export function leaderTitle(leader: string): string {
-  const card = requireKnownCard(leader);
-  return `${card.name} (${card.colors?.join("/") ?? "No colour"})`;
+  return leaderDisplayName(leader);
 }
 
 export interface DeckGroup {
@@ -109,9 +109,7 @@ export function deckGroups(
     {
       key: "leaders",
       label: "Leaders",
-      deckIds: [...byWinRate].sort(
-        (left, right) => share(right) - share(left),
-      ),
+      deckIds: [...byWinRate].sort((left, right) => share(right) - share(left)),
     },
   ];
 }

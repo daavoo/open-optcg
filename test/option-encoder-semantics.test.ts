@@ -27,8 +27,7 @@ const ROWS = new Map(
   [...cardRegistry.keys()].sort().map((number, row) => [number, row]),
 );
 
-const GUNKO_DECK =
-  "OP18-060#8";
+const GUNKO_DECK = "OP18-060#8";
 const SPANDAM_DECK = "OP18-079#4";
 const RED_DECK = "ST21-001#20";
 const GREEN_DECK = "OP12-020#11";
@@ -274,10 +273,7 @@ describe("rules-complete v10 option semantics & encoding", () => {
 
   it("computes candidate-specific powerDelta on set-base-power (EB04-010) and splits active vs rested DON!! ramp", () => {
     const game = scenario()
-      .decks(
-        "OP17-058#25",
-        "OP11-062#10",
-      )
+      .decks("OP17-058#25", "OP11-062#10")
       .seed("base-power-and-ramp-v10")
       .atTurn(9, { active: "p1" })
       .bareTable()

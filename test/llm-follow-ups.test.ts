@@ -12,10 +12,7 @@ import { scenario, type Game } from "./support/index.js";
 // Specific seed puts 2-of Streusen (OP17-050) in the opening hand alongside Xebec's attack choice.
 function xebecTurn(): Game {
   return scenario()
-    .decks(
-      "OP17-039#30",
-      "ST21-001#20",
-    )
+    .decks("OP17-039#30", "ST21-001#20")
     .seed("xebec-when-attacking-0")
     .keepBothHands()
     .atTurn(3, { active: "p1" })

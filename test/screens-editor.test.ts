@@ -4,6 +4,7 @@ import {
   loadPrintedText,
   loadedPrintedTextPack,
 } from "@one-piece-sim/cards";
+import { defaultDeckId } from "@one-piece-sim/decks";
 import {
   cardsForLeader,
   deckFromBase,
@@ -16,9 +17,7 @@ import {
   type EditorState,
 } from "../packages/web/src/screens/editor.js";
 
-function stateFor(
-  deck = deckFromBase("ST21-001#20"),
-): EditorState {
+function stateFor(deck = deckFromBase("ST21-001#20")): EditorState {
   return {
     target: "p1",
     deck,
@@ -173,9 +172,7 @@ describe("deck editor screen render", () => {
       }),
     );
     expect(html).toContain("<h1>Choose a base deck</h1>");
-    expect(html).toContain(
-      'data-pick-base="ST21-001#20"',
-    );
+    expect(html).toContain(`data-pick-base="${defaultDeckId("ST21-001")}"`);
     expect(html).toContain('data-pick-base="CUSTOM-1"');
     expect(html).toContain("Mine");
     expect(html).not.toContain("data-pick-leader");
@@ -270,10 +267,7 @@ describe("deck overview panel", () => {
     expect(render(stateFor(), stubContext())).not.toContain(
       "</b> Black</span>",
     );
-    const dual = render(
-      stateFor(deckFromBase("OP13-004#34")),
-      stubContext(),
-    );
+    const dual = render(stateFor(deckFromBase("OP13-004#34")), stubContext());
     expect(dual).toContain("<span><b>22</b> Red</span>");
     expect(dual).toContain("<span><b>28</b> Black</span>");
   });

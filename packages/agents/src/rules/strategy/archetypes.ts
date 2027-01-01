@@ -336,7 +336,14 @@ const aggroUnenrolled: StrategyProfile = {
   summary:
     "Aggro decks with a hand-written deck policy of their own: pattern declared, archetype rules deliberately not inherited.",
   pattern: "aggro",
-  leaders: ["OP16-001", "ST30-001", "OP15-058", "OP15-039"],
+  leaders: [
+    "OP16-001",
+    "ST30-001",
+    "OP15-058",
+    "OP15-039",
+    "OP08-001",
+    "OP05-002",
+  ],
 };
 
 const midrange: StrategyProfile = {
@@ -617,7 +624,16 @@ const midrangeUnenrolled: StrategyProfile = {
   summary:
     "Midrange decks with a hand-written deck policy of their own: pattern declared, archetype rules deliberately not inherited.",
   pattern: "midrange",
-  leaders: ["OP16-022", "SEALED-LUFFY", "OP13-079"],
+  leaders: [
+    "OP16-022",
+    "SEALED-LUFFY",
+    "OP13-079",
+    "ST14-001",
+    "ST10-002",
+    "P-163",
+    "OP16-041",
+    "ST13-001",
+  ],
 };
 
 const controlUnenrolled: StrategyProfile = {
@@ -632,6 +648,9 @@ const controlUnenrolled: StrategyProfile = {
     "OP09-081",
     "OP15-001",
     "OP15-002",
+    "OP10-003",
+    "OP08-057",
+    "OP11-040",
   ],
 };
 
