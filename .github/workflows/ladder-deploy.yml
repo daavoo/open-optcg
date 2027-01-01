@@ -1,0 +1,107 @@
+name: Deploy ladder
+
+# The hosted app with casual and ranked play, on Cloudflare: the page and card
+# art as static assets, the learned model in R2, the ranked API on one Worker
+# with D1 (packages/ladder, docs/ladder.md).
+#
+# Skipped until the repository variable LADDER_D1_ID is set, so a fork or a
+# repository without a Cloudflare account sees no failing runs. The one-time
+# setup that provides it, and the two secrets below, is in docs/ladder.md.
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ladder-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: vars.LADDER_D1_ID != ''
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen
+            rust/target
+          key: wasm-bindgen-0.2.131-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/**/Cargo.toml', 'rust/**/src/**') }}
+          restore-keys: |
+            wasm-bindgen-0.2.131-${{ runner.os }}-
+      - name: Install wasm-bindgen-cli
+        run: |
+          if ! command -v wasm-bindgen >/dev/null || [ "$(wasm-bindgen --version)" != "wasm-bindgen 0.2.131" ]; then
+            cargo install wasm-bindgen-cli --version 0.2.131 --locked
+          fi
+      # Native as well as WASM: the build computes the rules stamp in Node.
+      - run: pnpm rust:build
+      - run: pnpm model:fetch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # The same asset fetch and cache as pages.yml: nothing of Bandai's is
+      # committed, and a Bandai outage falls back to the cached pack.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            hosted-assets/art
+            hosted-assets/text
+          key: hosted-assets-${{ hashFiles('packages/cards/src/generated*.ts', 'packages/decks/src/sealed*.ts') }}
+          restore-keys: |
+            hosted-assets-
+      - name: Fetch card art and printed text
+        id: assets
+        run: |
+          if pnpm assets:download --text-only --output=hosted-assets/text \
+            && pnpm art:download --all --output=hosted-assets/art \
+            && pnpm art:download SEALED --output=hosted-assets/art \
+            && pnpm art:download BOOSTERS --output=hosted-assets/art; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ -f hosted-assets/text/printed-text.json ] && [ -d hosted-assets/art/all ]; then
+            echo "Bandai fetch failed; using cached assets"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Bandai fetch failed with no cache; building without card assets"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build
+        run: |
+          flags=""
+          if [ "${{ steps.assets.outputs.ready }}" = "true" ]; then
+            flags="--with-art=hosted-assets/art --with-text=hosted-assets/text/printed-text.json"
+          fi
+          pnpm ladder:build $flags
+      - name: Point wrangler.toml at this account's database
+        run: sed -i "s/REPLACE_WITH_D1_DATABASE_ID/${{ vars.LADDER_D1_ID }}/" packages/ladder/wrangler.toml
+      - name: Migrate the database
+        working-directory: packages/ladder
+        run: pnpm dlx wrangler@4 d1 migrations apply open-optcg-ladder --remote
+      # Before the Worker, so a new page never names a model R2 lacks.
+      - name: Upload the model
+        working-directory: packages/ladder
+        run: |
+          key=$(node -p "require('../../dist/ladder-upload.json').key")
+          pnpm dlx wrangler@4 r2 object put "open-optcg-models/$key" \
+            --file ../../dist/learned-model.json --content-type application/json --remote
+      - name: Deploy
+        working-directory: packages/ladder
+        run: pnpm dlx wrangler@4 deploy

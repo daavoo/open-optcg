@@ -36,6 +36,8 @@ if (process.argv.includes("--no-art")) {
 }
 
 const testHooks = process.argv.includes("--test-hooks");
+// The hosted build with casual and ranked play (packages/ladder, docs/ladder.md).
+const ladder = process.argv.includes("--ladder");
 
 const textFlag = process.argv.find(
   (argument) =>
@@ -269,7 +271,9 @@ async function buildWorker(
   return source;
 }
 
-const externalModel = process.argv.includes("--external-model");
+// A ranked page reads the model from the Worker, never inlined: at ~40 MB it
+// would put the page over the 25 MiB cap on a static asset.
+const externalModel = ladder || process.argv.includes("--external-model");
 const scorerPack = await readFile(
   modelFlag
     ? resolve(root, modelFlag.slice(modelFlag.indexOf("=") + 1))
@@ -363,6 +367,23 @@ console.log(
   `Built workers: main ${(Buffer.byteLength(workerSource) / (1024 * 1024)).toFixed(2)} MiB, analytics ${(Buffer.byteLength(analyticsWorkerSource) / (1024 * 1024)).toFixed(2)} MiB`,
 );
 
+if (ladder && !learnedModel) {
+  throw new Error(
+    "--ladder plays against the learned model; run `pnpm model:fetch` first.",
+  );
+}
+const ladderConfig =
+  ladder && learnedModel
+    ? await (
+        await import("./ladder-config.js")
+      ).buildLadderConfig({ root, modelVersion: learnedModel.version })
+    : null;
+if (ladderConfig) {
+  console.log(
+    `Ladder build ${ladderConfig.build}: ${ladderConfig.model} against ${ladderConfig.opponents.map((entry) => entry.deck).join(", ")}`,
+  );
+}
+
 const { art: builtInCardArt, filesToCopy: externalArtFiles } =
   await buildLocalCardArt();
 const builtInPrintedText = await buildBuiltInPrintedText();
@@ -384,6 +405,7 @@ const appBuild = await build({
     __LEARNED_MODEL__: JSON.stringify(learnedModel),
     __INLINE_LEARNED_MODEL__: JSON.stringify(inlineLearnedModel),
     __DECK_STANDINGS__: JSON.stringify(deckStandings),
+    __LADDER__: JSON.stringify(ladderConfig),
     __TEST_HOOKS__: testHooks ? "true" : "false",
     __ENGINE_BY_MESSAGE__: "false",
   },
@@ -560,6 +582,12 @@ if (externalArtFiles.length > 0) {
     ),
   );
   console.log(`Copied ${externalArtFiles.length} card images to ${artDir}`);
+}
+if (ladderConfig) {
+  await writeFile(
+    join(outputDir, "ladder-config.json"),
+    `${JSON.stringify(ladderConfig, null, 2)}\n`,
+  );
 }
 if (learnedModelFile && learnedModel) {
   await writeFile(join(outputDir, learnedModel.url), learnedModelFile);

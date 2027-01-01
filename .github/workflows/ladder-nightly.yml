@@ -1,0 +1,65 @@
+name: Ladder nightly
+
+# Once a night: replay the day's ranked games, strike the ones that do not
+# replay to their reported result, rebuild every rating without them, and
+# publish the rest to the Hugging Face dataset (tools/ladder-nightly.ts,
+# docs/ladder.md). The trace is dropped from D1 only after the upload lands.
+#
+# Skipped until LADDER_D1_ID and LADDER_HF_DATASET are set.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ladder-nightly
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    if: vars.LADDER_D1_ID != '' && vars.LADDER_HF_DATASET != ''
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      LADDER_D1_ID: ${{ vars.LADDER_D1_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen
+            rust/target
+          key: wasm-bindgen-0.2.131-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/**/Cargo.toml', 'rust/**/src/**') }}
+          restore-keys: |
+            wasm-bindgen-0.2.131-${{ runner.os }}-
+      - name: Install wasm-bindgen-cli
+        run: |
+          if ! command -v wasm-bindgen >/dev/null || [ "$(wasm-bindgen --version)" != "wasm-bindgen 0.2.131" ]; then
+            cargo install wasm-bindgen-cli --version 0.2.131 --locked
+          fi
+      - run: pnpm rust:build
+      - run: pnpm ladder:nightly --out ladder-export
+      - name: Upload to Hugging Face
+        if: hashFiles('ladder-export/data/*.jsonl') != ''
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          pip install --quiet "huggingface_hub>=0.34"
+          hf upload "${{ vars.LADDER_HF_DATASET }}" ladder-export/data data \
+            --repo-type dataset --commit-message "Ranked games $(date -u +%F)"
+      - name: Drop published traces from D1
+        run: pnpm ladder:nightly --mark-published ladder-export/published.json

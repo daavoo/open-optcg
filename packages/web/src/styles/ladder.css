@@ -1,0 +1,148 @@
+/* ============================================================================
+   CASUAL AND RANKED
+   The hosted landing page (screens/ladder.ts) in the tournament screen's
+   parchment dress, plus the clock and result strip a ladder game adds to the
+   board's topbar.
+   ========================================================================= */
+
+.ladder-main {
+  display: grid;
+  gap: clamp(1rem, 2.5vw, 1.6rem);
+  width: 100%;
+}
+
+.ladder-modes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 32rem;
+}
+
+.ladder-panel {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+}
+
+.ladder-note {
+  margin: 0;
+  color: var(--tournament-muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.ladder-identity {
+  margin: 0;
+}
+
+.ladder-tag {
+  color: var(--tournament-muted);
+  font-weight: 400;
+}
+
+.ladder-name {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--tournament-ink);
+  font-weight: 600;
+}
+
+.ladder-name input {
+  max-width: 20rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--tournament-line);
+  border-radius: 0.5rem;
+  background: #fbf9f5;
+  color: var(--tournament-ink);
+  font: inherit;
+}
+
+.ladder-consent {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: start;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--tournament-line);
+  border-radius: 0.6rem;
+  background: #fbf9f5;
+  color: var(--tournament-ink);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.ladder-consent input {
+  margin-top: 0.2rem;
+}
+
+/* A Leader's builds are not offered here: the ladder plays the deck picked. */
+.ladder-shell .deck-tile-builds {
+  display: none;
+}
+
+.ladder-board {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.ladder-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.2rem;
+  align-items: start;
+}
+
+.ladder-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ladder-table th,
+.ladder-table td {
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--tournament-line);
+  text-align: left;
+}
+
+.ladder-table th {
+  color: var(--tournament-muted);
+  font-weight: 600;
+}
+
+.ladder-table .ladder-you td {
+  background: rgba(199, 106, 56, 0.12);
+}
+
+.ladder-empty {
+  color: var(--tournament-muted);
+}
+
+.ladder-forget {
+  justify-self: start;
+  color: var(--tournament-muted);
+}
+
+/* On the board: the topbar strip. */
+.ladder-bar {
+  gap: 0.6rem;
+}
+
+.ladder-versus,
+.ladder-outcome {
+  color: var(--parchment);
+  font-size: 0.85rem;
+}
+
+.ladder-clock {
+  color: var(--mist);
+  font: 700 0.95rem var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ladder-clock-running {
+  color: var(--parchment);
+}
+
+.ladder-clock-low {
+  color: var(--state-damage);
+}

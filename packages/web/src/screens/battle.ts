@@ -115,6 +115,16 @@ export interface BattleContext {
    * built from the same actions.
    */
   takeSeat(seat: PlayerId): void;
+  /**
+   * More of the strip across the top, drawn after the replay and simulation
+   * controls: a ladder game's clock and result (see ../ladder.ts).
+   */
+  topbarExtra?: () => string;
+  /**
+   * Whether the history may rewind this match. Off for a ladder game, where
+   * taking a move back is taking back a move the bot already answered.
+   */
+  allowRewind?: () => boolean;
   renderCardDetailDialog(powerDetails?: ObservedPowerDetails): string;
   bindCardDetailDialog(rerender: () => void): void;
   /** Where the board is painted. */
@@ -848,7 +858,7 @@ export function createBattleScreen(
      the board: the replay or simulation controls. Drawn only when there is
      something to put in it. */
   function renderTopbar(): string {
-    const bar = `${renderReplayBar()}${renderSimulationBar()}`;
+    const bar = `${renderReplayBar()}${renderSimulationBar()}${ctx.topbarExtra?.() ?? ""}`;
     return bar ? `<header class="topbar">${bar}</header>` : "";
   }
 
@@ -2991,6 +3001,7 @@ export function createBattleScreen(
               replayJumpTo(target);
               return;
             }
+            if (ctx.allowRewind?.() === false) return;
             state.pendingRewind = {
               actionCount: target,
               label: button.dataset.historyLabel ?? "",

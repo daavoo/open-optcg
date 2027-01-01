@@ -31,7 +31,7 @@
      the in-match board ....................... table, cards, zones, shell
      drawers, trays, action lists ............. command-surfaces.css
      modals, banners, toasts, end-of-match .... overlays.css
-     a whole screen of its own ................ analytics, sealed
+     a whole screen of its own ................ analytics, sealed, ladder
      how any of it behaves narrow ............. responsive.css
    ========================================================================= */
 
@@ -64,6 +64,7 @@
 @import "./sealed.css";
 @import "./tournament.css";
 @import "./state-builder.css";
+@import "./ladder.css";
 
 /* Last, so its overrides beat everything above at the same specificity. */
 @import "./responsive.css";

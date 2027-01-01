@@ -42,6 +42,9 @@ importers:
       '@one-piece-sim/engine-core':
         specifier: workspace:*
         version: link:packages/engine-core
+      '@one-piece-sim/ladder':
+        specifier: workspace:*
+        version: link:packages/ladder
       '@one-piece-sim/protocol':
         specifier: workspace:*
         version: link:packages/protocol
@@ -151,6 +154,8 @@ importers:
         specifier: 0.8.3
         version: 0.8.3
 
+  packages/ladder: {}
+
   packages/open-optcg:
     dependencies:
       '@noble/hashes':
@@ -192,6 +197,9 @@ importers:
       '@one-piece-sim/engine-core':
         specifier: workspace:*
         version: link:../engine-core
+      '@one-piece-sim/ladder':
+        specifier: workspace:*
+        version: link:../ladder
       '@one-piece-sim/protocol':
         specifier: workspace:*
         version: link:../protocol
