@@ -59,6 +59,7 @@ ml/**/__pycache__/
 # pack is committed; a build inlines one only when it is present.
 packages/web/src/scorer-model.json
 packages/web/src/scorer-adapters/
+packages/web/src/scorer-model-release.txt
 # The model's per-deck standings (ml/sys1/deck_standings.py), a release asset
 # beside the pack; they order the deck picker's Community shelf.
 packages/web/src/deck-standings.json
@@ -67,3 +68,6 @@ packages/web/src/deck-standings.json
 rust/target/
 packages/engine-core/native/*.node
 packages/engine-core/wasm/
+
+# wrangler's local D1 and R2 state (`pnpm ladder:dev`, packages/ladder/README.md).
+.wrangler/

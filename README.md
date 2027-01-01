@@ -29,6 +29,7 @@ packages/cards          card records and their derived rules (no printed text)
 packages/decks          deck lists and provenance
 packages/agents         AI opponents: rules policies, the learned scorer, an LLM agent for evaluation
 packages/web            the browser app
+packages/ladder         the hosted app's Cloudflare Worker: casual and ranked play, the public ladder
 packages/cli            terminal play
 ml/                     training for the learned opponent (PyTorch, over the Rust env)
 tools/                  build, data, benchmark and analysis scripts

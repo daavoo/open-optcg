@@ -1,0 +1,46 @@
+# The hosted app with its ranked ladder: the page, the card art, the learned
+# model and a small API, on one Worker. See packages/ladder/README.md for the one-time
+# account setup; `.github/workflows/deploy.yml` deploys it.
+name = "open-optcg"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+
+# The page, its card art and ladder-config.json, built by `pnpm ladder:build`.
+# Only the API and the model run this Worker's code; everything else is served
+# as a static asset and costs no invocation.
+[assets]
+directory = "../../dist/ladder"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/learned-model.json"]
+
+# Players, bots and matches (migrations/). `database_id` is the one
+# `npx wrangler d1 create open-optcg-ladder` printed; see packages/ladder/README.md.
+[[d1_databases]]
+binding = "DB"
+database_name = "open-optcg-ladder"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# The learned model, too big for a static asset (25 MiB cap). The deploy
+# uploads it as learned-model/<version>.json.
+[[r2_buckets]]
+binding = "MODELS"
+bucket_name = "open-optcg-models"
+
+# Every write is a person pressing a button: naming themselves, starting a
+# game, reporting one. Thirty a minute per IP is far more than that and far
+# less than a script wants.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1101"
+simple = { limit = 30, period = 60 }
+
+# The binding above is optional in code, because a local run binds nothing. This
+# says the deploy meant to have it, so a write that cannot find it answers 503
+# instead of running unlimited; it sits here, beside the block it is about, so
+# the two ship together.
+[vars]
+REQUIRE_RATE_LIMIT = "1"
+
+[observability]
+enabled = true

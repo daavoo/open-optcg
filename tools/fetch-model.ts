@@ -61,6 +61,12 @@ const packBytes = await download(
 console.log(
   `${release.tag_name}: scorer-model.json (${Math.round(packBytes / 1024)} KB)`,
 );
+// Which release the pack came from, for a ladder build to name its bots by
+// (tools/ladder-config.ts); the pack itself does not record it.
+await writeFile(
+  join(webRoot, "scorer-model-release.txt"),
+  `${release.tag_name}\n`,
+);
 
 const adaptersRoot = join(webRoot, "scorer-adapters");
 await rm(adaptersRoot, { recursive: true, force: true });
