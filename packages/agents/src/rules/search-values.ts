@@ -68,6 +68,7 @@ export const SEARCH_TABLES: readonly SearchTable[] = [
       "OP06-017",
       "ST31-005",
       ["OP01-016", "EB02-017"],
+      "OP18-038",
     ],
   },
   {
@@ -109,6 +110,7 @@ export const SEARCH_TABLES: readonly SearchTable[] = [
       "OP17-083",
       "OP17-093",
       "OP17-096",
+      ["OP18-092", "OP17-081", "OP15-088"],
     ],
   },
   {
@@ -134,6 +136,7 @@ export const SEARCH_TABLES: readonly SearchTable[] = [
       "EB05-046",
       "OP17-096",
       "OP17-098",
+      "OP18-092",
     ],
   },
   {
@@ -156,6 +159,7 @@ export const SEARCH_TABLES: readonly SearchTable[] = [
       "OP10-067",
       "OP15-071",
       "OP13-076",
+      "ST10-010",
     ],
   },
   {
@@ -175,6 +179,7 @@ export const SEARCH_TABLES: readonly SearchTable[] = [
       "OP17-076",
       "EB04-040",
       "EB05-037",
+      "ST34-004",
     ],
   },
   {
@@ -192,6 +197,7 @@ export const SEARCH_TABLES: readonly SearchTable[] = [
         "OP16-106",
       ],
       ["OP16-104", "OP09-099"],
+      ["OP16-102", "OP16-115"],
     ],
   },
   {
@@ -203,6 +209,7 @@ export const SEARCH_TABLES: readonly SearchTable[] = [
       ["OP15-055", "OP15-020", "OP15-006", "OP15-021"],
       ["OP15-040", "OP15-053", "OP10-060"],
       ["OP15-054", "OP15-019", "OP10-059", "OP15-052"],
+      "OP10-045",
     ],
   },
   {
@@ -230,6 +237,7 @@ export const SEARCH_TABLES: readonly SearchTable[] = [
       ["OP14-061", "OP14-068", "OP14-073"],
       ["OP10-065", "OP10-078", "OP14-076"],
       ["OP10-072", "EB04-038", "OP14-078"],
+      ["EB05-040", "EB05-034"],
     ],
   },
   {
@@ -261,6 +269,7 @@ export const SEARCH_TABLES: readonly SearchTable[] = [
         "PRB02-005",
         "PRB02-012",
       ],
+      ["OP18-034", "OP18-031", "OP18-038", "OP13-027"],
     ],
   },
   {

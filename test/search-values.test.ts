@@ -11,6 +11,7 @@ import { GameService, observe } from "@one-piece-sim/engine-core";
 import { cards } from "@one-piece-sim/cards";
 import {
   deckManifests,
+  leaderDeckIds,
   resolveDeck,
   SELECTABLE_DECK_IDS,
 } from "@one-piece-sim/decks";
@@ -27,9 +28,9 @@ describe("search tables", () => {
     }
   });
 
-  it("names only cards its deck actually plays", () => {
+  it("names only cards some list of its Leader plays", () => {
     for (const table of SEARCH_TABLES) {
-      const decks = decksFor(table.leader);
+      const decks = leaderDeckIds(table.leader);
       expect(decks, `no deck for leader ${table.leader}`).not.toEqual([]);
       const list = new Set(decks.flatMap((id) => resolveDeck(id).cards));
       const strangers = tabledCards(table.order).filter(
