@@ -9,6 +9,8 @@ import {
   gameRecordSchema,
   playerSchema,
   positionSchema,
+  recordedActionSchema,
+  settledPositionSchema,
   STATE_FORMAT_VERSION,
 } from "./schema.js";
 
@@ -22,6 +24,8 @@ export * from "./view.js";
 export function stateFormatJsonSchema(): Record<string, unknown> {
   const registry = z.registry<{ id: string }>();
   registry.add(positionSchema, { id: "Position" });
+  registry.add(settledPositionSchema, { id: "SettledPosition" });
+  registry.add(recordedActionSchema, { id: "RecordedAction" });
   registry.add(playerSchema, { id: "Player" });
   registry.add(battleSchema, { id: "Battle" });
   registry.add(effectSchema, { id: "Effect" });

@@ -232,6 +232,49 @@
             "pattern": "^[a-z0-9][a-z0-9.-]*$"
           },
           "additionalProperties": {}
+        },
+        "pending": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/SettledPosition"
+            },
+            "actions": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/RecordedAction"
+              }
+            },
+            "shuffles": {
+              "type": "object",
+              "properties": {
+                "p1": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  }
+                },
+                "p2": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                    }
+                  }
+                }
+              },
+              "required": ["p1", "p2"],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [
@@ -248,6 +291,267 @@
         "usedAbilities",
         "turnFacts"
       ],
+      "additionalProperties": false
+    },
+    "SettledPosition": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "const": "optcg-position"
+        },
+        "version": {
+          "type": "string",
+          "const": "0.1"
+        },
+        "view": {
+          "type": "string",
+          "enum": ["full", "p1", "p2"]
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "turnPlayer": {
+          "type": "string",
+          "enum": ["p1", "p2"]
+        },
+        "step": {
+          "type": "string",
+          "enum": [
+            "mulligan",
+            "main",
+            "block",
+            "counter",
+            "trigger",
+            "game-over"
+          ]
+        },
+        "decider": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["p1", "p2"]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "winner": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["p1", "p2"]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "enum": ["life", "deck-exhaustion", "time"]
+            }
+          },
+          "required": ["winner", "reason"],
+          "additionalProperties": false
+        },
+        "timeLimit": {
+          "type": "object",
+          "properties": {
+            "turns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["turns"],
+          "additionalProperties": false
+        },
+        "players": {
+          "type": "object",
+          "properties": {
+            "p1": {
+              "$ref": "#/$defs/Player"
+            },
+            "p2": {
+              "$ref": "#/$defs/Player"
+            }
+          },
+          "required": ["p1", "p2"],
+          "additionalProperties": false
+        },
+        "battle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Battle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trigger": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                "card": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "faceUp": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "resume": {
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "mulligan",
+                        "main",
+                        "block",
+                        "counter",
+                        "trigger",
+                        "game-over"
+                      ]
+                    },
+                    "decider": {
+                      "type": "string",
+                      "enum": ["p1", "p2"]
+                    }
+                  },
+                  "required": ["step", "decider"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["id", "card"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Effect"
+          }
+        },
+        "usedAbilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbilityUse"
+          }
+        },
+        "turnFacts": {
+          "type": "object",
+          "properties": {
+            "p1": {
+              "type": "object",
+              "properties": {
+                "characterKoed": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "handTrashedByEffect": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "leaderBattledCharacter": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "maxEventCost": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
+            },
+            "p2": {
+              "type": "object",
+              "properties": {
+                "characterKoed": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "handTrashedByEffect": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "leaderBattledCharacter": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "maxEventCost": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "extensions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*$"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "format",
+        "version",
+        "turn",
+        "turnPlayer",
+        "step",
+        "decider",
+        "players",
+        "battle",
+        "trigger",
+        "effects",
+        "usedAbilities",
+        "turnFacts"
+      ],
+      "additionalProperties": false
+    },
+    "RecordedAction": {
+      "type": "object",
+      "properties": {
+        "player": {
+          "type": "string",
+          "enum": ["p1", "p2"]
+        },
+        "action": {
+          "$ref": "#/$defs/Action"
+        }
+      },
+      "required": ["player", "action"],
       "additionalProperties": false
     },
     "Player": {
@@ -1954,18 +2258,7 @@
         "actions": {
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "player": {
-                "type": "string",
-                "enum": ["p1", "p2"]
-              },
-              "action": {
-                "$ref": "#/$defs/Action"
-              }
-            },
-            "required": ["player", "action"],
-            "additionalProperties": false
+            "$ref": "#/$defs/RecordedAction"
           }
         },
         "result": {

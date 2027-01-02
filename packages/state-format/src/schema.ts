@@ -268,33 +268,6 @@ const extensions = z.record(
   z.unknown(),
 );
 
-export const VIEWS = ["full", "p1", "p2"] as const;
-
-export const positionSchema = z.strictObject({
-  format: z.literal("optcg-position"),
-  version: z.literal(STATE_FORMAT_VERSION),
-  view: z.enum(VIEWS).optional(),
-  turn,
-  turnPlayer: seat,
-  step: stepSchema,
-  decider: seat.nullable(),
-  result: resultSchema.optional(),
-  timeLimit: z.strictObject({ turns: z.number().int().min(1) }).optional(),
-  players: z.strictObject({ p1: playerSchema, p2: playerSchema }),
-  battle: battleSchema.nullable(),
-  trigger: triggerSchema.nullable(),
-  effects: z.array(effectSchema),
-  usedAbilities: z.array(abilityUseSchema),
-  turnFacts: z.strictObject({
-    p1: turnFactsSchema.optional(),
-    p2: turnFactsSchema.optional(),
-  }),
-  extensions: extensions.optional(),
-});
-export type Position = z.infer<typeof positionSchema>;
-export type PlayerPosition = z.infer<typeof playerSchema>;
-export type CharacterPosition = z.infer<typeof characterSchema>;
-
 export const choiceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("skip") }),
   z.strictObject({
@@ -374,6 +347,65 @@ export const actionSchema = z.discriminatedUnion("type", [
 ]);
 export type Action = z.infer<typeof actionSchema>;
 
+export const recordedActionSchema = z.strictObject({
+  player: seat,
+  action: actionSchema,
+});
+export type RecordedAction = z.infer<typeof recordedActionSchema>;
+
+export const VIEWS = ["full", "p1", "p2"] as const;
+
+const positionFields = {
+  format: z.literal("optcg-position"),
+  version: z.literal(STATE_FORMAT_VERSION),
+  view: z.enum(VIEWS).optional(),
+  turn,
+  turnPlayer: seat,
+  step: stepSchema,
+  decider: seat.nullable(),
+  result: resultSchema.optional(),
+  timeLimit: z.strictObject({ turns: z.number().int().min(1) }).optional(),
+  players: z.strictObject({ p1: playerSchema, p2: playerSchema }),
+  battle: battleSchema.nullable(),
+  trigger: triggerSchema.nullable(),
+  effects: z.array(effectSchema),
+  usedAbilities: z.array(abilityUseSchema),
+  turnFacts: z.strictObject({
+    p1: turnFactsSchema.optional(),
+    p2: turnFactsSchema.optional(),
+  }),
+  extensions: extensions.optional(),
+};
+
+// Every shuffle of each player's cards in the order it happened, as instance
+// ids top first.
+const shufflesSchema = z.strictObject({
+  p1: z.array(z.array(instanceId)),
+  p2: z.array(z.array(instanceId)),
+});
+
+// A position with nothing pending: the starting point of a pending one.
+export const settledPositionSchema = z.strictObject(positionFields);
+export type SettledPosition = z.infer<typeof settledPositionSchema>;
+
+// What a position mid-effect still has to resolve, said as the way there: the
+// last settled position and what happened since. Replaying it is the only
+// definition of what is pending, so a full view must carry it and a redacted
+// view, which could not replay it, carries none of it.
+export const pendingSchema = z.strictObject({
+  from: settledPositionSchema.optional(),
+  actions: z.array(recordedActionSchema).min(1).optional(),
+  shuffles: shufflesSchema.optional(),
+});
+
+export const positionSchema = z.strictObject({
+  ...positionFields,
+  pending: pendingSchema.optional(),
+});
+export type Position = z.infer<typeof positionSchema>;
+export type PlayerPosition = z.infer<typeof playerSchema>;
+export type CharacterPosition = z.infer<typeof characterSchema>;
+
 export const gameRecordSchema = z.strictObject({
   format: z.literal("optcg-game"),
   version: z.literal(STATE_FORMAT_VERSION),
@@ -390,7 +422,7 @@ export const gameRecordSchema = z.strictObject({
     p1: z.array(z.array(instanceId)).min(1),
     p2: z.array(z.array(instanceId)).min(1),
   }),
-  actions: z.array(z.strictObject({ player: seat, action: actionSchema })),
+  actions: z.array(recordedActionSchema),
   result: resultSchema.optional(),
   extensions: extensions.optional(),
 });

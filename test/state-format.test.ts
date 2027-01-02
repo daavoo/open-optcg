@@ -13,7 +13,9 @@ import {
   importPosition,
   observe,
   portableLegalActions,
+  PositionHistory,
   replayGameRecord,
+  resumePosition,
   toGameAction,
   toPortableAction,
   type GameState,
@@ -45,6 +47,7 @@ import {
   type Position,
 } from "@one-piece-sim/state-format";
 import { formatDeckManifests } from "../packages/decks/src/generated.js";
+import { character, Game, instance, scenario } from "./support/index.js";
 import parityFixture from "../fixtures/replay/browser-parity-v1.json" with { type: "json" };
 
 const STARTERS = new Map<string, DeckManifest>(
@@ -292,8 +295,10 @@ describe("engine round trip", () => {
         p1: deckOf(p1Deck),
         p2: deckOf(p2Deck),
         seed: `state-format-${index}`,
+        recordedShuffles: { p1: [], p2: [] },
       });
       const random = new SeededRandomAgent(`state-format-${index}`);
+      const history = new PositionHistory();
       let exported = 0;
       for (let step = 0; step < 400 && !state.winner; step++) {
         const seat = state.activePlayer;
@@ -313,18 +318,19 @@ describe("engine round trip", () => {
           toGameAction(chosen, state.revision),
         ).state;
 
-        const result = exportPosition(state);
+        const result = history.export(state);
+        history.record(state, chosen, next);
         if (result.ok) {
           exported++;
           const position = result.position;
           for (const viewer of ["p1", "p2"] as const) {
             expect(issuesOf(redactPosition(position, viewer))).toEqual([]);
           }
-          const imported = {
-            ...importPosition(JSON.parse(JSON.stringify(position))),
-            rngState: state.rngState,
-          };
-          const again = exportPosition(imported);
+          const resumed = resumePosition(JSON.parse(JSON.stringify(position)));
+          const imported = resumed.state;
+          // A position carries no RNG state; share it so both sides draw alike.
+          imported.rngState = state.rngState;
+          const again = resumed.history.export(imported);
           expect(again.ok && samePosition(again.position, position)).toBe(true);
           const diff = diffActionSets(portable, portableLegalActions(imported));
           expect(diff).toEqual({ missing: [], unexpected: [] });
@@ -333,11 +339,13 @@ describe("engine round trip", () => {
             getLegalActions(imported, seat),
             imported,
           );
-          const after = exportPosition(
-            applyAction(imported, toGameAction(mirrored, imported.revision))
-              .state,
-          );
-          const expected = exportPosition(next);
+          const importedNext = applyAction(
+            imported,
+            toGameAction(mirrored, imported.revision),
+          ).state;
+          resumed.history.record(imported, mirrored, importedNext);
+          const after = resumed.history.export(importedNext);
+          const expected = history.export(next);
           expect(after.ok).toBe(expected.ok);
           if (after.ok && expected.ok) {
             expect(samePosition(after.position, expected.position)).toBe(true);
@@ -471,5 +479,161 @@ describe("conformance cases", () => {
       testCase.legalActions![0],
     ]);
     expect(conforms(result)).toBe(false);
+  });
+});
+
+describe("pending positions", () => {
+  // Buster Call asks one choice after another, each mid-effect.
+  function busterCall(): Game {
+    const built = scenario()
+      .decks("ST21-001#20", "OP12-020#11")
+      .seed("state-format-pending")
+      .atTurn(11, { active: "p1" })
+      .bareTable()
+      .withLeader("p1", "OP18-079")
+      .withHand("p1", [instance("buster", "OP18-117")])
+      .withLife("p1", [
+        instance("life-0", "OP08-099"),
+        instance("life-1", "OP08-099"),
+      ])
+      .withBoard("p1", [character("mine", "OP18-102")])
+      .withDeckTop("p1", [
+        instance("onigumo", "OP18-098"),
+        instance("strawberry", "OP18-104"),
+        instance("filler", "OP08-099"),
+      ])
+      .withTrash("p1", [instance("momonga", "OP18-111")])
+      .withBoard("p2", [character("theirs", "OP18-113")])
+      .build();
+    return new Game({
+      ...built.state,
+      recordedShuffles: {
+        orders: { p1: [], p2: [] },
+        dealt: { p1: [], p2: [] },
+      },
+    });
+  }
+
+  function follow(game: Game, history: PositionHistory, actionId: string) {
+    const before = game.state;
+    const action = game
+      .legalActions()
+      .find((offered) => offered.actionId.endsWith(actionId))!;
+    game.submit(action);
+    history.record(before, action, game.state);
+  }
+
+  function midEffect() {
+    const game = busterCall();
+    const history = new PositionHistory();
+    const start = exportPosition(game.state);
+    follow(game, history, ":mechanic-event:buster");
+    follow(game, history, ":effect:apply");
+    follow(game, history, ":effect:onigumo");
+    return { game, history, start };
+  }
+
+  it("exports as the settled position and the actions since", () => {
+    const { game, history, start } = midEffect();
+    expect(exportPosition(game.state).ok).toBe(false);
+    const result = history.export(game.state);
+    if (!result.ok || !start.ok) throw new Error("not exported");
+    const pending = result.position.pending!;
+    expect(samePosition(pending.from!, start.position)).toBe(true);
+    expect(pending.actions).toEqual([
+      { player: "p1", action: { type: "activate", card: "buster" } },
+      {
+        player: "p1",
+        action: {
+          type: "choose",
+          option: { kind: "confirm", choice: "apply" },
+        },
+      },
+      {
+        player: "p1",
+        action: { type: "choose", option: { kind: "card", card: "onigumo" } },
+      },
+    ]);
+    expect(pending.shuffles).toBeUndefined();
+    // The board shows the cost paid and Onigumo already chosen.
+    expect(result.position.players.p1.life).toEqual([]);
+    expect(issuesOf(result.position)).toEqual([]);
+  });
+
+  it("resumes to the same choices and carries on through the rest of the effect", () => {
+    const { game, history } = midEffect();
+    const result = history.export(game.state);
+    if (!result.ok) throw new Error(result.reasons.join(", "));
+    const resumed = resumePosition(JSON.parse(JSON.stringify(result.position)));
+    expect(
+      diffActionSets(
+        portableLegalActions(game.state),
+        portableLegalActions(resumed.state),
+      ),
+    ).toEqual({ missing: [], unexpected: [] });
+
+    const testCase = createConformanceCase("pending/buster-call", game.state, {
+      history,
+      action: {
+        type: "choose",
+        option: { kind: "card", card: "strawberry" },
+      },
+    });
+    expect(testCase.after!.position.pending!.actions).toHaveLength(4);
+    expect(
+      conforms(checkConformanceCase(JSON.parse(JSON.stringify(testCase)))),
+    ).toBe(true);
+  });
+
+  it("keeps the replay out of a redacted view", () => {
+    const { game, history } = midEffect();
+    const result = history.export(game.state);
+    if (!result.ok) throw new Error(result.reasons.join(", "));
+    const view = redactPosition(result.position, "p2");
+    expect(view.pending).toEqual({});
+    expect(issuesOf(view)).toEqual([]);
+    expect(() => importPosition(view)).toThrow(/redacted/);
+    expect(
+      issuesOf({
+        ...result.position,
+        pending: { from: result.position.pending!.from },
+      }),
+    ).toContain("pending: a full view needs from and actions");
+  });
+
+  it("refuses a board its replay does not reach", () => {
+    const { game, history } = midEffect();
+    const result = history.export(game.state);
+    if (!result.ok) throw new Error(result.reasons.join(", "));
+    const pending = result.position.pending!;
+    const p1 = result.position.players.p1;
+    expect(() =>
+      importPosition({
+        ...result.position,
+        players: {
+          ...result.position.players,
+          p1: {
+            ...p1,
+            trash: p1.trash.slice(1),
+            hand: [...p1.hand, p1.trash[0]!],
+          },
+        },
+      }),
+    ).toThrow(/not the one its replay reaches/);
+    // A shuffle the replay never makes.
+    const deck = result.position.players.p1.deck.map((card) => card.id);
+    expect(() =>
+      importPosition({
+        ...result.position,
+        pending: { ...pending, shuffles: { p1: [deck], p2: [] } },
+      }),
+    ).toThrow(/not the one its replay reaches/);
+  });
+
+  it("exports mid-effect only the state the history last recorded", () => {
+    const { game, history } = midEffect();
+    const copy = structuredClone(game.state);
+    const result = history.export(copy);
+    expect(result.ok).toBe(false);
   });
 });

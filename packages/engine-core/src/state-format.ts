@@ -32,6 +32,8 @@ import {
   type GameRecord,
   type PlayerPosition,
   type Position,
+  type RecordedAction,
+  type SettledPosition,
   type Step,
   type TurnFacts,
 } from "@one-piece-sim/state-format";
@@ -47,6 +49,9 @@ import { findOfferedAction, reorderAction } from "./offered-action.js";
 import { RULES_VERSION } from "./rules-version.js";
 import { rustAssertInvariants } from "./rust-runtime.js";
 import { toGameAction } from "./simulate.js";
+
+type Pending = NonNullable<Position["pending"]>;
+type Shuffles = { p1: string[][]; p2: string[][] };
 
 // The extension namespace for state this engine keeps that the core format
 // has no vocabulary for.
@@ -84,7 +89,7 @@ const STATE_FIELDS = new Set([
   "oncePerTurn",
   "eventSequence",
   "events",
-  // Refused below whenever set.
+  // What is still resolving; a settled position refuses them.
   "pendingEffect",
   "pendingContinuations",
   "pendingDamageReactions",
@@ -95,7 +100,7 @@ const STATE_FIELDS = new Set([
   "endOfTurnDonActivation",
 ]);
 
-const UNSUPPORTED_STATE_FIELDS = [
+const PENDING_STATE_FIELDS = [
   "pendingEffect",
   "pendingContinuations",
   "pendingDamageReactions",
@@ -177,6 +182,14 @@ const BOARD_FIELDS = new Set([
   "rememberedTarget",
 ]);
 
+// Set only while the battle's damage or an attack reaction is resolving.
+const PENDING_ATTACK_FIELDS = [
+  "koReplacementOffered",
+  "damageReplacementOffered",
+  "onOpponentAttackPending",
+  "leaderWatcherPending",
+] as const;
+
 const ATTACK_FIELDS = new Set([
   "attackerPlayerId",
   "defenderPlayerId",
@@ -188,6 +201,7 @@ const ATTACK_FIELDS = new Set([
   "defenderLeaderDonAtDeclaration",
   "onOpponentAttackOffered",
   "leaderWatcherOffered",
+  ...PENDING_ATTACK_FIELDS,
 ]);
 
 const CARD_KEYWORD_FIELDS = [
@@ -669,10 +683,21 @@ function parseOncePerTurn(
   return { uses: [...uses.values()], leaderBattledCharacter };
 }
 
-function exportBattle(state: GameState, reasons: string[]): Battle | null {
+function exportBattle(
+  state: GameState,
+  settled: boolean,
+  reasons: string[],
+): Battle | null {
   const attack = state.activeAttack;
   if (!attack) return null;
   reasons.push(...unknownFields(attack, ATTACK_FIELDS, "activeAttack"));
+  if (settled) {
+    for (const field of PENDING_ATTACK_FIELDS) {
+      if (!isBlank(attack[field])) {
+        reasons.push(`unsupported-field:activeAttack.${field}`);
+      }
+    }
+  }
   if (
     attack.attackerPlayerId !== state.turnPlayerId ||
     attack.defenderPlayerId !== otherSeat(state.turnPlayerId)
@@ -738,12 +763,22 @@ function exportTurnFacts(
 // The position this state is in, or the reasons it has none: a state in the
 // middle of resolving an effect, or holding engine state the format has no
 // vocabulary for, is refused rather than exported with something missing.
+// The position `state` is in, when nothing is still resolving in it.
 export function exportPosition(state: GameState): PositionExport {
+  return exportState(state);
+}
+
+// With `pending`, the board as it stands mid-effect, and the replay that is
+// the only account of what is still resolving.
+function exportState(state: GameState, pending?: Pending): PositionExport {
   const reasons: string[] = [];
   reasons.push(...unknownFields(state, STATE_FIELDS, "state"));
-  for (const field of UNSUPPORTED_STATE_FIELDS) {
-    if (!isBlank(state[field]))
-      reasons.push(`unsupported-field:state.${field}`);
+  const settled = pending === undefined;
+  if (settled) {
+    for (const field of PENDING_STATE_FIELDS) {
+      if (!isBlank(state[field]))
+        reasons.push(`unsupported-field:state.${field}`);
+    }
   }
   if (
     state.timeLimit &&
@@ -752,7 +787,7 @@ export function exportPosition(state: GameState): PositionExport {
     reasons.push("unsupported-field:state.timeLimit");
   }
   const trigger = state.pendingTrigger;
-  if (trigger) {
+  if (trigger && settled) {
     if (trigger.fromEffect)
       reasons.push("unsupported-field:state.pendingTrigger.fromEffect");
     if (state.phase !== "trigger" || state.activePlayer !== trigger.playerId) {
@@ -814,7 +849,7 @@ export function exportPosition(state: GameState): PositionExport {
     owners,
     reasons,
   );
-  const battle = exportBattle(state, reasons);
+  const battle = exportBattle(state, settled, reasons);
   if (reasons.length > 0) return { ok: false, reasons: [...new Set(reasons)] };
 
   const finished = state.phase === "finished";
@@ -849,6 +884,7 @@ export function exportPosition(state: GameState): PositionExport {
     effects,
     usedAbilities: uses,
     turnFacts: exportTurnFacts(state, leaderBattledCharacter),
+    ...(pending ? { pending } : {}),
   };
   try {
     return { ok: true, position: parsePosition(position) };
@@ -915,7 +951,91 @@ export function importPosition(
   input: unknown,
   options: ImportOptions = {},
 ): GameState {
+  return resumePosition(input, options).state;
+}
+
+export interface ResumedPosition {
+  state: GameState;
+  // Exports the states play reaches from `state`, pending ones included.
+  history: PositionHistory;
+}
+
+// `importPosition`, plus the history that carries on from it. A pending
+// position is its settled one replayed, and the board it shows must be the
+// board the replay reaches.
+export function resumePosition(
+  input: unknown,
+  options: ImportOptions = {},
+): ResumedPosition {
   const position = parsePosition(input);
+  const history = new PositionHistory();
+  const pending = position.pending;
+  if (!pending) {
+    // Shuffles are logged from here on, so the history can export them.
+    const state: GameState = {
+      ...importSettled(position, options),
+      recordedShuffles: {
+        orders: { p1: [], p2: [] },
+        dealt: { p1: [], p2: [] },
+      },
+    };
+    return { state, history };
+  }
+  if (!pending.from || !pending.actions) {
+    fail(`a redacted (${position.view}) view has hidden cards`);
+  }
+  const shuffles = pending.shuffles ?? { p1: [], p2: [] };
+  const located = locateCards(pending.from);
+  for (const seat of SEATS) {
+    shuffles[seat].forEach((shuffle, index) => {
+      // A recorded order the engine cannot deal aborts it, so at least each
+      // id must be one of this player's cards, once.
+      if (
+        new Set(shuffle).size !== shuffle.length ||
+        shuffle.some((id) => located.get(id)?.seat !== seat)
+      ) {
+        fail(`pending shuffle ${index} names cards that are not ${seat}'s`);
+      }
+    });
+  }
+  let state: GameState = {
+    ...importSettled(pending.from, options),
+    // Every shuffle is logged, so one the position does not list shows up
+    // when the board is compared, and later ones can be exported.
+    recordedShuffles: {
+      orders: { p1: shuffles.p1, p2: shuffles.p2 },
+      dealt: { p1: [], p2: [] },
+    },
+  };
+  pending.actions.forEach((step, index) => {
+    if (step.player !== state.activePlayer) {
+      fail(
+        `pending action ${index} is ${step.player}'s, ${state.activePlayer} decides`,
+      );
+    }
+    const legal = getLegalActions(state, state.activePlayer);
+    const offered = findLegalAction(step.action, legal, state);
+    const next = applyAction(
+      state,
+      toGameAction(offered, state.revision),
+    ).state;
+    history.record(state, offered, next);
+    state = next;
+  });
+  const reached = history.export(state);
+  if (!reached.ok) {
+    fail(`its replay reaches a state with ${reached.reasons.join(", ")}`);
+  }
+  if (!samePosition(reached.position, position)) {
+    fail("its board is not the one its replay reaches");
+  }
+  return { state, history };
+}
+
+function importSettled(
+  position: Position | SettledPosition,
+  options: ImportOptions,
+): GameState {
   if ((position.view ?? "full") !== "full") {
     fail(`a redacted (${position.view}) view has hidden cards`);
   }
@@ -1523,6 +1643,90 @@ export function mapActionIds(
   }
 }
 
+interface PendingWindow {
+  from: SettledPosition;
+  actions: RecordedAction[];
+  shuffles: Shuffles;
+  // Randomness other than a logged shuffle, whose outcome nothing records.
+  unrecorded: boolean;
+}
+
+// Follows a game so that a state mid-effect, which `exportPosition` refuses,
+// exports as the last settled position and the actions since. Record every
+// action taken; a pending state exports only if it is the one the last
+// recorded action led to. Shuffles in between are written down when the game
+// logs them (`recordedShuffles`); other randomness refuses the export.
+export class PositionHistory {
+  #window: PendingWindow | undefined;
+  #last: GameState | undefined;
+  readonly #settled = new WeakMap<GameState, PositionExport>();
+
+  #exportSettled(state: GameState): PositionExport {
+    let exported = this.#settled.get(state);
+    if (!exported) {
+      exported = exportPosition(state);
+      this.#settled.set(state, exported);
+    }
+    return exported;
+  }
+
+  export(state: GameState): PositionExport {
+    const settled = this.#exportSettled(state);
+    const window = this.#window;
+    if (settled.ok || !window || state !== this.#last) return settled;
+    if (window.unrecorded) {
+      return { ok: false, reasons: ["pending-unrecorded-randomness"] };
+    }
+    const shuffled = window.shuffles.p1.length + window.shuffles.p2.length > 0;
+    return exportState(state, {
+      from: window.from,
+      actions: [...window.actions],
+      ...(shuffled
+        ? {
+            shuffles: {
+              p1: [...window.shuffles.p1],
+              p2: [...window.shuffles.p2],
+            },
+          }
+        : {}),
+    });
+  }
+
+  // `action`, offered in `before`, led to `after`.
+  record(before: GameState, action: LegalAction, after: GameState): void {
+    const settled = this.#exportSettled(before);
+    if (settled.ok) {
+      this.#window = {
+        from: settled.position,
+        actions: [],
+        shuffles: { p1: [], p2: [] },
+        unrecorded: false,
+      };
+    } else if (before !== this.#last) {
+      this.#window = undefined;
+    }
+    this.#last = after;
+    const window = this.#window;
+    if (!window) return;
+    window.actions.push({
+      player: before.activePlayer,
+      action: toPortableAction(action, before),
+    });
+    if (after.rngState.value === before.rngState.value) return;
+    let logged = false;
+    for (const seat of SEATS) {
+      const earlier = before.recordedShuffles?.dealt[seat].length ?? 0;
+      for (const shuffle of after.recordedShuffles?.dealt[seat].slice(
+        earlier,
+      ) ?? []) {
+        window.shuffles[seat].push([...shuffle]);
+        logged = true;
+      }
+    }
+    if (!logged) window.unrecorded = true;
+  }
+}
+
 export interface RecordableGame {
   p1: ResolvedDeck;
   p2: ResolvedDeck;
@@ -1755,7 +1959,9 @@ export function conforms(result: ConformanceResult): boolean {
 // Runs one conformance case against this engine.
 export function checkConformanceCase(input: unknown): ConformanceResult {
   const testCase = parseConformanceCase(input);
-  const state = importPosition(testCase.position, { exactDonCount: false });
+  const { state, history } = resumePosition(testCase.position, {
+    exactDonCount: false,
+  });
   const result: ConformanceResult = {};
   if (testCase.legalActions) {
     result.legalActions = diffActionSets(
@@ -1770,7 +1976,8 @@ export function checkConformanceCase(input: unknown): ConformanceResult {
       state,
       toGameAction(offered, state.revision),
     ).state;
-    const exported = exportPosition(next);
+    history.record(state, offered, next);
+    const exported = history.export(next);
     if (!exported.ok) {
       result.after = {
         expected: testCase.after.position,
@@ -1787,13 +1994,18 @@ export function checkConformanceCase(input: unknown): ConformanceResult {
 }
 
 // A conformance case pinning down what this engine does in `state`: its legal
-// actions and, given `action`, the position that follows.
+// actions and, given `action`, the position that follows. A state mid-effect
+// needs the `history` that led to it.
 export function createConformanceCase(
   id: string,
   state: GameState,
-  options: { description?: string; action?: Action } = {},
+  options: {
+    description?: string;
+    action?: Action;
+    history?: PositionHistory;
+  } = {},
 ): ConformanceCase {
-  const exported = exportPosition(state);
+  const exported = (options.history ?? new PositionHistory()).export(state);
   if (!exported.ok) {
     throw new Error(
       `POSITION_NOT_REPRESENTABLE: ${exported.reasons.join(", ")}`,
@@ -1801,13 +2013,14 @@ export function createConformanceCase(
   }
   let after: ConformanceCase["after"];
   if (options.action) {
-    const legal = getLegalActions(state, state.activePlayer);
-    const offered = findLegalAction(options.action, legal, state);
-    const next = applyAction(
-      state,
-      toGameAction(offered, state.revision),
-    ).state;
-    const nextPosition = exportPosition(next);
+    // Played from the position itself, so the caller's history is untouched.
+    const resumed = resumePosition(exported.position, { exactDonCount: false });
+    const from = resumed.state;
+    const legal = getLegalActions(from, from.activePlayer);
+    const offered = findLegalAction(options.action, legal, from);
+    const next = applyAction(from, toGameAction(offered, from.revision)).state;
+    resumed.history.record(from, offered, next);
+    const nextPosition = resumed.history.export(next);
     if (!nextPosition.ok) {
       throw new Error(
         `POSITION_NOT_REPRESENTABLE: ${nextPosition.reasons.join(", ")}`,

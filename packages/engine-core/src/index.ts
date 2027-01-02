@@ -123,7 +123,9 @@ export {
   importPosition,
   mapActionIds,
   portableLegalActions,
+  PositionHistory,
   replayGameRecord,
+  resumePosition,
   toPortableAction,
   type ConformanceResult,
   type GameRecordExport,
@@ -131,6 +133,7 @@ export {
   type ImportOptions,
   type PositionExport,
   type RecordableGame,
+  type ResumedPosition,
 } from "./state-format.js";
 
 export {

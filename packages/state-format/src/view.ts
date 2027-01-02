@@ -4,6 +4,7 @@ import {
   type Choice,
   type Position,
   type Seat,
+  type SettledPosition,
 } from "./schema.js";
 
 // Canonical JSON (sorted keys, no whitespace), the basis of every comparison
@@ -33,9 +34,11 @@ function sortedSet<T>(items: readonly T[]): T[] {
 
 // Sorts the arrays the format defines as sets, so two normalized positions
 // describe the same state exactly when their canonical JSON is equal.
-export function normalizePosition(position: Position): Position {
+export function normalizePosition<T extends Position | SettledPosition>(
+  position: T,
+): T {
   const battle = position.battle;
-  return {
+  const normalized: T = {
     ...position,
     effects: sortedSet(position.effects),
     usedAbilities: sortedSet(position.usedAbilities),
@@ -44,6 +47,13 @@ export function normalizePosition(position: Position): Position {
         ? battle
         : { ...battle, offeredAbilities: sortedSet(battle.offeredAbilities) },
   };
+  if ("pending" in normalized && normalized.pending?.from) {
+    normalized.pending = {
+      ...normalized.pending,
+      from: normalizePosition(normalized.pending.from),
+    };
+  }
+  return normalized;
 }
 
 export function samePosition(a: Position, b: Position): boolean {
@@ -91,7 +101,8 @@ function knows(
 
 // What `viewer` can see of the position: hidden cards lose their card number
 // and, because an id can give a card away, their id too. Extensions are
-// dropped, since nothing says what they reveal.
+// dropped, since nothing says what they reveal, and so is a pending effect's
+// replay, whose earlier position and choices would.
 export function redactPosition(position: Position, viewer: Seat): Position {
   if (position.view !== undefined && position.view !== "full") {
     throw new Error(
@@ -149,6 +160,7 @@ export function redactPosition(position: Position, viewer: Seat): Position {
       (use) => use.card === undefined || !hiddenIds.has(use.card),
     ),
   };
+  if (view.pending) view.pending = {};
   delete view.extensions;
   return view;
 }

@@ -5,7 +5,7 @@ engine. It defines four documents:
 
 | Document                               | What it holds                                                                         |
 | -------------------------------------- | ------------------------------------------------------------------------------------- |
-| [Position](#positions)                 | Everything needed to continue a game from one decision point.                         |
+| [Position](#positions)                 | Everything needed to continue a game from one decision point, mid-effect included.    |
 | [Action](#actions)                     | One decision, named by what it does to cards rather than by an engine's id.           |
 | [Game record](#game-records)           | A whole game: decks, every shuffle's outcome, and every action, in order.             |
 | [Conformance case](#conformance-cases) | A position with its expected legal actions and, optionally, what follows one of them. |
@@ -17,7 +17,8 @@ This package is the reference implementation: [zod](https://zod.dev) schemas,
 TypeScript types, validation, redaction, and the JSON Schema in
 [`state-format-v0.schema.json`](./state-format-v0.schema.json) (regenerate with
 `pnpm state-format:schema`). The Open OPTCG engine converts to and from the
-format with `exportPosition`, `importPosition`, `exportGameRecord`,
+format with `exportPosition`, `importPosition`, `PositionHistory` and
+`resumePosition` (for [pending effects](#pending-effects)), `exportGameRecord`,
 `replayGameRecord`, `createConformanceCase` and `checkConformanceCase`
 (`@one-piece-sim/engine-core`, published as `open-optcg/engine`).
 
@@ -53,9 +54,10 @@ format with `exportPosition`, `importPosition`, `exportGameRecord`,
 ## Positions
 
 A position describes a game at a **decision point**, where the game waits for
-one player's choice and no effect is partway through resolving. It holds
-everything the rules need to continue from there, except the random number
-generator: shuffles after this point are the engine's own.
+one player's choice. It holds everything the rules need to continue from
+there, except the random number generator: shuffles after this point are the
+engine's own. When the decision comes partway through an effect, the position
+also says how it got there (see [Pending effects](#pending-effects)).
 
 ```json
 {
@@ -215,6 +217,40 @@ Per seat, all optional: `characterKoed` (one of their Characters was K.O.'d),
 `leaderBattledCharacter` (their Leader battled an opponent's Character), and
 `maxEventCost` (the highest cost among Events they activated).
 
+### Pending effects
+
+A decision can come partway through an effect: a target, a mode, an order, a
+cost. What is left of the effect is in the card's text, which the format does
+not describe. So a position mid-effect carries `pending`, which says how the
+game got there:
+
+```jsonc
+"pending": {
+  "from": {/* the last position with nothing pending */},
+  "actions": [
+    { "player": "p1", "action": { "type": "activate", "card": "p1-card-12" } },
+    { "player": "p1", "action": { "type": "choose", "option": { "kind": "card", "card": "p1-card-31" } } }
+  ]
+}
+```
+
+- `from` is the last position before this one with no `pending`.
+- `actions` lists every decision since `from`, with the seat that made it, as
+  in a game record.
+- `shuffles`, present when a shuffle happened since `from`, lists each one as a
+  game record does.
+
+The rest of the position is the board as it stands now: zones, DON!!, and the
+effects applied so far. A dataset can read it directly. But **the replay
+defines the position**: import `from`, play `actions`, deal `shuffles`. A
+reader that resumes must check that the replay reaches this board. `decider`
+is whoever the effect asks, and `step` is the step the effect happens in.
+
+An engine that implements the cards involved can resume the game. One that
+does not can still read the board. A redacted view keeps `pending` as `{}`:
+it says an effect is resolving, without the replay, whose earlier position and
+choices would show hidden cards.
+
 ### Views and redaction
 
 A full view shows every card. A seat's view, made by `redactPosition`, replaces
@@ -222,7 +258,8 @@ each card that seat cannot see with `card: null` and an id of the form
 `hidden-<seat>-<zone>-<n>`, because an id can give a card away. It hides the
 opponent's hand, both decks, face-down Life cards, and the opponent's
 face-down Trigger card, except for cards `revealedTo` that seat. It drops
-`extensions` and any ability use naming a hidden card. A redacted view cannot
+`extensions`, any ability use naming a hidden card, and a pending effect's
+replay. A redacted view cannot
 be imported into an engine: it is for showing a player, or an agent, what they
 know.
 
@@ -234,16 +271,21 @@ Beyond its shape (the JSON Schema), a valid position has:
 - no `null` card outside a redacted view;
 - `mulligan` on both players exactly in the `mulligan` step;
 - `decider` null exactly when `step` is `game-over`, and `result` present then;
-- the turn player deciding in `main`, the defender in `block` and `counter`;
+- the turn player deciding in `main`, the defender in `block` and `counter`,
+  unless an effect is pending;
 - a `battle` in `block` and `counter`, and none in `mulligan`;
 - a `trigger` exactly in the `trigger` step;
 - an attacker belonging to the turn player and a target to the opponent, both
   on the field;
 - effects naming a card on the field (`negated` and extension effects may name
   any card), `until` no earlier than `turn`, and `battle: true` only during a
-  battle.
+  battle;
+- when an effect is pending, `from` and `actions` in a full view and none of
+  `from`, `actions` or `shuffles` in a redacted one, with `from` a valid full
+  view.
 
-`validatePosition` returns these problems; `parsePosition` throws them.
+`validatePosition` returns these problems; `parsePosition` throws them. That
+a pending effect's replay reaches the board takes an engine to check.
 
 ## Actions
 
@@ -367,17 +409,13 @@ so documents that do not use them stay valid under the next version.
 
 ## What v0 leaves out
 
-A position exists only at a decision point with no effect partway through
-resolving. The decision points that have none are mostly choices inside an
-effect (a target, a mode, an order), which belong to the engine's card program.
-A few more hold state v0 has no vocabulary for, and the reference exporter
-refuses them, naming the reason, rather than drop it:
+Some states have no vocabulary yet, and the reference exporter refuses them,
+naming the reason, rather than drop anything. Among them:
 
 - delayed effects due at the end of a turn or the start of the next (extra
   turns, DON!! set active or added later, scheduled card programs);
-- an [On Your Opponent's Attack] ability waiting for its answer;
-- a battle's replacement-effect bookkeeping;
-- a face-up flag left on a card outside the Life area.
+- a face-up flag left on a card outside the Life area;
+- a pending effect whose replay drew on randomness other than a shuffle, such
+  as a card picked at random from a hand.
 
-Game records have no such gap: they replay every decision, including the ones
-inside effects.
+Game records have no such gap except the last: they replay every decision.

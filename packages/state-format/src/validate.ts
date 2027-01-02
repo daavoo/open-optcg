@@ -10,6 +10,7 @@ import {
   type GameRecord,
   type Position,
   type Seat,
+  type SettledPosition,
 } from "./schema.js";
 
 export interface StateFormatIssue {
@@ -52,7 +53,9 @@ interface Located {
 
 // Every instance id in the position, with where it is. The Trigger card is in
 // no zone, so it is not listed here.
-export function locateCards(position: Position): Map<string, Located> {
+export function locateCards(
+  position: Position | SettledPosition,
+): Map<string, Located> {
   const located = new Map<string, Located>();
   for (const seat of SEATS) {
     const player = position.players[seat];
@@ -68,7 +71,10 @@ export function locateCards(position: Position): Map<string, Located> {
   return located;
 }
 
-function positionIssues(position: Position, path = ""): StateFormatIssue[] {
+function positionIssues(
+  position: Position | SettledPosition,
+  path = "",
+): StateFormatIssue[] {
   const issues: StateFormatIssue[] = [];
   const at = (suffix: string) => (path ? `${path}.${suffix}` : suffix);
   const fail = (suffix: string, message: string) =>
@@ -132,13 +138,21 @@ function positionIssues(position: Position, path = ""): StateFormatIssue[] {
   if (over !== (position.result !== undefined)) {
     fail("result", over ? "required once the game is over" : "only once over");
   }
-  if (position.step === "main" && position.decider !== position.turnPlayer) {
+  const pending = "pending" in position ? position.pending : undefined;
+  // Mid-effect, the decider is whoever the effect asks.
+  const settled = pending === undefined;
+  if (
+    settled &&
+    position.step === "main" &&
+    position.decider !== position.turnPlayer
+  ) {
     fail("decider", "the turn player decides in the main step");
   }
   if (position.step === "mulligan" && position.battle) {
     fail("battle", "no battle during the mulligan");
   }
   if (
+    settled &&
     (position.step === "block" || position.step === "counter") &&
     position.decider !== otherSeat(position.turnPlayer)
   ) {
@@ -211,6 +225,25 @@ function positionIssues(position: Position, path = ""): StateFormatIssue[] {
       fail(`usedAbilities.${index}.card`, "unknown instance id");
     }
   });
+
+  if (pending) {
+    const { from, actions } = pending;
+    if (full && (from === undefined || actions === undefined)) {
+      fail("pending", "a full view needs from and actions");
+    }
+    if (!full && (from ?? actions ?? pending.shuffles) !== undefined) {
+      fail(
+        "pending",
+        "a redacted view carries none of from, actions or shuffles",
+      );
+    }
+    if (from) {
+      if ((from.view ?? "full") !== "full") {
+        fail("pending.from.view", "must be a full view");
+      }
+      issues.push(...positionIssues(from, at("pending.from")));
+    }
+  }
   return issues;
 }
 
