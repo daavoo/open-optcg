@@ -132,7 +132,7 @@ where
         seed_rng(&format!("{seed}:{}", seed_slot.as_str())),
     );
     let shuffled = match recorded {
-        Some(order) => in_recorded_order(&deck_candidates, order, |c| &c.card_number),
+        Some(order) => in_recorded_order(&deck_candidates, order),
         None => drawn,
     };
     let opening_ids: Vec<String> = shuffled.iter().map(|c| c.instance_id.clone()).collect();
