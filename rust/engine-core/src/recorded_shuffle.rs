@@ -2,19 +2,18 @@ use crate::mechanic_dsl::PlayerId;
 use crate::model::{CardInstance, GameState};
 use crate::rng::shuffle;
 
-pub fn in_recorded_order<T: Clone>(
-    cards: &[T],
-    recorded: &[String],
-    card_number_of: impl Fn(&T) -> &str,
-) -> Vec<T> {
-    let mut left: Vec<T> = cards.to_vec();
+// Each recorded entry names a card by instance id or, when no card being
+// shuffled has that id, by card number (the first copy left).
+pub fn in_recorded_order(cards: &[CardInstance], recorded: &[String]) -> Vec<CardInstance> {
+    let mut left: Vec<CardInstance> = cards.to_vec();
     let mut ordered = Vec::with_capacity(recorded.len());
-    for card_number in recorded {
+    for entry in recorded {
         let idx = left
             .iter()
-            .position(|c| card_number_of(c) == card_number.as_str())
+            .position(|c| c.instance_id == *entry)
+            .or_else(|| left.iter().position(|c| c.card_number == *entry))
             .unwrap_or_else(|| {
-                panic!("RECORDED_SHUFFLE_MISMATCH: {card_number} not among cards being shuffled")
+                panic!("RECORDED_SHUFFLE_MISMATCH: {entry} not among cards being shuffled")
             });
         ordered.push(left.remove(idx));
     }
@@ -28,12 +27,17 @@ pub fn in_recorded_order<T: Clone>(
     ordered
 }
 
+// The opening order must name exactly the cards the opening shuffle deals. Later
+// shuffles (a mulligan, a deck shuffle mid-game) take whatever the deck holds
+// then, so ahead of play their orders can only be held to the deck's cards.
 pub fn validate_recorded_orders(
     deck_cards: &[String],
+    opening_cards: &[String],
     orders: &[Vec<String>],
 ) -> Result<(), String> {
-    for recorded in orders {
-        let mut left: Vec<&str> = deck_cards.iter().map(String::as_str).collect();
+    for (slot, recorded) in orders.iter().enumerate() {
+        let pool = if slot == 0 { opening_cards } else { deck_cards };
+        let mut left: Vec<&str> = pool.iter().map(String::as_str).collect();
         for card_number in recorded {
             let Some(idx) = left.iter().position(|c| *c == card_number.as_str()) else {
                 return Err(format!(
@@ -42,11 +46,11 @@ pub fn validate_recorded_orders(
             };
             left.remove(idx);
         }
-        if !left.is_empty() {
+        if slot == 0 && !left.is_empty() {
             return Err(format!(
                 "RECORDED_SHUFFLE_MISMATCH: recorded order names {} cards and {} are being shuffled",
                 recorded.len(),
-                deck_cards.len()
+                pool.len()
             ));
         }
     }
@@ -61,7 +65,7 @@ pub fn shuffle_cards(state: &mut GameState, player_id: PlayerId, cards: &[CardIn
         rs.orders.get(player_id).get(slot).cloned()
     });
     let items = match recorded_order {
-        Some(order) => in_recorded_order(cards, &order, |c| &c.card_number),
+        Some(order) => in_recorded_order(cards, &order),
         None => drawn,
     };
     if let Some(ref mut rs) = state.recorded_shuffles {

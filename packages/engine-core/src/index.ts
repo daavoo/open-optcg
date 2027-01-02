@@ -112,6 +112,29 @@ export {
 export { nextInt, seedRng, sha256Hex } from "@one-piece-sim/protocol";
 
 export { findOfferedAction, reorderAction } from "./offered-action.js";
+export {
+  checkConformanceCase,
+  conforms,
+  createConformanceCase,
+  ENGINE_NAMESPACE,
+  exportGameRecord,
+  exportPosition,
+  findLegalAction,
+  importPosition,
+  mapActionIds,
+  portableLegalActions,
+  PositionHistory,
+  replayGameRecord,
+  resumePosition,
+  toPortableAction,
+  type ConformanceResult,
+  type GameRecordExport,
+  type GameRecordReplay,
+  type ImportOptions,
+  type PositionExport,
+  type RecordableGame,
+  type ResumedPosition,
+} from "./state-format.js";
 
 export {
   replayActions,

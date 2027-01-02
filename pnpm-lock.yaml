@@ -45,6 +45,9 @@ importers:
       '@one-piece-sim/protocol':
         specifier: workspace:*
         version: link:packages/protocol
+      '@one-piece-sim/state-format':
+        specifier: workspace:*
+        version: link:packages/state-format
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
@@ -147,6 +150,9 @@ importers:
       '@one-piece-sim/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@one-piece-sim/state-format':
+        specifier: workspace:*
+        version: link:../state-format
       fflate:
         specifier: 0.8.3
         version: 0.8.3
@@ -174,6 +180,12 @@ importers:
       '@noble/hashes':
         specifier: ^2.4.0
         version: 2.4.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/state-format:
+    dependencies:
       zod:
         specifier: ^4.6.7
         version: 4.6.7

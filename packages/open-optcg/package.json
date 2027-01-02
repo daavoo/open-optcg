@@ -32,6 +32,10 @@
       "types": "./dist/types/protocol.d.ts",
       "default": "./dist/protocol.js"
     },
+    "./state-format": {
+      "types": "./dist/types/state-format.d.ts",
+      "default": "./dist/state-format.js"
+    },
     "./cards": {
       "types": "./dist/types/cards.d.ts",
       "default": "./dist/cards.js"

@@ -18,6 +18,7 @@
     "types": ["node", "vitest/globals"],
     "paths": {
       "@one-piece-sim/protocol": ["./packages/protocol/src/index.ts"],
+      "@one-piece-sim/state-format": ["./packages/state-format/src/index.ts"],
       "@one-piece-sim/cards": ["./packages/cards/src/index.ts"],
       "@one-piece-sim/decks": ["./packages/decks/src/index.ts"],
       "@one-piece-sim/engine-core": ["./packages/engine-core/src/index.ts"],
